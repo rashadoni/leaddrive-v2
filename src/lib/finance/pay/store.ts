@@ -8,7 +8,7 @@ import { filterEntityFields, getFieldPermissions } from "@/lib/field-filter"
 import { billRefusalOf } from "@/lib/finance/e-qaime-analysis"
 import { billTitle } from "@/lib/finance/e-qaime-bill"
 import { markOverdue } from "@/lib/finance/mark-overdue"
-import { cents, OPEN_BILL_STATUSES } from "@/lib/finance/open-items"
+import { cents, OPEN_BILL_STATUSES, openBillsWhere } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
 import {
   bucketOf, consentState, duesOf, groupOf, lateBy, moneyAhead, OWED_GROUPS, readPayApproval, sortRows,
@@ -63,6 +63,21 @@ export async function payScene(orgId: string, now: Date): Promise<PayScene> {
     resolveOrgDefaultCurrency(orgId),
   ])
   return { today: organizationToday(org?.settings, now).today, own, rule: readPayApproval(org?.settings), names: new Map() }
+}
+
+/** How many payments wait for a consent, as the list groups them — for the panel's tile. */
+export async function countAsked(orgId: string, now: Date): Promise<number> {
+  const [scene, orders] = await Promise.all([
+    payScene(orgId, now),
+    prisma.paymentOrder.findMany({ where: { organizationId: orgId, status: "pending_approval" }, select: { billId: true } }) as Promise<{ billId: string | null }[]>,
+  ])
+  const waiting = new Set(orders.flatMap((order) => (order.billId ? [order.billId] : [])))
+  const alone = orders.filter((order) => !order.billId).length
+  if (scene.rule === null && !waiting.size) return alone
+  const bills: { id: string; totalAmount: unknown; currency: string }[] = await prisma.bill.findMany({
+    where: { ...openBillsWhere(orgId), approvedAt: null, ...(scene.rule === null ? { id: { in: [...waiting] } } : {}) }, select: { id: true, totalAmount: true, currency: true },
+  })
+  return alone + bills.filter((bill) => consentState({ total: decimalToNumber(bill.totalAmount), currency: bill.currency, approvedAt: null, refusedAt: null, orderPending: waiting.has(bill.id) }, scene.rule, scene.own) === "asked").length
 }
 
 /** The names of the people the rows mention, those who left included. */

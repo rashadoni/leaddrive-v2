@@ -46,7 +46,7 @@ function panel(over: Partial<PanelData> = {}): PanelData {
     attention: [group("late", 6), group("pay", 5), group("vat", 12, ["q0", "q1"]), group("bank", 214, ["l2", "l3", "l4"])],
     tiles: {
       bank: { waiting: 214, accounts: 2 }, payments: { thisMonth: 46 }, funds: { count: 3, total: 12400 }, eqaime: { count: 23, readAt: "2026-11-10T05:40:00.000Z" },
-      orders: { pending: 2 }, recurring: { count: 4 }, vat: { month: "2026-10", sum: 269397, state: "questions", questions: 12, due: "2026-11-20", setUp: true },
+      pay: { toAgree: 2, monthly: 3 }, recurring: { count: 4 }, vat: { month: "2026-10", sum: 269397, state: "questions", questions: 12, due: "2026-11-20", setUp: true },
     },
     ...over,
   }
@@ -154,9 +154,9 @@ describe("the «Finance» panel", () => {
     expect(text("panel-tile-bank")).toContain("214 sətir gözləyir")
     expect(text("panel-tile-vat")).toContain("12 sual · 10 gün qalıb")
     expect(text("panel-tile-receivables")).toContain("6 hesab gecikib")
-    expect(text("panel-tile-orders")).toContain("2 təsdiq gözləyir")
-    await press(container.querySelector<HTMLElement>('[data-testid="panel-tile-orders"]')!)
-    expect(opened).toHaveBeenLastCalledWith("orders")
+    expect(text("panel-tile-payables")).toContain("2 razılıq gözləyir")
+    expect(text("panel-tile-monthly")).toContain("3 ödəniş")
+    expect(["payables", "monthly"].map((id) => container.querySelector(`[data-testid="panel-tile-${id}"]`)!.getAttribute("href"))).toEqual(["/finance/pay", "/finance/pay?view=monthly"])
     await press(container.querySelector<HTMLElement>('[data-testid="panel-tile-overview"]')!)
     expect(opened).toHaveBeenLastCalledWith("overview")
     expect(container.querySelector('[data-testid="panel-tile-recurring"]')!.getAttribute("href")).toBe("/invoices/recurring")

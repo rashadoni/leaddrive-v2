@@ -11934,12 +11934,12 @@
           "what": "Hər ay özü yaranan hesablar"
         },
         "payables": {
-          "name": "Kreditor borcu",
-          "what": "Təchizatçıların hesabları və ödəmə vaxtı"
+          "name": "Biz ödəyirik",
+          "what": "Təchizatçıların hesabları: kimə, nə qədər, nə vaxt"
         },
-        "orders": {
-          "name": "Ödəniş tapşırıqları",
-          "what": "Kim nəyi ödəməyə icazə verib"
+        "monthly": {
+          "name": "Hər ay ödənən",
+          "what": "İcarə və internet kimi ödənişlər siyahıda özü yaranır"
         },
         "overview": {
           "name": "İcmal və qrafiklər",
@@ -11966,8 +11966,9 @@
         "noLate": "Gecikən yoxdur",
         "dueSoon": "{count} hesab bu həftə",
         "noDue": "Bu həftə ödəniş yoxdur",
-        "orders": "{count} təsdiq gözləyir",
-        "noOrders": "Gözləyən yoxdur",
+        "toAgree": "{count} razılıq gözləyir",
+        "monthly": "{count} ödəniş",
+        "noMonthly": "Hələ yoxdur",
         "recurring": "{count} cədvəl"
       }
     },

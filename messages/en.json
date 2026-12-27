@@ -11938,12 +11938,12 @@
           "what": "Invoices that make themselves every month"
         },
         "payables": {
-          "name": "Payables",
-          "what": "Suppliers' bills and when to pay"
+          "name": "We pay",
+          "what": "Suppliers' bills: whom, how much and when"
         },
-        "orders": {
-          "name": "Payment orders",
-          "what": "Who allowed what to be paid"
+        "monthly": {
+          "name": "Every month",
+          "what": "Rent, internet and the like appear in the list by themselves"
         },
         "overview": {
           "name": "Overview and charts",
@@ -11970,8 +11970,9 @@
         "noLate": "Nothing overdue",
         "dueSoon": "{count} bills this week",
         "noDue": "Nothing to pay this week",
-        "orders": "{count} waiting for approval",
-        "noOrders": "None waiting",
+        "toAgree": "{count} waiting for consent",
+        "monthly": "{count} payments",
+        "noMonthly": "None yet",
         "recurring": "{count} schedules"
       }
     },

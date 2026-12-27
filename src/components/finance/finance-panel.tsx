@@ -13,7 +13,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import {
-  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, ClipboardCheck, FileSpreadsheet, Landmark, PiggyBank, Receipt, RefreshCw, ShieldCheck,
+  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, FileSpreadsheet, Landmark, PiggyBank, Repeat, Receipt, RefreshCw, ShieldCheck,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -244,8 +244,8 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
       ...(checkPermission(role, "invoices", "read") ? [{ id: "recurring", icon: RefreshCw, tone: "calm" as const, href: "/invoices/recurring", note: t("fig.recurring", { count: tiles.recurring.count }) }] : []),
     ]],
     ["out", [
-      { id: "payables", icon: ArrowUpFromLine, tone: "orange", figure: sum(data.payables.total), note: data.payables.dueSoon ? warm(t("fig.dueSoon", { count: data.payables.dueSoon })) : t("fig.noDue") },
-      { id: "orders", icon: ClipboardCheck, tone: "calm", note: tiles.orders.pending ? warm(t("fig.orders", { count: tiles.orders.pending })) : t("fig.noOrders") },
+      { id: "payables", icon: ArrowUpFromLine, tone: "orange", figure: sum(data.payables.total), href: "/finance/pay", note: tiles.pay.toAgree ? warm(t("fig.toAgree", { count: tiles.pay.toAgree })) : data.payables.dueSoon ? warm(t("fig.dueSoon", { count: data.payables.dueSoon })) : t("fig.noDue") },
+      { id: "monthly", icon: Repeat, tone: "calm", href: "/finance/pay?view=monthly", note: tiles.pay.monthly ? t("fig.monthly", { count: tiles.pay.monthly }) : t("fig.noMonthly") },
     ]],
   ]
   const tile = (one: Tile) => {

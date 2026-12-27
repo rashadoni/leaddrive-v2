@@ -34,7 +34,8 @@ export interface FinancePanel {
     payments: { thisMonth: number }
     funds: { count: number; total: number }
     eqaime: { count: number; readAt: string | null }
-    orders: { pending: number }
+    /** «Мы платим»: how many wait for a consent, and how many repeat every month. */
+    pay: { toAgree: number; monthly: number }
     recurring: { count: number }
     /** Null — the tab is not on for this organization. */
     vat: { month: string | null; sum: number; state: MonthState | null; questions: number; due: string | null; setUp: boolean } | null
