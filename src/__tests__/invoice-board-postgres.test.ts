@@ -345,6 +345,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
   })
 
   it("the customer downloads the same PDF from the link, and a wrong link gives nothing", async () => {
+    await invoice("late")
     as(null)
     const { GET } = await import("@/app/api/v1/public/invoices/[token]/pdf/route")
     const pdf = (token: string) => GET(request(`/api/v1/public/invoices/${token}/pdf`) as never, { params: Promise.resolve({ token }) })
