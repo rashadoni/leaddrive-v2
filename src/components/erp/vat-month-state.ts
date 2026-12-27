@@ -18,7 +18,12 @@ export interface VatAnswer { now: string; legalEntities: { id: string; name: str
 export function useVatMonth(document?: string) {
   const problemText = useErpProblem()
   const query = useSearchParams()
-  const [asked, setAsked] = useState<Record<string, string>>(() => (document ? { document } : { ...(query?.get("month") ? { month: query.get("month")! } : {}), ...(query?.get(ORGANIZATION_PARAM) ? { [ORGANIZATION_PARAM]: query.get(ORGANIZATION_PARAM)! } : {}) }))
+  const [asked, setAsked] = useState<Record<string, string>>(() => {
+    if (document) return { document }
+    const said: Record<string, string> = {}
+    for (const one of ["month", ORGANIZATION_PARAM]) { const value = query?.get(one); if (value) said[one] = value }
+    return said
+  })
   const [data, setData] = useState<{ answer: VatAnswer; turn: number } | null>(null)
   const [failed, setFailed] = useState("")
   const turn = useRef(0)
