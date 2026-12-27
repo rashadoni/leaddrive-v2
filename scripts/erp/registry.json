@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-25"
+  "exported": "2026-12-27"
  },
  "rules": [
   {
@@ -605,6 +605,18 @@
    "blocked_by": [],
    "text_hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
    "status": "done",
+   "done": {
+    "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
@@ -640,18 +652,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -688,6 +688,18 @@
    "blocked_by": [],
    "text_hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
    "status": "done",
+   "done": {
+    "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
@@ -724,18 +736,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -1409,6 +1409,17 @@
    "blocked_by": [],
    "text_hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
    "status": "done",
+   "done": {
+    "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "023",
+     "036"
+    ]
+   },
    "parts_done": {
     "023": {
      "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
@@ -1433,17 +1444,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "023",
-     "036"
-    ]
    }
   },
   {
@@ -1970,6 +1970,17 @@
    "blocked_by": [],
    "text_hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
    "status": "done",
+   "done": {
+    "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "039"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
@@ -1995,17 +2006,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "039"
-    ]
    }
   },
   {
@@ -2795,6 +2795,18 @@
    "blocked_by": [],
    "text_hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
    "status": "done",
+   "done": {
+    "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "015",
+     "034",
+     "040"
+    ]
+   },
    "parts_done": {
     "015": {
      "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
@@ -2832,18 +2844,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "015",
-     "034",
-     "040"
-    ]
    }
   },
   {
@@ -2973,6 +2973,17 @@
    "blocked_by": [],
    "text_hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
    "status": "done",
+   "done": {
+    "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
@@ -2996,17 +3007,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -4660,6 +4660,17 @@
    "blocked_by": [],
    "text_hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
    "status": "done",
+   "done": {
+    "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
@@ -4684,17 +4695,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -4707,6 +4707,17 @@
    "blocked_by": [],
    "text_hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
    "status": "done",
+   "done": {
+    "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
@@ -4730,17 +4741,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -5885,6 +5885,17 @@
    "blocked_by": [],
    "text_hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
    "status": "done",
+   "done": {
+    "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "036"
+    ]
+   },
    "parts_done": {
     "024": {
      "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
@@ -5908,17 +5919,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "024",
-     "036"
-    ]
    }
   },
   {
@@ -5931,6 +5931,17 @@
    "blocked_by": [],
    "text_hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
    "status": "done",
+   "done": {
+    "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "034"
+    ]
+   },
    "parts_done": {
     "024": {
      "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
@@ -5955,17 +5966,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "024",
-     "034"
-    ]
    }
   },
   {
@@ -6312,6 +6312,17 @@
    "blocked_by": [],
    "text_hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
    "status": "done",
+   "done": {
+    "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
@@ -6335,17 +6346,6 @@
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
-   },
-   "done": {
-    "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
-    "date": "2026-12-26",
-    "card": "035",
-    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "035"
-    ]
    }
   },
   {
@@ -6358,6 +6358,17 @@
    "blocked_by": [],
    "text_hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
    "status": "done",
+   "done": {
+    "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
@@ -6381,17 +6392,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -6473,6 +6473,17 @@
    "blocked_by": [],
    "text_hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
    "status": "done",
+   "done": {
+    "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
@@ -6496,17 +6507,6 @@
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
-   },
-   "done": {
-    "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
-    "date": "2026-12-26",
-    "card": "035",
-    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "035"
-    ]
    }
   },
   {
@@ -7007,6 +7007,17 @@
    "blocked_by": [],
    "text_hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
    "status": "done",
+   "done": {
+    "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "034"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
@@ -7031,17 +7042,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "034"
-    ]
    }
   },
   {
@@ -7148,6 +7148,17 @@
    "blocked_by": [],
    "text_hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
    "status": "done",
+   "done": {
+    "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "040"
+    ]
+   },
    "parts_done": {
     "019": {
      "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
@@ -7173,17 +7184,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "019",
-     "040"
-    ]
    }
   },
   {
@@ -7478,6 +7478,17 @@
    "blocked_by": [],
    "text_hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
    "status": "done",
+   "done": {
+    "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
+   },
    "parts_done": {
     "016": {
      "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
@@ -7504,17 +7515,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "016",
-     "036"
-    ]
    }
   },
   {
@@ -7550,6 +7550,17 @@
    "blocked_by": [],
    "text_hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
    "status": "done",
+   "done": {
+    "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
+   },
    "parts_done": {
     "016": {
      "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
@@ -7574,17 +7585,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "016",
-     "036"
-    ]
    }
   },
   {
@@ -7970,6 +7970,20 @@
    "blocked_by": [],
    "text_hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
    "status": "done",
+   "done": {
+    "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015",
+     "016",
+     "026",
+     "037"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
@@ -8035,20 +8049,6 @@
      "run_id": "51925614754",
      "sha": "05bfeb577d130825089726199762d2eae8d20c88"
     }
-   },
-   "done": {
-    "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
-    "date": "2026-12-26",
-    "card": "037",
-    "branch": "erp/037-debt-and-cash-reports-print",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "015",
-     "016",
-     "026",
-     "037"
-    ]
    }
   },
   {
@@ -8233,6 +8233,17 @@
    "blocked_by": [],
    "text_hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
    "status": "done",
+   "done": {
+    "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "039"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
@@ -8256,17 +8267,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "039"
-    ]
    }
   },
   {
@@ -8349,6 +8349,18 @@
    "blocked_by": [],
    "text_hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
    "status": "done",
+   "done": {
+    "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034",
+     "039"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
@@ -8384,18 +8396,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "034",
-     "039"
-    ]
    }
   },
   {

@@ -43,6 +43,11 @@ export interface PayRow {
   /** This person raised it, and somebody else is to agree. */
   own: boolean
   payment: { at: string; confirmed: boolean } | null
+  /**
+   * Its debt is kept in «Бухгалтерия»: the receipt it was taken by, what is left on it there, and where it is paid. The
+   * balance above is what both agree is still owed (lib/invoices/books-link.ts).
+   */
+  books: { number: string; href: string; payHref: string; left: number } | null
 }
 
 // ─── The consent ─────────────────────────────────────────────────────────────
@@ -88,6 +93,7 @@ export function groupOf(row: { kind: PayKind; status: string; balance: number; c
   if (row.kind === "eqaime" || row.status === "draft") return "new"
   if (row.status === "cancelled") return "off"
   if (row.status === "paid" || row.status === "executed") return "paid"
+  if (row.kind === "bill" && row.balance <= 0 && OPEN_BILL_STATUSES.includes(row.status)) return "paid"
   if (row.consent === "refused" || row.status === "rejected") return "no"
   if (row.kind === "bill" && !OPEN_BILL_STATUSES.includes(row.status)) return "off"
   if (row.balance <= 0) return "paid"

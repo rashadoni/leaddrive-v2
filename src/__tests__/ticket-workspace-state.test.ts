@@ -80,14 +80,11 @@ describe("ticket workspace navigation state", () => {
 
   it("keeps queue and case work above narrow-screen overflow", () => {
     expect(queueSource).toContain('descriptionClassName="hidden sm:block"')
-    expect(detailSource).toContain('className="flex min-w-0 overflow-x-auto')
-    expect(detailSource).toContain('sm:grid sm:grid-cols-4 sm:overflow-hidden')
-    expect(detailSource).toContain("sm:grid-cols-4")
-    expect(detailSource).toContain("xl:grid-cols-7")
-    expect(detailSource).toContain('className="grid min-w-0 gap-4 lg:grid-cols-3"')
-    expect(detailSource).toContain('className="flex min-w-0 flex-col gap-4 lg:col-span-2"')
+    // The conversation first, the widgets beside it only where there is room; the way of the request is four short words.
+    expect(detailSource).toContain("lg:grid-cols-[minmax(0,1fr)_320px]")
+    expect(detailSource).toContain("<CasePath")
+    expect(readFileSync("src/components/support/desk/desk-case.tsx", "utf8")).toContain("grid grid-cols-4")
     expect(detailSource).toContain('className="support-case-workspace"')
-    expect(detailSource).toContain("max-w-full whitespace-normal")
   })
 
   it("exposes recoverable ticket and partial-context states", () => {

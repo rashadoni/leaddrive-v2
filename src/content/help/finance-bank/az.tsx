@@ -1,69 +1,116 @@
 "use client"
 
-/** Finance → Bank: the statement uploaded, its lines sorted out, a mistake undone (2026-12-15). */
-import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
+/** Finance → Bank: the statement, the questions, came and went, the cash desk (rewritten 2026-12-27 with the screen). */
+import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
 
 export default function FinanceBankHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="Mühasib və ya biznes sahibisiniz" goal="Hesablarda nə qədər pul olduğunu bilmək və ödənişləri əl ilə qeyd etməmək">
-        <HelpKey>Maliyyə</HelpKey> bölməsində <HelpKey>Bank</HelpKey> vərəqini açın. Bura internet-bankdan çıxarış yüklənir: CRM hər hesabda qalığı göstərir və müştəri və təchizatçı hesablarından hansının ödəndiyini tapır.
+      <HelpScenario persona="Mühasib və ya biznes sahibisiniz" goal="Hesablarda və kassada nə qədər pul olduğunu bilmək və ödənişləri əl ilə qeyd etməmək">
+        Menyudan <HelpKey>Bank</HelpKey> bölməsini açın. İnternet-bankdan çıxarış yükləyirsiniz: CRM qalığı göstərir, hansı hesabların ödənildiyini tapır, bilmədiyini isə sizdən soruşur.
       </HelpScenario>
 
       <HelpSection title="Çıxarışı necə yükləməli">
         <HelpStep n={1}>
-          <p>Hələ hesab yoxdursa, hesabı əlavə edin: adı, bank, hesab nömrəsi (IBAN) və valyuta.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">«Qalıq ilk çıxarışdan sonra görünəcək» yazısı olan hesab kartı.</HelpCallout>
+          <p>Hələ hesab yoxdursa, <HelpKey>Hesab əlavə et</HelpKey> düyməsini basın: adı, bank və valyuta kifayətdir.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hesab yuxarıda, qalıqların yanında görünür.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>İnternet-bankda lazımi günlər üçün çıxarışı Excel (.xlsx), CSV, MT940 və ya 1C üçün fayl kimi yükləyin. PDF uyğun deyil.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Fayl kompüterinizdədir.</HelpCallout>
+          <p>İnternet-bankda lazımi günlərin çıxarışını Excel (.xlsx), CSV, MT940 və ya 1C faylı kimi yükləyin. PDF uyğun deyil.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Fayl kompüterinizdədir. CRM bankın özü ilə bağlı deyil.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p><HelpKey>Çıxarışı yüklə</HelpKey> düyməsini basın, hesabı və faylı seçin, sonra <HelpKey>Oxu</HelpKey>.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Neçə sətrin oxunduğu və neçəsinin yeni olduğu yazılır. Hesab kartında çıxarışın son gününə qalıq görünür.</HelpCallout>
+          <p><HelpKey>Çıxarış yüklə</HelpKey> düyməsini basın, hesabı seçin, sonra <HelpKey>Fayl seç</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Neçə sətrin oxunduğu və neçəsinin yeni olduğu yazılır, qalıq yenilənir.</HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
-          <p>CRM sütunları tanımasa, cədvəli göstərəcək. Hər sütunun üstündə onda nə olduğunu seçin: tarix, mədaxil, məxaric, təyinat. <HelpKey>Çıxarışı oxu</HelpKey> düyməsini basın.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">CRM cavabı yadda saxlayır: bu bankın növbəti çıxarışını özü oxuyacaq.</HelpCallout>
+          <p>CRM cədvəli ilk dəfə görürsə, sütunları göstərir. Hər birinin altında nə olduğunu yoxlayın və <HelpKey>Düzdür, oxu</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Cavab yadda qalır: bu bankın növbəti çıxarışında soruşmayacaq.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Sətirlərə necə baxmalı">
+      <HelpSection title="CRM-in tapdıqlarını təsdiqləyin">
         <HelpStep n={1}>
-          <p><HelpKey>Baxılmalı</HelpKey> vərəqini açın. Hər sətrin altında CRM onun nəyə oxşadığını və niyə yazır: nömrə təyinatdadır, eyni VÖEN, eyni məbləğ.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">CRM əmin olanda yuxarıda «Hamısını təsdiqlə» düyməsi görünür.</HelpCallout>
+          <p><HelpKey>Baxıb təsdiqlə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər sətirdə hansı hesabın ödənildiyi və CRM-in niyə belə düşündüyü yazılıb: nömrə, VÖEN, məbləğ.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>İpucu düzdürsə, <HelpKey>Bəli, odur</HelpKey> düyməsini basın. Deyilsə — <HelpKey>Müştəri hesabını seç</HelpKey> və ya <HelpKey>Təchizatçı hesabını seç</HelpKey> və lazım olanı tapın.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Ödəniş hesaba çıxarışda göstərilən günlə yazılır. Hesab ödənilmiş və ya qismən ödənilmiş olur.</HelpCallout>
+          <p>Şübhəli olanın işarəsini götürün və <HelpKey>Təsdiqlə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Ödənişlər bankdakı günlə yazılır, hesabların borcu azalır. İşarəsi götürülən sətir suallara keçir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Suallara cavab verin">
+        <HelpStep n={1}>
+          <p><HelpKey>Suallar</HelpKey> görünüşündə bir sual durur: bank nə yazıb və CRM nə düşünür. Düzdürsə, <HelpKey>Hə, odur</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Ödəniş yazılır. Pul hesabdan azdırsa, nə qədər borc qalacağı əvvəlcədən yazılıb.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Başqa şeydirsə, yandakı düymələrdən seçin: <HelpKey>Bank komissiyası</HelpKey>, <HelpKey>Əmək haqqı</HelpKey>, <HelpKey>Vergi</HelpKey>, <HelpKey>Öz hesabımıza köçürmə</HelpKey>, ya da <HelpKey>Başqa hesab-faktura</HelpKey> və <HelpKey>Təchizatçının hesabı</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Öz hesablarınız arasında köçürmə nə gəlir, nə xərc sayılır. Eyni əməliyyat təkrar olunanda CRM əvvəlki cavabınızı təklif edir.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Bank komissiyasını, əmək haqqını, vergiləri və ya öz hesablarınız arasında köçürməni <HelpKey>Digər…</HelpKey> ilə qeyd edin. Nəzərə alınmalı olmayanı — <HelpKey>Keç</HelpKey>.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Sətir «Baxılıb»a keçir. Öz hesablar arasında köçürmə nə gəlir, nə xərc sayılır.</HelpCallout>
+          <p>Bilmirsinizsə, <HelpKey>Bilmirəm, sonra</HelpKey>. Heç nə yazılmamalıdırsa, <HelpKey>Bu sətri nəzərə alma</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Növbəti sual açılır. Keçdiyiniz sual siyahıda qalır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Gələn və gedən pul">
+        <HelpStep n={1}>
+          <p><HelpKey>Gələn və gedən pul</HelpKey> görünüşünü açın və ayı, hesabı və ya kassanı seçin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Yuxarıdakı üç rəqəm aşağıdakı siyahının cəmidir. <HelpKey>Gəlib</HelpKey> və ya <HelpKey>Gedib</HelpKey> üstünə basanda yalnız o tərəf qalır.</HelpCallout>
+        </HelpStep>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Bank təsdiqləyib">Pul çıxarışda var və nə olduğu deyilib.</HelpDef>
+          <HelpDef term="Yoxlanmayıb">Pul çıxarışda var, nə olduğu hələ deyilməyib. Məbləğ cəmə daxildir.</HelpDef>
+          <HelpDef term="Çıxarışda yoxdur">Ödəniş əllə yazılıb, amma o günün çıxarışında yoxdur. Yoxlayın: bəlkə pul getməyib.</HelpDef>
+          <HelpDef term="Günü məlum deyil">Hesab ödənilmiş kimi qeyd olunub, ödənişin özü yazılmayıb. Hesabın öz gününə qoyulub.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpSection title="Hesablar və kassa">
+        <HelpStep n={1}>
+          <p><HelpKey>Hesablar</HelpKey> görünüşündə kassanın yanında <HelpKey>Qalığı yaz</HelpKey> düyməsini basın və kassada nə qədər pul olduğunu yazın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Kassa qalıqların yanında görünür. Sonra yazılan nağd ödənişlər onu özü dəyişir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Yüklədiyiniz fayllar aşağıdadır: <HelpKey>Endir</HelpKey> faylı qaytarır.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Heç bir sətrinə cavab verilməyibsə, administrator çıxarışı silə bilər.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpSection title="Səhvi necə düzəltməli">
         <HelpStep n={1}>
-          <p><HelpKey>Baxılıb</HelpKey> vərəqini açın və sətrin yanında <HelpKey>Ləğv et</HelpKey> düyməsini basın.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Sətir yenidən qərar gözləyir. Onun qeyd etdiyi ödəniş hesabdan silinir.</HelpCallout>
+          <p>Cavabdan dərhal sonra ekranın aşağısındakı mesajda <HelpKey>Geri al</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Sətir yenidən cavab gözləyir, yazdığı ödəniş silinir.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Səhvən yüklənmiş çıxarışı, heç bir sətrinə baxılmayıbsa, «Yüklənmiş çıxarışlar» siyahısında silmək olar.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Çıxarış və sətirləri yox olur.</HelpCallout>
+          <p>Sonra bunu administrator edir: <HelpKey>Gələn və gedən pul</HelpKey> siyahısında ödənişi açır və <HelpKey>Səhvdir, yenidən yoxla</HelpKey> basır.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Əllə yazılmış ödənişdə düymənin adı <HelpKey>Ödənişi geri al</HelpKey> olur.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="«Mühasibat» da işləyirsə">
+        <HelpStep n={1}>
+          <p>Hesabı uçot aparırsa, onun çıxarışına yalnız «Mühasibat»da cavab verilir: eyni əməliyyat iki dəfə yazılmır. <HelpKey>Çıxarışı aç</HelpKey> düyməsi ora aparır. Burada bütün gələn və gedən pul yenə görünür.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Uçota düşməyib</HelpKey> filtri müştərinin burada yazılmış, amma uçota düşməmiş ödənişlərini göstərir, məsələn, kartla ödənişi. <HelpKey>Uçota gətir</HelpKey> düyməsi hazır doldurulmuş sənədi açır.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Uçotun aparmadığı hesablar, məsələn, dollar hesabı, əvvəlki kimi burada yoxlanılır.</p>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Eyni çıxarışı və ya üst-üstə düşən günlərin çıxarışını yenidən yükləmək dublikat yaratmır: CRM olan sətirləri tanıyır.</li>
-          <li>Ödəniş artıq əl ilə qeyd olunubsa, CRM sətri ikinci dəfə yazmağı yox, onunla bağlamağı təklif edəcək.</li>
-          <li>«İcmal»dakı qalıq son çıxarışlara görə seçilmiş valyutada bütün hesabların qalıqlarının cəmidir.</li>
+          <li>Eyni çıxarışı yenidən yükləmək dublikat yaratmır: CRM olan sətirləri tanıyır.</li>
+          <li>Ödənişi əvvəl əllə yazmısınızsa, CRM bank sətrini ona bağlayır, ikinci dəfə yazmır.</li>
+          <li>Çıxarış bir həftədən köhnədirsə, hesabın yanında yazılır.</li>
         </ul>
       </HelpCallout>
 
-      <HelpCallout kind="security">Çıxarışı və faylını «Maliyyə» açıq olan şəxslər görür. Fayl şifrələnmiş saxlanılır. Sətirlərə ödəniş qeyd edə bilənlər baxa bilər.</HelpCallout>
+      <HelpCallout kind="security">Çıxarışı «Maliyyə» açıq olan əməkdaşlar görür. Fayl şifrələnmiş saxlanılır. Suallara ödəniş yaza bilən əməkdaşlar cavab verir.</HelpCallout>
     </div>
   )
 }

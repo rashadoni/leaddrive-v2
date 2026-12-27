@@ -11,6 +11,9 @@
  */
 import { pathToFileURL } from "node:url"
 
+/** One run films one section: each has a company of its own. */
+export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : "personnel")
+
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
 export const EVENING = ["personnel-reports"]
@@ -21,8 +24,10 @@ export const BEFORE_NINE = "08:52", MIDDAY = "14:20", AFTER_SIX = "18:20", PER_M
 export function filmPlan(lessons, languages) {
   const all = lessons.split(" "), langs = languages.split(",")
   if (new Set(all).size !== all.length || new Set(langs).size !== langs.length) throw new Error("the same lesson or language twice")
-  const parts = []
-  if (all[0].startsWith("warehouse-")) parts.push({ name: "warehouse", clock: "", lessons: all })
+  const parts = [], section = sectionOf(all[0])
+  if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
+  if (section === "warehouse") parts.push({ name: "warehouse", clock: "", lessons: all })
+  else if (section === "finance") for (let i = 0; i < all.length; i += PER_MACHINE) parts.push({ name: `finance-${i / PER_MACHINE + 1}`, clock: MIDDAY, lessons: all.slice(i, i + PER_MACHINE) })
   else {
     const mornings = all.filter((one) => one in MORNING), evenings = all.filter((one) => EVENING.includes(one)), days = all.filter((one) => !(one in MORNING) && !EVENING.includes(one))
     if (mornings.length) parts.push({ name: "morning", clock: BEFORE_NINE, lessons: mornings })

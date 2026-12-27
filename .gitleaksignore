@@ -23,3 +23,7 @@ c50310215033d5781b80973264e4070cf67fed38:src/__tests__/lib-loyalty-till-scanner.
 # line is the first wording of this very comment, which quoted it.
 6c9ae686ac859af09648d5445b0f5fe6865c1ccc:src/app/(dashboard)/leads/[id]/page.tsx:linkedin-client-id:82
 1e8e44cc9324c8330a6dc51c6ce21cfefc9b6625:.gitleaksignore:linkedin-client-id:22
+
+# A list of migration folders in the test of «Maliyyə» beside «Mühasibat»: a folder whose name says «access» stands before
+# the next one, and the detector took the next name for its key.
+12eb23370c62664187b503d11a91d11809576f5c:src/__tests__/finance-beside-books-postgres.test.ts:generic-api-key:72

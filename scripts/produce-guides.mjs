@@ -485,8 +485,10 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       const unit = units[i];
       const durMs = audio[i]?.durationMs ?? 6000;
 
-      if (unit.route && unit.route !== currentRoute) {
-        await gotoRoute(unit.route, [unit.ready ?? []].flat().filter(Boolean));
+      // An address only the page before knows — a customer's own link to the invoice just sent — is given by a function.
+      const route = typeof unit.route === "function" ? await unit.route(page, lang) : unit.route;
+      if (route && route !== currentRoute) {
+        await gotoRoute(route, [unit.ready ?? []].flat().filter(Boolean));
         await injectCursor(page); // navigation blew away the overlay
       }
       // A scene may name the element its picture depends on (`ready`); the

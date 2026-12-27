@@ -68,7 +68,7 @@ export function MoneyAheadChart({ due, money: ahead, bucket, onBucket }: { due: 
       </div>
       {verdict
         ? <p data-testid="ahead-verdict" className={cn("rounded-[13px] px-3.5 py-2 text-[14.5px] font-semibold text-[#fff8f2]", ahead.left! < 0 ? "bg-[#7c2418]" : "bg-white/10")}>{verdict}</p>
-        : <p className="text-[14.5px] text-[#dcc9ba]" data-testid="ahead-unknown">{t("ahead.unknown")} <Link href="/finance?tab=bank" className={darkLink}>{t("ahead.upload")}</Link></p>}
+        : <p className="text-[14.5px] text-[#dcc9ba]" data-testid="ahead-unknown">{t("ahead.unknown")} <Link href="/finance/bank?job=bank-statement" className={darkLink}>{t("ahead.upload")}</Link></p>}
       {known && ahead.unknown.length > 0 && <p className="text-[13.5px] text-[#dcc9ba]">{t("ahead.others", { names: ahead.unknown.join(", ") })}</p>}
     </div>
   )

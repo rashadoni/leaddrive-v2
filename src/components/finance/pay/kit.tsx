@@ -26,10 +26,11 @@ export async function askPay<T = unknown>(url: string, method: "GET" | "POST" | 
 
 export function usePayWords() {
   const t = useTranslations("payBoard")
+  const books = useTranslations("financeBooks")
   const locale = useLocale()
   const money = (amount: number, currency: string) => sumText(amount, currency, locale)
   return {
-    t, locale, money,
+    t, books, locale, money,
     day: (value: string | null | undefined) => dayText(value, locale),
     /** The code of a refusal in the reader's words; one the screen does not know is not shown as it came. */
     refusal: (error: unknown) => {
@@ -51,16 +52,18 @@ export const PAY_TONE: Record<"bad" | "wait" | "good" | "off", string> = {
 
 /** The state of a payment in words, and the one thing worth adding to it. */
 export function payState(row: PayRow, words: PayWords): { tone: keyof typeof PAY_TONE; title: string; sub: string } {
-  const { t, day } = words
+  const { t, day, books } = words
   const due = row.dueDate ? t("state.until", { day: day(row.dueDate) }) : t("state.noDay")
   const agreed = row.consent.state === "given" && row.consent.by ? t("state.agreed", { name: row.consent.by }) : null
+  // Its debt is kept in the accounting: what is said beside the day is where it is paid.
+  const there = row.books ? books("pay.there") : null
   const left = row.late === null ? t("state.canPay") : row.late === 0 ? t("state.today") : t("state.left", { days: -row.late })
   const states: Record<PayGroup, () => ReturnType<typeof payState>> = {
-    late: () => ({ tone: "bad", title: t("state.late", { days: row.late ?? 0 }), sub: agreed ?? t("state.canPay") }),
+    late: () => ({ tone: "bad", title: t("state.late", { days: row.late ?? 0 }), sub: there ?? agreed ?? t("state.canPay") }),
     ask: () => ({ tone: "wait", title: t("state.asks"), sub: row.late !== null && row.late > 0 ? t("state.late", { days: row.late }) : due }),
-    week: () => ({ tone: "good", title: left, sub: agreed ?? due }),
-    later: () => ({ tone: "good", title: left, sub: agreed ?? due }),
-    paid: () => ({ tone: "good", title: t("state.paid"), sub: row.payment ? t(row.payment.confirmed ? "state.inBank" : "state.notInBank", { day: day(row.payment.at) }) : "" }),
+    week: () => ({ tone: "good", title: left, sub: there ?? agreed ?? due }),
+    later: () => ({ tone: "good", title: left, sub: there ?? agreed ?? due }),
+    paid: () => ({ tone: "good", title: t("state.paid"), sub: row.books && row.payment ? books("pay.paid", { day: day(row.payment.at) }) : row.payment ? t(row.payment.confirmed ? "state.inBank" : "state.notInBank", { day: day(row.payment.at) }) : "" }),
     no: () => ({ tone: "off", title: t("state.refused"), sub: [row.consent.by, row.consent.reason].filter(Boolean).join(": ") }),
     new: () => ({ tone: "off", title: t(row.kind === "eqaime" ? "state.unseen" : "state.draft"), sub: `${t(`source.${row.source}`)}, ${day(row.day)}` }),
     off: () => ({ tone: "off", title: t("state.off"), sub: "" }),
