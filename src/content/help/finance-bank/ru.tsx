@@ -44,6 +44,17 @@ export default function FinanceBankHelpRu() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Как проверить расходы">
+        <HelpStep n={1}>
+          <p>Откройте вверху вкладку <HelpKey>Проверка расходов</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">CRM показывает расходы из выписок за 12 месяцев, на которые стоит посмотреть: один платёж ушёл дважды, ежемесячный платёж подорожал, сумма без документа уходит каждый месяц.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>На каждой карточке выберите ответ: что вы сделаете или что расход верный.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Ответ запоминается, карточка уходит вниз. <HelpKey>Вернуть</HelpKey> возвращает её. Сама CRM ничего не отменяет и денег обратно не просит.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Как исправить ошибку">
         <HelpStep n={1}>
           <p>Откройте <HelpKey>Разобрано</HelpKey> и нажмите <HelpKey>Отменить</HelpKey> у строки.</p>

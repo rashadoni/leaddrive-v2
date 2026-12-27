@@ -44,6 +44,17 @@ export default function FinanceBankHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Xərclərə necə baxmalı">
+        <HelpStep n={1}>
+          <p>Yuxarıda <HelpKey>Xərclərə nəzər</HelpKey> vərəqini açın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">CRM son 12 ayın çıxarışlarından baxmağa dəyən xərcləri göstərir: eyni ödəniş iki dəfə gedib, hər aylıq ödəniş bahalaşıb, sənədi olmayan məbləğ hər ay çıxır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Hər kartda cavab seçin: nə edəcəksiniz, ya da xərc düzdür.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Cavab yadda qalır və kart aşağı keçir. <HelpKey>Geri al</HelpKey> onu qaytarır. CRM özü heç nəyi ləğv etmir və geri istəmir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Səhvi necə düzəltməli">
         <HelpStep n={1}>
           <p><HelpKey>Baxılıb</HelpKey> vərəqini açın və sətrin yanında <HelpKey>Ləğv et</HelpKey> düyməsini basın.</p>

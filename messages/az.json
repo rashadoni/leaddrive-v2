@@ -56894,6 +56894,16 @@
       "margin": "Marja, %"
     }
   },
+  "discountCost": {
+    "plain": "Marja {percent}%, qazanc {profit}",
+    "below": "Mallar alış qiymətindən ucuz satılır: zərər {sum}",
+    "more": "Eyni qazanc üçün {percent}% çox satmaq lazımdır",
+    "cut": "Endirimin qiyməti {off}. Qazanc {before} əvəzinə {profit}.",
+    "loss": "Bu endirimlə {sum} zərər edirsiniz",
+    "gone": "Bu endirimlə qazanc qalmır",
+    "unknown": "{count} sətrin alış qiyməti yoxdur ({names}), ona görə endirimin qiyməti hesablanmır.",
+    "hidden": "Bunu yalnız alış qiymətini görən işçilər görür. Müştəri görmür."
+  },
   "cashForecast": {
     "title": "Pul proqnozu",
     "toLetter": "Bazar ertəsi məktubu",

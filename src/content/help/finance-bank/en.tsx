@@ -44,6 +44,17 @@ export default function FinanceBankHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="How to check the expenses">
+        <HelpStep n={1}>
+          <p>Open the <HelpKey>Expense check</HelpKey> tab at the top.</p>
+          <HelpCallout kind="see" label="What you will see">CRM points at expenses of the last 12 months of statements worth a look: one payment sent twice, a monthly one that got dearer, a sum with no document that leaves every month.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>On each card choose an answer: what you will do, or that the expense is right.</p>
+          <HelpCallout kind="see" label="What you will see">The answer is remembered and the card moves down. <HelpKey>Take back</HelpKey> returns it. CRM itself cancels nothing and asks nothing back.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Correct a mistake">
         <HelpStep n={1}>
           <p>Open <HelpKey>Sorted out</HelpKey> and press <HelpKey>Undo</HelpKey> on the line.</p>

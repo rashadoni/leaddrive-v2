@@ -56898,6 +56898,16 @@
       "margin": "Margin, %"
     }
   },
+  "discountCost": {
+    "plain": "Margin {percent}%, profit {profit}",
+    "below": "Sold below the purchase price: a loss of {sum}",
+    "more": "To earn the same you need to sell {percent}% more",
+    "cut": "The discount costs {off}. Profit {profit} instead of {before}.",
+    "loss": "With this discount you lose {sum}",
+    "gone": "With this discount no profit is left",
+    "unknown": "{count, plural, one {# line has} other {# lines have}} no purchase price ({names}), so the price of the discount is not counted.",
+    "hidden": "Only those who see purchase prices see this. The customer does not."
+  },
   "cashForecast": {
     "title": "Cash forecast",
     "toLetter": "Monday letter",
