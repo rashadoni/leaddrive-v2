@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { EVENING, filmPlan, MORNING } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING, sectionOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -67,7 +67,7 @@ describe("the narration", () => {
 
   it("has the words of every scene in every language, and calls a scene without them an error", async () => {
     const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: unknown[] }>
-    for (const slug of Object.keys(scenarios).filter((name) => name.startsWith("personnel-"))) {
+    for (const slug of Object.keys(scenarios).filter((name) => name.startsWith("personnel-") || sectionOf(name) !== "personnel")) {
       for (const lang of ["az", "ru", "en"]) expect(sceneTexts(scenarios[slug], slug, lang), `${slug}.${lang}`).toHaveLength(scenarios[slug].scenes!.length)
     }
     expect(() => sceneTexts({ scenes: [{ voice: { az: "Salam" } }] }, "x", "ru")).toThrow("x.ru: scene 1 has no text")
@@ -155,6 +155,22 @@ describe("who films what", () => {
     expect(new Set(include.map((one) => one.name)).size).toBe(include.length)
     for (const one of include) expect(one.lessons.split(" ").length).toBeLessThanOrEqual(5)
     expect(() => filmPlan("personnel-today personnel-today", "az")).toThrow("twice")
+  })
+
+  // «Maliyyə» (2026-12-27): its company lives by the day the films are set on, so its machines are given the hour too.
+  it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    const lessons = all.filter((name) => sectionOf(name) === "finance")
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
+    const { include } = filmPlan(lessons.join(" "), "az,ru,en")
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 5, 5, 5, 5])
+    expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
+    expect(sectionOf("invoice-shipment")).toBe("warehouse")
+    expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
+    // The workflow chooses the company, the person and the books by the same names.
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    expect(workflow).toContain("node scripts/help-video/finance-film-seed.mjs")
+    expect(workflow).toContain("env.SECTION == 'finance' && 'numune-reklam'")
   })
 
   // «Günü başlat» pressed at half past two is a lesson about being five hours late.

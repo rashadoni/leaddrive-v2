@@ -21,6 +21,8 @@ export type TicketListParams = {
   scope: TicketListScope | null
   query: string
   withCounts: boolean
+  /** Whose turn it is and the last word everybody sees, for the desk's cards. */
+  withTurn: boolean
 }
 
 function positiveInt(value: string | null): number | null {
@@ -40,6 +42,7 @@ export function parseTicketListParams(searchParams: URLSearchParams): TicketList
     // `search` is the name the task "link a ticket" picker has always sent.
     query: (searchParams.get("q") ?? searchParams.get("search") ?? "").trim().slice(0, TICKET_LIST_SEARCH_MAX_LENGTH),
     withCounts: searchParams.get("counts") === "1",
+    withTurn: searchParams.get("turn") === "1",
   }
 }
 
