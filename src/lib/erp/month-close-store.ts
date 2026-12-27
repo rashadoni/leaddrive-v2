@@ -311,18 +311,31 @@ export async function cancelOperations(orgId: string, by: Closer, asked: { legal
   // Documents posted again stay posted: there is nothing of theirs to take back.
   const operations = asked.operations.filter((one) => one !== "repost")
   if (!operations.length) throw new ErpRefusal("MONTH_OPERATION_ABSENT", 409, { operation: "repost" })
-  const cancelled = await inTransaction(async (tx: Tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${asked.legalEntityId}`}))`
-    const run = await runOf(tx, orgId, asked.legalEntityId, true)
-    if (run?.stands && run.authorId !== by.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: run.authorName, month: run.month })
-    const where = { organizationId: orgId, legalEntityId: asked.legalEntityId, month: new Date(`${first(asked.month)}T00:00:00Z`), operation: { in: operations }, state: { not: "cancelled" } }
-    const rows: { documentId: string | null; operation: string }[] = await tx.erpMonthOperation.findMany({ where, select: { documentId: true, operation: true } })
-    const ids = rows.flatMap((row) => row.documentId ?? [])
-    if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
-    await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
-    return rows.map((row) => row.operation)
-  })
+  const cancelled = await inTransaction(async (tx: Tx) => { await holdClosing(tx, orgId, by, asked.legalEntityId); return cancelIn(tx, orgId, by, { ...asked, operations }) })
   if (cancelled.length) await logAudit(orgId, "update", "erp_month_close", asked.legalEntityId, asked.month, { newValue: { month: asked.month, cancelled }, userId: by.id })
+}
+/** Nobody else is closing: what is taken back is not being carried out at this moment. */
+export async function holdClosing(tx: Tx, orgId: string, by: Closer, legalEntityId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${legalEntityId}`}))`
+  const run = await runOf(tx, orgId, legalEntityId, true)
+  if (run?.stands && run.authorId !== by.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: run.authorName, month: run.month })
+}
+export async function cancelIn(tx: Tx, orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operations: readonly MonthOperation[] }): Promise<string[]> {
+  const where = { organizationId: orgId, legalEntityId: asked.legalEntityId, month: new Date(`${first(asked.month)}T00:00:00Z`), operation: { in: asked.operations }, state: { not: "cancelled" } }
+  const rows: { documentId: string | null; operation: string }[] = await tx.erpMonthOperation.findMany({ where, select: { documentId: true, operation: true } })
+  const ids = rows.flatMap((row) => row.documentId ?? [])
+  if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
+  await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
+  return rows.map((row) => row.operation)
+}
+
+/** «Отменить закрытие месяца» (rules D-5.9, D-5.9a): everything carried out for the month, at once; its documents posted again stay so. */
+export const cancelMonth = (orgId: string, by: Closer, asked: { legalEntityId: string; month: string }) => cancelOperations(orgId, by, { ...asked, operations: MONTH_OPERATIONS })
+
+/** The months closed from this one on, of those that have something to carry out anew: a document of this month changes what they count (rule D-6.8). */
+export async function closedFrom(orgId: string, legalEntityId: string, month: string): Promise<string[]> {
+  const kept = await keptOf(prisma, orgId, legalEntityId)
+  return [...new Set(kept.filter((one) => one.month >= month && one.operation !== "repost" && one.state !== "cancelled").map((one) => one.month))].sort()
 }
 
 /** The month a «Регламентная операция» opens in. */

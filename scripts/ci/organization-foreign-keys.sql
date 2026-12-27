@@ -214,6 +214,7 @@ BEGIN
     'erp_change_ban_log',
     'erp_change_bans',
     'erp_month_balances',
+    'erp_vat_filings',
     'erp_month_operations',
     'erp_month_runs',
     'erp_opening_checks',

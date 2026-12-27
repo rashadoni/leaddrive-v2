@@ -1,6 +1,7 @@
 /**
  * «Накладная №» of the documents that have no lines of their own to be written again for it (ERP card 040; rules E-01, E-04, E-06, E-09): what followed an
- * invoice, with the day the other side confirmed it, and the invoice of an advance. The books are not touched.
+ * invoice, with the day the other side confirmed it, and the invoice of an advance; of a receipt and a sale — when their month is closed (card 047, rule E-07).
+ * The books are not touched.
  */
 import { logAudit, prisma } from "@/lib/prisma"
 import { inTransaction } from "@/lib/erp/document-writes"
@@ -33,7 +34,7 @@ export async function writeEqaimeNumber(orgId: string, userId: string, id: strin
   const written = await inTransaction(async (tx: Tx) => {
     const [row] = (await tx.$queryRaw`
       SELECT "kind", "number", "incomingNumber", "incomingDate", "updatedAt" FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "id" = ${id} FOR UPDATE`) as { kind: string; number: string; incomingNumber: string; incomingDate: Date | null; updatedAt: Date }[]
-    if (!row || ![...RETURN_KINDS, ADVANCE_INVOICE_KIND].includes(row.kind)) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+    if (!row || ![...RETURN_KINDS, ADVANCE_INVOICE_KIND, "receipt", "sale"].includes(row.kind)) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
     if (asked.updatedAt && row.updatedAt.toISOString() !== asked.updatedAt) throw new ErpRefusal("DOCUMENT_STALE", 409)
     if (confirmedOn && !isReturnKind(row.kind)) throw new ErpRefusal("INVALID", 400, { field: "confirmedOn" })
     await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...number, ...(confirmedOn === undefined ? {} : { confirmedOn }), updatedAt: new Date() } })

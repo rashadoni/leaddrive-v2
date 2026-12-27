@@ -606,6 +606,7 @@ describe("the «Organization» filter", () => {
       "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
       "accounting/month": "«Təşkilat» is a field of the form itself, as in the program: a month is closed for one",
       "accounting/month/operation/[id]": "one operation, in its month and organization",
+      "accounting/month/open": "the month being opened is of the organization its link names",
       "accounting/month/money": "the month being closed is of one organization: it is chosen over the accounts",
       "accounting/reports/books": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
       "accounting/vat": "«Təşkilat» is a field of the form itself, as in the program: a month has one document of an organization",

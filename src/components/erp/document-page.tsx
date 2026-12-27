@@ -15,6 +15,7 @@ import { DocumentSheet } from "@/components/erp/document-frame"
 import { useDocument, type DocumentSource } from "@/components/erp/document-state"
 import { DocumentSteps, type Step } from "@/components/erp/document-steps"
 import { DocumentText } from "@/components/erp/document-text"
+import { ClosedDocument } from "@/components/erp/month-open"
 import { ServiceSteps } from "@/components/erp/service-steps"
 import { LookSwitch, useLook } from "@/components/erp/work-parts"
 
@@ -32,7 +33,8 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
   useEffect(() => { postedNow = null }, [])
   const { card, form, failed, editable, marked, posted } = work
   const looks = look && <span className="flex flex-wrap items-center gap-2"><MadeThrough type={`erp_document_${source.kind}`} id={source.id} /><LookSwitch look={look} onChange={setLook} /></span>
-  if (look === "sheet") return <DocumentSheet work={work} title={title} looks={looks} />
+  const locked = work.closed && card && <ClosedDocument key={`${card.id}|${card.updatedAt}`} work={work} />
+  if (look === "sheet") return <>{locked && <div className="px-4 pt-4 md:px-6 md:pt-6">{locked}</div>}<DocumentSheet work={work} title={title} looks={looks} /></>
 
   const steps = Boolean(form) && editable && !marked && (!card || card.state === "draft" || editing)
   /** «Keçir» of the steps leaves the document as text, with the word that it is done. */
@@ -52,6 +54,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
         </Link>
         {looks}
       </div>
+      {locked}
       {!look || !form
         ? failed
           ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>

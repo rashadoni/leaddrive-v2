@@ -50,10 +50,12 @@ export const reportLists = <T extends { operation: MonthOperation; state: Operat
 // What the screen sends
 
 const place = { legalEntityId: z.string().min(1).max(64), month: z.string().regex(MONTH) }
-/** `close` — the whole month and those before it that wait; `run` — one operation of it; `cancel` — one operation; a long closing is asked for again until it is done. */
+/** `close` — the whole month and those before it that wait; `run` — one operation of it; `cancel` — one operation; `cancel_month` — all of them; `open` — the ban moved back and the month opened (card 047); a long closing is asked for again until it is done. */
 export const monthActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close"), ...place }).strict(),
   z.object({ action: z.literal("run"), ...place, operation: z.enum(MONTH_OPERATIONS) }).strict(),
   z.object({ action: z.literal("cancel"), ...place, operation: z.enum(MONTH_OPERATIONS) }).strict(),
+  z.object({ action: z.literal("cancel_month"), ...place }).strict(),
+  z.object({ action: z.literal("open"), ...place, reason: z.string().trim().min(1).max(500) }).strict(),
 ])
 export type MonthAction = z.infer<typeof monthActionSchema>

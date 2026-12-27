@@ -14,7 +14,8 @@ import { useDocument } from "@/components/erp/document-state"
 import { EqaimeReportPage } from "@/components/erp/eqaime-report"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { erpRequest, useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { writeNumber } from "@/components/erp/month-open"
+import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { HEADS } from "@/components/erp/stock-documents"
 import { Badge, Block, BLOCK, KIND_PICTURE, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -130,10 +131,18 @@ function One(turn: Turn) {
 /** A receipt or a sale is written as from its own page, with the paper of it beside. */
 function OfDocument({ kind, ...turn }: Turn & { kind: DocumentKind }) {
   const work = useDocument({ kind, id: turn.one.id, back: { href: "/accounting/eqaime", label: "" }, fields: HEADS[kind] })
-  const { form, failed, busy, editable, change, write } = work
+  const { form, failed, busy, editable, change, write, closed } = work
+  const problemText = useErpProblem()
+  const [refused, setRefused] = useState("")
+  /** Of a closed month only the number is written (rule E-07). */
+  const save = async () => {
+    if (!closed || !form) return Boolean(await write("write"))
+    setRefused("")
+    try { await writeNumber(turn.one.id, form.incomingNumber, form.incomingDate); return true } catch (error) { setRefused(problemText(error)); return false }
+  }
   return (
-    <Digits {...turn} ready={form !== null} editable={editable} busy={busy} failed={failed} date={form?.incomingDate ?? ""} goods={(form?.lines ?? []).slice(0, 3).map((line) => line.itemName).join(", ")}
-      onNumber={(incomingNumber) => change({ incomingNumber })} onDate={(incomingDate) => change({ incomingDate })} onSave={async () => Boolean(await write("write"))} aside={<DocumentPaper work={work} />} />
+    <Digits {...turn} ready={form !== null} editable={editable || closed !== null} busy={busy} failed={failed || refused} date={form?.incomingDate ?? ""} goods={(form?.lines ?? []).slice(0, 3).map((line) => line.itemName).join(", ")}
+      onNumber={(incomingNumber) => change({ incomingNumber })} onDate={(incomingDate) => change({ incomingDate })} onSave={save} aside={<DocumentPaper work={work} />} />
   )
 }
 /** Of a return, a correction or an invoice of an advance the number is written by itself. */
@@ -146,7 +155,7 @@ function OfNumber(turn: Turn) {
     setBusy(true)
     setFailed("")
     try {
-      await warehouseRequest(`/eqaime/numbers/${encodeURIComponent(turn.one.id)}`, { method: "PATCH", body: { incomingNumber: form.incomingNumber, incomingDate: form.incomingDate || null } })
+      await writeNumber(turn.one.id, form.incomingNumber, form.incomingDate)
       return true
     } catch (error) { setFailed(problemText(error)); return false } finally { setBusy(false) }
   }

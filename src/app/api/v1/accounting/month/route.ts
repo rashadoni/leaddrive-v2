@@ -2,7 +2,8 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { monthActionSchema } from "@/lib/erp/month-close"
-import { cancelOperations, closeMonth, closerOf, placeOfOperation, readMonthClose } from "@/lib/erp/month-close-store"
+import { cancelMonth, cancelOperations, closeMonth, closerOf, placeOfOperation, readMonthClose } from "@/lib/erp/month-close-store"
+import { openMonth } from "@/lib/erp/month-open"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { MONTH } from "@/lib/erp/vat-offset"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
@@ -30,6 +31,11 @@ export const POST = withRlsAuth("accounting", "write", (req, { orgId, userId }) 
   const by = await closerOf(orgId, userId)
   if (action === "cancel") {
     await cancelOperations(orgId, by, { legalEntityId, month, operations: [parsed.data.operation] })
+    return ok({ closed: [] })
+  }
+  if (action === "cancel_month" || action === "open") {
+    if (action === "open") await openMonth(orgId, by, { legalEntityId, month, reason: parsed.data.reason })
+    else await cancelMonth(orgId, by, { legalEntityId, month })
     return ok({ closed: [] })
   }
   return ok(await closeMonth(orgId, by, { legalEntityId, month, ...(action === "run" ? { operation: parsed.data.operation } : {}) }))

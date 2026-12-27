@@ -120,6 +120,8 @@ export const linePrice = (item: { price?: string }) => (item.price ? shown(item.
 /** What «Подбор» shows of an item: with what is on the document's warehouse. */
 export interface Pickable extends FoundItem { stock: string }
 
+/** The day of the document is closed for this person (card 047): up to when, and whether they are the one who opens months. */
+export interface ClosedDay { until: string; mayOpen: boolean }
 export interface DocumentSource {
   kind: DocumentKind
   /** null — a new one: it gets its number when it is first written. */
@@ -190,6 +192,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** «Цена» stands in a new line by itself (rules B-205, B-444a). */
   const offersPrice = lineForm === "vat" || lineForm === "price"
 
+  const [closed, setClosed] = useState<ClosedDay | null>(null)
   const take = useCallback((next: DocumentCard) => {
     version.current = next.updatedAt
     setCard(next)
@@ -235,9 +238,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         setDueDays(answer.document.dueDays ?? null)
         setInvoicesOpen(answer.invoicesOpen === true)
       } else {
-        const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/${id}`)
+        const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean; closed?: ClosedDay | null }>(`${base}/${id}`)
         setEntities(answer.legalEntities)
         setInvoicesOpen(answer.invoicesOpen === true)
+        setClosed(answer.closed ?? null)
         take(answer.document)
       }
       setFailed("")
@@ -606,7 +610,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
-    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load,
   }
 }
 export type DocumentWork = ReturnType<typeof useDocument>
