@@ -142,7 +142,7 @@ export default {
         "Arayış üçün kadrlar şöbəsinə getmək lazım deyil. Aynur telefonunda Time-ı açır və «Arayışlar»a basır. Telefon əlinin altında deyilsə, eyni plitə kompüterdə, «Kabinetim»də də var.",
         "За справкой не нужно идти в отдел кадров. Айнур открывает в телефоне Time и нажимает «Справки». Нет телефона под рукой — та же плитка есть на компьютере, в «Моём кабинете».",
         "There is no need to go to HR for a certificate. Aynur opens Time on her phone and presses «Certificates». If the phone is not at hand, the same tile is on the computer, in «My kabinet»."),
-        ready: [WALL], do: async (p, l, h) => { phones.asks = await phoneOf(p, h, l, "aynur", { place: "middle" }); await phones.asks.come(); await h.holdUntil(0.4); await phones.asks.press("kabinet-tile-certificates"); await phones.asks.waitFor("kabinet-certificate-form"); } },
+        ready: [WALL], do: async (p, l, h) => { phones.asks = await phoneOf(p, h, l, "aynur", { place: "middle" }); await phones.asks.come(); await h.holdUntil(0.4); await phones.asks.press("kabinet-tile-certificates"); await phones.asks.waitFor("kabinet-certificate-kind-work"); } },
       { voice: v(
         "Nə lazım olduğunu seçir: sadəcə iş yerindən arayış, yoxsa maaşı ilə birlikdə. Sonra hara təqdim edəcəyini yazır, məsələn banka, və göndərir.",
         "Выбирает, что нужно: просто справка с места работы или вместе с окладом. Потом пишет, куда её предъявит, например в банк, и отправляет.",
