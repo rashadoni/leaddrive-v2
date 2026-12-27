@@ -26,7 +26,7 @@ const scenario: MonitoringScenario = {
   platforms: ["instagram", "web"],
   search: {
     topics: ["Zeytun Pharmaceuticals"],
-    keywords: ["Pharmonline", "Pharmastore", "Bəhruz Şiraliyev"],
+    keywords: ["Pharmonline", "Pharmastore", "Bəhruz Misal"],
     hashtags: [],
     handles: [],
     urls: [],

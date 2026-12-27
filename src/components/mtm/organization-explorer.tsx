@@ -357,7 +357,7 @@ const QUICK_HINT = {
   NO_HOURS: "explorer.hint.quickNoHours",
 } as const
 
-/** «Seymur Məmmədov» → «Seymur M.»: who was there, in a narrow column. */
+/** «Seymur Misal» → «Seymur M.»: who was there, in a narrow column. */
 function shortPersonName(name: string): string {
   const [first, second] = name.trim().split(/\s+/)
   return second ? `${first} ${second.charAt(0)}.` : name.trim()

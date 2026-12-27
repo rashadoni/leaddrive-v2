@@ -14,7 +14,7 @@ import { localDateTimeToUnambiguousUtc } from "@/lib/timezone"
 /**
  * A forgotten field workday closes itself at the company's hour.
  *
- * Client (Zeytun, Seymur Məmmədov), 2026-11-21: «Misal üçün saat 8-də
+ * A client, 2026-11-21: «Misal üçün saat 8-də
  * bağlansın əgər əllə bağlanmayıbsa… Sabaha kimi açıq qalmasın boş yerə». Not
  * after the last client of the route: agents add clients outside it. On
  * production 9 of his 11 days stayed open past their date, one of them from

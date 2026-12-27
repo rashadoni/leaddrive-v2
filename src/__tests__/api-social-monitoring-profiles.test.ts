@@ -81,7 +81,7 @@ beforeEach(() => {
   listProfiles.mockResolvedValue([])
   findCandidates.mockResolvedValue([])
   createOrUpdateProfile.mockResolvedValue({ id: "subject-1", name: "Araz Supermarket", status: "active", liveSendAllowed: false })
-  resumeProfile.mockResolvedValue({ id: "subject-1", name: "Bahruz Şiraliyev", status: "active" })
+  resumeProfile.mockResolvedValue({ id: "subject-1", name: "Bahruz Mişal", status: "active" })
   setStatus.mockResolvedValue(undefined)
   deleteProfile.mockResolvedValue(undefined)
 })

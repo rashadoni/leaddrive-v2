@@ -2,8 +2,8 @@
 /**
  * A new-doctor request for a doctor the base already has.
  *
- * Owner, 2026-12-24, from a picture: «Təsdiq et» on «Aysel Kərimova» answered a
- * red English «A matching contact already exists: Aysel Kərimova» — and the
+ * Owner, 2026-12-24, from a picture: «Təsdiq et» on «Aysel Misal» answered a
+ * red English «A matching contact already exists: Aysel Misal» — and the
  * card said nothing else, so the request could only be refused. She was
  * another agent's doctor, whom the asking agent cannot see in his app.
  */
@@ -24,19 +24,19 @@ const fetchMock = vi.fn()
 
 const doctor = {
   id: "doctor-1",
-  displayName: "Aysel Kərimova",
+  displayName: "Aysel Misal",
   specialtyName: "Oftalmoloq",
   exact: true,
   reasons: ["NAME"],
   clinics: ["Universal Hospital"],
-  agents: ["Güllü Məmmədli"],
+  agents: ["Güllü Misal"],
 }
 const request = (matches: unknown[]) => ({
   id: "r-1",
-  displayName: "Aysel Kərimova",
+  displayName: "Aysel Misal",
   specialtyName: "Oftalmoloq",
-  clinicName: "Maqsud Əlizadə",
-  requestedByAgent: { id: "a-1", name: "Elnur Dostuyev" },
+  clinicName: "Nümunə Klinikası",
+  requestedByAgent: { id: "a-1", name: "Elnur Misal" },
   matches,
 })
 const answer = (status: number, body: unknown) => ({ status, ok: status < 400, json: async () => body })
@@ -74,7 +74,7 @@ describe("a request for a doctor the base already has", () => {
     const box = queue.querySelector('[data-testid="mtm-contact-request-matches"]')
     expect(box?.textContent).toContain("Bu həkim bazada artıq var")
     expect(box?.textContent).toContain("İşləyir: Universal Hospital")
-    expect(box?.textContent).toContain("Agentlər: Güllü Məmmədli")
+    expect(box?.textContent).toContain("Agentlər: Güllü Misal")
     // No plain «Təsdiq et» that the server would refuse.
     expect(button(queue, "Təsdiq et")).toBeUndefined()
 

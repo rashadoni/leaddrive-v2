@@ -59,7 +59,7 @@ describe("who the quote names", () => {
   })
 
   it("a company's person is the addressee; a private person is the buyer, not an addressee", () => {
-    expect(quoteAddressee({ company: { name: "Oyuncaq mağazası" }, contact: { fullName: "Azad Gülmuradov" } })).toBe("Azad Gülmuradov")
+    expect(quoteAddressee({ company: { name: "Oyuncaq mağazası" }, contact: { fullName: "Azad Misal" } })).toBe("Azad Misal")
     expect(quoteAddressee({ company: null, contact: { fullName: "Leyla Kərimova" } })).toBeNull()
     expect(quoteAddressee({ company: { name: "Oyuncaq mağazası" } })).toBeNull()
   })
@@ -173,8 +173,8 @@ describe("the card's field", () => {
     expect(deal).toEqual({ kind: "deal", id: "d-1", label: "Nümunə", detail: "Numune — kameralar", companyId: null })
     expect(quoteCustomerLinksOf(deal)).toEqual({ dealId: "d-1", companyId: null, contactId: null })
 
-    const person = quoteCustomerChoiceOf({ company: { id: "c-1", name: "Oyuncaq mağazası" }, contact: { id: "p-1", fullName: "Azad Gülmuradov" } })
-    expect(person).toEqual({ kind: "person", id: "p-1", label: "Azad Gülmuradov", detail: "Oyuncaq mağazası", companyId: "c-1" })
+    const person = quoteCustomerChoiceOf({ company: { id: "c-1", name: "Oyuncaq mağazası" }, contact: { id: "p-1", fullName: "Azad Misal" } })
+    expect(person).toEqual({ kind: "person", id: "p-1", label: "Azad Misal", detail: "Oyuncaq mağazası", companyId: "c-1" })
     expect(quoteCustomerLinksOf(person)).toEqual({ dealId: null, companyId: "c-1", contactId: "p-1" })
 
     const privatePerson = quoteCustomerChoiceOf({ contact: { id: "p-2", fullName: "Leyla Kərimova" } })
@@ -197,12 +197,12 @@ describe("the card's field", () => {
     expect(quoteCustomerRows({ companies: null, people: null, deals: null })).toEqual([])
     const all = quoteCustomerRows({
       companies: [{ id: "c-1", name: "Oyuncaq mağazası" }],
-      people: [{ id: "p-1", fullName: "Azad Gülmuradov", company: { id: "c-1", name: "Oyuncaq mağazası" } }, { id: "p-2", fullName: "Leyla Kərimova", company: null }],
+      people: [{ id: "p-1", fullName: "Azad Misal", company: { id: "c-1", name: "Oyuncaq mağazası" } }, { id: "p-2", fullName: "Leyla Kərimova", company: null }],
       deals: [{ id: "d-1", name: "Kameralar", company: null }],
     })
     expect(all.map((group) => [group.kind, group.rows.map((row) => [row.label, row.detail])])).toEqual([
       ["company", [["Oyuncaq mağazası", null]]],
-      ["person", [["Azad Gülmuradov", "Oyuncaq mağazası"], ["Leyla Kərimova", null]]],
+      ["person", [["Azad Misal", "Oyuncaq mağazası"], ["Leyla Kərimova", null]]],
       ["deal", [["Kameralar", "Kameralar"]]],
     ])
   })

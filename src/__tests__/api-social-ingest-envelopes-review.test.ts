@@ -176,21 +176,21 @@ describe("GET /api/v1/social/ingest-envelopes", () => {
   })
 
   it("applies the selected mention query to the review queue", async () => {
-    const res = await GET(listRequest("?limit=20&q=B%C9%99hruz%20%C5%9Eiraliyev"))
+    const res = await GET(listRequest("?limit=20&q=B%C9%99hruz%20Misal"))
 
     expect(res.status).toBe(200)
     expect(deps.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         OR: expect.arrayContaining([
-          { text: { contains: "Bəhruz Şiraliyev", mode: "insensitive" } },
-          { url: { contains: "Bəhruz Şiraliyev", mode: "insensitive" } },
-          { canonicalUrl: { contains: "Bəhruz Şiraliyev", mode: "insensitive" } },
-          { source: { is: { query: { contains: "Bəhruz Şiraliyev", mode: "insensitive" } } } },
+          { text: { contains: "Bəhruz Misal", mode: "insensitive" } },
+          { url: { contains: "Bəhruz Misal", mode: "insensitive" } },
+          { canonicalUrl: { contains: "Bəhruz Misal", mode: "insensitive" } },
+          { source: { is: { query: { contains: "Bəhruz Misal", mode: "insensitive" } } } },
           {
             source: {
               is: {
                 subjectSources: {
-                  some: { subject: { name: { contains: "Bəhruz Şiraliyev", mode: "insensitive" } } },
+                  some: { subject: { name: { contains: "Bəhruz Misal", mode: "insensitive" } } },
                 },
               },
             },

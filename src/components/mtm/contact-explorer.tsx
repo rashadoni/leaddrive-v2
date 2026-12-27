@@ -286,7 +286,7 @@ const FIELD_KEYS_BEHIND_MORE = [...PAGE_FIELD_KEYS, ...ADVANCED_FILTER_KEYS.filt
 /** States that say the tenant has no visit norms yet, not something about this client. */
 const COVERAGE_WITHOUT_NORMS = new Set(["UNSIGNED_COVERAGE_POLICY", "NOT_APPLICABLE", "NO_OWNER"])
 
-/** «Seymur Məmmədov» → «Seymur M.»: who was there, in a narrow column. */
+/** «Seymur Misal» → «Seymur M.»: who was there, in a narrow column. */
 function shortPersonName(name: string): string {
   const [first, second] = name.trim().split(/\s+/)
   return second ? `${first} ${second.charAt(0)}.` : name.trim()

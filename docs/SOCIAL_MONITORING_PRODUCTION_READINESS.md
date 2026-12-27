@@ -11,7 +11,7 @@ and blockers as work progresses.
 
 - Production authentication and the Bravo `other authors` feed are verified.
 - PR #380 and PR #384 are merged and deployed.
-- Seven monitoring subjects are active: Araz, Bəhruz Şiraliyev, Bravo,
+- Seven monitoring subjects are active: Araz, Bəhruz Misal, Bravo,
   Brend qorunması, PharmaStore, PharmOnline, and Zeytun. The two restored
   subjects are linked only to their preserved tenant sources; source health
   remains part of the release gate.
@@ -45,7 +45,7 @@ and blockers as work progresses.
 ### P0 — inventory and safe operator controls
 
 - [x] Identify and configure the two missing monitoring subjects.
-  - The owner confirmed that the previously deleted `Bəhruz Şiraliyev` and
+  - The owner confirmed that the previously deleted `Bəhruz Misal` and
     `Brend qorunması` subjects belong to the seven-subject scope.
   - A tenant-scoped production restore reactivated both records, recreated 17
     aliases, and relinked 24 preserved sources. No source status changed and no
@@ -251,7 +251,7 @@ Aggregate dry-run result:
 ## Production subject restoration - 2026-07-18
 
 - The Brand Protection tenant now has exactly seven active monitoring subjects.
-- `Bəhruz Şiraliyev`: 16 aliases and 16 preserved web sources; all sources
+- `Bəhruz Misal`: 16 aliases and 16 preserved web sources; all sources
   remain disabled pending an explicit collection decision.
 - `Brend qorunması`: one canonical alias and eight preserved Facebook/Instagram
   sources; four are disabled and four remain limited.
@@ -273,7 +273,7 @@ Aggregate dry-run result:
   193 sources, and 453 mentions. A no-context control query saw zero tenant
   rows, confirming that FORCE RLS remained fail-closed; no bypass role was
   used.
-- `Bəhruz Şiraliyev` still has no healthy collector route. All 16 linked web
+- `Bəhruz Misal` still has no healthy collector route. All 16 linked web
   sources are disabled, have never run, and compile only to blocked
   `MANUAL_TASK` route plans. Tenant search-index configuration is disabled and
   has no endpoint, allowlist, or token record. Enabling these rows alone would
@@ -310,7 +310,7 @@ Aggregate dry-run result:
   collection or raising provider budgets.
 - A verified secret-managed Brand Protection smoke account is required before
   configuring the CI secrets and starting the formal soak.
-- `Bəhruz Şiraliyev` requires either an approved paid search provider with an
+- `Bəhruz Misal` requires either an approved paid search provider with an
   explicit cap or implementation and approval of a compatible free source.
 - The multilingual gold-set gate requires owner-reviewed labels; synthetic
   fixtures and automatic labels cannot substitute for this evidence.

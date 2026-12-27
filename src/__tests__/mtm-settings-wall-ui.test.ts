@@ -57,7 +57,7 @@ let writes: Record<string, unknown>[] = []
 let refuse: { status: number; body: unknown } | null = null
 const fieldAgents = [
   { id: "a-2", name: "Günay İbadova", status: "ACTIVE" },
-  { id: "a-1", name: "Seymur Məmmədov", status: "ACTIVE" },
+  { id: "a-1", name: "Seymur Misal", status: "ACTIVE" },
   { id: "a-3", name: "Rasim Həsənov", status: "ACTIVE" },
   { id: "a-9", name: "Uvolen Agent", status: "INACTIVE" },
 ]
@@ -445,8 +445,8 @@ describe("the bot's «агент едет к вам» link", () => {
     await press(radio(page.optCustomerEtaAgentsSelected))
     await press(buttonSaying(choice(), page.btnCustomerEtaChooseAgents))
     const list = container.querySelector('[data-testid="customer-eta-agent-list"]') as HTMLElement
-    expect([...list.querySelectorAll("label")].map((row) => row.textContent)).toEqual(["Günay İbadova", "Rasim Həsənov", "Seymur Məmmədov"])
-    await press(list.querySelector('input[aria-label="Seymur Məmmədov"]') as HTMLInputElement)
+    expect([...list.querySelectorAll("label")].map((row) => row.textContent)).toEqual(["Günay İbadova", "Rasim Həsənov", "Seymur Misal"])
+    await press(list.querySelector('input[aria-label="Seymur Misal"]') as HTMLInputElement)
     await press(list.querySelector('input[aria-label="Günay İbadova"]') as HTMLInputElement)
     await press(buttonSaying(document, page.btnCustomerEtaAgentsDone))
     await pressSave()

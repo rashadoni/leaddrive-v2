@@ -227,7 +227,7 @@ pgDescribe("booking a customer the CRM already has", () => {
       // the international form, and he keeps a second, local one.
       elvinContactId = (await prisma.contact.create({ data: {
         organizationId: ORG, fullName: "Elvin Əliyev", phone: "+994 50 111 22 33",
-        phones: ["(055) 987-65-43"], email: "elvin@zeytun.az",
+        phones: ["(055) 987-65-43"], email: "elvin@client-a.example",
       } })).id
       await prisma.contact.create({ data: { organizationId: ORG, fullName: "Elvin Quliyev", phone: "+994703035510" } })
       await prisma.contact.create({ data: { organizationId: ORG, fullName: "Köhnə müştəri", phone: "+994 50 111 22 33", isActive: false } })
@@ -266,7 +266,7 @@ pgDescribe("booking a customer the CRM already has", () => {
 
     it("finds them by name and by e-mail, and answers nothing to one letter", async () => {
       expect(await names("elvin")).toContain("Elvin Əliyev")
-      expect(await names("elvin@zeytun")).toContain("Elvin Əliyev")
+      expect(await names("elvin@client-a")).toContain("Elvin Əliyev")
       expect(await search("E")).toEqual([])
     })
 
@@ -304,7 +304,7 @@ pgDescribe("booking a customer the CRM already has", () => {
       const before = await leadCount()
       const slot = (await freeSlot(`page-${ORG}`))[0]
       const created = await book(`page-${ORG}`, slot.startsAt, {
-        name: "Elvin Əliyev", phone: "+994 50 111 22 33", email: "elvin@zeytun.az",
+        name: "Elvin Əliyev", phone: "+994 50 111 22 33", email: "elvin@client-a.example",
         client: { type: "contact", id: elvinContactId },
       })
       expect(created.status, JSON.stringify(created.body)).toBe(201)

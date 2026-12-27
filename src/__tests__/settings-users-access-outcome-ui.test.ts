@@ -512,7 +512,7 @@ describe("new user — the password says what is missing while it is typed", () 
   it("does not send a password the server would refuse, and says so next to the button", async () => {
     await openNew()
     await type(document.querySelector<HTMLInputElement>("#name"), "Aytan")
-    await type(document.querySelector<HTMLInputElement>("#email"), "aytan@zeytun.az")
+    await type(document.querySelector<HTMLInputElement>("#email"), "aytan@client-a.example")
     await type(password(), "Zeytun2026")
     const create = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Создать"))
     await act(async () => { create?.closest("form")?.requestSubmit() })

@@ -17,10 +17,10 @@ import { matchesPrismaWhere } from "./mocks/prisma-where"
 
 const ORG = "org-1"
 const PEOPLE = [
-  { id: "seymur", organizationId: ORG, name: "Seymur Məmmədov", avatar: null, role: "AGENT", status: "ACTIVE" },
+  { id: "seymur", organizationId: ORG, name: "Seymur Misal", avatar: null, role: "AGENT", status: "ACTIVE" },
   { id: "rashad", organizationId: ORG, name: "Rashad Rahimov", avatar: null, role: "AGENT", status: "ACTIVE" },
   { id: "togrul", organizationId: ORG, name: "Togrul", avatar: null, role: "MANAGER", status: "ACTIVE" },
-  { id: "saida", organizationId: ORG, name: "Saida Qojayeva", avatar: null, role: "MANAGER", status: "ACTIVE" },
+  { id: "saida", organizationId: ORG, name: "Saida Misal", avatar: null, role: "MANAGER", status: "ACTIVE" },
   { id: "boss", organizationId: ORG, name: "Admin", avatar: null, role: "ADMIN", status: "ACTIVE" },
   { id: "gone", organizationId: ORG, name: "Former Agent", avatar: null, role: "AGENT", status: "INACTIVE" },
   // Office staff (Personnel) are not MTM's people: neither ranked nor named.
@@ -42,12 +42,12 @@ describe("the MTM leaderboard", () => {
     const rankings = await computeMtmRankings(ORG, new Date("2026-10-01T00:00:00.000Z"), new Date("2026-10-16T12:00:00.000Z"))
 
     expect(rankings.map((row) => [row.rank, row.name, row.score])).toEqual([
-      [1, "Seymur Məmmədov", 30],
+      [1, "Seymur Misal", 30],
       [2, "Rashad Rahimov", 0],
     ])
   })
 
   it("names who it leaves out, so nobody wonders where the managers went", async () => {
-    expect(await readMtmLeaderboardNotRanked(ORG)).toEqual(["Admin", "Saida Qojayeva", "Togrul"])
+    expect(await readMtmLeaderboardNotRanked(ORG)).toEqual(["Admin", "Saida Misal", "Togrul"])
   })
 })

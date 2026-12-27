@@ -4276,9 +4276,9 @@ HRM при этом не включается, лицо и отпечатки н
 читают веб, Route Field и отчёты; миграция `20270228090000_mtm_contact_name_first` перевернула только строки, собранные как
 «Фамилия Имя».
 
-- **Имя клиента собирает `composePersonName`**, имя из одного поля делит `splitPersonName`: агенты пишут и «Abbasova Ülviyyə»,
+- **Имя клиента собирает `composePersonName`**, имя из одного поля делит `splitPersonName`: агенты пишут и «Misalova Ülviyyə»,
   фамилия узнаётся по окончанию. Новый путь, который создаёт клиента, берёт их.
-- **Поиск по имени — `personNameContains`** (по словам): «Abbasova Rəna» находит «Rəna Abbasova».
+- **Поиск по имени — `personNameContains`** (по словам): «Misalova Rəna» находит «Rəna Misalova».
 
 ## MTM: где начат день — `src/lib/mtm/workday-start-place.ts` (2026-12-08)
 
@@ -5119,7 +5119,7 @@ zəngdən sonra», «Yazma və təhlil»; у плитки — рисунок (`v
 
 ## MTM: заявка на врача, который уже есть в базе — `src/lib/mtm/contact-create-request.ts` (2026-12-24)
 
-Владелец по снимку: «Təsdiq et» на «Aysel Kərimova» ответил английским «A matching contact already exists», и одобрить
+Владелец по снимку: «Təsdiq et» на «Aysel Misal» ответил английским «A matching contact already exists», и одобрить
 заявку было нельзя; «а почему тогда агент не смог найти». Из 29 ждущих заявок Зейтуна 4 называли врача другого агента
 (в приложении агент видит только своих), 6 — его же врача, 3 — однофамильца с другой специальностью.
 
