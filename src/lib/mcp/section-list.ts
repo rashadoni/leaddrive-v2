@@ -363,6 +363,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["accounting/operations/balances", "Balances of accounts on a day; organization (id from accounting/legal-entities) and day (YYYY-MM-DD) are required, codes are comma-separated", () => import("@/app/api/v1/accounting/operations/balances/route"), { filters: "organization day codes without" }],
     ["accounting/movements", "Entries of one document; document (its id) is required", () => import("@/app/api/v1/accounting/movements/route"), { filters: "document" }],
     ["accounting/legal-entities", "The company's legal entities", () => import("@/app/api/v1/accounting/legal-entities/route")],
+    ["accounting/product-profit", "Profit by product: sales without VAT less the cost of goods; period is month, last, quarter or year", () => import("@/app/api/v1/accounting/product-profit/route"), { filters: "period" }],
     ["accounting/reports/[report]", "A report; id is one of balance, account, card, analysis, subkonto; from and to are required, YYYY-MM-DD; for account, card and analysis settings names the account: {\"account\":\"211\"}", () => import("@/app/api/v1/accounting/reports/[report]/route"), { filters: "from to organization settings" }],
     ["accounting/cost", "Month closing and cost", () => import("@/app/api/v1/accounting/cost/route"), { filters: "from" }],
     ["accounting/contracts", "Contracts and debts; side: whom we owe or who owes us", () => import("@/app/api/v1/accounting/contracts/route"), { filters: "side party view" }],

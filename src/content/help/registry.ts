@@ -100,6 +100,7 @@ export type HelpSlug =
   | "finance-overview"
   | "finance-bills"
   | "finance-forecast"
+  | "product-profit"
   | "finance-bank"
   | "profitability"
   | "pricing"
@@ -1424,6 +1425,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./subscriptions/en")),
       ru: lazy(() => import("./subscriptions/ru")),
       az: lazy(() => import("./subscriptions/az")),
+    },
+  },
+  "product-profit": {
+    title: { en: "Profit by product", ru: "Прибыль по товарам", az: "Məhsul üzrə qazanc" },
+    subtitle: {
+      en: "Which goods earn and which are sold at a loss.",
+      ru: "Какой товар зарабатывает, а какой продаётся в убыток.",
+      az: "Hansı mal qazandırır, hansı zərərinə satılır.",
+    },
+    content: {
+      en: lazy(() => import("./product-profit/en")),
+      ru: lazy(() => import("./product-profit/ru")),
+      az: lazy(() => import("./product-profit/az")),
     },
   },
   "finance-forecast": {

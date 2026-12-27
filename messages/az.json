@@ -793,6 +793,7 @@
     "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə",
     "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir",
     "warehouseReturns": "Alıcı malı qaytarıb, təchizatçıya mal qaytarırıq və ya qiymət dəyişib",
+    "productProfit": "Hansı mal qazandırır, hansı zərərinə satılır",
     "cashForecast": "Pul 13 həftə çatırmı, hansı həftə çətindir",
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı"
   },
@@ -1456,6 +1457,7 @@
     "accountingCashBook": "Kassa kitabı",
     "accountingVat": "Ayın ƏDV-si",
     "warehouseReturns": "Qaytarma və qiymət dəyişikliyi",
+    "productProfit": "Məhsul üzrə qazanc",
     "cashForecast": "Pul proqnozu",
     "wePay": "Biz ödəyirik",
     "wePayFormer": "Kreditor, ödəniş tapşırıqları"
@@ -56822,6 +56824,74 @@
     "answered": {
       "title": "Cavab verdikləriniz",
       "undo": "Geri al"
+    }
+  },
+  "productProfit": {
+    "title": "Məhsul üzrə qazanc",
+    "loading": "Yüklənir",
+    "failed": "Hesabat açılmadı.",
+    "closed": "Bu hesabatı malların maya dəyərini görən işçilər açır.",
+    "again": "Yenidən",
+    "more": "Daha {count} məhsul",
+    "guide": {
+      "name": "Necə işləyir?",
+      "sum": "Satış minus maya dəyəri",
+      "sumText": "Hər iki rəqəm keçirilmiş sənədlərdən gəlir, ƏDV-siz.",
+      "rent": "Kirayə və maaş daxil deyil",
+      "rentText": "Burada yalnız malın özü sayılır.",
+      "unknown": "Maya dəyəri yoxdursa",
+      "unknownText": "Məhsul ayrıca durur, qazancı uydurulmur."
+    },
+    "period": {
+      "name": "Dövr",
+      "month": "Bu ay",
+      "last": "Keçən ay",
+      "quarter": "Bu rüb",
+      "year": "Bu il"
+    },
+    "hero": {
+      "over": "{from} – {to}, {count} məhsul",
+      "empty": "Bu dövrdə hesablanası satış yoxdur",
+      "emptyText": "Satış sənədi keçiriləndə məhsul burada görünür.",
+      "losing": "{name} zərər gətirir",
+      "losingText": "Biri <b>{price}</b> qiymətə satılır, <b>{cost}</b> başa gəlir.",
+      "fine": "Bütün məhsullar qazanc gətirir",
+      "fineText": "Zərərinə satılan məhsul yoxdur.",
+      "profit": "Ümumi qazanc",
+      "share": "satışın {percent}%-i",
+      "loss": "Zərər",
+      "products": "{count} məhsul"
+    },
+    "order": {
+      "name": "Sıra",
+      "profit": "Qazanca görə",
+      "losing": "Zərər gətirən",
+      "sold": "Çox satılan"
+    },
+    "row": {
+      "margin": "marja {percent}%",
+      "why": "Niyə?",
+      "close": "Bağla",
+      "sales": "Satış",
+      "cost": "Maya dəyəri",
+      "price": "Orta qiymət",
+      "each": "Biri üçün",
+      "keep": "Zərərsiz olmaq üçün ƏDV-siz qiymət ən azı <b>{price}</b> olmalıdır.",
+      "left": "Hər 100 ₼ satışdan {percent} ₼ qalır."
+    },
+    "unknown": {
+      "title": "{count} məhsulun maya dəyəri yoxdur",
+      "text": "Onların qazancı hesablanmır. Alış sənədi və maya dəyəri yazılanda yuxarıda görünəcək.",
+      "go": "Maya dəyərini aç"
+    },
+    "file": {
+      "product": "Məhsul",
+      "quantity": "Miqdar",
+      "unit": "Vahid",
+      "sales": "Satış, ƏDV-siz",
+      "cost": "Maya dəyəri",
+      "profit": "Qazanc",
+      "margin": "Marja, %"
     }
   },
   "cashForecast": {

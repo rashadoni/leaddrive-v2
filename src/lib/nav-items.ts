@@ -553,6 +553,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", searchKeys: ["reportsFormer"], group: "Analytics" },
   { module: "analytics", href: "/reports/sales", icon: BarChart3, tKey: "reportsSales", group: "Analytics", partOf: "/reports" },
+  // The figures are the books' own, so the page goes with «Mühasibat» and its rights; it stands where one looks at results.
+  { module: "accounting", href: "/reports/products", icon: PackageSearch, tKey: "productProfit", group: "Analytics", permissionScope: "accounting" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
   { module: "analytics", href: "/ai-command-center", icon: Brain, tKey: "aiCenter", group: "Analytics", addon: "ai" },

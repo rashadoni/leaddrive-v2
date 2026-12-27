@@ -793,6 +793,7 @@
     "accountingCashBook": "A sheet for every day, two copies in the PDF",
     "accountingVat": "How much VAT to pay and which VAT to take off",
     "warehouseReturns": "A buyer brought goods back, goods go back to a supplier, or the price changed",
+    "productProfit": "Which goods earn and which are sold at a loss",
     "cashForecast": "Will the money last 13 weeks and which week is hard",
     "wePay": "Whom, when and how much to pay, and whether the money is enough"
   },
@@ -1456,6 +1457,7 @@
     "accountingCashBook": "Cash book",
     "accountingVat": "VAT of the month",
     "warehouseReturns": "Returns and price changes",
+    "productProfit": "Profit by product",
     "cashForecast": "Cash forecast",
     "wePay": "We pay",
     "wePayFormer": "Payables, payment orders"
@@ -56826,6 +56828,74 @@
     "answered": {
       "title": "You answered",
       "undo": "Take back"
+    }
+  },
+  "productProfit": {
+    "title": "Profit by product",
+    "loading": "Loading",
+    "failed": "The report could not be opened.",
+    "closed": "This report is for those who see what goods cost.",
+    "again": "Again",
+    "more": "{count, plural, one {# more product} other {# more products}}",
+    "guide": {
+      "name": "How does it work?",
+      "sum": "Sales less cost",
+      "sumText": "Both figures come from posted documents, without VAT.",
+      "rent": "No rent or salaries",
+      "rentText": "Only the goods themselves are counted here.",
+      "unknown": "When there is no cost",
+      "unknownText": "The product stands apart; its profit is not made up."
+    },
+    "period": {
+      "name": "Period",
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "This quarter",
+      "year": "This year"
+    },
+    "hero": {
+      "over": "{from} – {to}, {count, plural, one {# product} other {# products}}",
+      "empty": "Nothing to count for this period",
+      "emptyText": "A product appears here once a sale is posted.",
+      "losing": "{name} is sold at a loss",
+      "losingText": "One sells for <b>{price}</b> and costs <b>{cost}</b>.",
+      "fine": "Every product earns",
+      "fineText": "Nothing is sold at a loss.",
+      "profit": "Total profit",
+      "share": "{percent}% of sales",
+      "loss": "Loss",
+      "products": "{count, plural, one {# product} other {# products}}"
+    },
+    "order": {
+      "name": "Order",
+      "profit": "By profit",
+      "losing": "At a loss",
+      "sold": "Best selling"
+    },
+    "row": {
+      "margin": "margin {percent}%",
+      "why": "Why?",
+      "close": "Close",
+      "sales": "Sales",
+      "cost": "Cost",
+      "price": "Average price",
+      "each": "On one piece",
+      "keep": "To lose nothing the price without VAT must be at least <b>{price}</b>.",
+      "left": "Of every 100 ₼ of sales {percent} ₼ is left."
+    },
+    "unknown": {
+      "title": "{count, plural, one {# product has} other {# products have}} no cost",
+      "text": "Their profit is not counted. Once the purchase and the cost are entered, they appear above.",
+      "go": "Open the cost"
+    },
+    "file": {
+      "product": "Product",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "sales": "Sales without VAT",
+      "cost": "Cost",
+      "profit": "Profit",
+      "margin": "Margin, %"
     }
   },
   "cashForecast": {
