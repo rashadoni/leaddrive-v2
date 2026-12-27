@@ -35,9 +35,10 @@ export interface OldBalance { account: string; name: string; balance: string }
  */
 export function checkRows(chart: readonly ChartAccount[], entered: readonly { account: string; debit: string; credit: string }[], old: readonly OldBalance[]): { rows: CheckRow[]; others: OldBalance[] } {
   const groups = groupCodes(chart)
-  const kept = new Map(chart.filter((one) => !one.offBalance && one.code !== HELPER_ACCOUNT && !groups.has(one.code)).map((one) => [one.code, one]))
   const here = new Map<string, bigint>()
   for (const one of entered) here.set(one.account, (here.get(one.account) ?? 0n) + units(one.debit) - units(one.credit))
+  // A heading is not compared, unless the books write to it themselves, as to 217.АВ.
+  const kept = new Map(chart.filter((one) => !one.offBalance && one.code !== HELPER_ACCOUNT && (!groups.has(one.code) || one.code === ADVANCES_VAT_ACCOUNT || (here.get(one.code) ?? 0n) !== 0n)).map((one) => [one.code, one]))
   const there = new Map(old.map((one) => [one.account, units(one.balance)]))
   const rows = [...kept.values()].flatMap((one): CheckRow[] => {
     const mine = here.get(one.code) ?? 0n, said = there.get(one.code)

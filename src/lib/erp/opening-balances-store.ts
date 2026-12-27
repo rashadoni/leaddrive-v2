@@ -150,7 +150,7 @@ export interface GoodsGlance { documents: { id: string; number: string; state: D
 export interface OpeningHome {
   legalEntityId: string; legalEntityName: string; openingOn: string | null; today: string; costFrom: string | null
   /** The day the goods entered before stand on, when no day is chosen yet. */ goodsOn: string | null
-  sections: SectionGlance[]; goods: GoodsGlance; table: AssistantRow[]; totals: { debit: string; credit: string; difference: string }
+  sections: SectionGlance[]; goods: GoodsGlance; table: AssistantRow[]; /** What stands on each account itself, not folded: 217.АВ has an account under it and is written to all the same. */ entered: { account: string; debit: string; credit: string }[]; totals: { debit: string; credit: string; difference: string }
   /** Payments the CRM took before the day and no document has yet (rule CH-08). */ paymentsWait: number
 }
 interface Entered { documentId: string; account: string; debit: string; credit: string }
@@ -193,7 +193,7 @@ export async function readOpeningHome(orgId: string, legalEntityId: string): Pro
       documents: goods.map(({ id, number, state }) => ({ id, number, state })), items: new Set(stock.map((row) => row.itemId)).size, warehouses: new Set(stock.flatMap((row) => row.warehouseId ?? [])).size, total: sum(stock), posted: worth,
       uncosted: units(worth) > 0n && !entered.some((one) => posted.has(one.documentId)),
     },
-    table: assistantTable(chart, entered), totals: assistantTotals(entered), paymentsWait,
+    table: assistantTable(chart, entered), entered: entered.map(({ account, debit, credit }) => ({ account, debit, credit })), totals: assistantTotals(entered), paymentsWait,
   }
 }
 

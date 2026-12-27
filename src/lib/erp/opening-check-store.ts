@@ -100,7 +100,7 @@ export async function readOpeningCheck(orgId: string, legalEntityId: string): Pr
     vatOfOpening(orgId, legalEntityId), lastStep(orgId, legalEntityId, "checked"), lastStep(orgId, legalEntityId, "started"), countTrial(orgId, legalEntityId, openingOn), fingerprintOf(orgId, legalEntityId, openingOn),
     prisma.product.count({ where: { organizationId: orgId } }) as Promise<number>, prisma.company.count({ where: { organizationId: orgId } }) as Promise<number>, prisma.erpContract.count({ where: { organizationId: orgId, legalEntityId } }) as Promise<number>,
   ])
-  const { rows, others } = checkRows(chart, home.table.filter((row) => !row.group).map((row) => ({ account: row.code, debit: row.debit, credit: row.credit })), said.map((one) => ({ account: one.account, name: one.name, balance: money(one.balance) })))
+  const { rows, others } = checkRows(chart, home.entered, said.map((one) => ({ account: one.account, name: one.name, balance: money(one.balance) })))
   const decided = decisions.map((one): Decided => ({ settlementDocumentId: one.settlementDocumentId, account: one.account, amount: money(one.amount), decision: one.decision as VatDecision, month: dayOf(one.month)?.slice(0, 7) ?? null, authorName: one.authorName, decidedAt: clock(one.createdAt) }))
   const goods = home.goods.documents
   return {
