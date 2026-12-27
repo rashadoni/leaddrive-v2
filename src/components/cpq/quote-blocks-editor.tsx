@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { DiscountCostNote } from "@/components/cpq/discount-cost"
 import { ProductCombobox, type CatalogProduct } from "@/components/cpq/product-combobox"
 import { BLOCK_KEYS, blockOf, optionalLineFigures, type BlockFigures } from "@/lib/cpq/blocks"
 import { isDecimalLineType } from "@/lib/cpq/line-types"
@@ -385,6 +386,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 <PercentDiscount value={wholeValue} mixed={wholeMixed} onChange={setWhole} disabled={disabled} testId="quote-whole-discount-own" />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{wholeMixed ? t("wholeDiscountMixed") : t("wholeDiscountHint")}</p>
+              <DiscountCostNote lines={lines} terms={terms} currency={currency} money={money} />
             </div>
           )}
 
