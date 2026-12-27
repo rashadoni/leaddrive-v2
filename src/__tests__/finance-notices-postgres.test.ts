@@ -284,8 +284,8 @@ const SENT: Record<Locale, Record<string, string>> = {
 
       await execute(language)
       expect(await bell(language)).toEqual([
-        { title: BELL[own].executed[0], message: BELL[own].executed[1], type: "success", entityType: "payment_order", url: "/finance?tab=payments" },
-        { title: BELL[own].pending[0], message: BELL[own].pending[1], type: "info", entityType: "payment_order", url: "/finance?tab=payments" },
+        { title: BELL[own].executed[0], message: BELL[own].executed[1], type: "success", entityType: "payment_order", url: `/finance/pay/order-po-${language}` },
+        { title: BELL[own].pending[0], message: BELL[own].pending[1], type: "info", entityType: "payment_order", url: `/finance/pay/order-po-${language}` },
       ])
       // The other organizations', and the rep who reads invoices but not the treasury, hear nothing of it.
       for (const other of ORGS.filter((org) => org.language !== language)) expect(await bell(other.language)).toEqual([])
@@ -298,14 +298,14 @@ const SENT: Record<Locale, Record<string, string>> = {
       await execute(language)
       const says = SENT[language]
       expect(telegram).toEqual([
-        { bot: ORGS.find((org) => org.language === language)!.bot, text: `🔔 <b>${says.pending}</b>\n\n📋 PO-1\n🏢 Nur &lt;Group&gt; &amp; Co\n💰 <b>${says.order}</b>\n📝 İcarə &lt;dekabr&gt;\n\n📎 <a href="${APP_URL}/finance?tab=payments">${says.decide}</a>` },
-        { bot: ORGS.find((org) => org.language === language)!.bot, text: `✅ <b>${says.executed}</b>\n\n📋 PO-1\n🏢 Nur &lt;Group&gt; &amp; Co\n💰 <b>${says.order}</b>\n📝 İcarə &lt;dekabr&gt;\n\n📎 <a href="${APP_URL}/finance?tab=payments">${says.open}</a>` },
+        { bot: ORGS.find((org) => org.language === language)!.bot, text: `🔔 <b>${says.pending}</b>\n\n📋 PO-1\n🏢 Nur &lt;Group&gt; &amp; Co\n💰 <b>${says.order}</b>\n📝 İcarə &lt;dekabr&gt;\n\n📎 <a href="${APP_URL}/finance/pay/order-po-${language}">${says.decide}</a>` },
+        { bot: ORGS.find((org) => org.language === language)!.bot, text: `✅ <b>${says.executed}</b>\n\n📋 PO-1\n🏢 Nur &lt;Group&gt; &amp; Co\n💰 <b>${says.order}</b>\n📝 İcarə &lt;dekabr&gt;\n\n📎 <a href="${APP_URL}/finance/pay/order-po-${language}">${says.open}</a>` },
       ])
       expect(letters().map((letter) => [letter.to, letter.subject])).toEqual([
         [`money@${orgId(language)}.test`, `${says.pending}: PO-1 — ${says.order}`],
         [`money@${orgId(language)}.test`, `${says.executed}: PO-1 — ${says.order}`],
       ])
-      expect(letters()[0].html).toBe(`<h2>${says.pending}</h2><ul><li>PO-1</li><li>Nur &lt;Group&gt; &amp; Co</li><li><b>${says.order}</b></li><li>İcarə &lt;dekabr&gt;</li></ul><p><a href="${APP_URL}/finance?tab=payments">${says.decide}</a></p>`)
+      expect(letters()[0].html).toBe(`<h2>${says.pending}</h2><ul><li>PO-1</li><li>Nur &lt;Group&gt; &amp; Co</li><li><b>${says.order}</b></li><li>İcarə &lt;dekabr&gt;</li></ul><p><a href="${APP_URL}/finance/pay/order-po-${language}">${says.decide}</a></p>`)
     })
 
     it("a payment of a bill", async () => {
@@ -316,11 +316,11 @@ const SENT: Record<Locale, Record<string, string>> = {
       expect(response.status, await response.clone().text()).toBe(201)
 
       expect(await bell(language)).toEqual([
-        { title: BELL[own].paid[0], message: BELL[own].paid[1], type: "success", entityType: "bill", url: "/finance?tab=payables" },
+        { title: BELL[own].paid[0], message: BELL[own].paid[1], type: "success", entityType: "bill", url: `/finance/pay/bill-B-1-${language}` },
       ])
       const says = SENT[language]
       expect(telegram.map((message) => message.text)).toEqual([
-        `💸 <b>${says.paid}</b>\n\n📋 B-1 — Landlord LLC\n${says.paidLines}\n\n📎 <a href="${APP_URL}/finance?tab=payables">${says.open}</a>`,
+        `💸 <b>${says.paid}</b>\n\n📋 B-1 — Landlord LLC\n${says.paidLines}\n\n📎 <a href="${APP_URL}/finance/pay/bill-B-1-${language}">${says.open}</a>`,
       ])
       expect(letters().map((letter) => letter.subject)).toEqual([says.paidSubject])
     })
@@ -334,13 +334,13 @@ const SENT: Record<Locale, Record<string, string>> = {
 
       const rows = await bell(language)
       expect(rows.map((row) => [row.entityType, row.type, row.url, row.title, row.message])).toEqual([
-        ["finance", "info", "/finance?tab=payments", ...BELL[own].deadlines],
+        ["finance", "info", "/finance/pay", ...BELL[own].deadlines],
         ["invoice", "warning", "/invoices", ...BELL[own].overdueInvoices],
-        ["bill", "warning", "/finance?tab=payables", ...BELL[own].overdueBills],
+        ["bill", "warning", "/finance/pay", ...BELL[own].overdueBills],
       ])
       const says = SENT[language]
       expect(telegram).toHaveLength(3)
-      expect(telegram[0].text).toBe(`🔴 <b>${says.overdueBills}</b>\n\n• B-1 — Landlord LLC: ${says.overdueBill}\n\n📎 <a href="${APP_URL}/finance?tab=payables">${says.open}</a>`)
+      expect(telegram[0].text).toBe(`🔴 <b>${says.overdueBills}</b>\n\n• B-1 — Landlord LLC: ${says.overdueBill}\n\n📎 <a href="${APP_URL}/finance/pay">${says.open}</a>`)
       expect(telegram[1].text).toContain(`🔴 <b>${says.overdueInvoices}</b>`)
       expect(telegram[1].text).toContain(`${APP_URL}/invoices?view=customers`)
       expect(telegram[2].text).toContain(`⏰ <b>${says.deadlines}</b>\n\n<b>${says.toPay}</b>\n• B-2 — Landlord LLC: `)
@@ -423,7 +423,7 @@ const SENT: Record<Locale, Record<string, string>> = {
     await execute("az")
 
     await vi.waitFor(() => expect(pushes()).toEqual([
-      { userId: person("admin", "az"), title: BELL.en.executed[0], body: BELL.en.executed[1], url: "/finance?tab=payments", tag: "ld-payment_order-po-az" },
+      { userId: person("admin", "az"), title: BELL.en.executed[0], body: BELL.en.executed[1], url: "/finance/pay/order-po-az", tag: "ld-payment_order-po-az" },
     ]))
     // The switch is the push's: the bell keeps both.
     expect(said(await bell("az"))).toEqual([BELL.en.executed, BELL.en.pending])

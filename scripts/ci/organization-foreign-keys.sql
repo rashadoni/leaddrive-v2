@@ -330,6 +330,7 @@ BEGIN
     'monitoring_subject_relations',
     'monitoring_subject_sources',
     'monitoring_subjects',
+    'monthly_bills',
     'mtm_agent_latest_locations',
     'mtm_agent_locations',
     'mtm_agent_workday_events',

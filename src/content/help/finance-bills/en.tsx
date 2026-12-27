@@ -1,75 +1,84 @@
 "use client"
 
-/** Finance → A/P: a supplier's bill — entered, corrected, paid (2026-12-14). The figures above the list are in "finance-overview". */
+/** «Мы платим» (/finance/pay): the list, a new payment, the consent and the payment itself (rewritten 2026-12-27 with the screen). */
 import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
 
 export default function FinanceBillsHelpEn() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="You are an accountant or the owner" goal="Know whom you owe and how much, with the bills themselves at hand">
-        Open <HelpKey>Finance</HelpKey> and the <HelpKey>Payables (A/P)</HelpKey> tab. These are the bills your suppliers have sent you.
+      <HelpScenario persona="You pay your suppliers" goal="See whom to pay, how much and when, and know whether the money is enough">
+        Open <HelpKey>We pay</HelpKey> in the menu. The total you have to pay is at the top, the payments are below it. All supplier bills are in one list.
       </HelpScenario>
 
-      <HelpSection title="Enter a bill">
+      <HelpSection title="Is there enough money">
         <HelpStep n={1}>
-          <p>Press <HelpKey>New Bill</HelpKey> and start typing the supplier’s name.</p>
-          <HelpCallout kind="see" label="What you will see">A list of your suppliers. If the one you need is not there, create it on the spot. You can also leave the name as typed: the bill is saved without a supplier card.</HelpCallout>
+          <p>The band <HelpKey>Is there enough money?</HelpKey> shows the money on your accounts, then what is overdue, due this week and next week.</p>
+          <HelpCallout kind="see" label="What you'll see">It says until which day the money lasts and how much is missing to pay everything. The money comes from the bank statement: with no statement CRM names no sum.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Enter the number, what the bill is for, the amount, the currency and the bill date. Add the due date if you know it.</p>
-          <HelpCallout kind="see" label="What you will see">Whatever is missing is written in red at the field itself.</HelpCallout>
+          <p>Press any of the bars.</p>
+          <HelpCallout kind="see" label="What you'll see">Only the payments counted in it stay in the list. Press it again to see all of them.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="How to add a payment">
+        <HelpStep n={1}>
+          <p>Press <HelpKey>New payment</HelpKey>. If you have the bill as a file (PDF or photo), pick it with <HelpKey>Choose a file</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">Da Vinci reads the file and fills the fields in. Compare the fields with a green mark with the document beside them and correct what is wrong.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>With no file, answer three questions: whom, what for and how much, by which day.</p>
+          <HelpCallout kind="see" label="What you'll see">What is still missing is written next to the button. For rent or internet switch on <HelpKey>Repeat every month</HelpKey>.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Press <HelpKey>Attach a file</HelpKey> and choose the supplier’s bill: PDF, photo, Excel or Word, up to 9 MB each, no more than ten. Then press <HelpKey>Create bill</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">The bill appears in the list. The paperclip by its number shows how many files it has.</HelpCallout>
+          <p>Press <HelpKey>Add to the list</HelpKey>. For a large sum the button is called <HelpKey>Send for consent</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see"><HelpKey>Keep as a draft</HelpKey>: the payment is not a debt yet, you can open and complete it later.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Fill a bill in from a file">
+      <HelpSection title="Bills that came by e-qaimə">
         <HelpStep n={1}>
-          <p>Press <HelpKey>New Bill</HelpKey> and, at the top of the window, choose the supplier's bill with <HelpKey>Choose a file</HelpKey>: a PDF or a photo (JPG, PNG, WEBP). The same window opens from the <HelpKey>Da Vinci</HelpKey> button in the top bar — «Read a supplier's bill from a file».</p>
-          <HelpCallout kind="see" label="What you will see">Up to half a minute of «reading», then the fields filled in: supplier, number, amount, currency, date. The file stands beside the fields, to check them against.</HelpCallout>
+          <p>The group <HelpKey>To check</HelpKey> holds suppliers' e-invoices nobody has looked at. Press <HelpKey>Check</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">The fields are filled in from the e-invoice. If this purchase is in the list already, CRM says so and offers to tie the e-invoice to that bill, so the debt is not written twice.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="The manager's consent">
+        <HelpStep n={1}>
+          <p>Below the list it says from which sum a consent is needed. An administrator changes it.</p>
+          <HelpCallout kind="see" label="What you'll see">A payment of such a sum waits for the manager's answer, and the manager is notified. Without a consent no payment is recorded.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Look at the mark beside each field: <HelpKey>from the file</HelpKey> — the value was taken from the file; <HelpKey>not in the file</HelpKey> — the file does not say it, the field is empty; <HelpKey>not readable</HelpKey> — it is in the file but could not be read. Fill in what is empty and correct what is wrong.</p>
-          <HelpCallout kind="see" label="What you will see">As soon as you change a field its mark goes: it is yours now.</HelpCallout>
+          <p>The manager presses <HelpKey>I agree</HelpKey> or <HelpKey>Refuse</HelpKey>. A refusal needs a reason.</p>
+          <HelpCallout kind="see" label="What you'll see">Whoever added the payment is notified of the answer. If the sum is raised later, the consent is asked again. Only an administrator can agree to a payment they added themselves.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="How to pay">
+        <HelpStep n={1}>
+          <p>Press <HelpKey>Pay</HelpKey> in the row. Copy the supplier's account number and send the money in your own bank.</p>
+          <HelpCallout kind="see" label="What you'll see">CRM does not send money from the bank, it records the payment.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Choose from which account, how much and when you paid, then press <HelpKey>Paid, write it down</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">You can pay in parts: the rest stays in the list. A payment recorded by mistake is taken back by an administrator.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Press <HelpKey>Save as a draft</HelpKey>. If everything is right, press <HelpKey>Activate</HelpKey> on that line of the list.</p>
-          <HelpCallout kind="see" label="What you will see">The bill in the list with the status «Draft», and the file that was read attached to it. A draft is not a debt and is never overdue — only after «Activate».</HelpCallout>
+          <p>To pay several, press <HelpKey>Pay this week's</HelpKey>. <HelpKey>List for the bank</HelpKey> is an Excel file with the account numbers.</p>
+          <HelpCallout kind="see" label="What you'll see">Once you upload the bank statement, CRM finds the payment in it and says that the bank confirmed it.</HelpCallout>
         </HelpStep>
-        <HelpCallout kind="security">Da Vinci saves and pays nothing by itself, and never makes up what the file does not say. The reading is paid from the company's AI limit (Settings → AI & spend).</HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Correct a bill">
+      <HelpSection title="Other views of the list">
         <HelpStep n={1}>
-          <p>Press <HelpKey>Edit</HelpKey> in the bill’s row, or the number itself.</p>
-          <HelpCallout kind="see" label="What you will see">The same window with everything filled in, the files and the payments.</HelpCallout>
+          <p><HelpKey>Suppliers</HelpKey>: whom you owe, how much, and how many days the oldest debt is late.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Correct what is wrong and press <HelpKey>Save</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">The balance and the status are worked out again. The payments stay.</HelpCallout>
+          <p><HelpKey>Every month</HelpKey>: payments that are created by themselves. The switch on the right stops and resumes one.</p>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Record a payment">
-        <HelpStep n={1}>
-          <p>Press <HelpKey>Pay</HelpKey>. The amount is what is left and the day is today; change them if you paid differently.</p>
-          <HelpCallout kind="see" label="What you will see">The balance goes down, and the payment appears in Overview and Payments on the day you named.</HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="What the CRM will not let you do">
-        <ul className="list-disc space-y-1 pl-5">
-          <li>Change the currency of a bill that already has payments.</li>
-          <li>Set an amount lower than what has been paid.</li>
-          <li>Pay more than is left, or pay a bill a second time: neither with the button nor with a payment order.</li>
-          <li>Cancel a bill that has a payment. An administrator takes it off first: <HelpKey>Edit</HelpKey> → «Payments on this bill» → <HelpKey>Take off</HelpKey>.</li>
-          <li>Enter a second bill of the same supplier with the same number in the same year. Another supplier may use the same number.</li>
-        </ul>
-      </HelpSection>
-
-      <HelpCallout kind="security">Bills and their files are seen by people who have access to Finance. The files are stored encrypted. Only an administrator can delete a bill or a file; a bill’s payments and files go with it.</HelpCallout>
+      <HelpCallout kind="security">Payments are seen by those who have Finance open. Administrators, managers and finance staff add them and record payments. Only an administrator deletes a payment or takes a recorded one back. Files are stored encrypted.</HelpCallout>
     </div>
   )
 }

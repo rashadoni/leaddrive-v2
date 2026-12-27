@@ -156,7 +156,7 @@ describe("the «Finance» panel", () => {
     expect(text("panel-tile-receivables")).toContain("6 hesab gecikib")
     expect(text("panel-tile-orders")).toContain("2 təsdiq gözləyir")
     await press(container.querySelector<HTMLElement>('[data-testid="panel-tile-orders"]')!)
-    expect(opened).toHaveBeenLastCalledWith("payments")
+    expect(opened).toHaveBeenLastCalledWith("orders")
     await press(container.querySelector<HTMLElement>('[data-testid="panel-tile-overview"]')!)
     expect(opened).toHaveBeenLastCalledWith("overview")
     expect(container.querySelector('[data-testid="panel-tile-recurring"]')!.getAttribute("href")).toBe("/invoices/recurring")

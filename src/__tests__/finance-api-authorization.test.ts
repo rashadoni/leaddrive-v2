@@ -178,6 +178,8 @@ vi.mock("@/lib/finance/telegram-notify", () => ({
   notifyPaymentOrderPending: vi.fn(),
   notifyPaymentOrderExecuted: vi.fn(),
   notifyBillPaymentRecorded: vi.fn(),
+  notifyPayConsentAsked: vi.fn(),
+  notifyPayConsentAnswered: vi.fn(),
 }))
 vi.mock("@/lib/cost-model/db", () => ({
   loadAndCompute: vi.fn(async () => ({ summary: {}, clients: [] })),
@@ -210,7 +212,8 @@ function seedOrganization(modules: Record<string, boolean> = { crm: true, financ
 
 /** The rows as they stand, for "nothing changed" comparisons. */
 function snapshot() {
-  return JSON.parse(JSON.stringify(fake.state.tables))
+  // A table a handler only looked into is there, empty: nothing changed in it.
+  return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(fake.state.tables).filter(([, rows]) => rows.length > 0))))
 }
 
 beforeEach(() => {
@@ -272,8 +275,8 @@ const MAY: Record<string, Record<TestAction, readonly TestRole[]>> = {
 
 /** A POST that reads. Named here so the list of exceptions is visible. */
 const READS_THROUGH_POST = new Set(["cost-model/ai-analysis"])
-/** A POST that takes a payment back: an administrator's, as every deletion here. */
-const DELETES_THROUGH_POST = new Set(["finance/payment-orders/[id]/undo"])
+/** Taking a payment back and the rule of who must agree: an administrator's, as every deletion here. */
+const ADMINISTRATORS_ONLY = new Set(["POST finance/payment-orders/[id]/undo", "PUT finance/pay/rule"])
 
 interface Endpoint {
   label: string
@@ -293,7 +296,7 @@ for (const [namespace, scope] of Object.entries(NAMESPACES)) {
       if (typeof mod[method] !== "function") continue
       const action: TestAction = method === "GET" || (method === "POST" && READS_THROUGH_POST.has(route))
         ? "read"
-        : method === "DELETE" || DELETES_THROUGH_POST.has(route) ? "delete" : "write"
+        : method === "DELETE" || ADMINISTRATORS_ONLY.has(`${method} ${route}`) ? "delete" : "write"
       endpoints.push({
         label: `${method} /api/${route}`,
         url: `http://localhost/api/${route.replace(/\[[^\]]+\]/g, "x1")}`,

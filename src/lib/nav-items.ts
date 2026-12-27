@@ -419,6 +419,8 @@ export const navItems: NavItem[] = [
   { module: "support", href: "/settings/macros", icon: Keyboard, tKey: "macros", searchKeys: ["macrosFormer"], group: "Support", supportSection: "rules" },
   { module: "support", href: "/support/ai-settings", icon: Bot, tKey: "supportAiNav", group: "Support", addon: "ai", allowedRoles: ["admin", "superadmin"], supportSection: "rules" },
   { module: "finance", href: "/invoices", icon: FileSpreadsheet, tKey: "invoices", group: "Finance" },
+  // Suppliers' bills, payment orders and new e-qaimə in one list (owner 2026-12-27, docs/mockups/we-pay).
+  { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
   // subscriptions nobody can create, the profitability and the price list of one IT company, and the sales plan by
   // departments nobody can add. Their pages, data and gates stay; they open by address.

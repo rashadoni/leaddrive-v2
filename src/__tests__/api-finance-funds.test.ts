@@ -17,7 +17,7 @@ vi.mock("@/lib/prisma", () => ({
     billPayment: { findMany: vi.fn(), create: vi.fn() },
     paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), groupBy: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     organization: { findUnique: vi.fn(async () => ({ settings: {} })) },
-    paymentOrder: { count: vi.fn() },
+    paymentOrder: { count: vi.fn(), findMany: vi.fn(async () => []) },
     billFile: { findMany: vi.fn(async () => []) },
     $executeRaw: vi.fn(async () => 1),
     $queryRaw: vi.fn(async () => []),
