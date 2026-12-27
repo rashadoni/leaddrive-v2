@@ -3,19 +3,21 @@
 /** What both looks of a payment are put together from (ERP card 032): names of its documents, the paper, what changes, a contract written on the way. */
 import { useCallback, useMemo, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, Loader2 } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { useContractText } from "@/components/erp/document-contract"
 import { SearchChoice } from "@/components/erp/operation-parts"
-import { isSum, readSum, type PaymentWork } from "@/components/erp/payment-state"
-import { Block, Picture, Pill, useDays, type PictureFolder } from "@/components/erp/work-parts"
+import { isSum, paymentPage, readSum, type PaymentWork } from "@/components/erp/payment-state"
+import { Block, Picture, Pill, Tile, useDays, type PictureFolder } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { bankAccountLabel, shortAccount, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { documentDateText, isReturnKind } from "@/lib/erp/documents"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { isBank } from "@/lib/erp/payments"
 import type { SettlementGlance } from "@/lib/erp/payments-store"
@@ -63,7 +65,7 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
   const documents = useTranslations("erpWork.payment.documents")
   const operationName = useOperationName()
-  const { kind, start, saved, form, operation, settles, repaid, total, vat, purpose, open } = work
+  const { kind, start, saved, form, operation, settles, repaid, total, vat, purpose, open, divided } = work
   const glance = useGlance(start.now.slice(0, 10))
   const placeName = usePlaceName(start.accounts)
   if (!operation) return null
@@ -77,7 +79,8 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{documents(kind)}{saved ? ` ${saved.number}` : ""}</p>
       <p>{operationName(kind, operation)}</p>
       {form.counterpartyName && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName}</Said></p>}
-      <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
+      <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && !divided && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
+      {divided && <p data-testid="paper-deposit">{t("vatFrom")} <Said>{placeName(form.otherBankAccountId ?? "-") || "—"}</Said></p>}
       {form.paperNumber && <p>{t("bankPaper")} <Said>{[form.paperNumber, form.paperDate && form.paperDate.split("-").reverse().join(".")].filter(Boolean).join(", ")}</Said></p>}
       {repaid.length > 0 && settles && settles !== "other" && (
         <table className="mt-3 w-full border-collapse"><tbody>{repaid.map((one) => {
@@ -97,7 +100,7 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
 /** «Nə dəyişəcək»: the debt, the advance and the money of our places, before and after. */
 export function PaymentChange({ work, done = false }: { work: PaymentWork; done?: boolean }) {
   const t = useTranslations("erpWork.payment")
-  const { start, form, operation, settles, side, total, open, debtNow, advanceNow, moved, places } = work
+  const { start, form, operation, settles, side, total, open, debtNow, advanceNow, moved, places, taken } = work
   const placeName = usePlaceName(start.accounts)
   if (!operation || total === null || !isSum(total)) return null
   const plus = (one: string, other: string) => fromUnits(toUnits(one, SCALE.money) + toUnits(other, SCALE.money), SCALE.money)
@@ -108,6 +111,7 @@ export function PaymentChange({ work, done = false }: { work: PaymentWork; done?
     if (isSum(moved.advance)) rows.push({ key: "advance", name: t(side === "supplier" ? "ourAdvance" : "theirAdvance", { party }), before: advanceNow, after: plus(advanceNow, moved.advance) })
   }
   for (const one of places) rows.push({ key: `place-${one.id}`, name: t(one.id ? "moneyAt" : "moneyInCash", { place: placeName(one.id) }), before: one.before, after: one.after })
+  if (taken) rows.push({ key: "vat", name: t("vatToTake"), ...taken })
   if (!rows.length) return null
   return (
     <Block title={t(done ? "changed" : "changes")} testId="payment-change">
@@ -211,5 +215,69 @@ export function AccountPills({ work, field, without }: { work: PaymentWork; fiel
     </>
   )
 }
+/** One of our accounts and what of the payment leaves it: before and after. */
+export function PlaceShare({ part, name, amount, before, after, testId }: { part: "goods" | "vat"; name: string; amount: string; before?: string; after?: string; testId?: string }) {
+  const t = useTranslations("erpWork.payment.ways")
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl bg-muted/60 p-3" data-testid={testId}>
+      <Picture name={part === "vat" ? "vatacc" : "bank"} from="accounting" />
+      <div className="min-w-0 flex-1 basis-40">
+        <span className="block text-sm leading-snug text-muted-foreground">{t(part)}</span>
+        <b className="block break-words leading-snug">{name}</b>
+        {before !== undefined && after !== undefined && <span className="block text-sm leading-snug tabular-nums text-muted-foreground">{t("onIt")} <span className="whitespace-nowrap">{figure(before)}</span> → <b className={cn("whitespace-nowrap text-foreground", after.startsWith("-") && "text-destructive")}>{manat(after)}</b></span>}
+      </div>
+      <b className="ml-auto whitespace-nowrap text-xl font-extrabold tabular-nums">{manat(amount)}</b>
+    </div>
+  )
+}
+
+/**
+ * «Hansı hesabdan ödəyirik?» (card 040a, rules D-30–D-31b): the whole sum from one account, or its VAT from the deposit one. One account stands
+ * by itself, as in the program; an organization without a deposit account is not asked. What is short there does not keep the payment (rule D-36).
+ */
+export function AccountWays({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment")
+  const router = useRouter()
+  const { kind, start, saved, form, operation, divided, deposits, places, total, busy, has } = work
+  const placeName = usePlaceName(start.accounts)
+  if (kind !== "bank_out" || operation !== "supplier_payment" || (!deposits.length && !divided)) return null
+  const deposit = places.find((one) => one.id === form.otherBankAccountId)
+  const short = divided && deposit?.after.startsWith("-") ? deposit.after.slice(1) : ""
+  const fill = async () => {
+    // The payment waits as a draft while the money is moved: nothing that was typed is lost.
+    const card = await work.write("write")
+    if (card) router.push(`${paymentPage("bank_out")}?${new URLSearchParams({ operation: "own_transfer", [ORGANIZATION_PARAM]: form.legalEntityId, to: form.otherBankAccountId ?? "", sum: short, then: card.id })}`)
+  }
+  return (
+    <section className="mt-7" data-testid="payment-ways">
+      <h2 className="mb-3 text-xl font-extrabold leading-snug">{t("ways.title")}</h2>
+      <div className="grid gap-2.5 @[34rem]:grid-cols-2">
+        <Tile picture="vatacc" from="accounting" name={t("ways.two.name")} text={t("ways.two.text")} on={divided} onPress={() => work.takeFromDeposit(true)} testId="way-two" />
+        <Tile picture="bank" from="accounting" name={t("ways.one.name")} text={t("ways.one.text")} on={!divided} onPress={() => work.takeFromDeposit(false)} testId="way-one" />
+      </div>
+      {divided && deposits.length > 1 && <div className="mt-3 flex flex-wrap gap-2" data-testid="choose-deposit">{deposits.map((one) => <Pill key={one.id} on={form.otherBankAccountId === one.id} onPress={() => work.change({ otherBankAccountId: one.id })} testId={`deposit-${one.id}`}>{`${one.bankName}, ${shortAccount(one.accountNumber)}`}</Pill>)}</div>}
+      {divided && isSum(total) && places.length === 2 && (
+        <div className="mt-2.5 grid gap-2.5 @[40rem]:grid-cols-2" data-testid="way-places">
+          {places.map((one) => <PlaceShare key={one.id} part={one.id === form.otherBankAccountId ? "vat" : "goods"} name={placeName(one.id)} amount={one.amount} before={one.before} after={one.after} testId={one.id === form.otherBankAccountId ? "from-deposit" : "from-account"} />)}
+        </div>
+      )}
+      {short && isSum(short) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-2xl bg-primary/10 p-3.5" data-testid="deposit-short">
+          <Picture name="term" from="accounting" size="sm" />
+          <p className="min-w-0 flex-1 basis-56 leading-snug"><b className="block">{t("ways.short", { sum: manat(short) })}</b><span className="text-sm text-muted-foreground">{t("ways.shortText")}</span></p>
+          {saved?.state !== "posted" && <Button variant="outline" className="min-h-10 bg-card max-sm:w-full" disabled={busy} onClick={() => void fill()} data-testid="deposit-fill">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t("ways.fill", { sum: manat(short) })}</Button>}
+        </div>
+      )}
+      {has("otherBankAccountId") && <FieldProblem text={t(work.problemOf("otherBankAccountId") === "same" ? "problems.sameAccount" : "problems.depositAccount")} testId="problem-otherBankAccountId" />}
+    </section>
+  )
+}
+/** The rule the program divides by, beside the form (rule D-31b). */
+export function DepositHint({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment.ways")
+  if (!work.divided) return null
+  return <div className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs" data-testid="deposit-hint"><Picture name="tax" from="accounting" size="sm" /><p className="min-w-0 text-sm leading-snug">{t("hint")}</p></div>
+}
+
 /** Whether the sum that is typed reads as a number. */
 export const isNumber = (text: string) => readSum(text) !== null

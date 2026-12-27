@@ -21,6 +21,7 @@ import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math
 import { BOOK_PAGES, documentDateText, ofAccounting } from "@/lib/erp/documents"
 import { contentWord } from "@/lib/erp/entry-analytics"
 import { isMoneyKind } from "@/lib/erp/money-documents"
+import { DEPOSIT_VAT_ACCOUNT } from "@/lib/erp/payments"
 import type { DocumentGlance, EntryKind, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
@@ -35,7 +36,7 @@ export const MINUS = "text-orange-800 dark:text-orange-300"
 const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
 const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset"] as const satisfies readonly EntryKind[]
 /** What follows an invoice (card 040): a return, a correction, and the offset of a month that gives the VAT back. */
-const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", "return.supplierVat", "return.difference", "return.debt", "return.advance", "return.restore", "vat.restore"] as const satisfies readonly EntryKind[]
+const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", "return.supplierVat", "return.difference", "return.debt", "return.advance", "return.restore", "vat.restore", "vat.writeoff"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
 const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...AFTER, ...MONEY, "manual"]
 const PICTURES: Record<EntryKind, string> = {
@@ -44,7 +45,7 @@ const PICTURES: Record<EntryKind, string> = {
   "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
   "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
-  "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax",
+  "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff",
   "purchase.service": "accounting/fee", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
@@ -62,16 +63,22 @@ export function usePlainAccount() {
 
 /** «Topdan satış» off: the VAT of a sale stands on 521.02 the same day, and the revenue stands with it (rule C-01a). */
 const inBudget = (entries: readonly MovementEntry[]) => entries.some((one) => one.kind === "sale.vat" && one.credit.code === "521.02")
-const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => {
-  const rows = entries.filter((one) => one.kind === kind)
-  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
+/** A payment that took its VAT from the deposit account says two things: what was paid for the goods, and the VAT (card 040a, rule D-31). */
+export type EntryPart = "goods" | "vat"
+const fromDeposit = (one: MovementEntry) => one.credit.code === DEPOSIT_VAT_ACCOUNT
+const TWO_ACCOUNTS: readonly EntryKind[] = ["payment.supplier", "payment.supplierAdvance"]
+const partsOf = (kind: EntryKind, rows: readonly MovementEntry[]): { part?: EntryPart; rows: readonly MovementEntry[] }[] =>
+  TWO_ACCOUNTS.includes(kind) && rows.some(fromDeposit) && !rows.every(fromDeposit) ? [{ part: "goods", rows: rows.filter((one) => !fromDeposit(one)) }, { part: "vat", rows: rows.filter(fromDeposit) }] : [{ rows }]
+const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => partsOf(kind, entries.filter((one) => one.kind === kind))).flatMap(({ part, rows }) => {
+  const kind = rows[0]?.kind
+  return kind ? [{ kind, part, key: part ? `${kind}-${part}` : kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
 })
 
 /** The entries of an invoice in a document that follows it say something else: the goods came back, the price is another. */
 const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"] }
 function useGroupWords(document: string | undefined) {
   const t = useTranslations("erpWork.entries")
-  return useCallback((kind: EntryKind, field: "name" | "short" | "means"): string => (document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])
+  return useCallback((kind: EntryKind, field: "name" | "short" | "means", part?: EntryPart): string => (part ? t(`ofTwo.${kind === "payment.supplier" ? part : `${part}Ahead`}.${field}` as never) : document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])
 }
 
 export interface RowSide { code: string | null; name: string; lines: readonly string[] }
@@ -136,34 +143,34 @@ export function useSideWords(document: Movements["document"] | null) {
 function SimpleEntries({ data }: { data: Movements }) {
   const t = useTranslations("erpWork.entries")
   const sideOf = useSideWords(data.document)
-  const [only, setOnly] = useState<EntryKind | null>(null)
+  const [only, setOnly] = useState<string | null>(null)
   const wordOf = useGroupWords(data.document.kind)
   const groups = groupsOf(data.entries)
   const budget = inBudget(data.entries)
-  const means = (kind: EntryKind) => data.document.reversed ? t("takenBack") : data.document.kind !== "customer_return" && budget && (kind === "sale.revenue" || kind === "sale.vat") ? t(`budget.${word(kind)}` as never) : wordOf(kind, "means")
+  const means = (kind: EntryKind, part?: EntryPart) => data.document.reversed ? t("takenBack") : data.document.kind !== "customer_return" && budget && (kind === "sale.revenue" || kind === "sale.vat") ? t(`budget.${word(kind)}` as never) : wordOf(kind, "means", part)
   return (
     <>
       <div className={cn("grid gap-2.5", groups.length > 1 && "@[34rem]:grid-cols-2", groups.length > 2 && "@[52rem]:grid-cols-3")} data-testid="entry-groups">
-        {groups.map(({ kind, sum, waits }) => {
+        {groups.map(({ kind, part, key, sum, waits }) => {
           const inside = (
             <>
-              <Picture name={PICTURES[kind]} size="sm" />
-              <span className="mt-2 block text-sm leading-snug text-muted-foreground">{wordOf(kind, "name")}</span>
+              <Picture name={part ? (part === "vat" ? "accounting/vatacc" : "accounting/bank") : PICTURES[kind]} size="sm" />
+              <span className="mt-2 block text-sm leading-snug text-muted-foreground">{wordOf(kind, "name", part)}</span>
               <span className={cn("block whitespace-nowrap text-2xl font-extrabold tabular-nums", isBelow(sum) && MINUS)}>{figure(sum)} ₼</span>
-              <span className={cn("block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{waits ? t("waits") : means(kind)}</span>
+              <span className={cn("block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{waits ? t("waits") : means(kind, part)}</span>
             </>
           )
           // One sum has nothing to choose from: it is told, not pressed.
-          return groups.length === 1 ? <div key={kind} className="rounded-2xl bg-muted/60 p-3.5" data-testid={`group-${kind}`}>{inside}</div> : (
-            <button key={kind} type="button" aria-pressed={only === kind} onClick={() => setOnly(only === kind ? null : kind)} data-testid={`group-${kind}`}
-              className={cn("rounded-2xl border-2 border-transparent bg-muted/60 p-3 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", only === kind && "border-primary bg-primary/10 hover:border-primary")}>{inside}</button>
+          return groups.length === 1 ? <div key={key} className="rounded-2xl bg-muted/60 p-3.5" data-testid={`group-${key}`}>{inside}</div> : (
+            <button key={key} type="button" aria-pressed={only === key} onClick={() => setOnly(only === key ? null : key)} data-testid={`group-${key}`}
+              className={cn("rounded-2xl border-2 border-transparent bg-muted/60 p-3 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", only === key && "border-primary bg-primary/10 hover:border-primary")}>{inside}</button>
           )
         })}
       </div>
-      {groups.filter(({ kind }) => !only || only === kind).map(({ kind, rows }) => (
-        <section key={kind} className="mt-6" data-testid={`entries-${kind}`}>
-          <h2 className="mb-2.5 text-lg font-bold leading-tight">{wordOf(kind, "name")}</h2>
-          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={<span className={cn(isBelow(row.amount) && MINUS)}>{figure(row.amount)} ₼</span>} testId={`entry-${kind}-${index + 1}`} />)}</ul>
+      {groups.filter(({ key }) => !only || only === key).map(({ kind, part, key, rows }) => (
+        <section key={key} className="mt-6" data-testid={`entries-${key}`}>
+          <h2 className="mb-2.5 text-lg font-bold leading-tight">{wordOf(kind, "name", part)}</h2>
+          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={<span className={cn(isBelow(row.amount) && MINUS)}>{figure(row.amount)} ₼</span>} testId={`entry-${key}-${index + 1}`} />)}</ul>
         </section>
       ))}
     </>
@@ -335,7 +342,7 @@ export function EntriesOfDocument({ id, version }: { id: string; version: string
       <span className="min-w-0 flex-1 basis-48">
         <b className="block text-lg leading-tight">{t("inDocument")}</b>
         <span className={cn("mt-0.5 block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")} data-testid="document-entries-sums">
-          {!data ? t("forBooks") : waits ? t("waitTitle") : groups.length ? groups.map(({ kind, sum }) => `${wordOf(kind, "short")} ${figure(sum)}`).join(" · ") : t("nothing")}
+          {!data ? t("forBooks") : waits ? t("waitTitle") : groups.length ? groups.map(({ kind, part, sum }) => `${wordOf(kind, "short", part)} ${figure(sum)}`).join(" · ") : t("nothing")}
         </span>
       </span>
       <span className="inline-flex items-center gap-1.5 font-semibold text-orange-800 dark:text-orange-300">{t("open")} <ArrowRight className="size-4" aria-hidden /></span>
@@ -355,9 +362,9 @@ export function EntriesInPlace({ id, version, title, side }: { id: string; versi
     <section className={BLOCK} data-testid="entries-in-place">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"><h2 className="text-xl font-extrabold leading-tight">{title}</h2>{side}</div>
       {failed ? <p className="text-destructive" role="alert">{failed}</p> : !data ? <div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden /></div> : !groups.length ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground">{t("nothing")}</p> : (
-        <ul className="grid gap-2">{groups.map(({ kind, rows, sum }) => (
-          <li key={kind} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted/60 px-3.5 py-3" data-testid={`written-${kind}`}>
-            <span className="min-w-0 flex-1 basis-52"><b className="block break-words leading-snug">{wordOf(kind, "name")}</b><span className="block text-sm leading-snug text-muted-foreground">{wordOf(kind, "means")}</span></span>
+        <ul className="grid gap-2">{groups.map(({ kind, part, key, rows, sum }) => (
+          <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted/60 px-3.5 py-3" data-testid={`written-${key}`}>
+            <span className="min-w-0 flex-1 basis-52"><b className="block break-words leading-snug">{wordOf(kind, "name", part)}</b><span className="block text-sm leading-snug text-muted-foreground">{wordOf(kind, "means", part)}</span></span>
             <span className="flex flex-wrap items-center gap-2" aria-label={t("between", { debit: code(rows, "debit").join(", "), credit: code(rows, "credit").join(", ") })}>{chips(code(rows, "debit"))}<MoveLeft className="size-5 text-orange-600" aria-hidden />{chips(code(rows, "credit"))}</span>
             <b className="ml-auto min-w-28 whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{figure(sum).replace("-", "−")} ₼</b>
           </li>
