@@ -81,7 +81,7 @@ async function company() {
     settings: { language: "az", timezone: "Asia/Baku" },
   } })
   for (const [id, name, email, role] of [[LEADER, "Kamran Vəliyev", "rehber", "admin"], ["film-sm-aynur", "Aynur Məmmədova", "aynur", "manager"], ["film-sm-leyla", "Leyla Quliyeva", "leyla", "manager"]] as const)
-    await prisma.user.create({ data: { id, ...own, name, email: `${email}@numune-cay.example`, role, isActive: true, passwordHash: id === LEADER ? await bcrypt.hash(process.env.FILM_SEED_PASSWORD!, 10) : "-", preferredLanguage: "az" } })
+    await prisma.user.create({ data: { id, ...own, name, email: `${email}@numune-cay.example`, role, isActive: true, passwordHash: id === LEADER ? await bcrypt.hash(process.env.FILM_SEED_PASSWORD!, 10) : "-", preferredLanguage: process.env.FILM_LANG ?? "az" } })
   const films = ["", "-findings", "-brands", "-report", "-settings"].map((part) => `social-monitoring${part}`)
   await prisma.userPreference.create({ data: { userId: LEADER, ...own, data: { helpVideoSeen: films } } })
   await prisma.channelConfig.create({ data: { ...own, channelType: "social_monitoring", configName: "Monitoring providers", isActive: true, settings: { schedule: { enabled: true, cadenceMinutes: 1440 } } } })
