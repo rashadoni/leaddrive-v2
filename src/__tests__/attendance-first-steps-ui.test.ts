@@ -59,7 +59,7 @@ const posts = (part: string) => sent.filter(item => item.url.includes(part))
 
 beforeEach(() => {
   done = new Set(); sent = []; refuse = null; register = 200
-  setup = { phase: "first", steps: STEPS.map(key => ({ key, done: false })), later: [], marking: null, hasBranch: false, employees: 0, inApp: 0, people: [], firstMark: null }
+  setup = { phase: "first", steps: STEPS.map(key => ({ key, done: false })), later: [], marking: null, hasBranch: false, companySlug: "numune", employees: 0, inApp: 0, people: [], firstMark: null }
   sessionStorage.clear(); container = document.createElement("div"); document.body.append(container)
   vi.stubGlobal("fetch", vi.fn(answer))
 })
@@ -112,6 +112,8 @@ describe("Personnel → «Bu gün» of a new company (owner, 2026-12-27)", () =>
     expect((one("first-step-next") as HTMLButtonElement).disabled).toBe(true)
     const link = one("first-app-whatsapp") as HTMLAnchorElement
     expect(decodeURIComponent(link.href)).toContain("https://app.leaddrivecrm.org/time")
+    // The app asks for the company before the number: a text without its short name leaves the person at the first screen.
+    for (const text of [decodeURIComponent(link.href), one("first-app-message")!.textContent!]) expect(text).toContain("şirkət yerinə bunu yazın: numune")
     link.addEventListener("click", event => event.preventDefault()); await press("first-app-whatsapp")
     setup = { ...setup, phase: "ready", later: ["screen", "leave"] }
     await press("first-step-next")
