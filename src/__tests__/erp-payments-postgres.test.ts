@@ -51,7 +51,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_payment_lines", "erp_vat_offset_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
+  "erp_payment_lines", "erp_vat_offset_lines", "erp_vat_writeoff_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
   "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
@@ -66,7 +66,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
   "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods",
   "20270326090000_erp_document_entries", "20270327090000_erp_manual_operations",
-  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset", "20270405090000_erp_crm_invoices_adjustment", "20270406090000_erp_vat_offset", "20270407090000_erp_returns",
+  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset", "20270405090000_erp_crm_invoices_adjustment", "20270406090000_erp_vat_offset", "20270407090000_erp_returns", "20270408090000_erp_vat_deposit",
 ]
 
 
@@ -261,13 +261,14 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     }
     const draft = good<{ payment: PaymentCard }>(await send("bank_out", body)).payment
     expect(draft).toMatchObject({ ...body, number: expect.stringMatching(/^LD00-\d{6}$/), state: "draft", amount: "1180.00", counterpartyName: expect.stringContaining("Kofe İdxal"), legalEntityName: "LD TEST MMC", authorName: "accountant", cashFlowItemId: "supplied:supplier_payment", repaid: [], lines: [{ contractId: deal, amount: "1180.00", vatRate: "18", vatKind: "vat18", vatAmount: "180.00", repay: "document", settlementDocumentId: bought.id, settlementDocument: { number: bought.number } }] } as object)
-    // A draft does nothing; posted, it pays the invoice and moves the money, and so does its correction.
+    // A draft does nothing; posted, it pays the invoice and moves the money — the VAT off the deposit account (card 040a) — and so does its correction.
     const before = await money()
+    const went = async () => { const now = await money(); return ["kb", "vat"].map((place) => (Number(now[place] ?? 0) - Number(before[place] ?? 0)).toFixed(2)) }
     expect(await settled(draft.id)).toEqual([])
     const posted = good<{ payment: PaymentCard }>(await press(draft, "post")).payment
-    expect([posted.state, await settled(draft.id), Number((await money()).kb) - Number(before.kb)]).toEqual(["posted", [{ document: bought.id, kind: "debt", amount: "-1180.00" }], -1180])
+    expect([posted.state, await settled(draft.id), await went()]).toEqual(["posted", [{ document: bought.id, kind: "debt", amount: "-1180.00" }], ["-1000.00", "-180.00"]])
     const lesser = good<{ payment: PaymentCard }>(await correct(posted, { lines: [line("680", deal, { repay: "document", settlementDocumentId: bought.id })] })).payment
-    expect([lesser.state, lesser.amount, lesser.repaid.map((row) => [row.documentId, row.amount]), Number((await money()).kb) - Number(before.kb)]).toEqual(["posted", "680.00", [[bought.id, "-680.00"]], -680])
+    expect([lesser.state, lesser.amount, lesser.repaid.map((row) => [row.documentId, row.amount]), await went()]).toEqual(["posted", "680.00", [[bought.id, "-680.00"]], ["-576.27", "-103.73"]])
     expect((await correct(posted, { lines: [line("1", deal)] })).body.code).toBe("DOCUMENT_STALE")
     // «Разбить платеж»: two contracts in one payment, the sum of it is the sum of the lines.
     const second = await contract("supplier", supplier)
