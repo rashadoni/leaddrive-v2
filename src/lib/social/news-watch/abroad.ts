@@ -46,7 +46,7 @@ const SHORT = ["mali", "çad", "oman", "qana", "niger", "toqo", "peru", "kuba", 
 const ENDING = "(?:n?[ıiuü]n|[yn]?[aəıiuü]|n?d[aə]n?|d[aə]k[ıi]|l[ıiuü])?(?![\\p{L}])"
 const STATE = [
   // The state, its people and its money are named without the country.
-  "ilham əliyev", "heydər əliyev", "mehriban əliyeva", "əliyevlə", "əliyevin", "əliyevi", "əliyevə", "prezident əliyev", "neftçi", "adau(?![\\p{L}])", "xalq artisti", "əməkdar artist", "hikmət hacıyev", "ceyhun bayramov", "milli məclis", "fövqəladə hallar nazirli", "fhn", "dsmf", "təbib", "asan xidmət", "azal(?![\\p{L}])", "socar", "azəriqaz", "azərişıq", "azərsu", "ölkəmiz", "respublikamız", "vətənimiz", "xəzər dəniz", "zəngəzur",
+  "ilham əliyev", "heydər əliyev", "mehriban əliyeva", "əliyevlə", "əliyevin", "əliyevi", "əliyevə", "prezident əliyev", "neftçi", "adau(?![\\p{L}])", "xalq artisti", "əməkdar artist", "hikmət hacıyev", "ceyhun bayramov", "milli məclis", "fövqəladə hallar nazirli", "fhn", "dsmf", "təbib", "asan xidmət", "azal(?![\\p{L}])", "azəriqaz", "azərişıq", "azərsu", "ölkəmiz", "respublikamız", "vətənimiz", "xəzər dəniz", "zəngəzur",
   "алиев", "хикмет гаджиев", "джейхун байрамов", "милли меджлис", "нашей стран", "нашей республик", "ильхам", "мехрибан",
 ]
 /** Its towns and districts: they also tell one piece of news from another (./story.ts). */
