@@ -258,6 +258,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["finance/panel", "Money at a glance: owed to us, owed by us, cash", () => import("@/app/api/finance/panel/route"), { filters: "currency", outsideV1: true }],
     ["finance/dashboard", "Income and expenses for a period", () => import("@/app/api/finance/dashboard/route"), { filters: "currency dateFrom dateTo", outsideV1: true }],
     ["finance/receivables", "Who owes the company", () => import("@/app/api/finance/receivables/route"), { filters: "currency", outsideV1: true }],
+    ["finance/forecast", "What the next 13 weeks of money are counted from: the bank balance, expected receipts and payments by day, late debts not counted", () => import("@/app/api/finance/forecast/route"), { filters: "currency", outsideV1: true }],
     ["finance/pay", "Everything the company is to pay: bills, payment orders and new e-invoices, by urgency, with consents and whether the money is enough", () => import("@/app/api/finance/pay/route"), { filters: "paid", outsideV1: true }],
     ["finance/payables", "Whom the company owes", () => import("@/app/api/finance/payables/route"), { filters: "status", outsideV1: true }],
     ["finance/payables/[id]", "One bill to pay", () => import("@/app/api/finance/payables/[id]/route"), { outsideV1: true }],

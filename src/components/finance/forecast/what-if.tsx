@@ -26,8 +26,9 @@ export function WhatIf({ facts, forecast }: { facts: ForecastFacts; forecast: Fo
   const [typed, setTyped] = useState(START)
   const starts = planStarts(facts.today)
   const [start, setStart] = useState(starts[0])
-  const value = (field: Field) => typedNumber(typed[kind][field]) ?? 0
-  const wrong = (field: Field) => typed[kind][field].trim() !== "" && (typedNumber(typed[kind][field]) === null || typedNumber(typed[kind][field])! < 0)
+  // Empty is nothing yet; what is no number (NaN) is said at its field.
+  const value = (field: Field) => typedNumber(typed[kind][field]) || 0
+  const wrong = (field: Field) => Number.isNaN(typedNumber(typed[kind][field]))
   const input: PlanInput = { kind, start, once: value("once"), monthly: value("monthly"), brings: value("brings"), rate: value("rate"), months: Math.max(1, Math.round(value("months"))) }
   const ready = !FIELDS[kind].some(wrong) && (kind === "loan" ? input.once > 0 : input.once + input.monthly > 0)
   const cases = ready ? planCases(forecast.weeks, input) : null

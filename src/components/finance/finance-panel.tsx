@@ -13,7 +13,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import {
-  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, FileSpreadsheet, Landmark, PiggyBank, Repeat, Receipt, RefreshCw, ShieldCheck,
+  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, FileSpreadsheet, Landmark, PiggyBank, Repeat, Receipt, RefreshCw, ShieldCheck, TrendingUp,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -231,6 +231,7 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
   const blocks: [string, Tile[]][] = [
     ["money", [
       { id: "bank", icon: Landmark, tone: "sand", figure: data.cash?.amount == null ? undefined : sum(data.cash.amount), note: tiles.bank.accounts === 0 ? t("fig.bankNone") : tiles.bank.waiting ? warm(t("fig.bankWaiting", { count: tiles.bank.waiting })) : t("fig.bankDone") },
+      { id: "forecast", icon: TrendingUp, tone: "orange", fresh: true, href: "/finance/forecast", note: t("fig.forecast") },
       { id: "payments", icon: Banknote, tone: "calm", href: "/finance?tab=payments&view=registry", note: t("fig.payments", { count: tiles.payments.thisMonth }) },
       { id: "funds", icon: PiggyBank, tone: "green", figure: tiles.funds.count ? sum(tiles.funds.total) : undefined, note: t("fig.funds", { count: tiles.funds.count }) },
     ]],

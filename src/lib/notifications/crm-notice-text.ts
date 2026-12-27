@@ -1088,6 +1088,20 @@ export function callsWeeklyReportNotice(report: { period: string; analysed: numb
   })
 }
 
+/** Monday's letter about the money ahead. The bell says no sum: a push is read on a locked screen. */
+export function moneyWeeklyNotice(state: "short" | "low" | "enough"): NoticeText {
+  const text = {
+    short: { az: "Növbəti 13 həftədə pul çatmayan həftə var.", ru: "В ближайшие 13 недель есть неделя, когда денег не хватит.", en: "There is a week in the next 13 when the money runs short." },
+    low: { az: "Növbəti 13 həftədə pul ehtiyatdan aşağı düşür.", ru: "В ближайшие 13 недель денег станет меньше запаса.", en: "In the next 13 weeks the money falls below the reserve." },
+    enough: { az: "Növbəti 13 həftə pul çatır.", ru: "На ближайшие 13 недель денег хватает.", en: "The money lasts the next 13 weeks." },
+  }[state]
+  return say({
+    az: { title: "Həftəlik pul hesabatı", message: text.az },
+    ru: { title: "Деньги за неделю", message: text.ru },
+    en: { title: "The week's money", message: text.en },
+  })
+}
+
 /** Monday's report on what was written about the brands. The letter is in the mail; the notice opens the same week. */
 export function socialWeeklyReportNotice(report: { period: string; total: number; bad: number }): NoticeText {
   const { period, total, bad } = report

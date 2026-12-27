@@ -35,13 +35,16 @@ const scratch = vi.hoisted(() => {
 })
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; subject: string; html: string }[], refuse: false }))
+vi.mock("@/lib/email", async (original) => ({ ...(await original<object>()), sendEmail: async (letter: { to: string; subject: string; html: string }) => { mail.sent.push(letter); return { success: !mail.refuse } } }))
+vi.mock("@/lib/push-send", () => ({ sendPushToUser: async () => {} }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
 
 const ROOT = process.cwd()
 const ORG = "org-forecast"
 const OTHER = "org-forecast-other"
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const TABLES = ["bills", "bill_payments", "payment_orders", "payment_registry_entries", "companies", "bank_accounts", "bank_statements", "e_qaime_invoices", "invoices", "invoice_payments", "recurring_invoices", "contracts", "contract_documents", "contract_document_lines", "monthly_bills"]
+const TABLES = ["bills", "bill_payments", "payment_orders", "payment_registry_entries", "companies", "bank_accounts", "bank_statements", "e_qaime_invoices", "invoices", "invoice_payments", "recurring_invoices", "contracts", "contract_documents", "contract_document_lines", "monthly_bills", "notifications"]
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env })
@@ -213,5 +216,42 @@ pgDescribe("«Pul proqnozu» on a real Postgres", () => {
     expect([(await ask()).status, (await put(1)).status]).toEqual([200, 403])
     as("sales")
     expect((await ask()).status).toBe(403)
+  })
+
+  it("Monday's letter: off until switched on, once a week to each, only to those who may open Finance", async () => {
+    const letter = await import("@/app/api/finance/forecast/letter/route") as unknown as Record<"GET" | "PUT" | "POST", typeof GET>
+    const { runMoneyLetters } = await import("@/lib/finance/forecast/letter-run")
+    const go = (method: "GET" | "PUT" | "POST", body?: unknown) => letter[method](new NextRequest("http://localhost:3000/api/finance/forecast/letter?lang=az", { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) }), {})
+    const pass = (day: string, hour: number) => bypass(() => runMoneyLetters(new Date(`${day}T${String(hour - 4).padStart(2, "0")}:30:00.000Z`)))
+    mail.sent.length = 0
+    await statement("s1", "acc", 500, "2027-03-08")
+    await invoice("late", { dueDate: at("2027-02-20"), status: "overdue", totalAmount: 6400 })
+    await bypass(() => prisma.bill.create({ data: { id: "b", organizationId: ORG, billNumber: "b", vendorName: "«Texno»", title: "b", status: "pending", totalAmount: 900, balanceDue: 900, currency: "AZN", issueDate: at("2027-03-01"), dueDate: at("2027-03-17") } }))
+    const page = (await (await go("GET")).json()).data
+    expect(page.settings.enabled).toBe(false)
+    expect(page.people.map((person: { id: string }) => person.id).sort()).toEqual([`admin-${ORG}`, `manager-${ORG}`, `viewer-${ORG}`])
+    expect(page.preview).toContain("400\u00a0₼ çatmayacaq")
+    expect(page.preview).toContain("«Nur» MMC")
+    expect((await pass("2027-03-15", 9)).told).toBe(0)
+    expect((await go("PUT", { enabled: true, people: [`sales-${ORG}`] })).status).toBe(400)
+    expect((await go("PUT", { enabled: true, people: [`manager-${ORG}`] })).status).toBe(200)
+    // Tuesday, and Monday before eight: nothing.
+    expect([(await pass("2027-03-16", 9)).told, (await pass("2027-03-15", 7)).told]).toEqual([0, 0])
+    const both = await Promise.all([pass("2027-03-15", 8), pass("2027-03-15", 8)])
+    expect(both.reduce((sum, run) => sum + run.told, 0)).toBe(1)
+    expect((await pass("2027-03-15", 9)).told).toBe(0)
+    expect(mail.sent.map((one) => one.to)).toEqual([`manager@${ORG}.az`])
+    mail.refuse = true
+    expect(await pass("2027-03-22", 8)).toMatchObject({ told: 1, mailFailed: 1 })
+    expect((await pass("2027-03-22", 9)).told).toBe(0)
+    mail.refuse = false
+    mail.sent.length = 0
+    expect((await go("POST")).status).toBe(200)
+    expect(mail.sent.map((one) => one.to)).toEqual([`manager@${ORG}.az`])
+    const { GET: bell } = await import("@/app/api/v1/notifications/route") as unknown as { GET: typeof GET }
+    const rows = (await (await bell(new NextRequest("http://localhost:3000/api/v1/notifications"), {})).json()).data.notifications as { title: string; url: string }[]
+    expect(rows.map((row) => [row.title, row.url])).toEqual([["Həftəlik pul hesabatı", "/finance/forecast"], ["Həftəlik pul hesabatı", "/finance/forecast"]])
+    as("viewer")
+    expect([(await go("GET")).status, (await go("PUT", { enabled: false })).status, (await go("POST")).status]).toEqual([200, 403, 403])
   })
 })

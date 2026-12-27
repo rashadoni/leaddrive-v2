@@ -6,7 +6,7 @@ import {
 import { loanPayment, monthsLater, planCases, planStarts, type PlanInput } from "@/lib/finance/forecast/what-if"
 
 const item = (on: string, amount: number, more: Partial<ForecastItem> = {}): ForecastItem => ({ id: `${on}:${amount}`, on, amount, who: "A", what: "1", source: amount > 0 ? "invoice" : "bill", basis: "document", href: null, ...more })
-const facts = (more: Partial<ForecastFacts> = {}): ForecastFacts => ({ today: "2026-12-30", currency: "AZN", currencies: ["AZN"], cash: 1000, on: "2026-12-29", unknown: [], items: [], debts: [], undated: { count: 0, amount: 0 }, reserve: 0, ...more })
+const facts = (more: Partial<ForecastFacts> = {}): ForecastFacts => ({ today: "2026-12-30", currency: "AZN", currencies: ["AZN"], cash: 1000, on: "2026-12-29", unknown: [], items: [], debts: [], late: { count: 0, amount: 0 }, undated: { count: 0, amount: 0 }, reserve: 0, ...more })
 
 describe("the weeks of the forecast", () => {
   it("are thirteen: this one from today to its Sunday, then whole ones", () => {

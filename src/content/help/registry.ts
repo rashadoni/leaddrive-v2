@@ -99,6 +99,7 @@ export type HelpSlug =
   | "subscriptions"
   | "finance-overview"
   | "finance-bills"
+  | "finance-forecast"
   | "finance-bank"
   | "profitability"
   | "pricing"
@@ -1423,6 +1424,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./subscriptions/en")),
       ru: lazy(() => import("./subscriptions/ru")),
       az: lazy(() => import("./subscriptions/az")),
+    },
+  },
+  "finance-forecast": {
+    title: { en: "Cash forecast", ru: "Прогноз денег", az: "Pul proqnozu" },
+    subtitle: {
+      en: "Will the money last the next 13 weeks, and what to do about the hard one.",
+      ru: "Хватит ли денег на 13 недель и что делать с трудной неделей.",
+      az: "Növbəti 13 həftə pul çatırmı və çətin həftə üçün nə etməli.",
+    },
+    content: {
+      en: lazy(() => import("./finance-forecast/en")),
+      ru: lazy(() => import("./finance-forecast/ru")),
+      az: lazy(() => import("./finance-forecast/az")),
     },
   },
   "finance-bills": {

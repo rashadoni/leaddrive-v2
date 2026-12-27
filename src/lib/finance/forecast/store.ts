@@ -160,7 +160,7 @@ async function loadGoing(reader: PayReader, today: Date, until: string, own: str
       items.push({ id: `monthly:${rule.id}:${isoDay(on)}`, on: isoDay(on) < day ? day : isoDay(on), amount: -cents(decimalToNumber(rule.amount)), who: rule.vendorName, what: rule.title, source: "monthly", basis: "repeats", href: "/finance/pay?view=monthly", currency: codeOf(rule, own) })
     }
   }
-  return { items, undated, accounts: board.accounts }
+  return { items, undated, dues: board.dues, accounts: board.accounts }
 }
 
 /** What the last three whole months say about the weeks no document speaks for. */
@@ -250,6 +250,7 @@ export async function loadForecast(reader: PayReader, asked: string | null, now 
     unknown: accounts.filter((account) => account.amount === null).map((account) => account.name),
     items,
     debts: coming.debts.filter((debt) => debt.currency === currency).map(({ currency: _, ...debt }) => debt).sort((a, b) => b.amount - a.amount || b.days - a.days),
+    late: { count: going.dues.find((due) => due.currency === currency)?.lateCount ?? 0, amount: going.dues.find((due) => due.currency === currency)?.late ?? 0 },
     undated: { count: undated.length, amount: cents(undated.reduce((sum, row) => sum + row.amount, 0)) },
     reserve: readReserve(org?.settings),
   }

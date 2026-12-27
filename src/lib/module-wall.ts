@@ -98,6 +98,10 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "watch", work: ["contractMilestonesNav", "contractLifecycle", "contractAnalyticsNav"] },
     { id: "texts", work: ["contractTemplatesNav", "ourRequisitesNav"] },
   ],
+  finance: [
+    { id: "money", work: ["finance", "cashForecast"], setup: ["financeNotificationsNav"] },
+    { id: "bills", work: ["invoices", "wePay"], setup: ["invoiceSettingsNav"] },
+  ],
   omni: [
     { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
     { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "inboxMaterialsNav", "businessHoursNav"] },

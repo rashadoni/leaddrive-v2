@@ -118,6 +118,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   callbackUnansweredNotice: [[notices.callbackUnansweredNotice(), []]],
   callNeedsPersonNotice: [true, false].map((personal) => [notices.callNeedsPersonNotice({ personal, name: "Kamran" }), ["Kamran"]]),
   callsWeeklyReportNotice: [[notices.callsWeeklyReportNotice({ period: "14.12 – 20.12.2026", analysed: 86, attention: 5 }), ["14.12 – 20.12.2026", "86", "5"]]],
+  moneyWeeklyNotice: [[notices.moneyWeeklyNotice("short"), []], [notices.moneyWeeklyNotice("low"), []], [notices.moneyWeeklyNotice("enough"), []]],
   socialWeeklyReportNotice: [[notices.socialWeeklyReportNotice({ period: "14.12 – 20.12.2026", total: 61, bad: 9 }), ["14.12 – 20.12.2026", "61", "9"]]],
   socialComplaintNotice: [
     [notices.socialComplaintNotice({ count: 1, brands: ["Brend"], places: ["TikTok"], author: "Kamran" }), ["Brend", "TikTok", "Kamran"]],

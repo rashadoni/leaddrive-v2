@@ -149,6 +149,8 @@ export interface ForecastFacts {
   items: ForecastItem[]
   /** Late beyond the customer's habit: not counted. The largest first. */
   debts: ForecastDebt[]
+  /** Suppliers' payments whose day is behind: they stand in this week. */
+  late: { count: number; amount: number }
   /** To be paid, with no day named: not counted, and said. */
   undated: { count: number; amount: number }
   reserve: number
