@@ -36,7 +36,8 @@ interface PublicInvoice {
   onlinePayment: { available: true; amount: number; currency: string } | { available: false; reason: string }
 }
 
-const INTL_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-US" }
+// en-GB: a day before the month, as everywhere in the country — «01/12/2027» of the 12th of January read as the 1st of December.
+const INTL_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 
 export default function PublicInvoicePage() {
   return (

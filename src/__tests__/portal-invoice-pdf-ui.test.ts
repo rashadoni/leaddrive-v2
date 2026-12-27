@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import az from "../../messages/az.json"
+import en from "../../messages/en.json"
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ token: "t-1" }), useSearchParams: () => new URLSearchParams() }))
 import Page from "@/app/portal/invoice/[token]/page"
@@ -28,5 +29,11 @@ describe("the customer's page of an invoice", () => {
     expect(link?.textContent).toBe("PDF yüklə")
     expect(link?.getAttribute("href")).toBe("/api/v1/public/invoices/t-1/pdf")
     expect(host.querySelectorAll("[data-testid='invoice-pdf']")).toHaveLength(1)
+  })
+
+  it("in English a day stands before the month", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: true, data: { ...view("sent", 100), dueDate: "2027-01-12" } })))
+    await act(async () => { root.render(createElement(NextIntlClientProvider, { locale: "en", messages: en, timeZone: "Asia/Baku" } as never, createElement(Page))) })
+    expect(host.textContent).toContain("12/01/2027")
   })
 })
