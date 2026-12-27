@@ -5,7 +5,7 @@ import { foldText, moneyOf, moneyYear, NOT_CHECKED, ofSide, periodChips, pickMon
 
 let at = 0
 const row = (on: string, amount: number, over: Partial<MoneyRow> = {}): MoneyRow => ({
-  key: `k${++at}`, on, amount, currency: "AZN", who: "«Nümunə» MMC", what: null, doc: null, category: amount < 0 ? "İcarə" : null, account: "a1", state: "bank", counted: true, line: null, by: null, undo: null, ...over,
+  key: `k${++at}`, on, amount, currency: "AZN", who: "«Nümunə» MMC", what: null, doc: null, category: amount < 0 ? "İcarə" : null, account: "a1", state: "bank", counted: true, line: null, by: null, undo: null, books: null, ...over,
 })
 
 describe("a figure", () => {

@@ -100,7 +100,7 @@ describe("Knowledge Base mutating evidence contract", () => {
     expect(portalChat).toContain('aria-label={open ? t("chatClose") : t("chatOpen")}')
     expect(portalChat).toContain('aria-label={t("chatPlaceholder")}')
     expect(portalChat).toContain("const [open, setOpen] = useState(false)")
-    expect(list).toContain('className="flex min-h-11 items-center text-sm font-medium')
+    expect(list).toContain('className="flex min-h-11 items-center text-base font-bold')
     expect(list.indexOf('data-testid="knowledge-base-categories-error"')).toBeLessThan(
       list.indexOf('className="flex flex-col gap-3 lg:flex-row'),
     )

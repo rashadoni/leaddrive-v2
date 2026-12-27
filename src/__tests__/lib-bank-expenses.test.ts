@@ -60,3 +60,12 @@ describe("what leaves every month", () => {
     expect(checkExpenses(monthly(M.slice(2), 89), "2026-12-28").findings).toEqual([])
   })
 })
+
+describe("what «Mühasibat» has said about a line", () => {
+  const year = ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+  it("is never asked about as «no document», and a payment sent twice is still seen", () => {
+    expect(checkExpenses(monthly(year, 89), "2026-12-27").findings.map((one) => one.kind)).toEqual(["monthly"])
+    expect(checkExpenses(monthly(year, 89, { told: true }), "2026-12-27").findings).toEqual([])
+    expect(doublesIn([line("2026-12-03", 1240, { told: true }), line("2026-12-03", 1240, { told: true })])).toHaveLength(1)
+  })
+})
