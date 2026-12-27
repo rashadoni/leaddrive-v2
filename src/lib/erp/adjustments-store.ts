@@ -10,11 +10,11 @@ import {
   type Adjustment, type AdjustmentCommand, type AdjustmentInput, type AdjustmentLine, type AdjustmentPart, type Side,
 } from "@/lib/erp/adjustments"
 import { readContracts } from "@/lib/erp/contracts-store"
-import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { ADJUSTMENT_KIND, type DocumentState } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
-import { factOf, NO_MONEY, openVatOf, type FactLine, type MoneyLines, type SettlementLine, type VatLine } from "@/lib/erp/money-books"
+import { bankRatesOf, factOf, NO_MONEY, openVatOf, paidByAdvance, type FactLine, type MoneyLines, type SettlementLine, type VatLine } from "@/lib/erp/money-books"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { readOpenSums, settlementGlances, standingRows, type OpenRow, type SettlementGlance } from "@/lib/erp/payments-store"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
@@ -106,7 +106,7 @@ function shareOf(of: { net: string; vat: string } | undefined, amount: bigint, w
 /** What the document says to the books (rule R-06a). `settled` — what stands paid on each advance, `open` — what each invoice has still to be paid. */
 export function adjustmentMoney(
   head: { legalEntityId: string; counterpartyId: string; date: string; operation: Adjustment; costAccount: string; costItemId: string }, lines: readonly AdjustmentLine[],
-  known: { settled: ReadonlyMap<string, { net: string; vat: string }>; open: ReadonlyMap<string, { net: string; vat: string }> } = { settled: new Map(), open: new Map() },
+  known: { settled: ReadonlyMap<string, { net: string; vat: string }>; open: ReadonlyMap<string, { net: string; vat: string }>; /** «% НДС» of the advances paid from the bank. */ rates?: ReadonlyMap<string, VatRate> } = { settled: new Map(), open: new Map() },
 ): MoneyLines {
   const { legalEntityId, counterpartyId, date, operation } = head
   const form = ADJUSTMENT_FORMS[operation]
@@ -144,6 +144,7 @@ export function adjustmentMoney(
       const moved = take(taken.settlementDocumentId, units(amount), false)
       settle(form.taken.side, taken.settlementDocumentId, { net: -moved.net, vat: -moved.vat })
       settle(form.closed.side, closed.settlementDocumentId, moved)
+      if (operation === "supplier_advances") vat.push(...paidByAdvance({ legalEntityId, counterpartyId, date }, closed.settlementDocumentId, [{ amount, bankRate: known.rates?.get(taken.settlementDocumentId) }]))
     }
   }
   return { ...NO_MONEY, facts, settlements, vat }
@@ -183,7 +184,8 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
   const negated = (known: Awaited<ReturnType<typeof openVatOf>>) => new Map([...known].map(([key, one]) => [key, { net: fromUnits(-units(one.net), SCALE.money), vat: fromUnits(-units(one.vat), SCALE.money) }]))
   const [taken, closed] = [form.taken ? await openVatOf(tx, orgId, idsOf("taken"), vatSide(form.taken.side), id) : new Map(), await openVatOf(tx, orgId, idsOf("closed"), vatSide(form.closed.side), id)]
   // An advance has been paid and not charged: what is open of it stands below zero.
-  const known = { settled: form.taken?.debtKind === "advance" ? negated(taken) : taken, open: closed }
+  const rates = await bankRatesOf(tx, orgId, head.operation === "supplier_advances" ? partOf(lines, "taken").map((line) => ({ documentId: line.settlementDocumentId, contractId: line.contractId })) : [])
+  const known = { settled: form.taken?.debtKind === "advance" ? negated(taken) : taken, open: closed, rates }
   const said = adjustmentMoney({ legalEntityId, counterpartyId, date, operation: head.operation, costAccount: head.costAccount ?? "", costItemId: head.costItemId ?? "" }, lines, known)
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })

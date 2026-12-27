@@ -61,11 +61,13 @@ export const ADVANCE_INVOICE_KIND = "advance_invoice"
 export const ADJUSTMENT_KIND = "debt_adjustment"
 /** «Акт сверки расчетов» (card 036, rule R-07): it is kept and printed, the books do not know of it. */
 export const RECONCILIATION_KIND = "reconciliation"
-const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND] as const
+/** «Взаимозачет НДС» (card 039, rule P-03): one of an organization a month, on its last day. */
+export const VAT_OFFSET_KIND = "vat_offset"
+const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND] as const
 type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
 export type BookKind = DocumentKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
 export const ofAccounting = (kind: BookKind): kind is AccountingKind => (OF_ACCOUNTING as readonly string[]).includes(kind) || isMoneyKind(kind)
@@ -127,7 +129,9 @@ export function incomingNumberOf(text: string): string | null {
  * The number (rules A-66, A-68): the organization's prefix, «00-», six digits — LD00-000001. Without a prefix the
  * two places are zeros, as the ready firm of the demo shows: 0000-000018. A one-letter prefix is filled the same way.
  */
-export function documentNumber(prefix: string, counter: number): string {
+export function documentNumber(prefix: string, counter: number, kind?: BookKind): string {
+  // «Взаимозачет НДС» has a counter of its own, eleven digits and no prefix (rule A-68).
+  if (kind === VAT_OFFSET_KIND) return String(counter).padStart(11, "0")
   return `${prefix.padEnd(2, "0")}00-${String(counter).padStart(6, "0")}`
 }
 

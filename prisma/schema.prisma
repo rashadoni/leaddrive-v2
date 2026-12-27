@@ -27344,6 +27344,8 @@ model ErpDocument {
   orderWords     Json      @default("{}")
   /// «Способ зачёта аванса» of a receipt or a sale: "auto" | "document" | "none" (card 035).
   advanceMode    String    @default("auto")
+  /// «Дата остатков» of «Взаимозачет НДС» (card 039): the day the paid VAT is counted on.
+  balancesOn     DateTime? @db.Date
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27420,6 +27422,25 @@ model ErpDocumentAdvance {
   @@unique([organizationId, documentId, advanceDocumentId], map: "erp_document_advances_once_key")
   @@index([organizationId, advanceDocumentId], map: "erp_document_advances_advance_idx")
   @@map("erp_document_advances")
+}
+
+/// A line of «Взаимозачет НДС» (card 039): the supplier's invoice, what was charged and paid of it on «Дата остатков», and «Сумма к зачету».
+model ErpVatOffsetLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  settlementDocumentId String
+  /// Without VAT.
+  charged              Decimal @default(0) @db.Decimal(18, 2)
+  chargedVat           Decimal @default(0) @db.Decimal(18, 2)
+  paid                 Decimal @default(0) @db.Decimal(18, 2)
+  paidVat              Decimal @default(0) @db.Decimal(18, 2)
+  amount               Decimal @default(0) @db.Decimal(18, 2)
+
+  @@id([organizationId, documentId, lineNo])
+  @@unique([organizationId, documentId, settlementDocumentId], map: "erp_vat_offset_lines_once_key")
+  @@index([organizationId, settlementDocumentId], map: "erp_vat_offset_lines_settlement_idx")
+  @@map("erp_vat_offset_lines")
 }
 
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.

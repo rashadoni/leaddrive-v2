@@ -67,7 +67,7 @@ const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
 const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost",
-  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
+  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
 const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
@@ -82,13 +82,14 @@ const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
     FROM "acc_entries" e
    WHERE e."organizationId" = ${orgId} AND e."date" >= ${asked.from ?? FIRST_DAY}::date AND e."date" < ${asked.to ?? LAST_DAY}::date + 1 AND (${asked.documentId ?? null}::text IS NULL OR e."documentId" = ${asked.documentId ?? null}::text)
    GROUP BY e."documentId", e."legalEntityId", e."date", e."rowNo", e."debit", e."credit", e."debitAbout", e."creditAbout", e."content" HAVING SUM(e."amount") <> 0`
-/** The document of an entry and the one a storno takes back: the counterparty, the contract and the batch are of that one. */
+/** The document of an entry and the one a storno takes back: the counterparty, the contract and the batch are of that one. «Взаимозачет НДС» has many suppliers: each entry is with its invoice's. */
 const withDocument = (orgId: string) => Prisma.sql`
   JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = x."documentId"
   LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
+  LEFT JOIN "erp_documents" i ON x."kind" = 'vat.offset' AND i."organizationId" = d."organizationId" AND i."id" = x."settlementDocumentId"
   LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = x."itemId"`
 const KNOWN = Prisma.sql`x."kind", x."itemId", p."nomenclatureGroupId" AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(o."id", d."id") ELSE x."layerId" END AS "batchId",
-  x."costItemId", x."vatRate", COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",
+  x."costItemId", x."vatRate", COALESCE(i."counterpartyId", d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",
   CASE WHEN x."placeId" <> '' OR x."kind" LIKE 'vat.%' OR x."kind" LIKE 'advance.%' OR x."kind" LIKE 'adjust.%' THEN x."settlementDocumentId" ELSE COALESCE(o."id", d."id") END AS "baseId", CASE WHEN x."kind" LIKE 'advance.%' THEN COALESCE(o."id", d."id") ELSE '' END AS "ownId", x."placeId", x."otherPlaceId", x."cashFlowItemId", x."otherContractId", x."otherDocumentId",
   x."debitRole", x."creditRole", x."debit", x."credit", x."debitAbout", x."creditAbout"`
 const chosen = ({ legalEntityId, codes }: EntriesAsked) => Prisma.sql`
@@ -142,7 +143,7 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
         LEFT JOIN "erp_documents" s ON s."organizationId" = ${orgId} AND s."id" = NULLIF(x."settlementDocumentId", '')
         LEFT JOIN "erp_documents" w ON w."organizationId" = ${orgId} AND w."id" = NULLIF(x."otherDocumentId", '')
        WHERE true ${chosen(asked)}
-       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number", w."date" NULLS LAST, w."number"
+       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number", CASE WHEN x."kind" = 'vat.offset' THEN x."credit" END, w."date" NULLS LAST, w."number"
        LIMIT ${ENTRIES_LIMIT + 1}`) as EntryRow[],
     await readChart(orgId),
   ]

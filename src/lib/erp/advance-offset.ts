@@ -3,7 +3,7 @@
  * read at the moment of the invoice itself, so an invoice of an earlier day takes an advance that a later one has already taken,
  * and nothing is said of it — as the program does (rule R-03a).
  */
-import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
 
 export const ADVANCE_MODES = ["auto", "document", "none"] as const
 export type AdvanceMode = (typeof ADVANCE_MODES)[number]
@@ -12,10 +12,13 @@ const units = (text: string) => toUnits(text, SCALE.money)
 const text = (sum: bigint) => fromUnits(sum, SCALE.money)
 const least = (a: bigint, b: bigint) => (a < b ? a : b)
 
-/** An advance as it stood at the moment of the invoice; `vat` — its VAT that is in the budget and waits for the goods. The earliest first. */
-export interface StandingAdvance { documentId: string; left: string; vat: string }
+/**
+ * An advance as it stood at the moment of the invoice; `vat` — its VAT that is in the budget and waits for the goods. `bankRate` — «% НДС» of an
+ * advance paid to a supplier from the bank: what it closes is paid for «Взаимозачет НДС» (rule P-12); money of the cash desk is not. The earliest first.
+ */
+export interface StandingAdvance { documentId: string; left: string; vat: string; bankRate?: VatRate | null }
 /** What the invoice takes of an advance, and the VAT of that advance it brings back: the whole of it, once (rule R-04). */
-export interface TakenAdvance { documentId: string; amount: string; vat: string }
+export interface TakenAdvance { documentId: string; amount: string; vat: string; bankRate?: VatRate | null }
 
 export function takeAdvances(total: string, standing: readonly StandingAdvance[], mode: AdvanceMode, named: readonly { documentId: string; amount: string }[] = []): TakenAdvance[] {
   if (mode === "none") return []
@@ -26,7 +29,7 @@ export function takeAdvances(total: string, standing: readonly StandingAdvance[]
     const sum = least(least(asked, units(one.left)), left)
     if (sum <= 0n) continue
     left -= sum
-    taken.push({ documentId: one.documentId, amount: text(sum), vat: units(one.vat) > 0n ? text(units(one.vat)) : "0.00" })
+    taken.push({ documentId: one.documentId, amount: text(sum), vat: units(one.vat) > 0n ? text(units(one.vat)) : "0.00", ...(one.bankRate ? { bankRate: one.bankRate } : {}) })
   }
   return taken
 }
