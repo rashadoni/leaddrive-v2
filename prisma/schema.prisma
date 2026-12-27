@@ -5787,6 +5787,20 @@ model Bill {
   @@map("bills")
 }
 
+/// What a person answered about an expense «Xərclərə nəzər» pointed at (src/lib/finance/bank-statement/expenses.ts).
+model ExpenseAnswer {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  /// act | fine
+  answer         String
+  answeredBy     String?
+  answeredAt     DateTime @default(now())
+
+  @@unique([organizationId, key])
+  @@map("expense_answers")
+}
+
 /// A payment that comes every month — rent, the internet, a subscription (src/lib/finance/pay/monthly.ts): a week before
 /// its day it stands in the list as a bill of its own. FK and policy are in its migration.
 model MonthlyBill {

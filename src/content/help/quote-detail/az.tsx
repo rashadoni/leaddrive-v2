@@ -352,6 +352,10 @@ export default function quotedetailHelpAz() {
         </p>
       </HelpCallout>
 
+      <HelpCallout kind="tip">
+        <p><strong>Endirimin qiyməti.</strong> Alış qiymətlərini görən işçiyə «Bütün təklifə endirim» altında CRM deyir: bu endirimlə eyni qazancı saxlamaq üçün neçə faiz çox satmaq lazımdır və qazancdan nə qalır. Məhsulun alış qiyməti yazılmayıbsa, bu hesablanmır. Müştəri bunu nə səhifədə, nə PDF-də görmür.</p>
+      </HelpCallout>
+
       <HelpCallout kind="security">
         <p>
           Təklif, onun sətirləri və bağlı sövdələşmə yalnız sizin təşkilatınıza məxsusdur. Rədd

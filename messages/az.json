@@ -801,6 +801,8 @@
     "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə",
     "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir",
     "warehouseReturns": "Alıcı malı qaytarıb, təchizatçıya mal qaytarırıq və ya qiymət dəyişib",
+    "productProfit": "Hansı mal qazandırır, hansı zərərinə satılır",
+    "cashForecast": "Pul 13 həftə çatırmı, hansı həftə çətindir",
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı",
     "accountingOpening": "Qalıqları və borcları köhnə proqramdan köçürmək",
     "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
@@ -1469,6 +1471,8 @@
     "accountingCashBook": "Kassa kitabı",
     "accountingVat": "Ayın ƏDV-si",
     "warehouseReturns": "Qaytarma və qiymət dəyişikliyi",
+    "productProfit": "Məhsul üzrə qazanc",
+    "cashForecast": "Pul proqnozu",
     "wePay": "Biz ödəyirik",
     "wePayFormer": "Kreditor, ödəniş tapşırıqları",
     "accountingOpening": "Başlanğıc qalıqlar",
@@ -12056,6 +12060,8 @@
         "pay": "Biz ödəyirik",
         "monthly": "Hər ay ödənən",
         "bank": "Bank",
+        "forecast": "Pul proqnozu",
+        "forecastText": "13 həftə qabağa",
         "funds": "Fondlar",
         "eqaime": "E-qaimə",
         "risks": "Vergi riskləri",
@@ -35671,6 +35677,7 @@
       "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı",
       "mtm_attendanceCertificate_asked": "Kadr uçotu: əməkdaş arayış istəyir",
       "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır",
+      "cash_forecast_weekly": "Həftəlik pul hesabatı hazırdır",
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
       "bill_consent_answered": "Ödənişə razılıq və ya imtina"
     },
@@ -58558,6 +58565,7 @@
     "view": {
       "questions": "Suallar",
       "money": "Gələn və gedən pul",
+      "expenses": "Xərclərə nəzər",
       "accounts": "Hesablar"
     },
     "hero": {
@@ -58769,6 +58777,323 @@
       "nodateSub": "Hesab «ödənilib» deyir, ödəniş yazılmayıb",
       "skipped": "Nəzərə alınmır",
       "own": "Öz hesabınız arasında, sayılmır"
+    }
+  },
+  "bankExpenses": {
+    "loading": "Yüklənir",
+    "failed": "Xərclər oxunmadı.",
+    "again": "Yenidən",
+    "notSaved": "Cavab yadda qalmadı. Yenidən yoxlayın.",
+    "noBank": "Xərclərə baxmaq üçün bank çıxarışı lazımdır. Yuxarıda «Çıxarış yüklə» düyməsini basın.",
+    "hero": {
+      "over": "Son 12 ayın çıxarışlarına baxdıq",
+      "look": "{count} xərcə baxmaq lazımdır",
+      "done": "Hamısına baxılıb",
+      "clean": "Şübhəli xərc tapılmadı",
+      "yours": "Biz yalnız göstəririk. Nə etməyi siz seçirsiniz.",
+      "monthly": "Hər ay çıxan",
+      "none": "Yoxdur",
+      "payments": "{count} ödəniş",
+      "back": "Geri istəniləcək",
+      "asked": "{count} ödəniş"
+    },
+    "double": {
+      "title": "Eyni ödəniş iki dəfə gedib?",
+      "sum": "{sum}",
+      "sameDay": "{day} eyni alana, eyni təyinatla eyni məbləğ iki dəfə çıxıb.",
+      "days": "{from} və {to} eyni alana, eyni təyinatla eyni məbləğ çıxıb.",
+      "act": "Geri istəyəcəyəm",
+      "fine": "Hər ikisi düzdür"
+    },
+    "dearer": {
+      "title": "Bahalaşıb",
+      "sum": "+{sum} ayda",
+      "text": "{months} ay {was} idi, indi {now}: {percent}% artıb. İldə {year} edir.",
+      "act": "Danışacağam",
+      "fine": "Bilirəm, düzdür"
+    },
+    "monthly": {
+      "title": "Hər ay çıxır. Lazımdır?",
+      "sum": "{sum} ayda",
+      "text": "{months} aydır hər ay çıxır, cəmi {total}. Sənədi yoxdur. İstifadə edib-etmədiyinizi bank bilmir, siz bilirsiniz.",
+      "act": "Lazım deyil, ləğv edəcəyəm",
+      "fine": "Lazımdır"
+    },
+    "regular": {
+      "title": "Hər ay çıxan ödənişlər",
+      "found": "Çıxarışlardan tapılıb",
+      "when": "Təxminən ayın {day}-də, {months} aydır"
+    },
+    "answered": {
+      "title": "Cavab verdikləriniz",
+      "undo": "Geri al"
+    }
+  },
+  "productProfit": {
+    "title": "Məhsul üzrə qazanc",
+    "loading": "Yüklənir",
+    "failed": "Hesabat açılmadı.",
+    "closed": "Bu hesabatı malların maya dəyərini görən işçilər açır.",
+    "again": "Yenidən",
+    "more": "Daha {count} məhsul",
+    "guide": {
+      "name": "Necə işləyir?",
+      "sum": "Satış minus maya dəyəri",
+      "sumText": "Hər iki rəqəm keçirilmiş sənədlərdən gəlir, ƏDV-siz.",
+      "rent": "Kirayə və maaş daxil deyil",
+      "rentText": "Burada yalnız malın özü sayılır.",
+      "unknown": "Maya dəyəri yoxdursa",
+      "unknownText": "Məhsul ayrıca durur, qazancı uydurulmur."
+    },
+    "period": {
+      "name": "Dövr",
+      "month": "Bu ay",
+      "last": "Keçən ay",
+      "quarter": "Bu rüb",
+      "year": "Bu il"
+    },
+    "hero": {
+      "over": "{from} – {to}, {count} məhsul",
+      "empty": "Bu dövrdə hesablanası satış yoxdur",
+      "emptyText": "Satış sənədi keçiriləndə məhsul burada görünür.",
+      "losing": "{name} zərər gətirir",
+      "losingText": "Biri <b>{price}</b> qiymətə satılır, <b>{cost}</b> başa gəlir.",
+      "fine": "Bütün məhsullar qazanc gətirir",
+      "fineText": "Zərərinə satılan məhsul yoxdur.",
+      "profit": "Ümumi qazanc",
+      "share": "satışın {percent}%-i",
+      "loss": "Zərər",
+      "products": "{count} məhsul"
+    },
+    "order": {
+      "name": "Sıra",
+      "profit": "Qazanca görə",
+      "losing": "Zərər gətirən",
+      "sold": "Çox satılan"
+    },
+    "row": {
+      "margin": "marja {percent}%",
+      "why": "Niyə?",
+      "close": "Bağla",
+      "sales": "Satış",
+      "cost": "Maya dəyəri",
+      "price": "Orta qiymət",
+      "each": "Biri üçün",
+      "keep": "Zərərsiz olmaq üçün ƏDV-siz qiymət ən azı <b>{price}</b> olmalıdır.",
+      "left": "Hər 100 ₼ satışdan {percent} ₼ qalır."
+    },
+    "unknown": {
+      "title": "{count} məhsulun maya dəyəri yoxdur",
+      "text": "Onların qazancı hesablanmır. Alış sənədi və maya dəyəri yazılanda yuxarıda görünəcək.",
+      "go": "Maya dəyərini aç"
+    },
+    "file": {
+      "product": "Məhsul",
+      "quantity": "Miqdar",
+      "unit": "Vahid",
+      "sales": "Satış, ƏDV-siz",
+      "cost": "Maya dəyəri",
+      "profit": "Qazanc",
+      "margin": "Marja, %"
+    }
+  },
+  "discountCost": {
+    "plain": "Marja {percent}%, qazanc {profit}",
+    "below": "Mallar alış qiymətindən ucuz satılır: zərər {sum}",
+    "more": "Eyni qazanc üçün {percent}% çox satmaq lazımdır",
+    "cut": "Endirimin qiyməti {off}. Qazanc {before} əvəzinə {profit}.",
+    "loss": "Bu endirimlə {sum} zərər edirsiniz",
+    "gone": "Bu endirimlə qazanc qalmır",
+    "unknown": "{count} sətrin alış qiyməti yoxdur ({names}), ona görə endirimin qiyməti hesablanmır.",
+    "hidden": "Bunu yalnız alış qiymətini görən işçilər görür. Müştəri görmür."
+  },
+  "cashForecast": {
+    "title": "Pul proqnozu",
+    "toLetter": "Bazar ertəsi məktubu",
+    "loading": "Yüklənir…",
+    "failed": "Proqnozu oxumaq alınmadı.",
+    "again": "Yenidən oxu",
+    "weekSpan": "{from} – {to}",
+    "chart": "13 həftənin sonunda hesablarda qalan pul",
+    "weekEnds": "{week}: sonunda {sum}",
+    "habit": "adətən {days} gün gec ödəyir",
+    "allWeek": "Həftə ərzində",
+    "before": "Əvvəlki həftə",
+    "after": "Növbəti həftə",
+    "quiet": "Bu həftə gələn və gedən pul gözlənilmir.",
+    "showAll": "Hamısını göstər: {count}",
+    "reserve": "Ehtiyat",
+    "reserveLine": "Ehtiyat {sum}",
+    "reserveLess": "Ehtiyatı azalt",
+    "reserveMore": "Ehtiyatı artır",
+    "reserveFailed": "Ehtiyat yadda qalmadı.",
+    "stale": "Son çıxarış {day} tarixlidir. Proqnoz ondan sonrakı pulu tam görmür.",
+    "upload": "Yeni çıxarış yüklə",
+    "legend": {
+      "enough": "Çatır",
+      "low": "Ehtiyatdan az",
+      "short": "Çatmır"
+    },
+    "view": {
+      "weeks": "Həftələr",
+      "plan": "Nə olar, əgər…"
+    },
+    "week": {
+      "start": "Əvvəlində",
+      "in": "Gələcək",
+      "out": "Gedəcək",
+      "end": "Sonunda"
+    },
+    "source": {
+      "invoice": "Hesab-faktura",
+      "recurring": "Təkrarlanan hesab",
+      "contract": "Müqavilə",
+      "bill": "Təchizatçı",
+      "order": "Ödəniş tapşırığı",
+      "monthly": "Hər ay ödənən",
+      "salary": "Əmək haqqı",
+      "tax": "Vergilər",
+      "sales": "Yeni satışlar",
+      "spending": "Adi xərclər"
+    },
+    "expected": {
+      "salary": "Təxmini: son ayların ortası",
+      "tax": "Təxmini: son ayların ortası",
+      "sales": "Təxmini: son 3 ayın ortası, sənəd hələ yoxdur",
+      "spending": "Təxmini: son 3 ayın ortası, hesab hələ yoxdur"
+    },
+    "currency": "Valyuta",
+    "hero": {
+      "now": "İndi hesablarda",
+      "statement": "Çıxarış: {day}",
+      "later": "13 həftədən sonra",
+      "shortOver": "Ən çətin həftə: {week}",
+      "lowOver": "Ən az pul qalan həftə: {week}",
+      "enoughOver": "Növbəti 13 həftə",
+      "short": "{sum} çatmayacaq",
+      "low": "Hesablarda {sum} qalacaq",
+      "enough": "Pul hər həftə çatır",
+      "enoughText": "Ən az qalıq: <b>{sum}</b>, {week}.",
+      "act": "Aşağıdakı addımı hesablayın, sütunlar dərhal dəyişəcək.",
+      "first": "Pul ilk dəfə <b>{day}</b> həftəsində çatmır."
+    },
+    "leftOut": {
+      "accounts": "Çıxarışı olmayan hesablar sayılmayıb: {names}.",
+      "undated": "Günü yazılmayan {count} ödəniş sayılmayıb: {sum}."
+    },
+    "noBank": {
+      "title": "Proqnoz bank çıxarışından başlayır",
+      "why": "Hesablarda nə qədər pul olduğunu yalnız bank bilir. Son çıxarışı yükləyin, 13 həftə dərhal hesablanacaq.",
+      "go": "Çıxarış yüklə"
+    },
+    "guide": {
+      "name": "Necə işləyir?",
+      "bank": "Bankdan başlayır",
+      "bankText": "Son çıxarışdakı qalıq götürülür. Çıxarış təzədirsə, proqnoz da dəqiqdir.",
+      "documents": "Sənədlər öz gününə düşür",
+      "documentsText": "Hesablar, müqavilələr, təchizatçılar və hər ay ödənənlər. Maaş, vergi və adi satışlar son 3 aydan götürülür və ≈ ilə göstərilir.",
+      "debts": "Gecikən borc sayılmır",
+      "debtsText": "Pul gələnə qədər ona güvənmirik. «Hesabla» düyməsi yığılsa nə olacağını göstərir, heç nə yazmır."
+    },
+    "steps": {
+      "title": "Nə etmək olar?",
+      "none": "Pul çatır, indi heç nə etmək lazım deyil.",
+      "collect": "Borcu yığın",
+      "collectWhy": "{who}: {sum}, {days} gün gecikib",
+      "move": "Ödəniş gününü razılaşdırın",
+      "moveWhy": "{who}: {sum}, {from} əvəzinə {to}",
+      "count": "Hesabla",
+      "counted": "Hesablandı",
+      "openInvoice": "Hesabı aç",
+      "openPayment": "Ödənişi aç"
+    },
+    "sales": {
+      "title": "Təxmini satışları da say",
+      "why": "Son 3 ayın ortası. Sənəd hələ yoxdur."
+    },
+    "plan": {
+      "title": "Nə düşünürsünüz?",
+      "kind": {
+        "branch": "Filial açmaq",
+        "loan": "Kredit götürmək",
+        "hire": "Yeni işçi almaq"
+      },
+      "when": "Nə vaxt?",
+      "months": "ay",
+      "number": "Məbləği rəqəmlə yazın",
+      "field": {
+        "branch": {
+          "once": "Bir dəfəlik xərc",
+          "monthly": "Aylıq xərc (kirayə, maaş)",
+          "brings": "Ayda gözlənilən gəlir"
+        },
+        "hire": {
+          "once": "Bir dəfəlik xərc",
+          "monthly": "Aylıq tam xərc (vergilərlə)",
+          "brings": "Ayda nə qədər gəlir gətirəcək?"
+        },
+        "loan": {
+          "once": "Kreditin məbləği",
+          "rate": "İllik faiz",
+          "months": "Müddət",
+          "brings": "Bu pul ayda nə qədər əlavə qazandıracaq?"
+        }
+      },
+      "payment": "Aylıq ödəniş: {sum}",
+      "interest": "Bütün müddətdə faiz: {sum}",
+      "secondMonth": "Gəlir ikinci aydan sayılır: əvvəlcə xərc olur.",
+      "empty": "Rəqəmləri yazın",
+      "emptyWhy": "Üç ssenari burada görünəcək: gözlədiyiniz kimi, ondan yaxşı və ondan pis.",
+      "usual": "Gözlədiyiniz kimi olsa",
+      "never": "Özünü ödəmir",
+      "back": "{months} aya özünü ödəyir",
+      "monthly": "Ayda {sum} əlavə qalır",
+      "short": "Pul ilk dəfə {day} həftəsində çatmır, ən çoxu {sum}.",
+      "badShort": "Pis ssenaridə pul {day} həftəsində çatmır, ən çoxu {sum}.",
+      "already": "Bu addımsız da {sum} çatmır.",
+      "enough": "Pis ssenaridə də pul 13 həftə çatır.",
+      "chart": "Üç ssenaridə 13 həftə",
+      "zero": "xətt: 0",
+      "case": {
+        "good": "Yaxşı, gəlir {percent}%",
+        "usual": "Əsas, gəlir {percent}%",
+        "bad": "Pis, gəlir {percent}%"
+      },
+      "year": "Bir ildə {sum}",
+      "nothingWritten": "Bu hesablama heç nəyi dəyişmir: ödəniş yaranmır, uçota yazılmır."
+    },
+    "letter": {
+      "title": "Həftəlik pul hesabatı",
+      "subject": "Həftəlik pul hesabatı, {day}",
+      "short": "Diqqət: {week} həftəsində {sum} çatmayacaq.",
+      "low": "{week} həftəsində hesablarda {sum} qalacaq, bu ehtiyatdan azdır.",
+      "enough": "Növbəti 13 həftə pul çatır. Ən az qalıq {sum}, {week}.",
+      "owed": "Bizə borcludurlar, gecikir",
+      "owedNote": "{count} hesab, ən köhnəsi {days} gün",
+      "late": "Biz gecikdiririk",
+      "lateNote": "{count} ödəniş",
+      "look": "Xərclərdə tapılıb",
+      "lookDouble": "Biri təkrar ödənişə oxşayır",
+      "lookNote": "Bank bölməsində, «Xərclərə nəzər»",
+      "double": "Təkrar ödənişi yoxlayın: {who}, {sum}",
+      "decide": "Bu həftə qərar verin",
+      "stale": "Yeni bank çıxarışı yükləyin: sonuncusu {day} tarixlidir",
+      "collect": "Borcu yığın: {who}, {sum}, {days} gün gecikib",
+      "move": "Ödəniş gününü razılaşdırın: {who}, {sum}, {day}",
+      "open": "Proqnozu aç",
+      "when": "Hər bazar ertəsi, səhər saat 8-də",
+      "switch": "Məktubu göndər",
+      "on": "Növbəti məktub: {day}",
+      "off": "Hazırda heç kimə getmir",
+      "to": "Kimə?",
+      "someone": "Ən azı bir nəfər qalmalıdır. Məktubu dayandırmaq üçün onu söndürün.",
+      "sendMe": "İndi mənə göndər",
+      "sent": "Göndərildi: {email}",
+      "sentShort": "Sizə göndərildi",
+      "notSent": "Məktub getmədi. Bir azdan yenidən yoxlayın.",
+      "saved": "Yadda qaldı",
+      "notSaved": "Yadda qalmadı",
+      "same": "Rəqəmlər ekrandakı ilə eynidir. Məktub yalnız maliyyəni görən işçilərə gedir."
     }
   },
   "payBoard": {
