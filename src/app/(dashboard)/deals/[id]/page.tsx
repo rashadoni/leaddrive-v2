@@ -17,6 +17,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { MotionPage } from "@/components/ui/motion"
@@ -1032,6 +1033,7 @@ export default function DealDetailPage() {
                 </Badge>
               </Hint>
             )}
+            <MadeThrough type="deal" id={deal.id} />
             <TourReplayButton tourId="dealDetail" /><HelpButton slug="deal-detail" variant="label" className="shrink-0" />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">

@@ -32995,6 +32995,11 @@
     "deletedWithHandoverChats": "{name} deleted. Open records moved to you: {count}, of them inbox conversations: {conversations}"
   },
   "mcpConnect": {
+    "made": {
+      "claude": "Created through Claude",
+      "chatgpt": "Created through ChatGPT",
+      "other": "Created through an AI assistant"
+    },
     "consent": {
       "cannotChange": "Quotes, invoices, contracts, campaigns, purchase orders, stock documents and routes it only drafts. It cannot delete, send to customers, sign, post stock, or change money and staff.",
       "write": "Let it create and change records",

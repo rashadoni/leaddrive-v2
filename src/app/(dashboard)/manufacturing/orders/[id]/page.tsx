@@ -10,6 +10,7 @@ import { useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Ban, Check, Clock, FileText, Loader2, Pencil, Play, ShoppingCart, TriangleAlert, Undo2 } from "lucide-react"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Hint } from "@/components/hint"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -112,6 +113,7 @@ export default function ProductionOrderPage() {
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="text-balance text-2xl font-bold leading-tight tracking-tight">{order.name}, {say.pieces(order.quantity, order.unit)}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{order.number}{customer ? ` · ${customer}` : ""}</p>
+          <MadeThrough type="production_order" id={order.id} className="mt-2" />
         </div>
         <StatusChip status={order.status} />
         <Chip tint={order.daysLate > 0 ? "bad" : "neutral"}><Clock aria-hidden />{say.day(order.dueDate)}{order.daysLate > 0 && ` · ${tc("late", { count: order.daysLate })}`}</Chip>
