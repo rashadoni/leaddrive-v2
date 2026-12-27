@@ -11934,6 +11934,8 @@
         "payLate": "{count, plural, one {# of your payments is late} other {# of your payments are late}}",
         "payDue": "{count, plural, one {# payment is due this week} other {# payments are due this week}}",
         "agree": "{count, plural, one {# payment waits for a consent} other {# payments wait for a consent}}",
+        "take": "{count, plural, one {# customer payment is} other {# customer payments are}} not in the books",
+        "takeText": "{sum} in all. Until they are brought in, the debt stands there.",
         "vat": "{count, plural, one {# question on VAT} other {# questions on VAT}}",
         "vatDays": "{days, plural, one {# day to the declaration} other {# days to the declaration}}",
         "vatToday": "Today is the last day of the declaration",
@@ -12349,6 +12351,8 @@
         "STATEMENT_NOT_FOUND": "This statement no longer exists.",
         "other": "That did not work. Please try again.",
         "INVOICE_IN_BOOKS": "Money for this invoice is received in “Accounting”: open its “Bank” page.",
+        "LINE_IN_BOOKS": "The statement of this account is checked in Accounting: answer it there.",
+        "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
         "PAYMENT_IN_BOOKS": "This payment is a document of “Accounting”: cancel it there."
       }
     },
@@ -12729,6 +12733,7 @@
       "OVER_BALANCE": "This is more than is left on the bill. Left to pay: {left}.",
       "CURRENCY_DIFFERS": "The bill is in {currency}, so the payment must be in it too.",
       "ORDER_WAITS": "There is already an order for this money: {number}. Carry it out or cancel it, or the bill is paid twice.",
+      "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
       "ANOTHER_ORDER": "This bill already has the order {number}, and what is left is not enough for another one.",
       "PAYMENT_OF_ORDER": "This payment was made by the order {number}. Take the order back in «Payments», and it comes off.",
       "STATUS_CHANGED": "Somebody has already changed this order. Reload the page.",
@@ -57156,6 +57161,52 @@
       "lineMore": "Add details or a discount"
     }
   },
+  "financeBooks": {
+    "name": "Accounting",
+    "accountant": "The accountant does this",
+    "bank": {
+      "title": "The statement is checked in Accounting",
+      "waits": "{count, plural, one {# movement waits} other {# movements wait}} for an answer there. Here you only see them.",
+      "act": "Open the statement",
+      "fresh": "{count, plural, one {# movement waits} other {# movements wait}} for an answer",
+      "thereText": "What the money is for is written in one place, in the books. Here you see all the money that came and went.",
+      "thereClosed": "The accountant writes in the books what the money is for. Here you see all the money that came and went.",
+      "desk": "The cash desk is in the books",
+      "deskText": "Accounting counts what is left",
+      "account": "{day}, checked in the books",
+      "kept": "Checked in the books"
+    },
+    "money": {
+      "notTaken": "Not in the books",
+      "waits": "Waits for an answer in the books",
+      "written": "Written in the books",
+      "toTake": "Not in the books",
+      "answer": "Answer",
+      "take": "Bring in"
+    },
+    "panel": {
+      "title": "What is left in Accounting",
+      "waits": "{count, plural, one {# bank movement waits} other {# bank movements wait}} for an answer.",
+      "owe": "By delivery notes that have no bill here you owe {sum}.",
+      "owed": "By such notes customers owe you {sum}.",
+      "apart": "These debts are not in the figures above.",
+      "act": "Open the debts"
+    },
+    "pay": {
+      "there": "To be paid in Accounting",
+      "paid": "Paid in Accounting, {day}",
+      "act": "Go to payment",
+      "cardAct": "Pay in Accounting",
+      "cardWrite": "Write the payment in Accounting",
+      "paidThere": "The payment is written not here but in Accounting.",
+      "open": "Open the document",
+      "card": "This bill is taken into the books: receipt {number}. Its debt is kept there, and the payment is written there too.",
+      "cardPaid": "The payment is written in Accounting, receipt {number}.",
+      "unheard": "The books still show a debt of {sum} on this bill: write the payment there too.",
+      "more": "Accounting has {count, plural, one {# more debt} other {# more debts}} to suppliers: {sum}",
+      "moreText": "These are received delivery notes that have no bill here. They are not in the sum above."
+    }
+  },
   "bankBoard": {
     "title": "Bank",
     "back": "Finance",
@@ -57371,6 +57422,7 @@
       "openInvoice": "Open the invoice",
       "openBill": "Open the bill",
       "openOrder": "Open the order",
+      "openPaper": "Open the document",
       "wrong": "It is wrong, check again",
       "takeBack": "Take the payment back",
       "sure": "The payment will be deleted and the debt will return.",
@@ -57820,6 +57872,7 @@
       "WHOLE_ONLY": "An order is paid whole, not in parts.",
       "NEEDS_APPROVAL": "This sum needs a consent first.",
       "ORDER_WAITS": "Order {number} holds this money, close it first.",
+      "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
       "ANOTHER_ORDER": "There is order {number} for this bill already.",
       "BILL_PAID": "This bill is paid already.",
       "BILL_CANCELLED": "This bill is cancelled.",

@@ -11930,6 +11930,8 @@
         "payLate": "{count} ödənişiniz gecikir",
         "payDue": "Bu həftə {count} ödəniş var",
         "agree": "{count} ödəniş razılıq gözləyir",
+        "take": "Müştərilərin {count} ödənişi uçota düşməyib",
+        "takeText": "Cəmi {sum}. Uçota gətirilməyincə orada borc qalır.",
         "vat": "ƏDV üçün {count} sual",
         "vatDays": "Bəyannaməyə {days} gün qalıb",
         "vatToday": "Bəyannamənin son günüdür",
@@ -12345,6 +12347,8 @@
         "STATEMENT_NOT_FOUND": "Bu çıxarış artıq yoxdur.",
         "other": "Alınmadı. Yenidən cəhd edin.",
         "INVOICE_IN_BOOKS": "Bu hesabın pulu «Mühasibat»da qəbul edilir: orada «Bank» səhifəsini açın.",
+        "LINE_IN_BOOKS": "Bu hesabın çıxarışı «Mühasibat»da yoxlanılır: cavabı orada yazın.",
+        "BILL_IN_BOOKS": "Bu hesab uçota qəbul edilib: ödənişi «Mühasibat»da yazın.",
         "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin."
       }
     },
@@ -12725,6 +12729,7 @@
       "OVER_BALANCE": "Bu, hesab üzrə qalan məbləğdən çoxdur. Ödənilməli: {left}.",
       "CURRENCY_DIFFERS": "Hesab {currency} valyutasındadır, ödəniş də həmin valyutada olmalıdır.",
       "ORDER_WAITS": "Bu pul üçün artıq {number} tapşırığı var. Onu icra edin və ya ləğv edin, yoxsa hesab iki dəfə ödənilər.",
+      "BILL_IN_BOOKS": "Bu hesab uçota qəbul edilib: ödənişi «Mühasibat»da yazın.",
       "ANOTHER_ORDER": "Bu hesab üçün artıq {number} tapşırığı var və qalan məbləğ ikisinə çatmır.",
       "PAYMENT_OF_ORDER": "Bu ödənişi {number} tapşırığı yazıb. «Ödənişlər» bölməsində həmin tapşırığı geri qaytarın.",
       "STATUS_CHANGED": "Tapşırığı artıq başqası dəyişib. Səhifəni yeniləyin.",
@@ -57152,6 +57157,52 @@
       "lineMore": "İzah və ya endirim əlavə et"
     }
   },
+  "financeBooks": {
+    "name": "Mühasibat",
+    "accountant": "Bunu mühasib edir",
+    "bank": {
+      "title": "Çıxarış «Mühasibat»da yoxlanılır",
+      "waits": "{count} əməliyyat orada cavab gözləyir. Burada onlar yalnız görünür.",
+      "act": "Çıxarışı aç",
+      "fresh": "{count} əməliyyat cavab gözləyir",
+      "thereText": "Hansı pulun nə üçün olduğunu bir yerdə, uçotda yazırsınız. Burada bütün gələn və gedən pul görünür.",
+      "thereClosed": "Hansı pulun nə üçün olduğunu mühasib uçotda yazır. Burada bütün gələn və gedən pul görünür.",
+      "desk": "Kassa uçotdadır",
+      "deskText": "Qalığı «Mühasibat» hesablayır",
+      "account": "{day}, uçotda yoxlanılır",
+      "kept": "Uçotda yoxlanılır"
+    },
+    "money": {
+      "notTaken": "Uçota düşməyib",
+      "waits": "Uçotda cavab gözləyir",
+      "written": "Uçotda yazılıb",
+      "toTake": "Uçota düşməyib",
+      "answer": "Cavab ver",
+      "take": "Uçota gətir"
+    },
+    "panel": {
+      "title": "«Mühasibat»da qalan işlər",
+      "waits": "{count} bank əməliyyatı cavab gözləyir.",
+      "owe": "Burada hesabı olmayan qaimələr üzrə {sum} borcunuz var.",
+      "owed": "Belə qaimələr üzrə müştərilər sizə {sum} borcludur.",
+      "apart": "Bu borclar yuxarıdakı rəqəmlərə daxil deyil.",
+      "act": "Borcları aç"
+    },
+    "pay": {
+      "there": "«Mühasibat»da ödənilir",
+      "paid": "«Mühasibat»da ödənilib, {day}",
+      "act": "Ödənişə keç",
+      "cardAct": "«Mühasibat»da ödə",
+      "cardWrite": "Ödənişi «Mühasibat»da yaz",
+      "paidThere": "Ödəniş burada deyil, «Mühasibat»da yazılıb.",
+      "open": "Sənədi aç",
+      "card": "Bu hesab uçota qəbul edilib: {number} mədaxili. Borcu orada aparılır, ödəniş də orada yazılır.",
+      "cardPaid": "Ödəniş «Mühasibat»da yazılıb, mədaxil {number}.",
+      "unheard": "Uçotda bu hesab üzrə hələ {sum} borc görünür: ödənişi orada da yazın.",
+      "more": "«Mühasibat»da təchizatçılara daha {count} borc var: {sum}",
+      "moreText": "Bunlar qəbul edilmiş, amma burada hesabı olmayan qaimələrdir. Yuxarıdakı məbləğə daxil deyil."
+    }
+  },
   "bankBoard": {
     "title": "Bank",
     "back": "Maliyyə",
@@ -57367,6 +57418,7 @@
       "openInvoice": "Hesab-fakturanı aç",
       "openBill": "Hesabı aç",
       "openOrder": "Tapşırığı aç",
+      "openPaper": "Sənədi aç",
       "wrong": "Səhvdir, yenidən yoxla",
       "takeBack": "Ödənişi geri al",
       "sure": "Ödəniş silinəcək, borc geri qayıdacaq.",
@@ -57816,6 +57868,7 @@
       "WHOLE_ONLY": "Tapşırıq bütöv ödənilir, hissə-hissə yox.",
       "NEEDS_APPROVAL": "Bu məbləğə əvvəlcə razılıq lazımdır.",
       "ORDER_WAITS": "Bu pul üçün {number} tapşırığı var, əvvəlcə onu bağlayın.",
+      "BILL_IN_BOOKS": "Bu hesab uçota qəbul edilib: ödənişi «Mühasibat»da yazın.",
       "ANOTHER_ORDER": "Bu hesab üçün {number} tapşırığı var.",
       "BILL_PAID": "Bu hesab artıq ödənilib.",
       "BILL_CANCELLED": "Bu hesab ləğv edilib.",

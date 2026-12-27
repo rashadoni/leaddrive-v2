@@ -371,9 +371,11 @@ export interface BankLine {
 }
 
 export interface BankData {
-  /** The cash desk as a person counted it, with what was paid in cash since. */
-  desk: { amount: number; currency: string; countedAt: string; counted: number } | null
-  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; amount: number | null; balanceOn: string | null; waiting: number }>
+  /** The cash desk as a person counted it, with what was paid in cash since; `inBooks` — kept in the accounting, and not counted here. */
+  desk: { amount: number; currency: string; countedAt: string | null; counted: number | null; inBooks: boolean } | null
+  /** The bank's movements that wait for an answer in the accounting; null — no account of ours is kept there. */
+  books: { waiting: number } | null
+  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; amount: number | null; balanceOn: string | null; waiting: number; /** Its statement is worked out in the accounting. */ inBooks: boolean }>
   statements: Array<{ id: string; bankAccountId: string; fileName: string; format: string; periodFrom: string | null; periodTo: string | null; lineCount: number; addedCount: number; uploadedAt: string; deletable: boolean }>
   lines: BankLine[]
 }

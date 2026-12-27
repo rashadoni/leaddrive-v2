@@ -8,18 +8,18 @@ import { NOT_CHECKED } from "@/lib/finance/money/money"
 import { buildOverview, type Movement, type OverviewPeriod } from "@/lib/finance/overview"
 import { organizationToday } from "@/lib/finance/today"
 import { BANK_LINE_SOURCE } from "@/lib/finance/bank-statement/sources"
-import { uncheckedLines } from "@/lib/finance/bank-statement/store"
+import { uncheckedMoves } from "@/lib/finance/bank-statement/store"
 
 /** A sum smaller than this is the rounding of a partly paid invoice, not money without a date. */
 const CENT = 0.005
 
 /** What «Bank» says of a movement beyond its figure (lib/finance/money/store.ts). */
 export interface MovementSource {
-  kind: "invoicePayment" | "billPayment" | "order" | "line" | "unchecked" | "undated"
+  kind: "invoicePayment" | "billPayment" | "order" | "line" | "unchecked" | "undated" | "books"
   /** The payment, the order or the bank's line itself; for a payment — also its invoice or bill. */
   id: string
   of?: string
-  docKind?: "invoice" | "bill" | "order"
+  docKind?: "invoice" | "bill" | "order" | "books"
   method?: string | null
   /** Our account it was said to go from. */
   account?: string | null
@@ -28,8 +28,8 @@ export interface MovementSource {
   inBooks?: boolean
   /** What it was for, as the document or the bank words it. */
   about?: string | null
-  /** The statement's line behind it, answered (`decidedBy`) or still waiting for a word (`sure`). */
-  line?: { id: string; account: string; by?: string | null; waits?: { sure: boolean } } | null
+  /** The statement's line behind it, answered (`decidedBy`) or still waiting for a word (`sure`) — here, or in the books. */
+  line?: { id: string; account: string; by?: string | null; waits?: { sure: boolean; elsewhere?: boolean } } | null
 }
 
 /** Money that moved, with whom and on what document: what stands behind a figure when somebody presses it. */
@@ -76,8 +76,11 @@ const answered = (line: StoredLine | null | undefined): MovementSource["line"] =
  * A line of a bank statement is money from the day it is uploaded: the bank says it came or went, whether or not
  * somebody has said what it is (owner 2026-12-27, docs/mockups/finance-bank). Until it is said it stands under
  * `bank:new`. A line that most likely is a payment already written down by hand is that payment, not a second one.
+ *
+ * What the books moved is money here too (lib/invoices/books-link.ts): a payment made in «Бухгалтерия» is its line of the
+ * statement, or stands by itself where no statement has it. Money moved between own places is `between`: in no figure.
  */
-export async function loadMovements(orgId: string, within: { gte: Date; lte: Date }): Promise<{ received: NamedMovement[]; paid: NamedMovement[] }> {
+export async function loadMovements(orgId: string, within: { gte: Date; lte: Date }): Promise<{ received: NamedMovement[]; paid: NamedMovement[]; between: (NamedMovement & { direction: "in" | "out" })[] }> {
   const settledSelect = { status: true, totalAmount: true, balanceDue: true, currency: true, issueDate: true, payments: { select: { amount: true } } }
   const [invoicePayments, invoices, billPayments, bills, orders, bankLines, unchecked] = await Promise.all([
     prisma.invoicePayment.findMany({
@@ -106,7 +109,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
       where: { organizationId: orgId, sourceType: BANK_LINE_SOURCE, paymentDate: within, category: { not: "bank:transfer" } },
       select: { id: true, counterpartyName: true, amount: true, currency: true, paymentDate: true, direction: true, category: true, description: true, bankLine: lineSelect },
     }),
-    uncheckedLines(orgId, within),
+    uncheckedMoves(orgId, within),
   ])
 
   type OrderRow = { id: string; amount: unknown; currency: string | null; paymentDate: Date; counterpartyName: string; billId: string | null; sourceId: string | null; createdBy: string | null }
@@ -120,7 +123,10 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
   ])
   const billed = new Set(alive.map((bill) => bill.id))
   const orderOf = new Map(stored.map((order) => [order.id, order]))
-  const waits = new Map(unchecked.flatMap((line) => (line.recorded ? [[`${line.recorded.kind}:${line.recorded.id}`, { id: line.id, account: line.bankAccountId, waits: { sure: line.sure } }] as const] : [])))
+  // A line the books have answered is confirmed by the bank; one nobody has — waits, here or there.
+  const lineOf = (move: (typeof unchecked)[number]): NonNullable<MovementSource["line"]> | null => (move.line
+    ? { id: move.line.id, account: move.line.bankAccountId, ...(move.books ? {} : { waits: { sure: move.sure && !move.elsewhere, elsewhere: move.elsewhere } }) } : null)
+  const waits = new Map(unchecked.flatMap((move) => { const line = move.recorded && lineOf(move); return line ? [[`${move.recorded!.kind}:${move.recorded!.id}`, line] as const] : [] }))
 
   type Payment = { id: string; amount: unknown; currency: string | null; paymentDate: Date }
   type Written = Payment & { paymentMethod: string; createdBy: string | null; bankLine: StoredLine | null }
@@ -128,11 +134,14 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
   const moved = (row: Payment, named: Named, category?: string | null): NamedMovement =>
     ({ on: row.paymentDate, amount: decimalToNumber(row.amount), currency: row.currency, category, id: row.id, ...named })
   const ofBank = (row: BankRow): Named => ({ who: row.counterpartyName === "—" ? null : row.counterpartyName, what: null, href: bankHref, source: { kind: "line", id: row.bankLine?.id ?? row.id, about: row.description, line: answered(row.bankLine) } })
-  const ofUnchecked = (line: (typeof unchecked)[number]): NamedMovement => ({
-    on: line.on, amount: line.amount, currency: line.currency, category: NOT_CHECKED, id: line.id, who: line.who, what: null, href: bankHref,
-    source: { kind: "unchecked", id: line.id, about: line.what, line: { id: line.id, account: line.bankAccountId, waits: { sure: line.sure } } },
+  const ofUnchecked = (move: (typeof unchecked)[number]): NamedMovement => ({
+    on: move.on, amount: move.amount, currency: move.currency, category: move.books ? move.books.category : NOT_CHECKED, id: move.id, who: move.who, what: move.books?.number ?? null, href: move.books?.href ?? bankHref,
+    source: move.books
+      ? { kind: "books", id: move.books.documentId, docKind: "books", method: move.books.accountId ? "bank_transfer" : "cash", account: move.books.accountId, inBooks: true, about: move.what, line: lineOf(move) }
+      : { kind: "unchecked", id: move.id, about: move.what, line: lineOf(move) },
   })
-  const uncounted = unchecked.filter((line) => !line.recorded)
+  const between = unchecked.filter((move) => move.books?.transfer)
+  const uncounted = unchecked.filter((move) => !move.recorded && !move.books?.transfer)
   return {
     received: [
       ...(invoicePayments as (Written & { erpDocumentId: string | null; invoice: InvoiceName })[]).map((row) => moved(row, { ...ofInvoice(row.invoice), source: {
@@ -158,6 +167,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
       ...(bankLines as BankRow[]).filter((row) => row.direction === "outgoing").map((row) => moved(row, ofBank(row), row.category)),
       ...uncounted.filter((line) => line.direction === "out").map(ofUnchecked),
     ],
+    between: between.map((move) => ({ ...ofUnchecked(move), direction: move.direction })),
   }
 }
 

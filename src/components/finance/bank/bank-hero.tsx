@@ -5,9 +5,12 @@
  * on them. Confirming what the CRM found and uploading a statement happen in the band itself, without a window.
  */
 import { useState } from "react"
-import { Check, CircleHelp, Loader2, Plus, Upload } from "lucide-react"
+import Link from "next/link"
+import { useTranslations } from "next-intl"
+import { ArrowUpRight, Check, CircleHelp, Loader2, Plus, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { HERO, LIGHT, QUIET } from "@/components/invoices/board/kit"
+import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { cents } from "@/lib/finance/open-items"
 import { useConfirmSureLines, useTakeBackAnswers } from "@/lib/finance/hooks"
 import type { BankData, BankLine } from "@/lib/finance/types"
@@ -21,19 +24,23 @@ export type HeroMode = null | { kind: "pick" } | { kind: "upload"; account: stri
 const BIG = "text-balance text-[34px] font-bold leading-[1.06] tracking-[-0.03em] @[760px]:text-[44px]"
 const COUNT = "border-l border-current pl-3 text-sm"
 
-export function BankHero({ data, sure, asks, mode, canWrite, onMode, onAnswer, onDoubt, onAccount }: {
+export function BankHero({ data, sure, asks, mode, canWrite, there, booksOpen, onMode, onAnswer, onDoubt, onAccount }: {
   data: BankData
   /** What the CRM found and nobody doubts. */
   sure: readonly BankLine[]
   asks: number
   mode: HeroMode
   canWrite: boolean
+  /** Nothing is asked here because the accounting asks it: of every account, or of all that wait. `booksOpen` — this person goes there. */
+  there: boolean
+  booksOpen: boolean
   onMode: (mode: HeroMode) => void
   onAnswer: () => void
   onDoubt: (ids: string[]) => void
   onAccount: (id: string) => void
 }) {
   const { t } = useBankWords()
+  const books = useTranslations("financeBooks")
   const [adding, setAdding] = useState(false)
   const fresh = sure.length + asks
   const noStatement = data.statements.length === 0
@@ -60,7 +67,12 @@ export function BankHero({ data, sure, asks, mode, canWrite, onMode, onAnswer, o
           : mode?.kind === "upload" ? <StatementUpload key={mode.account ?? ""} accounts={data.accounts} account={mode.account} onClose={() => onMode(null)} />
           : (
             <div className="flex flex-col items-start justify-center gap-2">
-              {fresh > 0 ? <>
+              {there ? <>
+                <p className="text-[#dcc9ba]">{books("bank.title")}</p>
+                <h2 className={BIG} data-testid="hero-there">{data.books!.waiting > 0 ? books("bank.fresh", { count: data.books!.waiting }) : t("hero.done")}</h2>
+                <p className="max-w-[52ch] text-[#dcc9ba]">{books(booksOpen ? "bank.thereText" : "bank.thereClosed")}</p>
+                {booksOpen && <div className="mt-2 flex w-full flex-wrap gap-2.5"><Link href={BOOKS_PLACES.statement} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="hero-there-go">{books("bank.act")}<ArrowUpRight aria-hidden /></Link></div>}
+              </> : fresh > 0 ? <>
                 <p className="text-[#dcc9ba]">{t("hero.inStatement")}</p>
                 <h2 className={BIG} data-testid="hero-fresh">{t("hero.fresh", { count: fresh })}</h2>
                 <p className="max-w-[52ch] text-[#dcc9ba]">{sure.length > 0 && t("hero.found", { count: sure.length })} {asks > 0 && t("hero.asks", { count: asks })}</p>
@@ -87,6 +99,7 @@ export function BankHero({ data, sure, asks, mode, canWrite, onMode, onAnswer, o
 /** What is on each account; a press opens its payments. */
 function Accounts({ data, onAccount }: { data: BankData; onAccount: (id: string) => void }) {
   const { t, money, day } = useBankWords()
+  const books = useTranslations("financeBooks")
   const totals = new Map<string, number>()
   for (const account of data.accounts) if (account.amount !== null) totals.set(account.currency, cents((totals.get(account.currency) ?? 0) + account.amount))
   if (data.desk) totals.set(data.desk.currency, cents((totals.get(data.desk.currency) ?? 0) + data.desk.amount))
@@ -106,7 +119,7 @@ function Accounts({ data, onAccount }: { data: BankData; onAccount: (id: string)
         const moved = account.amount !== null && account.amount !== account.balance
         return row(account.id, "/icons/accounting/bank.svg", account.accountName, account.balanceOn ? t(old ? "acc.old" : moved ? "acc.later" : "acc.statement", { day: day(account.balanceOn) }) : t("acc.none"), old || !account.balanceOn, account.amount === null ? null : money(account.amount, account.currency))
       })}
-      {data.desk && row("cash", "/icons/accounting/cash.svg", t("acc.desk"), t("acc.counted", { day: day(data.desk.countedAt) }), false, money(data.desk.amount, data.desk.currency))}
+      {data.desk && row("cash", "/icons/accounting/cash.svg", t("acc.desk"), data.desk.inBooks ? books("bank.desk") : t("acc.counted", { day: day(data.desk.countedAt) }), false, money(data.desk.amount, data.desk.currency))}
     </div>
   )
 }

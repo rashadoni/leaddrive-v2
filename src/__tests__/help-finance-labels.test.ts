@@ -11,7 +11,7 @@ describe("the help of the panel and of «Bank»", () => {
   for (const locale of ["az", "ru", "en"]) {
     it(`names what is on the screen (${locale})`, () => {
       const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
-      const onScreen = new Set([...wordsIn(messages.bankBoard), ...wordsIn(messages.finance.panel), messages.nav.finance, "Excel"])
+      const onScreen = new Set([...wordsIn(messages.bankBoard), ...wordsIn(messages.finance.panel), messages.nav.finance, "Excel", ...wordsIn(messages.financeBooks)])
       for (const slug of ["finance-bank", "finance-overview"]) {
         const article = readFileSync(`src/content/help/${slug}/${locale}.tsx`, "utf8")
         const named = [...article.matchAll(/<HelpKey>([^<]+)<\/HelpKey>|term="([^"]+)"/g)].map((match) => (match[1] ?? match[2]).replaceAll("&apos;", "'"))
