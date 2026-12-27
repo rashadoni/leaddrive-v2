@@ -127,7 +127,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             </div>
             <nav className="-mx-1 flex gap-1 overflow-x-auto pb-2" aria-label={t("portalNavigation")}>
               {navItems.map(({ href, label, icon: Icon, active }) => (
-                <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>
+                <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${active ? "bg-muted font-bold text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>
                   <Icon className="h-4 w-4" aria-hidden="true" />{label}
                 </Link>
               ))}

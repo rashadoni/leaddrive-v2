@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest"
 
 const source = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8")
 
+// The sentence is one for this page and for «Gecikəndə nə olur?» of the deadlines.
+const sentence = readFileSync("src/components/support/desk/desk-deadlines.tsx", "utf8")
+
 describe("escalation rules UX contract", () => {
   it("supports create, edit and safe inactive duplicate flows", () => {
     const page = source("src/app/(dashboard)/settings/escalation/page.tsx")
@@ -16,7 +19,8 @@ describe("escalation rules UX contract", () => {
 
   it("renders localized sentence and deadline simulation with truthful L1-L5 behavior", () => {
     const page = source("src/app/(dashboard)/settings/escalation/page.tsx")
-    expect(page).toContain("function RuleSentence")
+    expect(page).toContain("<RuleSentence draft={draft} />")
+    expect(sentence).toContain("function RuleSentence")
     expect(page).toContain("triggerTimeFromDeadline")
     expect(page).toContain('type="datetime-local"')
     expect(page).toContain('t("orderBehavior")')
@@ -45,8 +49,8 @@ describe("escalation rules UX contract", () => {
 
   it("localizes actions targets and durations and explains destructive impact", () => {
     const page = source("src/app/(dashboard)/settings/escalation/page.tsx")
-    expect(page).toContain('t(`targets.${draft.actionTarget}`)')
-    expect(page).toContain('t(`duration.${draft.offsetUnit}`')
+    expect(sentence).toContain("say(draft.actionTarget)")
+    expect(sentence).toContain('t(`duration.${draft.offsetUnit}`')
     expect(page).toContain('t("deleteDescription"')
     expect(page).not.toContain("a.target")
   })
