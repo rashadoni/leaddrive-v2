@@ -96,7 +96,7 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   }, [step])
 
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000))
-  // Sent by staffdrive.app: that site's look and name, and what it sells — Personnel, with contracts beside it.
+  // Sent by staffdrive.app: that site's name, and what it sells — Personnel, with contracts beside it.
   const sd = from === "staffdrive"
   // Personnel alone is not a CRM, and StaffDrive never is: the page does not call it one.
   const staff = sd || onlyPersonnel(wants)
@@ -212,7 +212,7 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   const fieldError = (field: Field) => (problem?.field === field ? <span className="tr-err" role="alert" data-testid={`start-error-${field}`}>{problem.text}</span> : null)
 
   return (
-    <div className={sd ? "tr sd" : "tr"} lang={locale} data-site={sd ? "staffdrive" : "leaddrive"}>
+    <div className="tr" lang={locale} data-site={sd ? "staffdrive" : "leaddrive"}>
       <header className="tr-top">
         {sd
           ? <a className="tr-brand" href="https://staffdrive.app"><svg viewBox="0 0 34 34" aria-hidden><rect width="34" height="34" rx="10" fill="#d9421f" /><circle cx="17" cy="11.5" r="4.6" fill="#fff" /><path d="M7.5 27c.6-6 4.6-8.8 9.5-8.8s8.9 2.8 9.5 8.8z" fill="#ffc533" /></svg>StaffDrive</a>

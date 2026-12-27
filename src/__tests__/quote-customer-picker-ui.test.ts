@@ -27,7 +27,7 @@ import type { QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 const FOUND = {
   companies: [{ id: "c-shop", name: "Oyuncaq mağazası" }],
   people: [
-    { id: "p-azad", fullName: "Azad Gülmuradov", company: { id: "c-shop", name: "Oyuncaq mağazası" } },
+    { id: "p-azad", fullName: "Azad Misal", company: { id: "c-shop", name: "Oyuncaq mağazası" } },
     { id: "p-leyla", fullName: "Leyla Kərimova", company: null },
   ],
   deals: [{ id: "d-zeytun", name: "Zeytun Pharma CRM", company: { name: "Zeytun Pharmaceuticals" } }],
@@ -112,7 +112,7 @@ describe("the quote's «Customer» field", () => {
     const list = q("quote-customer-list")!
     expect([...list.querySelectorAll("p")].map((head) => head.textContent)).toEqual(["group.company", "group.person", "group.deal"])
     // A person shows whose they are; a private person is called one; a deal shows its name beside its company.
-    expect(q("quote-customer-person-p-azad")!.textContent).toBe("Azad GülmuradovOyuncaq mağazası")
+    expect(q("quote-customer-person-p-azad")!.textContent).toBe("Azad MisalOyuncaq mağazası")
     expect(q("quote-customer-person-p-leyla")!.textContent).toBe("Leyla KərimovaprivatePerson")
     expect(q("quote-customer-deal-d-zeytun")!.textContent).toBe("Zeytun PharmaceuticalsZeytun Pharma CRM")
     expect(q("quote-customer-company-c-shop")!.textContent).toBe("Oyuncaq mağazası")
@@ -131,8 +131,8 @@ describe("the quote's «Customer» field", () => {
     await show()
     await focus()
     await click(q("quote-customer-person-p-azad"))
-    expect(picked).toEqual([{ kind: "person", id: "p-azad", label: "Azad Gülmuradov", detail: "Oyuncaq mağazası", companyId: "c-shop" }])
-    expect(input().value).toBe("Azad Gülmuradov")
+    expect(picked).toEqual([{ kind: "person", id: "p-azad", label: "Azad Misal", detail: "Oyuncaq mağazası", companyId: "c-shop" }])
+    expect(input().value).toBe("Azad Misal")
     expect(q("quote-customer-chosen")!.textContent).toBe('chosen.personOf{"company":"Oyuncaq mağazası"}')
     expect(q("quote-customer-list")).toBeNull()
   })

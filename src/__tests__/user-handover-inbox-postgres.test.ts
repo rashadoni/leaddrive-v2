@@ -1055,7 +1055,7 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
             { id: BY_MAIL, organizationId: BASE, fullName: "Fərid Məmmədov", email: "Farid@Example.test" },
             { id: WA_CUSTOMER, organizationId: BASE, fullName: "WhatsApp +994707770011", phone: "+994707770011", source: "whatsapp" },
             // The same number as the person C_NEW's lead names — in somebody else's base.
-            { id: NEIGHBOUR, organizationId: NEXT_DOOR, fullName: "Qonşunun müştərisi", phone: "+994503591133" },
+            { id: NEIGHBOUR, organizationId: NEXT_DOOR, fullName: "Qonşunun müştərisi", phone: "+994500001133" },
           ],
         })
         const conversation = (id: string, platform: string, extra: Record<string, unknown> = {}) => ({
@@ -1085,25 +1085,25 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
 
     it("a new person gets a card at once — in his company, under the base's spelling of the number — and the conversation becomes his", async () => {
       as(BASE, CHIEF)
-      expect((await contactsOnScreen()).map((card) => card.fullName)).not.toContain("Toğrul Əyyubbəyli")
+      expect((await contactsOnScreen()).map((card) => card.fullName)).not.toContain("Toğrul Misal")
 
       const made = await give(C_NEW, {
-        contactName: "Toğrul Əyyubbəyli", phone: "+994 50 359 11 33", email: "togrul@example.test",
+        contactName: "Toğrul Misal", phone: "+994 50 000 11 33", email: "togrul@example.test",
         companyName: "zeytun pharmaceuticals",
       })
       expect(made.status).toBe(201)
       expect(made.data.contactState).toBe("created")
 
-      const card = (await contactsOnScreen()).find((row) => row.fullName === "Toğrul Əyyubbəyli")
+      const card = (await contactsOnScreen()).find((row) => row.fullName === "Toğrul Misal")
       expect(card).toMatchObject({
         id: made.data.contact?.id,
-        phone: "+994503591133",
+        phone: "+994500001133",
         email: "togrul@example.test",
         source: "instagram",
         company: { id: ZEYTUN, name: "Zeytun Pharmaceuticals" },
       })
       // The lead keeps the number as it was typed; only the card is written the base's way.
-      expect(made.data.lead.phone).toBe("+994 50 359 11 33")
+      expect(made.data.lead.phone).toBe("+994 50 000 11 33")
 
       // An Instagram conversation says whose it is on its own row — where «Ayır» can undo it.
       const row = await conversationRow(C_NEW)
@@ -1113,22 +1113,22 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
 
       // No company was invented, and the neighbour's card with the same number is not ours to find.
       expect(await bypass(() => prisma.company.count({ where: { organizationId: BASE } }))).toBe(1)
-      expect(await cardsStored(NEXT_DOOR)).toEqual([{ id: NEIGHBOUR, fullName: "Qonşunun müştərisi", phone: "+994503591133" }])
+      expect(await cardsStored(NEXT_DOOR)).toEqual([{ id: NEIGHBOUR, fullName: "Qonşunun müştərisi", phone: "+994500001133" }])
     })
 
     it("a second press on the same conversation, and turning the lead into a deal, make no second card", async () => {
       as(BASE, CHIEF)
       const before = await cardsStored(BASE)
-      const card = before.find((row) => row.fullName === "Toğrul Əyyubbəyli")!
+      const card = before.find((row) => row.fullName === "Toğrul Misal")!
 
-      const again = await give(C_NEW, { contactName: "Toğrul Əyyubbəyli", phone: "+994 50 359 11 33" })
+      const again = await give(C_NEW, { contactName: "Toğrul Misal", phone: "+994 50 000 11 33" })
       expect(again.status).toBe(200)
       expect(again.data.created).toBe(false)
       expect(again.data.contactState).toBe("linked")
-      expect(again.data.contact).toEqual({ id: card.id, fullName: "Toğrul Əyyubbəyli" })
+      expect(again.data.contact).toEqual({ id: card.id, fullName: "Toğrul Misal" })
       expect(await cardsStored(BASE)).toEqual(before)
 
-      // The lead says «+994 50 359 11 33», the card «+994503591133»: the conversion has to see one person.
+      // The lead says «+994 50 000 11 33», the card «+994500001133»: the conversion has to see one person.
       const res = await leadToDeal.POST(
         request(`/api/v1/leads/${again.data.lead.id}/convert`, "POST", { dealTitle: "Toğrul — SMM", createCompany: false }),
         idCtx(again.data.lead.id),

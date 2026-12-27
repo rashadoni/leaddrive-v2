@@ -45,7 +45,7 @@ const row = (id: string, checkInAt: string, agentId: string, agentName: string, 
   checkInLat: 40.4126, checkInLng: 49.9516, checkInCustomerLat: 40.4122, checkInCustomerLng: 49.9518, checkInGeofenceRadius: 300,
   agent: { id: agentId, name: agentName }, customer: place, contact: null, tasksCompleted: 0, tasksTotal: 0,
 })
-const STALE = row("visit-stale", "2026-10-12T17:21:51.026Z", "agent-1", "Seymur Məmmədov", customer("c1", "Milli Onkologiya Mərkəzi"))
+const STALE = row("visit-stale", "2026-10-12T17:21:51.026Z", "agent-1", "Seymur Misal", customer("c1", "Milli Onkologiya Mərkəzi"))
 const FRESH = row("visit-fresh", "2026-10-15T15:30:00.000Z", "agent-2", "Agent Two", customer("c2", "Yasamal Hospital"))
 const review = (visit: typeof STALE) => ({
   visit: {
@@ -122,7 +122,7 @@ describe("a visit left open on the visits page", () => {
     const leftOpen = byTestId("mtm-visits-left-open")
     expect(leftOpen.textContent).toContain("Не закрыт агентом: 1 визит")
     expect(leftOpen.textContent).toContain("Milli Onkologiya Mərkəzi")
-    expect(leftOpen.textContent).toContain("Seymur Məmmədov · открыт с 12 окт., 21:21 · 2 дня")
+    expect(leftOpen.textContent).toContain("Seymur Misal · открыт с 12 окт., 21:21 · 2 дня")
     // The history says the same of the same visit.
     expect(container.querySelector('[data-testid="mtm-visit-row-left-open"]')?.textContent).toBe(T.statusLeftOpen)
   })

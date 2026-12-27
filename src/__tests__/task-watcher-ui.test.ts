@@ -40,7 +40,7 @@ const { default: TeamsAndUsersPage } = await import("@/app/(dashboard)/boards/te
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const NAZRIN = { id: "nazrin", name: "Nazrin Şirinova" }
+const NAZRIN = { id: "nazrin", name: "Nazrin Misal" }
 let watcher: { id: string; name: string } | null = null
 let sent: { method: string; url: string; body: Record<string, unknown> }[] = []
 let container: HTMLDivElement
@@ -61,12 +61,12 @@ beforeEach(() => {
     // No screen asks for the old default any more.
     if (url.startsWith("/api/v1/tasks/default-reporter")) throw new Error("the default reporter is gone")
     // The board's people: Nazrin is an admin, not a member of this board.
-    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "rashida", name: "Rəşidə Məmmədova" }, { id: "aytan", name: "Aytən Müşkürova" }])
+    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "rashida", name: "Rəşidə Misal" }, { id: "aytan", name: "Aytən Misal" }])
     // The teams page reads the whole roster; the task form, the boards' people (?module=boards).
     if (url === "/api/v1/users" || url === "/api/v1/users?module=boards") return json([
-      { id: "rashida", name: "Rəşidə Məmmədova", email: "r@z.az", role: "sales", isActive: true },
-      { id: "nazrin", name: "Nazrin Şirinova", email: "n@z.az", role: "admin", isActive: true },
-      { id: "sabina", name: "Sabina Həsənova", email: "s@z.az", role: "manager", isActive: true },
+      { id: "rashida", name: "Rəşidə Misal", email: "r@z.az", role: "sales", isActive: true },
+      { id: "nazrin", name: "Nazrin Misal", email: "n@z.az", role: "admin", isActive: true },
+      { id: "sabina", name: "Sabina Misal", email: "s@z.az", role: "manager", isActive: true },
     ])
     if (url === "/api/v1/tasks/teams") return json({ teams: [], canManage: true })
     if (url === "/api/v1/tasks" && method === "POST") return json({ id: "new-task" }, 201)
@@ -162,7 +162,7 @@ describe("the «Edit Task» form", () => {
 
   it("an edited task shows its own reporter and keeps it unless changed", async () => {
     await render({ id: "t-1", title: "Banner", reporterId: "sabina", status: "pending" })
-    expect(shown(select("task-form-reporter"))).toBe("Sabina Həsənova")
+    expect(shown(select("task-form-reporter"))).toBe("Sabina Misal")
     expect((await save()).body).not.toHaveProperty("reporterId")
     sent = []
     await pick(select("task-form-reporter"), "nazrin")
@@ -183,7 +183,7 @@ describe("«Komandalar və istifadəçilər»", () => {
     expect(shown(box)).toBe("Heç kim")
     await pick(box, "nazrin")
     expect(sent).toEqual([{ method: "PUT", url: "/api/v1/tasks/watcher", body: { userId: "nazrin" } }])
-    expect(shown(box)).toBe("Nazrin Şirinova")
+    expect(shown(box)).toBe("Nazrin Misal")
     sent = []
     await pick(box, "")
     expect(sent).toEqual([{ method: "PUT", url: "/api/v1/tasks/watcher", body: { userId: null } }])

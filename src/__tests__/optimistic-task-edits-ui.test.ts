@@ -26,19 +26,19 @@ import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const PEOPLE = [{ id: "s", name: "Sabina Hasanova" }, { id: "n", name: "Nazrin Shirinova" }]
+const PEOPLE = [{ id: "s", name: "Sabina Misal" }, { id: "n", name: "Nazrin Misal" }]
 
 describe("a task edit as the screen shows it", () => {
   const task = {
     id: "t1", status: "in_progress", priority: "high", completedAt: null as string | null,
-    assignedTo: "s", assignee: { id: "s", name: "Sabina Hasanova", avatar: null },
+    assignedTo: "s", assignee: { id: "s", name: "Sabina Misal", avatar: null },
     customFields: { brand: "Zeytun", channel: "meta" } as Record<string, unknown> | null,
   }
 
   it("draws the new assignee's name with the new id", () => {
     const next = applyTaskPatch(task, { assignedTo: "n" }, PEOPLE)
     expect(next.assignedTo).toBe("n")
-    expect(next.assignee).toEqual({ id: "n", name: "Nazrin Shirinova", avatar: null })
+    expect(next.assignee).toEqual({ id: "n", name: "Nazrin Misal", avatar: null })
     expect(applyTaskPatch(task, { assignedTo: null }, PEOPLE).assignee).toBeNull()
   })
 
@@ -60,7 +60,7 @@ describe("a task edit as the screen shows it", () => {
     const afterRefusal = revertTaskPatch(both, task, priority)
     expect(afterRefusal.priority).toBe("high")
     expect(afterRefusal.assignedTo).toBe("n")
-    expect(afterRefusal.assignee?.name).toBe("Nazrin Shirinova")
+    expect(afterRefusal.assignee?.name).toBe("Nazrin Misal")
   })
 
   it("undoes the assignee object and the completion time with their fields", () => {
@@ -78,8 +78,8 @@ describe("a task edit as the screen shows it", () => {
 
 const TASK = {
   id: "t1", divisionId: "b1", title: "Vebsayt reklamları", description: "", status: "in_progress", priority: "high", type: "digital_marketing",
-  taskKey: "DPHARMA-53", dueDate: null, startDate: null, assignedTo: "s", assignee: { id: "s", name: "Sabina Hasanova" },
-  collaborators: [], reporterId: null, reporter: null, creator: { id: "s", name: "Sabina Hasanova" },
+  taskKey: "DPHARMA-53", dueDate: null, startDate: null, assignedTo: "s", assignee: { id: "s", name: "Sabina Misal" },
+  collaborators: [], reporterId: null, reporter: null, creator: { id: "s", name: "Sabina Misal" },
   tags: [], estimatedHours: null, recurrenceRule: null, customFields: null,
   checklist: [{ id: "c1", title: "pixel quraşdırılması", completed: false, sortOrder: 0, assignedTo: null, assignee: null, dueDate: null }],
   attachments: [], createdAt: "2025-12-02T10:33:15.785Z",

@@ -19786,6 +19786,11 @@
         "lead-scoring-template": "Hazır lid qiymətləndirməsi"
       },
       "menuTitle": "Müştəri menyunu belə görür",
+      "address": {
+        "everything": "Bu ünvanda müştəri qoşulmuş hər şeyi görür.",
+        "personnelOnly": "Bu ünvanda müştəri yalnız kadrları görür. Giriş və məlumatlar eynidir.",
+        "staffClient": "Bu, StaffDrive müştərisidir: StaffDrive adını və qoşulmuş hər şeyi görür."
+      },
       "count": "{count} modul və parametrlər",
       "nothing": "«{query}» üzrə heç nə tapılmadı.",
       "allOn": "Söndürülmüş modul yoxdur.",

@@ -340,9 +340,9 @@ pgDescribe("doctors from Excel on a real Postgres", () => {
     const write = (id: string, firstName: string, lastName: string, displayName: string, middleName: string | null = null) =>
       ({ id, organizationId: ORG, firstName, lastName, middleName, displayName })
     await bypass(() => prisma.mtmContact.createMany({ data: [
-      write("name-turned", "Rəna", "Abbasova", "Abbasova Rəna"),
+      write("name-turned", "Rəna", "Misalova", "Misalova Rəna"),
       write("name-three", "Aydın", "Abbasov", "Abbasov Aydın Rauf", "Rauf"),
-      write("name-already", "Adisə", "Səlimova", "Adisə Səlimova"),
+      write("name-already", "Adisə", "Nümunova", "Adisə Nümunova"),
       write("name-by-hand", "Farid", "Məmmədov", "Dr Farid"),
       write("name-alone", "Aytən", "—", "Aytən"),
     ] }))
@@ -353,9 +353,9 @@ pgDescribe("doctors from Excel on a real Postgres", () => {
     for (let run = 0; run < 2; run++) prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, migration)
     const rows = await bypass(() => prisma.mtmContact.findMany({ where: { id: { startsWith: "name-" } }, select: { id: true, displayName: true } })) as Array<{ id: string; displayName: string }>
     expect(Object.fromEntries(rows.map((row) => [row.id, row.displayName]))).toEqual({
-      "name-turned": "Rəna Abbasova",
+      "name-turned": "Rəna Misalova",
       "name-three": "Aydın Abbasov Rauf",
-      "name-already": "Adisə Səlimova",
+      "name-already": "Adisə Nümunova",
       "name-by-hand": "Dr Farid",
       "name-alone": "Aytən",
     })

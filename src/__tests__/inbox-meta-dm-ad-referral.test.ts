@@ -67,7 +67,7 @@ vi.mock("@/lib/facebook", () => ({
   sendInstagramMessage: vi.fn(async () => true),
 }))
 vi.mock("@/lib/social/notify-recipients", () => ({ notifyConversationRecipients: vi.fn(async () => undefined) }))
-vi.mock("@/lib/social/meta-sender-profile", () => ({ resolveMetaSenderName: vi.fn(async () => "Ramiz Yusubov") }))
+vi.mock("@/lib/social/meta-sender-profile", () => ({ resolveMetaSenderName: vi.fn(async () => "Ramiz Misal") }))
 vi.mock("@/lib/inbox/conversation-events", () => ({ emitConversationIngestEvents: vi.fn(async () => undefined) }))
 vi.mock("@/lib/chatbot-autoreply", () => ({
   maybeAutoReply: vi.fn(async () => ({ replied: false })),

@@ -140,11 +140,11 @@ const lastMonth = new Date(MONTH.start.getTime() - 3 * 86_400_000)
 const CLIENTS = [
   client("d-001", "Aysel Məmmədova", "Pediatr", [clinic], {
     // Seen, but last month: still «без визита» this month.
-    visits: [{ id: "v-old", organizationId: ORG, deletedAt: null, status: "CHECKED_OUT", checkInAt: lastMonth, checkOutAt: lastMonth, outcome: null, agent: { id: SEYMUR.id, name: "Seymur Məmmədov" } }],
+    visits: [{ id: "v-old", organizationId: ORG, deletedAt: null, status: "CHECKED_OUT", checkInAt: lastMonth, checkOutAt: lastMonth, outcome: null, agent: { id: SEYMUR.id, name: "Seymur Misal" } }],
   }),
   client("d-002", "Rəşad Əliyev", "Kardioloq", [clinic, hospital], {
     agentAssignments: [{ agentId: SEYMUR.id, role: "PRIMARY", deletedAt: null, effectiveFrom: new Date("2026-01-01"), effectiveTo: null, agent: SEYMUR }],
-    visits: [{ id: "v-now", organizationId: ORG, deletedAt: null, status: "CHECKED_OUT", checkInAt: inMonth, checkOutAt: inMonth, outcome: null, agent: { id: SEYMUR.id, name: "Seymur Məmmədov" } }],
+    visits: [{ id: "v-now", organizationId: ORG, deletedAt: null, status: "CHECKED_OUT", checkInAt: inMonth, checkOutAt: inMonth, outcome: null, agent: { id: SEYMUR.id, name: "Seymur Misal" } }],
   }),
   client("d-003", "Nigar Hüseynova", "Kardioloq", [hospital], {
     category: "A",

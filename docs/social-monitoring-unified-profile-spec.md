@@ -245,7 +245,7 @@ Non-negotiable: **no destructive migration**.
 
 ## 9. Archived / paused profiles
 
-A `MonitoringSubject` with **no active scenario** (e.g. *Bahruz Şiraliyev* after
+A `MonitoringSubject` with **no active scenario** (e.g. *Bahruz Mişal* after
 scenario deletion):
 
 - MUST NOT appear as a confusing active option during new-monitoring creation;
@@ -392,7 +392,7 @@ Expected:
 - one card in the list;
 - live-send remains off.
 
-### Bahruz Şiraliyev (subject without active scenario)
+### Bahruz Mişal (subject without active scenario)
 
 - appears in archived/paused monitors;
 - not shown as a confusing active object;

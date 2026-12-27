@@ -183,7 +183,7 @@ describe("GAP-003 contact master-data review", () => {
       { id: "audit-2", action: "CONTACT_UPDATE", entity: "contact", metadataKind: "contact_update", oldData: { category: "B" }, newData: { category: "VIP" }, createdAt: new Date("2026-10-04T10:00:00Z"), actorUserId: "office-user", agent: null },
       { id: "audit-1", action: "CONTACT_CREATE", entity: "contact", metadataKind: "contact_create", oldData: null, newData: {}, createdAt: new Date("2026-10-03T10:00:00Z"), actorUserId: null, agent: { id: "agent-9", name: "Seymur" } },
     ] as never)
-    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "office-user", name: "Saida Qojayeva" }] as never)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "office-user", name: "Saida Misal" }] as never)
     vi.mocked(prisma.mtmVisit.findMany).mockResolvedValue([])
     vi.mocked(prisma.mtmAgent.findMany).mockResolvedValue([
       { id: AGENT_ID, name: "Field Agent", role: "AGENT" },
@@ -197,7 +197,7 @@ describe("GAP-003 contact master-data review", () => {
     const history = (await response.json()).data.history as Array<Record<string, unknown>>
 
     expect(history.map((event) => [event.action, event.actorName, (event.agent as { name: string } | null)?.name ?? null])).toEqual([
-      ["CONTACT_UPDATE", "Saida Qojayeva", null],
+      ["CONTACT_UPDATE", "Saida Misal", null],
       ["CONTACT_CREATE", null, "Seymur"],
     ])
     // The raw user id is not sent to the browser; the name is.

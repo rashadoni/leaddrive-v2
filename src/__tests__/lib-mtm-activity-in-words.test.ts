@@ -127,7 +127,7 @@ describe("the journal says the facts of a change (owner, 2026-11-01: «мало 
 
   it("a sign-in by code: the phone only as it was masked, and how the password was set", () => {
     expect(activityDataSummary({ action: "MOBILE_LOGIN_CODE_SENT", newData: { phone: "+99410•••7110", messageId: "wamid.X" } }, t, "az")).toBe("+99410•••7110")
-    expect(activityDataSummary({ action: "MOBILE_LOGIN_CODE_SENT", newData: { phone: "+994105107110" } }, t, "az")).toBeNull()
+    expect(activityDataSummary({ action: "MOBILE_LOGIN_CODE_SENT", newData: { phone: "+994501234567" } }, t, "az")).toBeNull()
     expect(activityDataSummary({ action: "MOBILE_PASSWORD_SET_BY_CODE", newData: { reason: "whatsapp_code" } }, t, "az")).toBe("WhatsApp kodu ilə")
   })
 

@@ -2,7 +2,7 @@
  * The client card's change log, in words.
  *
  * The log rendered the audit row as stored: «CONTACT_CREATE» as the title and
- * «Saida Qojayeva · contact_create» under it (owner, 2026-10-04: "what is this
+ * «Saida Misal · contact_create» under it (owner, 2026-10-04: "what is this
  * missing translation"). Those are codes for queries and integrations, not
  * text for a person — and a change made by an office user who has no employee
  * card was signed «Система», because only `agent` was looked at.

@@ -10,7 +10,7 @@ import { matchesPrismaWhere } from "./mocks/prisma-where"
 
 const ORG = "org-1"
 const AS_OF = new Date("2026-10-16T00:00:00.000Z")
-const seymur = { id: "agent-seymur", name: "Seymur Məmmədov" }
+const seymur = { id: "agent-seymur", name: "Seymur Misal" }
 const clinic = { id: "org-clinic", name: "Milli Onkologiya Mərkəzi" }
 const aydin = { id: "c-aydin", displayName: "Abbasov Aydın" }
 

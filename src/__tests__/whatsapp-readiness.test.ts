@@ -42,7 +42,7 @@ const facts = (patch: Partial<WhatsAppNumberFacts> = {}): WhatsAppNumberFacts =>
   messagingLimitTier: "TIER_1K",
   nameStatus: "APPROVED",
   verifiedName: "Zeytun Pharmaceuticals",
-  displayPhoneNumber: "+994 99 301 29 14",
+  displayPhoneNumber: "+994 99 000 00 14",
   accountReviewStatus: "APPROVED",
   businessVerificationStatus: "verified",
   approvedTemplates: 7,
@@ -132,7 +132,7 @@ function stubGraph() {
       return json({
         id: "444555666",
         verified_name: "Zeytun Pharmaceuticals",
-        display_phone_number: "+994 99 301 29 14",
+        display_phone_number: "+994 99 000 00 14",
         quality_rating: "GREEN",
         status: "CONNECTED",
         ...(url.includes("messaging_limit_tier")

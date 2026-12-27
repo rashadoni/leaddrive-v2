@@ -81,7 +81,7 @@ export async function pushAttendanceRequestToReviewers(
   return { cards: cards.length }
 }
 
-/** «Seymur Məmmədov — Vaxt düzəlişi, 13.10» — who, what, which day. */
+/** «Seymur Misal — Vaxt düzəlişi, 13.10» — who, what, which day. */
 export function attendanceRequestPushBody(request: AttendanceRequestDto, employeeName: string, locale: Locale): string {
   const kind = request.details.kind === "TIME_CORRECTION"
     ? messages[locale].requestsTimeCorrection
