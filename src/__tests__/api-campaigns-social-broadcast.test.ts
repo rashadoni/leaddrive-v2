@@ -146,6 +146,7 @@ vi.mock("@/lib/api-auth", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     whatsAppCampaignDelivery: { count: vi.fn(async () => 0) },
+    $queryRaw: vi.fn(async () => []),
     campaign: {
       findFirst: campaignFindFirst,
       updateMany: vi.fn(async () => ({ count: 1 })),
@@ -174,7 +175,6 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: channelConfigFindFirst,
     },
     channelMessage: {
-      groupBy: vi.fn(async () => []),
       findMany: channelMessageFindMany,
     },
     whatsAppTemplate: {
