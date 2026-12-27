@@ -18,16 +18,17 @@ import { PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { usePageJob } from "@/lib/client/page-job"
 import { BOOKS_PLACES } from "@/lib/finance/books-places"
-import { useBank, useFinanceAccess } from "@/lib/finance/hooks"
+import { useBank, useExpenses, useFinanceAccess } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
 import { BooksStrip, useBooksOpen } from "../books-strip"
 import { AccountsView } from "./accounts-view"
 import { BankHero, type HeroMode } from "./bank-hero"
 import { useBankWords } from "./kit"
+import { BankExpenses } from "./expenses"
 import { MoneyFeed } from "./money-feed"
 import { Questions } from "./questions"
 
-const VIEWS = ["questions", "money", "accounts"] as const
+const VIEWS = ["questions", "money", "expenses", "accounts"] as const
 type View = (typeof VIEWS)[number]
 
 export function BankBoard() {
@@ -46,6 +47,8 @@ export function BankBoard() {
   const [doubted, setDoubted] = useState<ReadonlySet<string>>(new Set())
   const [question, setQuestion] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
+  /** Expenses worth a look that nobody has answered (docs/mockups/owner-money). */
+  const toLook = useExpenses().data?.findings.filter((one) => !one.answer).length ?? 0
 
   const asked = params?.get("view")
   const go = useCallback((next: Record<string, string | null>) => {
@@ -103,14 +106,15 @@ export function BankBoard() {
         <BankHero data={data} sure={sure} asks={asks.length} mode={mode} canWrite={canWrite} onMode={setMode} onAnswer={() => go({ view: "questions" })}
           there={there || (sure.length + asks.length === 0 && (data.books?.waiting ?? 0) > 0)} booksOpen={booksOpen} onDoubt={(ids) => setDoubted((now) => new Set([...now, ...ids]))} onAccount={(id) => go({ view: "money", account: id, currency: null, category: null, side: null, period: null })} />
         {data.books && data.books.waiting > 0 && sure.length + asks.length > 0 && <BooksStrip testId="bank-books" title={books("bank.title")} text={books("bank.waits", { count: data.books.waiting })} act={books("bank.act")} href={BOOKS_PLACES.statement} />}
-        <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 justify-self-start rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
+        <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 justify-self-start rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:grid max-[640px]:w-full max-[640px]:grid-cols-2 dark:bg-muted">
           {views.map((id) => (
             <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => go({ view: id, ...(id === "money" ? {} : { account: null, currency: null, category: null, side: null, period: null }) })}
               className={cn("min-h-10 flex-auto rounded-[10px] px-3 text-[14.5px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[420px]:px-1 max-[420px]:text-[13px] max-[420px]:tracking-tight sm:px-4", view === id ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}
-            >{t(`view.${id}`)}{id === "questions" && asks.length > 0 && <b className="ml-1.5 inline-grid min-h-[21px] min-w-[21px] place-items-center rounded-full bg-[#c8460b] px-1.5 text-[12.5px] text-white" data-testid="asks-count">{asks.length}</b>}</button>
+            >{t(`view.${id}`)}{id === "questions" && asks.length > 0 && <b className="ml-1.5 inline-grid min-h-[21px] min-w-[21px] place-items-center rounded-full bg-[#c8460b] px-1.5 text-[12.5px] text-white" data-testid="asks-count">{asks.length}</b>}{id === "expenses" && toLook > 0 && <b className="ml-1.5 inline-grid min-h-[21px] min-w-[21px] place-items-center rounded-full bg-[#c8460b] px-1.5 text-[12.5px] text-white" data-testid="look-count">{toLook}</b>}</button>
           ))}
         </div>
         {view === "questions" ? <Questions lines={asks} found={sure.length} accounts={data.accounts} canWrite={canWrite} at={question} onAt={setQuestion} onMoney={() => go({ view: "money" })} />
+          : view === "expenses" ? <BankExpenses />
           : view === "accounts" ? <AccountsView data={data} canWrite={canWrite} canDelete={canDelete} onUpload={upload} onAccount={(id) => go({ view: "money", account: id, period: null })} />
           : <MoneyFeed canWrite={canWrite} canDelete={canDelete} go={go} onAnswer={answer} />}
       </>}
