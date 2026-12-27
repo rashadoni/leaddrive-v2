@@ -32905,6 +32905,11 @@
     "deletedWithHandoverChats": "{name} silindi. Sizə keçən açıq qeydlər: {count}, onlardan gələnlərdəki söhbətlər: {conversations}"
   },
   "mcpConnect": {
+    "made": {
+      "claude": "Claude vasitəsilə yaradılıb",
+      "chatgpt": "ChatGPT vasitəsilə yaradılıb",
+      "other": "Süni intellekt köməkçisi ilə yaradılıb"
+    },
     "consent": {
       "cannotChange": "Təklif, hesab, müqavilə, kampaniya, təchizatçı sifarişi, anbar sənədləri və marşrutları yalnız qaralama kimi hazırlayır. Silə, müştəriyə göndərə, imzalaya, anbar üzrə keçirə, pul və kadr məlumatlarını dəyişə bilmir.",
       "write": "Qeydləri yaratmağa və dəyişməyə icazə ver",

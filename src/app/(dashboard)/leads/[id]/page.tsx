@@ -11,6 +11,7 @@ import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, Award, Building2, CalendarDays, ClipboardCheck, Globe, Lightbulb, Link2, Mail, Phone, Send, UserRound, Zap } from "lucide-react"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -199,6 +200,7 @@ export default function LeadDetailPage() {
         back={back}
         head={(
           <>
+            <MadeThrough type="lead" id={lead.id} />
             <HelpVideoButton />
             <HelpButton slug="lead-detail" variant="label" className="h-10 rounded-lg px-3.5 text-sm max-sm:px-2.5" />
             {mayWrite && <RecordEditButton label={tc("edit")} hint={t("actions.editSub")} onClick={() => setOpen("edit")} testId="lead-edit-open" />}
