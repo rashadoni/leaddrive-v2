@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import type { Sum, TodoItem } from "@/lib/finance/panel-types"
 import { cn } from "@/lib/utils"
 
-const ICON: Record<TodoItem["kind"], string> = { bank: "/icons/accounting/bank.svg", late: "/icons/accounting/in.svg", pay: "/icons/accounting/pay.svg", agree: "/icons/kabinet/approvals.svg", vat: "/icons/accounting/vatacc.svg" }
+const ICON: Record<TodoItem["kind"], string> = { bank: "/icons/accounting/bank.svg", late: "/icons/accounting/in.svg", pay: "/icons/accounting/pay.svg", agree: "/icons/kabinet/approvals.svg", vat: "/icons/accounting/vatacc.svg", take: "/icons/modules/accounting.svg" }
 
 export function PanelTodo({ todo, canWrite, director }: { todo: readonly TodoItem[]; canWrite: boolean; director: boolean }) {
   const t = useTranslations("finance.panel.todo")
@@ -21,6 +21,7 @@ export function PanelTodo({ todo, canWrite, director }: { todo: readonly TodoIte
       case "late": return { title: t("late", { count: item.count }), text: about(item), act: t(canWrite ? "remind" : "see"), href: "/invoices?group=late" }
       case "pay": return { title: item.late > 0 ? t("payLate", { count: item.late }) : t("payDue", { count: item.count }), text: about({ ...item, count: item.late || item.count }), act: t(canWrite ? "pay" : "see"), href: `/finance/pay${item.late > 0 ? "?group=late" : ""}` }
       case "agree": return { title: t("agree", { count: item.count }), text: about(item), act: t(director ? "see" : "open"), href: "/finance/pay?group=ask" }
+      case "take": return { title: t("take", { count: item.count }), text: t("takeText", { sum: sums(item.sums) }), act: t("open"), href: `/finance/bank?view=money&side=take&period=${item.year}` }
       case "vat": return { title: t("vat", { count: item.count }), text: item.days > 0 ? t("vatDays", { days: item.days }) : t(item.days === 0 ? "vatToday" : "vatLate"), act: t(canWrite ? "answer" : "see"), href: "/finance?tab=vat" }
     }
   }

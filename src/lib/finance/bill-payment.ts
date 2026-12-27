@@ -1,4 +1,5 @@
 import { Prisma, type BillPayment } from "@prisma/client"
+import { billsInBooks } from "@/lib/invoices/books-link"
 
 /** The bound the request schemas already put on a numeric amount. */
 const MAX_AMOUNT = "999999999"
@@ -69,6 +70,8 @@ export type BillPaymentRefusal =
   | "ACCOUNT_NOT_FOUND"
   /** The account keeps another currency: `details.currency` — the bill's. */
   | "ACCOUNT_CURRENCY"
+  /** Its debt is kept in «Бухгалтерия» — a receipt there was made from it — and it is paid there: `details.number`. */
+  | "BILL_IN_BOOKS"
 
 export class BillPaymentRefused extends Error {
   constructor(readonly code: BillPaymentRefusal, readonly details: Record<string, unknown> = {}) {
@@ -117,6 +120,8 @@ export async function payableBill(tx: Prisma.TransactionClient, organizationId: 
   if (status === "cancelled") throw new BillPaymentRefused("BILL_CANCELLED")
   const left = new Prisma.Decimal(String(totalAmount)).minus(String(paidAmount))
   if (status === "paid" || left.lte(0)) throw new BillPaymentRefused("BILL_PAID")
+  const books = (await billsInBooks(organizationId, [billId], tx)).get(billId)
+  if (books) throw new BillPaymentRefused("BILL_IN_BOOKS", { number: books.number })
   return { ...bill, left }
 }
 

@@ -17,6 +17,7 @@ import { useMoneyList, useUndoMoney } from "@/lib/finance/hooks"
 import type { MoneyRow } from "@/lib/finance/money/money"
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
+import { useBooksOpen } from "../books-strip"
 import { MONEY_TONE, moneyState, useBankWords } from "./kit"
 
 const STEP = 30
@@ -71,10 +72,11 @@ export function MoneyFeed({ canWrite, canDelete, go, onAnswer }: { canWrite: boo
 
       <div className="flex flex-wrap gap-2">
         <div role="group" aria-label={t("money.places")} className="contents">
-          <Chip pressed={!asked.account && asked.side !== "missing"} testId="account-all" onClick={() => pick({ account: null, ...(asked.side === "missing" ? { side: null } : {}) })}>{t("money.allAccounts")}</Chip>
+          <Chip pressed={!asked.account && asked.side !== "missing" && asked.side !== "take"} testId="account-all" onClick={() => pick({ account: null, ...(asked.side === "missing" || asked.side === "take" ? { side: null } : {}) })}>{t("money.allAccounts")}</Chip>
           {data.accounts.map((one) => <Chip key={one.id} pressed={asked.account === one.id} testId={`account-${one.id}`} onClick={() => pick({ account: one.id, currency: null })}>{one.name ?? t("acc.desk")}</Chip>)}
         </div>
         {(data.missing > 0 || asked.side === "missing") && <Chip pressed={asked.side === "missing"} testId="side-missing" onClick={() => pick({ side: asked.side === "missing" ? null : "missing" })}>{t("money.missing")}<b className="tabular-nums">{data.missing}</b></Chip>}
+        {(data.take > 0 || asked.side === "take") && <Chip pressed={asked.side === "take"} testId="side-take" onClick={() => pick({ side: asked.side === "take" ? null : "take" })}>{words.books("money.toTake")}<b className="tabular-nums">{data.take}</b></Chip>}
         {asked.category && <Chip pressed testId="category" onClick={() => pick({ category: null })}>{words.category(asked.category)}<X className="h-3.5 w-3.5" aria-hidden /></Chip>}
         {data.currencies.length > 1 && !asked.account && (
           <div role="group" aria-label={t("money.currency")} className="ml-auto inline-flex gap-1 rounded-full bg-[#e4e1de] p-0.5 dark:bg-muted">
@@ -99,6 +101,7 @@ export function MoneyFeed({ canWrite, canDelete, go, onAnswer }: { canWrite: boo
   )
 }
 
+const WARM = "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
 const FIGURE = "whitespace-nowrap text-[14.5px] font-bold tracking-tight tabular-nums max-[380px]:text-[13px] @[620px]:text-[19px] @[860px]:text-[23px]"
 const before = (day: string) => new Date(Date.parse(`${day}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10)
 
@@ -117,6 +120,7 @@ export function Chip({ pressed, onClick, children, testId }: { pressed: boolean;
 function Row({ row, first, account, open, canWrite, canDelete, onOpen, onAnswer }: { row: MoneyRow; first: boolean; account: string | null; open: boolean; canWrite: boolean; canDelete: boolean; onOpen: () => void; onAnswer: (lineId: string) => void }) {
   const words = useBankWords()
   const { t, signed } = words
+  const booksOpen = useBooksOpen()
   const side = row.amount < 0 ? "out" : "in"
   const state = moneyState(row, words, account)
   const kind = words.category(row.category, side)
@@ -132,8 +136,10 @@ function Row({ row, first, account, open, canWrite, canDelete, onOpen, onAnswer 
         </button>
         <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none"><b className={cn("flex items-center gap-2 text-[14.5px] font-semibold", MONEY_TONE[state.tone])}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{state.title}</b>{state.sub && <span className="block truncate text-[13.5px] leading-snug text-muted-foreground">{state.sub}</span>}</div>
         <b className={cn("order-1 whitespace-nowrap text-right text-[16.5px] font-bold tabular-nums tracking-tight @[760px]:order-none", !row.counted ? "text-muted-foreground" : side === "in" && MONEY_TONE.good)}>{signed(row.amount, row.currency)}</b>
-        {row.line && canWrite
-          ? <Button variant="outline" data-crm-color-role="status" data-testid="row-check" className={cn(ROW_BUTTON, "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300")} onClick={() => onAnswer(row.line!.id)}>{t("money.check")}</Button>
+        {row.books?.wants && booksOpen
+          ? <Button asChild variant="outline" data-crm-color-role="status" className={cn(ROW_BUTTON, WARM)}><Link href={row.books.href} data-testid="row-books">{words.books(`money.${row.books.wants}`)}</Link></Button>
+          : row.line && canWrite
+          ? <Button variant="outline" data-crm-color-role="status" data-testid="row-check" className={cn(ROW_BUTTON, WARM)} onClick={() => onAnswer(row.line!.id)}>{t("money.check")}</Button>
           : <Button variant="outline" data-testid="row-open" aria-expanded={open} className={ROW_BUTTON} onClick={onOpen}>{t(open ? "close" : "open")}</Button>}
       </div>
       {open && <Details row={row} account={account} kind={kind} canDelete={canDelete} onDone={onOpen} />}
@@ -143,7 +149,8 @@ function Row({ row, first, account, open, canWrite, canDelete, onOpen, onAnswer 
 
 function Details({ row, account, kind, canDelete, onDone }: { row: MoneyRow; account: string | null; kind: string; canDelete: boolean; onDone: () => void }) {
   const words = useBankWords()
-  const { t } = words
+  const { t, books } = words
+  const booksOpen = useBooksOpen()
   const undo = useUndoMoney()
   const [asking, setAsking] = useState(false)
   const fact = (label: string, value: string) => <div className="min-w-0"><dt className="text-[13.5px] text-muted-foreground">{label}</dt><dd className="font-semibold leading-snug [overflow-wrap:anywhere]">{value}</dd></div>
@@ -157,7 +164,7 @@ function Details({ row, account, kind, canDelete, onDone }: { row: MoneyRow; acc
         {fact(t("money.what"), kind)}
         {fact(t("money.doc"), row.doc?.number ?? t("money.noDoc"))}
         {fact(t("money.account"), account ?? t("money.noAccount"))}
-        {row.state !== "new" && row.state !== "nodate" && fact(t(byBank ? "money.confirmedBy" : "money.by"), row.by ?? t("money.nobody"))}
+        {row.state !== "new" && row.state !== "nodate" && fact(t(byBank ? "money.confirmedBy" : "money.by"), row.doc?.kind === "books" ? books("name") : row.by ?? t("money.nobody"))}
       </dl>
       {row.what && <p className="text-[14.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{row.what}</p>}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -166,10 +173,11 @@ function Details({ row, account, kind, canDelete, onDone }: { row: MoneyRow; acc
           <Button variant="destructive" className="h-11 !rounded-xl" disabled={undo.isPending} data-testid="take-back-yes" onClick={() => void take()}>{undo.isPending && <Loader2 className="animate-spin" aria-hidden />}{t("money.yesTakeBack")}</Button>
           <Button variant="outline" className="h-11 !rounded-xl" onClick={() => setAsking(false)}>{t("cancel")}</Button>
         </> : <>
-          {row.doc && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href={row.doc.href} data-testid="money-doc"><FileText aria-hidden />{t(`money.open${row.doc.kind === "invoice" ? "Invoice" : row.doc.kind === "bill" ? "Bill" : "Order"}`)}</Link></Button>}
+          {row.doc && (row.doc.kind !== "books" || booksOpen) && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href={row.doc.href} data-testid="money-doc"><FileText aria-hidden />{t(`money.open${row.doc.kind === "invoice" ? "Invoice" : row.doc.kind === "bill" ? "Bill" : row.doc.kind === "books" ? "Paper" : "Order"}`)}</Link></Button>}
           {row.undo && canDelete && <Button variant="outline" className="h-11 !rounded-xl text-[15px]" data-testid="take-back" onClick={() => setAsking(true)}><RotateCcw aria-hidden />{t(byBank ? "money.wrong" : "money.takeBack")}</Button>}
           {row.undo && !canDelete && <span className="text-[14px] text-muted-foreground">{t("money.adminOnly")}</span>}
-          {!row.undo && row.state === "hand" && <span className="text-[14px] text-muted-foreground">{t("money.inBooks")}</span>}
+          {row.books?.wants && !booksOpen && <span className="text-[14px] text-muted-foreground">{books("accountant")}</span>}
+          {!row.undo && (row.state === "hand" || row.doc?.kind === "books") && <span className="text-[14px] text-muted-foreground">{t("money.inBooks")}</span>}
         </>}
       </div>
     </div>
