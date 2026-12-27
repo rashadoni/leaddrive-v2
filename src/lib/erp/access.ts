@@ -79,6 +79,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/accounting\/(bank-accounts|cash-flow-items|payments|statements|advance-invoices)(\/|$)/, "money"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
+  // What the bank's statement says at the end of a month is written by whoever pays (card 045).
+  [/^\/api\/v1\/accounting\/month\/money(\/|$)/, "money"],
   // «Закрытие месяца» is the chief accountant's (card 044, rule D-5.6).
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month)(\/|$)/, "settings"],
 ]
