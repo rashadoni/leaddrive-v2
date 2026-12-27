@@ -338,6 +338,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   "cdp_merge-queue": "surface",
   attribution_models: "surface",
   finance: "surface",
+  // «Мы платим» puts bills, old payment orders and new e-qaimə in one list; its bills are read as finance_bills.
+  finance_pay: "surface",
   // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
   finance_vat: "surface",
   procurement_suppliers: "surface",

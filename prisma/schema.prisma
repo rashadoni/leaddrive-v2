@@ -1069,6 +1069,7 @@ model Company {
   projects        Project[]
   tickets         Ticket[]
   vendorBills     Bill[]           @relation("VendorBills")
+  monthlyBills MonthlyBill[] @relation("MonthlyBillVendor")
   eQaimeInvoices  EQaimeInvoice[]  @relation("EQaimeCounterparty")
 
   // B10 Entitlement Process
@@ -5763,15 +5764,51 @@ model Bill {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  /// The consent to pay it (src/lib/finance/pay): when the approvers were last told, who agreed or refused and why.
+  approvalAskedAt DateTime?
+  approvedAt      DateTime?
+  approvedBy      String?
+  refusedAt       DateTime?
+  refusedBy       String?
+  refusalReason   String?
+  /// Made by a monthly payment for one of its days (src/lib/finance/pay/monthly.ts).
+  monthlyBillId   String?
+  monthlyOn       DateTime? @db.Date
+
   payments BillPayment[]
   files    BillFile[]
   eQaime   EQaimeInvoice?
 
+  @@unique([monthlyBillId, monthlyOn])
   /// One number a supplier a year — kept by src/lib/finance/bill-store.ts under the organization's row lock.
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([organizationId, vendorId])
   @@map("bills")
+}
+
+/// A payment that comes every month — rent, the internet, a subscription (src/lib/finance/pay/monthly.ts): a week before
+/// its day it stands in the list as a bill of its own. FK and policy are in its migration.
+model MonthlyBill {
+  id             String   @id @default(cuid())
+  organizationId String
+  vendorId       String?
+  vendor         Company? @relation("MonthlyBillVendor", fields: [vendorId], references: [id], onDelete: SetNull)
+  vendorName     String
+  title          String
+  amount         Decimal  @db.Decimal(18, 4)
+  currency       String
+  category       String?
+  /// The day it is to be paid by; a shorter month takes its last day.
+  dayOfMonth     Int
+  isActive       Boolean  @default(true)
+  nextOn         DateTime @db.Date
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, isActive, nextOn])
+  @@map("monthly_bills")
 }
 
 /// The bill as the supplier sent it (src/lib/finance/bill-files.ts).
@@ -5806,6 +5843,9 @@ model BillPayment {
   reference      String?
   notes          String?
   createdBy      String?
+  /// From which of our accounts; null — nobody said, or cash.
+  bankAccountId  String?
+  bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
 
@@ -5867,6 +5907,8 @@ model EQaimeInvoice {
   pdfSize               Int?
   importedByUserId      String?
   portalSyncedAt        DateTime     @default(now())
+  /// «Ödəniş lazım deyil» on «Biz ödəyirik»: it is not offered there again.
+  payHiddenAt           DateTime?
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
   vatPayments           VatPayment[]
@@ -6005,6 +6047,7 @@ model BankAccount {
 
   statements     BankStatement[]
   statementLines BankStatementLine[]
+  billPayments   BillPayment[]
 
   @@index([organizationId])
   @@map("bank_accounts")

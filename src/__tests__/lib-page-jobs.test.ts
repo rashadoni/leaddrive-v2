@@ -22,7 +22,7 @@ function pageFile(href: string): string {
 
 /** The screen that answers `?job=<id>`: the component that opens the job's own window. */
 const ANSWERED_BY: Record<string, string> = {
-  "bill-file": "src/components/finance/ap-dashboard.tsx",
+  "bill-file": "src/components/finance/pay/pay-board.tsx",
   "bank-statement": "src/components/finance/bank-dashboard.tsx",
   "requisites-file": "src/components/contracts/our-requisites-form.tsx",
   "price-list": "src/components/inbox-learning/ai-training-screen.tsx",

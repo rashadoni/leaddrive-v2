@@ -11,7 +11,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { createBill } from "@/lib/finance/bill-store"
+import { createBill, type WithBill } from "@/lib/finance/bill-store"
 import { billRefusalOf } from "@/lib/finance/e-qaime-analysis"
 
 export type EQaimeBillRefusal = "NOT_FOUND" | "NOT_A_PURCHASE" | "INVOICE_DEAD" | "BILL_EXISTS" | "SIMILAR_BILL" | "BILL_NOT_FOUND" | "BILL_TIED"
@@ -45,23 +45,22 @@ async function takeInvoice(tx: Prisma.TransactionClient, orgId: string, invoiceI
   return invoice
 }
 
-/** `evenIfSimilar`: the person has seen the likely bills and says this is another purchase. */
-export async function billFromEQaime(orgId: string, userId: string | null, invoiceId: string, evenIfSimilar: boolean): Promise<{ billId: string }> {
-  const seen = await prisma.eQaimeInvoice.findFirst({ where: { id: invoiceId, organizationId: orgId }, select: INVOICE })
+type Seen = NonNullable<Awaited<ReturnType<typeof readInvoice>>>
+const readInvoice = (orgId: string, invoiceId: string) => prisma.eQaimeInvoice.findFirst({ where: { id: invoiceId, organizationId: orgId }, select: INVOICE })
+// The bill keeps qəpik; the portal's six decimals are a product of prices.
+const totalOf = (seen: Seen) => new Prisma.Decimal(String(seen.totalAmount)).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+const vendorOf = (seen: Seen): string => (seen.counterpartyCompany?.name ?? seen.counterpartyName).trim().slice(0, 200) || seen.counterpartyVoen || seen.serialNumber
+
+/**
+ * What ties a bill being written to its invoice, for whoever writes it: the draft made here and the payment a person has
+ * checked on «Biz ödəyirik». `evenIfSimilar`: the person has seen the likely bills and says this is another purchase.
+ */
+export async function alongEQaime(orgId: string, invoiceId: string, evenIfSimilar: boolean): Promise<Required<Pick<WithBill, "before" | "after">>> {
+  const seen = await readInvoice(orgId, invoiceId)
   if (!seen) throw new EQaimeBillError("NOT_FOUND")
-  // The bill keeps qəpik; the portal's six decimals are a product of prices.
-  const total = new Prisma.Decimal(String(seen.totalAmount)).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
-  const vendorName = (seen.counterpartyCompany?.name ?? seen.counterpartyName).trim().slice(0, 200) || seen.counterpartyVoen || seen.serialNumber
-  const bill = await createBill(orgId, userId, {
-    billNumber: seen.serialNumber,
-    vendorId: seen.counterpartyCompanyId,
-    vendorName,
-    title: billTitle(seen.items, seen.serialNumber),
-    totalAmount: total.toString(),
-    currency: "AZN",
-    issueDate: seen.issuedAt.toISOString(),
-    status: "draft",
-  }, {
+  const total = totalOf(seen)
+  const vendorName = vendorOf(seen)
+  return {
     before: async (tx) => {
       await takeInvoice(tx, orgId, invoiceId)
       if (evenIfSimilar) return
@@ -82,7 +81,22 @@ export async function billFromEQaime(orgId: string, userId: string | null, invoi
       }
     },
     after: async (tx, made) => { await tx.eQaimeInvoice.update({ where: { id: invoiceId }, data: { billId: made.id } }) },
-  })
+  }
+}
+
+export async function billFromEQaime(orgId: string, userId: string | null, invoiceId: string, evenIfSimilar: boolean): Promise<{ billId: string }> {
+  const seen = await readInvoice(orgId, invoiceId)
+  if (!seen) throw new EQaimeBillError("NOT_FOUND")
+  const bill = await createBill(orgId, userId, {
+    billNumber: seen.serialNumber,
+    vendorId: seen.counterpartyCompanyId,
+    vendorName: vendorOf(seen),
+    title: billTitle(seen.items, seen.serialNumber),
+    totalAmount: totalOf(seen).toString(),
+    currency: "AZN",
+    issueDate: seen.issuedAt.toISOString(),
+    status: "draft",
+  }, await alongEQaime(orgId, invoiceId, evenIfSimilar))
   return { billId: bill.id }
 }
 
