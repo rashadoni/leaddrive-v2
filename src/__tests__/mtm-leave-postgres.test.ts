@@ -45,6 +45,8 @@ const json = async (response: Response) => ({ status: response.status, body: awa
 const pgDescribe = adminUrl ? describe : describe.skip
 
 pgDescribe("Personnel → Leave on real PostgreSQL", () => {
+  // The clock stands where «today» was read: a run that crossed midnight in Baku had yesterday's days against today's routes.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date() })
   const today = currentDateKey(new Date(), "Asia/Baku")
   // A work year that began about half a year ago, so a leave next month is still inside it.
   const hired = addLeaveMonths(today, -30), workYear = leaveWorkYear(hired, today)!
@@ -111,6 +113,7 @@ pgDescribe("Personnel → Leave on real PostgreSQL", () => {
     })
   }, 240_000)
   afterAll(async () => {
+    vi.useRealTimers()
     await prisma?.$disconnect()
     if (createdDb) sql(adminUrl!, `DROP DATABASE "${scratch!.name}" WITH (FORCE)`)
     if (createdRole) sql(adminUrl!, `DROP ROLE "${scratch!.role}"`)
