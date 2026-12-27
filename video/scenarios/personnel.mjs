@@ -51,8 +51,8 @@ const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.
 // On the invented company of personnel-film-seed.mjs nobody's number is real and nothing is blurred: Aynur and Kamran sign in
 // with its fictional numbers and the seed's password unless the take names others.
 const REAL_NUMBERS = Boolean(env("GUIDE_KABINET_PHONE"));
-const EMPLOYEE_IN = [env("GUIDE_KABINET_PHONE", "+447700900201"), env("GUIDE_KABINET_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
-const LEAD_IN = [env("GUIDE_LEAD_PHONE", "+447700900200"), env("GUIDE_LEAD_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
+const EMPLOYEE_IN = [env("GUIDE_KABINET_PHONE", "+994500000201"), env("GUIDE_KABINET_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
+const LEAD_IN = [env("GUIDE_LEAD_PHONE", "+994500000200"), env("GUIDE_LEAD_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
 // The case's sign-in numbers and e-mails are real ones the owner controls (the takes send real WhatsApp messages
 // on prod, docs/help-video-scripts/personnel-kadr-ucotu.md): they must never be readable in a film. The card's
 // «Vəzifə və əlaqə» section shows the sign-in phone and e-mail, the kabinet's sign-in form the typed phone. A style tag lives

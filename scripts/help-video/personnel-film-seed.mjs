@@ -2,13 +2,16 @@
  * The company of the «Kadr uçotu» films (Bu gün, Tabel, Əməkdaşlar, Vəzifələr, İzahatlar, Hesabatlar,
  * Parametrlər): thirteen
  * invented people, a month of marks, leave, a business trip, requests and explanations. Everybody and every number
- * is made up (+44 7700 900xxx is Ofcom's range for films); nothing leaves this computer.
+ * is made up (+994 50 000 02 xx: no subscriber's number begins with a zero); nothing leaves this computer.
  *
  * The month of marks is written as rows — nobody can mark yesterday through the app. Everything else goes through
  * the stand's own routes, as an administrator or as the employee in Time, so the screens show what the product made.
  *
  *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
- *     node scripts/help-video/personnel-film-seed.mjs
+ *     node scripts/help-video/personnel-film-seed.mjs [start | morning]
+ *
+ * start: the same company on its first day — nobody in it, nothing set. «Haradan başlamalı» goes through its first steps.
+ * morning: everybody is there and nobody has come to work yet today — the films where somebody marks the day on the phone.
  *
  * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
  * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
@@ -39,9 +42,14 @@ const parts = (at) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { time
 const NOW = new Date(), p0 = parts(NOW), TODAY = `${p0.year}-${p0.month}-${p0.day}`, CLOCK = `${p0.hour}:${p0.minute}`
 const add = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
+// A rehearsal on a Saturday calls it a working day (FILM_DAYS_OFF=0): «Bu gün» of a day off is an empty page.
+const OFF = (process.env.FILM_DAYS_OFF ?? "0,6").split(",").map(Number)
+if (OFF.includes(weekday(TODAY))) throw new Error(`${TODAY} is a day off: every «today» would be empty. Film on a working day, or rehearse with FILM_DAYS_OFF=0.`)
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
-if (CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
+const MODE = process.argv[2] ?? "day"
+if (!["day", "start", "morning"].includes(MODE)) throw new Error("start, morning, or nothing")
+if (MODE === "day" && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
 // ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
@@ -87,7 +95,8 @@ await sql(`INSERT INTO users (id, "organizationId", name, email, role, "password
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
-await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, '{0,6}', $4)`, randomUUID(), ORG, TZ, admin)
+const FIRST_DAY = MODE === "start"
+if (!FIRST_DAY) await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, $5::int[], $4)`, randomUUID(), ORG, TZ, admin, OFF)
 
 // The number the links to sign and their codes go from (whatsapp-login-code.ts): the stand keeps them, nothing is sent.
 const SENDER = process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID, NUMBER = process.env.MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID
@@ -99,10 +108,14 @@ const csrf = await call("/api/auth/csrf")
 await call("/api/auth/callback/credentials", { method: "POST", form: { csrfToken: csrf.csrfToken, email: LOGIN, password: PASSWORD, organizationSlug: SLUG, redirect: "false", json: "true" } })
 const session = await call("/api/auth/session"); if (session?.user?.organizationId !== ORG) throw new Error("The stand did not sign in: " + JSON.stringify(session).slice(0, 200))
 
+// Every lesson of the section was seen: the window «first time here» would cover its own page.
+const lessons = [...readFileSync(new URL("../../src/content/help/video-assets.ts", import.meta.url), "utf8").matchAll(/slug: "(personnel-[a-z]+)"/g)].map((m) => m[1])
+await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: [...new Set(lessons)] } }).catch((e) => console.error("lessons:", e.message))
 step("signed in")
+if (FIRST_DAY) { console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: 0 })); await db.$disconnect(); process.exit(0) }
 const id = {}, departments = {}, sections = {}
 for (const [i, [name, position, section, hireDate]] of PEOPLE.entries()) {
-  const made = await hr("/employees/new", { method: "POST", body: { name, phone: `+447700900${String(200 + i)}`, position, hireDate, ...(departments[DEPARTMENT[section]] ? { departmentId: departments[DEPARTMENT[section]] } : { newDepartmentName: DEPARTMENT[section] }), ...(sections[section] ? { teamId: sections[section] } : { newTeamName: section }) } })
+  const made = await hr("/employees/new", { method: "POST", body: { name, phone: `+994500000${200 + i}`, position, hireDate, ...(departments[DEPARTMENT[section]] ? { departmentId: departments[DEPARTMENT[section]] } : { newDepartmentName: DEPARTMENT[section] }), ...(sections[section] ? { teamId: sections[section] } : { newTeamName: section }) } })
   id[name] = made.agentId
   const [placed] = await rows(`SELECT "departmentId" AS d, "teamId" AS t FROM mtm_agents WHERE id = $1`, made.agentId)
   departments[DEPARTMENT[section]] ??= placed.d; sections[section] ??= placed.t
@@ -126,7 +139,7 @@ step("people")
 // ── The month of marks ──────────────────────────────────────────────────────────────────────────────────────
 const holidays = new Set()
 const first = add(`${TODAY.slice(0, 7)}-01`, 0), from = add(first, -31).slice(0, 7) + "-01"
-const workdays = []; for (let d = from; d < TODAY; d = add(d, 1)) if (![0, 6].includes(weekday(d)) && !holidays.has(d)) workdays.push(d)
+const workdays = []; for (let d = from; d < TODAY; d = add(d, 1)) if (!OFF.includes(weekday(d)) && !holidays.has(d)) workdays.push(d)
 /** The nth working day before today: 1 is the last one. */
 const back = (n) => workdays[workdays.length - n]
 const seeded = (text) => { let h = 7; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
@@ -152,7 +165,7 @@ for (const [name, , , hired, how] of PEOPLE) {
     const s = seeded(`${name}|${day}`), late = how.late?.[n], start = hhmm(9 * 60 + (late ?? s % 9)), over = how.over?.includes(n)
     await mark(name, day, { start, end: how.unfinished === n ? null : hhmm(18 * 60 + (over ? 95 + (s % 30) : late ? 0 : Math.floor(s / 97) % ((s % 9) + 1))) })
   }
-  if (how.today || TODAY < hired || [0, 6].includes(weekday(TODAY))) continue
+  if (MODE === "morning" || how.today || TODAY < hired || OFF.includes(weekday(TODAY))) continue
   await mark(name, TODAY, { start: how.late?.[0] ? hhmm(9 * 60 + how.late[0]) : hhmm(9 * 60 + (seeded(name) % 9)), end: hhmm(18 * 60) })
 }
 
@@ -174,9 +187,9 @@ await record(["Lalə Rzayeva"], "BUSINESS_TRIP", back(2), back(1), "Gəncə fili
 await record(["Sevda Cəfərova"], "REMOTE_WORK", back(4), back(4), "Uzaqdan iş: illik hesabat")
 await record(["Günel Həsənova"], "ANNUAL_LEAVE", TODAY, add(TODAY, 3), "Əmək məzuniyyəti")
 
-const time = async (name) => (await call("/api/v1/mtm/mobile/auth", { method: "POST", token: "none", body: { application: "TIME", phone: `+447700900${200 + PEOPLE.findIndex((x) => x[0] === name)}`, password: PASSWORD, organizationSlug: SLUG } })).data.token
+const time = async (name) => (await call("/api/v1/mtm/mobile/auth", { method: "POST", token: "none", body: { application: "TIME", phone: `+994500000${200 + PEOPLE.findIndex((x) => x[0] === name)}`, password: PASSWORD, organizationSlug: SLUG } })).data.token
 const mine = (token, path, body) => call(`/api/v2/mtm/mobile/route-field/attendance${path}`, { method: "POST", token, body })
-const next = (n) => { let d = TODAY; while (n) { d = add(d, 1); if (![0, 6].includes(weekday(d))) n-- } return d }
+const next = (n) => { let d = TODAY; while (n) { d = add(d, 1); if (!OFF.includes(weekday(d))) n-- } return d }
 const aynur = await time("Aynur Məmmədova"), rauf = await time("Rauf Əliyev"), zaur = await time("Zaur Nəbiyev"), elchin = await time("Elçin Babayev")
 await mine(aynur, "/requests", { clientRequestId: randomUUID(), kind: "ANNUAL_LEAVE", unit: "DAYS", startDate: next(14), endDate: add(next(14), 6), reason: "Əmək məzuniyyəti", attachmentIds: [] })
 await mine(zaur, "/requests", { clientRequestId: randomUUID(), kind: "TIME_CORRECTION", unit: "HOURS", startDate: back(1), endDate: back(1), startTime: "08:55", endTime: "18:10", reason: "Dünən çıxışı qeyd etməyi unutdum", attachmentIds: [] })
@@ -205,9 +218,6 @@ for (const [i, name] of Object.keys(id).entries()) await sql(`UPDATE mtm_audit_l
 const branch = (name, address, latitude, longitude) => hr("/branches", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, branchId: null, name, address, latitude, longitude, radiusMeters: 150, active: true } }).then((r) => r.branch.id)
 const office = await branch("Baş ofis", "Bakı şəh., Nümunə küç. 12", 40.4093, 49.8671), store = await branch("Anbar", "Bakı şəh., Nümunə şossesi 5", 40.4401, 49.9312)
 for (const [name, , department] of PEOPLE) await hr("/branches/assignments", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, agentId: id[name], branchId: department === "Anbar" ? store : office } })
-// Every lesson of the section was seen: the window «first time here» would cover its own page.
-const lessons = [...readFileSync(new URL("../../src/content/help/video-assets.ts", import.meta.url), "utf8").matchAll(/slug: "(personnel-[a-z]+)"/g)].map((m) => m[1])
-await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: [...new Set(lessons)] } }).catch((e) => console.error("lessons:", e.message))
 // ── Positions and pay ────────────────────────────────────────────────────────────────────────────────────────────
 // The list from the cards, a second place for the head of sales, everybody's salary since last month, and two job
 // descriptions. Günel's contract has a number: her order is written in the film.
@@ -258,7 +268,7 @@ for (const [name, ...items] of [
 step("things")
 // ── Papers already on their way ────────────────────────────────────────────────────────────────────────────
 // Everybody signs by the link and with the code that came to them: the stand kept both instead of sending them.
-const phoneOf = (name) => `447700900${200 + PEOPLE.findIndex((one) => one[0] === name)}`
+const phoneOf = (name) => `994500000${200 + PEOPLE.findIndex((one) => one[0] === name)}`
 const messages = (name) => readFileSync(SENT, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((one) => String(one.to).replace(/\D/g, "") === phoneOf(name) && one.template)
 const last = (name, found) => messages(name).map((one) => JSON.stringify(one.template)).map(found).filter(Boolean).at(-1)
 const linkOf = (name) => { const token = last(name, (text) => (text.includes("contract_sign_request") ? text.match(/"text":"([\w.~-]{40,})"/)?.[1] : null)); if (!token) throw new Error(`no link to sign for ${name}`); return token }

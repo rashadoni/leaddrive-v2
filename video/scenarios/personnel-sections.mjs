@@ -8,6 +8,8 @@
  * language: a take approves requests, asks for explanations and adds an employee. «Bu gün» is filmed with FILM_TZ of a
  * place where it is afternoon; the others with Asia/Baku — «İş vaxtı» prints the zone.
  */
+import { askCode, beat, code, company, kabinetAddress, phoneOf, v } from "./personnel-kit.mjs";
+
 const tid = (id) => `[data-testid='${id}']`;
 // A row the page never shows costs the scene its whole wait, and the film runs past the voice: the log names it.
 const waitFor = (p, selector, ms = 12000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => console.log(`    ! waited for in vain: ${selector}`));
@@ -17,8 +19,6 @@ const top = (p) => p.evaluate(() => { for (const el of [document.scrollingElemen
 // h.click falls back to the middle of <main> when nothing matches: here that would press a random button.
 const press = async (p, h, selector) => { await centre(p, selector); if (await visible(p, selector)) await h.click([selector]); else console.log(`    ! not on the screen: ${selector}`); };
 const show = async (p, h, selector) => { await centre(p, selector); if (await visible(p, selector)) await h.hover([selector]); else console.log(`    ! not on the screen: ${selector}`); };
-const beat = (l, az, ru, en) => ({ az, ru, en })[l];
-const v = (az, ru, en) => ({ az, ru, en });
 
 const BASE = "/mtm/attendance";
 const HOME = tid("attendance-today-arrived");
@@ -57,15 +57,15 @@ export default {
         "Press a row and the employee's day opens. By the schedule Rauf was due at nine and came forty-seven minutes late. The day's norm and how much is left are here too."),
         do: async (p, l, h) => { await press(p, h, ROW("Rauf Əliyev")); await waitFor(p, tid("attendance-board-tab-summary")); await h.holdUntil(0.4); await h.hover([`${tid("attendance-board-tab-summary")} .grid > div`]); await h.holdUntil(0.75); await h.hover([tid("attendance-board-deviations")]); } },
       { voice: v(
-        "«İzahat istə» — sorğu Raufun telefonuna, Time tətbiqinə gedir. Zəng edib soruşmaq lazım deyil: cavab yazılı gələcək və həmin günün yanında qalacaq.",
-        "«Попросить объяснительную» — запрос уходит Рауфу в телефон, в приложение Time. Звонить и спрашивать не нужно: ответ придёт письменно и останется рядом с этим днём.",
-        "«Ask for an explanation» — the request goes to Rauf's phone, to the Time app. No need to call and ask: the answer comes in writing and stays next to that day."),
-        do: async (p, l, h) => { await press(p, h, tid("attendance-board-ask")); await h.holdUntil(0.7); await p.keyboard.press("Escape").catch(() => {}); } },
+        "«İzahat istə» basırıq, və sorğu dərhal Raufun telefonundadır. O, Time tətbiqində səbəbi yazır və göndərir. Zəng edib soruşmaq lazım deyil: cavab yazılıdır və həmin günün yanında qalır.",
+        "Нажимаем «Попросить объяснительную» — и запрос сразу в телефоне Рауфа. Он пишет причину в приложении Time и отправляет. Звонить и спрашивать не нужно: ответ письменный и остаётся рядом с этим днём.",
+        "Press «Ask for an explanation», and the request is on Rauf's phone at once. He writes the reason in the Time app and sends it. No need to call and ask: the answer is in writing and stays next to that day."),
+        do: async (p, l, h) => { const phone = await phoneOf(p, h, l, "rauf"); await press(p, h, tid("attendance-board-ask")); await phone.come(); await phone.push(); await h.holdUntil(0.3); await phone.tapPush(); await phone.press("[data-testid^='explanation-write-']"); await phone.type("[data-testid^='explanation-text-']", beat(l, "Yolda qəza var idi, avtobus dayandı", "Авария на дороге, автобус стоял", "An accident on the road, the bus stood still"), 22); await h.holdUntil(0.7); await phone.press("[data-testid^='explanation-send-']"); await h.holdUntil(0.92); await phone.away(); await p.keyboard.press("Escape").catch(() => {}); } },
       { voice: v(
-        "«Qərarınızı gözləyir» — əməkdaşların müraciətləri. Elçin sabah həkimə getmək üçün iki saat icazə istəyir. «Təsdiqlə» — və tabeldə bu saatlar gəlməmə sayılmayacaq.",
-        "«Ждут вашего решения» — заявки сотрудников. Эльчин просит на завтра два часа, чтобы сходить к врачу. «Одобрить» — и в табеле эти часы не будут прогулом.",
-        "«Waiting for your decision» holds the employees' requests. Elçin asks for two hours tomorrow to see a doctor. «Approve» — and the timesheet will not count those hours as absence."),
-        do: async (p, l, h) => { await show(p, h, REQUEST("Elçin Babayev")); await h.holdUntil(0.6); await press(p, h, `${REQUEST("Elçin Babayev")} button >> nth=0`); } },
+        "«Qərarınızı gözləyir» — əməkdaşların müraciətləri. Elçin sabah həkimə getmək üçün iki saat icazə istəyir. «Təsdiqlə» — cavab dərhal onun telefonundadır, tabeldə isə bu saatlar gəlməmə sayılmayacaq.",
+        "«Ждут вашего решения» — заявки сотрудников. Эльчин просит на завтра два часа, чтобы сходить к врачу. «Одобрить» — ответ сразу у него в телефоне, а в табеле эти часы не будут прогулом.",
+        "«Waiting for your decision» holds the employees' requests. Elçin asks for two hours tomorrow to see a doctor. «Approve» — the answer is on his phone at once, and the timesheet will not count those hours as absence."),
+        do: async (p, l, h) => { await show(p, h, REQUEST("Elçin Babayev")); await h.holdUntil(0.45); const phone = await phoneOf(p, h, l, "elchin"); await press(p, h, `${REQUEST("Elçin Babayev")} button >> nth=0`); await phone.come(); await phone.push(); await h.holdUntil(0.97); await phone.away(); } },
       { voice: v(
         "Zaur dünən çıxışı qeyd etməyi unudub və düzəliş istəyir: səkkiz əlli beşdən on səkkiz ona qədər. Təsdiqləyəndə onun günü tabeldə düzəlir, düzəlişin izi isə qalır.",
         "Заур вчера забыл отметить уход и просит исправление: с восьми пятидесяти пяти до восемнадцати десяти. После одобрения его день в табеле исправится, а след исправления останется.",
@@ -89,10 +89,10 @@ export default {
     route: `${BASE}/timesheet`, title: v("Tabel", "Табель", "Timesheet"),
     scenes: [
       { voice: v(
-        "Tabel özü yığılır: əməkdaş telefonda «Gəldim» və «Getdim» basır, CRM isə ayı doldurur. Hər sətir — bir əməkdaş, hər sütun — bir gün.",
-        "Табель собирается сам: сотрудник нажимает в телефоне «Пришёл» и «Ушёл», а CRM заполняет месяц. Каждая строка — сотрудник, каждый столбец — день.",
-        "The timesheet fills itself: the employee taps «Arrived» and «Left» on the phone, and the CRM fills the month. Every row is an employee, every column is a day."),
-        ready: [tid("attendance-month-grid")], do: async (p, l, h) => { await waitFor(p, tid("attendance-month-grid")); await h.hover([PERSON("Aynur Məmmədova")]); await h.holdUntil(0.7); await h.hover([CELL("Aynur Məmmədova", 14)]); } },
+        "Tabel özü yığılır. Əməkdaş səhər telefonda «Günü başlat», axşam «Günü bitir» basır, CRM isə ayı doldurur. Hər sətir — bir əməkdaş, hər sütun — bir gün.",
+        "Табель собирается сам. Утром сотрудник нажимает в телефоне «Начать день», вечером — «Завершить день», а CRM заполняет месяц. Каждая строка — сотрудник, каждый столбец — день.",
+        "The timesheet fills itself. In the morning the employee presses «Start day» on the phone, in the evening «Finish day», and the CRM fills the month. Every row is an employee, every column is a day."),
+        ready: [tid("attendance-month-grid")], do: async (p, l, h) => { await waitFor(p, tid("attendance-month-grid")); const phone = await phoneOf(p, h, l, "aynur"); await phone.come(); await phone.press("time-tab-OwnWorkday"); await phone.see("office-workday-action"); await h.holdUntil(0.58); await phone.away(); await h.hover([PERSON("Aynur Məmmədova")]); await h.holdUntil(0.8); await h.hover([CELL("Aynur Məmmədova", 14)]); } },
       { voice: v(
         "Hərflərin mənası cədvəlin altındadır: iş günü, istirahət, xəstəlik, məzuniyyət, ezamiyyət. Qırmızı hərf — adam gəlməyib və səbəb yazılmayıb, qırmızı nida işarəsi — çıxış qeyd olunmayıb.",
         "Что значат буквы, написано под таблицей: рабочий день, выходной, больничный, отпуск, командировка. Красная буква — человек не пришёл и причина не записана, красный восклицательный знак — не отмечен уход.",
@@ -141,14 +141,13 @@ export default {
         "«Deadlines ahead» does not let you forget: this month Tural's contract and Zaur's identity card run out. The CRM sends a notification a month and a week ahead. Once that is done, press «Dealt with», and the line goes away."),
         do: async (p, l, h) => { const DAY = (kind) => `${tid("deadline-row")}[data-kind="${kind}"]`; await waitFor(p, tid("personnel-deadlines")); await show(p, h, DAY("contract")); await h.holdUntil(0.35); await show(p, h, DAY("document")); await h.holdUntil(0.75); await show(p, h, `${DAY("document")} ${tid("deadline-close")}`); await press(p, h, `${DAY("document")} ${tid("deadline-close")}`); } },
       { voice: v(
-        "Yeni əməkdaş gəlib. «Əməkdaş əlavə et» — ad, WhatsApp nömrəsi, vəzifə və işə qəbul tarixi kifayətdir. Parol yazmaq lazım deyil: əməkdaş onu telefonuna gələn kodla özü qoyur.",
+        "Yeni əməkdaş gəlib. «Əməkdaş əlavə et» — ad, WhatsApp nömrəsi, vəzifə və işə qəbul tarixi kifayətdir. Şifrə yazmaq lazım deyil: əməkdaş onu telefonuna gələn kodla özü qoyur.",
         "Пришёл новый сотрудник. «Добавить сотрудника» — хватает имени, номера WhatsApp, должности и даты приёма. Пароль писать не нужно: сотрудник поставит его сам по коду, который придёт ему в телефон.",
         "A new employee has come. «Add employee» — the name, the WhatsApp number, the position and the hire date are enough. No need to type a password: the employee sets their own with a code that comes to their phone."),
         do: async (p, l, h) => {
           await top(p); await h.click([tid("attendance-add-employee")]); const f = tid("attendance-add-employee-form"); await waitFor(p, f);
           await h.fill([`${f} input[type=text], ${f} input:not([type])`], "Səbinə Məlikova");
-          await p.locator(`${f} select`).first().selectOption("GB").catch(() => {});
-          await h.fill([`${f} input[type=tel]`, tid("attendance-add-employee-phone")], "7700900231");
+          await h.fill([`${f} input[type=tel]`, tid("attendance-add-employee-phone")], "500000299");
           await h.fill([`${f} input[placeholder*='${beat(l, "mühasib", "бухгалтер", "accountant")}']`], beat(l, "Satış meneceri", "Менеджер по продажам", "Sales manager"));
           await p.locator(`${f} input[type=date]`).first().fill(process.env.GUIDE_HIRE_DATE || "2026-12-21").catch(() => {});
         } },
@@ -158,10 +157,10 @@ export default {
         "«Add» — and the employee is in the list; the CRM issued the personnel number itself. If there are many people, load them all at once from an Excel file: «Load employees»."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-add-employee-form")} button[type=submit]`); await waitFor(p, tid("attendance-employee-added"), 8000); await h.holdUntil(0.35); await show(p, h, tid("attendance-employee-added")); await h.holdUntil(0.7); await top(p); await h.hover([`button:has-text('${beat(l, "Əməkdaşları yüklə", "Загрузить сотрудников", "Load employees")}')`]); } },
       { voice: v(
-        "«Kim artıq Time-dadır» şöbələr üzrə göstərir ki, tətbiqə hələ kim daxil olmayıb. Vərəqəni çap edib paylayın: orada QR-kod və addımlar var. Telefonu olmayan eyni nömrə ilə kompüterdən «Kabinetim»ə girir.",
-        "«Кто уже в Time» показывает по отделам, кто ещё не вошёл в приложение. Распечатайте и раздайте листовку: на ней QR-код и шаги. А с компьютера по тому же номеру входят в «Мой кабинет».",
-        "«Who is in Time already» shows by department who has not signed in to the app yet. Print the leaflet and hand it out: it has a QR code and the steps. From a computer people sign in to «My kabinet» with the same number."),
-        do: async (p, l, h) => { await kabinetAddress(p); await show(p, h, tid("attendance-time-rollout")); await h.holdUntil(0.45); await h.hover([tid("attendance-time-leaflet")]); await h.holdUntil(0.75); await h.hover([tid("attendance-kabinet-link")]); } },
+        "«Kim artıq Time-dadır» şöbələr üzrə göstərir ki, tətbiqə hələ kim daxil olmayıb. Vərəqəni çap edib paylayın: orada QR-kod, şirkətin qısa adı və addımlar var. Səbinə telefonunda nömrəsini yazır, kodu alır və şifrəsini özü qoyur. iPhone-u olanlar isə brauzerdən «Kabinetim»ə girir.",
+        "«Кто уже в Time» показывает по отделам, кто ещё не вошёл в приложение. Распечатайте и раздайте листовку: на ней QR-код, короткое имя компании и шаги. Сабина вводит в телефоне свой номер, получает код и сама ставит пароль. А у кого iPhone, те входят в «Мой кабинет» через браузер.",
+        "«Who is in Time already» shows by department who has not signed in to the app yet. Print the leaflet and hand it out: it has a QR code, the company's short name and the steps. Sabina types her number on the phone, gets a code and sets her own password. Those with an iPhone sign in to «My kabinet» in the browser."),
+        do: async (p, l, h) => { await kabinetAddress(p); await show(p, h, tid("attendance-time-rollout")); await h.holdUntil(0.22); await h.hover([tid("attendance-time-leaflet")]); const phone = await phoneOf(p, h, l, "sebine", { fresh: true }); await h.holdUntil(0.42); await phone.come(); await company(phone); await askCode(phone, "sebine"); await code(phone, "sebine", l); await h.holdUntil(0.84); await phone.away(); await h.hover([tid("attendance-kabinet-link")]); } },
       { voice: v(
         "Əməkdaşı adı, vəzifəsi və ya telefonu ilə tapın, yaxud şöbəni seçin. «Kart» düyməsi onun bütün məlumatlarını açır: şəxsi iş, müqavilə, məzuniyyət və sənədlər. Kart haqqında ayrıca dərs var.",
         "Найдите сотрудника по имени, должности или телефону либо выберите отдел. Кнопка «Карточка» открывает всё о нём: личное дело, договор, отпуск и документы. О карточке есть отдельный урок.",
@@ -253,10 +252,10 @@ export default {
         "The first list is «Waiting for a decision». Yesterday Rauf was twenty-five minutes late and writes that he met a customer in the morning and then came to the office. It also shows who asked."),
         do: async (p, l, h) => { await h.hover([tid("attendance-explanation-row")]); await h.holdUntil(0.45); await h.hover([tid("attendance-explanation-answer")]); } },
       { voice: v(
-        "Səbəb üzrlüdürsə — «Qəbul et», deyilsə — «Qəbul etmə». Qərar əməkdaşa bildiriş kimi gedir. Gecikmə tabeldə qalır, yanında isə izahat və sizin qərarınız.",
-        "Причина уважительная — «Принять», нет — «Не принять». Решение приходит сотруднику уведомлением. Опоздание в табеле остаётся, а рядом с ним — объяснение и ваше решение.",
-        "If the reason is good, press «Accept»; if not, «Do not accept». The employee gets the decision as a notification. The lateness stays in the timesheet, with the explanation and your decision beside it."),
-        do: async (p, l, h) => { const b = `${tid("attendance-explanation-row")} button`; await h.hover([`${b} >> nth=1`]); await h.holdUntil(0.3); await press(p, h, `${b} >> nth=0`); } },
+        "Səbəb üzrlüdürsə — «Qəbul et», deyilsə — «Qəbul etmə». Qərarınız dərhal Raufun telefonundadır. Gecikmə tabeldə qalır, yanında isə izahat və sizin qərarınız.",
+        "Причина уважительная — «Принять», нет — «Не принять». Ваше решение сразу в телефоне Рауфа. Опоздание в табеле остаётся, а рядом с ним — объяснение и ваше решение.",
+        "If the reason is good, press «Accept»; if not, «Do not accept». Your decision is on Rauf's phone at once. The lateness stays in the timesheet, with the explanation and your decision beside it."),
+        do: async (p, l, h) => { const b = `${tid("attendance-explanation-row")} button`; await h.hover([`${b} >> nth=1`]); await h.holdUntil(0.24); const phone = await phoneOf(p, h, l, "rauf"); await press(p, h, `${b} >> nth=0`); await phone.come(); await phone.push(); await h.holdUntil(0.7); await phone.away(); } },
       { voice: v(
         "«Cavabsız» — sorğu gedib, amma cavab hələ yoxdur. Tural gəlmədiyi günün səbəbini yazmayıb. Kimə xatırlatmaq lazım olduğu dərhal görünür.",
         "«Без ответа» — запрос ушёл, а ответа ещё нет. Турал не написал, почему не пришёл. Сразу видно, кому напомнить.",
@@ -381,9 +380,3 @@ export default {
     ],
   },
 };
-
-// The stand answers on localhost; people read the address of the live CRM.
-async function kabinetAddress(p) {
-  await waitFor(p, tid("attendance-kabinet-link"));
-  await p.evaluate(() => { const a = document.querySelector("[data-testid='attendance-kabinet-link'] a"); if (a) a.textContent = a.textContent.replace(/^https?:\/\/[^/]+/, "https://app.leaddrivecrm.org"); }).catch(() => {});
-}
