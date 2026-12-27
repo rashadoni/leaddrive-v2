@@ -9,7 +9,21 @@
     "date": "2026-12-27",
     "what": "take",
     "branch": "erp/040-goods-returns-and-receipt-correction"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 2
    }
+  ],
+  "steps_done": [
+   1,
+   2
   ]
  }
 }
