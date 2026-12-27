@@ -6,13 +6,14 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { postDocument } from "@/lib/erp/documents-store"
-import { STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
+import { isReturnKind, STOCK_DIRECTION, type StockKind } from "@/lib/erp/documents"
+import { pressReturn } from "@/lib/erp/returns-store"
 import { repeatReversalsOf } from "@/lib/erp/operations-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 
-const KINDS = Object.keys(STOCK_DIRECTION) as DocumentKind[]
+const KINDS: StockKind[] = [...(Object.keys(STOCK_DIRECTION) as StockKind[]), "receipt_correction"]
 const AT_ONCE = 25
 const NAMED = 5
 
@@ -24,7 +25,7 @@ export interface CostStart {
   offered: string
   today: string
   /** Of the asked month: how many posted documents get a cost, by kind. */
-  documents: { kind: DocumentKind; count: number }[]
+  documents: { kind: StockKind; count: number }[]
   /** Goods that stood on the shelves before the month and whose cost nothing says. */
   unknown: { count: number; names: string[] }
   /** Lines of the opening stock without a sum: until it is written, the price of the last purchase is taken (rule B-485). */
@@ -51,7 +52,7 @@ export async function readCostStart(orgId: string, asked?: string): Promise<Cost
       SELECT "kind", COUNT(*)::int AS "count" FROM "erp_documents"
        WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join(KINDS)})
          AND ("date" >= ${month}::date OR ("kind" = 'opening' AND "date" >= ${eve}::date))
-       GROUP BY "kind" ORDER BY "count" DESC, "kind"` as Promise<{ kind: DocumentKind; count: number }[]>,
+       GROUP BY "kind" ORDER BY "count" DESC, "kind"` as Promise<{ kind: StockKind; count: number }[]>,
     prisma.$queryRaw`
       SELECT p."name" FROM "wh_stock_moves" m
         JOIN "erp_documents" d ON d."organizationId" = m."organizationId" AND d."id" = m."documentId"
@@ -82,7 +83,7 @@ export async function writeCostFrom(orgId: string, userId: string, from: string)
 }
 
 /** Counts the next documents after `after`; `left` — how many wait still, `next` — null when all are counted. */
-export async function countCost(orgId: string, userId: string, after: CountedTo | null): Promise<{ done: number; left: number; next: CountedTo | null; failed: { id: string; kind: DocumentKind; number: string }[] }> {
+export async function countCost(orgId: string, userId: string, after: CountedTo | null): Promise<{ done: number; left: number; next: CountedTo | null; failed: { id: string; kind: StockKind; number: string }[] }> {
   const from = await readCostFrom(prisma, orgId)
   if (!from) throw new ErpRefusal("COST_NOT_STARTED", 409)
   // Of one second, what brings goods is before what takes them.
@@ -93,12 +94,13 @@ export async function countCost(orgId: string, userId: string, after: CountedTo 
      WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN (${Prisma.join(KINDS)})
        AND (d."date" >= ${dayBefore(from)}::date OR EXISTS (SELECT 1 FROM "wh_value_entries" e WHERE e."organizationId" = d."organizationId" AND e."documentId" = d."id"))
        ${after ? Prisma.sql`AND (d."date", ${takes}, d."id") > (${after.date}::timestamp, ${after.takes}::boolean, ${after.id})` : Prisma.empty}
-     ORDER BY d."date", ${takes}, d."id"`) as { id: string; kind: DocumentKind; number: string; date: string; takes: boolean }[]
+     ORDER BY d."date", ${takes}, d."id"`) as { id: string; kind: StockKind; number: string; date: string; takes: boolean }[]
   const now = rows.slice(0, AT_ONCE)
-  const failed: { id: string; kind: DocumentKind; number: string }[] = []
+  const failed: { id: string; kind: StockKind; number: string }[] = []
   for (const row of now) {
     try {
-      await postDocument(orgId, userId, row.kind, row.id)
+      if (isReturnKind(row.kind)) await pressReturn(orgId, userId, row.kind, row.id, "post")
+      else await postDocument(orgId, userId, row.kind, row.id)
       // Its storno takes back what the document has now.
       await repeatReversalsOf(orgId, userId, row.id)
     } catch (error) {

@@ -10,7 +10,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Check } from "lucide-react"
 import { hueOf, initialsOf } from "@/lib/erp/warehouse-work"
-import type { BookKind, DocumentKind } from "@/lib/erp/documents"
+import type { BookKind, StockKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/components/hint"
 
@@ -18,6 +18,7 @@ import { Hint } from "@/components/hint"
 export const KIND_PICTURE: Record<BookKind, string> = {
   receipt: "receive", sale: "sale", transfer: "transfer", surplus: "surplus", writeoff: "writeoff", requisition: "own", opening: "opening", stocktaking: "count", operation: "reversal", advance_invoice: "vat",
   bank_in: "accounting/in", bank_out: "accounting/pay", cash_in: "accounting/cash", cash_out: "accounting/cash", debt_adjustment: "accounting/swap", reconciliation: "documents/signed", vat_offset: "accounting/tax",
+  customer_return: "receive", supplier_return: "transfer", receipt_correction: "cost",
 }
 const PICTURE = { sm: ["size-10 rounded-xl", 28], md: ["size-13 rounded-2xl", 36], lg: ["size-16 rounded-[1.15rem]", 46] } as const
 
@@ -159,7 +160,7 @@ export function useDays(today?: string, /** Inside a sentence: «bu gün». */ i
 /** What happened, in a sentence: «Kofe İdxal MMC: 3 mal gəldi». */
 export function useDocumentSaying() {
   const t = useTranslations("erpWork.say")
-  return useCallback((one: { kind: DocumentKind; state: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; count: number }) => {
+  return useCallback((one: { kind: StockKind; state: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; count: number }) => {
     const values = { count: one.count, party: one.counterpartyName, to: one.toWarehouseName, place: one.warehouseName }
     if ((one.kind === "receipt" || one.kind === "sale") && !one.counterpartyName) return t(`${one.kind}Nobody`, values)
     if (one.kind === "transfer" && !one.toWarehouseName) return t("transferNowhere", values)

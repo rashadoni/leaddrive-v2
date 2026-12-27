@@ -30,6 +30,7 @@ import {
 } from "@/lib/erp/payments"
 import { paymentFacts, paymentVat } from "@/lib/erp/payment-facts"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
+import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -215,14 +216,17 @@ export interface PaymentPlace {
   /** «Создать на основании»: the invoice the payment is made from. */
   based: PaymentBasis | null
 }
-/** An invoice whole, whatever was paid of it before (rule D-28b), a line for each of its rates (rules D-26b, D-26g). */
+/**
+ * An invoice whole, whatever was paid of it before (rule D-28b), a line for each of its rates (rules D-26b, D-26g). Of a return — its whole sum, which the
+ * program compares with nothing, and the account a claim stands on (rules D-19, D-19a).
+ */
 export interface PaymentBasis {
-  documentId: string; kind: "receipt" | "sale"; legalEntityId: string; counterpartyId: string; counterpartyName: string; total: string
-  lines: { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string }[]
+  documentId: string; kind: "receipt" | "sale" | "customer_return" | "supplier_return"; legalEntityId: string; counterpartyId: string; counterpartyName: string; total: string
+  lines: { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; advanceAccount?: string }[]
 }
 export async function readPaymentBasis(orgId: string, documentId: string): Promise<PaymentBasis> {
   const head: { id: string; kind: string; state: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null } | null = await prisma.erpDocument.findFirst({
-    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true },
+    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale", "customer_return", "supplier_return"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true },
   })
   if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   if (head.state !== "posted" || !head.counterpartyId) throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
@@ -232,7 +236,7 @@ export async function readPaymentBasis(orgId: string, documentId: string): Promi
       SELECT "vatRate", SUM("total")::text AS "amount", SUM(ROUND("vat", 2))::text AS "vat" FROM "erp_document_lines"
        WHERE "organizationId" = ${orgId} AND "documentId" = ${documentId} GROUP BY 1 HAVING SUM("total") <> 0 ORDER BY SUM(ROUND("vat", 2)) DESC, SUM("total") DESC` as Promise<{ vatRate: string; amount: string; vat: string }[]>,
   ])
-  const lines = rows.map((row) => ({ contractId: head.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vat) }))
+  const lines = rows.map((row) => ({ contractId: head.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vat), ...(head.kind === "supplier_return" ? { advanceAccount: CLAIM_ACCOUNT } : {}) }))
   return {
     documentId, kind: head.kind as PaymentBasis["kind"], legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", lines,
     total: fromUnits(lines.reduce((sum, line) => sum + toUnits(line.amount, SCALE.money), 0n), SCALE.money),
@@ -366,12 +370,14 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
   const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount)).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
   const asked = {
     ...head, kind, id, date, amount: money(head.amount),
-    lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId })),
+    lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId, settlementDocumentId: row.settlementDocumentId })),
   }
   const mode = await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10))
-  const facts = paymentFacts(asked, repaid, mode)
   const invoices = [...new Set(repaid.flatMap((one) => one.documentId ?? []))]
-  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, invoices, place.side === "customer" ? "sale" : "purchase", id))
+  // Money for goods we returned stands on «Претензии», whether the payment was made from the return or found it by itself (rule D-19).
+  const claims: { id: string }[] = head.operation === "supplier_refund" ? await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: "supplier_return", id: { in: [...new Set([...invoices, ...lines.flatMap((line) => line.settlementDocumentId ?? [])])] } }, select: { id: true } }) : []
+  const facts = paymentFacts(asked, repaid, mode, new Set(claims.map((one) => one.id)))
+  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, invoices, place.side === "customer" ? "sale" : "purchase", id), claims.map((one) => one.id))
   const said: MoneyLines = { ...NO_MONEY, facts, settlements, vat, cash }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })

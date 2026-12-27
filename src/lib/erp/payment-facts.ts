@@ -6,6 +6,7 @@ import { CASH_DESK } from "@/lib/erp/account-rules"
 import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { BUDGET_VAT, factOf, type FactLine, type OpenVat, type VatLine } from "@/lib/erp/money-books"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
+import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
 import { OPERATION_FORMS, settlementSide, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
 
 const toMoney = (text: string) => toUnits(text, SCALE.money)
@@ -14,7 +15,7 @@ const positive = (text: string) => text.replace("-", "")
 export interface PaymentFactsAsked {
   kind: MoneyKind; operation: MoneyOperation; id: string; legalEntityId: string; date: string; amount: string
   bankAccountId: string | null; otherBankAccountId: string | null; moneyAccount: string | null; costAccount: string | null; costItemId: string | null; cashFlowItemId: string | null; vatDue: boolean
-  lines: readonly { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null }[]
+  lines: readonly { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null; settlementDocumentId?: string | null }[]
 }
 /** «Выделение НДС из дохода» of the policy of the payment's month. */
 export interface PaymentVatMode { split: boolean }
@@ -48,7 +49,7 @@ function backFromBudget(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[
  * makes its VAT due the same day: at the bank by the tick, at the cash desk always (D-16a, D-18, C-05). With no VAT split off
  * the tick gives no entry, and the money stands on the buyer's account without a document of settlement (S-01b).
  */
-export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[], mode: PaymentVatMode): FactLine[] {
+export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[], mode: PaymentVatMode, /** The returns to a supplier among what it pays (card 040). */ claims: ReadonlySet<string> = new Set()): FactLine[] {
   const { kind, operation, legalEntityId, date } = asked
   const form = OPERATION_FORMS[operation]
   const into = kind.endsWith("_in")
@@ -68,7 +69,7 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
     const line = asked.lines[one.line]
     const advance = one.debtKind === "advance" && !plain
     return factOf({
-      ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: positive(one.amount), account: (advance ? line.advanceAccount : line.debtAccount) ?? "",
+      ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: positive(one.amount), account: (advance ? line.advanceAccount ?? (claims.has(one.documentId ?? "") ? CLAIM_ACCOUNT : null) : line.debtAccount) ?? "",
       contractId: one.contractId, vatRate: line.vatRate, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
     })
   })
@@ -86,7 +87,7 @@ const above = (units: bigint) => (units > 0n ? units : 0n)
  * offset of a purchase: by the sum of the payment and its rate alone, only from the bank. In the budget: the same as the entries say.
  * `open` — what stood on the invoices before this payment.
  */
-export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }, repaid: readonly RepaidByLine[], mode: PaymentVatMode, open: ReadonlyMap<string, OpenVat>): VatLine[] {
+export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }, repaid: readonly RepaidByLine[], mode: PaymentVatMode, open: ReadonlyMap<string, OpenVat>, claims: readonly string[] = []): VatLine[] {
   const { kind, operation, legalEntityId, date, counterpartyId } = asked
   const back = OPERATION_FORMS[operation].back === true
   if (operation !== "customer_payment" && operation !== "supplier_payment" && !back) return []
@@ -102,6 +103,9 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
     if (back) {
       // What was settled is open again, on the document it was settled by.
       parts.forEach((part, at) => say(side === "sale" ? "paid" : "settled", part.documentId ?? asked.id, toMoney(shares[at]) - toMoney(positive(part.amount)), -toMoney(shares[at])))
+      // In the register of the offsets the money of a return stands with a minus on the return, whether the supplier owed it or not (rule D-19a).
+      const claim = line.settlementDocumentId ?? parts.find((part) => claims.includes(part.documentId ?? ""))?.documentId ?? ""
+      if (kind === "bank_in" && claims.includes(claim)) { const taken = toMoney(vatInside(line.amount, line.vatRate)); say("paid", claim, taken - toMoney(line.amount), -taken) }
       continue
     }
     parts.forEach((part, at) => {

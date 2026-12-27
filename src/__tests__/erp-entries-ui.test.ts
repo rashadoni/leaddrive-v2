@@ -112,7 +112,7 @@ const sold = (vat: "split" | "budget" | "none" = "split", contract = "3, 01.02.2
       revenue("Qəhvə", "80.000", "ədəd", vat === "budget" ? "2301.00" : "1950.00"), revenue("Şəkər", "90.000", "kq", vat === "budget" ? "177.00" : "150.00"),
       entry("sale.vat", side("211.01", "customer", party), vat === "budget" ? side("521.02", "splitVat") : vat === "none" ? side(null, "splitVat") : side("217.АВ", "splitVat", [party[0], { kind: "issuedInvoices", text: me.number, document: me }]), "378.00"),
     ],
-    owed: [], vatOffsets: [],
+    owed: [], vatOffsets: [], vatPresented: [],
     due: [{ ...about, document: me, net: "2100.00", vat: "378.00", byRate: [{ rate: "18", net: "2100.00" }] } satisfies DebtMove],
     saleVat: [{ ...about, itemKind: "goods", rate: "18", date: DAY, net: "1722.00", vat: "378.00" } satisfies SaleVatRow],
     saleSettlements: [{ ...about, document: me, charged: "2100.00", chargedVat: "378.00", paid: "0.00", paidVat: "0.00" } satisfies VatMove],

@@ -213,7 +213,7 @@ export async function readBalances(orgId: string, asked: { legalEntityId: string
 // «Сторнируемый документ» (rules D-4.4, D-4.5)
 
 /** The kinds a storno takes back: everything that writes to the books. */
-const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND]
+const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND, "receipt_correction"]
 const FOUND = 20
 /** The posted documents to choose from, the newest first; by the number, the counterparty or «Содержание». */
 export async function findReversible(orgId: string, asked: { legalEntityId?: string; search?: string; id?: string }): Promise<{ documents: (ReversedGlance & { content: string; reversals: { id: string; number: string; date: string }[] })[]; more: boolean }> {

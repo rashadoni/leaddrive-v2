@@ -110,7 +110,7 @@ export function useVatWork({ answer, month, onSaved }: { answer: VatAnswer; mont
   const write = async (how: "write" | "post"): Promise<OffsetCard | null> => {
     if (busy) return null
     const found = plain.flatMap(({ one, sums }): { key: string; field: RowProblem }[] => [
-      ...(one.row ? [] : [{ key: one.key, field: "document" as const }]), ...FIGURES.filter((field) => sums[field] === null || (field === "amount" && sums[field]!.startsWith("-"))).map((field) => ({ key: one.key, field })),
+      ...(one.row ? [] : [{ key: one.key, field: "document" as const }]), ...FIGURES.filter((field) => sums[field] === null || (field === "amount" && !one.row?.returned && sums[field]!.startsWith("-"))).map((field) => ({ key: one.key, field })),
     ])
     setProblems(found)
     if (found.length) return null
