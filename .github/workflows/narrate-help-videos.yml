@@ -34,7 +34,7 @@ on:
       voice:
         description: "One voice for every lesson of a section"
         required: true
-        default: Kore
+        default: Sulafat
         type: choice
         options: [Kore, Sulafat, Aoede, Achernar, Leda, Vindemiatrix]
       model:

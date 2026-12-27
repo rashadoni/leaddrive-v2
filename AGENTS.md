@@ -174,6 +174,14 @@ voiced with it.
 - **Azerbaijani — the paid Gemini voice** (`gemini-3.8-flash-tts`, voice
   Kore), which `scripts/produce-guides.mjs` uses by default. Do not move
   Azerbaijani to a free voice unless the owner asks.
+- **The lessons of «Kadr uçotu» — one paid voice in all three languages**
+  (owner, 2026-12-27, after two samples: «Голос Б»): Gemini `Sulafat`, the
+  voice of his phone line, model `gemini-3.8-flash-tts`, never the lite one.
+  He had heard the lessons «в разных тонах, в некоторых как робот, в некоторых
+  на турецком»: name the language and the manner in every request, say a
+  lesson whole, read what the log says of every scene
+  (`docs/help-video-scripts/personnel-kadr-ucotu.md`, «Один голос»). The rule
+  of free Russian and English below stays for the other sections.
 - **Russian and English — the free Microsoft neural voices through
   `edge-tts`** (`ru-RU-SvetlanaNeural`, `en-US-AvaNeural`). Do not offer a paid
   voice for these two languages, even when the free service is slow: it often
