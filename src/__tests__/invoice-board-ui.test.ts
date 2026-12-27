@@ -165,9 +165,9 @@ describe("the list", () => {
     await press(byId("age-1"))
     expect(window.location.search).toBe("?age=1&currency=AZN")
     expect(asked.at(-1)).toBe("/api/v1/invoices/board?age=1&currency=AZN&take=20")
+    expect(byId("board-file")!.getAttribute("href")).toMatch(/lang=az.*age=1.*currency=AZN/)
     await press(byId("group-draft"))
     expect(window.location.search).toBe("?group=draft")
-    expect(byId("board-file")!.getAttribute("href")).toMatch(/lang=az.*age=1.*currency=AZN/)
   })
 
   it("a seller reads the list and is offered no button the server would refuse", async () => {
