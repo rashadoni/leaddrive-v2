@@ -1,14 +1,16 @@
 import { prisma } from "@/lib/prisma"
-import { MAIN_PLACES } from "@/lib/social/findings/model"
+import { dayOf, MAIN_PLACES } from "@/lib/social/findings/model"
 import { readSources } from "@/lib/social/findings/panel-store"
 import { placeStatus } from "@/lib/social/findings/places"
 import { loadFindingFacts, readBrands, readViews, withoutLegal, type FindingBrand } from "@/lib/social/findings/store"
 import { localDateTimeToUtc } from "@/lib/timezone"
-import { onePerStory, reportFigures, type ReportPost, type SocialReport } from "./model"
+import { daysBetween, onePerStory, reportFigures, type ReportPost, type SocialReport } from "./model"
 
 export interface ReportAsk {
   brand: string | null
   days: number
+  /** The first day, when the period was chosen by its dates: `days` is then counted from it. */
+  from?: string | null
   /** The last day of the period, «YYYY-MM-DD»; null — today. */
   to?: string | null
   posts: number
@@ -29,11 +31,15 @@ export async function loadReport(organizationId: string, ask: ReportAsk, viewer:
   const chosen = ask.brand ? brands.find((brand) => brand.id === ask.brand) : null
   if (ask.brand && !chosen) return null
   const facts = viewer.mayLegal ? read.facts : withoutLegal(read.facts)
-  const until = ask.to ? new Date(localDateTimeToUtc(`${nextDay(ask.to)}T00:00`, read.zone).getTime() - 1) : now
+  const today = dayOf(now, read.zone)
+  // A day that has not come yet ends the period today.
+  const last = ask.to && ask.to < today ? ask.to : null
+  const days = ask.from ? Math.max(1, daysBetween(ask.from, last ?? today)) : ask.days
+  const until = last ? new Date(localDateTimeToUtc(`${nextDay(last)}T00:00`, read.zone).getTime() - 1) : now
   const clock = { zone: read.zone, now: until < now ? until : now }
   const found = [...new Set(facts.filter((fact) => !fact.own).map((fact) => fact.place))]
   const places = [...MAIN_PLACES, ...found.filter((place) => !(MAIN_PLACES as readonly string[]).includes(place))]
-  const { bad, all, ...figures } = reportFigures(facts, { brand: ask.brand, days: ask.days }, clock, [...brands.map((brand) => brand.name), ...aliases.map((alias) => alias.value)], places)
+  const { bad, all, ...figures } = reportFigures(facts, { brand: ask.brand, days }, clock, [...brands.map((brand) => brand.name), ...aliases.map((alias) => alias.value)], places)
 
   const active = brands.filter((brand) => brand.active)
   const looked = chosen ? [chosen.id] : (active.length ? active : brands).map((brand) => brand.id)

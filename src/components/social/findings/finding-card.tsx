@@ -129,7 +129,7 @@ export function FindingCard({ finding, brands, can, open, always, onToggle, onCh
           {finding.text && <p data-testid="finding-text" className={cn("max-w-[72ch] whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]", !shown && "line-clamp-3")}><Marked text={finding.text} words={finding.words} /></p>}
           {finding.reprints.length > 0 && (
             <details data-testid="finding-reprints" className="text-sm text-muted-foreground"><summary className="w-fit cursor-pointer font-semibold underline-offset-4 hover:underline">{t("reprints", { n: finding.reprints.length })}</summary>
-              <p className="flex max-w-[72ch] flex-wrap gap-x-4 gap-y-1 pt-1.5">{finding.reprints.map((one) => <a key={one.url} href={one.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{one.name}</a>)}</p>
+              <ul className="flex max-w-[72ch] flex-col gap-1 pt-1.5">{finding.reprints.map((one) => <li key={one.url} className="[overflow-wrap:anywhere]"><a href={one.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{one.name}</a>{one.title && ` ${one.title}`}</li>)}</ul>
             </details>
           )}
           {finding.decision && (

@@ -80,6 +80,27 @@ describe("«Hesabat»", () => {
     expect(window.location.search).toBe("?scope=all&view=reports&days=14&subjectId=b1")
   })
 
+  it("takes any dates of the last thirty days, never back to front, and says why others are not taken", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T09:00:00Z") })
+    try {
+      await open("scope=all&view=reports&days=7&subjectId=b1")
+      const type = async (id: string, value: string) => { await act(async () => { const input = el(id) as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })) }); await settle() }
+      const value = (id: string) => (el(id) as HTMLInputElement).value
+      expect([value("report-from"), value("report-to"), el("report-from").getAttribute("min"), el("report-to").getAttribute("max")]).toEqual(["2026-12-19", "2026-12-25", "2026-11-26", "2026-12-25"])
+      await type("report-from", "2026-12-21")
+      expect(window.location.search).toBe("?scope=all&view=reports&days=7&from=2026-12-21&to=2026-12-25&subjectId=b1")
+      const before = window.location.search
+      await type("report-from", "2025-01-01")
+      expect([el("dates-wrong").textContent, window.location.search]).toEqual(["Son 30 gün içində tarix seçin: köhnə yazılar saxlanılmır.", before])
+      await type("report-from", "2026-12-20"); await type("report-to", "2026-12-10")
+      expect(window.location.search).toContain("from=2026-12-10&to=2026-12-10")
+      expect(find("dates-wrong")).toBeNull()
+    } finally { vi.useRealTimers() }
+    await act(async () => { root?.unmount() }); host.remove()
+    await open("scope=all&view=reports&days=7&from=2026-12-10&to=2026-12-12"); expect(sent.at(-1)!.address).toBe("/api/v1/social/report?days=7&from=2026-12-10&to=2026-12-12")
+    await press("days-14"); expect(window.location.search).toBe("?scope=all&view=reports&days=14")
+  })
+
   it("switches the weekly letter on, chooses who gets it, never leaves nobody chosen, and sends one to the presser", async () => {
     await open()
     expect(el("mail-state").textContent).toBe("İndi göndərilmir.")

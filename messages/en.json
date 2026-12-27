@@ -1426,6 +1426,7 @@
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
     "personnelCompany": "Company details",
+    "staffDriveAccount": "Account",
     "personnelProperty": "Property",
     "accountingEntries": "What a document wrote into the books",
     "accountingOperations": "Entered by hand",
@@ -1451,6 +1452,7 @@
     "accountingCashBook": "Cash book"
   },
   "auth": {
+    "privacyPolicy": "Privacy policy",
     "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
     "crossTenantTitle": "You are signed in to another organization",
     "crossTenantBody": "This tab is open on {host}, and this browser is signed in to {session}. One browser works with one organization at a time, so nothing on this page will load.",
@@ -26100,7 +26102,10 @@
     "toBrands": "Go to brands",
     "whichBrand": "Which brand",
     "whichDays": "Which period",
-    "pastWeek": "Shown: {period}. Choose another period above.",
+    "from": "From",
+    "to": "To",
+    "datesAbout": "Any dates of the last 30 days can be chosen.",
+    "datesWrong": "Choose dates within the last 30 days: older posts are not kept.",
     "pdf": "Download PDF",
     "xlsx": "Download Excel",
     "notMade": "The file could not be made. Try again a little later.",

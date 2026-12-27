@@ -9,7 +9,7 @@ import { isAbroadOnly, ownNames } from "./abroad"
 import { placesOf } from "./list"
 import { isHomeOnlySettings } from "./places"
 import { readPlace, type NewsItem } from "./read"
-import { readReprints, REPRINTS_KEPT, sameStory, storyWords, type Reprint } from "./story"
+import { readReprints, REPRINTS_KEPT, reprintOf, sameStory, storyOf, type Story } from "./story"
 
 export const NEWS_WATCH_VERSION = "news-watch-v1"
 /** A feed holds a day or two; what is older than this is not news any more. */
@@ -76,11 +76,11 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
     .sort(([, a], [, b]) => b.item.publishedAt.getTime() - a.item.publishedAt.getTime()).slice(0, MAX_NEW)
 
   // What this source has kept of the same two days: the first to print a story stands for it.
-  const told: Array<{ id: string; words: Set<string>; urls: Set<string> }> = fresh.length
+  const told: Array<{ id: string; story: Story; urls: Set<string> }> = fresh.length
     ? (await prisma.socialMention.findMany({
       where: { organizationId: source.organizationId, sourceProvider: "search_index", publishedAt: { gte: new Date(since) }, AND: [{ sourceMetadata: { path: ["collector"], equals: "news_watch" } }, { sourceMetadata: { path: ["monitoringSourceId"], equals: source.id } }] },
       select: { id: true, url: true, sourceMetadata: true }, orderBy: { publishedAt: "desc" }, take: 500,
-    }) as Array<{ id: string; url: string | null; sourceMetadata: Record<string, unknown> | null }>).map((row) => ({ id: row.id, words: storyWords(String(row.sourceMetadata?.headline ?? "")), urls: new Set([row.url ?? "", ...readReprints(row.sourceMetadata).map((one) => one.url)]) }))
+    }) as Array<{ id: string; url: string | null; sourceMetadata: Record<string, unknown> | null }>).map((row) => ({ id: row.id, story: storyOf(String(row.sourceMetadata?.headline ?? ""), names), urls: new Set([row.url ?? "", ...readReprints(row.sourceMetadata).map((one) => one.url)]) }))
     : []
 
   let added = 0
@@ -88,11 +88,11 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
   let reprinted = 0
   // The oldest first: whoever wrote it first is the one shown.
   for (const [externalId, { item, term }] of fresh.reverse()) {
-    const words = storyWords(item.title)
-    const story = told.find((one) => sameStory(one.words, words))
+    const said = storyOf(item.title, names)
+    const story = told.find((one) => sameStory(one.story, said))
     if (story) {
       if (!story.urls.has(item.url) && story.urls.size <= REPRINTS_KEPT) {
-        const reprint: Reprint = { name: item.place.name, url: item.url }
+        const reprint = reprintOf(item.place.name, item.url, item.title)
         await prisma.$executeRaw`
           UPDATE "social_mentions" SET "sourceMetadata" = jsonb_set(COALESCE("sourceMetadata", '{}'::jsonb), '{reprints}', COALESCE("sourceMetadata"->'reprints', '[]'::jsonb) || ${JSON.stringify([reprint])}::jsonb, true)
            WHERE "id" = ${story.id} AND "organizationId" = ${source.organizationId}`
@@ -122,7 +122,7 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
     if (kept.accepted === false) refused++
     else {
       if (kept.created) added++
-      told.push({ id: kept.id, words, urls: new Set([item.url]) })
+      told.push({ id: kept.id, story: said, urls: new Set([item.url]) })
     }
   }
   return result("success", { found: hits.size, fresh: added, known: hits.size - fresh.length, refused }, null, { ...stats, abroad, reprinted })

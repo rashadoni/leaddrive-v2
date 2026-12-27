@@ -1469,6 +1469,23 @@ than 0x1fffffe8 characters», `get-dmmf`), места было на восемь
   общее, это не связь. Что делать вместо новой связи, говорит сама проверка; правда нужна — строка в список и причина в описании PR.
 - Связь ушла — `node scripts/ci/module-boundaries.mjs --update`, иначе проверка тоже красная.
 
+## Имя программы решает адрес: StaffDrive или LeadDrive — `src/lib/brand.ts` (2026-12-27)
+
+Владелец: «открывал zeytun.staffdrive.app, пишет что нет такой ссылки», макет `docs/mockups/staffdrive-name` — «Давай, строй».
+Программа, база и люди одни; по `<компания>.staffdrive.app` она называется StaffDrive и показывает только «Kadr uçotu», по
+`<компания>.leaddrivecrm.org` — LeadDrive со всем купленным. Собственный клиент StaffDrive (`productLineOf`) видит StaffDrive везде.
+
+- **Имя страницы — `usePageBrand()`**, его решает корневой макет на сервере; цвета — `html[data-brand]` в `globals.css`. Новое место с
+  именем программы берёт его или `BRAND_NAME`, а не пишет «LeadDrive CRM».
+- **Слова интерфейса не переводить второй раз**: `messagesUnderStaffDrive` сам меняет «CRM» и «LeadDrive» в каталоге. «LeadDrive Time» остаётся.
+- **Кука сессии исправляется на выходе** (`withSessionCookieOfHost`): Auth.js знает один домен на сервер, чужой браузер выбрасывает. На
+  каждом из двух адресов входят отдельно.
+- **Редирект в `proxy.ts` — от `here`, а не от `req.url`**: тот всегда указывает на адрес программы LeadDrive.
+- **Письмо ведёт на адрес компании** — `companyAppUrl(orgId)`; письма о входе — `src/lib/emails/account-letter.ts`, три языка.
+- Адреса держит одна запись `*` в зоне staffdrive.app в Cloudflare (на прод, SSL «Full»); заводить адрес клиенту не нужно. Сам
+  `staffdrive.app` и `www` — продающий сайт, отдельный воркер.
+- Стерегут `lib-brand.test.ts`, `staffdrive-sign-in-cookie.test.ts` (настоящий вход Auth.js), случаи в `lib-middleware.test.ts` и `sidebar-module-icons-ui.test.ts`.
+
 ## Пробный доступ без менеджера — `src/lib/trial` (2026-12-22)
 
 Владелец по разбору конкурента: «не откладывай, даю добро»; макет `docs/mockups/trial-and-pos` — «Давай». Сайт давно

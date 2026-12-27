@@ -8,6 +8,11 @@ import { checkRateLimit, hashForRateLimit } from "@/lib/rate-limit"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { clientIp } from "@/lib/request-ip"
 import { generateOneTimeToken } from "@/lib/one-time-token"
+import { BRAND_NAME, companyAddress, isStaffDriveHost, type Brand } from "@/lib/brand"
+import { COMPANY_BRAND_SELECT } from "@/lib/company-brand"
+import { productLineOf } from "@/lib/product-line"
+import { passwordResetLetter } from "@/lib/emails/account-letter"
+import { locales, type Locale } from "@/i18n/routing"
 
 // An unauthenticated endpoint that sends mail on demand is an abuse primitive
 // twice over: it floods a victim's inbox, and it burns our sending reputation
@@ -26,8 +31,9 @@ const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().max(320).email(),
 }).strict()
 
-function escHtml(s: unknown): string {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+/** The person's own language, else the page's they asked on, else the company's; Azerbaijani when none is known. */
+function letterLocale(...choices: unknown[]): Locale {
+  return choices.find((choice): choice is Locale => locales.includes(choice as Locale)) ?? "az"
 }
 
 export async function POST(req: NextRequest) {
@@ -76,12 +82,15 @@ export async function POST(req: NextRequest) {
         name: true,
         role: true,
         organizationId: true,
-        organization: { select: { name: true } },
+        preferredLanguage: true,
+        organization: { select: { name: true, ...COMPANY_BRAND_SELECT } },
       },
       take: MAX_ACCOUNTS_PER_EMAIL,
     })
     if (users.length === 0) return successResponse()
 
+    const staffAddress = isStaffDriveHost(req.headers.get("host"))
+    const pageLocale = req.cookies.get("NEXT_LOCALE")?.value
     const baseUrl = process.env.NEXTAUTH_URL || "https://app.leaddrivecrm.org"
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000)
 
@@ -111,8 +120,14 @@ export async function POST(req: NextRequest) {
         }))
       if (!issued.allowed || !issued.value) continue
 
-      const resetUrl = `${baseUrl}/reset-password?token=${token}`
-      const workspace = user.organization?.name ? escHtml(user.organization.name) : ""
+      // StaffDrive's client, and whoever asked at a StaffDrive address, is written to by StaffDrive and led there.
+      const company = user.organization
+      const brand: Brand = user.role !== "superadmin" && company?.slug && (staffAddress || productLineOf(company) === "staffdrive") ? "staffdrive" : "leaddrive"
+      const resetUrl = `${brand === "staffdrive" ? companyAddress(company.slug, brand) : baseUrl}/reset-password?token=${token}`
+      const letter = passwordResetLetter({
+        brand, url: resetUrl, name: user.name ?? "", company: company?.name ?? "",
+        locale: letterLocale(user.preferredLanguage, pageLocale, (company?.settings as { language?: unknown } | null)?.language),
+      })
 
       await sendEmail({
         to: email,
@@ -120,18 +135,9 @@ export async function POST(req: NextRequest) {
         // that company's mail server and read its mail log.
         organizationId: user.role === "superadmin" ? undefined : user.organizationId,
         oneTimeLink: true,
-        subject: workspace ? `Reset your ${workspace} password` : "Reset your LeadDrive password",
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;">
-            <h2>Password Reset</h2>
-            <p>Hi ${escHtml(user.name)},</p>
-            <p>You requested a password reset${workspace ? ` for <strong>${workspace}</strong>` : ""}. Click the link below to set a new password:</p>
-            <p><a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px;">Reset Password</a></p>
-            <p style="color: #666; font-size: 14px;">This link expires in 1 hour. If you didn't request this, ignore this email.</p>
-            <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-            <p style="color: #999; font-size: 12px;">LeadDrive CRM</p>
-          </div>
-        `,
+        subject: letter.subject,
+        html: letter.html,
+        fromName: BRAND_NAME[brand],
         transactional: true,
       })
     }

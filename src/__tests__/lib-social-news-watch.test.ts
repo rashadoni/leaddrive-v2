@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { isAbroadOnly, ownNames } from "@/lib/social/news-watch/abroad"
 import { isNewsWatchSettings, NEWS_PLACES } from "@/lib/social/news-watch/places"
 import { forgetPlaces, readPlace, readSiteFeed, readTelegramPage } from "@/lib/social/news-watch/read"
-import { readReprints, sameStory, storyWords } from "@/lib/social/news-watch/story"
+import { readReprints, sameStory, storyOf } from "@/lib/social/news-watch/story"
 import { chosenPlaces, findNewsPlace, readChosen } from "@/lib/social/news-watch/list"
 import { mentionsPhrase } from "@/lib/social/subject-relevance"
 
@@ -68,12 +68,19 @@ describe("news watch", () => {
   })
 
   it("one story in the words of several sites is one; other figures, other places and a few words are not", () => {
-    const same = (a: string, b: string) => sameStory(storyWords(a), storyWords(b))
+    const same = (a: string, b: string) => sameStory(storyOf(a), storyOf(b))
     expect(same("Hikmət Hacıyev İranda Seyid Abbas Ərağçi ilə görüşüb", "Hikmət Hacıyev İranda Seyid Abbas Əraqçi ilə görüşdü - FOTO")).toBe(true)
+    for (const other of ["Cəlilabadda güclü yanğın: Qonşu rayonlardan kömək çağırıldı", "FHN: Cəlilabadda baş verən yanğın söndürülüb - FOTO - YENİLƏNİB"]) expect(same("Cəlilabaddakı yanğın söndürülüb", other)).toBe(true)
+    expect(same("Naxçıvanda hamilə qadın qazdan zəhərləndi", "Babək rayonunda hamilə qadın qazdan zəhərlənib")).toBe(true)
+    expect(same("Göygöldə VAZ aşdı - 3 nəfər yaralandı", "Göygöldə VAZ aşdı - Üç nəfər yaralandı")).toBe(true)
+    expect(same("Bərdədə yanğın yenidən baş verdi", "İsmayıllıda yaşayış evində yanğın baş verdi")).toBe(false)
+    expect(same("Naxçıvanda ər-arvad dəm qazından zəhərləndilər", "Xırdalanda oğlan dəm qazından zəhərlənib")).toBe(false)
     expect(same("Naxçıvanda iki nəfər dəm qazından zəhərlənib", "Gəncədə ana və iki övladı dəm qazından zəhərləndi")).toBe(false)
     expect(same("Şəkidə qəzada 3 nəfər xəsarət alıb", "Şəkidə qəzada 5 nəfər xəsarət alıb")).toBe(false)
     expect(same("Bakıda yanğın", "Bakıda yanğın")).toBe(false)
-    expect(readReprints({ reprints: [{ name: "APA", url: "https://apa.az/1" }, { name: "x", url: "javascript:1" }, 5] })).toEqual([{ name: "APA", url: "https://apa.az/1" }])
+    const brand = ["Fövqəladə Hallar Nazirliyi"], [plan, medal] = ["Fövqəladə Hallar Nazirliyi yeni plan açıqladı", "Fövqəladə Hallar Nazirliyi əməkdaşlarına medal verib"]
+    expect([same(plan, medal), sameStory(storyOf(plan, brand), storyOf(medal, brand))]).toEqual([true, false])
+    expect(readReprints({ reprints: [{ name: "APA", url: "https://apa.az/1" }, { name: "x", url: "javascript:1" }, 5] })).toEqual([{ name: "APA", url: "https://apa.az/1", title: "" }])
   })
 
   it("a company's list: ours less those switched off, and its own", () => {
@@ -107,7 +114,7 @@ describe("news watch", () => {
     const names = ownNames("ABC", ["Alma Bağ Cəmiyyəti", "yanğın hadisəsi", "alma"])
     expect(names).toEqual(["ABC", "Alma Bağ Cəmiyyəti"])
     const abroad = (text: string) => isAbroadOnly(text, (said) => names.some((name) => mentionsPhrase(said, name)))
-    for (const text of ["İstanbulda dördmərtəbəli binada yanğın baş verib", "RUSİYADA dəhşətli yanğın", "Türkiyədə bir ailə dəm qazından zəhərlənib", "Səudiyyə Ərəbistanında tanker yandı", "Пожар в Стамбуле"]) expect([text, abroad(text)]).toEqual([text, true])
-    for (const text of ["Cəlilabadda yanğın", "Yolda qəza olub", "Türkiyədə qəza: Bakı sakini xəsarət alıb", "Rusiyada yanğın: Azərbaycan vətəndaşları var", "Alma Bağ Cəmiyyəti Türkiyəyə kömək göndərib", "Tbilisi prospektində yanğın", "Moskva prospektində qəza", "Çinar ağacı yandı", "Qazaxda yanğın", "Пожар в Баку, помощь из Турции"]) expect([text, abroad(text)]).toEqual([text, false])
+    for (const text of ["İstanbulda dördmərtəbəli binada yanğın baş verib", "RUSİYADA dəhşətli yanğın", "Türkiyədə bir ailə dəm qazından zəhərlənib", "Səudiyyə Ərəbistanında tanker yandı", "Пожар в Стамбуле", "Ekvadorda torpaq sürüşməsi: 17 nəfər ölüb", "Peruda torpaq sürüşməsi", "Hörmüz boğazında iki tanker minaya düşüb", "Çadda hərbi patrula hücum", "Qanada yol qəzası", "Putin Yeni ili belə qeyd edəcək", "Ukraynada Starlink sürəti azalıb", "Оползень в ДР Конго"]) expect([text, abroad(text)]).toEqual([text, true])
+    for (const text of ["Cəlilabadda yanğın", "Yolda qəza olub", "Türkiyədə qəza: Bakı sakini xəsarət alıb", "Rusiyada yanğın: Azərbaycan vətəndaşları var", "Alma Bağ Cəmiyyəti Türkiyəyə kömək göndərib", "Tbilisi prospektində yanğın", "Moskva prospektində qəza", "Çinar ağacı yandı", "Qazaxda yanğın", "Пожар в Баку, помощь из Турции", "Перу и Гёйчайский район", "Maliyyə naziri çıxış edib", "Çadır şəhərciyində yanğın", "Roman çap olunub", "Əliyevlə Pezeşkianın danışığından sonra 14 iranlı azad edilib", "Hikmət Hacıyev Çin səfiri ilə görüşdü", "Qazaxıstanda AZAL təyyarəsi"]) expect([text, abroad(text)]).toEqual([text, false])
   })
 })

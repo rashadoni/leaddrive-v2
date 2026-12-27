@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { usePageBrand } from "@/components/brand-context"
+import { menuAtAddress } from "@/lib/brand-menu"
+import { useMemo, useState, useEffect, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { setClientRoleAccess } from "@/lib/role-access"
 import { usePathname, useRouter } from "next/navigation"
@@ -13,7 +15,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { CommandSearch } from "@/components/command-search"
 import { AppLauncher } from "@/components/app-launcher"
 import { LauncherPrefsProvider } from "@/contexts/launcher-prefs-context"
-import { isBoardsOnlyWorkspace, isNavItemEnabled, isNavPathRoleBlocked, matchNavItem } from "@/lib/nav-items"
+import { accessibleNavItems, isBoardsOnlyWorkspace, isNavItemEnabled, isNavPathRoleBlocked, matchNavItem } from "@/lib/nav-items"
 import { useNavOrgContext } from "@/hooks/use-mtm-org-settings"
 import { ModuleDisabled } from "@/components/module-disabled"
 import { AiAssistantPanel } from "@/components/ai-assistant-panel"
@@ -77,6 +79,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   // below uses isNavItemEnabled, which ignores them: a hidden page still opens
   // by URL and explains itself instead of claiming the module is disabled.
   const org = useNavOrgContext(user)
+  const { brand, personnelOnly } = usePageBrand()
+  const oneModule = useMemo(() => brand === "staffdrive"
+    && new Set(menuAtAddress(accessibleNavItems(org), personnelOnly).map((item) => item.group).filter((group) => group !== "Settings")).size === 1, [brand, personnelOnly, org])
   const mtmSyncItem = matchNavItem("/mtm/promotions")
   const mtmSyncEnabled = Boolean(mtmSyncItem && isNavItemEnabled(org, mtmSyncItem))
 
@@ -206,6 +211,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 userName={user?.name ?? undefined}
                 sessionLoaded={sessionLoaded}
                 onOpenLauncher={() => setLauncherOpen(true)}
+                oneModule={oneModule}
               />
               <main className={`font-dashboard relative flex-1 overflow-x-hidden overflow-y-auto bg-background p-3 sm:p-4 lg:p-8 ${dashboardFont.variable}`} data-crm-workspace="" ref={mainRef}>
                 {!childrenReady ? (
