@@ -6,9 +6,6 @@
  * DİQQƏT: bu səhifə hazırda yalnız başlıq (header) göstərən
  * giriş/yer-tutucu səhifədir — tarif kartları, faktura cədvəli və
  * ödəniş formaları BURADA RENDER OLUNMUR. Onları uydurmaq olmaz.
- * Abunələrin/MRR-in real idarəsi ayrı "Abunələr" səhifəsindədir
- * (slug="subscriptions") — bura yalnız istiqamətləndirici qeyd kimi
- * göstərilir.
  */
 import {
   HelpScenario,
@@ -51,10 +48,6 @@ export default function BillingHelpAz() {
           <HelpDef term="Tur təkrarı düyməsi">Başlığın yanındakı kiçik ikona — səhifənin təlim turunu yenidən başladır.</HelpDef>
           <HelpDef term="Məlumat işarəsi (hint)">Parametrlər kartındakı ad yanında kiçik «i» — üstünə gələndə qısa izah göstərir.</HelpDef>
         </dl>
-        <p>
-          Tarif planlarının, aylıq təkrar gəlirin (MRR), sınaq müddətlərinin və vaxtı keçmiş ödənişlərin
-          real idarəsi ayrıca <strong>Abunələr</strong> səhifəsində aparılır — aşağıdakı qeydə baxın.
-        </p>
       </HelpSection>
 
       <HelpSection title="Addım-addım: Hesablaşma bölməsini aç">
@@ -87,15 +80,6 @@ export default function BillingHelpAz() {
           </HelpCallout>
         </HelpStep>
       </HelpSection>
-
-      <HelpCallout kind="next">
-        <p>
-          Tarif planlarını, abunələrin vəziyyətini, sınaq müddətlərini, vaxtı keçmiş ödənişləri və aylıq
-          təkrar gəliri (MRR) görmək/idarə etmək üçün <strong>Abunələr</strong> səhifəsinə keçin — onun öz
-          ayrıca yardım məqaləsi var. Hesablaşma kartının «Tariflər, fakturalar, ödəniş üsulları» təsviri
-          məhz həmin bölmələrə işarədir.
-        </p>
-      </HelpCallout>
 
       <HelpCallout kind="tip">
         <p>

@@ -383,9 +383,12 @@ export default function CompanyDetailPage() {
           <TabsTrigger value="calls" className="rounded-md text-sm" onClick={() => { if (callHistory.length === 0 && !callsLoading) loadCallHistory() }}>
             <Phone className="h-3.5 w-3.5 mr-1" /> {t("tabCalls")}
           </TabsTrigger>
-          <TabsTrigger value="pricing" className="rounded-md text-sm">
-            <DollarSign className="h-3.5 w-3.5 mr-1" />{t("tabPricing")} <InfoHint text={t("hintTabPricing")} size={12} className="ml-1" />
-          </TabsTrigger>
+          {/* Only where the company has a price profile: it was an empty tab on every other card (2026-12-27). */}
+          {pricingProfile ? (
+            <TabsTrigger value="pricing" className="rounded-md text-sm" data-testid="company-tab-pricing">
+              <DollarSign className="h-3.5 w-3.5 mr-1" />{t("tabPricing")} <InfoHint text={t("hintTabPricing")} size={12} className="ml-1" />
+            </TabsTrigger>
+          ) : null}
         </TabsList>
 
         {/* Overview */}

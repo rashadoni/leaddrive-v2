@@ -91,7 +91,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   sales: [
     { id: "find", work: ["leads", "aiScoring"], setup: ["webToLead", "leadRules"] },
     { id: "sell", work: ["deals", "sequences", "quotes", "pharmacyPhoneOrders", "products"], setup: ["pipelines", "dealNaming", "salesFields"] },
-    { id: "plan", work: ["forecast", "forecastSnapshots", "pipelineWaterfall", "dealVelocity"], setup: ["quotas", "territories", "salesForecastSettings"] },
+    { id: "plan", work: ["forecast", "forecastSnapshots", "pipelineWaterfall", "dealVelocity"], setup: ["quotas", "territories"] },
   ],
   contracts: [
     { id: "make", work: ["contracts", "contractRequestsNav", "counterpartiesNav"], setup: ["intakeFormsNav", "approvalRulesNav", "approvalDelegatesNav"] },
@@ -110,10 +110,6 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   loyalty: [
     { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
-  ],
-  finance: [
-    { id: "income", work: ["invoices", "subscriptionsOverview"], setup: ["invoiceSettingsNav"] },
-    { id: "state", work: ["finance", "profitability", "pricing"], setup: ["financeNotificationsNav"] },
   ],
   field: [
     { id: "today", work: ["mtmDashboard", "mtmMap", "mtmRoutes", "mtmCalendar", "mtmVisits", "mtmTasks"] },

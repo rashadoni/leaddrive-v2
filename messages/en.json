@@ -51596,10 +51596,6 @@
         "base": "Customers",
         "overview": "Overview"
       },
-      "finance": {
-        "income": "Money coming in",
-        "state": "How the company is doing"
-      },
       "personnel": {
         "day": "Every day",
         "people": "People and results"

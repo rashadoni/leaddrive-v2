@@ -88,7 +88,8 @@ function buildSections(): Record<string, string> {
   const out: Record<string, string> = {}
   for (const item of navItems) {
     const href = item.href
-    if (!href.startsWith("/") || isDenied(href, item.group)) continue
+    // A page out of the menus is out of the spoken list too: nobody is sent to a section he cannot find himself.
+    if (!href.startsWith("/") || item.menuHidden || isDenied(href, item.group)) continue
     const key = sectionKey(href)
     // First wins only for true duplicate destinations. Query-backed Social
     // Monitoring views have distinct keys above and therefore never collapse.

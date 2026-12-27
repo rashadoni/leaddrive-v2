@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs"
 import {
-  GROUP_ORDER, MONTHS_AZ, BOARD_CATS, COLORS,
+  groupsOf, MONTHS_AZ, BOARD_CATS, COLORS,
   catTotal, aggregateBoardCats, applyAdjustments, getCompanyEffMonth,
   type PricingData, type PricingAdjustments,
 } from "./pricing"
@@ -41,7 +41,7 @@ function addSummarySheet(wb: ExcelJS.Workbook, data: PricingData, legal: Record<
   const headers = ["Şirkət", ...BOARD_CATS, "Aylıq Cəmi"]
   headers.forEach((h, i) => { const c = ws.getCell(3, i + 1); c.value = h; hdrStyle(c) })
   let row = 4
-  for (const group of GROUP_ORDER) {
+  for (const group of groupsOf(data)) {
     const comps = Object.entries(data).filter(([, i]) => i.group === group).sort((a, b) => b[1].monthly - a[1].monthly)
     if (!comps.length) continue
     for (let c = 1; c <= headers.length; c++) grpStyle(ws.getCell(row, c))
@@ -68,7 +68,7 @@ function addMonthlySheet(wb: ExcelJS.Workbook, base: PricingData, adj: PricingDa
   const headers = ["Şirkət", ...MONTHS_AZ, "İllik Cəmi"]
   headers.forEach((h, i) => { const c = ws.getCell(3, i + 1); c.value = h; hdrStyle(c) })
   let row = 4
-  for (const group of GROUP_ORDER) {
+  for (const group of groupsOf(adj)) {
     const comps = Object.entries(adj).filter(([, i]) => i.group === group).sort((a, b) => b[1].monthly - a[1].monthly)
     if (!comps.length) continue
     for (let c = 1; c <= 14; c++) grpStyle(ws.getCell(row, c))
