@@ -3628,18 +3628,7 @@
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "a76ba58ec3e44a3571bc33705a43aa3fafd54ba539f010714f9fb691bb38c18a",
-   "status": "blocked_to_look",
-   "prelook": {
-    "hash": "a76ba58ec3e44a3571bc33705a43aa3fafd54ba539f010714f9fb691bb38c18a",
-    "date": "2026-12-27",
-    "card": "040",
-    "kind": "tests",
-    "tests": [
-     "returns and corrections, on a real Postgres u2-B-473#pre: the goods of a sale come back to the batches they left, the last of them first"
-    ],
-    "run_id": "52136861903",
-    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
-   }
+   "status": "blocked_to_look"
   },
   {
    "id": "B-474",
