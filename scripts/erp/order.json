@@ -985,14 +985,16 @@
   {
    "number": "042",
    "slice": 5,
-   "slug": "opening-balances-assistant",
-   "title": "«Помощник ввода остатков» и документы «Ввод остатков»",
+   "slug": "trial-reset-and-opening-balances",
+   "title": "Пробный режим, «Помощник ввода остатков» и документы «Ввод остатков»",
    "kind": "work",
    "after": [
     "041"
    ],
    "parallel_ok": false,
    "rules": [
+    "u1-A-03",
+    "u1-A-76",
     "u1-A-77",
     "u1-A-77a",
     "u1-A-78",
@@ -1001,27 +1003,12 @@
     "u1-A-83",
     "u1-A-84",
     "u1-A-85",
-    "u1-A-86"
-   ],
-   "steps": 9
-  },
-  {
-   "number": "042a",
-   "slice": 5,
-   "slug": "opening-check-and-trial-reset",
-   "title": "Сверка остатков с 1С клиента, пробный режим и переход в работу",
-   "kind": "work",
-   "after": [
-    "042"
-   ],
-   "parallel_ok": false,
-   "rules": [
-    "u1-A-03",
-    "u1-A-76",
+    "u1-A-86",
     "u3-O-03",
     "u3-I-09"
    ],
-   "steps": 9
+   "steps": 0,
+   "detail": "outline"
   },
   {
    "number": "043",
@@ -1030,14 +1017,15 @@
    "title": "Ворота запуска: переход в работу",
    "kind": "gate",
    "after": [
-    "042a"
+    "042"
    ],
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "owner",
-    "client"
-   ]
+    "client",
+    "owner"
+   ],
+   "detail": "outline"
   },
   {
    "number": "044",
@@ -1189,7 +1177,7 @@
    "slug": "u1-A-03",
    "parts": [
     "008",
-    "042a"
+    "042"
    ]
   },
   {
