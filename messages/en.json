@@ -1426,6 +1426,7 @@
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
     "personnelCompany": "Company details",
+    "staffDriveAccount": "Account",
     "personnelProperty": "Property",
     "accountingEntries": "What a document wrote into the books",
     "accountingOperations": "Entered by hand",
@@ -1451,6 +1452,7 @@
     "accountingCashBook": "Cash book"
   },
   "auth": {
+    "privacyPolicy": "Privacy policy",
     "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
     "crossTenantTitle": "You are signed in to another organization",
     "crossTenantBody": "This tab is open on {host}, and this browser is signed in to {session}. One browser works with one organization at a time, so nothing on this page will load.",

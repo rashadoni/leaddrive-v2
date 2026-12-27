@@ -25,6 +25,8 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowRight, ChevronDown, LayoutGrid, Search, SlidersHorizontal, Star, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { usePageBrand } from "@/components/brand-context"
+import { menuAtAddress } from "@/lib/brand-menu"
 import { accessibleNavItems, isMenuEntry, type NavItem, type OrgNavContext } from "@/lib/nav-items"
 import {
   buildModuleWall, foldWallText, moduleIconSrc, WALL_SETTINGS_FIRST,
@@ -142,7 +144,8 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
     }
   }, [open, wallpaperSrc])
 
-  const items = useMemo(() => accessibleNavItems(org).filter(isMenuEntry), [org])
+  const { personnelOnly } = usePageBrand()
+  const items = useMemo(() => menuAtAddress(accessibleNavItems(org).filter(isMenuEntry), personnelOnly), [org, personnelOnly])
   const wall = useMemo(() => buildModuleWall(items), [items])
   const modules = useMemo(() => wall.blocks.flatMap((block) => block.modules), [wall])
 

@@ -29,6 +29,8 @@ interface HeaderProps {
   /** Optional avatar URL. When absent the header fetches it from /users/me. */
   userAvatar?: string | null
   onOpenLauncher?: () => void
+  /** StaffDrive's menu holds one module: a wall of all modules would hold one tile. */
+  oneModule?: boolean
   /** False while useSession() is still hydrating → show shimmer. Once true
    *  (session resolved OR the layout's 6s watchdog fired), stop shimmering even
    *  if name/org are still missing — avoids a permanently stuck placeholder. */
@@ -38,7 +40,7 @@ interface HeaderProps {
 // No string defaults for orgName/userName: while the client session is still
 // hydrating they arrive as undefined, and a fake "User"/"Organization" reads
 // as a wrong account (recurring user report). Render skeletons instead.
-export function Header({ orgName, userName, userAvatar, onOpenLauncher, sessionLoaded = false }: HeaderProps) {
+export function Header({ orgName, userName, userAvatar, onOpenLauncher, oneModule = false, sessionLoaded = false }: HeaderProps) {
   const t = useTranslations("common")
   const tAuth = useTranslations("auth")
   const tNav = useTranslations("nav")
@@ -95,7 +97,7 @@ export function Header({ orgName, userName, userAvatar, onOpenLauncher, sessionL
         </button>
 
         {/* App Launcher — secondary navigation button opens the all-apps grid overlay */}
-        <button
+        {!oneModule && <button
           onClick={onOpenLauncher}
           data-tour-id="app-launcher"
           title={`${tNav("allApps")} (⌘⇧K)`}
@@ -104,7 +106,7 @@ export function Header({ orgName, userName, userAvatar, onOpenLauncher, sessionL
         >
           <LayoutGrid className="h-4 w-4" />
           <span className="hidden sm:inline">{tNav("allApps")}</span>
-        </button>
+        </button>}
 
         {/* What Da Vinci can do on this page: the section's jobs with a file and a question to ask. Renders nothing
             for someone it has nothing to offer. */}

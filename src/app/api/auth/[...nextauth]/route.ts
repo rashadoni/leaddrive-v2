@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { handlers } from "@/lib/auth"
+import { withSessionCookieOfHost } from "@/lib/brand"
 
 /**
  * `/api/auth/providers` is refused.
@@ -24,7 +25,9 @@ export async function GET(request: Request, context: any) {
   if (isProviderDiscovery(request.url)) {
     return new Response(null, { status: 404 })
   }
-  return (handlers.GET as any)(request, context)
+  return withSessionCookieOfHost(await (handlers.GET as any)(request, context), request.headers.get("host"))
 }
 
-export const POST = handlers.POST as any
+export async function POST(request: Request, context: any) {
+  return withSessionCookieOfHost(await (handlers.POST as any)(request, context), request.headers.get("host"))
+}

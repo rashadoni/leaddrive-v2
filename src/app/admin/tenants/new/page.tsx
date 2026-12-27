@@ -1,5 +1,6 @@
 "use client"
 
+import { companyAddress, type Brand } from "@/lib/brand"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -170,6 +171,8 @@ export default function NewTenantPage() {
 
   const selectedPlan = plans.find((plan) => plan.key === form.plan)
   const activeConnectionCount = form.channels.length
+  // The address the company will get: Personnel alone makes it StaffDrive's client (lib/product-line.ts).
+  const brand: Brand = form.channels.length === 0 && form.features.length === 1 && form.features[0] === "personnel" ? "staffdrive" : "leaddrive"
   const enabledProviders = useMemo(
     () => PROVIDERS.filter((provider) => form.providers[provider.id] !== "disabled"),
     [form.providers],
@@ -410,7 +413,7 @@ export default function NewTenantPage() {
               <Field label="Company name" required>
                 <Input value={form.companyName} onChange={(event) => updateName(event.target.value)} placeholder="Acme Group" />
               </Field>
-              <Field label="Tenant URL" required hint={`https://${form.slug || "company"}.leaddrivecrm.org`}>
+              <Field label="Tenant URL" required hint={companyAddress(form.slug || "company", brand)}>
                 <Input
                   value={form.slug}
                   onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
@@ -636,7 +639,7 @@ export default function NewTenantPage() {
           {step === 4 ? (
             <div className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <ReviewMetric label="Workspace" value={form.companyName} note={`${form.slug}.leaddrivecrm.org`} />
+                <ReviewMetric label="Workspace" value={form.companyName} note={companyAddress(form.slug, brand).replace("https://", "")} />
                 <ReviewMetric label="Plan" value={selectedPlan?.name || form.plan} note={`${form.features.length} modules`} />
                 <ReviewMetric label="Brand identity" value={form.brandName} note={`${splitList(form.languages).length} languages`} />
                 <ReviewMetric label="Connections" value={`${activeConnectionCount} channels`} note={`${enabledProviders.length} providers`} />

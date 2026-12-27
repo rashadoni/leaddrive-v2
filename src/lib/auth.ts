@@ -1,4 +1,5 @@
 import { readTrialState } from "@/lib/trial/trial"
+import { isStaffDriveHost } from "@/lib/brand"
 import { logOperationalFailure } from "./telemetry/operational-failure"
 import { rememberRoleAccess } from "./role-access-server"
 import type { RoleAccessMap } from "./role-access"
@@ -410,11 +411,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   callbacks: {
     async redirect({ url, baseUrl }) {
-      // Allow cross-subdomain redirects within *.leaddrivecrm.org
+      // Allow cross-subdomain redirects within *.leaddrivecrm.org and the StaffDrive addresses (lib/brand.ts)
       try {
         const target = new URL(url, baseUrl)
         const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-        if (target.hostname === baseDomain || target.hostname.endsWith(`.${baseDomain}`)) {
+        if (target.hostname === baseDomain || target.hostname.endsWith(`.${baseDomain}`) || (target.protocol === "https:" && isStaffDriveHost(target.hostname))) {
           return target.toString()
         }
         // Same origin as baseUrl — trivially trusted, and the only way an

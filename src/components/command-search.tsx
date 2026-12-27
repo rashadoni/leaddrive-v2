@@ -6,6 +6,8 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Search, Building2, Users, Handshake, UserPlus, CheckSquare, FileText } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { usePageBrand } from "@/components/brand-context"
+import { menuAtAddress } from "@/lib/brand-menu"
 import { accessibleNavItems, navItemMatchesSearch } from "@/lib/nav-items"
 import { useNavOrgContext } from "@/hooks/use-mtm-org-settings"
 
@@ -78,11 +80,12 @@ export function CommandSearch() {
 
   // Page/module results — local, instant, matched from the first character.
   // Complements record search (which needs ≥2 chars + a debounced API call).
+  const { personnelOnly } = usePageBrand()
   const pageResults = useMemo<PageItem[]>(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
     // Pages inside another entry (`partOf`) are found here; hidden ones are not.
-    return accessibleNavItems(org)
+    return menuAtAddress(accessibleNavItems(org), personnelOnly)
       .filter((it) => {
         if (it.menuHidden) return false
         const aliases = PAGE_SEARCH_ALIASES[it.href] ?? []

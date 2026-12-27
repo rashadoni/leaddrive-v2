@@ -1,5 +1,9 @@
 "use client"
 
+import { usePageBrand } from "@/components/brand-context"
+import { StaffDriveLogo } from "@/components/staffdrive-logo"
+import { BRAND_NAME } from "@/lib/brand"
+import { getOrgSubdomain } from "@/lib/tenant-domain"
 import { useState, useEffect } from "react"
 import { signIn } from "@/lib/auth-signin"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -19,6 +23,7 @@ import { readRememberedEmail, storeRememberedLogin } from "@/lib/client/remember
 export default function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const staff = usePageBrand().brand === "staffdrive"
   const t = useTranslations("auth")
   const rawOAuthError = searchParams.get("error")
   const oauthError = normalizeLoginErrorCode(rawOAuthError)
@@ -59,11 +64,9 @@ export default function LoginPage() {
   useEffect(() => {
     // Tenant branding: detect subdomain from hostname
     try {
-      const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-      const host = window.location.hostname
-      const match = host.match(new RegExp(`^([a-z0-9][a-z0-9-]*)\\.${baseDomain.replace(/\./g, "\\.")}$`))
-      if (match && !["app", "admin", "www"].includes(match[1])) {
-        fetch(`/api/v1/public/tenant-branding?slug=${match[1]}`)
+      const slug = getOrgSubdomain(window.location.hostname)
+      if (slug) {
+        fetch(`/api/v1/public/tenant-branding?slug=${slug}`)
           .then(r => r.json())
           .then(j => { if (j.data) setTenantBranding(j.data) })
           .catch(() => {})
@@ -93,7 +96,6 @@ export default function LoginPage() {
     // which hostnames are tenant subdomains.
     let organizationSlug: string | undefined = undefined
     try {
-      const { getOrgSubdomain } = await import("@/lib/tenant-domain")
       const sub = getOrgSubdomain(window.location.hostname)
       if (sub) organizationSlug = sub
     } catch { /* host parsing failed — keep undefined */ }
@@ -131,12 +133,15 @@ export default function LoginPage() {
   return (
     <Card>
       <CardHeader className="text-center">
+        {staff && <StaffDriveLogo size="md" className="mx-auto mb-3" />}
         {tenantBranding?.logo && (
           <img src={tenantBranding.logo} alt={tenantBranding.name} className="h-10 mx-auto mb-2 object-contain" />
         )}
-        <CardTitle className="text-2xl font-bold">
-          {tenantBranding?.name || "LeadDrive CRM"}
-        </CardTitle>
+        {(!staff || tenantBranding?.name) && (
+          <CardTitle className="text-2xl font-bold">
+            {tenantBranding?.name || BRAND_NAME.leaddrive}
+          </CardTitle>
+        )}
         <CardDescription>
           {tenantBranding?.suspended
             ? "This account has been suspended"
@@ -226,7 +231,7 @@ export default function LoginPage() {
               address only: a client's own sign-in page is for that client's people. */}
           {!tenantBranding && (
             <div className="flex justify-center text-sm w-full">
-              <Link href="/start" className="text-muted-foreground hover:text-primary" data-testid="login-start-trial">
+              <Link href={staff ? "/start?for=hr&from=staffdrive" : "/start"} className="text-muted-foreground hover:text-primary" data-testid="login-start-trial">
                 {t("startTrial")}
               </Link>
             </div>

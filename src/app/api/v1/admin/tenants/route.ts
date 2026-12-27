@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -225,11 +226,13 @@ export async function POST(req: NextRequest) {
         adminEmail: result.user.email,
         tempPassword: result.tempPassword,
         planName: planLabel,
+        brand: result.brand,
       })
       await sendEmail({
         to: result.user.email,
         subject: emailData.subject,
         html: emailData.html,
+        fromName: BRAND_NAME[result.brand] ?? BRAND_NAME.leaddrive,
       })
       emailSent = true
     } catch (emailError) {
