@@ -36,8 +36,8 @@ export default function InvoicedetailHelpEn() {
           At the top there's a <strong>back arrow</strong> (returns to the list), the invoice number,
           the status badge and, if set, the invoice title. On the right is a row of action buttons:{" "}
           <HelpKey>Edit</HelpKey>, <HelpKey>Send</HelpKey>, <HelpKey>Download PDF</HelpKey>,{" "}
-          <HelpKey>PDF without Stamp</HelpKey>, <HelpKey>Act</HelpKey>, <HelpKey>Duplicate</HelpKey>{" "}
-          and a red <HelpKey>Delete</HelpKey>. Below them is a three-stage pipeline strip
+          <HelpKey>PDF without Stamp</HelpKey>, <HelpKey>Acceptance act</HelpKey>, <HelpKey>Duplicate</HelpKey>{" "}
+          and a red <HelpKey>Delete</HelpKey>. Buttons you may not use are not shown. Below them is a three-stage pipeline strip
           (<strong>Draft → Sent → Paid</strong>) and five KPI cards. Further down are six tabs.
         </p>
         <dl className="rounded-md border p-3">
@@ -79,10 +79,18 @@ export default function InvoicedetailHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             The button switches to "Sending..." and the dialog closes. The status badge becomes{" "}
             <strong>Sent</strong>, the pipeline advances to the second stage, and an "Invoice sent"
-            entry appears in the <strong>Activity</strong> tab. If the send fails, a red error message
-            shows inside the dialog.
+            entry appears in the <strong>Activity</strong> tab. If the letter does not go, the dialog
+            says why and the invoice stays unsent.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Gave the invoice yourself, cancelling it, taking a payment off">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Gave it on paper or in WhatsApp: press <HelpKey>Send</HelpKey>, then <HelpKey>Mark as sent</HelpKey> at the bottom of the window. No letter goes.</li>
+          <li>The invoice is not needed: <HelpKey>Cancel the invoice</HelpKey> at the top. A cancelled one is not a debt; <HelpKey>Bring the invoice back</HelpKey> restores it. An invoice with a payment is not cancelled.</li>
+          <li>A payment recorded by mistake: the <HelpKey>Payments</HelpKey> tab, <HelpKey>Take the payment off</HelpKey> in its row. An administrator does it.</li>
+        </ul>
       </HelpSection>
 
       <HelpSection title="Step by step: record an incoming payment">
@@ -125,7 +133,7 @@ export default function InvoicedetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            For an acceptance act click <HelpKey>Act</HelpKey>.
+            For an acceptance act click <HelpKey>Acceptance act</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The act document opens in a new tab as HTML.
@@ -148,7 +156,7 @@ export default function InvoicedetailHelpEn() {
             configured" with a <HelpKey>Set up chain</HelpKey> button in the middle — click it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The chain builder opens with a "Trigger: invoice sent" starting node. Below it is a dashed
+            The chain builder opens with a "The chain starts when you press «Start»" starting node. Below it is a dashed
             frame to <HelpKey>Add step</HelpKey>.
           </HelpCallout>
         </HelpStep>

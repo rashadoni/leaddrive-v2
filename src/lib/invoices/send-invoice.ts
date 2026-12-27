@@ -3,10 +3,20 @@
  * recurring invoice that sends itself (src/lib/invoices/recurring-issue.ts) both come here, so neither can skip what the
  * other checks: a contract not yet in force keeps its invoice (src/lib/clm/invoice-hold.ts), the card-payment button
  * goes in when the organization takes cards, and the invoice becomes «sent» only once the mail server took it.
+ *
+ * Where it leaves from: the organization's verified domain («Почта компании»), else its own SMTP box, else the platform's
+ * address under its name. Until 2026-12-27 only the SMTP box was asked, and a company with its own domain connected
+ * could send no invoice at all. The file is the PDF of src/lib/invoice-pdf.ts.
  */
+import { randomBytes } from "node:crypto"
+import { unlink, writeFile } from "node:fs/promises"
+import path from "node:path"
 import { prisma } from "@/lib/prisma"
+import { verifiedCompanyMail } from "@/lib/company-mail/sender"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
-import { generateInvoiceHtml, getEmailTemplate } from "@/lib/invoice-html"
+import { sendEmail } from "@/lib/email"
+import { getEmailTemplate } from "@/lib/invoice-html"
+import { generateInvoicePdf, invoicePdfFilename } from "@/lib/invoice-pdf"
 import { invoiceSettingsWithStamp } from "@/lib/company-marks"
 import { assertSafeMailHeaderValue, createSecureSmtpTransport } from "@/lib/secure-smtp"
 import { ensureInvoiceViewToken, invoicePageUrl, onlinePaymentAvailability } from "@/lib/payments/kapitalbank/invoice-checkout"
@@ -16,7 +26,11 @@ export type SendInvoiceOutcome =
   | { sent: true }
   | { sent: false; code: "NOT_FOUND" }
   | { sent: false; code: "HELD"; hold: NonNullable<Awaited<ReturnType<typeof invoiceHeldByContract>>> }
-  | { sent: false; code: "SMTP_NOT_CONFIGURED" }
+  /** Neither a domain of its own, nor an SMTP box, nor the platform's address: there is nowhere to send from. */
+  | { sent: false; code: "MAIL_NOT_CONNECTED" }
+
+/** The mail server refused the letter or could not be reached: the invoice stays as it was. */
+export class InvoiceMailRefusedError extends Error {}
 
 export interface SendInvoiceInput {
   recipientEmail: string
@@ -47,9 +61,11 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
   const stripCrlf = (s: string) => s.replace(/[\r\n]/g, "")
   const smtpFrom = stripCrlf(((smtp?.fromEmail || smtp?.from || smtpUser) as string) || "")
   const fromName = stripCrlf((smtp?.fromName as string) || (invoiceSettings.companyName as string) || org?.name || "LeadDrive")
-  if (!smtpHost) return { sent: false, code: "SMTP_NOT_CONFIGURED" }
-
-  const transporter = createSecureSmtpTransport({ host: smtpHost, port: smtpPort, user: smtpUser, pass: smtpPass })
+  const ownDomain = await verifiedCompanyMail(orgId)
+  const ownBox = !!smtpHost && !ownDomain
+  // From the platform's address the customer's answer would reach nobody of the company.
+  const companyEmail = typeof invoiceSettings.companyEmail === "string" ? invoiceSettings.companyEmail.trim() : ""
+  const replyTo = !ownDomain && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(companyEmail) ? companyEmail : undefined
 
   const lang = (invoice.documentLanguage as string) || "az"
   const locale = lang === "ru" ? "ru-RU" : lang === "en" ? "en-US" : "az-AZ"
@@ -81,15 +97,36 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
   }, customEmailTemplates)
 
   const subject = assertSafeMailHeaderValue("Subject", input.subject || emailData.subject)
-  const invoiceHtml = generateInvoiceHtml(invoice, org?.name || "", await invoiceSettingsWithStamp(orgId, invoiceSettings), true)
+  const to = assertSafeMailHeaderValue("Recipient", input.recipientEmail)
+  const pdf = Buffer.from(generateInvoicePdf({
+    invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: org?.name || "", settings: await invoiceSettingsWithStamp(orgId, invoiceSettings),
+  }))
+  const filename = invoicePdfFilename(invoice.invoiceNumber)
 
-  await transporter.sendMail({
-    from: `"${fromName}" <${smtpFrom}>`,
-    to: assertSafeMailHeaderValue("Recipient", input.recipientEmail),
-    subject,
-    html: emailData.html,
-    attachments: [{ filename: `${invoice.invoiceNumber || "invoice"}.html`, content: Buffer.from(invoiceHtml, "utf-8"), contentType: "text/html" }],
-  })
+  if (ownBox) {
+    try {
+      const transporter = createSecureSmtpTransport({ host: smtpHost, port: smtpPort, user: smtpUser, pass: smtpPass })
+      await transporter.sendMail({
+        from: `"${fromName}" <${smtpFrom}>`, to, subject, html: emailData.html,
+        attachments: [{ filename, content: pdf, contentType: "application/pdf" }],
+      })
+    } catch (error) {
+      throw new InvoiceMailRefusedError(error instanceof Error ? error.message : "SMTP refused the letter")
+    }
+  } else {
+    // `sendEmail` takes a file by its path, and only from /tmp or the mail's own folder.
+    const file = path.join("/tmp", `invoice-${invoiceId.replace(/[^\w-]/g, "")}-${randomBytes(6).toString("hex")}.pdf`)
+    await writeFile(file, pdf, { mode: 0o600 })
+    try {
+      const result = await sendEmail({ to, subject, html: emailData.html, replyTo, organizationId: orgId, transactional: true, contactId: invoice.contactId ?? undefined, attachments: [{ filename, path: file }] })
+      if (!result.success) {
+        if (result.error === "SMTP not configured") return { sent: false, code: "MAIL_NOT_CONNECTED" }
+        throw new InvoiceMailRefusedError(result.error ?? "the letter was not taken")
+      }
+    } finally {
+      await unlink(file).catch(() => {})
+    }
+  }
 
   await prisma.invoice.updateMany({
     where: { id: invoiceId, organizationId: orgId },

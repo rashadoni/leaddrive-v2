@@ -323,7 +323,8 @@ export interface CreatePaymentOrderInput {
   bankDetails?: string
 }
 
-export interface UpdatePaymentOrderInput extends Partial<CreatePaymentOrderInput> {}
+/** null empties the field: a bill or an account untied from the order. */
+export type UpdatePaymentOrderInput = Partial<Omit<CreatePaymentOrderInput, "billId" | "bankAccountId" | "bankDetails">> & { billId?: string | null; bankAccountId?: string | null; bankDetails?: string | null }
 
 // Bank Account types
 export interface BankAccount {
@@ -347,6 +348,7 @@ export interface CreateBankAccountInput {
   swiftCode?: string
   currency?: string
   isDefault?: boolean
+  isActive?: boolean
 }
 
 export interface PaymentOrdersStats {
@@ -354,8 +356,8 @@ export interface PaymentOrdersStats {
   totalPending: number
   totalApproved: number
   totalExecuted: number
-  totalAmount: number
-  executedAmount: number
+  /** Money on its way (waiting for approval or approved) and already paid, each currency on its own. */
+  byCurrency: Array<{ currency: string; toPay: number; executed: number }>
 }
 
 export interface FundBalanceSourceState {

@@ -12,6 +12,10 @@ import { Label } from "@/components/ui/label"
 import { Plus, Trash2, Edit2, Building2, Star } from "lucide-react"
 import type { BankAccount, CreateBankAccountInput } from "@/lib/finance/types"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { FieldProblem } from "@/components/contracts/field-problem"
+import { usePayRefusal } from "./pay-refusal"
 
 export function BankAccountsManager() {
   const t = useTranslations("finance.ba")
@@ -22,6 +26,9 @@ export function BankAccountsManager() {
   const { canWrite, canDelete } = useFinanceAccess()
   const [showCreate, setShowCreate] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<BankAccount | null>(null)
+  const refusal = usePayRefusal()
+  const refused = { onError: (error: unknown) => { toast.error(refusal(error)) } }
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">{t("loading")}</div>
 
@@ -95,9 +102,9 @@ export function BankAccountsManager() {
                 </div>
 
                 {(canWrite || canDelete) && (
-                  <div className="flex gap-1 pt-1 border-t">
+                  <div className="flex flex-wrap gap-1 pt-1 border-t">
                     {canWrite && !acc.isDefault && acc.isActive && (
-                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => updateAccount.mutate({ id: acc.id, isDefault: true })}>
+                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => updateAccount.mutate({ id: acc.id, isDefault: true }, refused)}>
                         <Star className="w-3 h-3 mr-1" /> {t("setDefault")}
                       </Button>
                     )}
@@ -106,9 +113,14 @@ export function BankAccountsManager() {
                         <Edit2 className="w-3 h-3 mr-1" /> {t("edit")}
                       </Button>
                     )}
+                    {canWrite && (
+                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => updateAccount.mutate({ id: acc.id, isActive: !acc.isActive }, refused)} data-testid="account-close">
+                        {t(acc.isActive ? "closeAccount" : "reopenAccount")}
+                      </Button>
+                    )}
                     {canDelete && (
-                      <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => { if (confirm(t("confirmDelete"))) deleteAccount.mutate(acc.id) }}>
-                        <Trash2 className="w-3 h-3" />
+                      <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => setRemoving(acc)} data-testid="account-delete">
+                        <Trash2 className="w-3 h-3 mr-1" /> {t("deleteAccount")}
                       </Button>
                     )}
                   </div>
@@ -126,18 +138,36 @@ export function BankAccountsManager() {
         </Card>
       )}
 
-      <BankAccountDialog
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onSave={(input) => createAccount.mutate(input, { onSuccess: () => setShowCreate(false) })}
-        isPending={createAccount.isPending}
-        isEdit={false}
-      />
+      {/* Drawn anew each time: the next account does not start from what was typed for the last one. */}
+      {showCreate && (
+        <BankAccountDialog
+          open
+          onClose={() => { setShowCreate(false); createAccount.reset() }}
+          onSave={(input) => createAccount.mutate(input, { onSuccess: () => setShowCreate(false) })}
+          isPending={createAccount.isPending}
+          isEdit={false}
+          problem={createAccount.isError ? refusal(createAccount.error) : null}
+        />
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => { if (!open) setRemoving(null) }}
+          title={t("deleteTitle")}
+          description={t("deleteText", { name: removing.accountName })}
+          confirmLabel={t("deleteAccount")}
+          onConfirm={async () => {
+            try { await deleteAccount.mutateAsync(removing.id) } catch (error) { throw new Error(refusal(error)) }
+          }}
+        />
+      )}
 
       {editingAccount && (
         <BankAccountDialog
           open={!!editId}
-          onClose={() => setEditId(null)}
+          onClose={() => { setEditId(null); updateAccount.reset() }}
+          problem={updateAccount.isError ? refusal(updateAccount.error) : null}
           onSave={(input) => updateAccount.mutate({ id: editId!, ...input }, { onSuccess: () => setEditId(null) })}
           isPending={updateAccount.isPending}
           isEdit={true}
@@ -148,11 +178,13 @@ export function BankAccountsManager() {
   )
 }
 
-function BankAccountDialog({ open, onClose, onSave, isPending, isEdit, initial }: {
+function BankAccountDialog({ open, onClose, onSave, isPending, isEdit, initial, problem }: {
   open: boolean; onClose: () => void
   onSave: (input: CreateBankAccountInput) => void
   isPending: boolean; isEdit: boolean
   initial?: BankAccount
+  /** Why the server did not take it: what was typed stays. */
+  problem: string | null
 }) {
   const t = useTranslations("finance.ba")
   // A new account starts in the organisation's currency, not the browser's "USD".
@@ -218,6 +250,7 @@ function BankAccountDialog({ open, onClose, onSave, isPending, isEdit, initial }
             <input type="checkbox" checked={form.isDefault} onChange={(e) => setForm({ ...form, isDefault: e.target.checked })} className="rounded border-input" />
             <span className="text-sm">{t("isDefault")}</span>
           </label>
+          {problem && <FieldProblem text={problem} testId="account-refused" />}
         </div>
       </DialogContent>
       <DialogFooter>

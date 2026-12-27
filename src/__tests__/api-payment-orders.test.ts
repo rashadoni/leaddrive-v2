@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({
+  logAudit: vi.fn(),
   prisma: {
     paymentOrder: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     organization: { findUnique: vi.fn() },
+    bill: { findFirst: vi.fn() },
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
   },
 }))
 // The routes are built with withRlsAuth, which asks `requireAuth` who is calling.
@@ -26,7 +30,7 @@ vi.mock("@/lib/api-auth", () => {
     isAuthError: vi.fn((value: unknown) => value instanceof Response),
   }
 })
-vi.mock("@/lib/constants", () => ({ DEFAULT_CURRENCY: "AZN" }))
+vi.mock("@/lib/constants", async (importOriginal) => ({ ...(await importOriginal<object>()), DEFAULT_CURRENCY: "AZN" }))
 
 import { GET, POST } from "@/app/api/finance/payment-orders/route"
 import { prisma } from "@/lib/prisma"
@@ -54,6 +58,7 @@ function makeBadJsonReq(): NextRequest {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.mocked(prisma.$transaction).mockImplementation(((work: (tx: unknown) => unknown) => work(prisma)) as never)
   vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
   vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
 })

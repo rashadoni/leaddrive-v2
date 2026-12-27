@@ -13,6 +13,7 @@ import {
 } from "@/lib/invoice-templates"
 import { getCurrencySymbol } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { vatPercent } from "@/lib/invoices/vat-rate"
 import { actSigner, companySigner } from "@/lib/company-signer"
 import { markDataUrl, readCompanyMark } from "@/lib/company-marks"
 
@@ -47,7 +48,10 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
 
     const t = getTranslations(lang)
 
-    const html = generateActHtml(invoice, org?.name || "", inv, t, lang, await actSignatureFor(orgId, inv, invoice))
+    const productIds = [...new Set((invoice.items as Array<{ productId: string | null }>).flatMap((item) => item.productId ?? []))]
+    const products: Array<{ id: string; unit: string | null }> = productIds.length === 0 ? [] : await prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true, unit: true } })
+    const units = new Map(products.flatMap((product): Array<[string, string]> => (product.unit?.trim() ? [[product.id, product.unit.trim()]] : [])))
+    const html = generateActHtml(invoice, org?.name || "", inv, t, lang, await actSignatureFor(orgId, inv, invoice), units)
 
     const format = searchParams.get("format")
     if (format === "html") {
@@ -85,6 +89,14 @@ async function actSignatureFor(orgId: string, inv: Record<string, unknown>, invo
   return image ? markDataUrl(image) : null
 }
 
+const escHtml = (value: unknown) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+/** The unit of a row: what was written in the invoice's own column «Ö/V», else the product's. A row of neither has none. */
+function unitOf(item: { customFields?: unknown; productId?: string | null }, units: ReadonlyMap<string, string>): string {
+  const own = ((item.customFields ?? {}) as Record<string, unknown>).unit
+  return (typeof own === "string" && own.trim()) || (item.productId ? units.get(item.productId) : "") || ""
+}
+
 function generateActHtml(
   invoice: any,
   orgName: string,
@@ -93,10 +105,13 @@ function generateActHtml(
   lang: DocLanguage,
   /** A `data:` URL of the act signer's signature, or null — the line stays empty. */
   signatureDataUrl: string | null = null,
+  /** The unit of each product of the catalogue the rows name. */
+  units: ReadonlyMap<string, string> = new Map(),
 ): string {
-  const companyName = (inv.companyName as string) || orgName
+  // As the company writes itself in its requisites: «MMC» was added to every name, a second one to a name that had it.
+  const companyName = escHtml((inv.companyName as string) || orgName)
   const companyNameUpper = companyName.toUpperCase()
-  const clientCompanyName = (invoice.company?.name as string) || ""
+  const clientCompanyName = escHtml(invoice.company?.name)
   // who signs for the company, and for the act — src/lib/company-signer.ts
   const directorName = companySigner(inv).name ?? ""
   const companyLogoUrl = (inv.companyLogoUrl as string) || ""
@@ -133,7 +148,7 @@ function generateActHtml(
     dateTo: formatDate(lastDay, lang),
     subtotal: formatMoney(subtotalNum, lang),
     subtotalWords: formatMoney(subtotalNum, lang),
-    currency: getCurrencySymbol(),
+    currency: getCurrencySymbol(invoice.currency as string),
   })
 
   // Logo block
@@ -147,9 +162,9 @@ function generateActHtml(
       (item: any, i: number) => `
     <tr>
       <td style="text-align: center;">${i + 1}</td>
-      <td>${item.name}${item.description ? `<br><small style="color:#666">${item.description}</small>` : ""}</td>
-      <td style="text-align: center;">${t.unitValue}</td>
-      <td style="text-align: center;">1</td>
+      <td>${escHtml(item.name)}${item.description ? `<br><small style="color:#666">${escHtml(item.description)}</small>` : ""}</td>
+      <td style="text-align: center;">${escHtml(unitOf(item, units)) || "—"}</td>
+      <td style="text-align: center;">${decimalToNumber(item.quantity)}</td>
       <td style="text-align: right;">${formatMoney(decimalToNumber(item.unitPrice), lang)}</td>
       <td style="text-align: right;">${formatMoney(decimalToNumber(item.total), lang)}</td>
     </tr>`
@@ -371,7 +386,7 @@ ${logoHtml}
 <div class="approval-block">
   <div class="approval-col">
     <div class="label">${t.approve}</div>
-    <div class="company-name">"${companyNameUpper}" MMC${t.directorOf}</div>
+    <div class="company-name">"${companyNameUpper}"${t.directorOf}</div>
     <div>${directorName || "_______________"}</div>
     <div>______________</div>
     <div style="color: #666; font-size: 12px;">${t.signAndStamp}</div>
@@ -441,7 +456,7 @@ ${logoHtml}
       <td>${formatMoney(subtotalNum, lang)} ${invoice.currency}</td>
     </tr>
     ${discountAmount > 0 ? `<tr><td>${t.discount}:</td><td>-${formatMoney(discountAmount, lang)} ${invoice.currency}</td></tr>` : ""}
-    ${invoice.includeVat ? `<tr><td>${t.vat} (${Number(invoice.taxRate) * 100}%):</td><td>${formatMoney(taxAmount, lang)} ${invoice.currency}</td></tr>` : ""}
+    ${invoice.includeVat ? `<tr><td>${t.vat} (${vatPercent(invoice.taxRate)}%):</td><td>${formatMoney(taxAmount, lang)} ${invoice.currency}</td></tr>` : ""}
     <tr class="total-row">
       <td>${t.grandTotal}:</td>
       <td>${formatMoney(totalAmount, lang)} ${invoice.currency}</td>
@@ -457,7 +472,7 @@ ${logoHtml}
 
 <div class="signatures-block">
   <div class="sig-col">
-    <div class="sig-company">"${companyNameUpper}" MMC</div>
+    <div class="sig-company">"${companyNameUpper}"</div>
     <div>${signerTitle}</div>
     <div>${signerName}</div>
     <div>${t.signature}:${signatureDataUrl ? ` <img src="${signatureDataUrl}" alt="" style="height:44px;max-width:160px;vertical-align:middle">` : "_______________"}</div>

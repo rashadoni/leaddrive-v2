@@ -130,6 +130,16 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
   let deleteInvoicePayment!: typeof import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route").DELETE
   let deleteInvoice!: typeof import("@/app/api/v1/invoices/[id]/route").DELETE
   let readRegistry!: typeof import("@/app/api/finance/registry/route").GET
+  let orders!: {
+    create: typeof import("@/app/api/finance/payment-orders/route").POST
+    correct: typeof import("@/app/api/finance/payment-orders/[id]/route").PUT
+    submit: typeof import("@/app/api/finance/payment-orders/[id]/submit/route").POST
+    cancel: typeof import("@/app/api/finance/payment-orders/[id]/cancel/route").POST
+    undo: typeof import("@/app/api/finance/payment-orders/[id]/undo/route").POST
+  }
+  let takeOff!: typeof import("@/app/api/finance/payables/[id]/payments/[paymentId]/route").DELETE
+  let correctBill!: typeof import("@/app/api/finance/payables/[id]/route").PUT
+  let deleteAccount!: typeof import("@/app/api/finance/bank-accounts/[id]/route").DELETE
   let sequence = 0
 
   beforeAll(async () => {
@@ -167,6 +177,16 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
     deleteInvoicePayment = (await import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")).DELETE
     deleteInvoice = (await import("@/app/api/v1/invoices/[id]/route")).DELETE
     readRegistry = (await import("@/app/api/finance/registry/route")).GET
+    orders = {
+      create: (await import("@/app/api/finance/payment-orders/route")).POST,
+      correct: (await import("@/app/api/finance/payment-orders/[id]/route")).PUT,
+      submit: (await import("@/app/api/finance/payment-orders/[id]/submit/route")).POST,
+      cancel: (await import("@/app/api/finance/payment-orders/[id]/cancel/route")).POST,
+      undo: (await import("@/app/api/finance/payment-orders/[id]/undo/route")).POST,
+    }
+    takeOff = (await import("@/app/api/finance/payables/[id]/payments/[paymentId]/route")).DELETE
+    correctBill = (await import("@/app/api/finance/payables/[id]/route")).PUT
+    deleteAccount = (await import("@/app/api/finance/bank-accounts/[id]/route")).DELETE
     await bypass(() => prisma.organization.create({
       data: { id: ORG, name: "Finance Test", slug: "finance-test", modules: { crm: true, finance: true } },
     }))
@@ -275,6 +295,137 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
     expect([bill.paidAmount.toFixed(4), bill.balanceDue.toFixed(4), bill.status]).toEqual(["0.0000", "100.0000", "pending"])
     expect(await paymentsOf(billId)).toEqual([])
     expect(await registryOf(billId)).toEqual([])
+  })
+
+  // ── One bill is paid once (finance audit, 2026-12-27) ──────────────────────────
+  const payUrl = (billId: string) => `/api/finance/payables/${billId}/payments`
+  const said = async (res: Response) => ({ status: res.status, ...(await res.json() as { code?: string; details?: Record<string, unknown> }) })
+  const put = (url: string, body: unknown) => new NextRequest(`http://localhost:3000${url}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+  const totals = async (billId: string) => { const bill = await billRow(billId); return [bill.paidAmount.toFixed(2), bill.balanceDue.toFixed(2), bill.status] }
+  const orderRow = (id: string) => bypass(() => prisma.paymentOrder.findUniqueOrThrow({ where: { id } }))
+  const orderInput = (billId: string | null, amount: number, over: Record<string, unknown> = {}) => ({ counterpartyName: "Landlord LLC", amount, purpose: "Rent", ...(billId ? { billId } : {}), ...over })
+
+  it("two people paying one bill in full at once pay it once", async () => {
+    const billId = await newBill("100")
+    const answers = await Promise.all([1, 2].map(() => payBill(post(payUrl(billId), { amount: "100" }), idParams(billId))))
+    expect(answers.map((res) => res.status).sort()).toEqual([201, 409])
+    expect(await totals(billId)).toEqual(["100.00", "0.00", "paid"])
+    expect(await paymentsOf(billId)).toHaveLength(1)
+    expect(await registryOf(billId)).toHaveLength(1)
+  })
+
+  it("an order of a bill paid meanwhile is not carried out and stays approved", async () => {
+    const billId = await newBill("100")
+    const orderId = await newOrder("approved", 60, billId)
+    await bypass(() => prisma.bill.update({ where: { id: billId }, data: { paidAmount: 50, balanceDue: 50, status: "partially_paid" } }))
+
+    const answer = await said(await execute(post(`/api/finance/payment-orders/${orderId}/execute`), idParams(orderId)))
+
+    expect(answer).toMatchObject({ status: 409, code: "OVER_BALANCE", details: { left: 50 } })
+    expect((await orderRow(orderId)).status).toBe("approved")
+    expect(await totals(billId)).toEqual(["50.00", "50.00", "partially_paid"])
+    expect(await registryOf(billId)).toEqual([])
+  })
+
+  it("money an order already carries is not paid by hand; the rest of the bill is", async () => {
+    const billId = await newBill("100")
+    const orderId = await newOrder("pending_approval", 60, billId)
+    const { orderNumber } = await orderRow(orderId)
+    expect(await said(await payBill(post(payUrl(billId), { amount: "41" }), idParams(billId)))).toMatchObject({ status: 409, code: "ORDER_WAITS", details: { orderNumber } })
+    expect((await payBill(post(payUrl(billId), { amount: "40" }), idParams(billId))).status).toBe(201)
+    expect(await totals(billId)).toEqual(["40.00", "60.00", "partially_paid"])
+  })
+
+  it("two orders written at once for one bill are one order", async () => {
+    const billId = await newBill("100")
+    const answers = await Promise.all([1, 2].map(async () => said(await orders.create(post("/api/finance/payment-orders", orderInput(billId, 100))))))
+    expect(answers.map((one) => one.code ?? one.status).sort()).toEqual([201, "ANOTHER_ORDER"])
+    // In the bill's currency, whether it was named or not.
+    expect(await said(await orders.create(post("/api/finance/payment-orders", orderInput(billId, 1, { currency: "USD" }))))).toMatchObject({ status: 409, code: "CURRENCY_DIFFERS", details: { currency: "AZN" } })
+  })
+
+  it("orders written at once take different numbers", async () => {
+    const answers = await Promise.all(Array.from({ length: 4 }, async () => (await orders.create(post("/api/finance/payment-orders", orderInput(null, 5)))).json() as Promise<{ data: { orderNumber: string } }>))
+    expect(new Set(answers.map((one) => one.data.orderNumber)).size).toBe(4)
+  })
+
+  it("an approved order is cancelled, and its bill can be paid again", async () => {
+    const billId = await newBill("100")
+    const orderId = await newOrder("approved", 100, billId)
+    expect((await orders.cancel(post(`/api/finance/payment-orders/${orderId}/cancel`), idParams(orderId))).status).toBe(200)
+    expect((await orderRow(orderId)).status).toBe("cancelled")
+    expect((await payBill(post(payUrl(billId), { amount: "100" }), idParams(billId))).status).toBe(201)
+    expect(await said(await orders.cancel(post(`/api/finance/payment-orders/${orderId}/cancel`), idParams(orderId)))).toMatchObject({ status: 409, code: "STATUS_CHANGED" })
+  })
+
+  it("a rejected order is corrected, comes off its bill and goes to approval again", async () => {
+    const billId = await newBill("100")
+    const orderId = await newOrder("rejected", 100, billId)
+    await bypass(() => prisma.paymentOrder.update({ where: { id: orderId }, data: { rejectionReason: "wrong sum", rejectedAt: new Date() } }))
+    expect((await orders.correct(put(`/api/finance/payment-orders/${orderId}`, { amount: 70, billId: null, bankDetails: null }), idParams(orderId))).status).toBe(200)
+    expect(await orderRow(orderId)).toMatchObject({ status: "draft", amount: 70, billId: null, rejectionReason: null, rejectedAt: null })
+    expect((await orders.submit(post(`/api/finance/payment-orders/${orderId}/submit`), idParams(orderId))).status).toBe(200)
+    expect((await orderRow(orderId)).status).toBe("pending_approval")
+  })
+
+  it("an order executed by mistake is taken back by an administrator: the bill, the registry and the bank's line follow", async () => {
+    const billId = await newBill("100")
+    const orderId = await newOrder("approved", 40, billId)
+    expect((await execute(post(`/api/finance/payment-orders/${orderId}/execute`), idParams(orderId))).status).toBe(200)
+    const [payment] = await paymentsOf(billId)
+    const lineId = await bypass(async () => {
+      const account = await prisma.bankAccount.create({ data: { organizationId: ORG, accountName: "Main", bankName: "Bank" } })
+      const statement = await prisma.bankStatement.create({ data: { organizationId: ORG, bankAccountId: account.id, fileName: "s.xlsx", fileKey: "k", format: "table", currency: "AZN", lineCount: 1, addedCount: 1 } })
+      const line = await prisma.bankStatementLine.create({ data: {
+        organizationId: ORG, bankAccountId: account.id, statementId: statement.id, lineKey: `k-${orderId}`, bookedAt: new Date("2026-12-01"), direction: "out", amount: 40, currency: "AZN",
+        status: "done", outcome: "linked_order", paymentOrderId: orderId,
+      } })
+      return line.id
+    })
+
+    expect((await orders.undo(post(`/api/finance/payment-orders/${orderId}/undo`), idParams(orderId))).status).toBe(403)
+    signIn("admin")
+    // The payment is the order's: it is not taken off on its own.
+    expect(await said(await takeOff(remove(`${payUrl(billId)}/${payment.id}`), { params: Promise.resolve({ id: billId, paymentId: payment.id }) }))).toMatchObject({ status: 409, code: "PAYMENT_OF_ORDER" })
+    expect((await orders.undo(post(`/api/finance/payment-orders/${orderId}/undo`), idParams(orderId))).status).toBe(200)
+
+    expect(await orderRow(orderId)).toMatchObject({ status: "approved", executedAt: null })
+    expect(await totals(billId)).toEqual(["0.00", "100.00", "pending"])
+    expect(await paymentsOf(billId)).toEqual([])
+    expect(await registryOf(billId)).toEqual([])
+    expect(await bypass(() => prisma.bankStatementLine.findUniqueOrThrow({ where: { id: lineId } }))).toMatchObject({ status: "new", outcome: null, paymentOrderId: null })
+  })
+
+  it("a payment recorded by mistake comes off the bill and the registry, once, by an administrator", async () => {
+    const billId = await newBill("100")
+    await payBill(post(payUrl(billId), { amount: "30" }), idParams(billId))
+    await payBill(post(payUrl(billId), { amount: "70" }), idParams(billId))
+    const wrong = (await paymentsOf(billId)).find((payment: { amount: { toFixed: (digits: number) => string } }) => payment.amount.toFixed(2) === "70.00")!
+    const off = () => takeOff(remove(`${payUrl(billId)}/${wrong.id}`), { params: Promise.resolve({ id: billId, paymentId: wrong.id }) })
+    expect((await off()).status).toBe(403)
+    signIn("admin")
+    expect((await Promise.all([off(), off()])).map((res) => res.status).sort()).toEqual([200, 404])
+    expect(await totals(billId)).toEqual(["30.00", "70.00", "partially_paid"])
+    expect(await registryOf(billId)).toHaveLength(1)
+  })
+
+  it("a bill with a payment is not cancelled; one without is, and takes no money", async () => {
+    const paid = await newBill("100")
+    await payBill(post(payUrl(paid), { amount: "30" }), idParams(paid))
+    expect(await said(await correctBill(put(`/api/finance/payables/${paid}`, { status: "cancelled" }), idParams(paid)))).toMatchObject({ status: 409, code: "HAS_PAYMENTS" })
+    const free = await newBill("100")
+    expect((await correctBill(put(`/api/finance/payables/${free}`, { status: "cancelled" }), idParams(free))).status).toBe(200)
+    expect(await said(await payBill(post(payUrl(free), { amount: "1" }), idParams(free)))).toMatchObject({ status: 409, code: "BILL_CANCELLED" })
+  })
+
+  it("an account with a statement is kept with its lines; an empty one goes", async () => {
+    signIn("admin")
+    const [used, empty] = await bypass(() => Promise.all(["Used", "Empty"].map((accountName) => prisma.bankAccount.create({ data: { organizationId: ORG, accountName, bankName: "Bank" } }))))
+    await bypass(() => prisma.bankStatement.create({ data: { organizationId: ORG, bankAccountId: used.id, fileName: "s.xlsx", fileKey: "k", format: "table", currency: "AZN", lineCount: 1, addedCount: 1 } }))
+    const drop = (id: string) => deleteAccount(remove(`/api/finance/bank-accounts/${id}`), idParams(id))
+    expect(await said(await drop(used.id))).toMatchObject({ status: 409, code: "ACCOUNT_IN_USE" })
+    expect((await drop(empty.id)).status).toBe(200)
+    expect(await bypass(() => prisma.bankStatement.count({ where: { bankAccountId: used.id } }))).toBe(1)
   })
 
   it("a viewer is refused and the database is as it was", async () => {

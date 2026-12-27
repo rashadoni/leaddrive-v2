@@ -36,8 +36,8 @@ export default function InvoicedetailHelpAz() {
           Yuxarıda <strong>geri ox</strong> düyməsi (siyahıya qaytarır), faktura nömrəsi, status
           nişanı və varsa fakturanın başlığı durur. Sağ tərəfdə bir sıra əməliyyat düyməsi var:{" "}
           <HelpKey>Düzəliş et</HelpKey>, <HelpKey>Göndər</HelpKey>, <HelpKey>PDF yüklə</HelpKey>,{" "}
-          <HelpKey>Möhürsüz PDF</HelpKey>, <HelpKey>Akt</HelpKey>, <HelpKey>Dublikat yarat</HelpKey>{" "}
-          və qırmızı <HelpKey>Sil</HelpKey>. Onların altında üç mərhələli pipeline lenti
+          <HelpKey>Möhürsüz PDF</HelpKey>, <HelpKey>Təhvil-təslim aktı</HelpKey>, <HelpKey>Dublikat yarat</HelpKey>{" "}
+          və qırmızı <HelpKey>Sil</HelpKey>. İcazəniz olmayan düymələr göstərilmir. Onların altında üç mərhələli pipeline lenti
           (<strong>Qaralama → Göndərilib → Ödənilib</strong>) və beş KPI kartı gəlir. Daha aşağıda
           altı tab var.
         </p>
@@ -80,10 +80,18 @@ export default function InvoicedetailHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymə «Göndərilir...» yazısına keçir, sonra pəncərə bağlanır. Status nişanı{" "}
             <strong>Göndərilib</strong> olur, pipeline ikinci mərhələyə keçir və <strong>Fəaliyyət</strong>{" "}
-            tabında «Faktura göndərildi» qeydi peyda olur. Göndərmə alınmasa, pəncərənin içində
-            qırmızı xəta mesajı çıxır.
+            tabında «Faktura göndərildi» qeydi peyda olur. Məktub getməsə, pəncərə səbəbini
+            yazır və hesab göndərilməmiş qalır.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Hesabı özünüz vermisiniz, ləğv etmək, ödənişi silmək">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Hesabı kağızda və ya WhatsApp-da vermisinizsə, <HelpKey>Göndər</HelpKey> düyməsini, pəncərənin altında isə <HelpKey>Göndərilmiş kimi qeyd et</HelpKey> düyməsini basın. Məktub getmir.</li>
+          <li>Hesab artıq lazım deyilsə, yuxarıda <HelpKey>Hesabı ləğv et</HelpKey>. Ləğv edilmiş hesab borc sayılmır; <HelpKey>Hesabı geri qaytar</HelpKey> onu bərpa edir. Ödənişi olan hesab ləğv edilmir.</li>
+          <li>Ödəniş səhvən yazılıbsa, <HelpKey>Ödənişlər</HelpKey> tabında onun sətrində <HelpKey>Ödənişi sil</HelpKey>. Bunu administrator edir.</li>
+        </ul>
       </HelpSection>
 
       <HelpSection title="Addım-addım: daxil olan ödənişi qeyd et">
@@ -126,7 +134,7 @@ export default function InvoicedetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Təhvil-təslim aktı üçün <HelpKey>Akt</HelpKey> düyməsini basın.
+            Akt üçün <HelpKey>Təhvil-təslim aktı</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Akt sənədi yeni tabda HTML formatında açılır.
@@ -150,7 +158,7 @@ export default function InvoicedetailHelpAz() {
             və <HelpKey>Zəncir qur</HelpKey> düyməsi olur — onu basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Trigger: hesab-faktura göndərilməsi» başlanğıc node-u ilə zəncir qurucusu açılır.
+            «Zəncir «Başlat» düyməsi ilə başlayır» başlanğıc node-u ilə zəncir qurucusu açılır.
             Aşağıda <HelpKey>Addım əlavə et</HelpKey> üçün kəsik-kəsik çərçivə görünür.
           </HelpCallout>
         </HelpStep>

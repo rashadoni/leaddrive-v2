@@ -13,6 +13,8 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
       updateMany: vi.fn(),
     },
+    bankStatement: { count: vi.fn() },
+    paymentOrder: { count: vi.fn() },
     bankAccount: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -266,9 +268,24 @@ describe("DELETE /api/finance/bank-accounts/[id]", () => {
     expect(res.status).toBe(404)
   })
 
+  // The database deletes an account's statements with it: until 2026-12-27 one press took a year of them.
+  it.each([["statements", 2, 0], ["payment orders", 0, 1]])("keeps an account that has %s", async (_what, statements, orders) => {
+    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(prisma.bankAccount.findFirst).mockResolvedValue({ id: "ba1" } as any)
+    vi.mocked(prisma.bankStatement.count).mockResolvedValue(statements)
+    vi.mocked(prisma.paymentOrder.count).mockResolvedValue(orders)
+
+    const res = await DELETE_BANK_ACCOUNT(makeRequest("/api/finance/bank-accounts/ba1", { method: "DELETE" }), makeParams("ba1"))
+
+    expect([res.status, (await res.json()).code]).toEqual([409, "ACCOUNT_IN_USE"])
+    expect(prisma.bankAccount.delete).not.toHaveBeenCalled()
+  })
+
   it("deletes bank account", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.bankAccount.findFirst).mockResolvedValue({ id: "ba1" } as any)
+    vi.mocked(prisma.bankStatement.count).mockResolvedValue(0)
+    vi.mocked(prisma.paymentOrder.count).mockResolvedValue(0)
     vi.mocked(prisma.bankAccount.delete).mockResolvedValue({} as any)
 
     const res = await DELETE_BANK_ACCOUNT(
@@ -309,7 +326,7 @@ describe("GET /api/finance/funds", () => {
       balanceSource: "crm",
     }])
     expect(prisma.fund.findMany).toHaveBeenCalledWith({
-      where: { organizationId: "org-1" },
+      where: { organizationId: "org-1", isActive: true },
       include: { rules: true },
       orderBy: { createdAt: "asc" },
     })

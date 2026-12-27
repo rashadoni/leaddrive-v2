@@ -17,12 +17,10 @@ import { Progress } from "@/components/ui/progress"
 import { Plus, Trash2, ArrowDownToLine, ArrowUpFromLine, History, Settings2, PiggyBank, Check, Clock, Info } from "lucide-react"
 import { Hint } from "@/components/hint"
 import type { Fund } from "@/lib/finance/types"
+import { toast } from "sonner"
+import { fmt, money } from "./finance-shared"
 import { bucketByCurrency, formatBucket } from "@/lib/deal-money"
 import { useCurrencyField, useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
-
-function fmt(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
-}
 
 const FUND_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"]
 
@@ -168,7 +166,7 @@ export function FundManager() {
                       <Settings2 className="w-3 h-3 mr-1" /> {t("rulesButton")}
                     </Button>
                     {canDelete && (
-                      <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => { if (confirm(t("confirmDelete", { name: fund.name }))) deleteFund.mutate(fund.id) }}>
+                      <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => { if (confirm(t("confirmDelete", { name: fund.name }))) deleteFund.mutate(fund.id, { onError: () => { toast.error(t("deleteFailed")) } }) }}>
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     )}
@@ -223,6 +221,8 @@ function CreateFundDialog({ open, onClose, onCreate }: { open: boolean; onClose:
           setForm({ name: "", description: "", targetAmount: "", color: "#3b82f6" })
           setIdempotencyKey(crypto.randomUUID())
         },
+        // The window stays, with what was typed.
+        onError: () => { toast.error(t("createFailed")) },
       },
     )
   }
@@ -292,8 +292,9 @@ function TransactionDialog({ fundId, onClose }: { fundId: string; onClose: () =>
           setDesc("")
           setIdempotencyKey(crypto.randomUUID())
         },
-        onError: (err: any) => {
-          setTxError(err?.message || t("errorFallback"))
+        onError: (error) => {
+          const left = error instanceof FinanceApiError && error.code === "INSUFFICIENT_BALANCE" ? error.details as { left: number; currency: string } | undefined : undefined
+          setTxError(left ? t("txOver", { left: money(left.left, left.currency) }) : t("txFailed"))
         },
       }
     )

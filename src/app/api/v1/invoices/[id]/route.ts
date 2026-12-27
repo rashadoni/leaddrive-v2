@@ -6,6 +6,7 @@ import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
+import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
 import {
   invoiceDiscountError,
@@ -24,6 +25,8 @@ const itemSchema = z.object({
   discount: z.number().min(0).max(100).default(0),
   taxRate: taxRateSchema.optional().nullable(),
   sortOrder: z.number().int().default(0),
+  /** The invoice's own columns of the row («Layihə», «Ö/V»…): a correction that does not send them would erase them. */
+  customFields: z.record(z.string(), z.string()).optional().nullable(),
 })
 
 const updateSchema = z.object({
@@ -47,7 +50,7 @@ const updateSchema = z.object({
   sellerVoen: z.string().optional().nullable(),
   issueDate: z.string().optional(),
   dueDate: z.string().optional().nullable(),
-  paymentTerms: z.string().optional(),
+  paymentTerms: z.string().transform(normalPaymentTerms).optional(),
   paymentTermsDays: z.number().optional().nullable(),
   recipientEmail: z.string().optional().nullable(),
   recipientName: z.string().optional().nullable(),
@@ -160,50 +163,58 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     if (issueDate) updateData.issueDate = new Date(issueDate)
     if (dueDate !== undefined) updateData.dueDate = dueDate ? new Date(dueDate) : null
 
-    if (items || repricing) {
-      if (items) {
-        await prisma.invoiceItem.deleteMany({ where: { invoiceId: id } })
-        const itemsData = items.map((item, idx) => ({
-          invoiceId: id,
-          productId: item.productId || undefined,
-          name: item.name,
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          discount: item.discount,
-          taxRate: item.taxRate,
-          total: calculateItemTotal(item),
-          sortOrder: item.sortOrder || idx,
+    // Marked as sent by hand (paper, WhatsApp): the day it left is today, as a letter's would be.
+    if (d.status === "sent" && existing.status === "draft" && !existing.sentAt) updateData.sentAt = new Date()
+
+    // The rows and the totals are one fact: a failure between them used to leave an invoice without its rows.
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (items || repricing) {
+        if (items) {
+          await tx.invoiceItem.deleteMany({ where: { invoiceId: id } })
+          await tx.invoiceItem.createMany({
+            data: items.map((item, idx) => ({
+              invoiceId: id,
+              productId: item.productId || undefined,
+              name: item.name,
+              description: item.description,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount: item.discount,
+              taxRate: item.taxRate,
+              total: calculateItemTotal(item),
+              sortOrder: item.sortOrder || idx,
+              customFields: item.customFields ?? undefined,
+            })),
+          })
+        }
+
+        // Reprice against the items that will actually be stored: the request's,
+        // or the ones already on the row when this is a discount-only change.
+        const pricedItems = items ?? (await tx.invoiceItem.findMany({
+          where: { invoiceId: id },
+          select: { quantity: true, unitPrice: true, discount: true, taxRate: true },
+        })).map((it: { quantity: unknown; unitPrice: unknown; discount: unknown; taxRate: number | null }) => ({
+          quantity: decimalToNumber(it.quantity),
+          unitPrice: decimalToNumber(it.unitPrice),
+          discount: decimalToNumber(it.discount),
+          taxRate: it.taxRate,
         }))
-        await prisma.invoiceItem.createMany({ data: itemsData })
+
+        const totals = calculateInvoiceTotals(pricedItems, discountType, discountValue, taxRate, includeVat)
+        // Persist the normalized rate so the row stops disagreeing with its own
+        // taxAmount, rather than leaving 18 in place to be re-read next time.
+        updateData.taxRate = taxRate
+        updateData.subtotal = totals.subtotal
+        updateData.discountAmount = totals.discountAmount
+        updateData.taxAmount = totals.taxAmount
+        updateData.totalAmount = totals.totalAmount
+        updateData.balanceDue = calculateBalance(totals.totalAmount, decimalToNumber(existing.paidAmount))
       }
 
-      // Reprice against the items that will actually be stored: the request's,
-      // or the ones already on the row when this is a discount-only change.
-      const pricedItems = items ?? (await prisma.invoiceItem.findMany({
-        where: { invoiceId: id },
-        select: { quantity: true, unitPrice: true, discount: true, taxRate: true },
-      })).map((it: { quantity: unknown; unitPrice: unknown; discount: unknown; taxRate: number | null }) => ({
-        quantity: decimalToNumber(it.quantity),
-        unitPrice: decimalToNumber(it.unitPrice),
-        discount: decimalToNumber(it.discount),
-        taxRate: it.taxRate,
-      }))
-
-      const totals = calculateInvoiceTotals(pricedItems, discountType, discountValue, taxRate, includeVat)
-      // Persist the normalized rate so the row stops disagreeing with its own
-      // taxAmount, rather than leaving 18 in place to be re-read next time.
-      updateData.taxRate = taxRate
-      updateData.subtotal = totals.subtotal
-      updateData.discountAmount = totals.discountAmount
-      updateData.taxAmount = totals.taxAmount
-      updateData.totalAmount = totals.totalAmount
-      updateData.balanceDue = calculateBalance(totals.totalAmount, decimalToNumber(existing.paidAmount))
-    }
-
-    await prisma.invoice.updateMany({
-      where: { id, organizationId: orgId },
-      data: updateData,
+      await tx.invoice.updateMany({
+        where: { id, organizationId: orgId },
+        data: updateData,
+      })
     })
     const invoice = await prisma.invoice.findFirst({
       where: { id, organizationId: orgId },

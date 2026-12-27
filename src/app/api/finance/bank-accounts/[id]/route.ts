@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
 import { z, ZodError } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
@@ -41,17 +42,31 @@ export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { o
     })
   }
 
-  const account = await prisma.bankAccount.update({ where: { id }, data })
+  // A closed account is not the one new payments start from.
+  const account = await prisma.bankAccount.update({ where: { id }, data: data.isActive === false ? { ...data, isDefault: false } : data })
   return NextResponse.json({ data: account })
 })
 
-// DELETE — delete bank account
+// DELETE — an account nothing was written on. The database deletes an account's statements with it, so one that has
+// them, or payment orders, or documents of the books, is refused: it is closed instead (`isActive: false`), as «Contracts» do.
 export const DELETE = withRlsAuth<RouteContext>("finance", "delete", async (_req, { orgId }, { params }) => {
   const { id } = await params
 
   const existing = await prisma.bankAccount.findFirst({ where: { id, organizationId: orgId } })
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  await prisma.bankAccount.delete({ where: { id } })
+  const [statements, orders] = await Promise.all([
+    prisma.bankStatement.count({ where: { organizationId: orgId, bankAccountId: id } }),
+    prisma.paymentOrder.count({ where: { organizationId: orgId, bankAccountId: id } }),
+  ])
+  const inUse = () => NextResponse.json({ error: "ACCOUNT_IN_USE", code: "ACCOUNT_IN_USE", details: { statements, orders } }, { status: 409 })
+  if (statements > 0 || orders > 0) return inUse()
+  try {
+    await prisma.bankAccount.delete({ where: { id } })
+  } catch (e) {
+    // A document of the books stands on it: their foreign key says so.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") return inUse()
+    throw e
+  }
   return NextResponse.json({ success: true })
 })

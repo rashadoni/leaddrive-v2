@@ -2,8 +2,7 @@ import { NextResponse } from "next/server"
 import { z, ZodError } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
-import { nextOrderNumber, orderPrefix } from "@/lib/finance/payment-order-number"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
+import { createPaymentOrder, orderRefused } from "@/lib/finance/payment-orders"
 import { parseMoneyAmount } from "@/lib/finance/bill-payment"
 
 const createSchema = z.object({
@@ -54,29 +53,10 @@ export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId 
     return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid amount" }, { status: 400 })
   }
 
-  // The next number, in the organization's language: «ÖT-004», «ПП-004», «PO-004».
-  const [org, numbers] = await Promise.all([
-    prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
-    prisma.paymentOrder.findMany({ where: { organizationId: orgId }, select: { orderNumber: true } }),
-  ])
-  const orderNumber = nextOrderNumber(orderPrefix(org?.settings), numbers.map((order: { orderNumber: string }) => order.orderNumber))
-
-  const order = await prisma.paymentOrder.create({
-    data: {
-      organizationId: orgId,
-      orderNumber,
-      counterpartyName: data.counterpartyName,
-      counterpartyId: data.counterpartyId || null,
-      billId: data.billId || null,
-      bankAccountId: data.bankAccountId || null,
-      amount,
-      currency: data.currency || DEFAULT_CURRENCY,
-      purpose: data.purpose,
-      paymentMethod: data.paymentMethod || "bank_transfer",
-      bankDetails: data.bankDetails || null,
-      createdBy: userId || null,
-    },
-  })
-
-  return NextResponse.json({ data: order }, { status: 201 })
+  try {
+    const order = await createPaymentOrder(orgId, userId || null, { ...data, amount })
+    return NextResponse.json({ data: order }, { status: 201 })
+  } catch (e) {
+    return orderRefused(e)
+  }
 })

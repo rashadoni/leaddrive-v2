@@ -35,7 +35,7 @@ export default function InvoicedetailHelpRu() {
           Сверху — <strong>стрелка назад</strong> (возвращает к списку), номер счёта, бейдж статуса и,
           если задан, заголовок счёта. Справа ряд кнопок действий: <HelpKey>Редактировать</HelpKey>,{" "}
           <HelpKey>Отправить</HelpKey>, <HelpKey>Скачать PDF</HelpKey>, <HelpKey>PDF без печати</HelpKey>,{" "}
-          <HelpKey>Акт</HelpKey>, <HelpKey>Дублировать</HelpKey> и красная <HelpKey>Удалить</HelpKey>.
+          <HelpKey>Акт приёма-передачи</HelpKey>, <HelpKey>Дублировать</HelpKey> и красная <HelpKey>Удалить</HelpKey>. Кнопки, менять которыми вам нельзя, не показываются.
           Под ними — трёхэтапная лента pipeline (<strong>Черновик → Отправлен → Оплачен</strong>) и
           пять KPI-карточек. Ниже — шесть вкладок.
         </p>
@@ -77,10 +77,18 @@ export default function InvoicedetailHelpRu() {
           <HelpCallout kind="see" label="Что вы увидите">
             Кнопка сменится на «Отправка...», затем окно закроется. Бейдж статуса станет{" "}
             <strong>Отправлен</strong>, pipeline перейдёт на второй этап, а на вкладке{" "}
-            <strong>Активность</strong> появится запись «Счёт отправлен». Если отправка не удалась, в
-            окне покажется красное сообщение об ошибке.
+            <strong>Активность</strong> появится запись «Счёт отправлен». Если письмо не ушло, окно скажет
+            почему, а счёт останется неотправленным.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Отдали счёт сами, отменить счёт, снять оплату">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Отдали счёт на бумаге или в WhatsApp — нажмите <HelpKey>Отправить</HelpKey> и внизу окна <HelpKey>Отметить отправленным</HelpKey>. Письмо не уйдёт.</li>
+          <li>Счёт больше не нужен — <HelpKey>Отменить счёт</HelpKey> вверху. Отменённый не считается долгом; вернуть его можно кнопкой <HelpKey>Вернуть счёт</HelpKey>. Счёт с оплатой не отменяется.</li>
+          <li>Оплата записана по ошибке — вкладка <HelpKey>Платежи</HelpKey>, <HelpKey>Снять оплату</HelpKey> в её строке. Это делает администратор.</li>
+        </ul>
       </HelpSection>
 
       <HelpSection title="Пошагово: записать поступивший платёж">
@@ -123,7 +131,7 @@ export default function InvoicedetailHelpRu() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Для акта приёма-передачи нажмите <HelpKey>Акт</HelpKey>.
+            Для акта приёма-передачи нажмите <HelpKey>Акт приёма-передачи</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Что вы увидите">
             Документ акта откроется в новой вкладке в формате HTML.
@@ -146,7 +154,7 @@ export default function InvoicedetailHelpRu() {
             и кнопку <HelpKey>Настроить цепочку</HelpKey> по центру — нажмите её.
           </p>
           <HelpCallout kind="see" label="Что вы увидите">
-            Откроется конструктор цепочки с начальным узлом «Триггер: отправка счёта». Ниже — пунктирная
+            Откроется конструктор цепочки с начальным узлом «Цепочка начинается по кнопке «Запустить»». Ниже — пунктирная
             рамка <HelpKey>Добавить шаг</HelpKey>.
           </HelpCallout>
         </HelpStep>

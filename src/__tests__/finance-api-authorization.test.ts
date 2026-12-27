@@ -272,6 +272,8 @@ const MAY: Record<string, Record<TestAction, readonly TestRole[]>> = {
 
 /** A POST that reads. Named here so the list of exceptions is visible. */
 const READS_THROUGH_POST = new Set(["cost-model/ai-analysis"])
+/** A POST that takes a payment back: an administrator's, as every deletion here. */
+const DELETES_THROUGH_POST = new Set(["finance/payment-orders/[id]/undo"])
 
 interface Endpoint {
   label: string
@@ -291,7 +293,7 @@ for (const [namespace, scope] of Object.entries(NAMESPACES)) {
       if (typeof mod[method] !== "function") continue
       const action: TestAction = method === "GET" || (method === "POST" && READS_THROUGH_POST.has(route))
         ? "read"
-        : method === "DELETE" ? "delete" : "write"
+        : method === "DELETE" || DELETES_THROUGH_POST.has(route) ? "delete" : "write"
       endpoints.push({
         label: `${method} /api/${route}`,
         url: `http://localhost/api/${route.replace(/\[[^\]]+\]/g, "x1")}`,
@@ -724,13 +726,28 @@ describe("paying a vendor bill", () => {
     expect([money(bill().paidAmount), money(bill().balanceDue), bill().status]).toEqual(["99.9900", "0.0100", "partially_paid"])
   })
 
-  it("a payment larger than the debt settles the bill and never shows a negative balance", async () => {
+  // Until 2026-12-27 it was taken and the bill showed 150 paid of 100: the way one bill was paid twice.
+  it("a payment larger than the debt is refused and says what is left", async () => {
     seedBill()
     signIn("admin")
+    await pay(40)
+    const before = snapshot()
 
-    await pay(150)
+    const res = await pay(60.01)
 
-    expect([money(bill().paidAmount), money(bill().balanceDue), bill().status]).toEqual(["150.0000", "0.0000", "paid"])
+    expect([res.status, await res.json()]).toEqual([409, { error: "OVER_BALANCE", code: "OVER_BALANCE", details: { left: 60, currency: "AZN" } }])
+    expect(snapshot()).toEqual(before)
+  })
+
+  it.each([["paid", "BILL_PAID"], ["cancelled", "BILL_CANCELLED"]])("a %s bill takes no payment", async (status, code) => {
+    seedBill({ status })
+    signIn("admin")
+    const before = snapshot()
+
+    const res = await pay(10)
+
+    expect([res.status, (await res.json()).code]).toEqual([409, code])
+    expect(snapshot()).toEqual(before)
   })
 
   it.each(["12abc", "-500", 0, -1, "1e3", "abc", "", 1.23456, "1,000"])(

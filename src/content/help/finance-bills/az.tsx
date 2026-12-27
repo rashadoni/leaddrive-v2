@@ -63,6 +63,8 @@ export default function FinanceBillsHelpAz() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Ödənişi olan hesabın valyutasını dəyişməyə.</li>
           <li>Artıq ödənilmiş məbləğdən az məbləğ yazmağa.</li>
+          <li>Qalandan çox ödəməyə və ya hesabı ikinci dəfə ödəməyə: nə düymə ilə, nə də ödəniş tapşırığı ilə.</li>
+          <li>Ödənişi olan hesabı ləğv etməyə. Əvvəlcə administrator onu silir: <HelpKey>Dəyiş</HelpKey> → «Hesab üzrə ödənişlər» → <HelpKey>Ödənişi sil</HelpKey>.</li>
           <li>Eyni təchizatçının eyni ildə eyni nömrəli ikinci hesabını daxil etməyə. Başqa təchizatçıda nömrə eyni ola bilər.</li>
         </ul>
       </HelpSection>
