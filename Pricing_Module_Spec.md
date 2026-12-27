@@ -65,7 +65,7 @@
 
 Фиксированный порядок групп для отображения и отчётности:
 ```
-['Tabia', 'AFI', 'Azmade', 'PMD', 'Novex', 'Azersheker', 'Separated']
+['Qrup A', 'Qrup B', 'Qrup C', 'Qrup D', 'Qrup E', 'Qrup F', 'Separated']
 ```
 
 ### 2.5 Категории → Агрегация
@@ -139,8 +139,8 @@ adjusted = base × (1 + global/100) × (1 + group/100) × (1 + category/100) × 
 let _pricingAdjustments = {
   global: 0,                      // число -50..100
   groups: {                       // { "GroupName": 15, ... }
-    "Tabia": 15,
-    "AFI": 0
+    "Qrup A": 15,
+    "Qrup B": 0
   },
   categories: {                   // { "CategoryName": 10, ... }
     "IT Infrastructure": 10
@@ -149,7 +149,7 @@ let _pricingAdjustments = {
     "EXCELSIOR": 20
   },
   group_dates: {                  // { "GroupName": "YYYY-MM-DD" }
-    "Tabia": "2026-07-01"
+    "Qrup A": "2026-07-01"
   },
   category_dates: {               // { "CategoryName": "YYYY-MM-DD" }
   },
@@ -243,7 +243,7 @@ for month_index in range(12):  # 0=Jan .. 11=Dec
         cell_color = WHITE
 ```
 
-**Пример:** `group_dates["Tabia"] = "2026-07-01"` (eff_month=6)
+**Пример:** `group_dates["Qrup A"] = "2026-07-01"` (eff_month=6)
 - Янв-Июн (0-5): базовая цена, белый фон
 - Июл-Дек (6-11): скорр. цена, зелёный фон
 
@@ -401,17 +401,17 @@ CREATE TABLE price_changes (
    → GET /api/pricing/data
    → Отрисовка таблицы компаний, графиков, слайдеров
 
-2. Пользователь двигает ползунок "Tabia +15%"
-   → updatePricingGroup('Tabia', 15)
+2. Пользователь двигает ползунок "Qrup A +15%"
+   → updatePricingGroup('Qrup A', 15)
    → updatePricingDisplay()
    → KPI карточки пересчитаны в реальном времени
 
-3. Пользователь ставит дату "01.07.2026" для Tabia
-   → updatePricingGroupDate('Tabia', '2026-07-01')
+3. Пользователь ставит дату "01.07.2026" для Qrup A
+   → updatePricingGroupDate('Qrup A', '2026-07-01')
 
 4. Нажимает "Экспорт → Template 1"
    → POST /api/pricing/export
-     { template: "1", adjustments: {global:0, groups:{Tabia:15}, ...}, effective_date: null }
+     { template: "1", adjustments: {global:0, groups:{Qrup A:15}, ...}, effective_date: null }
    → Backend: base_data сохранён, adjusted_data = apply_adjustments(...)
    → Строится Excel: Янв-Июн = база, Июл-Дек = +15% (зелёный)
    → Файл скачан

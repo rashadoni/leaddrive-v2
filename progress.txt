@@ -161,7 +161,7 @@ WHAT'S DONE:
 - Full budgeting module deployed at /budgeting with 5 tabs: Рабочая область, P&L, Прогноз, Сравнение, Планы
 - 2 plans: Q1 2026 (Факт) and Q2 2026 (Бюджет компании)
 - Data sources: Revenue forecast from Excel (Sales forecast 2026.xlsx), Expense facts from /profitability (cost model)
-- Revenue facts from pricing_profiles (616,367/mo real sales, NOT serviceRevenues 673,625)
+- Revenue facts from pricing_profiles (real monthly sales, NOT serviceRevenues)
 - i18n: 3 languages (ru/en/az), useTranslations connected
 - ForecastTab: monthly matrix with inline edit, BudgetForecastEntry in DB
 - WorkspaceTab: editable grid (Plan/Fact/Variance), no Forecast column
@@ -235,7 +235,7 @@ DATA SOURCES:
 - /profitability → overhead_costs table (18 items with category, label, amount, isAnnual, isAdmin, targetService)
 - /profitability → cost_employees table (department, grossSalary)
 - Excel: /Users/rashadoni/Documents/Copy of Sales forecast 2026.xlsx (revenue forecast by service by month)
-- pricing_profiles table → real monthly revenue per client (total 616,367/mo)
+- pricing_profiles table → real monthly revenue per client
 
 DB IDs:
 - Org: cmmxg74k10000td3rr37dl6am

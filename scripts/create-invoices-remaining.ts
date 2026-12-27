@@ -1,39 +1,17 @@
 /**
  * Second pass: Create invoices for companies that didn't match by name
  */
+import { readFileSync } from "node:fs"
 import type { PrismaClient } from "@prisma/client"
 import { makeScriptPrisma } from "./_rls.mjs"
 
 let prisma!: PrismaClient
 
-// Manual mapping: pricingCode → company name in DB
-const MANUAL_MAP: Record<string, string> = {
-  "TABİA": "Tabia",
-  "SPS": "Shamakhipalace",
-  "PBA": "Pashabank",
-  "CENTRAL POİNT": "Centralpoint",
-  "AGHDAM CİTY": "Aghdamcityhotel",
-  "LSWR": "Lankaransprings",
-  "GALALTI": "Qalaalti Resort",
-  "CHENOT PALACE": "Chenotpalacegabala",
-  "AFİ": "Afigroup",
-  "GREEN PLANT": "Greenplant",
-  "GALA OLIVES": "Galaolives",
-  "LACHEQ": "Lecheq",
-  "SHAMKİR AP": "Shamkiragropark",
-  "ZAFAR BAGLARİ": "Zafarbaglari",
-  "PMD GROUP": "Pmdgroup",
-  "PMD PROJECTS": "Pmdprojects",
-  "DESIGN BUREAU": "Designbureau",
-  "GLC": "Grandlogistics",
-  "MER GROUP": "Mergroup",
-  "QUKZ": "Qubakz",
-  "ATS FOOD": "Atsfood",
-  "NOVEX AGRO": "Novexagro",
-  "AZSF": "", // no match - skip
-  "DOST AGROPARK": "Dostagropark",
-  "REVERI": "Revery",
-}
+// Manual mapping: pricingCode → company name in DB (an empty name — skip). The names are a customer list and this
+// repository is public: they are read from a private file, `--map <file.json>`: {"CODE": "Company name"}.
+const mapFile = process.argv[process.argv.indexOf("--map") + 1]
+if (!process.argv.includes("--map") || !mapFile) throw new Error("--map <file.json> is required")
+const MANUAL_MAP: Record<string, string> = JSON.parse(readFileSync(mapFile, "utf8"))
 
 async function main() {
   prisma = await makeScriptPrisma()

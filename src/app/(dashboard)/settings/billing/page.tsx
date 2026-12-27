@@ -1,13 +1,11 @@
 "use client"
 
-import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowRight, CreditCard, FileText, Gauge } from "lucide-react"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { CreditCard, FileText, Gauge } from "lucide-react"
 
 export default function BillingPage() {
   const ts = useTranslations("settings")
@@ -53,22 +51,6 @@ export default function BillingPage() {
           </CardHeader>
         </Card>
       </div>
-
-      <Card className="border-dashed">
-        <CardHeader>
-          <CardTitle>{tb("title")}</CardTitle>
-          <CardDescription>{tb("subtitle")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-2xl text-sm text-muted-foreground">{tb("subscribeDialogDesc")}</p>
-          <Button asChild className="gap-2 sm:shrink-0">
-            <Link href="/billing/subscriptions">
-              {tb("title")}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   )
 }

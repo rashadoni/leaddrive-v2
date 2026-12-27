@@ -301,7 +301,7 @@ export const navItems: NavItem[] = [
   // read that), so `module: "finance"` here would move all of Finance under
   // Sales. A tenant with Sales and without Finance would see this entry and get
   // "module not enabled" from the API; no such tenant existed on 2026-10-07.
-  { module: "sales", href: "/settings/sales-forecast", icon: TrendingUp, tKey: "salesForecastSettings", group: "Sales", permissionScope: "budgeting" },
+  { module: "sales", href: "/settings/sales-forecast", icon: TrendingUp, tKey: "salesForecastSettings", group: "Sales", permissionScope: "budgeting", menuHidden: true },
   { module: "sales", href: "/settings/territories", icon: MapPin, tKey: "territories", group: "Sales" },
   { module: "sales", href: "/settings/lead-rules", icon: Filter, tKey: "leadRules", searchKeys: ["leadRulesFormer"], group: "Sales" },
   { module: "sales", href: "/settings/web-to-lead", icon: Globe, tKey: "webToLead", searchKeys: ["webToLeadFormer"], group: "Sales" },
@@ -419,7 +419,10 @@ export const navItems: NavItem[] = [
   { module: "support", href: "/settings/macros", icon: Keyboard, tKey: "macros", searchKeys: ["macrosFormer"], group: "Support", supportSection: "rules" },
   { module: "support", href: "/support/ai-settings", icon: Bot, tKey: "supportAiNav", group: "Support", addon: "ai", allowedRoles: ["admin", "superadmin"], supportSection: "rules" },
   { module: "finance", href: "/invoices", icon: FileSpreadsheet, tKey: "invoices", group: "Finance" },
-  { module: "finance", href: "/billing/subscriptions", icon: RefreshCw, tKey: "subscriptionsOverview", group: "Finance" },
+  // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
+  // subscriptions nobody can create, the profitability and the price list of one IT company, and the sales plan by
+  // departments nobody can add. Their pages, data and gates stay; they open by address.
+  { module: "finance", href: "/billing/subscriptions", icon: RefreshCw, tKey: "subscriptionsOverview", group: "Finance", menuHidden: true },
   // The scopes are the ones the APIs behind these two pages are gated by
   // (/api/finance → `finance`, /api/cost-model → `profitability`). Sales and
   // support have neither, and a menu entry whose every request is refused is
@@ -427,8 +430,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
   // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
   { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
-  { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability" },
-  { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance" },
+  { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability", menuHidden: true },
+  { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance", menuHidden: true },
   // ── Signatures & Requests ────────────────────────────────────────────────
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13):
   // its own module, off unless a tenant is given it.
