@@ -10,12 +10,15 @@ import type { McpPerson } from "./person"
 import type { McpCaller } from "./tools"
 import { openSigned, signed } from "./tokens"
 import { Refused, type Made, type Prepared, type WriteToolDefinition } from "./write-kit"
+import { LOYALTY_TOOLS } from "./write-loyalty"
+import { MARKETING_TOOLS } from "./write-marketing"
 import { MEETING_TOOLS } from "./write-meetings"
 import { PROCUREMENT_TOOLS } from "./write-procurement"
 import { PRODUCTION_TOOLS } from "./write-production"
 import { RECORD_TOOLS } from "./write-records"
 import { ROUTE_TOOLS } from "./write-routes"
 import { SALES_TOOLS } from "./write-sales"
+import { SOCIAL_TOOLS } from "./write-social"
 import { STOCK_DRAFTS, STOCK_TOOLS } from "./write-stock"
 import { TASK_WORK_TOOLS } from "./write-task-work"
 import { TICKET_TOOLS } from "./write-tickets"
@@ -25,8 +28,10 @@ import { TICKET_TOOLS } from "./write-tickets"
  * meetings, and quotes, invoices and contracts as drafts; since 2026-12-25 («начинай») tickets, stock documents and field
  * routes, the last two as drafts too: goods move and an employee is told only from the CRM; since 2026-12-26 («давай») a
  * task's comments and checklist, purchases (an order to a supplier as a draft), services and results of meetings, and
- * the workshop. Money and staff are never written from here (owner, 2026-12-26: «деньги и кадры… не включай, думаю рискованно»):
- * no payments, accounting, cash desk, deposits or personnel. Nothing here deletes, sends to a customer or signs: the
+ * the workshop; since 2026-12-27 («маркетинг, лояльность, соцсети») segments, letter templates, campaigns as drafts,
+ * rewards switched off, and what is decided about a finding. Money and staff are never written from here (owner, 2026-12-26: «деньги и кадры… не включай, думаю рискованно»):
+ * no payments, accounting, cash desk, deposits or personnel; nor loyalty points: they pay at the till, and the customer is
+ * told of every movement in WhatsApp. Nothing here deletes, sends to a customer or signs: the
  * server cannot tell the person's «yes» from the assistant's own, so what cannot be taken back keeps its button in the
  * CRM. A new kind needs its own decision by the owner.
  *
@@ -40,6 +45,7 @@ import { TICKET_TOOLS } from "./write-tickets"
 const TOOLS: Record<string, WriteToolDefinition> = {
   ...RECORD_TOOLS, ...MEETING_TOOLS, ...SALES_TOOLS, ...TICKET_TOOLS, ...STOCK_TOOLS, ...ROUTE_TOOLS,
   ...TASK_WORK_TOOLS, ...PROCUREMENT_TOOLS, ...PRODUCTION_TOOLS,
+  ...MARKETING_TOOLS, ...LOYALTY_TOOLS, ...SOCIAL_TOOLS,
 }
 export const WRITE_TOOL_NAMES = Object.keys(TOOLS)
 export const isWriteTool = (name: string) => Object.hasOwn(TOOLS, name)
@@ -118,6 +124,7 @@ const HREF: Record<string, (id: string) => string> = {
   ticket: (id) => `/tickets/${id}`, ticket_comment: () => "/tickets", mtm_route: () => "/mtm/routes",
   purchase_request: (id) => `/procurement/requests/${id}`, purchase_order: (id) => `/procurement/orders/${id}`, supplier: () => "/procurement/suppliers",
   production_order: (id) => `/manufacturing/orders/${id}`, booking_page: () => "/meetings/services",
+  campaign: (id) => `/campaigns/${id}`, segment: () => "/segments", email_template: () => "/email-templates", loyalty_reward: () => "/loyalty/builder", social_mention: () => "/social-monitoring",
   ...Object.fromEntries(STOCK_DRAFTS.map(({ type, page }) => [type, (id: string) => `${page}/${id}`])),
 }
 const done = (name: string, made: Made, again: boolean): Answer =>
