@@ -342,7 +342,7 @@ const SENT: Record<Locale, Record<string, string>> = {
       expect(telegram).toHaveLength(3)
       expect(telegram[0].text).toBe(`🔴 <b>${says.overdueBills}</b>\n\n• B-1 — Landlord LLC: ${says.overdueBill}\n\n📎 <a href="${APP_URL}/finance?tab=payables">${says.open}</a>`)
       expect(telegram[1].text).toContain(`🔴 <b>${says.overdueInvoices}</b>`)
-      expect(telegram[1].text).toContain(`${APP_URL}/finance?tab=receivables`)
+      expect(telegram[1].text).toContain(`${APP_URL}/invoices?view=customers`)
       expect(telegram[2].text).toContain(`⏰ <b>${says.deadlines}</b>\n\n<b>${says.toPay}</b>\n• B-2 — Landlord LLC: `)
       expect(telegram[2].text).toContain(`<b>${says.awaiting}</b>\n• INV-2 — Kamran: `)
       expect(letters().map((letter) => letter.subject)).toEqual([says.overdueBills, says.overdueInvoices, says.deadlinesSubject])

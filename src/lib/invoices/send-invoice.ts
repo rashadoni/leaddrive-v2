@@ -79,14 +79,14 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
   const formatMoney = (n: unknown) => Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2 })
   const formatDate = (dt: unknown) => dt ? new Date(dt as string).toLocaleDateString(locale) : "—"
 
-  // A card-payment button when the organization takes card payments and this invoice can be paid by card. A failure
-  // here never stops the e-mail.
+  // The page of the invoice, with a card-payment button when the organization takes cards and this one can be paid so.
+  // A failure here never stops the e-mail: the PDF is in it.
   let payUrl: string | undefined
+  let viewUrl: string | undefined
   try {
-    if ((await onlinePaymentAvailability(orgId, invoice)).available) {
-      const token = await ensureInvoiceViewToken(orgId, invoiceId)
-      if (token) payUrl = invoicePageUrl(token, lang)
-    }
+    const token = await ensureInvoiceViewToken(orgId, invoiceId)
+    if (token) viewUrl = invoicePageUrl(token, lang)
+    if (viewUrl && (await onlinePaymentAvailability(orgId, invoice)).available) payUrl = viewUrl
   } catch (error) {
     console.error("[invoices/send] pay link failed", error)
   }
@@ -107,6 +107,7 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
     dueDate: formatDate(invoice.dueDate),
     customMessage: !reminder && input.message ? asHtml(input.message) : undefined,
     payUrl,
+    viewUrl,
   }, reminder ? { [lang]: { ...customEmailTemplates?.[lang], body: reminder.body } } : customEmailTemplates)
 
   const subject = assertSafeMailHeaderValue("Subject", input.subject || reminder?.subject || emailData.subject)

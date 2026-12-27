@@ -19,11 +19,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    invoice: { findMany: vi.fn(), count: vi.fn() },
+    invoice: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn(async ({ by }: { by: string[] }) => (by[0] === "status" ? [{ status: "sent", _count: { _all: 2 } }] : [])) },
     invoicePayment: { findMany: vi.fn() },
+    invoiceReminder: { findMany: vi.fn(async () => []) },
+    organization: { findUnique: vi.fn(async () => ({ settings: {}, plan: "professional", addons: [], features: ["finance"], modules: {} })) },
   },
 }))
-vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn() }))
+vi.mock("@/lib/org-default-currency", () => ({ resolveOrgDefaultCurrency: async () => "AZN" }))
+vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn(), requireAuth: vi.fn(async () => ({ orgId: "org-1", userId: "u-1", role: "manager" })), isAuthError: () => false }))
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}${JSON.stringify(values)}` : key,
@@ -41,9 +44,11 @@ vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 
 import InvoicesPage from "@/app/(dashboard)/invoices/page"
+import { InvoiceFigures } from "@/components/invoices/board/invoice-figures"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { GET as STATS } from "@/app/api/v1/invoices/stats/route"
 import { GET as LIST } from "@/app/api/v1/invoices/route"
+import { GET as BOARD } from "@/app/api/v1/invoices/board/route"
 import { invoiceStats, type InvoiceStatsRow } from "@/lib/invoices/stats"
 import { prisma } from "@/lib/prisma"
 import { getOrgId, getSession } from "@/lib/api-auth"
@@ -214,6 +219,7 @@ describe("Invoices page, for an organisation billing 1 000 AZN and 500 USD", () 
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "http://localhost")
         if (url.pathname === "/api/v1/invoices/stats") return STATS(new Request(url) as never)
+        if (url.pathname === "/api/v1/invoices/board") return BOARD(Object.assign(new Request(url), { nextUrl: url }) as never)
         if (url.pathname === "/api/v1/invoices") return LIST(new Request(url) as never)
         if (url.pathname === "/api/v1/recurring-invoices") return new Response(JSON.stringify({ success: true, data: [] }))
         return new Response(JSON.stringify({ error: "unexpected " + url.pathname }), { status: 404 })
@@ -231,27 +237,19 @@ describe("Invoices page, for an organisation billing 1 000 AZN and 500 USD", () 
     expect(JSON.stringify(json)).not.toMatch(/1500/)
   })
 
-  it("shows the manat and the dollars apart on the cards, and 1 500 nowhere", async () => {
+  it("says the debt in manat and the dollars apart, and 1 500 nowhere", async () => {
     await renderPage()
-    const text = container.textContent ?? ""
-    // formatBucket groups thousands in the runtime's locale.
-    expect(text).toMatch(/1[,\s  ]?000 ₼/)
-    expect(text).toContain("+ 500 $ · 1")
-    expect(text).not.toMatch(FIFTEEN_HUNDRED)
+    expect(container.querySelector('[data-testid="hero-total"]')!.textContent).toBe("1,000.00\u00a0₼")
+    expect(container.querySelector('[data-testid="hero-other"]')!.textContent).toContain("500.00\u00a0$")
+    expect(container.textContent).not.toMatch(FIFTEEN_HUNDRED)
   })
 
-  it("keeps the tiles and the payment bar per currency on the Analytics tab", async () => {
+  it("keeps the currencies apart in the group's sum and among «Figures»", async () => {
     await renderPage()
-    const tab = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "analytics")
-    expect(tab, "Analytics tab button").toBeTruthy()
-    await act(async () => {
-      tab!.click()
-    })
+    expect(container.querySelector('[data-testid="part-wait"] h2 + span')!.textContent).toContain("1,000.00\u00a0₼ + 500.00\u00a0$")
+    await act(async () => { root.render(createElement(TooltipProvider, null, createElement(InvoiceFigures))) })
     await settle()
-    const text = container.textContent ?? ""
-    expect(text).not.toMatch(FIFTEEN_HUNDRED)
-    const bar = container.querySelector('[data-testid="invoices-payment-progress"]')?.textContent ?? ""
-    expect(bar).toMatch(/1[,\s  ]?000\.00 AZN/)
-    expect(bar).toMatch(/USD: 0\.00 \/ 500\.00 · 0%/)
+    expect(container.textContent).toMatch(/1[,\s  ]?000/)
+    expect(container.textContent).not.toMatch(FIFTEEN_HUNDRED)
   })
 })

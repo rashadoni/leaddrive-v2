@@ -8197,7 +8197,7 @@
     "invJourneyCta": "Konfiqurasiya",
     "finAgingTitle": "90+ gün = silinmə riski",
     "finAgingDesc": "Ən köhnələrə fokuslanın. Onlar təhlükə altındadır.",
-    "finAgingCta": "AR açın",
+    "finAgingCta": "Borcluları aç",
     "finApprTitle": "Ödəniş: 4 mərhələ + Telegram",
     "finApprDesc": "Yaratma→təsdiq→icra. Telegram-da bildiriş.",
     "finApprCta": "Bildirişləri qurun",
@@ -8471,12 +8471,12 @@
       "listDesc": "Dinamik seqmentlər üçün kontakt sayı real vaxtda yenilənir. Azalır? Aktivlik düşür — yenidən cəlb kampaniyası vaxtıdır."
     },
     "invoices": {
-      "statsTitle": "Pul axını bir baxışda",
-      "statsDesc": "'Vaxtı keçmiş'-ə baxın — bu sizə borclu olan pullardır. Filtrləmək və xatırlatma göndərmək üçün klikləyin.",
-      "newTitle": "Sövdələrə bağlayın",
-      "newDesc": "Fakturaları həmişə sövdələrə bağlayın — sövdə üzrə gəliri izləyir və rentabellik hesabatlarını qidalandırır.",
-      "listTitle": "Pulu izləyin",
-      "listDesc": "Qırmızı sətirlər = vaxtı keçib. Xatırlatma göndərmək və ya ödəniş qeyd etmək üçün klikləyin. AI vaxtı keçmiş fakturaları xatırlatma zəncirinə avtomatik qeydiyyat edir."
+      "statsTitle": "Müştərilərin borcu",
+      "statsDesc": "Yuxarıda ümumi borc, altında onun neçə gün gecikdiyi durur. Sütuna basın — siyahıda yalnız həmin hesablar qalacaq.",
+      "newTitle": "Yeni hesab — üç sual",
+      "newDesc": "Kimə, nəyə görə, nə vaxta qədər. Sağda sənədin özü görünür, ona görə göndərməzdən əvvəl hər şeyi yoxlayırsınız.",
+      "listTitle": "Gecikənlər birinci durur",
+      "listDesc": "Hər sətirdə bir düymə var: gecikənə xatırlatmaq, qaralamanı göndərmək, ödənişi yazmaq. Adın üstünə basanda hesabın özü açılır."
     },
     "finance": {
       "figuresTitle": "Üç rəqəm",

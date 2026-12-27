@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import type { FinanceDashboardData, PayablesStats, ReceivablesData } from "@/lib/finance/types"
+import type { FinanceDashboardData, PayablesStats } from "@/lib/finance/types"
 
 const overviewIn = (currency: string, changed: Partial<FinanceDashboardData> = {}): FinanceDashboardData => ({
   currency, currencies: ["AZN", "USD"], year: 2026, dateFrom: null, dateTo: null,
@@ -53,7 +53,6 @@ vi.mock("@/lib/finance/hooks", () => {
   const idle = () => ({ mutate: vi.fn(), isPending: false })
   return {
     useFinanceDashboard: asking((currency) => state.overview ?? overviewIn(currency)),
-    useReceivables: asking((currency): ReceivablesData => ({ currency, currencies: ["AZN", "USD"], total: 70, overdueTotal: 0, overdueCount: 0, aging, topDebtors: [], overdueInvoices: [] })),
     usePayablesStats: asking((currency): PayablesStats => ({ currency, currencies: ["AZN", "USD"], total: 70, overdueTotal: 0, overdueCount: 0, aging, topVendors: [{ vendorName: "Hosting", amount: 70, billCount: 1 }] })),
     usePayables: () => ({ isLoading: false, data: [
       { id: "b-1", billNumber: "B-1", vendorName: "Hosting", title: "Hosting", status: "pending", totalAmount: 70, balanceDue: 70, currency: "USD", dueDate: null, issueDate: "2026-03-01T00:00:00.000Z" },
@@ -84,7 +83,6 @@ vi.mock("recharts", async (importOriginal) => {
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { organizationId: "org-1", role: "admin" } }, status: "authenticated" }) }))
 
 import { APDashboard } from "@/components/finance/ap-dashboard"
-import { ARDashboard } from "@/components/finance/ar-dashboard"
 import { FinanceDashboard } from "@/components/finance/finance-dashboard"
 import { FundManager } from "@/components/finance/fund-manager"
 import { PaymentsDashboard } from "@/components/finance/payments-dashboard"
@@ -173,8 +171,8 @@ describe("«İcmal»", () => {
   })
 })
 
-describe("«Debitor», «Kreditor», «Ödənişlər», «Fondlar»", () => {
-  it.each([["Debitor", ARDashboard], ["Kreditor", APDashboard]] as const)("%s shows one currency and changes it", async (_name, screen) => {
+describe("«Kreditor», «Ödənişlər», «Fondlar»", () => {
+  it.each([["Kreditor", APDashboard]] as const)("%s shows one currency and changes it", async (_name, screen) => {
     const text = await show(screen)
     expect(text).toContain("70 ₼")
     await press("USD")

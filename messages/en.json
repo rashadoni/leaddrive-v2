@@ -8197,7 +8197,7 @@
     "invJourneyCta": "Configure",
     "finAgingTitle": "Aging 90+ days = write-off risk",
     "finAgingDesc": "Focus collection efforts on 90+ day receivables first — they're at highest risk.",
-    "finAgingCta": "View AR",
+    "finAgingCta": "See who owes",
     "finApprTitle": "Payment orders need approval",
     "finApprDesc": "Create → Submit → Approve → Execute. Telegram notification on execution.",
     "finApprCta": "Configure alerts",
@@ -8471,12 +8471,12 @@
       "listDesc": "Contact count updates in real-time for dynamic segments. Shrinking? Engagement is dropping — time for a re-engagement campaign."
     },
     "invoices": {
-      "statsTitle": "Cash Flow at a Glance",
-      "statsDesc": "Watch 'Overdue' — that's money you should have. Click it to filter overdue invoices and send payment reminders.",
-      "newTitle": "Link to Deals",
-      "newDesc": "Always link invoices to deals — tracks revenue per deal and feeds profitability reports. Set net30/net60 to auto-calculate due dates.",
-      "listTitle": "Follow the Money",
-      "listDesc": "Red rows = overdue. Click to send reminders or record payments. AI auto-enrolls overdue invoices in payment reminder journeys."
+      "statsTitle": "What customers owe",
+      "statsDesc": "The whole debt on top, how many days late it is under it. Press a column and only those invoices stay in the list.",
+      "newTitle": "A new invoice — three questions",
+      "newDesc": "For whom, what for, by when. The document itself stands on the right, so you check it before it goes.",
+      "listTitle": "The late ones stand first",
+      "listDesc": "Every row has one button: remind of a late one, send a draft, record a payment. Press the name to open the invoice."
     },
     "finance": {
       "figuresTitle": "Three figures",

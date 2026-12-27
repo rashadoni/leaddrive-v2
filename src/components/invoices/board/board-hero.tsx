@@ -84,12 +84,21 @@ function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () => void
   const send = async () => {
     setBusy(true)
     try {
-      const answer = await askInvoices<{ sent: number; failed: { invoiceId: string }[] }>("/api/v1/invoices/remind", "POST", { invoiceIds: [...picked] })
+      // Ten letters a request: a hundred in one would outlive the time a page is waited for.
+      const answer = { sent: 0, failed: [] as { invoiceId: string }[] }
+      const ids = [...picked]
+      for (let from = 0; from < ids.length; from += 10) {
+        const part = await askInvoices<typeof answer>("/api/v1/invoices/remind", "POST", { invoiceIds: ids.slice(from, from + 10) })
+        answer.sent += part.sent
+        answer.failed.push(...part.failed)
+      }
       if (answer.failed.length > 0) toast.warning(t("bulk.some", { sent: answer.sent, failed: answer.failed.length }))
       else toast.success(t("bulk.done", { count: answer.sent }))
       onDone()
     } catch (error) {
       toast.error(words.refusal(error))
+      // Some may have gone before it stopped: the list is read again, and who was written to is not offered twice.
+      setAsked(false)
     } finally {
       setBusy(false)
     }

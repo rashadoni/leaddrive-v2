@@ -128,6 +128,7 @@ describe("a new invoice", () => {
       root.render(createElement(CreateInvoicePage))
     })
     await settle()
+    await act(async () => { document.querySelector<HTMLElement>('[data-testid="form-extra-open"]')!.click() })
     expect(currencySelect().value).toBe("AZN")
   })
 })

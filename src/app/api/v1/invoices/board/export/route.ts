@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { getTranslations } from "next-intl/server"
+import { createTranslator } from "next-intl"
 import { withRlsAuth } from "@/lib/with-rls"
 import { buildXlsxWorkbook, contentDispositionAttachment } from "@/lib/export/tabular"
 import { listSearchTerm } from "@/lib/list-view"
@@ -14,7 +14,7 @@ export const GET = withRlsAuth("invoices", "read", async (req, { orgId }) => {
   const group = params.get("group")
   const locale = LANGUAGES.includes(params.get("lang") ?? "") ? params.get("lang")! : "az"
   try {
-    const t = await getTranslations({ locale, namespace: "invoiceBoard" })
+    const t = createTranslator({ locale, messages: (await import(`../../../../../../../messages/${locale}.json`)).default, namespace: "invoiceBoard" })
     const rows = await loadBoardForFile(orgId, { group: (BOARD_GROUPS as readonly string[]).includes(group ?? "") ? (group as BoardGroup) : null, search: listSearchTerm(params) })
     const workbook = buildXlsxWorkbook([{
       name: t("title"),

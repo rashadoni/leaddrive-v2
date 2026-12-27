@@ -290,10 +290,12 @@ export function getEmailTemplate(
     orgName: string; invoiceNumber: string; total: string; currency: string; dueDate: string; customMessage?: string
     /** The invoice page with a card-payment button; only when the invoice can be paid online. */
     payUrl?: string
+    /** The invoice page alone, when it cannot be paid by card: there the customer opens it and takes the PDF. */
+    viewUrl?: string
   },
   customTemplates?: Record<string, EmailTemplateFields>
 ): { subject: string; html: string } {
-  const { orgName, invoiceNumber, total, currency, dueDate, customMessage, payUrl } = data
+  const { orgName, invoiceNumber, total, currency, dueDate, customMessage, payUrl, viewUrl } = data
   const vars: Record<string, string> = { orgName, invoiceNumber, total, currency, dueDate }
 
   const subjectTemplates: Record<string, string> = {
@@ -329,7 +331,7 @@ export function getEmailTemplate(
       <br>
       <strong style="font-size: 24px; letter-spacing: 0.5px;">${total} ${currency}</strong>
     </div>
-    ${payUrl ? `<p style="text-align: center; margin: 0 0 20px;"><a href="${escapeHtmlAttribute(payUrl)}" style="display: inline-block; background: #0f766e; color: white; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 28px; border-radius: 6px;">${lang === 'ru' ? 'Оплатить картой' : lang === 'en' ? 'Pay by card' : 'Kartla ödə'}</a></p>` : ''}
+    ${payUrl ? `<p style="text-align: center; margin: 0 0 20px;"><a href="${escapeHtmlAttribute(payUrl)}" style="display: inline-block; background: #0f766e; color: white; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 28px; border-radius: 6px;">${lang === 'ru' ? 'Оплатить картой' : lang === 'en' ? 'Pay by card' : 'Kartla ödə'}</a></p>` : viewUrl ? `<p style="text-align: center; margin: 0 0 20px;"><a href="${escapeHtmlAttribute(viewUrl)}" style="display: inline-block; background: #0f766e; color: white; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 28px; border-radius: 6px;">${lang === 'ru' ? 'Открыть счёт' : lang === 'en' ? 'Open the invoice' : 'Hesabı aç'}</a></p>` : ''}
     <p style="font-size: 13px; color: #666; margin: 16px 0 8px;">📎 ${closing}</p>
     <hr style="border: none; border-top: 1px solid #e0f2f1; margin: 16px 0;">
     <p style="font-size: 12px; color: #999; margin: 0;">${note}</p>

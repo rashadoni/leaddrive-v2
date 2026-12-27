@@ -86,7 +86,9 @@ async function letter(orgId: string, invoiceId: string, input: { to: string; mes
     const outcome = await sendInvoiceToClient(orgId, invoiceId, { recipientEmail: input.to, message: input.message, reminder: true })
     if (outcome.sent) { await end("sent"); return { ok: true } }
     const code: RemindRefusal = outcome.code === "HELD" ? "CONTRACT_NOT_SIGNED" : outcome.code
-    await end("failed", code)
+    // Nothing left the company, so a day of the plan is given back: the mail may be connected, or the contract signed, within its grace.
+    if (input.plan) await prisma.invoiceReminder.deleteMany({ where: { id, organizationId: orgId } })
+    else await end("failed", code)
     return { ok: false, code, ...(outcome.code === "HELD" ? { contractNumber: outcome.hold.contractNumber } : {}) }
   } catch (error) {
     await end("failed", "MAIL_FAILED")
@@ -163,7 +165,8 @@ async function plansOf(orgId: string, today: string, max: number): Promise<{ sen
     if (chain) continue
     const outcome = await letter(orgId, invoice.id, { to, plan: { day, dueOn: new Date(`${dueOn}T00:00:00.000Z`) } })
     if (outcome.ok) result.sent += 1
-    else { result.failed += 1; if (outcome.code === "MAIL_NOT_CONNECTED") break }
+    else if (outcome.code === "MAIL_NOT_CONNECTED") break
+    else if (outcome.code !== "CONTRACT_NOT_SIGNED") result.failed += 1
   }
   return result
 }
