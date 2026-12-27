@@ -21,6 +21,8 @@ export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(l
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
 export const EVENING = ["personnel-reports"]
+/** The word the seed takes: a morning, or a year with somebody gone and a month of pay approved. */
+export const SEEDS = { ...MORNING, "personnel-analytics": "year" }
 export const BEFORE_NINE = "08:52", MIDDAY = "14:20", AFTER_SIX = "18:20", PER_MACHINE = 5
 
 export function filmPlan(lessons, languages) {
@@ -43,5 +45,5 @@ export function filmPlan(lessons, languages) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [first, second] = process.argv.slice(2)
   if (!second) throw new Error('usage: film-plan.mjs "<lessons>" "<languages>" | --seed <lesson> | --more <lesson>')
-  console.log(first === "--seed" ? MORNING[second] ?? "" : first === "--more" ? (OWNER_MONEY.includes(second) ? sectionOf(second) : "") : JSON.stringify(filmPlan(first, second)))
+  console.log(first === "--seed" ? SEEDS[second] ?? "" : first === "--more" ? (OWNER_MONEY.includes(second) ? sectionOf(second) : "") : JSON.stringify(filmPlan(first, second)))
 }

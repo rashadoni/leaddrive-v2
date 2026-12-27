@@ -8,7 +8,7 @@ import { waitingInvoices } from "@/lib/erp/crm-invoice-store"
 import { debtAges, debtTurnover, unpaidInvoices, type DebtAges, type DebtMove, type DebtPaper, type DebtSide, type DebtTurnover, type OpenDebt, type UnpaidInvoices } from "@/lib/erp/debt-reports"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { wallClock } from "@/lib/erp/document-writes"
-import type { BookKind } from "@/lib/erp/documents"
+import { SETTLEMENT_KIND, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationClock, organizationNow } from "@/lib/erp/organization-clock"
 
@@ -30,8 +30,8 @@ export async function organizationName(orgId: string, legalEntityId?: string): P
 }
 /** Documents by what the reports call them. */
 export async function readPapers(orgId: string, ids: readonly string[]): Promise<Record<string, DebtPaper>> {
-  const rows: { id: string; kind: string; number: string; date: Date }[] = ids.length ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: once(ids) } }, select: { id: true, kind: true, number: true, date: true } }) : []
-  return Object.fromEntries(rows.map((row) => [row.id, { id: row.id, kind: row.kind as BookKind, number: row.number, date: wallClock(row.date) }]))
+  const rows: { id: string; kind: string; number: string; date: Date; paperNumber: string }[] = ids.length ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: once(ids) } }, select: { id: true, kind: true, number: true, date: true, paperNumber: true } }) : []
+  return Object.fromEntries(rows.map((row) => [row.id, { id: row.id, kind: row.kind as BookKind, /** An invoice of before the books is known by its own number (card 042). */ number: row.kind === SETTLEMENT_KIND && row.paperNumber ? row.paperNumber : row.number, date: wallClock(row.date) }]))
 }
 async function readNames(orgId: string, parties: readonly string[], contracts: readonly string[], papers: readonly string[]): Promise<DebtNames> {
   const [companies, agreements, documents] = [

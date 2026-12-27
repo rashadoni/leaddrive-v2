@@ -457,9 +457,9 @@ export default function KnowledgeBasePage() {
     >
 
       <section aria-label={t("librarySummaryLabel")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Shelf picture="kabinet/docs" count={summary.total} label={t("articles")} pressed={filterStatus === "all"} onClick={() => setStatusFilter("all")} />
-        <Shelf picture="documents/thanks" count={summary.published} label={t("publishedArticles")} pressed={filterStatus === "published"} onClick={() => setStatusFilter("published")} />
-        <Shelf picture="documents/template" count={summary.draft} label={t("draftArticles")} pressed={filterStatus === "draft"} onClick={() => setStatusFilter("draft")} />
+        <Shelf picture="kabinet/docs" count={summary.total} label={t("articles", { count: summary.total })} pressed={filterStatus === "all"} onClick={() => setStatusFilter("all")} />
+        <Shelf picture="documents/thanks" count={summary.published} label={t("publishedArticles", { count: summary.published })} pressed={filterStatus === "published"} onClick={() => setStatusFilter("published")} />
+        <Shelf picture="documents/template" count={summary.draft} label={t("draftArticles", { count: summary.draft })} pressed={filterStatus === "draft"} onClick={() => setStatusFilter("draft")} />
         <div className={cn(PANEL, "flex items-center gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-2")}><Picture name="kabinet/colleagues" className="max-sm:h-9 max-sm:w-9" /><span><span className="block text-[26px] font-extrabold leading-none tabular-nums">{summary.views}</span><span className="mt-1 block text-[15px] font-semibold leading-tight">{t("views")}</span></span></div>
       </section>
 

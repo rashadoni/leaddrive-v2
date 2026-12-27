@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client"
 import { divideByAdvances, type StandingAdvance, type StandingVat, type TakenAdvance } from "@/lib/erp/advance-offset"
 import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { vatInside } from "@/lib/erp/payments"
+import { RATE_OF_KIND, vatInside, type VatKind } from "@/lib/erp/payments"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -28,6 +28,8 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   // What follows an invoice (card 040): of a buyer's return — its VAT and the money we owe him; of a return to a supplier — the goods through
   // «Претензии», their VAT, the debt that falls and the difference with the cost; of a correction — the advance and the VAT back in the budget.
   | "return.vat" | "return.vatExpense" | "return.owed" | "return.cost" | "return.supplierVat" | "return.debt" | "return.difference" | "return.advance" | "return.restore"
+  // «Ввод остатков» (card 042): what there was on the day the books begin, each against «Вспомогательный счёт» 000; the goods have been here since card 026.
+  | "opening.supplier" | "opening.supplierAdvance" | "opening.customer" | "opening.customerAdvance" | "opening.inputVat" | "opening.splitVat" | "opening.money" | "opening.budget" | "opening.budgetOver"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -51,8 +53,9 @@ export interface VatLine {
   /**
    * «Начислено» — by the invoice. «Оплачено» of a sale — with the customer, cost and VAT apart; of a purchase — for the offset, by the sum
    * of the payment. `settled` — the same payment with the supplier, by its «Сумма НДС» (rule D-26v). `recognized` — in the budget. `written` — off to the costs (rule P-14a).
+   * `claimed` — the VAT of an invoice of the days before the books that is still to be taken (rule A-83): its debt says «charged», the balance of the VAT this.
    */
-  event: "charged" | "paid" | "settled" | "recognized" | "written"; date: string
+  event: "charged" | "paid" | "settled" | "recognized" | "written" | "claimed"; date: string
   /** Without VAT. */
   amount: string; vat: string
 }
@@ -295,9 +298,9 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
              WHERE l."organizationId" = ${orgId} AND l."side" = ${side} AND l."debtKind" = 'advance' AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND l."contractId" = ${head.contractId} AND ${before}
              GROUP BY 1 HAVING SUM(l."amount") > 0) a
       JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = a."documentId" AND d."kind" <> 'supplier_return'
-      LEFT JOIN (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE l."kind" WHEN 'vat.due' THEN l."amount" ELSE -l."amount" END) AS "vat"
+      LEFT JOIN (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE WHEN l."kind" IN ('vat.due', 'opening.splitVat') THEN l."amount" ELSE -l."amount" END) AS "vat"
                    FROM "erp_facts" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
-                  WHERE l."organizationId" = ${orgId} AND l."kind" IN ('vat.due', 'vat.back', 'advance.vat') AND ${before} GROUP BY 1) v ON v."documentId" = a."documentId"
+                  WHERE l."organizationId" = ${orgId} AND l."kind" IN ('vat.due', 'vat.back', 'advance.vat', 'opening.splitVat') AND ${before} GROUP BY 1) v ON v."documentId" = a."documentId"
      ORDER BY d."date", d."number"`) as StandingAdvance[]
   const rates = side === "supplier" ? await bankRatesOf(tx, orgId, advances.map((one) => ({ documentId: one.documentId, contractId: head.contractId }))) : null
   const vat = (await tx.$queryRaw`
@@ -306,7 +309,7 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
               FROM "erp_vat_events" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
              WHERE l."organizationId" = ${orgId} AND l."side" = ${side === "customer" ? "sale" : "purchase"} AND l."event" IN ('charged', ${side === "customer" ? "paid" : "settled"}) AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND ${before}
              GROUP BY 1 HAVING SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) > 0 OR SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) > 0) s
-      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out', 'customer_return', 'receipt_correction')
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out', 'customer_return', 'receipt_correction', 'settlement')
      ORDER BY d."date", d."number"`) as StandingVat[]
   return { advances: rates ? advances.map((one) => ({ ...one, bankRate: rates.get(one.documentId) ?? null })) : advances, vat }
 }
@@ -326,6 +329,11 @@ export async function bankRatesOf(tx: Tx, orgId: string, payments: readonly { do
        AND EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."basedOnId" AND v."side" = 'purchase' AND v."event" = 'paid' HAVING SUM(v."amount") > 0)
      GROUP BY d."id"`) as { id: string; vatRate: VatRate | null }[]
   for (const row of over) if (row.vatRate) found.set(row.id, row.vatRate)
+  // Of an advance that was there before the books began the register keeps what the opening balance says of it: «Вид списания оплаты» (rule A-83).
+  const opened = (await tx.$queryRaw`
+    SELECT "settlementDocumentId" AS "id", "vatKind" FROM "erp_opening_lines"
+     WHERE "organizationId" = ${orgId} AND "debtKind" = 'advance' AND "vatKind" IS NOT NULL AND "settlementDocumentId" IN (${Prisma.join(payments.map((one) => one.documentId))})`) as { id: string; vatKind: VatKind }[]
+  for (const row of opened) found.set(row.id, RATE_OF_KIND[row.vatKind])
   return found
 }
 

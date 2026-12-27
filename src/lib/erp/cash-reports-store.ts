@@ -8,6 +8,7 @@ import { bankAccountLabels, readBankAccounts } from "@/lib/erp/bank-accounts-sto
 import { CASH_PLACE, moneyFlow, moneyStanding, type MoneyFlow, type MoneyMove, type MoneyPaper, type MoneyPlace, type MoneyStanding, type MoneyWay } from "@/lib/erp/cash-reports"
 import { organizationName, readPapers } from "@/lib/erp/debt-reports-store"
 import { fromUnits, SCALE } from "@/lib/erp/document-math"
+import { OPENING_BALANCE_KIND } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 
@@ -61,16 +62,17 @@ export async function readMoneyFlow(orgId: string, asked: MoneyFlowAsked): Promi
   const account = place && place !== CASH_PLACE ? accounts.find((one) => one.id === place) : undefined
   if (place && place !== CASH_PLACE && !account) throw new ErpRefusal("BANK_ACCOUNT_NOT_FOUND", 404)
   const on = place === CASH_PLACE ? "" : place
+  // The money the books began with did not come from anywhere (card 042): it stood there, even on the evening it was entered of.
   const [opening] = (await prisma.$queryRaw`
-    SELECT COALESCE(SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END), 0)::text AS "amount" FROM "erp_cash_entries"
-     WHERE "organizationId" = ${orgId} AND "date" < ${from}::date AND (${legalEntityId ?? ""} = '' OR "legalEntityId" = ${legalEntityId ?? ""}) AND (${place} = '' OR "bankAccountId" = ${on})`) as { amount: string }[]
+    SELECT COALESCE(SUM(CASE c."direction" WHEN 'in' THEN c."amount" ELSE -c."amount" END), 0)::text AS "amount" FROM "erp_cash_entries" c JOIN "erp_documents" d ON d."organizationId" = c."organizationId" AND d."id" = c."documentId"
+     WHERE c."organizationId" = ${orgId} AND (c."date" < ${from}::date OR d."kind" = ${OPENING_BALANCE_KIND} AND c."date" < ${to}::date + 1) AND (${legalEntityId ?? ""} = '' OR c."legalEntityId" = ${legalEntityId ?? ""}) AND (${place} = '' OR c."bankAccountId" = ${on})`) as { amount: string }[]
   // A storno moves the money of the document it takes back, below zero, by the articles of that document.
   const rows = (await prisma.$queryRaw`
     SELECT c."documentId", c."bankAccountId" AS "accountId", c."direction" AS "way", SUM(c."amount")::text AS "amount", COALESCE(o."id", d."id") AS "baseId", COALESCE(o."operation", d."operation", '') AS "operation", COALESCE(o."cashFlowItemId", d."cashFlowItemId", '') AS "itemId"
       FROM "erp_cash_entries" c
       JOIN "erp_documents" d ON d."organizationId" = c."organizationId" AND d."id" = c."documentId"
       LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
-     WHERE c."organizationId" = ${orgId} AND c."date" >= ${from}::date AND c."date" < ${to}::date + 1 AND (${legalEntityId ?? ""} = '' OR c."legalEntityId" = ${legalEntityId ?? ""}) AND (${place} = '' OR c."bankAccountId" = ${on})
+     WHERE c."organizationId" = ${orgId} AND d."kind" <> ${OPENING_BALANCE_KIND} AND c."date" >= ${from}::date AND c."date" < ${to}::date + 1 AND (${legalEntityId ?? ""} = '' OR c."legalEntityId" = ${legalEntityId ?? ""}) AND (${place} = '' OR c."bankAccountId" = ${on})
      GROUP BY 1, 2, 3, 5, 6, 7 HAVING SUM(c."amount") <> 0`) as (Omit<MoneyMove, "parts"> & { baseId: string })[]
   const lines: { documentId: string; cashFlowItemId: string | null; amount: unknown }[] = rows.length
     ? await prisma.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: [...new Set(rows.map((one) => one.baseId))] } }, select: { documentId: true, cashFlowItemId: true, amount: true }, orderBy: [{ documentId: "asc" }, { lineNo: "asc" }] }) : []

@@ -26,7 +26,7 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
     ],
   },
   { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }, { id: "access", href: `${HOME}/access` }] },
-  { id: "start", items: [{ id: "opening" }] },
+  { id: "start", items: [{ id: "opening", href: `${HOME}/opening` }] },
 ]
 
 /** The order an organization is prepared in. The opening balances are always the last. */
