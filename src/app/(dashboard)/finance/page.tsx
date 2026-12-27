@@ -1,12 +1,12 @@
 "use client"
 
 import { SetupHelperInvite } from "@/components/setup-helper/setup-helper-invite"
-import { useSearchParams } from "next/navigation"
+import { useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FinanceDashboard } from "@/components/finance/finance-dashboard"
-import { ARDashboard } from "@/components/finance/ar-dashboard"
 import { APDashboard } from "@/components/finance/ap-dashboard"
 import { BankDashboard } from "@/components/finance/bank-dashboard"
 import { FundManager } from "@/components/finance/fund-manager"
@@ -15,12 +15,15 @@ import { EQaimeDashboard } from "@/components/finance/e-qaime-dashboard"
 import { VatDashboard } from "@/components/finance/vat-dashboard"
 import { orgFromSession } from "@/lib/nav-items"
 import { VAT_FEATURE } from "@/lib/finance/vat/types"
-import { LayoutDashboard, FileText, CreditCard, PiggyBank, Banknote, FileSpreadsheet, Landmark, Receipt } from "lucide-react"
+import { LayoutDashboard, CreditCard, PiggyBank, Banknote, FileSpreadsheet, Landmark, Receipt } from "lucide-react"
 import { ArrowLeft } from "lucide-react"
 import { FinancePanel } from "@/components/finance/finance-panel"
 import { DidYouKnow } from "@/components/did-you-know"
 import { HelpButton } from "@/components/help/help-button"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
+
+/** Who owes and for how long, with the invoices one press away (src/components/invoices/board). */
+const DEBTORS = "/invoices?view=customers"
 
 /**
  * «Finance» opens on its panel (owner 2026-12-21: «панель сделай как все модули»); a section is `?tab=<section>`, as
@@ -31,12 +34,12 @@ export default function FinancePage() {
   const tp = useTranslations("finance.panel")
   const tn = useTranslations("nav")
   const searchParams = useSearchParams()
+  const router = useRouter()
   const { data: session } = useSession()
   const vatOn = orgFromSession(session?.user).modules?.[VAT_FEATURE] === true
 
   const TABS = [
     { value: "overview", label: t("tabOverview"), icon: LayoutDashboard },
-    { value: "receivables", label: t("tabAR"), icon: FileText },
     { value: "payables", label: t("tabAP"), icon: CreditCard },
     { value: "bank", label: t("tabBank"), icon: Landmark },
     { value: "funds", label: t("tabFunds"), icon: PiggyBank },
@@ -46,8 +49,11 @@ export default function FinancePage() {
   ]
   const asked = searchParams.get("tab")
   const section = TABS.some((tab) => tab.value === asked) ? asked : null
+  // «Дебиторка» is a view of «Счета» since 2026-12-27; notices, saved links and the panel still name it by its old address.
+  useEffect(() => { if (asked === "receivables") router.replace(DEBTORS) }, [asked, router])
   // A plain entry of the history (`null` state) is what `useSearchParams` follows without asking the server for the page.
   const open = (value: string | null) => {
+    if (value === "receivables") return router.push(DEBTORS)
     window.history.pushState(null, "", value ? `/finance?tab=${value}` : "/finance")
     window.scrollTo?.(0, 0)
   }
@@ -82,7 +88,6 @@ export default function FinancePage() {
           </div>
 
           <TabsContent value="overview"><FinanceDashboard /></TabsContent>
-          <TabsContent value="receivables"><ARDashboard /></TabsContent>
           <TabsContent value="payables"><APDashboard /></TabsContent>
           <TabsContent value="bank"><BankDashboard /></TabsContent>
           <TabsContent value="funds"><FundManager /></TabsContent>

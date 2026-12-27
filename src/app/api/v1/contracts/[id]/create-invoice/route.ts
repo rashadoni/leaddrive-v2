@@ -39,6 +39,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import { prisma } from "@/lib/prisma"
 import { requireAuth, isAuthError } from "@/lib/api-auth"
 import { getMobileAuth } from "@/lib/mobile-auth"
@@ -282,6 +283,7 @@ export async function POST(
     }
     const invoice = await tx.invoice.create({
       data: {
+        reminderPlan: await planForNewInvoice(orgId),
         organizationId: orgId,
         invoiceNumber,
         title: contract.title,

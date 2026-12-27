@@ -12,7 +12,6 @@ import type { FinancePanel } from "./panel-types"
 import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
   FinanceDashboardData,
-  ReceivablesData,
   PayablesStats,
   Bill,
   BillPayment,
@@ -109,25 +108,6 @@ export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: strin
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
       if (currency) qs.set("currency", currency)
       return apiFetch<FinanceDashboardData>(`/api/finance/dashboard?${qs}`, orgId)
-    },
-    enabled: !!orgId,
-    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
-  })
-}
-
-// ─── Receivables (A/R) ─────────────────────────────────────────────────────
-
-export function useReceivables(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "receivables", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
-    queryFn: () => {
-      const qs = new URLSearchParams()
-      if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
-      if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
-      if (currency) qs.set("currency", currency)
-      const suffix = qs.toString() ? `?${qs}` : ""
-      return apiFetch<ReceivablesData>(`/api/finance/receivables${suffix}`, orgId)
     },
     enabled: !!orgId,
     placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),

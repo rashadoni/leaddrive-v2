@@ -22,6 +22,8 @@ vi.mock("@/lib/prisma", () => ({
     journeyEnrollment: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     journey: { update: vi.fn(), updateMany: vi.fn() },
     organization: { findUnique: vi.fn() },
+    invoiceItem: { groupBy: vi.fn(async () => []) },
+    invoiceReminder: { findMany: vi.fn(async () => []) },
   },
 }))
 
@@ -563,6 +565,7 @@ describe("GET /invoices/next-number", () => {
   })
 
   it("returns next invoice number", async () => {
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([] as never)
     const res = await GET_NEXT_NUMBER(makeReq("http://localhost:3000/api/v1/invoices/next-number"))
     const json = await res.json()
     expect(json.success).toBe(true)

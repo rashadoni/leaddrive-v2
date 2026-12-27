@@ -4878,6 +4878,8 @@ model Invoice {
 
   // Communication chain
   chainJourneyId String? // dedicated Journey for this invoice's reminder chain
+  /// When the CRM itself reminds the customer: `{ on, days: [-3, 3, 14] }`, days from the due date (src/lib/invoices/reminder-plan.ts).
+  reminderPlan   Json?
 
   // Custom columns definition
   customColumns Json? // [{ "key": "unit", "label": "Ölçü vahidi" }, ...]
@@ -4902,8 +4904,32 @@ model Invoice {
   contractDocuments ContractDocument[]
   /// The share of a protocol's payment schedule this invoice is for.
   contractPaymentStages ContractPaymentStage[]
+  reminders InvoiceReminder[]
 
   @@map("invoices")
+}
+
+/// One reminder of an unpaid invoice: a person's press («Xatırlat») or a day of the invoice's plan (src/lib/invoices/remind.ts).
+model InvoiceReminder {
+  id             String    @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  invoice        Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  /// email | whatsapp — DB CHECK
+  channel        String
+  /// sending | sent | failed | opened — DB CHECK. «opened»: WhatsApp was opened with the text; what was sent there the CRM does not see.
+  status         String    @default("sending")
+  /// Days from the due date; null — a person pressed. A day of one due date is claimed once.
+  planDay        Int?
+  dueOn          DateTime? @db.Date
+  recipient      String?
+  error          String?
+  sentBy         String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([invoiceId, planDay, dueOn])
+  @@index([organizationId, invoiceId, createdAt])
+  @@map("invoice_reminders")
 }
 
 model InvoiceItem {

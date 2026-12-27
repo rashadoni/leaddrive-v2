@@ -13,6 +13,7 @@
  *    (`recurringRunAt`, unique with the schedule) — the job and the button pressed at once make one.
  */
 import type { Prisma } from "@prisma/client"
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import { prisma } from "@/lib/prisma"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
@@ -191,6 +192,7 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
       const number = rec.totalGenerated + invoices.length + 1
       const invoice = await tx.invoice.create({
         data: {
+          reminderPlan: await planForNewInvoice(orgId),
           organizationId: orgId,
           invoiceNumber: await generateInvoiceNumber(orgId, tx),
           title: invoiceTitle(rec.titleTemplate, rec.title, day, number, language),
