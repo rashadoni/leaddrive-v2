@@ -101,7 +101,7 @@ async function loadComing(orgId: string, today: Date, until: string, own: string
       if (made < from || left <= 0) continue
       left -= 1
       const on = addDays(made, wait)
-      if (on >= day && on <= until) items.push({ id: `recurring:${rule.id}:${made}`, on, amount: total, who: names.get(rule.companyId) ?? null, what: rule.title, source: "recurring", basis: "repeats", href: "/invoices/recurring", currency: codeOf(rule, own), ...(habit ? { habit } : {}) })
+      if (on >= day && on <= until) items.push({ id: `recurring:${rule.id}:${made}`, on, amount: total, who: (names.get(rule.companyId) as string | undefined) ?? null, what: rule.title, source: "recurring", basis: "repeats", href: "/invoices/recurring", currency: codeOf(rule, own), ...(habit ? { habit } : {}) })
     }
   }
 

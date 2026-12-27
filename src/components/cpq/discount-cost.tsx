@@ -37,7 +37,7 @@ export function DiscountCostNote({ lines, terms, currency, money }: { lines: rea
       {found.state === "unknown" ? <p>{t("unknown", { count: found.names.length, names: found.names.slice(0, 3).join(", ") })}</p> : <>
         <span aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"><i className="bg-[#2f9e68]" style={{ width: `${kept}%` }} /><i className="bg-[#d4452f]" style={{ width: `${lost}%` }} /></span>
         <p>
-          <b className="block font-semibold">{found.state === "plain" ? t("plain", { percent: found.margin, profit: money(found.profit) }) : found.state === "below" ? t("below", { sum: money(-found.profit) }) : found.state === "gone" ? (found.profit < 0 ? t("loss", { sum: money(-found.profit) }) : t("gone")) : t("more", { percent: found.more! })}</b>
+          <b className="block font-semibold">{found.state === "cut" ? t("more", { percent: found.more ?? 0 }) : found.state === "plain" ? t("plain", { percent: found.margin, profit: money(found.profit) }) : found.state === "below" ? t("below", { sum: money(-found.profit) }) : found.profit < 0 ? t("loss", { sum: money(-found.profit) }) : t("gone")}</b>
           {found.state === "cut" && <span>{t("cut", { off: money(found.off), before: money(found.before), profit: money(found.profit) })}</span>}
         </p>
       </>}
