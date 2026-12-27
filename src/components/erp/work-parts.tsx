@@ -129,7 +129,7 @@ export function StepsBar<S extends string>({ steps, at, reached, onGo, finished 
         return (
           <li key={one.key} className="min-w-0 flex-1">
             <button type="button" onClick={() => onGo(one.key)} disabled={index > reached} aria-current={index === now ? "step" : undefined} data-testid={`step-${one.key}`}
-              className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[0.95rem] font-semibold leading-tight max-sm:gap-1 max-sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.78rem]",
+              className={cn("flex h-full min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[0.95rem] font-semibold leading-tight max-sm:gap-1 max-sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.78rem]",
                 index === now ? "bg-primary/10 text-orange-800 dark:text-orange-300" : done ? "bg-emerald-600/12 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
               {done && <Check className="size-4 shrink-0 max-sm:size-3.5" aria-hidden />}{one.name}
             </button>
