@@ -4,12 +4,14 @@
 
 | Ролик | Экран | О чём |
 |---|---|---|
-| `tickets` | /tickets | список, цифры, сроки цветом, поиск, доска, новое обращение, «Növbətini götür» |
-| `ticket-detail` | /tickets/… | назначить себе, резюме и черновик Da Vinci, ответ, внутренняя заметка, макрос, решено |
-| `complaints` | /complaints | реестр, фильтр по риску, новая жалоба, ответственный, ответ, решено или выше |
-| `sla-policies` | /settings/sla-policies, /settings/escalation | сроки по приоритетам, правка срока, кому сообщать о просрочке |
-| `skill-routing` | /support/skill-routing, /support/agent-desktop | очереди и навыки, автоназначение, рабочее место, перерыв |
-| `knowledge-base` | /knowledge-base, /settings/portal-users, /portal | публикация статьи, доступ клиенту, портал его глазами, оценка |
+| `tickets` | /tickets | кто ждёт дольше всех, обещанный срок, полки, полоса времени, «Götür», список и доска, новое обращение |
+| `ticket-detail` | /tickets/… | путь обращения, переписка, кто занимается, Da Vinci, ответ, заметка коллегам, частые шаги, решено |
+| `complaints` | /complaints, /complaints/new | полки по риску, три вопроса новой жалобы, решено или руководителю, таблица и Excel |
+| `sla-policies` | /settings/sla-policies | плитки сроков с примером, что будет при опоздании, рабочие часы |
+| `skill-routing` | /support/skill-routing, /support/agent-desktop | кому уйдёт обращение, кто что знает, очередь одной кнопкой, перерыв, рабочее место |
+| `knowledge-base` | /knowledge-base, /settings/portal-users, /portal | публикация статьи, доступ клиенту, готовый ответ, одно поле, оценка лицами |
+
+Сняты на новом виде (макет `docs/mockups/service-desk`): прежние тексты и дубли к этому экрану не подходят.
 
 1. Стенд — готовая сборка из артефакта выкладки, своя база и Redis, `NODE_OPTIONS="--require ./scripts/help-video/service-desk-film-net.cjs"`:
    письма остаются на стенде, ответы ИИ написаны в этом файле.
