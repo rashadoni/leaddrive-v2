@@ -1,0 +1,472 @@
+{
+ "closed": {
+  "now": "2026-12-28T02:43:49",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "done"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "done",
+   "ban": null,
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:42:53",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:42:53",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "d1",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d2",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d3",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d4",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d5",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d6",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d7",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 1,
+     "sum": "120.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 2,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [],
+   "run": null
+  }
+ },
+ "held": {
+  "now": "2026-12-28T02:43:50",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "done"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "done",
+   "ban": {
+    "choice": "nobody",
+    "until": "2026-11-30",
+    "setByName": "Leyla Məmmədova",
+    "setAt": "2026-12-28T02:42:56"
+   },
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:42:55",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:42:55",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "d8",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d9",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d10",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d11",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d12",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d13",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d14",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 1,
+     "sum": "120.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 2,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [],
+   "run": null
+  }
+ },
+ "dates": {
+  "now": "2026-12-28T02:43:50",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "legalEntityId": "ld",
+  "bans": [
+   {
+    "section": "",
+    "scope": "all",
+    "userId": "",
+    "until": "2026-11-30",
+    "userName": "",
+    "setByName": "Leyla Məmmədova",
+    "setAt": "2026-12-28T02:42:56"
+   },
+   {
+    "section": "",
+    "scope": "user",
+    "userId": "storekeeper",
+    "until": "2026-12-20",
+    "userName": "Nigar Həsənova",
+    "setByName": "Leyla Məmmədova",
+    "setAt": "2026-12-28T02:42:56"
+   },
+   {
+    "section": "operations",
+    "scope": "all",
+    "userId": "",
+    "until": "2026-11-10",
+    "userName": "",
+    "setByName": "Leyla Məmmədova",
+    "setAt": "2026-12-28T02:42:56"
+   }
+  ],
+  "moves": [
+   {
+    "id": "d15",
+    "section": "operations",
+    "scope": "all",
+    "userName": "",
+    "before": "2026-11-20",
+    "after": "2026-11-10",
+    "reason": "Noyabrın qaiməsi gec gəldi",
+    "authorName": "Leyla Məmmədova",
+    "at": "2026-12-28T02:42:56"
+   },
+   {
+    "id": "d16",
+    "section": "",
+    "scope": "user",
+    "userName": "Nigar Həsənova",
+    "before": null,
+    "after": "2026-12-20",
+    "reason": "",
+    "authorName": "Leyla Məmmədova",
+    "at": "2026-12-28T02:42:56"
+   },
+   {
+    "id": "d17",
+    "section": "",
+    "scope": "all",
+    "userName": "",
+    "before": null,
+    "after": "2026-11-30",
+    "reason": "",
+    "authorName": "Leyla Məmmədova",
+    "at": "2026-12-28T02:42:56"
+   },
+   {
+    "id": "d18",
+    "section": "operations",
+    "scope": "all",
+    "userName": "",
+    "before": null,
+    "after": "2026-11-20",
+    "reason": "",
+    "authorName": "Leyla Məmmədova",
+    "at": "2026-12-28T02:42:55"
+   }
+  ],
+  "people": [
+   {
+    "id": "accountant",
+    "name": "Rauf Əliyev"
+   },
+   {
+    "id": "storekeeper",
+    "name": "Nigar Həsənova"
+   },
+   {
+    "id": "viewer",
+    "name": "Orxan Quliyev"
+   }
+  ],
+  "pinnedUntil": null,
+  "mayWrite": true
+ }
+}

@@ -4,11 +4,12 @@
  * «Закрытие месяца» (ERP card 044; rules D-5.1–D-5.8; the owner's pictures docs/mockups/erp-month-close): which months are closed, what closing one of them
  * counts, and one button. A document entered later says so here by itself. «Таблица» is the form of the program with its operations and their menu.
  */
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Printer } from "lucide-react"
 import { reportAddress, shownState, useMonthClose, type MonthAnswer, type MonthWork, type ShownState } from "@/components/erp/month-close-state"
+import { AfterBan, BanStep } from "@/components/erp/change-ban"
 import { ChecksBar, MonthChecks } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
 import { MonthCloseSheet } from "@/components/erp/month-close-sheet"
@@ -16,7 +17,7 @@ import { MonthStrip } from "@/components/erp/month-strip"
 import { GO } from "@/components/erp/payment-parts"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { useMonthWords } from "@/components/erp/vat-month-parts"
-import { Block, BLOCK, LookSwitch, Picture, Tag, useDays, useLook } from "@/components/erp/work-parts"
+import { Block, BLOCK, LookSwitch, Picture, StepsBar, Tag, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import type { MonthOperation, OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthOperationRow } from "@/lib/erp/month-close-store"
@@ -26,6 +27,8 @@ const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents",
 const GOOD = "text-emerald-700 dark:text-emerald-300", BAD = "text-red-700 dark:text-red-300"
 const TONE: Record<ShownState, string> = { done: GOOD, repeat: GO, failed: BAD, skipped: "text-muted-foreground", none: "text-muted-foreground", goes: "text-muted-foreground", before: "text-muted-foreground font-normal" }
 const TAG: Record<OperationState, "good" | "hot" | "bad" | "plain"> = { done: "good", repeat: "hot", failed: "bad", skipped: "plain", none: "plain" }
+const STEPS = ["check", "close", "ban"] as const
+type Step = (typeof STEPS)[number]
 const Back = ({ children }: { children: ReactNode }) => <Link href="/accounting" className={cn("inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold hover:underline", GO)}><ArrowLeft className="size-4" aria-hidden /> {children}</Link>
 
 export function MonthClosePage({ document }: { /** «Регламентная операция»: its month is opened. */ document?: string }) {
@@ -45,6 +48,17 @@ function Simple({ work, answer, month, looks }: { work: MonthWork; answer: Month
   const word = useMonthWords(answer.now)
   const named = { month: word(month.month, "name", true), whom: word(month.month, "whom"), whomFirst: word(month.month, "whom", true), of: word(month.month, "of"), ofFirst: word(month.month, "of", true), at: word(month.month, "at"), atFirst: word(month.month, "at", true) }
   const before = shownState(month.state, month.month, answer.now, month.begins) === "before"
+  // The step the month itself is at, until a person goes to another; another month begins with its own.
+  const [gone, setGone] = useState<{ of: string; to: Step } | null>(null)
+  const of = `${month.legalEntityId}|${month.month}|${month.state}`, closed = month.state === "done"
+  const step: Step = gone?.of === of ? gone.to : closed ? "ban" : "check"
+  const finished: Step[] = [...(closed ? ["check", "close"] as const : []), ...(month.ban ? ["ban"] as const : [])]
+  const operations = (left: boolean) => (
+    <Block title={t(month.state === "done" || month.state === "failed" ? "counted" : "counts", named)} className={cn("min-w-0", left ? "@[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1" : "@[60rem]:col-start-2")} testId="month-operations">
+      <ul className="grid gap-2.5">{month.operations.map((one) => <Operation key={one.operation} one={one} now={answer.now} />)}</ul>
+      {left && <p className="mt-3.5 border-t pt-3.5 text-sm leading-snug text-muted-foreground" data-testid="month-elsewhere">{t("elsewhere")}</p>}
+    </Block>
+  )
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="month-close">
       <Back>{t("back")}</Back>
@@ -63,17 +77,16 @@ function Simple({ work, answer, month, looks }: { work: MonthWork; answer: Month
         <MonthStrip months={month.months.map((one) => { const state = shownState(one.state, one.month, answer.now, month.begins); return { month: one.month, state, text: `${state === "done" ? "✓ " : ""}${t(`states.${state}`)}`, tone: TONE[state] } })} month={month.month} now={answer.now} onPick={(next) => work.choose({ month: next })} testId="month" disabled={work.busy} />
       </section>
       <GuidePanel guide={guide} />
+      {month.checks && !before && <div className={cn(BLOCK, "[&>ol]:mb-0")}><StepsBar steps={STEPS.map((key) => ({ key, name: t(`steps.${key}`) }))} at={step} reached={closed || month.ban ? 2 : 1} finished={finished} onGo={(to) => setGone({ of, to })} /></div>}
       <Failed text={work.failed} />
       {/* On a phone the button comes first; on a wide screen what is counted stands on the left of it. */}
       <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @[60rem]:grid-rows-[auto_auto_1fr]">
         <div className={cn("min-w-0", before ? "@[60rem]:col-span-2" : "@[60rem]:col-start-2")}><Now work={work} answer={answer} month={month} named={named} /></div>
         {!before && <>
-          {month.checks && <div className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1"><MonthChecks checks={month.checks} month={month} now={answer.now} title={t(month.state === "done" ? "checks.after" : "checks.before", named)} /></div>}
-          <Block title={t(month.state === "done" || month.state === "failed" ? "counted" : "counts", named)} className={cn("min-w-0", month.checks ? "@[60rem]:col-start-2" : "@[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1")} testId="month-operations">
-            <ul className="grid gap-2.5">{month.operations.map((one) => <Operation key={one.operation} one={one} now={answer.now} />)}</ul>
-            {!month.checks && <p className="mt-3.5 border-t pt-3.5 text-sm leading-snug text-muted-foreground" data-testid="month-elsewhere">{t("elsewhere")}</p>}
-          </Block>
-          <Block title={t("mistake")} className="min-w-0 @[60rem]:col-start-2"><p className="-mt-1.5 leading-snug text-muted-foreground">{t("mistakeText")}</p></Block>
+          {month.checks && step === "check" && <div className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1"><MonthChecks checks={month.checks} month={month} now={answer.now} title={t(closed ? "checks.after" : "checks.before", named)} /></div>}
+          {month.checks && step === "ban" && <div className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1"><BanStep key={of} month={month} now={answer.now} mayClose={answer.mayClose} onDone={work.read} /></div>}
+          {step === "ban" && month.checks ? <div className="min-w-0 @[60rem]:col-start-2"><AfterBan /></div> : operations(!month.checks || step === "close")}
+          {!(step === "ban" && month.checks) && <Block title={t("mistake")} className="min-w-0 @[60rem]:col-start-2"><p className="-mt-1.5 leading-snug text-muted-foreground">{t("mistakeText")}</p></Block>}
         </>}
       </div>
     </div>

@@ -6,7 +6,7 @@
  */
 export type SettingsItemId =
   | "functionality" | "organizations" | "policy" | "taxes" | "chart"
-  | "opening" | "parameters" | "posting" | "access" | "accountRules" | "money"
+  | "opening" | "parameters" | "posting" | "access" | "accountRules" | "money" | "ban"
 
 export interface SettingsItem { id: SettingsItemId; href?: string }
 
@@ -25,7 +25,7 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
       { id: "money", href: `${HOME}/money` },
     ],
   },
-  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }, { id: "access", href: `${HOME}/access` }] },
+  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }, { id: "access", href: `${HOME}/access` }, { id: "ban", href: `${HOME}/ban` }] },
   { id: "start", items: [{ id: "opening", href: `${HOME}/opening` }] },
 ]
 

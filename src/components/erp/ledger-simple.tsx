@@ -13,7 +13,8 @@ import {
   AccountOfReport, Bar, BLUE, Code, DrillMenu, drillAt, flowOf, GOOD, GREEN, LedgerActions, LedgerPage, less, LINK, none, ORANGE, OrganizationPick, PeriodPills, Refused, REPORT_PICTURES, shareOf, sideOf, Sum, Told, useAccountName,
   useSome, useWhoWhen, Waiting, type DrillAt, type Flow, type Side,
 } from "@/components/erp/ledger-parts"
-import { drillLinks, useLedgerWords, type LedgerWork } from "@/components/erp/ledger-state"
+import { PinnedNote } from "@/components/erp/change-ban"
+import { drillLinks, pinnedOf, useLedgerWords, type LedgerWork } from "@/components/erp/ledger-state"
 import { isBelow, MINUS, negative, signed } from "@/components/erp/operation-parts"
 import { Badge, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, useDays, type PictureFolder } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,7 @@ export function SimpleFrame({ work, looks, title, controls, children }: SimpleRe
     >
       {failed && <Refused text={failed} />}
       <Told work={work} />
+      {start && formed && <PinnedNote until={pinnedOf(start, formed.asked.organization)} from={formed.asked.from} to={formed.asked.to} today={start.today} />}
       {formed ? children : !failed && <Waiting />}
       <LedgerActions work={work} />
     </LedgerPage>
