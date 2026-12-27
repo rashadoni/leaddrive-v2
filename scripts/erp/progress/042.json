@@ -1,0 +1,15 @@
+{
+ "key": "042",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/042-opening-balances-assistant",
+  "taken_at": "2026-12-27",
+  "history": [
+   {
+    "date": "2026-12-27",
+    "what": "take",
+    "branch": "erp/042-opening-balances-assistant"
+   }
+  ]
+ }
+}
