@@ -17,6 +17,8 @@ export interface SpentLine {
   purpose: string | null
   /** The document this line was confirmed to pay: two lines of two documents are two payments. */
   document: string | null
+  /** «Бухгалтерия» has said what it was — a supplier's debt, an article: never «no document». Two such lines may still be one payment sent twice. */
+  told?: boolean
   category: string | null
 }
 
@@ -146,7 +148,7 @@ export function checkExpenses(lines: readonly SpentLine[], today: string): Expen
       dearer.push({ key: `dearer:${one.key}:${monthOf(last.on)}`, kind: "dearer", name: one.name, currency: one.currency, amount: more, was, now: last.amount, percent, months: before.length, lines: [shown(before[before.length - 1]), shown(last)] })
       continue
     }
-    if (one.months >= ASKED_MONTHS && one.run.every((line) => !line.document)) {
+    if (one.months >= ASKED_MONTHS && one.run.every((line) => !line.document && !line.told)) {
       asked.push({ key: `monthly:${one.key}`, kind: "monthly", name: one.name, currency: one.currency, amount: one.amount, months: one.months, total: cents(one.run.reduce((sum, line) => sum + line.amount, 0)), dayOfMonth: one.dayOfMonth, lines: [shown(last)] })
     }
   }

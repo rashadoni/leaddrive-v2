@@ -2,6 +2,7 @@
 import { logAudit, prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { organizationToday } from "@/lib/finance/today"
+import { booksMoney } from "@/lib/invoices/books-link"
 import { checkExpenses, type ExpenseCheck, type ExpenseFinding, type SpentLine } from "./expenses"
 
 const MONTHS = 12
@@ -20,18 +21,24 @@ export async function loadExpenses(orgId: string, now = new Date()): Promise<Exp
   const org: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
   const { today } = organizationToday(org?.settings, now)
   const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - MONTHS, 1))
-  const [lines, answers, any] = await Promise.all([
+  const [lines, answers, any, books] = await Promise.all([
     prisma.bankStatementLine.findMany({
       where: { organizationId: orgId, direction: "out", bookedAt: { gte: from } }, orderBy: { bookedAt: "desc" }, take: LINES_MAX,
       select: { id: true, bookedAt: true, amount: true, currency: true, counterpartyName: true, counterpartyTaxId: true, counterpartyAccount: true, purpose: true, category: true, paymentOrderId: true, billPayment: { select: { billId: true } } },
     }) as Promise<{ id: string; bookedAt: Date; amount: unknown; currency: string; counterpartyName: string | null; counterpartyTaxId: string | null; counterpartyAccount: string | null; purpose: string | null; category: string | null; paymentOrderId: string | null; billPayment: { billId: string } | null }[]>,
     prisma.expenseAnswer.findMany({ where: { organizationId: orgId }, select: { key: true, answer: true } }) as Promise<{ key: string; answer: string }[]>,
     prisma.bankStatement.findFirst({ where: { organizationId: orgId }, select: { id: true } }),
+    booksMoney(orgId, { gte: from, lte: now }),
   ])
-  const spent = lines.map((line): SpentLine => ({
-    id: line.id, on: day(line.bookedAt), amount: decimalToNumber(line.amount), currency: line.currency, name: line.counterpartyName, taxId: line.counterpartyTaxId, account: line.counterpartyAccount, purpose: line.purpose,
-    document: line.billPayment ? `bill:${line.billPayment.billId}` : line.paymentOrderId ? `order:${line.paymentOrderId}` : null, category: line.category,
-  }))
+  const spent = lines.map((line): SpentLine => {
+    // Answered in «Бухгалтерия»: what it was is said there.
+    const move = books.lines.get(line.id)
+    return {
+      id: line.id, on: day(line.bookedAt), amount: decimalToNumber(line.amount), currency: line.currency, name: line.counterpartyName, taxId: line.counterpartyTaxId, account: line.counterpartyAccount, purpose: line.purpose,
+      document: line.billPayment ? `bill:${line.billPayment.billId}` : line.paymentOrderId ? `order:${line.paymentOrderId}` : null,
+      told: !!move && move.category !== "bank:expense", category: move ? (move.transfer ? "transfer" : move.category?.replace(/^bank:/, "") ?? null) : line.category,
+    }
+  })
   const { findings, regular } = checkExpenses(spent, day(today))
   const said = new Map(answers.map((row) => [row.key, row.answer as ExpenseAnswerWord]))
   return { findings: findings.map((one) => ({ ...one, answer: said.get(one.key) ?? null })), regular, read: !!any }

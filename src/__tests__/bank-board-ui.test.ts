@@ -25,7 +25,7 @@ vi.mock("next-intl", async (importOriginal) => {
     },
   }
 })
-const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin" } }, status: "authenticated" }
+const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin", modules: {} as Record<string, boolean> } }, status: "authenticated" }
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
 // The address is the state of the screen: what it writes is what it reads.
 vi.mock("next/navigation", async () => {
@@ -57,16 +57,16 @@ const SURE2 = line("s2", { sure: true, direction: "out", amount: 590, suggestion
 const PART = line("q1", { suggestions: pays("invoice", "i5", 3500, ["name"]) })
 const FEE = line("q2", { direction: "out", amount: 12.4, counterpartyName: null, purpose: "Xidmət haqqı", remembered: { category: "fee", on: "2026-11-28" } })
 const DARK = line("q3", { direction: "out", amount: 2300 })
-const account = (id: string, over: Partial<BankData["accounts"][number]> = {}): BankData["accounts"][number] => ({ id, accountName: `Hesab ${id}`, bankName: "Nümunə Bank", accountNumber: `AZ21-${id}`, currency: "AZN", isDefault: id === "a1", balance: 13000, amount: 12740, balanceOn: recent, waiting: 0, ...over } as BankData["accounts"][number])
+const account = (id: string, over: Partial<BankData["accounts"][number]> = {}): BankData["accounts"][number] => ({ id, accountName: `Hesab ${id}`, bankName: "Nümunə Bank", accountNumber: `AZ21-${id}`, currency: "AZN", isDefault: id === "a1", balance: 13000, amount: 12740, balanceOn: recent, waiting: 0, inBooks: false, ...over } as BankData["accounts"][number])
 const bank = (over: Partial<BankData> = {}): BankData => ({
-  accounts: [account("a1"), account("a2", { currency: "USD", balance: 3400, amount: 3400, balanceOn: "2026-01-09" })], desk: { amount: 1320, currency: "AZN", countedAt: "2026-12-20T09:00:00.000Z", counted: 1170 },
+  accounts: [account("a1"), account("a2", { currency: "USD", balance: 3400, amount: 3400, balanceOn: "2026-01-09" })], desk: { amount: 1320, currency: "AZN", countedAt: "2026-12-20T09:00:00.000Z", counted: 1170, inBooks: false }, books: null,
   statements: [{ id: "st1", bankAccountId: "a1", fileName: "dekabr.xlsx", format: "table", periodFrom: "2026-12-01", periodTo: "2026-12-28", lineCount: 41, addedCount: 9, uploadedAt: "2026-12-28T08:00:00.000Z", deletable: true } as BankData["statements"][number]],
   lines: [SURE1, PART, SURE2, FEE, DARK], ...over,
 })
-const row = (key: string, amount: number, over: Partial<MoneyRow> = {}): MoneyRow => ({ key, on: "2026-12-28", amount, currency: "AZN", who: `Kim ${key}`, what: `Nə ${key}`, doc: null, category: null, account: "a1", state: "bank", counted: true, line: null, by: "Aynur", undo: null, ...over })
+const row = (key: string, amount: number, over: Partial<MoneyRow> = {}): MoneyRow => ({ key, on: "2026-12-28", amount, currency: "AZN", who: `Kim ${key}`, what: `Nə ${key}`, doc: null, category: null, account: "a1", state: "bank", counted: true, line: null, by: "Aynur", undo: null, books: null, ...over })
 const list = (over: Partial<MoneyList> = {}): MoneyList => ({
   today: "2026-12-28", period: "2026-12", periods: ["2026-12", "2026-11", "2026-10", "2026-09", "2026"], currency: "AZN", currencies: ["AZN", "USD"],
-  accounts: [{ id: "a1", name: "Hesab a1", currency: "AZN" }, { id: "a2", name: "Hesab a2", currency: "USD" }, { id: "cash", name: null, currency: "AZN" }], figures: { came: 1000, went: 1830, left: -830 }, missing: 1, total: 5,
+  accounts: [{ id: "a1", name: "Hesab a1", currency: "AZN" }, { id: "a2", name: "Hesab a2", currency: "USD" }, { id: "cash", name: null, currency: "AZN" }], figures: { came: 1000, went: 1830, left: -830 }, missing: 1, take: 0, total: 5,
   rows: [
     row("new", 1000, { state: "new", category: "bank:new", line: { id: "q1", sure: false }, by: null }),
     row("sure", -590, { state: "new", category: "bank:new", line: { id: "s2", sure: true }, by: null }),
@@ -89,7 +89,7 @@ beforeEach(() => {
   pushState(null, "", "/finance/bank")
   window.history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("address")) }
   window.history.replaceState = (...args) => { replaceState(...args); window.dispatchEvent(new Event("address")) }
-  sent = []; asked = []; refuse = null; said.length = 0; session.data.user.role = "admin"
+  sent = []; asked = []; refuse = null; said.length = 0; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = {
     "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
     "GET /api/finance/bank-accounts": [{ id: "a1", accountName: "Hesab a1", bankName: "Nümunə Bank", accountNumber: "AZ21-a1", currency: "AZN", isDefault: true, isActive: true }, { id: "a9", accountName: "Köhnə", bankName: "Başqa Bank", currency: "AZN", isDefault: false, isActive: false }],
@@ -382,5 +382,57 @@ describe("the expense check", () => {
     session.data.user.role = "viewer"; has([])
     await show("/finance/bank?view=expenses")
     expect([find("expense-act"), text("expenses-headline")]).toEqual([null, "Şübhəli xərc tapılmadı"])
+  })
+})
+
+describe("beside «Mühasibat»", () => {
+  const b = az.financeBooks
+  const there = { lines: [], books: { waiting: 9 }, desk: { amount: 842.5, currency: "AZN", countedAt: null, counted: null, inBooks: true } }
+
+  it("an account the books keep is asked about there: no questions, no upload form, one way to the statement", async () => {
+    session.data.user.modules = { accounting: true }
+    answers["GET /api/finance/bank"] = bank({ ...there, accounts: [account("a1", { inBooks: true })] })
+    await show()
+    expect(text("hero-there")).toBe("9 əməliyyat cavab gözləyir")
+    expect([find("hero-there-go"), find("bank-upload-there")].map((one) => one!.getAttribute("href"))).toEqual(["/accounting/bank/statement", "/accounting/bank/statement"])
+    for (const id of ["bank-upload", "hero-upload", "view-questions", "asks-count"]) expect(find(id), id).toBeNull()
+    expect(text("hero-account-cash")).toContain(b.bank.desk)
+  })
+
+  it("with an account of its own left, «Bank» asks about that one and names what waits there", async () => {
+    session.data.user.modules = { accounting: true }
+    answers["GET /api/finance/bank"] = bank({ ...there, accounts: [account("a1", { inBooks: true }), account("a2", { currency: "USD" })], lines: [line("u1", { bankAccountId: "a2", currency: "USD" })] })
+    await show("/finance/bank?view=accounts")
+    expect(text("bank-books")).toContain("9 əməliyyat orada cavab gözləyir")
+    expect(find("bank-books-go")!.getAttribute("href")).toBe("/accounting/bank/statement")
+    expect(text("asks-count")).toBe("1")
+    expect([find("account-there")!.getAttribute("href"), find("desk-there")!.getAttribute("href"), find("desk-count")]).toEqual(["/accounting/bank/statement", "/accounting/cash", null])
+  })
+
+  it("each movement says where it stands with the books, and leads there; a person they are closed to is told whose work it is", async () => {
+    const rows = [
+      row("asks", 1000, { state: "new", category: "bank:new", by: null, books: { wants: "answer", href: "/accounting/bank/statement" } }),
+      row("card", 118, { state: "hand", doc: { kind: "invoice", number: "INV-1", href: "/invoices/1" }, books: { wants: "take", href: "/accounting/bank/in/new?crmPayment=p1" } }),
+      row("paid", -700, { state: "hand", by: null, doc: { kind: "books", number: "LD00-000041", href: "/accounting/bank/out/x" }, books: { wants: null, href: "/accounting/bank/out/x" } }),
+    ]
+    answers["GET /api/finance/bank"] = bank({ ...there, accounts: [account("a1", { inBooks: true })] })
+    answers["GET /api/finance/money"] = list({ rows, take: 1, total: 3 })
+    session.data.user.modules = { accounting: true }
+    await show("/finance/bank?view=money")
+    const at = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+    expect([at("asks"), at("card")].map((one) => [one.querySelector("[data-testid=row-books]")!.textContent, one.querySelector("a")!.getAttribute("href")])).toEqual([[b.money.answer, "/accounting/bank/statement"], [b.money.take, "/accounting/bank/in/new?crmPayment=p1"]])
+    expect(at("card").textContent).toContain(b.money.notTaken)
+    expect(at("paid").textContent).toContain(b.money.written)
+    await press(at("paid").querySelector("[data-testid=row-open]"))
+    expect(find("money-doc")!.getAttribute("href")).toBe("/accounting/bank/out/x")
+    await press(find("side-take"))
+    expect(asked.at(-1)).toContain("side=take")
+
+    await act(async () => { root.unmount() })
+    session.data.user.modules = {}
+    await show("/finance/bank?view=money")
+    expect([find("row-books"), find("hero-there-go"), find("bank-upload-there")]).toEqual([null, null, null])
+    await press(at("asks").querySelector("[data-testid=row-open]"))
+    expect(text("money-details")).toContain(b.accountant)
   })
 })

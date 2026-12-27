@@ -11,6 +11,7 @@ import { rowClass, ROW_BUTTON } from "@/components/invoices/board/invoice-row"
 import type { PayAccount, PayRow } from "@/lib/finance/pay/board"
 import type { PayRequisites } from "@/lib/finance/pay/store"
 import { cn } from "@/lib/utils"
+import { useBooksOpen } from "../books-strip"
 import { askPay, PAY_API, PAY_TONE, pagePath, payState, Requisites, usePayWords } from "./kit"
 import { NoAccountYet } from "./requisites-form"
 import { PayNow } from "./pay-now"
@@ -33,6 +34,7 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
   const words = usePayWords()
   const { t, money } = words
   const [busy, setBusy] = useState(false)
+  const booksOpen = useBooksOpen()
   const state = payState(row, words)
   const part = row.paid > 0 && row.balance > 0
   const href = pagePath(row.key)
@@ -49,7 +51,8 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
 
   const look = <Button asChild variant="outline" className={ROW_BUTTON}><Link href={href}><Eye aria-hidden />{t("act.open")}</Link></Button>
   const payable = row.group === "late" || row.group === "week" || row.group === "later"
-  const button = !canWrite ? look
+  const button = payable && row.books ? (booksOpen ? <Button asChild variant="outline" className={ROW_BUTTON}><Link href={row.books.payHref} data-testid="row-pay-there"><Landmark aria-hidden />{words.books("pay.act")}</Link></Button> : look)
+    : !canWrite ? look
     : payable ? <Button variant="outline" data-crm-color-role={row.group === "late" ? "status" : undefined} data-testid="row-pay" aria-expanded={open} onClick={() => onOpen(!open)} className={cn(ROW_BUTTON, row.group === "late" && WARM, open && "border-orange-700 text-orange-800 dark:text-orange-300")}><Landmark aria-hidden />{t("act.pay")}</Button>
     : row.group === "ask" && !row.own ? <Button variant="outline" data-crm-color-role="status" data-testid="row-agree" disabled={busy} onClick={() => void agree()} className={cn(ROW_BUTTON, WARM)}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}{t("act.agree")}</Button>
     : row.group === "new" ? <Button asChild variant="outline" className={ROW_BUTTON}><Link href={edit} data-testid="row-check"><Eye aria-hidden />{t("act.check")}</Link></Button>
@@ -79,7 +82,7 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
         </div>
         {button}
       </div>
-      {open && payable && (
+      {open && payable && !row.books && (
         <div className="mx-1 mb-2.5 mt-0.5 rounded-2xl bg-muted/60 p-4 @container @[760px]:mx-2 @[760px]:p-5">
           <div className="grid gap-x-9 gap-y-5 @[720px]:grid-cols-2">
             <PayNow row={row} accounts={accounts} onClose={() => onOpen(false)} onDone={() => { onOpen(false); onDone() }} />

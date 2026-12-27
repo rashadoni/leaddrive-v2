@@ -24,7 +24,7 @@ vi.mock("next-intl", async (importOriginal) => {
     },
   }
 })
-const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin" } }, status: "authenticated" }
+const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin", modules: {} as Record<string, boolean> } }, status: "authenticated" }
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
 const place = vi.hoisted(() => ({ id: "", pushed: [] as string[] }))
 // The address is the state of the screen: what it writes is what it reads.
@@ -54,7 +54,7 @@ import { PaymentForm } from "@/components/finance/pay/payment-form"
 const w = az.payBoard
 const row = (key: string, over: Partial<PayRow> = {}): PayRow => ({
   key: `bill-${key}`, kind: "bill", number: `N-${key}`, title: `İş ${key}`, party: { companyId: `c-${key}`, name: `Şirkət ${key}`, phone: "+994505550122" }, currency: "AZN", total: 100, paid: 0, balance: 100, dueDate: "2026-12-20", day: "2026-12-01",
-  source: "hand", group: "late", late: 8, bucket: 0, consent: { state: "none", by: null, at: null, reason: null }, own: false, payment: null, ...over,
+  source: "hand", group: "late", late: 8, bucket: 0, consent: { state: "none", by: null, at: null, reason: null }, own: false, payment: null, books: null, ...over,
 })
 const LATE = row("late", { total: 7800, paid: 3000, balance: 4800, consent: { state: "given", by: "Kamal Əliyev", at: "2026-12-10T08:00:00.000Z", reason: null } })
 const ASK = row("ask", { group: "ask", late: -2, bucket: 1, total: 5900, balance: 5900, consent: { state: "asked", by: null, at: null, reason: null } })
@@ -68,7 +68,7 @@ const board = (over: Partial<PayBoardAnswer> = {}): PayBoardAnswer => ({
   today: "2026-12-28", currency: "AZN", rows: [LATE, ASK, WEEK, USD, NEW, PAID, NO],
   dues: [{ currency: "AZN", total: 10800, count: 3, late: 4800, lateCount: 1, buckets: [4800, 6000, 0, 0] }, { currency: "USD", total: 320, count: 1, late: 0, lateCount: 0, buckets: [0, 0, 320, 0] }],
   accounts: [{ id: "acc-1", name: "Nümunə Bank ··4821", currency: "AZN", amount: 6000, on: "2026-12-26" }, { id: "acc-2", name: "Dollar hesabı", currency: "USD", amount: null, on: null }],
-  money: { cash: 6000, on: "2026-12-26", unknown: [], left: -4800, shortOn: "2026-12-30" }, rule: 1000, mayRule: true, approver: "Kamal Əliyev", requisites: { "c-late": CARD }, empty: false, earlier: true, truncated: false, ...over,
+  money: { cash: 6000, on: "2026-12-26", unknown: [], left: -4800, shortOn: "2026-12-30" }, rule: 1000, mayRule: true, approver: "Kamal Əliyev", requisites: { "c-late": CARD }, empty: false, earlier: true, truncated: false, books: null, ...over,
 })
 const card = (of: PayRow, over: Partial<PayCard> = {}): PayCard => ({
   row: of, version: "2026-12-20T00:00:00.000Z", today: "2026-12-28", own: "AZN", rule: 1000, approver: "Kamal Əliyev", accounts: board().accounts, requisites: CARD, files: [], eqaime: null, payments: [], history: [{ at: "2026-12-01T08:00:00.000Z", kind: "came", by: "Aynur", note: null, amount: null }],
@@ -85,7 +85,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   pushState(null, "", "/finance/pay")
   window.history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("address")) }
-  sent = []; refuse = null; said.length = 0; place.pushed.length = 0; session.data.user.role = "admin"
+  sent = []; refuse = null; said.length = 0; place.pushed.length = 0; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = {
     "GET /api/finance/pay": board(), "GET /api/finance/pay/offer": { currency: "AZN", rule: 1000, approver: "Kamal Əliyev", mine: false, recent: [{ id: "c-plaza", name: "«Mərkəz Plaza» MMC", title: "Ofis kirayəsi" }] },
     "GET /api/finance/pay/monthly": [], "POST /api/finance/pay": { key: "bill-made" },
@@ -487,5 +487,54 @@ describe("a new payment", () => {
     await show(PaymentForm)
     expect(at("payment-form")).toBeNull()
     expect(text(container)).toContain(w.form.readOnly)
+  })
+})
+
+describe("beside «Mühasibat»", () => {
+  const b = az.financeBooks
+  const HELD = { number: "LD00-000041", href: "/warehouse/receipts/r1", payHref: "/accounting/bank/out/new?operation=supplier_payment&invoice=r1", left: 4800 }
+
+  it("a bill the books have taken is paid there: its row leads there, and it is not among those paid at one press", async () => {
+    session.data.user.modules = { accounting: true }
+    session.data.user.role = "manager"
+    answers["GET /api/finance/pay"] = board({ mayRule: false, rows: [{ ...LATE, books: HELD }, WEEK], books: { count: 4, amount: 18430.6 } })
+    await show(PayBoard)
+    const late = payRow("bill-late")
+    expect(text(late)).toContain(b.pay.there)
+    expect(at("row-pay-there", late)!.getAttribute("href")).toBe(HELD.payHref)
+    expect(at("row-pay", late)).toBeNull()
+    expect(text(at("pay-books"))).toContain("«Mühasibat»da təchizatçılara daha 4 borc var: 18 430,60 ₼")
+    expect(at("pay-books-go")!.getAttribute("href")).toBe("/accounting/contracts")
+    await press(at("hero-pay"))
+    expect(all("pick-one")).toHaveLength(1)
+  })
+
+  it("its card says whose debt it is; one paid here first is still to be written there; one paid there says so", async () => {
+    session.data.user.modules = { accounting: true }
+    place.id = "bill-late"
+    answers["GET /api/finance/pay/bill-late"] = card({ ...LATE, books: HELD })
+    await show(PayCardPage)
+    expect(text(at("card-books"))).toContain("LD00-000041 mədaxili")
+    expect([at("card-pay-there")!.getAttribute("href"), text(at("card-pay-there")), at("card-pay")]).toEqual([HELD.payHref, b.pay.cardAct, null])
+
+    await act(async () => root.unmount()); root = createRoot(container)
+    answers["GET /api/finance/pay/bill-late"] = card({ ...PAID, key: "bill-late", books: { ...HELD, left: 100 } }, { payments: [{ id: "p", amount: 100, currency: "AZN", at: "2026-12-05", account: null, cash: false, reference: null, by: null, confirmed: null }] })
+    await show(PayCardPage)
+    expect(text(at("card-books"))).toContain("hələ 100,00 ₼ borc görünür")
+    expect(text(at("card-pay-there"))).toBe(b.pay.cardWrite)
+
+    await act(async () => root.unmount()); root = createRoot(container)
+    answers["GET /api/finance/pay/bill-late"] = card({ ...PAID, key: "bill-late", books: { ...HELD, left: 0 } })
+    await show(PayCardPage)
+    expect(at("card-pay-there")).toBeNull()
+    expect(text(at("card-payments"))).toContain(b.pay.paidThere)
+    expect(at("paid-there")!.getAttribute("href")).toBe(HELD.href)
+  })
+
+  it("a person the books are closed to reads whose work it is, and is led nowhere", async () => {
+    answers["GET /api/finance/pay"] = board({ rows: [{ ...LATE, books: HELD }], books: { count: 1, amount: 100 } })
+    await show(PayBoard)
+    expect([at("row-pay-there"), at("row-pay"), at("pay-books-go")]).toEqual([null, null, null])
+    expect(text(at("pay-books-closed"))).toBe(b.accountant)
   })
 })

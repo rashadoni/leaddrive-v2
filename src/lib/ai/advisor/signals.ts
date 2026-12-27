@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import type { AdvisorAction, AdvisorCapability, AdvisorCollectorHealth, AdvisorDomainKey, AdvisorDryRunPreview, AdvisorFact, AdvisorImpactEstimate, AdvisorRollbackPreview, AdvisorSignal, AdvisorSignalConfidence, AdvisorSignalMetric, AdvisorSignalMetricKind, AdvisorSignalTimelineEvent, AdvisorSourceRef } from "./types"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { billsInBooks, stillOwed } from "@/lib/invoices/books-link"
 import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
 const DAY_MS = 86_400_000
@@ -1305,9 +1306,12 @@ async function collectFinanceSignals(organizationId: string, capabilities: Advis
       take: 10,
     }),
   ])
+  // A bill whose debt is kept in «Accounting» owes what is left there (lib/invoices/books-link.ts).
+  const books = await billsInBooks(organizationId, bills.map((bill: { id: string }) => bill.id))
+  const owed = bills.map((bill: OverdueBillRow) => ({ ...bill, balanceDue: stillOwed(decimalToNumber(bill.balanceDue), books.get(bill.id)) }))
   return [
     ...buildOverdueInvoiceSignals(invoices, capabilities, now),
-    ...buildOverdueBillSignals(bills, capabilities, now),
+    ...buildOverdueBillSignals(owed, capabilities, now),
     ...buildPaymentOrderSignals(paymentOrders, capabilities, now),
   ]
 }
