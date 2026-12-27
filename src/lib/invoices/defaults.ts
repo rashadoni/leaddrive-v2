@@ -17,7 +17,8 @@ export function invoiceDefaults(settings: unknown): InvoiceDefaults {
   const prefix = typeof invoice.numberPrefix === "string" ? invoice.numberPrefix.trim().replace(/[^\p{L}\d._/-]/gu, "").slice(0, 12) : ""
   const terms = normalPaymentTerms(String(invoice.defaultPaymentTerms ?? ""))
   return {
-    numberPrefix: prefix || PREFIX,
+    // «INV» and «INV-» are one prefix: the year does not run into the letters.
+    numberPrefix: !prefix ? PREFIX : /[\p{L}\d]$/u.test(prefix) ? `${prefix}-` : prefix,
     paymentTerms: (PAYMENT_TERMS as readonly string[]).includes(terms) ? terms : "net30",
     taxRate: normalizeTaxRate(Number(invoice.defaultTaxRate) || 0) || VAT,
   }
