@@ -53,6 +53,8 @@ const OTHER = "org-board-other"
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = path.join(ROOT, "prisma/migrations/20270407100000_invoice_reminders/migration.sql")
 const DAY = 86_400_000
+/** Who invoices: its own currency stands first wherever several are owed. */
+const COMPANY = { companyName: "«Nümunə Servis» MMC", companyVoen: "1701234561", defaultCurrency: "AZN" }
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env })
@@ -136,7 +138,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
     opened = (await import("@/app/api/v1/public/invoices/[token]/route")).GET as unknown as typeof opened
     runPlans = (await import("@/lib/invoices/remind")).runInvoicePlans
     await bypass(async () => {
-      for (const key of [ORG, OTHER]) await prisma.organization.create({ data: { id: key, name: `Tenant ${key}`, slug: key, modules: { crm: true, finance: true }, settings: { invoice: { companyName: "«Nümunə Servis» MMC", companyVoen: "1701234561" } } } })
+      for (const key of [ORG, OTHER]) await prisma.organization.create({ data: { id: key, name: `Tenant ${key}`, slug: key, modules: { crm: true, finance: true }, settings: { invoice: COMPANY } } })
       await prisma.company.create({ data: { id: "c-board", organizationId: ORG, name: "«Sahil Kafe» MMC", phone: "+994505550122" } })
     })
   }, 300_000)
@@ -154,7 +156,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
     mail.answer = { success: true }
     await bypass(async () => {
       await prisma.invoice.deleteMany({})
-      await prisma.organization.update({ where: { id: ORG }, data: { settings: { invoice: { companyName: "«Nümunə Servis» MMC", companyVoen: "1701234561" } } } })
+      await prisma.organization.update({ where: { id: ORG }, data: { settings: { invoice: COMPANY } } })
     })
   })
 
@@ -322,7 +324,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
     as("admin")
     expect((await press()).status).toBe(200)
     const org = await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))
-    expect(org.settings).toEqual({ invoice: { companyName: "«Nümunə Servis» MMC", companyVoen: "1701234561", reminderPlan: { on: true, days: [-1, 5] } } })
+    expect(org.settings).toEqual({ invoice: { ...COMPANY, reminderPlan: { on: true, days: [-1, 5] } } })
     const fresh = await answer(made(request("/api/v1/invoices", "POST", { title: "Yeni", companyId: "c-board", items: [{ name: "Xidmət", quantity: 1, unitPrice: 10 }] }), {}))
     expect(fresh.status).toBe(201)
     expect((await stored(fresh.body.data.id)).reminderPlan).toEqual({ on: true, days: [-1, 5] })
