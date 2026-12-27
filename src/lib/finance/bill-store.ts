@@ -14,7 +14,7 @@
 import { Prisma, type Bill } from "@prisma/client"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { logAudit, prisma } from "@/lib/prisma"
-import { applyBillPayment, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
+import { applyBillPayment, BillPaymentRefused, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
 import { billStatus, type BillRefusal } from "@/lib/finance/bills"
 import { organizationToday } from "@/lib/finance/today"
 
@@ -75,7 +75,7 @@ async function refuseTakenNumber(tx: Prisma.TransactionClient, orgId: string, bi
 
 // NO KEY: a payment being recorded holds the key of both rows through its foreign keys, and a full lock would wait for
 // it while it waits for us.
-const lockOrganization = (tx: Prisma.TransactionClient, orgId: string) => tx.$executeRaw`SELECT 1 FROM "organizations" WHERE "id" = ${orgId} FOR NO KEY UPDATE`
+export const lockOrganization = (tx: Prisma.TransactionClient, orgId: string) => tx.$executeRaw`SELECT 1 FROM "organizations" WHERE "id" = ${orgId} FOR NO KEY UPDATE`
 
 export type NewBill = BillFields & Required<Pick<BillFields, "billNumber" | "vendorName" | "title" | "totalAmount">>
 
@@ -139,6 +139,8 @@ export async function updateBill(orgId: string, userId: string | null, billId: s
     if (!total.eq(String(before.totalAmount)) && total.lt(paid)) throw new BillError("TOTAL_BELOW_PAID", { paid: paid.toNumber(), currency: before.currency })
     const currency = input.currency ?? before.currency
     if (currency !== before.currency && paid.gt(0)) throw new BillError("CURRENCY_HAS_PAYMENTS", { currency: before.currency })
+
+    if (input.status === "cancelled" && before.status !== "cancelled" && paid.gt(0)) throw new BillError("HAS_PAYMENTS", { paid: paid.toNumber(), currency: before.currency })
 
     // The same card again does not rename the bill: it keeps the name the supplier had then.
     const sameCard = input.vendorId !== undefined && input.vendorId === before.vendorId && input.vendorId !== null
@@ -226,7 +228,8 @@ export async function removeBillPaymentInTx(tx: Prisma.TransactionClient, orgId:
   await tx.$executeRaw`SELECT 1 FROM "bills" WHERE "id" = ${payment.billId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
   const bill = await tx.bill.findFirst({ where: { id: payment.billId, organizationId: orgId } })
   if (!bill) return null
-  await tx.billPayment.delete({ where: { id: payment.id } })
+  // Somebody took it off while we waited for the bill.
+  if ((await tx.billPayment.deleteMany({ where: { id: payment.id, organizationId: orgId } })).count !== 1) return null
   await tx.paymentRegistryEntry.deleteMany({ where: { organizationId: orgId, sourceType: "bill_payment", sourceId: payment.id } })
 
   const total = new Prisma.Decimal(String(bill.totalAmount))
@@ -239,5 +242,29 @@ export async function removeBillPaymentInTx(tx: Prisma.TransactionClient, orgId:
     where: { id: bill.id },
     data: { paidAmount: paid, balanceDue: total.minus(paid).lt(0) ? new Prisma.Decimal(0) : total.minus(paid), status, paidAt: status === "paid" ? bill.paidAt : null },
   })
-  return { billId: bill.id }
+  return { billId: bill.id, billNumber: bill.billNumber, amount: payment.amount, currency: bill.currency }
+}
+
+/**
+ * The same by a person's hand, from the bill's own window. A payment an order made is taken back with the order, or
+ * the order would say «executed» with nothing behind it. A payment from a bank statement lets its line go: the
+ * database makes the line wait for a decision again (migration 20270221090000).
+ */
+export async function takeBillPaymentOff(orgId: string, userId: string | null, billId: string, paymentId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    // The line first, as undoing the line itself locks them.
+    await tx.$executeRaw`SELECT 1 FROM "bank_statement_lines" WHERE "billPaymentId" = ${paymentId} AND "organizationId" = ${orgId} FOR UPDATE`
+    const payment = await tx.billPayment.findFirst({ where: { id: paymentId, billId, organizationId: orgId }, select: { reference: true } })
+    if (!payment) return false
+    const order = payment.reference
+      ? await tx.paymentOrder.findFirst({ where: { organizationId: orgId, billId, status: "executed", orderNumber: payment.reference }, select: { orderNumber: true } })
+      : null
+    if (order) throw new BillPaymentRefused("PAYMENT_OF_ORDER", { orderNumber: order.orderNumber })
+    const removed = await removeBillPaymentInTx(tx, orgId, paymentId)
+    if (!removed) return false
+    await logAudit(orgId, "update", "bill", billId, removed.billNumber, {
+      oldValue: { payment: String(removed.amount), currency: removed.currency }, newValue: { payment: null }, userId: userId ?? undefined,
+    }, tx)
+    return true
+  })
 }

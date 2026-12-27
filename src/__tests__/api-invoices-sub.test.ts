@@ -37,13 +37,18 @@ vi.mock("@/lib/constants", () => ({
   DEFAULT_CURRENCY: "AZN",
   getCurrencySymbol: vi.fn((code?: string) => code ?? "₼"),
 }))
-vi.mock("@/lib/invoice-calculations", () => ({
+vi.mock("@/lib/invoice-calculations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   calculateBalance: vi.fn().mockImplementation((total: number, paid: number) => Math.round((total - paid) * 100) / 100),
 }))
 vi.mock("@/lib/invoice-number", () => ({
   generateInvoiceNumber: vi.fn().mockResolvedValue("INV-2026-002"),
 }))
-vi.mock("@/lib/invoice-html", () => ({
+const mail = vi.hoisted(() => ({ domain: null as unknown, answer: { success: true } as { success: boolean; error?: string }, letters: [] as Array<Record<string, unknown>> }))
+vi.mock("@/lib/company-mail/sender", () => ({ verifiedCompanyMail: async () => mail.domain }))
+vi.mock("@/lib/email", () => ({ sendEmail: async (letter: Record<string, unknown>) => { mail.letters.push(letter); return mail.answer } }))
+vi.mock("@/lib/invoice-html", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateInvoiceHtml: vi.fn().mockReturnValue("<html>invoice</html>"),
   getEmailTemplate: vi.fn().mockReturnValue({ subject: "Invoice", html: "<p>Pay please</p>" }),
 }))
@@ -85,7 +90,8 @@ vi.mock("@/lib/invoice-templates", () => ({
   getFirstDayOfMonth: vi.fn().mockReturnValue(new Date("2026-01-01")),
   getLastDayOfMonth: vi.fn().mockReturnValue(new Date("2026-01-31")),
 }))
-vi.mock("crypto", () => ({ default: { randomUUID: () => "uuid-dup-123" } }))
+vi.mock("crypto", async (importOriginal) => ({
+  ...(await importOriginal<object>()), default: { randomUUID: () => "uuid-dup-123" } }))
 vi.mock("nodemailer", () => ({
   createTransport: vi.fn().mockReturnValue({
     sendMail: vi.fn().mockResolvedValue({ messageId: "msg-1" }),
@@ -404,20 +410,48 @@ describe("POST /invoices/[id]/send", () => {
     expect(res.status).toBe(404)
   })
 
-  it("returns 400 when SMTP not configured", async () => {
-    vi.mocked(prisma.invoice.findFirst).mockResolvedValueOnce({ ...sampleInvoice, items: [] } as any)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValueOnce({ name: "Org", settings: {} } as any)
-
-    const res = await POST_SEND(
-      makeReq("http://localhost:3000/api/v1/invoices/inv-1/send", {
-        method: "POST",
-        body: JSON.stringify({ recipientEmail: "client@co.com" }),
-      }),
+  const send = async (settings: Record<string, unknown> = {}) => {
+    mail.letters.length = 0
+    vi.mocked(prisma.invoice.updateMany).mockClear()
+    vi.mocked(prisma.invoice.findFirst).mockResolvedValueOnce({ ...sampleInvoice, items: [], status: "draft" } as any)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValueOnce({ name: "Org", settings } as any)
+    return POST_SEND(
+      makeReq("http://localhost:3000/api/v1/invoices/inv-1/send", { method: "POST", body: JSON.stringify({ recipientEmail: "client@co.com" }) }),
       idParams("inv-1"),
     )
-    expect(res.status).toBe(400)
-    const json = await res.json()
-    expect(json.error).toBe("SMTP not configured")
+  }
+
+  it("has nowhere to send from: says so with a code, and the invoice stays a draft", async () => {
+    mail.answer = { success: false, error: "SMTP not configured" }
+    const res = await send()
+    expect([res.status, (await res.json()).code]).toEqual([422, "MAIL_NOT_CONNECTED"])
+    expect(prisma.invoice.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("the mail server refused the letter: the invoice stays a draft", async () => {
+    mail.answer = { success: false, error: "550 no such user" }
+    const res = await send()
+    expect([res.status, (await res.json()).code]).toEqual([502, "MAIL_FAILED"])
+    expect(prisma.invoice.updateMany).not.toHaveBeenCalled()
+  })
+
+  // Until 2026-12-27 only the old SMTP settings were asked: a company with its own domain connected could send nothing.
+  it("goes from the company's own domain with a PDF, and only then is the invoice sent", async () => {
+    mail.domain = { fromEmail: "hesab@numune.az" }
+    mail.answer = { success: true }
+    const res = await send({ invoice: { companyEmail: "office@numune.az" } })
+    mail.domain = null
+    expect(res.status).toBe(200)
+    expect(mail.letters).toHaveLength(1)
+    expect(mail.letters[0]).toMatchObject({ to: "client@co.com", organizationId: "org-1", transactional: true, replyTo: undefined })
+    expect((mail.letters[0].attachments as Array<{ filename: string; path: string }>)[0]).toMatchObject({ filename: expect.stringMatching(/\.pdf$/), path: expect.stringMatching(/^\/tmp\/invoice-/) })
+    expect(vi.mocked(prisma.invoice.updateMany).mock.calls[0][0].data).toMatchObject({ status: "sent", recipientEmail: "client@co.com" })
+  })
+
+  it("from the platform's address the customer answers the company", async () => {
+    mail.answer = { success: true }
+    await send({ invoice: { companyEmail: "office@numune.az" } })
+    expect(mail.letters[0].replyTo).toBe("office@numune.az")
   })
 })
 
@@ -451,6 +485,9 @@ describe("POST /invoices/[id]/duplicate", () => {
     const json = await res.json()
     expect(json.data.status).toBe("draft")
     expect(json.data.paidAmount).toBe(0)
+    // The screen opens the copy by this id, and the copy has a day to pay: without one it was «overdue since 1970».
+    expect(json.data.id).toBe("inv-2")
+    expect(vi.mocked(prisma.invoice.create).mock.calls.at(-1)![0].data.dueDate).toBeInstanceOf(Date)
   })
 })
 

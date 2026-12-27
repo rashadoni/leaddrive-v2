@@ -70,7 +70,7 @@ vi.mock("@/lib/finance/hooks", () => {
     useFundBalanceSource: () => ({ data: { available: false, source: "crm" } }),
     useSetFundBalanceSource: idle, useCreateFund: idle, useDeleteFund: idle, useCreateFundTransaction: idle, useCreateFundRule: idle, useDeleteFundRule: idle,
     useFundTransactions: () => ({ data: [] }), useFundRules: () => ({ data: [] }),
-    useCreateBill: idle, useUpdateBill: idle, useDeleteBill: idle, useCreateBillPayment: idle, useBankAccounts: () => ({ data: [] }),
+    useCreateBill: idle, useUpdateBill: idle, useDeleteBill: idle, useCreateBillPayment: idle, useRemoveBillPayment: idle, useChangePaymentOrder: idle, FinanceApiError: class extends Error {}, useBankAccounts: () => ({ data: [] }),
     useCreatePaymentOrder: idle, useDeletePaymentOrder: idle, useSubmitPaymentOrder: idle, useApprovePaymentOrder: idle, useRejectPaymentOrder: idle, useExecutePaymentOrder: idle, useUpdatePaymentOrder: idle,
   }
 })
@@ -168,7 +168,7 @@ describe("«İcmal»", () => {
     } })
     await show(FinanceDashboard)
     expect(container.querySelector('[data-testid="cash-line"]')!.textContent)
-      .toBe("На счетах:48,250 ₼по выписке на 12.12.2026· Əsas hesab 45,000 ₼ · Kassa hesabı 3,250 ₼· нет выписки: DepozitОткрыть «Банк»")
+      .toBe("На счетах:48,250.40 ₼по выписке на 12.12.2026· Əsas hesab 45,000 ₼ · Kassa hesabı 3,250.40 ₼· нет выписки: DepozitОткрыть «Банк»")
     expect(container.querySelector('[data-testid="cash-line"] a')!.getAttribute("href")).toBe("/finance?tab=bank")
   })
 })

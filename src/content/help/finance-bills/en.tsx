@@ -63,6 +63,8 @@ export default function FinanceBillsHelpEn() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Change the currency of a bill that already has payments.</li>
           <li>Set an amount lower than what has been paid.</li>
+          <li>Pay more than is left, or pay a bill a second time: neither with the button nor with a payment order.</li>
+          <li>Cancel a bill that has a payment. An administrator takes it off first: <HelpKey>Edit</HelpKey> → «Payments on this bill» → <HelpKey>Take off</HelpKey>.</li>
           <li>Enter a second bill of the same supplier with the same number in the same year. Another supplier may use the same number.</li>
         </ul>
       </HelpSection>

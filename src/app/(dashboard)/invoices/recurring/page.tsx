@@ -33,11 +33,15 @@ import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 import { FieldProblem } from "@/components/contracts/field-problem"
-import { checkPermission, type Role } from "@/lib/permissions"
+import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
+import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
+import { normalizeTaxRate } from "@/lib/validation/numeric"
+import { toast } from "sonner"
 
 interface RecurringInvoice {
   id: string
   title: string
+  titleTemplate?: string | null
   frequency: string
   intervalCount: number
   isActive: boolean
@@ -56,13 +60,15 @@ interface RecurringInvoice {
   autoSend?: boolean
   notes: string | null
   companyId: string | null
-  company?: { id: string; name: string }
+  company?: { id: string; name: string } | null
   items: RecurringInvoiceItem[]
 }
 
 interface RecurringInvoiceItem {
   id?: string
+  productId?: string | null
   name: string
+  description?: string | null
   quantity: number
   unitPrice: number
   discount: number
@@ -94,11 +100,8 @@ const defaultForm = {
 
 export default function RecurringInvoicesPage() {
   const { data: session } = useSession()
-  // The server asks the role of every request here (with-rls, `invoices`); a button it would refuse is not drawn —
-  // this page does not show a refusal, a refused press would simply do nothing.
-  const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
-  const canWrite = checkPermission(role, "invoices", "write")
-  const canDelete = checkPermission(role, "invoices", "delete")
+  // The server asks the role of every request here (with-rls, `invoices`); a button it would refuse is not drawn.
+  const { canWrite, canDelete } = useInvoiceAccess()
   const t = useTranslations("invoices")
   const tc = useTranslations("common")
   const router = useRouter()
@@ -118,6 +121,9 @@ export default function RecurringInvoicesPage() {
   const [saving, setSaving] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [emailProblem, setEmailProblem] = useState<string | null>(null)
+  const [startProblem, setStartProblem] = useState<string | null>(null)
+  /** The schedule being corrected; null — the window makes a new one. */
+  const [editing, setEditing] = useState<RecurringInvoice | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -152,7 +158,42 @@ export default function RecurringInvoicesPage() {
     }
   }, [session?.user?.id, session?.user?.organizationId, fetchRules])
 
-  const handleCreate = async () => {
+  const day = (value: string | null | undefined) => (value ? value.slice(0, 10) : "")
+  const openNew = () => {
+    setEditing(null)
+    setForm({ ...defaultForm, startDate: new Date().toLocaleDateString("en-CA") })
+    setPicked(null)
+    setCompanyText("")
+    resetCurrency()
+    setItems([emptyItem()])
+    setEmailProblem(null)
+    setStartProblem(null)
+    setDialogOpen(true)
+  }
+  const openEdit = (rule: RecurringInvoice) => {
+    setEditing(rule)
+    setForm({
+      title: rule.title, titleTemplate: rule.titleTemplate ?? "", companyId: rule.companyId ?? "", frequency: rule.frequency, intervalCount: rule.intervalCount,
+      startDate: day(rule.startDate), endDate: day(rule.endDate), maxOccurrences: rule.maxOccurrences ? String(rule.maxOccurrences) : "", includeVat: rule.includeVat,
+      taxRate: String(normalizeTaxRate(Number(rule.taxRate) || 0) || 0.18), paymentTerms: normalPaymentTerms(rule.paymentTerms ?? ""), recipientEmail: rule.recipientEmail ?? "",
+      autoSend: rule.autoSend === true, notes: rule.notes ?? "",
+    })
+    setPicked(rule.company ? { id: rule.company.id, name: rule.company.name } : null)
+    setCompanyText("")
+    setCurrency(rule.currency)
+    setItems(rule.items.length > 0 ? rule.items.map((item) => ({ productId: item.productId, name: item.name, description: item.description, quantity: Number(item.quantity) || 1, unitPrice: Number(item.unitPrice) || 0, discount: Number(item.discount) || 0 })) : [emptyItem()])
+    setEmailProblem(null)
+    setStartProblem(null)
+    setDialogOpen(true)
+  }
+
+  const handleSave = async () => {
+    // The server needs the first day; without it the press did nothing and said nothing.
+    if (!form.startDate) {
+      setStartProblem(t("startDateNeeded"))
+      return
+    }
+    setStartProblem(null)
     // Sending by itself needs somebody to send to: said at the field, not discovered on the day.
     if (form.autoSend && !form.recipientEmail.trim()) {
       setEmailProblem(t("autoSendNeedsEmail"))
@@ -171,35 +212,34 @@ export default function RecurringInvoicesPage() {
         taxRate: parseFloat(form.taxRate) || 0,
         items: items.filter((i) => i.name.trim() !== ""),
       }
-      if (form.companyId) body.companyId = form.companyId
-      if (form.startDate) body.startDate = form.startDate
-      if (form.endDate) body.endDate = form.endDate
-      if (form.maxOccurrences) body.maxOccurrences = Number(form.maxOccurrences)
+      // null, not «not sent»: a field emptied in a correction is emptied in the schedule.
+      body.companyId = form.companyId || null
+      body.endDate = form.endDate || null
+      body.maxOccurrences = form.maxOccurrences ? Number(form.maxOccurrences) : null
+      body.recipientEmail = form.recipientEmail.trim() || null
+      body.notes = form.notes || null
       if (form.paymentTerms) body.paymentTerms = form.paymentTerms
-      if (form.recipientEmail) body.recipientEmail = form.recipientEmail
       body.autoSend = form.autoSend
-      if (form.notes) body.notes = form.notes
+      // The first day moves the next one: it is sent only when the person has changed it.
+      if (!editing || form.startDate !== day(editing.startDate)) body.startDate = form.startDate
+      if (editing && form.frequency === editing.frequency) delete body.frequency
+      if (editing && Number(form.intervalCount) === editing.intervalCount) delete body.intervalCount
 
-      const res = await fetch("/api/v1/recurring-invoices", {
-        method: "POST",
+      const res = await fetch(editing ? `/api/v1/recurring-invoices/${editing.id}` : "/api/v1/recurring-invoices", {
+        method: editing ? "PUT" : "POST",
         headers: headers(),
         body: JSON.stringify(body),
       })
-      if (!res.ok && res.status === 400) {
+      if (!res.ok) {
         const refused = await res.json().catch(() => null)
         if (refused?.code === "AUTO_SEND_NEEDS_EMAIL") setEmailProblem(t("autoSendNeedsEmail"))
+        else toast.error(t("recurringSaveFailed"))
+        return
       }
-      if (res.ok) {
-        setDialogOpen(false)
-        setForm(defaultForm)
-        setPicked(null)
-        setCompanyText("")
-        resetCurrency()
-        setItems([emptyItem()])
-        fetchRules()
-      }
+      setDialogOpen(false)
+      fetchRules()
     } catch {
-      // ignore
+      toast.error(t("recurringSaveFailed"))
     } finally {
       setSaving(false)
     }
@@ -207,14 +247,15 @@ export default function RecurringInvoicesPage() {
 
   const handleToggleActive = async (rule: RecurringInvoice) => {
     try {
-      await fetch(`/api/v1/recurring-invoices/${rule.id}`, {
+      const res = await fetch(`/api/v1/recurring-invoices/${rule.id}`, {
         method: "PUT",
         headers: headers(),
         body: JSON.stringify({ isActive: !rule.isActive }),
       })
+      if (!res.ok) toast.error(t("recurringSaveFailed"))
       fetchRules()
     } catch {
-      // ignore
+      toast.error(t("recurringSaveFailed"))
     }
   }
 
@@ -363,7 +404,7 @@ export default function RecurringInvoicesPage() {
               <Button variant="outline" size="sm" className="bg-card border-border text-foreground hover:bg-muted" onClick={handleGenerateNow} disabled={generating}>
                 <RefreshCw className={`h-4 w-4 mr-1 ${generating ? "animate-spin" : ""}`} /> {t("makeNowBtn")}
               </Button>
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Button size="sm" onClick={openNew}>
                 <Plus className="h-4 w-4 mr-1" /> {t("newRecurring")}
               </Button>
             </div>
@@ -477,7 +518,7 @@ export default function RecurringInvoicesPage() {
                 <th className="hidden px-3 py-2.5 text-center sm:table-cell">{t("colStatus")}</th>
                 <th className="px-3 py-2.5 text-center">{t("nextRun")}</th>
                 <th className="hidden px-3 py-2.5 text-center md:table-cell">{t("generated")}</th>
-                {(canWrite || canDelete) && <th className="px-3 py-2.5 text-right w-24"></th>}
+                {(canWrite || canDelete) && <th className="px-3 py-2.5 text-right"></th>}
               </tr>
             </thead>
             <tbody>
@@ -522,6 +563,7 @@ export default function RecurringInvoicesPage() {
                   </td>
                   {(canWrite || canDelete) && <td className="px-3 py-2.5 text-right">
                     <div className="flex items-center justify-end gap-0.5">
+                      {canWrite && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openEdit(rule)} data-testid="recurring-edit">{tc("edit")}</Button>}
                       {canWrite && <button onClick={() => handleToggleActive(rule)} className={`p-1.5 rounded-md transition-colors ${rule.isActive ? "hover:bg-orange-100 text-orange-600" : "hover:bg-green-100 text-green-600"}`} title={rule.isActive ? t("stopTooltip") : t("activateTooltip")}>
                         {rule.isActive ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </button>}
@@ -545,7 +587,7 @@ export default function RecurringInvoicesPage() {
       {/* Create Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen} widthClassName="max-w-5xl" maxHeightClassName="max-h-[94vh]" mobileFullscreen>
         <DialogHeader>
-          <DialogTitle>{t("newRecurring")}</DialogTitle>
+          <DialogTitle>{t(editing ? "editRecurring" : "newRecurring")}</DialogTitle>
         </DialogHeader>
         <DialogContent>
           {/* Two columns on a wide screen — what is invoiced, and when and to whom — so the form fits without a
@@ -761,14 +803,17 @@ export default function RecurringInvoicesPage() {
               {/* Dates */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label>{t("startDate")}</Label>
+                  <Label>{t("startDate")} *</Label>
                   <Input
                     type="date"
                     value={form.startDate}
-                    onChange={(e) =>
+                    aria-invalid={!!startProblem}
+                    onChange={(e) => {
                       setForm((f) => ({ ...f, startDate: e.target.value }))
-                    }
+                      setStartProblem(null)
+                    }}
                   />
+                  {startProblem && <FieldProblem text={startProblem} testId="recurring-start-problem" />}
                 </div>
                 <div className="space-y-1">
                   <Label>{t("endDate")}</Label>
@@ -902,7 +947,7 @@ export default function RecurringInvoicesPage() {
             {t("cancel")}
           </Button>
           <Button
-            onClick={handleCreate}
+            onClick={handleSave}
             disabled={saving || !form.title.trim()}
           >
             {saving ? (
@@ -911,7 +956,7 @@ export default function RecurringInvoicesPage() {
                 {t("saving")}
               </>
             ) : (
-              t("create")
+              editing ? tc("save") : t("create")
             )}
           </Button>
         </DialogFooter>

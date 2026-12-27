@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
 import { OTHER_CATEGORIES } from "@/lib/finance/bank-statement/sources"
+import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
 import {
   usePaymentRegistry,
@@ -15,11 +16,15 @@ import {
   useRejectPaymentOrder,
   useExecutePaymentOrder,
   useUpdatePaymentOrder,
+  useChangePaymentOrder,
   usePayables,
   useBankAccounts,
   useFinanceAccess,
 } from "@/lib/finance/hooks"
-import { CurrencySwitch } from "./finance-shared"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { FieldProblem } from "@/components/contracts/field-problem"
+import { CurrencySwitch, fmt } from "./finance-shared"
+import { usePayRefusal } from "./pay-refusal"
 import { FinanceKpiCard } from "./finance-kpi-card"
 import { BankAccountsManager } from "./bank-accounts"
 import { Card, CardContent } from "@/components/ui/card"
@@ -36,16 +41,10 @@ import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { Textarea } from "@/components/ui/textarea"
 import { Select } from "@/components/ui/select"
 import {
-  ArrowDownLeft, ArrowUpRight, Activity, Clock, Plus, Send, Check, X, Play, Trash2, FileText, Building2, Edit2,
+  ArrowDownLeft, ArrowUpRight, Activity, Ban, Clock, Plus, Send, Check, X, Play, Trash2, FileText, Building2, Edit2, Undo2,
 } from "lucide-react"
-import type { BankAccount, Bill, PaymentRegistryFilters, PaymentOrder, CreatePaymentOrderInput } from "@/lib/finance/types"
+import type { BankAccount, Bill, PaymentRegistryFilters, PaymentOrder, UpdatePaymentOrderInput, CreatePaymentOrderInput } from "@/lib/finance/types"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
-
-/** Whole sums without kopecks, the rest with both digits: until 2026-12-15 a 2.50 bank fee read «−3». */
-function fmt(n: number): string {
-  const whole = Math.round(n * 100) % 100 === 0
-  return n.toLocaleString(undefined, whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-foreground/70",
@@ -64,6 +63,10 @@ const DIRECTION_COLORS: Record<string, string> = {
 /** Registry sources said in words; anything else shows its code. */
 const SOURCE_WORDS = ["invoice_payment", "bill_payment", "payment_order", "fund_transaction", "bank_line", "erp_payment"]
 
+const SUB_TABS = ["orders", "registry", "bank-accounts"]
+/** What is asked about before it is done: money leaves, or a record goes. */
+type OrderStep = "execute" | "cancel" | "undo" | "delete"
+
 export function PaymentsDashboard() {
   const t = useTranslations("finance.pod")
   const tb = useTranslations("finance.bank")
@@ -77,9 +80,16 @@ export function PaymentsDashboard() {
   }
   const locale = useLocale()
   const searchParams = useSearchParams()
-  const [subTab, setSubTab] = useState("orders")
-  const [filters, setFilters] = useState<PaymentRegistryFilters>({})
+  // The panel's tile «Payments» opens the registry it speaks of: `?tab=payments&view=registry`.
+  const view = searchParams.get("view")
+  const [subTab, setSubTab] = useState(view && SUB_TABS.includes(view) ? view : "orders")
+  const [filters, changeFilters] = useState<PaymentRegistryFilters>({})
   const [registryPage, setRegistryPage] = useState(1)
+  // Another filter is another list: page 3 of the old one was empty.
+  const setFilters = (next: (now: PaymentRegistryFilters) => PaymentRegistryFilters) => { changeFilters(next); setRegistryPage(1) }
+  const refusal = usePayRefusal()
+  const refused = { onError: (error: unknown) => { toast.error(refusal(error)) } }
+  const [step, setStep] = useState<{ order: PaymentOrder; what: OrderStep } | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [editOrderId, setEditOrderId] = useState<string | null>(null)
   const [showReject, setShowReject] = useState<string | null>(null)
@@ -98,6 +108,20 @@ export function PaymentsDashboard() {
   const rejectOrder = useRejectPaymentOrder()
   const executeOrder = useExecutePaymentOrder()
   const updateOrder = useUpdatePaymentOrder()
+  const changeOrder = useChangePaymentOrder()
+
+  const takeStep = async () => {
+    if (!step) return
+    const { order, what } = step
+    try {
+      if (what === "execute") await executeOrder.mutateAsync(order.id)
+      else if (what === "delete") await deleteOrder.mutateAsync(order.id)
+      else await changeOrder.mutateAsync({ id: order.id, action: what })
+    } catch (error) {
+      // Said in the window itself, which stays open.
+      throw new Error(refusal(error))
+    }
+  }
 
   const registryStats = registryData?.stats
   const [asked, setAsked] = useState<string | null>(null)
@@ -141,6 +165,8 @@ export function PaymentsDashboard() {
           currency=""
         />
       </div>
+
+      <p className="-mt-3 text-xs text-muted-foreground">{t("statsNote")}</p>
 
       {/* Sub-tabs */}
       <Tabs value={subTab} onValueChange={setSubTab}>
@@ -215,20 +241,20 @@ export function PaymentsDashboard() {
                                       <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditOrderId(o.id)}>
                                         <Edit2 className="w-3 h-3 mr-1" /> {t("edit")}
                                       </Button>
-                                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => submitOrder.mutate(o.id)}>
+                                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => submitOrder.mutate(o.id, refused)}>
                                         <Send className="w-3 h-3 mr-1" /> {t("submit")}
                                       </Button>
                                     </>
                                   )}
                                   {o.status === "draft" && canDelete && (
-                                    <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => deleteOrder.mutate(o.id)}>
-                                      <Trash2 className="w-3 h-3" />
+                                    <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => setStep({ order: o, what: "delete" })} data-testid="order-delete">
+                                      <Trash2 className="w-3 h-3 mr-1" /> {t("deleteBtn")}
                                     </Button>
                                   )}
                                   {o.status === "pending_approval" && canWrite && (
                                     <>
                                       {canApprove(o) ? (
-                                        <Button size="sm" variant="outline" className="h-7 text-xs text-green-700" onClick={() => approveOrder.mutate(o.id)}>
+                                        <Button size="sm" variant="outline" className="h-7 text-xs text-green-700" onClick={() => approveOrder.mutate(o.id, refused)}>
                                           <Check className="w-3 h-3 mr-1" /> {t("approveBtn")}
                                         </Button>
                                       ) : (
@@ -242,12 +268,27 @@ export function PaymentsDashboard() {
                                     </>
                                   )}
                                   {o.status === "approved" && canWrite && (
-                                    <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => executeOrder.mutate(o.id)}>
+                                    <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => setStep({ order: o, what: "execute" })}>
                                       <Play className="w-3 h-3 mr-1" /> {t("executeBtn")}
                                     </Button>
                                   )}
                                   {o.status === "rejected" && o.rejectionReason && (
-                                    <span className="text-xs text-red-600 truncate max-w-[150px]" title={o.rejectionReason}>{o.rejectionReason}</span>
+                                    <span className="self-center text-xs text-red-600 truncate max-w-[150px]" title={o.rejectionReason}>{o.rejectionReason}</span>
+                                  )}
+                                  {o.status === "rejected" && canWrite && (
+                                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditOrderId(o.id)} data-testid="order-correct">
+                                      <Edit2 className="w-3 h-3 mr-1" /> {t("correctBtn")}
+                                    </Button>
+                                  )}
+                                  {["draft", "pending_approval", "approved", "rejected"].includes(o.status) && canWrite && (
+                                    <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setStep({ order: o, what: "cancel" })} data-testid="order-cancel">
+                                      <Ban className="w-3 h-3 mr-1" /> {t("cancelOrderBtn")}
+                                    </Button>
+                                  )}
+                                  {o.status === "executed" && canDelete && (
+                                    <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setStep({ order: o, what: "undo" })} data-testid="order-undo">
+                                      <Undo2 className="w-3 h-3 mr-1" /> {t("undoBtn")}
+                                    </Button>
                                   )}
                                 </div>
                               </td>
@@ -377,16 +418,16 @@ export function PaymentsDashboard() {
       </Tabs>
 
       {/* Create Order Dialog */}
-      <CreateOrderDialog
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreate={(input) => {
-          createOrder.mutate(input, { onSuccess: () => setShowCreate(false) })
-        }}
-        bills={bills || []}
-        bankAccounts={bankAccounts || []}
-        isPending={createOrder.isPending}
-      />
+      {showCreate && (
+        <CreateOrderDialog
+          onClose={() => { setShowCreate(false); createOrder.reset() }}
+          onCreate={(input) => createOrder.mutate(input, { onSuccess: () => setShowCreate(false) })}
+          bills={bills || []}
+          bankAccounts={bankAccounts || []}
+          isPending={createOrder.isPending}
+          problem={createOrder.isError ? refusal(createOrder.error) : null}
+        />
+      )}
 
       {/* Edit Order Dialog */}
       {editOrderId && (() => {
@@ -394,11 +435,13 @@ export function PaymentsDashboard() {
         if (!editOrder) return null
         return (
           <CreateOrderDialog
-            open={!!editOrderId}
-            onClose={() => setEditOrderId(null)}
+            onClose={() => { setEditOrderId(null); updateOrder.reset() }}
             onCreate={(input) => {
-              updateOrder.mutate({ id: editOrderId, ...input }, { onSuccess: () => setEditOrderId(null) })
+              // null, not «not sent»: the bill or the account taken off in the window is taken off the order.
+              const changes: UpdatePaymentOrderInput = { ...input, billId: input.billId ?? null, bankAccountId: input.bankAccountId ?? null, bankDetails: input.bankDetails ?? null }
+              updateOrder.mutate({ id: editOrderId, ...changes }, { onSuccess: () => setEditOrderId(null) })
             }}
+            problem={updateOrder.isError ? refusal(updateOrder.error) : null}
             bills={bills || []}
             bankAccounts={bankAccounts || []}
             isPending={updateOrder.isPending}
@@ -406,6 +449,19 @@ export function PaymentsDashboard() {
           />
         )
       })()}
+
+      {step && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => { if (!open) setStep(null) }}
+          onConfirm={takeStep}
+          title={t(`step.${step.what}.title`, { number: step.order.orderNumber })}
+          description={t(`step.${step.what}.text`, { sum: `${fmt(step.order.amount)} ${step.order.currency}`, name: step.order.counterpartyName })}
+          confirmLabel={t(`step.${step.what}.button`)}
+          confirmVariant={step.what === "execute" || step.what === "undo" ? "default" : "destructive"}
+          loadingLabel={t("saving")}
+        />
+      )}
 
       {/* Reject Dialog */}
       <Dialog open={!!showReject} onOpenChange={() => setShowReject(null)} widthClassName="sm:max-w-md">
@@ -430,7 +486,7 @@ export function PaymentsDashboard() {
             disabled={!rejectReason.trim() || rejectOrder.isPending}
             onClick={() => {
               if (showReject) {
-                rejectOrder.mutate({ id: showReject, reason: rejectReason }, { onSuccess: () => setShowReject(null) })
+                rejectOrder.mutate({ id: showReject, reason: rejectReason }, { onSuccess: () => setShowReject(null), ...refused })
               }
             }}
           >
@@ -445,31 +501,35 @@ export function PaymentsDashboard() {
 // ─── Create Order Dialog ──────────────────────────────────────────────────
 
 function CreateOrderDialog({
-  open, onClose, onCreate, bills, bankAccounts, isPending, initialData,
+  onClose, onCreate, bills, bankAccounts, isPending, problem, initialData,
 }: {
-  open: boolean
   onClose: () => void
   onCreate: (input: CreatePaymentOrderInput) => void
   bills: Bill[]
   bankAccounts: BankAccount[]
   isPending: boolean
+  /** Why the server did not take it: what was typed stays in the window. */
+  problem: string | null
   initialData?: PaymentOrder
 }) {
   const t = useTranslations("finance.pod")
   // A new payment starts in the organisation's currency, not the browser's
   // "USD"; picking a bill takes the bill's currency.
-  const { currency, setCurrency, resetCurrency } = useCurrencyField(initialData?.currency)
+  const { currency, setCurrency } = useCurrencyField(initialData?.currency)
   const [form, setForm] = useState({
     counterpartyName: initialData?.counterpartyName || "",
     billId: initialData?.billId || "",
-    bankAccountId: "",
+    bankAccountId: initialData?.bankAccountId || "",
     amount: initialData ? String(initialData.amount) : "",
     purpose: initialData?.purpose || "",
     paymentMethod: initialData?.paymentMethod || "bank_transfer",
     bankDetails: initialData?.bankDetails || "",
   })
 
-  const unpaidBills = bills.filter((b) => b.status !== "paid" && b.status !== "cancelled")
+  const unpaidBills = bills.filter((b) => (b.status !== "paid" && b.status !== "cancelled") || b.id === form.billId)
+  const accounts = bankAccounts.filter((account) => account.isActive || account.id === form.bankAccountId)
+  const amount = parseFloat(form.amount)
+  const ready = !!form.counterpartyName.trim() && amount > 0 && !!form.purpose.trim()
 
   function handleBillSelect(billId: string) {
     if (billId === "none") {
@@ -490,23 +550,21 @@ function CreateOrderDialog({
   }
 
   function handleSubmit() {
-    if (!form.counterpartyName || !form.amount || !form.purpose) return
+    if (!ready) return
     onCreate({
       counterpartyName: form.counterpartyName,
       billId: form.billId || undefined,
       bankAccountId: form.bankAccountId || undefined,
-      amount: parseFloat(form.amount),
+      amount,
       currency,
       purpose: form.purpose,
       paymentMethod: form.paymentMethod,
       bankDetails: form.bankDetails || undefined,
     })
-    setForm({ counterpartyName: "", billId: "", bankAccountId: "", amount: "", purpose: "", paymentMethod: "bank_transfer", bankDetails: "" })
-    resetCurrency()
   }
 
   return (
-    <Dialog open={open} onOpenChange={onClose} widthClassName="sm:max-w-lg">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }} widthClassName="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{initialData ? t("editTitle") : t("newTitle")}</DialogTitle>
       </DialogHeader>
@@ -536,7 +594,7 @@ function CreateOrderDialog({
             </div>
             <div>
               <Label className="text-xs">{t("currency")}</Label>
-              <Select className="h-9" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <Select className="h-9" value={currency} disabled={!!form.billId} title={form.billId ? t("currencyOfBill") : undefined} onChange={(e) => setCurrency(e.target.value)}>
                 {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
                   <option key={code} value={code}>{code} {sym}</option>
                 ))}
@@ -556,12 +614,12 @@ function CreateOrderDialog({
                 <option value="card">{t("methodCard")}</option>
               </Select>
             </div>
-            {bankAccounts.length > 0 && (
+            {accounts.length > 0 && (
               <div>
                 <Label className="text-xs">{t("bankAccount")}</Label>
                 <Select className="h-9" value={form.bankAccountId || "none"} onChange={(e) => setForm((f) => ({ ...f, bankAccountId: e.target.value === "none" ? "" : e.target.value }))}>
                   <option value="none">{t("bankAccountNone")}</option>
-                  {bankAccounts.filter((a) => a.isActive).map((a) => (
+                  {accounts.map((a) => (
                     <option key={a.id} value={a.id}>{a.accountName} ({a.bankName})</option>
                   ))}
                 </Select>
@@ -572,11 +630,12 @@ function CreateOrderDialog({
             <Label className="text-xs">{t("bankDetails")}</Label>
             <Textarea value={form.bankDetails} onChange={(e) => setForm((f) => ({ ...f, bankDetails: e.target.value }))} rows={2} placeholder={t("bankDetailsPlaceholder")} />
           </div>
+          {problem && <FieldProblem text={problem} testId="order-refused" />}
         </div>
       </DialogContent>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
-        <Button onClick={handleSubmit} disabled={isPending || !form.counterpartyName || !form.amount || !form.purpose}>
+        <Button onClick={handleSubmit} disabled={isPending || !ready}>
           {isPending ? t("saving") : initialData ? t("save") : t("create")}
         </Button>
       </DialogFooter>

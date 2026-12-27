@@ -5323,7 +5323,7 @@
     "autoSendNeedsEmail": "Dərhal göndərmək üçün müştərinin poçtunu yazın.",
     "sendProblem": {
       "held": "müqavilə hələ qüvvəyə minməyib",
-      "smtp": "hesablar üçün poçt qoşulmayıb",
+      "smtp": "şirkətin poçtu qoşulmayıb",
       "failed": "poçt serveri məktubu qəbul etmədi",
       "no_email": "müştərinin poçtu yoxdur"
     },
@@ -5586,7 +5586,7 @@
     "chainStop": "Dayandır",
     "chainSaveSteps": "Addımları saxla",
     "chainSaving": "Saxlanılır...",
-    "chainTrigger": "Trigger: hesab-faktura göndərilməsi",
+    "chainTrigger": "Zəncir «Başlat» düyməsi ilə başlayır",
     "chainNextAction": "Növbəti hərəkət:",
     "chainStepEmail": "Email",
     "chainStepSms": "SMS",
@@ -5680,7 +5680,59 @@
       "paidThere": "Bu hesabın pulu mühasibatda qəbul edilir. Səhifəni yeniləyin və «Ödənişi qəbul et» düyməsini basın.",
       "waitsLines": "Qalıb: {lines} mal",
       "openInvoice": "Hesabı aç"
-    }
+    },
+    "kpiNet": "Məbləğ, ƏDV-siz",
+    "kpiGross": "Ümumi məbləğ, ƏDV ilə",
+    "act": "Təhvil-təslim aktı",
+    "readOnly": "Hesab-fakturaları administrator, menecer və maliyyəçi yazır. Siz onlara yalnız baxa bilərsiniz.",
+    "notesFilled": "doldurulub",
+    "duplicateFailed": "Dublikat yaratmaq alınmadı. Bir az sonra yenidən yoxlayın.",
+    "sentToCustomer": "Hesab-faktura {email} ünvanına göndərildi",
+    "mailNotConnected": "Məktub göndərməyə yer yoxdur: şirkətin poçtu qoşulmayıb. Administrator onu «Parametrlər → Şirkətin poçtu» bölməsində qoşa bilər.",
+    "mailFailed": "Poçt serveri məktubu qəbul etmədi. Hesab-faktura göndərilməmiş qaldı, ünvanı yoxlayıb yenidən göndərin.",
+    "markSent": "Göndərilmiş kimi qeyd et",
+    "markSentHint": "Hesabı özünüz vermisiniz — kağızda və ya WhatsApp-da? Məktubsuz qeyd edin.",
+    "cancelInvoice": "Hesabı ləğv et",
+    "cancelInvoiceAsk": "{number} hesabı ləğv edilsin?",
+    "cancelInvoiceText": "Ləğv edilmiş hesab borca və hesabatlara düşmür. Onu istənilən vaxt geri qaytarmaq olar.",
+    "restoreInvoice": "Hesabı geri qaytar",
+    "removePayment": "Ödənişi sil",
+    "removePaymentAsk": "{amount} ödənişi silinsin?",
+    "removePaymentText": "Hesabın qalığı yenidən hesablanacaq. Ödəniş bank çıxarışından yazılıbsa, həmin sətir yenə qərar gözləyəcək.",
+    "removePaymentInBooks": "Bu ödəniş mühasibatlıqda yazılıb: onu orada, öz sənədində geri götürün.",
+    "chainSaveFailed": "Addımlar yadda saxlanmadı. Yazdıqlarınız ekranda qalır, yenidən yoxlayın.",
+    "chainSaveClosed": "Addımları dəyişmək üçün «Marketinq» bölməsinə icazə lazımdır. Yazdıqlarınız ekranda qalır.",
+    "sessionOver": "Sessiya bitib. Səhifəni yeniləyin.",
+    "chainRecipes": {
+      "ask": "Nə etməli? Birini seçin:",
+      "unpaidRestart": {
+        "name": "Ödənilməyibsə → təkrarla",
+        "what": "Ödəniş gəlməyibsə, zənciri əvvəldən başla"
+      },
+      "paidStop": {
+        "name": "Ödənilibsə → dayandır",
+        "what": "Ödəniş gəlibsə, zənciri dayandır"
+      },
+      "overdueRestart": {
+        "name": "Gecikibsə → təkrarla",
+        "what": "Ödəniş gecikibsə, zənciri təkrarla"
+      },
+      "unpaidContinue": {
+        "name": "Ödənilməyibsə → davam et",
+        "what": "Ödəniş gəlməyibsə, növbəti addıma keç"
+      },
+      "hasEmail": {
+        "name": "E-poçt varsa → davam et",
+        "what": "E-poçt yazılıbsa, növbəti addıma keç"
+      },
+      "hasPhone": {
+        "name": "Telefon varsa → davam et",
+        "what": "Telefon yazılıbsa, növbəti addıma keç"
+      }
+    },
+    "startDateNeeded": "İlk hesabın gününü yazın.",
+    "recurringSaveFailed": "Yadda saxlanmadı. Yoxlayıb yenidən cəhd edin.",
+    "editRecurring": "Təkrarlanan hesabı dəyiş"
   },
   "inbox": {
     "whatsappChannelMismatch": "Bu müştərinin son WhatsApp mesajı başqa biznes nömrəsinə aiddir. Yanlış nömrədən göndərilməməsi üçün burada cavab bloklanıb. Administratora söhbətin kanalını yoxlamağı xahiş edin.",
@@ -12590,7 +12642,7 @@
       "editAccount": "Hesabı redaktə et",
       "editTitle": "Bank hesabını redaktə et",
       "empty": "Bank hesabları hələ yoxdur",
-      "inactive": "Deaktiv",
+      "inactive": "Bağlıdır",
       "isActive": "Aktiv",
       "isDefault": "Standart hesab",
       "loading": "Yüklənir...",
@@ -12599,7 +12651,11 @@
       "saving": "Saxlanılır...",
       "setDefault": "Standart et",
       "swift": "SWIFT",
-      "title": "Bank Hesabları"
+      "title": "Bank Hesabları",
+      "closeAccount": "Bağla",
+      "reopenAccount": "Yenidən aç",
+      "deleteAccount": "Sil",
+      "deleteText": "«{name}» hesabı siyahıdan silinəcək. Çıxarışı və ya ödənişi olan hesab silinmir."
     },
     "notif": {
       "advanceDesc": "Gündə bir dəfə, səhər — ödəniş tarixi yaxınlaşan hesabların siyahısı",
@@ -12761,7 +12817,34 @@
       "prev": "Geri",
       "next": "İrəli",
       "pagination": "{from}–{to} / {total} göstərilir",
-      "paymentPurpose": "Hesab üzrə ödəniş {billNumber}"
+      "paymentPurpose": "Hesab üzrə ödəniş {billNumber}",
+      "correctBtn": "Düzəlt",
+      "cancelOrderBtn": "Ləğv et",
+      "undoBtn": "Geri qaytar",
+      "currencyOfBill": "Valyuta seçilmiş hesabdan götürülür",
+      "statsNote": "Kartlar reyestrdə seçilənləri sayır. Öz hesablarınız arasındakı köçürmələr daxil deyil.",
+      "step": {
+        "execute": {
+          "title": "{number} icra edilsin?",
+          "text": "{name}: {sum}. Tapşırıq ödənilmiş sayılacaq, bağlı hesabın borcu azalacaq. Pul banka buradan göndərilmir.",
+          "button": "İcra et"
+        },
+        "cancel": {
+          "title": "{number} ləğv edilsin?",
+          "text": "{name}: {sum}. Bu tapşırıq ödənilməyəcək, siyahıda «Ləğv edilib» kimi qalacaq.",
+          "button": "Tapşırığı ləğv et"
+        },
+        "undo": {
+          "title": "{number} geri qaytarılsın?",
+          "text": "{name}: {sum}. Tapşırıq yenə «Təsdiqlənib» olacaq, ödəniş hesabdan və reyestrdən silinəcək.",
+          "button": "Geri qaytar"
+        },
+        "delete": {
+          "title": "{number} silinsin?",
+          "text": "{name}: {sum}. Qaralama həmişəlik silinəcək.",
+          "button": "Sil"
+        }
+      }
     },
     "dash": {
       "tabBank": "Bank",
@@ -12931,7 +13014,7 @@
       "closeUnsaved": "Yadda saxlamadan bağlansın? Yazdıqlarınız itəcək.",
       "paymentOf": "Hesab № {number}, {vendor}. Ödənilməli qalıq: {left}.",
       "paymentDay": "Ödəniş günü",
-      "paymentOver": "Bu, ödənilməli qalıqdan çoxdur.",
+      "paymentOver": "Bu, ödənilməli qalan məbləğdən çoxdur.",
       "paymentSaved": "Ödəniş qeyd edildi",
       "actionFailed": "Alınmadı. Yenidən cəhd edin.",
       "addPayment": "Ödəniş əlavə et",
@@ -12943,7 +13026,13 @@
       "tooltipAmount": "Məbləğ",
       "billCount": "{count} hesab",
       "loading": "Kreditor yüklənir...",
-      "clearRange": "Dövrü sıfırla"
+      "clearRange": "Dövrü sıfırla",
+      "confirmBulkCancel": "{count, plural, one {# hesab ləğv edilsin?} other {# hesab ləğv edilsin?}} Ləğv edilmiş hesab borc sayılmır.",
+      "cancelHasPayments": "Bu hesab üzrə ödəniş var, ona görə ləğv edilmir. Əvvəlcə ödənişi silin.",
+      "noBillsShown": "Seçdiyiniz tarix və valyutada hesab yoxdur.",
+      "paymentOffBtn": "Ödənişi sil",
+      "confirmPaymentOff": "{sum} ödənişi silinsin? Hesabın borcu yenidən hesablanacaq.",
+      "paymentOff": "Ödəniş silindi"
     },
     "ar": {
       "totalAr": "Ümumi debitor",
@@ -13043,7 +13132,25 @@
         "AMOUNT_INVALID": "Məbləğ sıfırdan böyük olmalıdır.",
         "RULE_CHANGED": "Qaydanı indicə başqası dəyişdi. Pəncərəni yenidən açın.",
         "other": "Alınmadı. Yenidən cəhd edin."
-      }
+      },
+      "createFailed": "Fond yaranmadı. Yoxlayıb yenidən cəhd edin.",
+      "deleteFailed": "Fond silinmədi. Bir az sonra yenidən yoxlayın.",
+      "txOver": "Fondda bu qədər pul yoxdur. Qalıq: {left}.",
+      "txFailed": "Yazılmadı. Bir az sonra yenidən yoxlayın."
+    },
+    "payRefused": {
+      "BILL_PAID": "Bu hesab artıq ödənilib.",
+      "BILL_CANCELLED": "Bu hesab ləğv edilib. Əvvəlcə onu «Kreditor» bölməsində işə qaytarın.",
+      "BILL_NOT_FOUND": "Bu hesab artıq yoxdur. Tapşırığı düzəldin: başqa hesab seçin və ya «bağlantısız» qoyun.",
+      "OVER_BALANCE": "Bu, hesab üzrə qalan məbləğdən çoxdur. Ödənilməli: {left}.",
+      "CURRENCY_DIFFERS": "Hesab {currency} valyutasındadır, ödəniş də həmin valyutada olmalıdır.",
+      "ORDER_WAITS": "Bu pul üçün artıq {number} tapşırığı var. Onu icra edin və ya ləğv edin, yoxsa hesab iki dəfə ödənilər.",
+      "ANOTHER_ORDER": "Bu hesab üçün artıq {number} tapşırığı var və qalan məbləğ ikisinə çatmır.",
+      "PAYMENT_OF_ORDER": "Bu ödənişi {number} tapşırığı yazıb. «Ödənişlər» bölməsində həmin tapşırığı geri qaytarın.",
+      "STATUS_CHANGED": "Tapşırığı artıq başqası dəyişib. Səhifəni yeniləyin.",
+      "ACCOUNT_NOT_FOUND": "Bu bank hesabı artıq yoxdur. Başqasını seçin.",
+      "ACCOUNT_IN_USE": "Bu hesab üzrə çıxarışlar və ya ödənişlər var, ona görə silinmir. «Bağla» düyməsi onu yeni ödənişlərdən gizlədir, tarixçə qalır.",
+      "other": "Alınmadı. Bir az sonra yenidən yoxlayın."
     }
   },
   "dealsAnalytics": {

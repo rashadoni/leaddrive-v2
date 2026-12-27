@@ -188,7 +188,7 @@ function Row({ row, onOpen }: { row: AttentionRow; onOpen: (section: string) => 
     title = t("row.payTitle", { name: row.name, number: row.number })
     sub = t("row.paySub", { sum: sum(row.amount, row.currency) })
     pill = left(row.days)
-    action = openSection(t("open"))
+    action = <Button size="sm" variant="outline" asChild><Link href={`/finance?tab=payables&billId=${row.id}`}>{t("open")}</Link></Button>
   } else if (row.kind === "vat") {
     title = vatTitle(row.question, row.month)
     sub = t("row.vatSub", { month: tv(`months.${Number(row.month.slice(5))}`) })
@@ -231,7 +231,7 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
   const blocks: [string, Tile[]][] = [
     ["money", [
       { id: "bank", icon: Landmark, tone: "sand", figure: data.cash?.amount == null ? undefined : sum(data.cash.amount), note: tiles.bank.accounts === 0 ? t("fig.bankNone") : tiles.bank.waiting ? warm(t("fig.bankWaiting", { count: tiles.bank.waiting })) : t("fig.bankDone") },
-      { id: "payments", icon: Banknote, tone: "calm", note: t("fig.payments", { count: tiles.payments.thisMonth }) },
+      { id: "payments", icon: Banknote, tone: "calm", href: "/finance?tab=payments&view=registry", note: t("fig.payments", { count: tiles.payments.thisMonth }) },
       { id: "funds", icon: PiggyBank, tone: "green", figure: tiles.funds.count ? sum(tiles.funds.total) : undefined, note: t("fig.funds", { count: tiles.funds.count }) },
     ]],
     ["tax", [

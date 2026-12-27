@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { Bill } from "@/lib/finance/types"
 
-const state = vi.hoisted(() => ({ role: "admin" }))
+const state = vi.hoisted(() => ({ role: "admin", query: "" }))
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>()
   const { default: messages } = await import("../../messages/ru.json")
@@ -23,7 +23,7 @@ vi.mock("next-intl", async (importOriginal) => {
     },
   }
 })
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query) }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1", role: state.role } }, status: "authenticated" }) }))
 const toasts = vi.hoisted(() => ({ said: [] as string[] }))
 vi.mock("sonner", () => ({ toast: { success: (text: string) => toasts.said.push(text), error: (text: string) => toasts.said.push(text) } }))
@@ -47,6 +47,7 @@ beforeEach(() => {
   sent = []
   refuse = () => null
   state.role = "admin"
+  state.query = ""
   toasts.said = []
   vi.stubGlobal("confirm", vi.fn(() => true))
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
@@ -158,7 +159,23 @@ describe("a supplier's bill", () => {
     await press("Изменить")
     expect(input("bill-currency").disabled).toBe(true)
     expect(document.body.textContent).toContain("По счёту есть оплаты в USD")
-    expect(document.querySelector('[data-testid="bill-payments"]')!.textContent).toBe("05.12.2026ПП 440 $")
+    expect(document.querySelector('[data-testid="bill-payments"]')!.textContent).toBe("05.12.2026ПП 440 $Снять")
+  })
+
+  it("a payment recorded by mistake is taken off after a question; one an order made says which order", async () => {
+    bills = [bill({ paidAmount: 40, balanceDue: 60, status: "partially_paid", payments: [{ id: "p-1", billId: "b-1", amount: 40, currency: "USD", paymentMethod: "cash", paymentDate: "2026-12-05T00:00:00.000Z", reference: "ПП 4" }] })]
+    await open()
+    await press("Изменить")
+    vi.mocked(confirm).mockReturnValueOnce(false)
+    await press("Снять")
+    expect(sent).toEqual([])
+    vi.mocked(confirm).mockReturnValueOnce(true)
+    await press("Снять")
+    expect(sent).toEqual([{ method: "DELETE", url: "/api/finance/payables/b-1/payments/p-1", body: null }])
+    refuse = () => ({ status: 409, code: "PAYMENT_OF_ORDER" })
+    vi.mocked(confirm).mockReturnValueOnce(true)
+    await press("Снять")
+    expect(toasts.said.at(-1)).toContain("Верните его в «Платежах»")
   })
 
   it("a file that is not taken leaves the bill saved, and the next press does not enter it twice", async () => {
@@ -211,5 +228,50 @@ describe("a supplier's bill", () => {
     await type("bill-payment-day", "2026-12-03")
     await press("Записать оплату")
     expect(sent).toEqual([{ method: "POST", url: "/api/finance/payables/b-1/payments", body: { amount: 25.5, paymentDate: "2026-12-03" } }])
+  })
+
+  it("more than is left is stopped at the field, and a bill already paid is said in words", async () => {
+    bills = [bill({ paidAmount: 40, balanceDue: 60, status: "partially_paid" })]
+    await open()
+    await press("Оплатить")
+    await type("bill-payment-amount", "61")
+    await press("Записать оплату")
+    expect(sent).toEqual([])
+    expect(document.querySelector('[data-testid="payment-over"]')!.textContent).toBe("Это больше, чем осталось оплатить.")
+    refuse = () => ({ status: 409, code: "BILL_PAID" })
+    await type("bill-payment-amount", "60")
+    await press("Записать оплату")
+    expect(document.querySelector('[data-testid="payment-refused"]')!.textContent).toBe("Этот счёт уже оплачен.")
+  })
+
+  it("several bills at once: each button takes the ones it fits, says how many, and cancelling asks", async () => {
+    bills = [bill(), bill({ id: "b-2", billNumber: "16", status: "paid", paidAmount: 100, balanceDue: 0 }), bill({ id: "b-3", billNumber: "17", status: "cancelled" }), bill({ id: "b-4", billNumber: "18", status: "partially_paid", paidAmount: 1, balanceDue: 99 })]
+    await open()
+    await act(async () => { document.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click() })
+    await settle()
+    expect(document.querySelector('[data-testid="bulk-to-work"]')!.textContent).toContain("В работу · 1")
+    expect(document.querySelector('[data-testid="bulk-cancel"]')!.textContent).toContain("Отменить · 1")
+    vi.mocked(confirm).mockReturnValueOnce(true)
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="bulk-cancel"]')!.click() })
+    await settle()
+    expect(sent).toEqual([{ method: "PUT", url: "/api/finance/payables/b-1", body: { status: "cancelled" } }])
+  })
+
+  it("«Open» on the panel names the bill, and its window opens", async () => {
+    state.query = "tab=payables&billId=b-1"
+    await open()
+    expect(input("bill-billNumber").value).toBe("15")
+  })
+
+  it("the days chosen above are the list's too", async () => {
+    bills = [bill(), bill({ id: "b-2", billNumber: "OLD-1", issueDate: "2025-02-01T00:00:00.000Z" })]
+    await open()
+    const [from, to] = [...document.querySelectorAll<HTMLInputElement>('input[type="date"]')]
+    for (const [field, value] of [[from, "2026-01-01"], [to, "2026-12-31"]] as const) {
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value); field.dispatchEvent(new Event("input", { bubbles: true })) })
+    }
+    await settle()
+    expect(document.querySelector("tbody")!.textContent).toContain("15")
+    expect(document.querySelector("tbody")!.textContent).not.toContain("OLD-1")
   })
 })

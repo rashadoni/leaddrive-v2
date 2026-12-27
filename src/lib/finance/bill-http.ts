@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { normalizeBillPaymentRow, normalizeBillRow } from "@/lib/prisma-decimal"
 import { BILL_CURRENCIES, BILL_STATUS_WORDS, type BillRefusal } from "@/lib/finance/bills"
+import { BillNotFoundError, BillPaymentRefused } from "@/lib/finance/bill-payment"
 import { BillError } from "@/lib/finance/bill-store"
 
 const text = (max: number) => z.string().trim().min(1).max(max)
@@ -37,12 +38,14 @@ type BillRow = Parameters<typeof normalizeBillRow>[0] & { payments: Array<Parame
 export const billView = <T extends BillRow>(bill: T) => ({ ...normalizeBillRow(bill), payments: bill.payments.map((payment) => normalizeBillPaymentRow(payment)) })
 
 const STATUS: Record<BillRefusal, number> = {
-  NOT_FOUND: 404, NUMBER_TAKEN: 409, CURRENCY_HAS_PAYMENTS: 409, TOTAL_BELOW_PAID: 409,
+  NOT_FOUND: 404, NUMBER_TAKEN: 409, CURRENCY_HAS_PAYMENTS: 409, TOTAL_BELOW_PAID: 409, HAS_PAYMENTS: 409,
   SUPPLIER_NOT_FOUND: 400, AMOUNT_INVALID: 400, DATE_INVALID: 400,
 }
 
 /** A refusal as an answer; anything else goes on. */
 export function billRefused(error: unknown): NextResponse {
+  if (error instanceof BillNotFoundError) return NextResponse.json({ error: "Not found", code: "BILL_NOT_FOUND" }, { status: 404 })
+  if (error instanceof BillPaymentRefused) return NextResponse.json({ error: error.code, code: error.code, details: error.details }, { status: 409 })
   if (error instanceof BillError) {
     return NextResponse.json({ error: error.code === "NOT_FOUND" ? "Not found" : error.message, code: error.code, details: error.details }, { status: STATUS[error.code] })
   }

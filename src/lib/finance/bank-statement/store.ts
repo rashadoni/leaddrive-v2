@@ -12,6 +12,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { BillNotFoundError, BillPaymentRefused } from "@/lib/finance/bill-payment"
 import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill-store"
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
@@ -529,6 +530,12 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
     })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new BankError("ALREADY_LINKED")
+    // The bill moved since the line was offered it, or an order asks more than is left on its bill (bill-payment.ts).
+    if (error instanceof BillPaymentRefused) {
+      if (error.code === "OVER_BALANCE") throw new BankError("SUM_TOO_BIG", { owed: error.details.left })
+      throw new BankError(error.code === "CURRENCY_DIFFERS" ? "CURRENCY_MISMATCH" : "TARGET_GONE")
+    }
+    if (error instanceof BillNotFoundError) throw new BankError("TARGET_GONE")
     throw error
   }
   for (const step of after) await Promise.resolve(step()).catch((error) => console.error("[bank line] after decision", error instanceof Error ? error.message : error))

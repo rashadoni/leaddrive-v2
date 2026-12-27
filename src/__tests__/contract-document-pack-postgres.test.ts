@@ -343,7 +343,7 @@ CREATE POLICY tenant_isolation ON "${table}"
       ctx(invoiceId),
     )
     // past the hold: the organization simply has no mail server
-    expect(await mailedNow.json()).toMatchObject({ error: "SMTP not configured" })
+    expect(await mailedNow.json()).toMatchObject({ code: "MAIL_NOT_CONNECTED" })
     expect(await signOnPaper()).toMatchObject({ status: 200 })
     expect((await chainOf(FRESH)).documents.find((d: { kind: string }) => d.kind === "acceptance_act").status).toBe("signed")
   })

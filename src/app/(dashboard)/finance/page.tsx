@@ -74,7 +74,8 @@ export default function FinancePage() {
               {TABS.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-1.5">
                   <Icon className="w-4 h-4" />
-                  <span className="hidden sm:inline">{label}</span>
+                  {/* In words on a phone too: seven bare signs in a row said nothing. */}
+                  <span>{label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>

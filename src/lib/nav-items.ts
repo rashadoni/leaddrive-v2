@@ -665,7 +665,7 @@ export const navItems: NavItem[] = [
   // they stay in Parametrlər. Moving them would 403 the page for a tenant that
   // has crm/finance but not the settings module.
   // Finance
-  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance" },
+  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance", permissionScope: "settings" },
   { module: "finance", href: "/settings/finance-notifications", icon: Bell, tKey: "financeNotificationsNav", group: "Finance", permissionScope: "finance" },
   // Support settings live inside the Support group next to /tickets above.
   // Communication
