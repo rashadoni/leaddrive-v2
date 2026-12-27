@@ -1969,7 +1969,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "014": {
      "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
@@ -1982,7 +1982,30 @@
      ],
      "run_id": "51131983001",
      "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    },
+    "039": {
+     "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+     "date": "2026-12-27",
+     "card": "039",
+     "branch": "erp/039-vat-offset-and-month-vat",
+     "tests": [
+      "the VAT of a month, on a real Postgres u1-A-68#039: its number is eleven digits without the prefix, counted by itself",
+      "the VAT of a month, as its people see it u1-A-68#039: a new one has no number until it is written; a line with no invoice is not sent"
+     ],
+     "run_id": "52117754297",
+     "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
+   },
+   "done": {
+    "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "039"
+    ]
    }
   },
   {
@@ -5781,7 +5804,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1c2c101c8f8a39c701f88611be06b228e6b88a1ddee5fbf0057f875ac55e1dc4",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1c2c101c8f8a39c701f88611be06b228e6b88a1ddee5fbf0057f875ac55e1dc4",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-03: «Взаимозачет НДС» is one of an organization a month and stands on its last day; the program holds a second one back",
+     "the VAT of a month, as its people see it u3-P-03: the page is of the organization that is chosen; who only looks gets the figures and no button; a marked document says so"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-04",
@@ -5792,7 +5828,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cde6f453cb33b3e43fa138bfaf0e758fb69b863b22713d605d31d2c4ea22c03e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cde6f453cb33b3e43fa138bfaf0e758fb69b863b22713d605d31d2c4ea22c03e",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-04: «Заполнить» takes the paid VAT that is not taken yet — April 3 831,87, May 2 117,29, and nothing without new money",
+     "the VAT of a month, as its people see it u3-P-04: the list is gathered by the program, and one button posts it"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-05",
@@ -5803,7 +5852,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ea58100864cfac73c095d7f9b8e7e815442ac81a16c036a6c26b135366265592",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ea58100864cfac73c095d7f9b8e7e815442ac81a16c036a6c26b135366265592",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-05: Дт 521.02 Кт 241.03 by goods and Кт 241.04 by services, an entry an invoice, on the last day of the month",
+     "the VAT of a month, as its people see it u3-P-05: a posted offset is changed, taken back, marked and shows its entries under one button",
+     "the arithmetic of the offset u3-P-05: the last day of any month, leap years too, and the months around it"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-06",
@@ -5814,7 +5877,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "30c3df5d8e3e34279e47fed3ca46be10f93f0a9efdcd095fcbdf80c94a2b2c83",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "30c3df5d8e3e34279e47fed3ca46be10f93f0a9efdcd095fcbdf80c94a2b2c83",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-06: the account it was paid from says nothing — the deposit account of the VAT is a bank too, and «Без НДС» gives none"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-06а",
@@ -5825,7 +5900,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8496bcaa7cdc0e2d5f5dc66b4699f111746c481c6623ab0c92c9a83111d96597",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8496bcaa7cdc0e2d5f5dc66b4699f111746c481c6623ab0c92c9a83111d96597",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-06a: an invoice paid from the cash desk is left out; the bank's and the one an advance closed are taken"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-07",
@@ -5836,7 +5923,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1d808fab81db33fe7b49cebe27fba79ffdce5bd4640bc4868e591e2fd8badef0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1d808fab81db33fe7b49cebe27fba79ffdce5bd4640bc4868e591e2fd8badef0",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-07: the table is the person's — lines are changed, dropped and added; «Заполнить» of a posted document leaves only the new payment",
+     "the VAT of a month, as its people see it u3-P-07: a line is opened, its sum changed, a line is left for another month and brought back, an invoice is added by its name"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-08",
@@ -5847,7 +5947,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ac01d9a283801c80a69fa671ff37413bfb3f0ea47fea4ad0cc920bbb74bd137e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ac01d9a283801c80a69fa671ff37413bfb3f0ea47fea4ad0cc920bbb74bd137e",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-08: 267,25 of an invoice on two accounts is 178,17 and 89,08 — by their VAT, the last takes the rest",
+     "the arithmetic of the offset u3-P-08: a sum is divided by the VAT of the accounts, and the last takes the rest"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-09",
@@ -5858,7 +5971,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8a75c6d399041daf0e18fbc27c192ce92853ad8154b4f0ea227bff3588448cb5",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8a75c6d399041daf0e18fbc27c192ce92853ad8154b4f0ea227bff3588448cb5",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-09: an invoice without the number and the day of its e-qaimə is taken all the same"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-10",
@@ -5869,7 +5994,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bc2cde7f693bdc77001b8b99995d6321acfb37ba5fd5320746f58b0eaf9e5cc3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "bc2cde7f693bdc77001b8b99995d6321acfb37ba5fd5320746f58b0eaf9e5cc3",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-10: only the paid VAT goes to the offset — 1 619,97 of the 1 635,98 charged",
+     "the VAT of a month, as its people see it u3-P-10: the table has the program's own captions, with their long names, and «Заполнить» of a posted one warns first"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-11",
@@ -5880,7 +6018,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "abd773795755c70969c0d88374189200aab6bf0ca3ad4ba98afcd27a0314ff92",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "abd773795755c70969c0d88374189200aab6bf0ca3ad4ba98afcd27a0314ff92",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-11: the lines are suppliers' invoices; an advance is never one of them"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-12",
@@ -5891,7 +6041,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7c95034cf8288b639cb3f8ffac67f9fc8d12bf24b8b5f78466cb37f9bbad449a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7c95034cf8288b639cb3f8ffac67f9fc8d12bf24b8b5f78466cb37f9bbad449a",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-P-12: an advance has no VAT of its own; the invoice that takes it is paid by it, and is taken"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "П-13",
@@ -6382,7 +6544,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0dfba992670d29ca9beee49ac09851c2da54e31fb236b12cdaac1714da5bddeb",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0dfba992670d29ca9beee49ac09851c2da54e31fb236b12cdaac1714da5bddeb",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-I-01: what a month owes is read off the accounts — charged, given back, taken off, paid, to pay, and what waits",
+     "the VAT of a month, as its people see it u3-I-01: one line of figures says what the month owes, and each figure opens its own report"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "И-02",
@@ -6454,7 +6629,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8dc02bc68d411da63e5cad910cf1e42e679d55a396fd571715103d160c2be7df",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8dc02bc68d411da63e5cad910cf1e42e679d55a396fd571715103d160c2be7df",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-I-06: a payment entered after the offset of its month was posted passes in silence, and the next month takes it — once",
+     "the VAT of a month, as its people see it u3-I-06: a payment that came after the month was posted is offered to the next month or to this one, as the person says"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "И-07",
@@ -6465,7 +6653,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7272b290954b656945c9db0adbac6122b01b1100540548c497b8dd93f8f6f4f8",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7272b290954b656945c9db0adbac6122b01b1100540548c497b8dd93f8f6f4f8",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-I-07: a payment that is in a posted offset is taken back and changed without a question; the offset stays"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "И-07а",
@@ -6476,7 +6676,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b61aac5d984041e6c08f4df7e8703a09682bf2cca725723669a2d4029c8881e7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b61aac5d984041e6c08f4df7e8703a09682bf2cca725723669a2d4029c8881e7",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "tests",
+    "tests": [
+     "the VAT of a month, on a real Postgres u3-I-07a: when more was taken than is paid now, the next month has no line of it and no minus"
+    ],
+    "run_id": "52117754297",
+    "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
+   }
   },
   {
    "id": "И-09",
@@ -7698,7 +7910,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "035": {
      "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
@@ -7710,7 +7922,29 @@
      ],
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    },
+    "039": {
+     "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
+     "date": "2026-12-27",
+     "card": "039",
+     "branch": "erp/039-vat-offset-and-month-vat",
+     "tests": [
+      "the VAT of a month, on a real Postgres u4-D-1.10#039: an invoice that stands in a posted offset is changed and taken back without a question; the offset does not change"
+     ],
+     "run_id": "52117754297",
+     "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
+   },
+   "done": {
+    "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "039"
+    ]
    }
   },
   {
@@ -7792,7 +8026,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "026": {
      "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
@@ -7815,7 +8049,31 @@
      ],
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+    },
+    "039": {
+     "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+     "date": "2026-12-27",
+     "card": "039",
+     "branch": "erp/039-vat-offset-and-month-vat",
+     "tests": [
+      "the VAT of a month, on a real Postgres u4-D-2.3#039: «Взаимозачеты НДС» of the offset — «Расход» by each invoice, one pair of figures off what was charged and off what was paid",
+      "the VAT of a month, as its people see it u4-D-2.3#039: what the offset wrote is told in words, an invoice a line"
+     ],
+     "run_id": "52117754297",
+     "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
+   },
+   "done": {
+    "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034",
+     "039"
+    ]
    }
   },
   {
