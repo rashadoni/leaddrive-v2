@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
+import type { BookReport } from "@/lib/erp/book-check-sheet"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
@@ -12,12 +13,13 @@ import { ADVANCE_INVOICE_KIND, MONTH_OPERATION_KIND, RECONCILIATION_KIND, RETURN
 import { inTransaction, wallClock } from "@/lib/erp/document-writes"
 import { listMissingEqaime } from "@/lib/erp/eqaime-store"
 import { FIRST_DAY, readSums } from "@/lib/erp/entries-store"
-import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import { ErpRefusal, listLegalEntities } from "@/lib/erp/legal-entity-store"
 import type { Closer } from "@/lib/erp/month-close-store"
 import { bookCheck, differenceOf, differs, isBookRole, SHOWN_IN_CHECK, type BookRow, type CheckDocument, type EntrySide, type MoneyPlace, type MonthCheck, type RegisterSum } from "@/lib/erp/month-checks"
 import { statementsOnDay, type StatementOnDay } from "@/lib/erp/statement-store"
 import { nameAbouts } from "@/lib/erp/operation-about-store"
 import { organizationClock, organizationNow } from "@/lib/erp/organization-clock"
+import { isDay } from "@/lib/erp/stock-reports"
 import { readVatMonth } from "@/lib/erp/vat-month-store"
 import { lastDayOf, monthBy } from "@/lib/erp/vat-offset"
 
@@ -63,13 +65,16 @@ async function eqaime(orgId: string, entity: Place, month: string): Promise<Mont
   }
 }
 
+async function notReflected(orgId: string, entity: Place, from: string, to: string): Promise<GlanceRow[]> {
+  await ensureAccountRules(orgId)
+  return (await prisma.$queryRaw`
+    SELECT d."id", d."kind", d."number", d."date", d."counterpartyId" FROM "erp_documents" d
+     WHERE d."organizationId" = ${orgId} AND d."id" IN (SELECT r."documentId" FROM acc_reflection(${orgId}, ${from}::date, ${to}::date) r WHERE r."legalEntityId" = ${entity.id} AND (r."debit" IS NULL OR r."credit" IS NULL))
+     ORDER BY d."date", d."number"`) as GlanceRow[]
+}
 /** «Не настроены счета учета (N)» of the month (rule D-5.10.6). */
 async function accounts(orgId: string, entity: Place, month: string): Promise<MonthCheck> {
-  await ensureAccountRules(orgId)
-  const rows = (await prisma.$queryRaw`
-    SELECT d."id", d."kind", d."number", d."date", d."counterpartyId" FROM "erp_documents" d
-     WHERE d."organizationId" = ${orgId} AND d."id" IN (SELECT r."documentId" FROM acc_reflection(${orgId}, ${first(month)}::date, ${lastDayOf(month)}::date) r WHERE r."legalEntityId" = ${entity.id} AND (r."debit" IS NULL OR r."credit" IS NULL))
-     ORDER BY d."date", d."number"`) as GlanceRow[]
+  const rows = await notReflected(orgId, entity, first(month), lastDayOf(month))
   return { key: "accounts", state: rows.length ? "stops" : "fine", count: rows.length, sum: null, day: null, documents: await glances(orgId, rows.slice(0, SHOWN_IN_CHECK)), names: [] }
 }
 
@@ -182,6 +187,16 @@ export async function readBookCheck(orgId: string, entity: Place, period: { from
     for (const one of ask) nameOf.set(one.id, named(one).text)
   }
   return rows.map((row) => ({ ...row, name: nameOf.get(row.objectId) ?? "" }))
+}
+/** The report as it was asked for; without words — the month under way of the first organization. */
+export async function bookReportOf(orgId: string, params: URLSearchParams): Promise<BookReport> {
+  const [entities, now] = [await listLegalEntities(orgId), await organizationNow(orgId)]
+  const month = now.slice(0, 7), organization = params.get("organization")
+  const from = params.get("from") ?? first(month), to = params.get("to") ?? lastDayOf(month)
+  if (!isDay(from) || !isDay(to) || from > to) throw new ErpRefusal("INVALID", 400, { field: "from" })
+  const entity = organization === null ? entities[0] : entities.find((one) => one.id === organization)
+  if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
+  return { from, to, legalEntityId: entity.id, legalEntityName: entity.name, rows: await readBookCheck(orgId, entity, { from, to }), notReflected: (await notReflected(orgId, entity, FIRST_DAY, to)).length }
 }
 async function books(orgId: string, entity: Place, month: string): Promise<MonthCheck> {
   const rows = (await readBookCheck(orgId, entity, { from: FIRST_DAY < first(month) ? first(month) : FIRST_DAY, to: lastDayOf(month) })).filter((row) => row.differsAtEnd)

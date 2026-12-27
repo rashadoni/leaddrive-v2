@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, FileText, Loader2, NotebookText, Play, Printer, Undo2 } from "lucide-react"
+import { ChecksSheet } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
 import { reportAddress, type MonthAnswer, type MonthWork } from "@/components/erp/month-close-state"
 import { entriesAddress } from "@/components/erp/document-entries"
@@ -50,12 +51,14 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
       </section>
       {month.recountFrom && <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold leading-snug" data-testid="sheet-recount">{s("recount", { month: monthName(month.recountFrom) })}</p>}
       {(work.progress || month.run) && <div className="rounded-xl border bg-card px-4 py-3 text-sm" role="status" data-testid="sheet-progress">{t("progress", work.progress ?? month.run!)}{!work.busy && month.run ? ` · ${month.run.authorName}` : ""}<Bar {...(work.progress ?? month.run!)} /></div>}
+      {month.checks && <ChecksSheet checks={month.checks} month={month} now={answer.now} />}
       <section className="rounded-xl border bg-card">
         <ol className="divide-y" data-testid="sheet-operations">
           {month.operations.map((one, no) => <Row key={one.operation} one={one} no={no + 1} now={answer.now} open={open === one.operation} onOpen={() => setOpen((before) => (before === one.operation ? null : one.operation))} may={answer.mayClose && !held} work={work} />)}
         </ol>
       </section>
       <p className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm" data-testid="sheet-counts">{OPERATION_STATES.map((state) => <span key={state} className="inline-flex items-center gap-1.5"><Dot state={state} /> {s(`states.${state}`)}: <b className="tabular-nums" data-testid={`count-${state}`}>{month.counts[state]}</b></span>)}</p>
+      <p className="text-sm leading-snug text-muted-foreground" data-testid="sheet-elsewhere">{s("elsewhere")}</p>
     </SettingsPage>
   )
 }

@@ -75,7 +75,10 @@ export const GUIDES = {
   openingQuestions: ["receive", "vat", "documents"],
   openingStart: ["draft", "count", "organization"],
   // Card 044: the closing of a month.
-  monthClose: ["documents", "count", "accounting/term"],
+  monthClose: ["documents", "count", "turnover"],
+  // Card 045: bank and cash beside the statement, the books beside the entries.
+  monthMoney: ["accounting/bank", "accounting/cash", "documents"],
+  bookCheck: ["accounting/term", "chart", "manual"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

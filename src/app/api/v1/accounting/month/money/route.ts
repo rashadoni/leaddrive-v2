@@ -11,11 +11,14 @@ import { rightsOf } from "@/lib/erp/warehouse-rights"
 /** Bank and cash of a month beside the statement (ERP card 045, rules D-5.10.4, D-5.10.5). */
 export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async () => {
   if (!rightsOf(auth).cost) return refuse("FORBIDDEN", 403)
-  const query = req.nextUrl.searchParams, month = query.get("month") ?? ""
+  const query = req.nextUrl.searchParams, organization = query.get("organization")
+  const [legalEntities, now] = [await listLegalEntities(auth.orgId), await organizationNow(auth.orgId)]
+  const month = query.get("month") ?? now.slice(0, 7)
   if (!MONTH.test(month)) return refuse("INVALID", 400, { field: "month" })
-  const entity = (await listLegalEntities(auth.orgId)).find((one) => one.id === query.get("organization"))
+  // Opened without words, it is the first organization and the month under way.
+  const entity = organization === null ? legalEntities[0] : legalEntities.find((one) => one.id === organization)
   if (!entity) return refuse("LEGAL_ENTITY_NOT_FOUND", 404)
-  return ok({ now: await organizationNow(auth.orgId), month, legalEntityId: entity.id, legalEntityName: entity.name, places: await readMonthMoney(auth.orgId, entity, month), mayWrite: rightsOf(auth).money || rightsOf(auth).settings })
+  return ok({ now, legalEntities: legalEntities.map(({ id, name }) => ({ id, name })), month, legalEntityId: entity.id, legalEntityName: entity.name, places: await readMonthMoney(auth.orgId, entity, month), mayWrite: rightsOf(auth).money || rightsOf(auth).settings })
 }))
 
 const schema = z.object({ legalEntityId: z.string().min(1).max(64), month: z.string().regex(MONTH), bankAccountId: z.string().max(64), amount: z.string().regex(/^-?\d{1,15}(\.\d{1,2})?$/).nullable() }).strict()

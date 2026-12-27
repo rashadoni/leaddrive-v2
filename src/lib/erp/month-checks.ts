@@ -90,8 +90,8 @@ const figures = (opening: bigint, came: bigint, went: bigint): BookFigures => ({
 const minus = (a: BookFigures, b: BookFigures): BookFigures => { const of = (key: keyof BookFigures) => fromUnits(units(a[key]) - units(b[key]), SCALE.money); return { opening: of("opening"), came: of("came"), went: of("went"), closing: of("closing") } }
 
 /**
- * Both books by the account and the object. The book of settlements keeps a sum and not a side, so of the period it knows the change alone: where the change
- * agrees, its turnovers are those of the entries; where it does not, the change itself is shown on the side it went to.
+ * Both books by the account and the object. The book of settlements keeps a sum and not a side, so of the period it knows the change alone: its turnovers are
+ * those of the entries, and what the change has over them stands on the side it went to — the difference is that and nothing else.
  */
 export function bookCheck(registers: readonly RegisterSum[], sides: readonly EntrySide[]): BookRow[] {
   const accounts = new Map<string, Set<string>>()
@@ -122,12 +122,12 @@ export function bookCheck(registers: readonly RegisterSum[], sides: readonly Ent
     const cut = key.indexOf("|"), role = key.slice(0, cut) as BookRole
     const said = registerOf.get(key), entry = entries.get(key) ?? { opening: 0n, came: 0n, went: 0n }, hand = byHand.get(key)
     const opening = units(said?.opening ?? "0"), change = units(said?.closing ?? "0") - opening
-    const agrees = change === entry.came - entry.went
-    const book = agrees ? figures(opening, entry.came, entry.went) : figures(opening, change > 0n ? change : 0n, change < 0n ? -change : 0n)
+    const over = change - (entry.came - entry.went)
+    const book = figures(opening, entry.came + (over > 0n ? over : 0n), entry.went + (over < 0n ? -over : 0n))
     const kept = figures(entry.opening, entry.came, entry.went), difference = minus(book, kept)
     return {
       role, section: ROLE_OF_BOOK[role].section, objectId: key.slice(cut + 1), accounts: [...(accounts.get(key) ?? [])].sort(), book, entries: kept, difference,
-      manual: hand ? figures(hand.opening, hand.came, hand.went) : null, differsAtEnd: units(difference.closing) !== 0n, differsInPeriod: !agrees,
+      manual: hand ? figures(hand.opening, hand.came, hand.went) : null, differsAtEnd: units(difference.closing) !== 0n, differsInPeriod: over !== 0n,
     }
   }).filter((row) => [row.book, row.entries, ...(row.manual ? [row.manual] : [])].some((one) => units(one.opening) !== 0n || units(one.came) !== 0n || units(one.went) !== 0n))
     .sort((a, b) => BOOK_SECTIONS.indexOf(a.section) - BOOK_SECTIONS.indexOf(b.section) || (a.accounts[0] ?? "").localeCompare(b.accounts[0] ?? ""))
