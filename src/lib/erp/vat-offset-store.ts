@@ -41,13 +41,13 @@ export async function readRegister(db: Tx, orgId: string, asked: { legalEntityId
   const sum = (of: "amount" | "vat", event: string, ever = false) => Prisma.sql`COALESCE(SUM(v.${Prisma.raw(`"${of}"`)}) FILTER (WHERE v."event" = ${event} ${ever ? Prisma.empty : Prisma.sql`AND v."date" < ${asked.on}::date + 1`}), 0)::text`
   return (await db.$queryRaw`
     SELECT v."settlementDocumentId" AS "id", ${sum("amount", "charged")} AS "charged", ${sum("vat", "charged")} AS "chargedVat", ${sum("amount", "paid")} AS "paid", ${sum("vat", "paid")} AS "paidVat",
-           ${sum("amount", "recognized")} AS "taken", ${sum("vat", "recognized")} AS "takenVat", ${sum("vat", "paid", true)} AS "paidVatEver", ${sum("vat", "recognized", true)} AS "takenVatEver",
+           ${sum("amount", "recognized")} AS "taken", ${sum("vat", "recognized")} AS "takenVat", ${sum("vat", "paid", true)} AS "paidVatEver", ${sum("vat", "recognized", true)} AS "takenVatEver", ${sum("amount", "written", true)} AS "written", ${sum("vat", "written", true)} AS "writtenVat",
            COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < ${asked.on}::date + 1), false) AS "changed",
            ${asked.since ? Prisma.sql`COALESCE(BOOL_OR(v."event" = 'paid' AND v."vat" > 0 AND v."date" < ${asked.on}::date + 1 AND p."createdAt" > ${asked.since}), false)` : Prisma.sql`false`} AS "late"
       FROM "erp_vat_events" v
       JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
       ${asked.since ? Prisma.sql`JOIN "erp_postings" p ON p."organizationId" = v."organizationId" AND p."id" = v."postingId"` : Prisma.empty}
-     WHERE v."organizationId" = ${orgId} AND v."side" = 'purchase' AND v."legalEntityId" = ${asked.legalEntityId} AND v."event" IN ('charged', 'paid', 'recognized')
+     WHERE v."organizationId" = ${orgId} AND v."side" = 'purchase' AND v."legalEntityId" = ${asked.legalEntityId} AND v."event" IN ('charged', 'paid', 'recognized', 'written')
        ${asked.ids ? Prisma.sql`AND v."settlementDocumentId" IN (${Prisma.join([...asked.ids])})` : Prisma.empty}
      GROUP BY v."settlementDocumentId", d."date", d."number"
      ORDER BY d."date", d."number"`) as (RegisterSums & { id: string; late: boolean })[]
@@ -85,6 +85,12 @@ export async function fillOffset(orgId: string, asked: { legalEntityId: string; 
   return found.map(({ id, late, line, returned }) => ({ settlementDocumentId: id, ...line, ...invoices.get(id)!, ...(asked.since ? { late } : {}), ...(returned ? { returned: true as const } : {}) }))
 }
 
+/** What a month may take on its last day (rule P-04): the figure a payment makes larger, or a write-off smaller. */
+export async function vatToTake(orgId: string, legalEntityId: string, month: string): Promise<string> {
+  const rows = await readRegister(prisma, orgId, { legalEntityId, on: lastDayOf(month) })
+  return offsetTotal(rows.flatMap(({ id: _id, late: _late, ...sums }) => { const line = lineLeft(sums); return line && units(line.amount) > 0n ? [line] : [] }))
+}
+
 const PICKED = 30
 /** «Добавить»: the posted invoices of suppliers with VAT that is not taken, by the name of the supplier or the number; the sum is for the person to write (rule P-07). */
 export async function pickInvoices(orgId: string, asked: { legalEntityId: string; on: string; text: string }): Promise<OffsetRow[]> {
@@ -93,14 +99,14 @@ export async function pickInvoices(orgId: string, asked: { legalEntityId: string
     SELECT d."id" FROM "erp_documents" d LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
      WHERE d."organizationId" = ${orgId} AND d."kind" = 'receipt' AND d."state" = 'posted' AND d."legalEntityId" = ${asked.legalEntityId} AND d."date" < ${asked.on}::date + 1
        AND (c."name" ILIKE ${like} OR d."number" ILIKE ${like} OR d."incomingNumber" ILIKE ${like})
-       AND EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."id" AND v."side" = 'purchase' AND v."event" IN ('charged', 'recognized')
+       AND EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."id" AND v."side" = 'purchase' AND v."event" IN ('charged', 'recognized', 'written')
                     HAVING SUM(CASE v."event" WHEN 'charged' THEN v."vat" ELSE -v."vat" END) > 0)
      ORDER BY d."date" DESC, d."number" DESC LIMIT ${PICKED}`) as { id: string }[]).map((row) => row.id)
   const [register, invoices] = [await readRegister(prisma, orgId, { ...asked, ids }), await invoicesOf(orgId, ids, asked.on)]
   const left = (a: string, b: string) => fromUnits(units(a) - units(b), SCALE.money)
   return ids.flatMap((id) => {
     const of = register.find((one) => one.id === id)
-    return of ? [{ settlementDocumentId: id, charged: left(of.charged, of.taken), chargedVat: left(of.chargedVat, of.takenVat), paid: left(of.paid, of.taken), paidVat: left(of.paidVat, of.takenVat), amount: lineLeft(of)?.amount ?? "0.00", ...invoices.get(id)! }] : []
+    return of ? [{ settlementDocumentId: id, charged: left(left(of.charged, of.taken), of.written ?? "0"), chargedVat: left(left(of.chargedVat, of.takenVat), of.writtenVat ?? "0"), paid: left(of.paid, of.taken), paidVat: left(of.paidVat, of.takenVat), amount: lineLeft(of)?.amount ?? "0.00", ...invoices.get(id)! }] : []
   })
 }
 

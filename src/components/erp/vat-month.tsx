@@ -17,7 +17,8 @@ import { ledgerAddress } from "@/components/erp/ledger-state"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { useMayPay } from "@/components/erp/use-may-write"
+import { useMayPay, useMayWriteOff } from "@/components/erp/use-may-write"
+import { WRITEOFF_PAGE, writeoffOf } from "@/components/erp/vat-writeoff-state"
 import { InvoicePick, shortNumber, useInvoiceName, useMonthWords } from "@/components/erp/vat-month-parts"
 import { useVatMonth, useVatWork, type DraftRow, type VatAnswer, type VatWork } from "@/components/erp/vat-month-state"
 import { VatMonthSheet } from "@/components/erp/vat-month-sheet"
@@ -25,7 +26,7 @@ import { Badge, Block, BLOCK, LookSwitch, Picture, Tag, Tile, useDays, useLook }
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useOrgModules } from "@/lib/client/use-org-modules"
-import { SCALE, toUnits } from "@/lib/erp/document-math"
+import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES, paymentsOf } from "@/lib/erp/documents"
 import { NO_SETTINGS, type AccountReport } from "@/lib/erp/ledger-reports"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
@@ -100,6 +101,7 @@ function Opened({ answer, month, look, setLook, failed, read, choose }: {
       {work.posted && !editing && work.late.length > 0 && <Late work={work} now={answer.now} />}
       {writes ? <Offset work={work} now={answer.now} onStop={work.posted ? () => setEditing(false) : null} read={read} /> : <Done work={work} now={answer.now} onEdit={() => setEditing(true)} />}
       {waiting && !work.posted && <Waiting month={month} />}
+      {month.off.length > 0 && <WrittenOffList month={month} />}
       {work.posted && <Sources month={month} />}
       <LeaveGuardDialog guard={guard} />
     </div>
@@ -356,12 +358,29 @@ function Waiting({ month }: { month: VatMonth }) {
     </div>
   )
 }
+/** «Списание НДС» of the month: the VAT nobody will take any more (card 040a). */
+function WrittenOffList({ month }: { month: VatMonth }) {
+  const t = useTranslations("erpWork.vatMonth.off")
+  const { day } = useDays()
+  const total = month.off.reduce((sum, one) => sum + units(one.vat), 0n)
+  return (
+    <Block testId="vat-off">
+      <div className="mb-2 flex flex-wrap items-center gap-3.5"><Picture name="writeoff" size="sm" /><div className="min-w-0 flex-1 basis-48"><h2 className="text-lg font-bold leading-tight">{t("title")}</h2><p className="text-sm leading-snug text-muted-foreground">{t("text")}</p></div><b className="whitespace-nowrap text-xl font-extrabold tabular-nums" data-testid="vat-off-total">{manat(fromUnits(total, SCALE.money))}</b></div>
+      <ul className="grid gap-1">{month.off.map((one) => (
+        <li key={one.id}><Link href={`${WRITEOFF_PAGE}/${one.id}`} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-2xl p-2 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`vat-off-${one.id}`}>
+          <Badge name={one.counterpartyName} /><span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{one.counterpartyName}</b><span className={cn("text-sm", GO)}>{t("document", { number: shortNumber(one.number), day: day(one.date), receipt: shortNumber(one.receiptNumber) })}</span></span>
+          <b className="ml-auto whitespace-nowrap tabular-nums">{manat(one.vat)}</b></Link></li>
+      ))}</ul>
+    </Block>
+  )
+}
 function WaitingList({ of, pays }: { of: WaitingVat; pays: boolean }) {
   const t = useTranslations("erpWork.vatMonth.wait")
   const words = useTranslations("erpWork.vatMonth")
   const { day } = useDays()
   const modules = useOrgModules()
   const mayPay = useMayPay()
+  const mayWriteOff = useMayWriteOff()
   const [all, setAll] = useState(false)
   const shown = all ? of.invoices : of.invoices.slice(0, 8)
   return (
@@ -372,6 +391,7 @@ function WaitingList({ of, pays }: { of: WaitingVat; pays: boolean }) {
           <span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{one.counterpartyName}</b>{modules.has("warehouse") ? <Link href={`${DOCUMENT_PAGES.receipt}/${one.id}`} className={cn("text-sm hover:underline", GO)}>{words("invoice", { number: shortNumber(one.number), day: day(one.date) })}</Link> : <span className="text-sm text-muted-foreground">{words("invoice", { number: shortNumber(one.number), day: day(one.date) })}</span>}</span>
           <span className="text-right"><b className="block whitespace-nowrap tabular-nums">{manat(one.vat)}</b>{pays && <span className="block whitespace-nowrap text-sm tabular-nums text-muted-foreground">{t("debt", { sum: figure(one.debt) })}</span>}</span>
           {pays && mayPay && <Button asChild variant="outline" className="min-h-10 max-sm:w-full"><Link href={paymentsOf("receipt", one.id)[0].href}>{t("pay")}</Link></Button>}
+          {mayWriteOff && <Button asChild variant="ghost" className={cn("min-h-10 max-sm:w-full", GO)}><Link href={writeoffOf(one.id)} data-testid={`vat-write-off-${one.id}`}>{t("writeOff")}</Link></Button>}
         </li>
       ))}</ul>
       {of.invoices.length > shown.length && <Button variant="ghost" className={cn("mt-2 min-h-11", GO)} onClick={() => setAll(true)} data-testid="vat-waits-all"><Plus className="size-4" aria-hidden /> {t("all", { count: of.invoices.length })}</Button>}

@@ -23,6 +23,8 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   // «Взаимозачет НДС» (card 039): the paid VAT of a supplier's invoice off the account it waits on; `itemId` — goods of that account.
   // `vat.restore` — taken once, it comes back: the goods of the invoice went back since (card 040, rule V-04).
   | "vat.offset" | "vat.restore"
+  // «Списание НДС» (card 040a): the VAT of a receipt that will not be taken, off its account and onto the costs; `placeAccount` — the account it leaves.
+  | "vat.writeoff"
   // What follows an invoice (card 040): of a buyer's return — its VAT and the money we owe him; of a return to a supplier — the goods through
   // «Претензии», their VAT, the debt that falls and the difference with the cost; of a correction — the advance and the VAT back in the budget.
   | "return.vat" | "return.vatExpense" | "return.owed" | "return.cost" | "return.supplierVat" | "return.debt" | "return.difference" | "return.advance" | "return.restore"
@@ -48,9 +50,9 @@ export interface VatLine {
   legalEntityId: string; side: "purchase" | "sale"; counterpartyId: string; settlementDocumentId: string
   /**
    * «Начислено» — by the invoice. «Оплачено» of a sale — with the customer, cost and VAT apart; of a purchase — for the offset, by the sum
-   * of the payment. `settled` — the same payment with the supplier, by its «Сумма НДС» (rule D-26v). `recognized` — in the budget.
+   * of the payment. `settled` — the same payment with the supplier, by its «Сумма НДС» (rule D-26v). `recognized` — in the budget. `written` — off to the costs (rule P-14a).
    */
-  event: "charged" | "paid" | "settled" | "recognized"; date: string
+  event: "charged" | "paid" | "settled" | "recognized" | "written"; date: string
   /** Without VAT. */
   amount: string; vat: string
 }

@@ -67,7 +67,7 @@ const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
 const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost",
-  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
+  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
 const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`

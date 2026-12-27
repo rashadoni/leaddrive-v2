@@ -15,7 +15,7 @@ import type { BookKind } from "@/lib/erp/documents"
  * затрат», «Счёт доходов», «Счёт НДС для раздельного расчёта» of the policy, 000 of an opening stock,
  * «Счёт дебета» of a payment without a debt, 521.02 of the VAT that is due.
  */
-export type EntryRole = RuleRole | "ownCost" | "ownIncome" | "splitVat" | "opening" | "counter" | "budgetVat"
+export type EntryRole = RuleRole | "ownCost" | "ownIncome" | "splitVat" | "opening" | "counter" | "budgetVat" | "ownVat"
   /** «Претензии поставщикам», and «Счёт НДС» of a return (card 040). */
   | "claim" | "returnVat"
 const OF_GOODS: readonly string[] = RULE_TABLES.items

@@ -25,7 +25,7 @@ import { CASH_DESK } from "@/lib/erp/account-rules"
 import { VAT_RATES, type VatRate } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { cashItemOf, comesIn, type MoneyOperation } from "@/lib/erp/money-documents"
-import { asksParty, isBank, PURPOSE_MAX, REPAY_WAYS, VAT_KINDS, type RepayWay, type VatKind } from "@/lib/erp/payments"
+import { asksParty, DEPOSIT_VAT_ACCOUNT, isBank, PURPOSE_MAX, REPAY_WAYS, VAT_KINDS, type RepayWay, type VatKind } from "@/lib/erp/payments"
 import { cn } from "@/lib/utils"
 
 const SELECT = "mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
@@ -49,7 +49,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
   const said = (field: FormField, at?: number) => (has(field, at) ? <FieldProblem text={t(problemKey(work, field, at))} testId={`problem-${field}`} /> : null)
   const field = (name: string, id: string, content: ReactNode, wide = false) => <div className={cn(wide && "@[34rem]:col-span-2")}><Label htmlFor={id}>{name}</Label>{content}</div>
   const tick = (name: "vatFromDeposit" | "vatPayment" | "vatDue" | "bankConfirmed", testId: string) => (
-    <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={form[name]} disabled={!editable} onChange={(event) => change({ [name]: event.target.checked })} className="size-4 shrink-0" data-testid={testId} />{s(name)}</label>
+    <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={form[name]} disabled={!editable} onChange={(event) => (name === "vatFromDeposit" ? work.takeFromDeposit(event.target.checked) : change({ [name]: event.target.checked }))} className="size-4 shrink-0" data-testid={testId} />{s(name)}</label>
   )
   const usualArticle = operation ? cashItemOf(operation) : null
   const article = form.cashFlowItemId === undefined ? (usualArticle ? `supplied:${usualArticle}` : "") : form.cashFlowItemId ?? ""
@@ -112,7 +112,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
             {bank && field(s("bankAccount"), "sheet-bank", <><select id="sheet-bank" value={form.bankAccountId ?? ""} disabled={!editable} onChange={(event) => change({ bankAccountId: event.target.value || null })} className={cn(SELECT, has("bankAccountId") && PROBLEM_FIELD)} data-testid="sheet-bankAccountId"><option value="">{s("chooseAccount")}</option>{ours.map((one) => <option key={one.id} value={one.id}>{placeName(one.id, true)}</option>)}</select>{said("bankAccountId")}</>, true)}
             {settles && !table && <LineFields work={work} line={line} no={1} part="accounts" />}
           </div>
-          {bank && <div className="mt-4 grid gap-1 border-t pt-3">{!into && tick("vatFromDeposit", "sheet-vatFromDeposit")}{tick("vatPayment", "sheet-vatPayment")}{tick("vatDue", "sheet-vatDue")}{tick("bankConfirmed", "sheet-bankConfirmed")}</div>}
+          {bank && <div className="mt-4 grid gap-1 border-t pt-3">{!into && <>{tick("vatFromDeposit", "sheet-vatFromDeposit")}{work.divided && <DepositOfSheet work={work} />}</>}{tick("vatPayment", "sheet-vatPayment")}{tick("vatDue", "sheet-vatDue")}{tick("bankConfirmed", "sheet-bankConfirmed")}</div>}
           <div className="mt-4 border-t pt-3 text-sm text-muted-foreground">{words("head.responsible")}: <span className="text-foreground">{saved?.authorName ?? ""}</span></div>
         </section>
         {table && (
@@ -137,6 +137,24 @@ function problemKey(work: PaymentWork, field: FormField, line?: number) {
   if (problem === "number") return "problems.number" as never
   if (problem === "same") return "problems.sameAccount" as never
   return `problems.${field === "amount" ? "amount" : PROBLEM_KEYS[field] ?? "amount"}` as never
+}
+
+/** Under the tick: which deposit account it is, when there is a choice, and how much of the payment leaves 224.04.1 (rules D-31, D-31b). */
+function DepositOfSheet({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment")
+  const s = useTranslations("erpWork.payment.sheet")
+  const { form, deposits, editable, places, has } = work
+  const share = places.find((one) => one.id === form.otherBankAccountId)?.amount
+  return (
+    <div className="mb-1.5 ml-6 grid gap-1.5 text-sm" data-testid="sheet-deposit">
+      {deposits.length === 0 && !form.otherBankAccountId ? <p className="text-muted-foreground">{t("noDeposit")} <Link href="/accounting/settings/money" className="font-semibold text-orange-800 hover:underline dark:text-orange-300">{t("addAccount")}</Link></p>
+        : <select aria-label={s("depositAccount")} value={form.otherBankAccountId ?? ""} disabled={!editable || deposits.length < 2} onChange={(event) => work.change({ otherBankAccountId: event.target.value || null })} className={cn(SELECT, "mt-0", has("otherBankAccountId") && PROBLEM_FIELD)} data-testid="sheet-depositAccount">
+          <option value="">{s("chooseAccount")}</option>{deposits.map((one) => <option key={one.id} value={one.id}>{`${one.bankName}, ${one.accountNumber}`}</option>)}
+        </select>}
+      {share && <p className="text-muted-foreground" data-testid="sheet-deposit-share">{t("fromDepositAccount", { account: DEPOSIT_VAT_ACCOUNT, sum: `${figure(share)} ₼` })}</p>}
+      {has("otherBankAccountId") && <FieldProblem text={t("problems.depositAccount")} testId="problem-otherBankAccountId" />}
+    </div>
+  )
 }
 
 /** «Счет на оплату» of money that came (rule CH-04): of the CRM's invoices of this buyer; of a payment the CRM has taken already it is not changed. */

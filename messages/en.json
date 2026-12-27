@@ -44678,6 +44678,21 @@
           "text": "If the invoice was paid, the document says who gives the money back. The e-qaimə has to be confirmed by the end of the month."
         },
         "trouble": "Made a mistake? Press «Change», or open «More» and unpost it: everything is as it was."
+      },
+      "vatWriteoff": {
+        "one": {
+          "name": "It opens from a receipt",
+          "text": "If you will not take the VAT of these goods off, open the receipt and choose “We do not take this VAT off”."
+        },
+        "two": {
+          "name": "The VAT goes to expenses",
+          "text": "Usually these are other expenses. The accountant may choose another account."
+        },
+        "three": {
+          "name": "The monthly offset leaves it out",
+          "text": "The debt to the supplier stays the same: you pay it with the VAT."
+        },
+        "trouble": "Written off by mistake? Open the document, press “More” and undo the posting: the VAT can be taken off again."
       }
     },
     "start": {
@@ -45071,14 +45086,16 @@
         "paidCash": "The customer paid in cash",
         "customer_return": "The buyer brought goods back",
         "supplier_return": "Return to the supplier",
-        "receipt_correction": "The supplier changed the price"
+        "receipt_correction": "The supplier changed the price",
+        "vat_writeoff": "We do not take this VAT off"
       },
       "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed",
       "serviceSaid": "{party} provided a service",
       "serviceDone": "The service is in the books",
       "serviceAnother": "Another service",
       "howMuchBack": "You say how much came back",
-      "newPrice": "You write the new price"
+      "newPrice": "You write the new price",
+      "vatOff": "The VAT goes to expenses, the debt stays"
     },
     "feed": {
       "title": "Documents",
@@ -45971,7 +45988,8 @@
         "vat_offset": "VAT offset",
         "customer_return": "return from a buyer",
         "supplier_return": "return to a supplier",
-        "receipt_correction": "price change"
+        "receipt_correction": "price change",
+        "vat_writeoff": "VAT write-off"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46288,7 +46306,8 @@
         "vat_offset": "What did this offset write to the books?",
         "customer_return": "What did this return write to the books?",
         "supplier_return": "What did this return write to the books?",
-        "receipt_correction": "What did the new price write to the books?"
+        "receipt_correction": "What did the new price write to the books?",
+        "vat_writeoff": "What did the VAT write-off write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46310,7 +46329,8 @@
         "vat_offset": "VAT offset",
         "customer_return": "Return from a buyer",
         "supplier_return": "Return to a supplier",
-        "receipt_correction": "Price change"
+        "receipt_correction": "Price change",
+        "vat_writeoff": "VAT write-off"
       },
       "groups": {
         "sale_revenue": {
@@ -46527,6 +46547,11 @@
           "name": "VAT returned to the debt",
           "short": "returned VAT",
           "means": "the goods went back after their VAT was taken off"
+        },
+        "vat_writeoff": {
+          "name": "VAT written off",
+          "short": "VAT written off",
+          "means": "this VAT will not be taken off, it went to expenses"
         }
       },
       "budget": {
@@ -46581,7 +46606,8 @@
         "budgetVat": "the account of VAT to the budget",
         "counter": "the account of the expense or income: choose it in the document",
         "claim": "claims account",
-        "returnVat": "VAT account of the return: choose it in the document"
+        "returnVat": "VAT account of the return: choose it in the document",
+        "ownVat": "VAT account: choose it in the document"
       },
       "content": {
         "sale_revenue": "Sale of goods",
@@ -46630,7 +46656,8 @@
         "return_debt": "Debt closed by the return",
         "return_advance": "Advance by the correction",
         "return_restore": "VAT restored",
-        "vat_restore": "VAT restored"
+        "vat_restore": "VAT restored",
+        "vat_writeoff": "VAT written off"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46722,7 +46749,29 @@
       },
       "between": "{debit} ← {credit}",
       "returnedGoods": "Return",
-      "presented": "VAT presented by the supplier"
+      "presented": "VAT presented by the supplier",
+      "ofTwo": {
+        "goods": {
+          "name": "Paid for the goods",
+          "short": "goods",
+          "means": "from the bank account"
+        },
+        "vat": {
+          "name": "Paid the VAT",
+          "short": "VAT",
+          "means": "from the deposit account"
+        },
+        "goodsAhead": {
+          "name": "Advance for the goods",
+          "short": "advance",
+          "means": "from the bank account"
+        },
+        "vatAhead": {
+          "name": "VAT of the advance",
+          "short": "VAT of the advance",
+          "means": "from the deposit account"
+        }
+      }
     },
     "own": {
       "ask": {
@@ -46938,7 +46987,8 @@
         "vat_offset": "VAT offset taken back",
         "customer_return": "Return from a buyer reversed",
         "supplier_return": "Return to a supplier reversed",
-        "receipt_correction": "Price change reversed"
+        "receipt_correction": "Price change reversed",
+        "vat_writeoff": "VAT write-off taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46957,7 +47007,8 @@
         "vat_offset": "VAT offset taken back: {party}",
         "customer_return": "Return from {party} reversed",
         "supplier_return": "Return to {party} reversed",
-        "receipt_correction": "Price change reversed: {party}"
+        "receipt_correction": "Price change reversed: {party}",
+        "vat_writeoff": "VAT write-off taken back: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47256,7 +47307,8 @@
         "vat_offset": "VAT was taken off",
         "customer_return": "a buyer brought goods back",
         "supplier_return": "goods returned to the supplier",
-        "receipt_correction": "the supplier changed the price"
+        "receipt_correction": "the supplier changed the price",
+        "vat_writeoff": "VAT was written off to expenses"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -47613,7 +47665,8 @@
         "statement": {
           "name": "Load a statement",
           "text": "The bank file prepares the payments"
-        }
+        },
+        "ofWhole": "of a payment of {sum}"
       },
       "operationsOfCash": {
         "customer_refund": "Refund to a buyer",
@@ -47927,7 +47980,8 @@
         "bankAccountId": "Choose the bank account",
         "otherBankAccountId": "Choose the second account",
         "sameAccount": "This is the same account: choose another",
-        "costAccount": "Choose the account"
+        "costAccount": "Choose the account",
+        "depositAccount": "Choose the VAT deposit account"
       },
       "sheet": {
         "creating": "{document} (new)",
@@ -47987,7 +48041,8 @@
           "none": "Do not repay"
         },
         "document": "Document",
-        "chooseDocument": "Choose the document"
+        "chooseDocument": "Choose the document",
+        "depositAccount": "VAT deposit account"
       },
       "contractNamed": "Contract {name}",
       "ratesRight": "Yes, the rates are right",
@@ -48009,7 +48064,31 @@
         "name": "Invoice"
       },
       "returnLeft": "{left} of this return is left. If you keep the whole sum, the extra opens a new debt.",
-      "returnNone": "Nothing is left of this return: the payment opens a new debt."
+      "returnNone": "Nothing is left of this return: the payment opens a new debt.",
+      "ways": {
+        "title": "Which account do we pay from?",
+        "two": {
+          "name": "Goods from the bank account, VAT from the deposit one",
+          "text": "The program divides the sum"
+        },
+        "one": {
+          "name": "All from one account",
+          "text": "The VAT leaves the bank account too"
+        },
+        "goods": "Cost of the goods",
+        "vat": "VAT, 18%",
+        "onIt": "on the account",
+        "short": "The deposit account is short of {sum}",
+        "shortText": "Fill the account first, or post the payment as it is. If you fill it, this payment waits as a draft.",
+        "fill": "Fill it: {sum}",
+        "hint": "18/118 of the payment always leaves the deposit account. Change the sum and the division changes too."
+      },
+      "vatFrom": "VAT from:",
+      "vatToTake": "VAT that can be taken off",
+      "written": "What was written to the books?",
+      "inBooks": "For the accountant",
+      "noDeposit": "The VAT deposit account is not entered yet.",
+      "fromDepositAccount": "{sum} will leave account {account}"
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -48798,7 +48877,8 @@
         "debt": "debt {sum}",
         "pay": "Pay",
         "all": "Show all: {count}",
-        "rest": "And {count, plural, one {# more invoice} other {# more invoices}}."
+        "rest": "And {count, plural, one {# more invoice} other {# more invoices}}.",
+        "writeOff": "Do not take it"
       },
       "sources": {
         "title": "Where are the figures from?",
@@ -48840,7 +48920,12 @@
         }
       },
       "returnedText": "The goods went back or became cheaper after their VAT was taken off: the sum returns to the debt.",
-      "returnedTag": "returns to the debt"
+      "returnedTag": "returns to the debt",
+      "off": {
+        "title": "VAT written off this month",
+        "text": "This VAT went to expenses: no month will take it.",
+        "document": "write-off No. {number}, {day} · receipt No. {receipt}"
+      }
     },
     "returns": {
       "back": "Warehouse",
@@ -49104,6 +49189,70 @@
         "noLines": "No lines. Fill them with the button above.",
         "remove": "Remove the line: {item}",
         "whole": "Total"
+      }
+    },
+    "vatWriteoff": {
+      "title": "We do not take this VAT off",
+      "done": "The VAT is written off",
+      "back": "VAT of the month",
+      "receipt": "Receipt No. {number}",
+      "receiptOf": "receipt No. {number}, {day}",
+      "noSource": "This document is made from a receipt: open the receipt and choose “We do not take this VAT off”.",
+      "nothing": "The VAT of this receipt is already taken off or written off: there is nothing left.",
+      "which": "Which VAT is written off?",
+      "whichText": "The line came from the receipt by itself.",
+      "ofSum": "of {sum}, {rate}%",
+      "notPaid": "not paid yet",
+      "paidOn": "paid, {day}",
+      "over": "This invoice has {left} of VAT left. You are writing off more: check the sum.",
+      "went": "Where it went",
+      "where": "Where to?",
+      "usual": "Other expenses, {account}",
+      "other": "Another account",
+      "account": "Account",
+      "article": "Article",
+      "noArticle": "No article",
+      "draft": "Save a draft",
+      "draftNo": "draft No. {number}",
+      "stop": "Do not change",
+      "post": "Write the VAT off: {sum}",
+      "postAgain": "Post again: {sum}",
+      "total": "VAT written off",
+      "written": "What was written to the books?",
+      "inBooks": "For the accountant",
+      "unpostText": "If you undo it, this VAT can be taken off again and the document stays a draft.",
+      "problems": {
+        "lines": "There is no VAT to write off",
+        "vat": "Write the VAT as a number",
+        "costAccount": "Choose the account to write the VAT off to"
+      },
+      "effects": {
+        "title": "What will change?",
+        "vat": "VAT to take off",
+        "vatText": "The monthly offset will not take this invoice any more.",
+        "vatPart": "The monthly offset will take only the rest.",
+        "cost": "Expenses",
+        "costText": "The sum goes to expenses, the profit falls.",
+        "assetText": "The sum is written to account {account}.",
+        "debt": "Our debt",
+        "debtText": "The debt to {party} stays: we pay it with the VAT.",
+        "debtPaid": "The invoice is paid, no debt appears."
+      },
+      "sheet": {
+        "creating": "VAT write-off (new)",
+        "table": "VAT to write off",
+        "counterparty": "Supplier",
+        "source": "Base document",
+        "itemKind": "Kind of value",
+        "vatAccount": "VAT account",
+        "amount": "Amount",
+        "vatRate": "VAT %",
+        "vat": "VAT",
+        "paidOn": "Date of payment",
+        "total": "VAT in all",
+        "account": "Write-off account",
+        "debit": "Debit account",
+        "article": "Article"
       }
     }
   },
@@ -49598,7 +49747,8 @@
       "REPORT_PERIOD": "Check the dates: the start must be before the end.",
       "VAT_OFFSET_EXISTS": "This month has its offset already. Refresh the page.",
       "VAT_OFFSET_TWICE": "One invoice stands in the table twice.",
-      "VAT_OFFSET_NO_VAT": "The books have no VAT of this invoice: it was taken back. Leave it out of the table."
+      "VAT_OFFSET_NO_VAT": "The books have no VAT of this invoice: it was taken back. Leave it out of the table.",
+      "SOURCE_NOT_POSTED": "The receipt is not posted. Post it first."
     }
   },
   "dealFiles": {
@@ -53369,7 +53519,8 @@
       "vat_offset": "VAT offset",
       "customer_return": "Return from a buyer",
       "supplier_return": "Return to a supplier",
-      "receipt_correction": "Receipt correction"
+      "receipt_correction": "Receipt correction",
+      "vat_writeoff": "VAT write-off"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -53445,7 +53596,8 @@
       "return_debt": "Debt closed by the return",
       "return_advance": "Advance by the correction",
       "return_restore": "VAT restored",
-      "vat_restore": "VAT restored"
+      "vat_restore": "VAT restored",
+      "vat_writeoff": "VAT written off"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -53723,7 +53875,8 @@
       "vat_offset": "VAT offset",
       "customer_return": "Return of goods from a buyer",
       "supplier_return": "Return of goods to a supplier",
-      "receipt_correction": "Receipt correction"
+      "receipt_correction": "Receipt correction",
+      "vat_writeoff": "VAT write-off"
     },
     "operations": {
       "goods": "Goods (invoice)",

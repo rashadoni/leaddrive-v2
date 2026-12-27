@@ -200,7 +200,7 @@ function Feed({ data, journal, account }: { data: Data; journal: MoneyJournalNam
                     <Picture name={OPERATION_DRAWING[row.operation][1]} from={OPERATION_DRAWING[row.operation][0]} size="sm" />
                     <span className="min-w-0 flex-1 basis-44"><b className={cn("block break-words leading-snug", row.state === "marked" && "text-muted-foreground line-through")}>{row.counterpartyName || operationName(row.kind, row.operation)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.counterpartyName ? operationName(row.kind, row.operation) : "", way === "none" ? t(row.operation === "from_own_account" ? "ofOther" : "recordOnly") : row.purpose, row.number].filter(Boolean).join(" · ")}</span></span>
                     {row.state !== "posted" && <Tag>{t(row.state)}</Tag>}
-                    <b className={cn("whitespace-nowrap text-lg font-extrabold tabular-nums", row.state !== "posted" || way === "within" || way === "none" ? "text-muted-foreground" : way === "in" && "text-emerald-700 dark:text-emerald-300")}>{way === "in" ? "+" : way === "out" ? "−" : ""}{manat(row.amount)}</b>
+                    <b className={cn("whitespace-nowrap text-lg font-extrabold tabular-nums", row.state !== "posted" || way === "within" || way === "none" ? "text-muted-foreground" : way === "in" && "text-emerald-700 dark:text-emerald-300")}>{way === "in" ? "+" : way === "out" ? "−" : ""}{manat(row.amount)}{row.whole && <span className="block text-right text-sm font-normal text-muted-foreground" data-testid={`part-${row.id}`}>{t("ofWhole", { sum: manat(row.whole) })}</span>}</b>
                   </Link></li>
                 )
               })}
