@@ -89,7 +89,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const mayPay = useMayPay()
   const payments = mayPay && card && posted ? paymentsOf(kind, card.id) : []
   const mayWrite = useMayWriteKind()
-  const returns = card && posted && !services && commands.includes("write") ? returnsOf(kind, card.id).filter((one) => mayWrite(one.kind)) : []
+  const returns = card && posted && !work.services && commands.includes("write") ? returnsOf(kind, card.id).filter((one) => mayWrite(one.kind)) : []
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)

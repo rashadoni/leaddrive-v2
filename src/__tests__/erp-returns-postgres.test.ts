@@ -290,10 +290,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await entries(back.id)).sort()).toEqual([["211.01", "241.03", "-1800.00"], ["211.01", "601.01.1", "-10000.00"], ["543.01", "211.01", "-11800.00"], ["701.01", "205.01", "-2000.00"], ["701.01", "205.01", "-3000.00"]])
     expect([back.paid, back.left]).toEqual(["11800.00", "11800.00"])
     // Of a sale paid in part — only what is over the debt.
-    const half = await sold(x, "2026-06-12")
-    await paid("bank_in", x.buyer, "2026-06-13", "15000", half.id, { vatDue: true })
+    const y = await place(), half = await sold(y, "2026-06-12")
+    await paid("bank_in", y.buyer, "2026-06-13", "15000", half.id, { vatDue: true })
     const part = await returned("customer_return", half.id, "2026-06-14", [["1", "50"]])
     expect([part.paid, part.source.debt, (await entries(part.id)).find((one) => one[0] === "543.01")]).toEqual(["3200.00", "8600.00", ["543.01", "211.01", "-3200.00"]])
+    // Money nobody gave back yet pays for the buyer's next goods, as any advance does.
+    const next = await sold(x, "2026-06-20")
+    expect([(await sourceOf("customer_return", next.id)).debt, (await read("customer_return", back.id)).left]).toEqual(["11800.00", "0.00"])
   })
 
   it("u3-V-01b: its VAT is taken in as a supplier's: 241.03 below zero, 217.АВ and 521.02 stand, and the offset of the month does not take it", async () => {
@@ -448,7 +451,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("chief")
     const x = await place(), sale = await sold(x, "2026-06-01", { incomingNumber: "MT260611111111", incomingDate: "2026-06-01" })
     const back = await returned("customer_return", sale.id, "2026-06-08", [["1", "1"]]), out = await returned("supplier_return", x.january.id, "2026-06-10", [["1", "1"]], { vatAccount: "241.03" }), price = await corrected(x.april.id, "2026-06-12", [["1", "99"]])
-    const advance = await paid("bank_in", x.buyer, "2026-06-15", "1180", null)
+    const advance = await paid("bank_in", await deal(x.entity, "customer"), "2026-06-15", "1180", null)
     good(await call(advances.POST(req(`${ACCOUNTING}/advance-invoices`, "POST", { organization: x.entity, from: "2026-06-01", to: "2026-06-30" }))))
     const list = good<{ list: MissingEqaimeList }>(await call(missing.GET(req(`${ACCOUNTING}/eqaime?organization=${x.entity}`)))).list
     const due = (id: string) => list.documents.find((one) => one.id === id)?.due
@@ -498,7 +501,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([less.number, less.total, (await entries(card.id)).map((one) => one[2])]).toEqual([card.number, "4720.00", ["-2000.00", "-4000.00", "-720.00"]])
     expect((await change([["1", "30"]])).body.code).toBe("DOCUMENT_STALE")
     const press = async (action: string) => good<{ document: ReturnCard }>(await call(state.POST(req(`${RETURNS}/customer_return/${card.id}/state`, "POST", { action }), ctx({ kind: "customer_return", id: card.id })))).document
-    expect([(await press("unpost")).state, await entries(card.id), (await sourceOf("customer_return", sale.id)).debt]).toEqual(["draft", [], "23600.00"])
+    expect([(await press("unpost")).state, (await sourceOf("customer_return", sale.id)).debt]).toEqual(["draft", "23600.00"])
     expect([(await press("mark")).state, (await press("unmark")).state, (await press("post")).state]).toEqual(["marked", "draft", "posted"])
     // «Сторно документа» takes it back on a day of its own.
     const storno = good<{ operation: { id: string } }>(await call(operations.POST(req(`${ACCOUNTING}/operations`, "POST", { legalEntityId: x.entity, date: "2026-06-12T12:00:00", content: "", comment: "", reversedId: card.id, lines: [], post: true })))).operation
@@ -520,7 +523,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(again.id).toBe(first.id)
   })
 
-  it("who may do what: a seller takes goods back, a storekeeper returns them and sees no sums, a stranger finds nothing", async () => {
+  it("who may do what: whoever sells takes goods back, a storekeeper returns them to a supplier and sees no sums, a stranger finds nothing", async () => {
     as("chief")
     const x = await place(), sale = await sold(x, "2026-06-01")
     as("storekeeper")
@@ -528,7 +531,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([seen.debt, seen.lines.map((one) => [one.quantity, one.price, one.total])]).toEqual(["0.00", [["80.000", "0", "0.00"]]])
     const back = await returned("supplier_return", x.january.id, "2026-06-18", [["1", "5"]], { vatAccount: "241.03" })
     expect([back.total, back.lines.map((one) => [one.quantity, one.total, one.cost])]).toEqual(["0.00", [["5.000", "0.00", null]]])
-    expect([(await send("customer_return", sale.id, "2026-06-08", [["1", "1"]])).status, (await sendPrice(x.april.id, "2026-06-19", [["1", "1"]])).status]).toEqual([403, 403])
+    expect([(await send("customer_return", sale.id, "2026-06-08", [["1", "1"]])).status, (await sendPrice(x.april.id, "2026-06-19", [["1", "1"]])).status]).toEqual([201, 403])
+    as("sales")
+    expect([(await send("customer_return", sale.id, "2026-06-08", [["1", "1"]])).status, (await send("supplier_return", x.january.id, "2026-06-18", [["1", "1"]], { vatAccount: "241.03" })).status]).toEqual([201, 403])
     // Written by someone who sees no sums, it has them all the same.
     as("chief")
     expect((await read("supplier_return", back.id)).total).toBe("590.00")

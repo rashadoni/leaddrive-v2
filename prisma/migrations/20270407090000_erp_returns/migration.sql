@@ -6,7 +6,7 @@ ALTER TABLE "erp_documents" ADD COLUMN "vatAccount" TEXT;
 ALTER TABLE "erp_documents" ADD COLUMN "restoreVat" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_return_check"
   CHECK (CASE WHEN "kind" IN ('customer_return', 'supplier_return', 'receipt_correction')
-              THEN "basedOnId" IS NOT NULL AND "counterpartyId" IS NOT NULL AND "contractId" IS NOT NULL AND ("vatAccount" IS NULL OR "kind" <> 'receipt_correction') AND (NOT "restoreVat" OR "kind" = 'receipt_correction')
+              THEN "basedOnId" IS NOT NULL AND "counterpartyId" IS NOT NULL AND "contractId" IS NOT NULL AND ("vatAccount" IS NULL OR "kind" <> 'receipt_correction') AND ("vatAccount" IS NOT NULL OR "kind" = 'receipt_correction' OR "state" <> 'posted') AND (NOT "restoreVat" OR "kind" = 'receipt_correction')
               ELSE "confirmedOn" IS NULL AND "vatAccount" IS NULL AND NOT "restoreVat" END);
 
 -- The line of the invoice a line of a return is of, and what a correction found in it: «до изменения».
