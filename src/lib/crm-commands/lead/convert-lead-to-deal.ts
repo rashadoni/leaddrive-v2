@@ -146,16 +146,28 @@ function resolveConversionStage(
   return pipeline?.stages[Math.min(1, Math.max(0, pipeline.stages.length - 1))] ?? null
 }
 
-function dispatchLeadConvertedEffects(
+/**
+ * What the lead became. The row is the only tie from a lead to his deal (src/lib/leads/converted-deal.ts), so it is
+ * written with the conversion, not after the answer: a card read at once used to say «converted» and name no deal.
+ */
+function recordConversion(
+  tx: Prisma.TransactionClient,
   organizationId: string,
   actorUserId: string | null,
   lead: Lead,
+  became: { dealId: string; contactId: string },
+): Promise<void> {
+  return logAudit(organizationId, "convert", "lead", lead.id, lead.contactName, {
+    newValue: { status: "converted", ...became },
+    userId: actorUserId ?? undefined,
+  }, tx)
+}
+
+function dispatchLeadConvertedEffects(
+  organizationId: string,
+  lead: Lead,
   result: ConvertLeadToDealCommandResult,
 ): void {
-  logAudit(organizationId, "convert", "lead", lead.id, lead.contactName, {
-    newValue: { status: "converted", dealId: result.deal.id, contactId: result.contact.id },
-    userId: actorUserId ?? undefined,
-  })
   executeWorkflows(organizationId, "lead", "status_changed", lead).catch(() => {})
   notifyInLanguage({
     organizationId,
@@ -346,6 +358,7 @@ export async function convertLeadToDealCommand(
       where: { id: leadId, organizationId: orgId },
     })
     if (!convertedLead) throw notFoundError("Lead not found")
+    await recordConversion(tx, orgId, userId, convertedLead, { dealId: deal.id, contactId: contact.id })
 
     return {
       result: {
@@ -365,7 +378,6 @@ export async function convertLeadToDealCommand(
     dispatchDealCreatedEffects(orgId, transactionResult.result.deal, userId)
     dispatchLeadConvertedEffects(
       orgId,
-      userId,
       transactionResult.convertedLead,
       transactionResult.result,
     )

@@ -80,6 +80,8 @@ const compact = (text: string | null) => (text ?? "").replace(/[\s-]/g, "").toUp
 
 const KINDS_IN: CandidateKind[] = ["invoice", "invoicePayment"]
 const PAID: CandidateKind[] = ["invoicePayment", "billPayment", "order", "executedOrder"]
+/** Money already written down: the line only confirms it. */
+export const RECORDED: readonly CandidateKind[] = ["invoicePayment", "billPayment", "executedOrder"]
 
 export function scoreCandidate(line: MatchLine, candidate: Candidate): Suggestion | null {
   if (candidate.currency !== line.currency) return null

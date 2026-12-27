@@ -34,7 +34,7 @@ export interface PageJob {
 
 export const PAGE_JOBS: Record<PageJobId, PageJob> = {
   "bill-file": { id: "bill-file", module: "finance", scope: "finance", action: "write", href: "/finance/pay?job=bill-file", feature: "bill.from-file" },
-  "bank-statement": { id: "bank-statement", module: "finance", scope: "finance", action: "write", href: "/finance?tab=bank&job=bank-statement" },
+  "bank-statement": { id: "bank-statement", module: "finance", scope: "finance", action: "write", href: "/finance/bank?job=bank-statement" },
   // «Наши реквизиты» are the organization's settings: the page saves them with the right to change settings.
   "requisites-file": { id: "requisites-file", module: "contracts", scope: "settings", action: "write", href: "/contracts/requisites?job=requisites-file" },
   "template-word": { id: "template-word", module: "contracts", scope: "contracts", action: "write", href: "/contracts/templates/new?from=word" },
@@ -47,9 +47,9 @@ export type PageQuestion = (typeof PAGE_QUESTIONS)[number]
 
 const under = (pathname: string, ...roots: string[]) => roots.some((root) => pathname === root || pathname.startsWith(`${root}/`))
 
-/** The jobs of the section the page belongs to, the page's own first. `tab` — `?tab=` of «Finance». */
-export function pageJobIds(pathname: string, tab: string | null = null): PageJobId[] {
-  if (under(pathname, "/finance")) return tab === "bank" ? ["bank-statement", "bill-file"] : ["bill-file", "bank-statement"]
+/** The jobs of the section the page belongs to, the page's own first. */
+export function pageJobIds(pathname: string): PageJobId[] {
+  if (under(pathname, "/finance")) return under(pathname, "/finance/bank") ? ["bank-statement", "bill-file"] : ["bill-file", "bank-statement"]
   if (under(pathname, "/contracts/requisites")) return ["requisites-file", "template-word"]
   if (under(pathname, "/contracts")) return ["template-word", "requisites-file"]
   if (under(pathname, "/inbox")) return ["price-list"]

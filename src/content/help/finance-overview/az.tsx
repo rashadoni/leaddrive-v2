@@ -1,220 +1,78 @@
 "use client"
 
-/**
- * Finance — Maliyyə icmalı (Overview tab) help article (Azerbaijani).
- * Köhnə birgə "budgeting" məqaləsindən ayrılıb: yalnız
- * Maliyyə → İcmal tabını əhatə edir (il/dövr seçimi, Excel ixracı,
- * xəbərdarlıqlar, 5 kart, trend/struktur/yaş qrafikləri,
- * maliyyə xülasəsi). Biz ödəyirik/Fondlar/Ödənişlər
- * AYRI məqalələrdir və bura DAXİL DEYİL.
- */
-import {
-  HelpScenario,
-  HelpSection,
-  HelpStep,
-  HelpCallout,
-  HelpKey,
-  HelpDef,
-} from "@/components/help/help-content"
+/** The «Finance» panel: the money now, what waits today, the months and the sections (rewritten 2026-12-27 with the screen). */
+import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
 
 export default function FinanceoverviewHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario
-        persona="Maliyyəçi, biznes sahibi və ya rəhbərsiniz"
-        goal="Bir ekranda nə qədər pul gəldiyini və getdiyini, sizə kimin, sizin kimə borclu olduğunuzu görmək və gecikmələri tez tutmaq"
-      >
-        Səhifəyə soldakı menyudan <HelpKey>Maliyyə</HelpKey> bölməsini açıb{" "}
-        <HelpKey>İcmal</HelpKey> tabında qalmaqla çatırsınız (səhifə həmişə bu tabla açılır). Bütün
-        rəqəmlər yalnız sizin təşkilatınızın məlumatından hesablanır. İcmal yalnız oxunan tablodur —
-        burada heç nə yaratmırsınız, sadəcə baxır, dövr seçir və ixrac edirsiniz; faktiki faktura,
-        ödəniş və fondlar qonşu tablardadır.
+      <HelpScenario persona="Biznes sahibi, rəhbər və ya mühasibsiniz" goal="Bir baxışda nə qədər pul olduğunu, kimin borclu olduğunu və bu gün nə etmək lazım olduğunu görmək">
+        Menyudan <HelpKey>Maliyyə paneli</HelpKey> bölməsini açın. Panel yalnız göstərir: burada heç nə dəyişmir, hər rəqəm isə aid olduğu ödənişləri açır.
       </HelpScenario>
 
-      <HelpSection title="Səhifədə nə var">
-        <p>
-          Başlıqda <HelpKey>Maliyyə</HelpKey> adı, yanında tur təkrarı və kömək düymələri var.
-          Altında bölmələr durur: <HelpKey>İcmal</HelpKey>, <HelpKey>Biz ödəyirik</HelpKey>,{" "}
-          <HelpKey>Bank</HelpKey>, <HelpKey>Fondlar</HelpKey>, <HelpKey>Ödənişlər</HelpKey> və başqaları. Sizə kim borcludur —{" "}
-          <HelpKey>Hesab-fakturalar</HelpKey> → <HelpKey>Müştərilər</HelpKey> görünüşündədir. Bu məqalə yalnız <strong>İcmal</strong> tabını izah edir.
-          İcmal tabının yuxarısında <strong>Maliyyə icmalı</strong> başlığı və seçilmiş dövr (məs.
-          «2026 ili üçün əsas göstəricilər» və ya tarix aralığı) yazılır; sağda dövr idarəetmələri və{" "}
-          <HelpKey>Excel ixrac</HelpKey> düyməsi var. Altda — varsa — xəbərdarlıqlar zolağı, sonra beş
-          kart, qrafiklər və maliyyə xülasəsi gəlir.
-        </p>
+      <HelpSection title="Yuxarıda pulunuz">
+        <HelpStep n={1}>
+          <p>Borc sətrinin üstünə basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Müştərilərin və ya ödənişlərin siyahısı açılır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Qalıq məlum deyilsə, <HelpKey>Çıxarış yüklə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz"><HelpKey>Bank</HelpKey> açılır. CRM qalığı uydurmur: çıxarış yoxdursa, bunu yazır.</HelpCallout>
+        </HelpStep>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Daxil olub">Seçilmiş dövrdə müştərilərin ödənişləri — hesabın tarixinə görə yox, ödəniş gününə görə. Satış proqnozu doldurulubsa, rəqəmin altında «Satış planı» görünür.</HelpDef>
-          <HelpDef term="Ödənilib">Təchizatçı hesablarının ödənişləri və icra olunmuş ödəniş tapşırıqları — bunlar da ödəniş gününə görə.</HelpDef>
-          <HelpDef term="Fərq">Daxil olan minus ödənilən. Bu, mənfəət yox, pulun hərəkətidir.</HelpDef>
-          <HelpDef term="Debitor (A/R)">Sizə borclu məbləğ; gecikmiş faktura varsa kartın altında sayı yazılır.</HelpDef>
-          <HelpDef term="Kreditor (A/P)">Sizin borclu olduğunuz məbləğ; gecikmiş ödəniş varsa sayı göstərilir.</HelpDef>
-          <HelpDef term="Satış planı">Satış proqnozundakı məbləğ. Pulun yanında duran plandır: ödəniş olmayan ay sıfır göstərir.</HelpDef>
-          <HelpDef term="Debitor yaşı">Sizə borcun nə qədər köhnə olduğunu göstərən bölgü: vaxtı keçməyib, 1-30 gün, 31-60 gün, 61-90 gün və 90+.</HelpDef>
-          <HelpDef term="Netto mövqe">Debitor mənfi Kreditor — kimə nə qədər borclu olduğunuzun ümumi balansı.</HelpDef>
-          <HelpDef term="Valyuta">CRM-də məzənnə yoxdur, ona görə fərqli valyutalar toplanmır. Bir neçə valyutanız varsa, yuxarıda seçim çıxır: bütün kartlar və qrafiklər bir valyutanı göstərir.</HelpDef>
+          <HelpDef term="Bankda və kassada">Son çıxarışlardakı qalıq, ondan sonra yazılan ödənişlər və kassa.</HelpDef>
+          <HelpDef term="Sizə borcludurlar">Müştərilərin ödəmədiyi hesablar. Zolaqlı hissə hələ gəlməyən puldur.</HelpDef>
+          <HelpDef term="Siz ödəməlisiniz">Təchizatçıların ödənilməmiş hesabları və ödəniş tapşırıqları.</HelpDef>
+          <HelpDef term="Qalacaq">Hamı sizə ödəsə və siz hamıya ödəsəniz, nə qədər qalacaq.</HelpDef>
         </dl>
-        <p>
-          Aşağıda iki sıra qrafik durur: birincidə solda <strong>Aylar üzrə pul</strong>, sağda dairəvi{" "}
-          <strong>Pul nəyə gedib</strong>; ikincidə solda <strong>Debitor yaşı</strong>, sağda isə bütün
-          rəqəmlərin sətir-sətir toplandığı <strong>Maliyyə xülasəsi</strong> kartı.
-        </p>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: dövrü seç və göstəriciləri oxu">
+      <HelpSection title="Bu gün sizi nə gözləyir">
         <HelpStep n={1}>
-          <p>
-            Sağ yuxarıdakı il açılan siyahısından il seçin (keçən il, cari il və gələn il variantları
-            verilir).
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Başlıq altındakı izah «&lt;seçilmiş il&gt; ili üçün əsas göstəricilər»ə dəyişir və bütün
-            kartlar, qrafiklər və xülasə həmin ilin rəqəmləri ilə yenidən yüklənir.
-          </HelpCallout>
+          <p><HelpKey>Bu gün sizi gözləyir</HelpKey> siyahısında hər iş növünün bir sətri və bir düyməsi var.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Neçə iş olduğu, cəmi məbləğ və ən böyüyünün kim olduğu yazılır. İşlər çoxalanda siyahı uzanmır.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            Konkret tarix aralığı istəyirsinizsə, il açılan siyahısının yanında <HelpKey>və ya</HelpKey>{" "}
-            yazısından sonrakı iki tarix sahəsini doldurun — birinci «başlanğıc», ikinci «son» tarix.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər iki tarix dolanda başlıq altındakı izah «&lt;başlanğıc&gt; – &lt;son&gt;» aralığına
-            keçir, il açılan siyahısı boz (deaktiv) olur və göstəricilər seçilmiş aralıq üzrə hesablanır.
-            İkinci tarix birincidən əvvəl seçilə bilməz.
-          </HelpCallout>
+          <p>Düyməni basın: <HelpKey>Yoxla</HelpKey>, <HelpKey>Xatırlat</HelpKey>, <HelpKey>Ödə</HelpKey> və ya <HelpKey>Cavab ver</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Həmin işin öz səhifəsi açılır, artıq lazımi siyahı ilə.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Aylar üzrə pul">
+        <HelpStep n={1}>
+          <p><HelpKey>Aylar üzrə pul</HelpKey> qrafikində ayın üstünə basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Altında o ay nə qədər gəlib, nə qədər gedib və <HelpKey>Nəyə gedib</HelpKey> açılır. <HelpKey>Bütün ili göstər</HelpKey> bütün ili bir yerdə göstərir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Rəqəmin və ya xərcin üstünə, ya da <HelpKey>Ödənişlərin özünü göstər</HelpKey> düyməsinə basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz"><HelpKey>Bank</HelpKey> bölməsində məhz bu rəqəmi yaradan ödənişlər açılır.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>
-            Tarix aralığını ləğv edib ilə qayıtmaq üçün yanında peyda olan <HelpKey>Dövrü sıfırla</HelpKey>{" "}
-            düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər iki tarix sahəsi boşalır, il açılan siyahısı yenidən aktivləşir və göstəricilər həmin ilə
-            qayıdır. <HelpKey>Dövrü sıfırla</HelpKey> düyməsi yalnız aralıq seçilmiş olanda görünür.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={4}>
-          <p>
-            Beş kartı oxuyun: daxil olub, ödənilib, fərq, debitor və kreditor.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Plan varsa, «Daxil olub» altında satış planı və ona nisbətən faiz görünür. Gecikmiş sənəd varsa,
-            Debitor və Kreditor altında «&lt;say&gt; gecikmiş» yazılır; son ödəniş günü hələ gecikmə sayılmır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={5}>
-          <p>Kartların altında «ödəniş tarixi məlum deyil» sətri varsa, onu oxuyun.</p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Bu, hesab ödənilmiş kimi qeyd olunub, ödənişin özü isə yazılmayanda çıxır: CRM pulun gəldiyini
-            bilir, amma nə vaxt gəldiyini bilmir və onu hesabın ayında göstərir. Ayın rəqəmi dəqiq olsun deyə
-            ödənişi hesabın özündə qeyd edin.
-          </HelpCallout>
+          <p><HelpKey>Hələ yoxlanmayıb</HelpKey> sətrinə baxın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Bu, bankın göstərdiyi, amma nə olduğu hələ deyilməyən puldur. Cəmə daxildir; suallara cavab verdikcə azalır.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: xəbərdarlıqları yoxla">
+      <HelpSection title="Bölmələr və Excel">
         <HelpStep n={1}>
-          <p>
-            Kartların üstündəki <HelpKey>Xəbərdarlıqlar</HelpKey> zolağına baxın (problem yoxdursa
-            bu zolaq ümumiyyətlə görünmür).
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər xəbərdarlıq rəngli zolaq kimi çıxır: qırmızı (kritik), narıncı (xəbərdarlıq) və ya mavi
-            (məlumat) — yanında uyğun ikona. Xəbərdarlıq müştərilərin gecikmiş hesabları və ya
-            sizin gecikmiş ödənişləriniz barədədir — hansı valyutanı seçməyinizdən asılı olmayaraq, hamısı üzrə.
-          </HelpCallout>
+          <p>Aşağıdakı bölmələrdən birinin üstünə basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər birinin altında indi orada nə olduğu yazılıb: neçə ödənilməmiş hesab, neçə yoxlanmamış qaimə.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            Xəbərdarlıqda <HelpKey>Aç</HelpKey> keçidi varsa onu basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sizi həmin problemin aid olduğu səhifəyə (məs. gecikmiş hesablar üçün borclu müştərilərin siyahısına)
-            keçirir ki, oradan birbaşa hərəkət edə biləsiniz. Hər xəbərdarlıqda bu keçid olmaya da bilər.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Addım-addım: qrafikləri və xülasəni oxu">
-        <HelpStep n={1}>
-          <p>
-            Soldakı enli <HelpKey>Aylar üzrə pul</HelpKey> qrafikinə baxın: daxil olub (yaşıl sütun),
-            ödənilib (qırmızı sütun), fərq (mavi xətt) və varsa, satış planı (boz qırıq xətt).
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Kursoru üzərinə aparanda kiçik pəncərə həmin ayın rəqəmlərini seçilmiş valyutada göstərir. Ay
-            adları sizin dilinizdə yazılır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Sağdakı <HelpKey>Pul nəyə gedib</HelpKey> dairəvi qrafikinə baxın — ödənişlər hesabın
-            kateqoriyası üzrə, kateqoriya yoxdursa, kimə ödənildiyinə görə bölünür.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Dairənin altında hər kateqoriya rəngli nöqtə, ad və faizlə sadalanır; ən böyük artıq
-            kateqoriyalar «Digər» altında toplanır. Ödəniş olmayıbsa, «Bu dövrdə ödəniş olmayıb»
-            yazılır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            <HelpKey>Debitor yaşı</HelpKey> üfüqi sütun qrafikinə baxın — sizə borcun nə qədər köhnə
-            olduğu (vaxtı keçməyib, 1-30, 31-60, 61-90, 90+ gün).
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər yaş zolağı ayrı rənglə göstərilir; sütun üzərinə kursoru aparanda məbləğ valyuta ilə
-            çıxır. Açıq debitor yoxdursa, «Debitor yaşı məlumatı yoxdur» yazılır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={4}>
-          <p>
-            Sağdakı <HelpKey>Maliyyə xülasəsi</HelpKey> kartını oxuyun — bütün əsas rəqəmlərin sətir-sətir
-            siyahısı.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Satış planı, daxil olub, ödənilib, fərq, debitor, kreditor və{" "}
-            <strong>Netto mövqe (A/R – A/P)</strong> — sətir-sətir, məbləğlərlə.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Addım-addım: hesabatı Excel-ə ixrac et">
-        <HelpStep n={1}>
-          <p>
-            Sağ yuxarıdakı <HelpKey>Excel ixrac</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Cari görünüşün — seçdiyiniz il və ya tarix aralığının — maliyyə hesabatı Excel faylı kimi
-            endirilir. Düyməyə basanda hər hansı dövr seçimi onsuz da nəzərə alınır, ona görə əvvəlcə
-            istədiyiniz ili/aralığı seçin. Faylda bütün valyutalar var, hər biri öz sətrində.
-          </HelpCallout>
+          <p>Yuxarıda <HelpKey>Excel</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Göstərilən ilin hesabatı endirilir. Bütün valyutalar oradadır, hər biri öz sətrində.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
-        <p>
-          İl seçimi ilə tarix aralığı bir-birini əvəz edir: aralıq doldurulanda il açılan siyahısı
-          deaktiv olur. Konkret rüb və ya ay üçün dəqiq mənzərə istəyirsinizsə tarix aralığından
-          istifadə edin; bütün il üzrə müqayisə üçün isə il açılan siyahısı daha rahatdır.
-        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>CRM-də məzənnə yoxdur, ona görə fərqli valyutalar toplanmır: o biri valyuta yanda yazılır, üstünə basanda panel ona keçir.</li>
+          <li>Pul ödənişin öz ayında durur, hesabın yazıldığı ayda yox.</li>
+          <li>Satış proqnozu doldurulubsa, qrafikdə qırıq xətt satış planıdır.</li>
+        </ul>
       </HelpCallout>
 
-      <HelpCallout kind="warning">
-        <p>
-          İcmal tabı yalnız mövcud məlumatı oxuyur — burada faktura və ya ödəniş{" "}
-          <strong>dəyişdirilmir</strong>. Hesablardakı pul qalığı burada yoxdur: CRM əvvəldə nə qədər pul
-          olduğunu bilmir və bank çıxarışını oxumur. Kart sıfır göstərirsə, bu dövrdə qeyd olunmuş ödəniş
-          yoxdur.
-        </p>
-      </HelpCallout>
-
-      <HelpCallout kind="security">
-        <p>
-          Bütün maliyyə göstəriciləri yalnız sizin təşkilatınızla məhdudlaşır — başqa təşkilatın
-          rəqəmlərini görmürsünüz. Excel ixracı da eyni qaydada yalnız öz tenant-ınızın məlumatını
-          ehtiva edir.
-        </p>
-      </HelpCallout>
+      <HelpCallout kind="security">Paneli «Maliyyə» açıq olan əməkdaşlar görür. Rəqəmlər yalnız sizin şirkətinizindir.</HelpCallout>
     </div>
   )
 }
