@@ -170,6 +170,11 @@ jobs:
           POSTGRES_DB: event_platform_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          # One `prisma db push` of this schema locks ~5,800 relations in one
+          # transaction; the default table holds 64 × 100 = 6,400. Two suites building
+          # their databases at the same moment failed with «out of shared memory»
+          # (run 52188368478, 2026-12-28), and one alone would soon, as the schema grows.
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
         # No fixed host port: several runners share one host, and two jobs
         # both publishing 5432 would make the second one fail to start.
         # Docker picks a free port; the step below reads it back.
@@ -618,6 +623,7 @@ jobs:
           POSTGRES_DB: event_platform_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
         ports:
           - 5432
         options: >-
@@ -1180,6 +1186,7 @@ jobs:
           POSTGRES_DB: event_platform_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
         ports:
           - 5432
         options: >-
