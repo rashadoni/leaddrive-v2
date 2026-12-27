@@ -1,0 +1,17 @@
+<!doctype html>
+<html translate="no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face { font-family: Ionicons; src: url(Ionicons.ttf) }
+@font-face { font-family: MaterialCommunityIcons; src: url(MaterialCommunityIcons.ttf) }
+html, body, #phone { height: 100%; margin: 0; overflow: hidden; font-family: Roboto, "Noto Sans", Inter, system-ui, sans-serif }
+#phone { display: flex; flex-direction: column }
+*::-webkit-scrollbar { display: none }
+input, textarea { outline: none; min-width: 0 }
+.film-camera { position: absolute; inset: 0; display: grid; place-items: center; background: #56606b linear-gradient(160deg, #8b959f, #3e4750) }
+.film-camera img { width: 62%; padding: 12px; background: #fff; border-radius: 6px; transform: rotate(-3deg); box-shadow: 0 16px 40px rgba(0, 0, 0, .35) }
+</style>
+<div id="phone"></div>
+<script src="phone.js"></script>
+</html>
