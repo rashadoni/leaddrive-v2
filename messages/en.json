@@ -801,6 +801,8 @@
     "accountingCashBook": "A sheet for every day, two copies in the PDF",
     "accountingVat": "How much VAT to pay and which VAT to take off",
     "warehouseReturns": "A buyer brought goods back, goods go back to a supplier, or the price changed",
+    "productProfit": "Which goods earn and which are sold at a loss",
+    "cashForecast": "Will the money last 13 weeks and which week is hard",
     "wePay": "Whom, when and how much to pay, and whether the money is enough",
     "accountingOpening": "Bring balances and debts over from the previous program",
     "financeBank": "The bank statement, money in and out, your accounts",
@@ -1471,6 +1473,8 @@
     "accountingCashBook": "Cash book",
     "accountingVat": "VAT of the month",
     "warehouseReturns": "Returns and price changes",
+    "productProfit": "Profit by product",
+    "cashForecast": "Cash forecast",
     "wePay": "We pay",
     "wePayFormer": "Payables, payment orders",
     "accountingOpening": "Opening balances",
@@ -12064,6 +12068,8 @@
         "pay": "We pay",
         "monthly": "Paid every month",
         "bank": "Bank",
+        "forecast": "Cash forecast",
+        "forecastText": "13 weeks ahead",
         "funds": "Funds",
         "eqaime": "E-qaimə",
         "risks": "Tax risks",
@@ -35679,6 +35685,7 @@
       "contract_monthly_invoice": "Monthly contract invoice drafted",
       "mtm_attendanceCertificate_asked": "Personnel: an employee asks for a certificate",
       "mtm_attendanceDeadline_near": "Personnel: a deadline is near",
+      "cash_forecast_weekly": "The week's money letter is ready",
       "bill_consent_asked": "A payment waits for consent",
       "bill_consent_answered": "A payment agreed to or refused"
     },
@@ -58742,6 +58749,7 @@
     "view": {
       "questions": "Questions",
       "money": "Money in and out",
+      "expenses": "Expense check",
       "accounts": "Accounts"
     },
     "hero": {
@@ -58953,6 +58961,323 @@
       "nodateSub": "Marked paid, no payment written",
       "skipped": "Left out",
       "own": "Between your accounts, not counted"
+    }
+  },
+  "bankExpenses": {
+    "loading": "Loading",
+    "failed": "The expenses could not be read.",
+    "again": "Again",
+    "notSaved": "Your answer was not saved. Try again.",
+    "noBank": "A bank statement is needed to look at expenses. Press “Upload a statement” above.",
+    "hero": {
+      "over": "We looked through 12 months of statements",
+      "look": "{count, plural, one {# expense} other {# expenses}} to look at",
+      "done": "All looked at",
+      "clean": "No suspicious expenses",
+      "yours": "We only point. What to do is up to you.",
+      "monthly": "Leaves every month",
+      "none": "None",
+      "payments": "{count, plural, one {# payment} other {# payments}}",
+      "back": "To ask back",
+      "asked": "{count, plural, one {# payment} other {# payments}}"
+    },
+    "double": {
+      "title": "One payment sent twice?",
+      "sum": "{sum}",
+      "sameDay": "On {day} the same sum left twice to the same payee for the same purpose.",
+      "days": "On {from} and {to} the same sum left to the same payee for the same purpose.",
+      "act": "I will ask it back",
+      "fine": "Both are right"
+    },
+    "dearer": {
+      "title": "Got dearer",
+      "sum": "+{sum} a month",
+      "text": "It was {was} for {months, plural, one {# month} other {# months}}, now {now}: up {percent}%. That is {year} a year.",
+      "act": "I will talk to them",
+      "fine": "I know, it is right"
+    },
+    "monthly": {
+      "title": "Leaves every month. Needed?",
+      "sum": "{sum} a month",
+      "text": "It has left for {months, plural, one {# month} other {# months}}, {total} in all. There is no document. The bank does not know whether you use it; you do.",
+      "act": "Not needed, I will cancel",
+      "fine": "Needed"
+    },
+    "regular": {
+      "title": "Payments every month",
+      "found": "Found in the statements",
+      "when": "About day {day}, for {months, plural, one {# month} other {# months}}"
+    },
+    "answered": {
+      "title": "You answered",
+      "undo": "Undo"
+    }
+  },
+  "productProfit": {
+    "title": "Profit by product",
+    "loading": "Loading",
+    "failed": "The report could not be opened.",
+    "closed": "This report is for those who see what goods cost.",
+    "again": "Again",
+    "more": "{count, plural, one {# more product} other {# more products}}",
+    "guide": {
+      "name": "How does it work?",
+      "sum": "Sales less cost",
+      "sumText": "Both figures come from posted documents, without VAT.",
+      "rent": "No rent or salaries",
+      "rentText": "Only the goods themselves are counted here.",
+      "unknown": "When there is no cost",
+      "unknownText": "The product stands apart; its profit is not made up."
+    },
+    "period": {
+      "name": "Period",
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "This quarter",
+      "year": "This year"
+    },
+    "hero": {
+      "over": "{from} – {to}, {count, plural, one {# product} other {# products}}",
+      "empty": "Nothing to count for this period",
+      "emptyText": "A product appears here once a sale is posted.",
+      "losing": "{name} is sold at a loss",
+      "losingText": "One sells for <b>{price}</b> and costs <b>{cost}</b>.",
+      "fine": "Every product earns",
+      "fineText": "Nothing is sold at a loss.",
+      "profit": "Total profit",
+      "share": "{percent}% of sales",
+      "loss": "Loss",
+      "products": "{count, plural, one {# product} other {# products}}"
+    },
+    "order": {
+      "name": "Order",
+      "profit": "By profit",
+      "losing": "At a loss",
+      "sold": "Best selling"
+    },
+    "row": {
+      "margin": "margin {percent}%",
+      "why": "Why?",
+      "close": "Close",
+      "sales": "Sales",
+      "cost": "Cost",
+      "price": "Average price",
+      "each": "On one piece",
+      "keep": "To lose nothing the price without VAT must be at least <b>{price}</b>.",
+      "left": "Of every 100 ₼ of sales {percent} ₼ is left."
+    },
+    "unknown": {
+      "title": "{count, plural, one {# product has} other {# products have}} no cost",
+      "text": "Their profit is not counted. Once the purchase and the cost are entered, they appear above.",
+      "go": "Open the cost"
+    },
+    "file": {
+      "product": "Product",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "sales": "Sales without VAT",
+      "cost": "Cost",
+      "profit": "Profit",
+      "margin": "Margin, %"
+    }
+  },
+  "discountCost": {
+    "plain": "Margin {percent}%, profit {profit}",
+    "below": "Sold below the purchase price: a loss of {sum}",
+    "more": "To earn the same you need to sell {percent}% more",
+    "cut": "The discount costs {off}. Profit {profit} instead of {before}.",
+    "loss": "With this discount you lose {sum}",
+    "gone": "With this discount no profit is left",
+    "unknown": "{count, plural, one {# line has} other {# lines have}} no purchase price ({names}), so the price of the discount is not counted.",
+    "hidden": "Only those who see purchase prices see this. The customer does not."
+  },
+  "cashForecast": {
+    "title": "Cash forecast",
+    "toLetter": "Monday letter",
+    "loading": "Loading…",
+    "failed": "The forecast could not be read.",
+    "again": "Read again",
+    "weekSpan": "{from} – {to}",
+    "chart": "Money left at the end of each of the 13 weeks",
+    "weekEnds": "{week}: ends with {sum}",
+    "habit": "usually pays {days, plural, one {# day} other {# days}} late",
+    "allWeek": "During the week",
+    "before": "Previous week",
+    "after": "Next week",
+    "quiet": "Nothing comes in or goes out this week.",
+    "showAll": "Show all: {count}",
+    "reserve": "Reserve",
+    "reserveLine": "Reserve {sum}",
+    "reserveLess": "Lower the reserve",
+    "reserveMore": "Raise the reserve",
+    "reserveFailed": "The reserve was not saved.",
+    "stale": "The latest statement is of {day}. The forecast does not see all the money after it.",
+    "upload": "Upload a new statement",
+    "legend": {
+      "enough": "Enough",
+      "low": "Below the reserve",
+      "short": "Short"
+    },
+    "view": {
+      "weeks": "By week",
+      "plan": "What if…"
+    },
+    "week": {
+      "start": "At the start",
+      "in": "Comes in",
+      "out": "Goes out",
+      "end": "At the end"
+    },
+    "source": {
+      "invoice": "Invoice",
+      "recurring": "Recurring invoice",
+      "contract": "Contract",
+      "bill": "Supplier",
+      "order": "Payment order",
+      "monthly": "Every month",
+      "salary": "Salaries",
+      "tax": "Taxes",
+      "sales": "New sales",
+      "spending": "Usual spending"
+    },
+    "expected": {
+      "salary": "Expected: the average of recent months",
+      "tax": "Expected: the average of recent months",
+      "sales": "Expected: the 3-month average, no document yet",
+      "spending": "Expected: the 3-month average, no bill yet"
+    },
+    "currency": "Currency",
+    "hero": {
+      "now": "On the accounts now",
+      "statement": "Statement: {day}",
+      "later": "In 13 weeks",
+      "shortOver": "The hardest week: {week}",
+      "lowOver": "The thinnest week: {week}",
+      "enoughOver": "The next 13 weeks",
+      "short": "{sum} will be missing",
+      "low": "{sum} will be left",
+      "enough": "The money lasts every week",
+      "enoughText": "The least left: <b>{sum}</b>, {week}.",
+      "act": "Count a step below and the columns change at once.",
+      "first": "The money first runs short in the week of <b>{day}</b>."
+    },
+    "leftOut": {
+      "accounts": "Accounts with no statement are not counted: {names}.",
+      "undated": "Payments with no due day are not counted: {count}, {sum}."
+    },
+    "noBank": {
+      "title": "The forecast begins with a bank statement",
+      "why": "Only the bank knows how much is on the accounts. Upload the latest statement and the 13 weeks are counted at once.",
+      "go": "Upload a statement"
+    },
+    "guide": {
+      "name": "How it works",
+      "bank": "It begins with the bank",
+      "bankText": "It takes the balance of the latest statement. The fresher it is, the closer the forecast.",
+      "documents": "Documents stand on their day",
+      "documentsText": "Invoices, contracts, suppliers and monthly payments. Salaries, taxes and usual sales come from the last 3 months and are marked ≈.",
+      "debts": "A late debt is not counted",
+      "debtsText": "Until the money comes we do not rely on it. «Count» shows what happens if it is collected and writes nothing."
+    },
+    "steps": {
+      "title": "What can be done?",
+      "none": "The money lasts, nothing needs doing now.",
+      "collect": "Collect a debt",
+      "collectWhy": "{who}: {sum}, {days, plural, one {# day} other {# days}} late",
+      "move": "Agree another day to pay",
+      "moveWhy": "{who}: {sum}, {to} instead of {from}",
+      "count": "Count",
+      "counted": "Counted",
+      "openInvoice": "Open the invoice",
+      "openPayment": "Open the payment"
+    },
+    "sales": {
+      "title": "Count expected sales too",
+      "why": "The 3-month average. No documents yet."
+    },
+    "plan": {
+      "title": "What are you planning?",
+      "kind": {
+        "branch": "Open a branch",
+        "loan": "Take a loan",
+        "hire": "Hire someone"
+      },
+      "when": "When?",
+      "months": "months",
+      "number": "Type a number",
+      "field": {
+        "branch": {
+          "once": "One-time cost",
+          "monthly": "Monthly cost (rent, salaries)",
+          "brings": "Expected monthly income"
+        },
+        "hire": {
+          "once": "One-time cost",
+          "monthly": "Full monthly cost (with taxes)",
+          "brings": "How much will they bring a month?"
+        },
+        "loan": {
+          "once": "Loan amount",
+          "rate": "Yearly rate",
+          "months": "Term",
+          "brings": "How much more will this money earn a month?"
+        }
+      },
+      "payment": "Monthly payment: {sum}",
+      "interest": "Interest over the whole term: {sum}",
+      "secondMonth": "Income is counted from the second month: the costs come first.",
+      "empty": "Type the figures",
+      "emptyWhy": "Three scenarios appear here: as you expect, better and worse.",
+      "usual": "If it goes as you expect",
+      "never": "Does not pay back",
+      "back": "Pays back in {months, plural, one {# month} other {# months}}",
+      "monthly": "{sum} more a month",
+      "short": "The money first runs short in the week of {day}, by {sum} at most.",
+      "badShort": "In the bad scenario the money runs short in the week of {day}, by {sum} at most.",
+      "already": "Even without this step {sum} is missing.",
+      "enough": "Even in the bad scenario the money lasts 13 weeks.",
+      "chart": "13 weeks in three scenarios",
+      "zero": "line: 0",
+      "case": {
+        "good": "Good, income {percent}%",
+        "usual": "Usual, income {percent}%",
+        "bad": "Bad, income {percent}%"
+      },
+      "year": "{sum} in a year",
+      "nothingWritten": "This calculation changes nothing: no payment is made and nothing is written to the books."
+    },
+    "letter": {
+      "title": "The week's money",
+      "subject": "The week's money, {day}",
+      "short": "Attention: {sum} will be missing in the week {week}.",
+      "low": "{sum} will be left in the week {week}, below the reserve.",
+      "enough": "The money lasts the next 13 weeks. The least left is {sum}, {week}.",
+      "owed": "Owed to us, late",
+      "owedNote": "{count, plural, one {# invoice} other {# invoices}}, the oldest {days, plural, one {# day} other {# days}}",
+      "late": "We are late with",
+      "lateNote": "{count, plural, one {# payment} other {# payments}}",
+      "look": "Found in expenses",
+      "lookDouble": "One looks like a double payment",
+      "lookNote": "In Bank, “Expense check”",
+      "double": "Check the double payment: {who}, {sum}",
+      "decide": "Decide this week",
+      "stale": "Upload a new bank statement: the latest is of {day}",
+      "collect": "Collect a debt: {who}, {sum}, {days, plural, one {# day} other {# days}} late",
+      "move": "Agree another day to pay: {who}, {sum}, {day}",
+      "open": "Open the forecast",
+      "when": "Every Monday at 8 in the morning",
+      "switch": "Send the letter",
+      "on": "Next letter: {day}",
+      "off": "Goes to nobody now",
+      "to": "To whom?",
+      "someone": "At least one person must stay. To stop the letter, switch it off.",
+      "sendMe": "Send it to me now",
+      "sent": "Sent: {email}",
+      "sentShort": "Sent to you",
+      "notSent": "The letter did not go. Try again a little later.",
+      "saved": "Saved",
+      "notSaved": "Not saved",
+      "same": "The figures are those of the screen. The letter goes only to people who may open Finance."
     }
   },
   "payBoard": {

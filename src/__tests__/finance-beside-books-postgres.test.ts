@@ -403,6 +403,19 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await feed("period=2026-08")).rows.map((row: Json) => [row.amount, row.state, row.account])).toEqual([[60, "cash", "cash"]])
   })
 
+  it("the expense check hears the books: a bank's fee answered there twice is asked about no more", async () => {
+    as("admin")
+    const { loadExpenses } = await import("@/lib/finance/bank-statement/expenses-store")
+    const found = async () => (await rls.runWithTenant(ORG, () => loadExpenses(ORG, new Date("2026-09-20T08:00:00Z")))).findings.filter((one) => one.amount === 7.7).map((one) => one.kind)
+    const bankParty = await party("Ferqli Bank ASC")
+    const fee = { way: "out" as const, sum: "7.70", name: "Ferqli Bank ASC", text: "hesab xidmeti" }
+    const { view: shown } = await load(exchange("2026-09-14", [fee, fee], { closing: "9000.00" }))
+    expect(await found()).toEqual(["double"])
+    const lines = shown.lines.filter((one) => one.amount === "7.70")
+    expect((await written(lines.map((one) => answerOf(one, { operation: "bank_fee", counterpartyId: bankParty, lines: [] })))).map((one) => one.code)).toEqual([undefined, undefined])
+    expect(await found()).toEqual([])
+  })
+
   it("a company without «Accounting» is told of no books, and another company's are not seen", async () => {
     as("admin", PLAIN)
     const board = await bank()

@@ -253,6 +253,7 @@ BEGIN
     'event_streams',
     'event_types',
     'events',
+    'expense_answers',
     'expense_forecasts',
     'facebook_page_comments',
     'field_permissions',

@@ -143,8 +143,9 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // As production has it before the migration: no statement tables, no column for the columns.
     // «ƏDV» payments point at a statement line (a later migration): out of the way before the table is made anew.
-    sql(scratch!.adminDb, `DROP TABLE "vat_payments"; DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
+    sql(scratch!.adminDb, `DROP TABLE "vat_payments"; DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; DROP TABLE "expense_answers"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270221090000_bank_statements/migration.sql"), "utf8"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270409090000_expense_answers/migration.sql"), "utf8"))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}";
       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
@@ -427,5 +428,42 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
       expect((await get()).status).toBe(404)
       expect(states((await read(money.GET(req("/api/finance/money?period=2026-12")))).data)).toEqual({})
     })
+  })
+
+  // Last: it adds months of lines to the account.
+  it("«Xərclərə nəzər» finds a payment sent twice and what leaves every month, and remembers the answer", async () => {
+    const expenses = await import("@/app/api/finance/bank/expenses/route")
+    const look = async () => (await read(expenses.GET(req("/api/finance/bank/expenses")))).data
+    const say = (key: string, answer: string | null) => read(expenses.PUT(req("/api/finance/bank/expenses", "PUT", { key, answer })))
+    // Months are counted back from today's: the route reads the real clock.
+    const now = new Date()
+    const ago = (months: number, day: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, day)).toISOString().slice(2, 10).replace(/-/g, "")
+    const moves: Array<[string, "C" | "D", string, string, string]> = [7, 6, 5, 4, 3, 2, 1].flatMap((months): Array<[string, "C" | "D", string, string, string]> => [
+      [ago(months, 5), "D", "89,00", `F${months}`, "/NAME/Foto Stok Pro/REMI/Abune"], [ago(months, 7), "D", months === 1 ? "177,00" : "130,00", `N${months}`, "/NAME/Suret Net MMC/REMI/Internet"],
+    ])
+    moves.push([ago(1, 12), "D", "1240,00", "Y1", "/NAME/Yol Logistika MMC/REMI/Dasinma hesab 311"], [ago(1, 12), "D", "1240,00", "Y2", "/NAME/Yol Logistika MMC/REMI/Dasinma hesab 311"])
+    expect((await upload(account, "year.sta", mt940("9000,00", moves, "1,00"))).data).toMatchObject({ added: moves.length })
+    const mine = (page: Json) => page.findings.filter((one: Json) => ["Yol Logistika MMC", "Suret Net MMC", "Foto Stok Pro"].includes(one.name))
+    const page = await look()
+    expect(mine(page).map((one: Json) => [one.kind, one.name, one.amount, one.answer])).toEqual([["double", "Yol Logistika MMC", 1240, null], ["dearer", "Suret Net MMC", 47, null], ["monthly", "Foto Stok Pro", 89, null]])
+    expect(page.regular.map((one: Json) => one.name)).toEqual(expect.arrayContaining(["Suret Net MMC", "Foto Stok Pro"]))
+    const [double] = mine(page)
+    as("viewer")
+    expect([(await say(double.key, "act")).status, mine(await look()).length]).toEqual([403, 3])
+    as("manager")
+    expect((await say("double:x:y", "act")).status).toBe(404)
+    expect((await say(double.key, "maybe")).status).toBe(400)
+    const both = await Promise.all([say(double.key, "act"), say(double.key, "act")])
+    expect(both.map((one) => one.status)).toEqual([200, 200])
+    await say(double.key, "fine")
+    expect(mine(await look())[0].answer).toBe("fine")
+    const { expensesToLook } = await import("@/lib/finance/bank-statement/expenses-store")
+    expect((await rls.runWithTenant(ORG, () => expensesToLook(ORG))).some((one) => one.key === double.key)).toBe(false)
+    await say(double.key, null)
+    expect(mine(await look())[0].answer).toBeNull()
+    await expect(inOrg(() => prisma.expenseAnswer.create({ data: { organizationId: ORG, key: "k", answer: "later" } }))).rejects.toThrow()
+    as("admin", OTHER)
+    expect(await look()).toEqual({ findings: [], regular: [], read: false })
+    expect((await say(double.key, "act")).status).toBe(404)
   })
 })

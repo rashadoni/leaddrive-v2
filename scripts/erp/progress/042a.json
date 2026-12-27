@@ -1,0 +1,15 @@
+{
+ "key": "042a",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/042a-opening-check-and-trial-reset",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/042a-opening-check-and-trial-reset"
+   }
+  ]
+ }
+}

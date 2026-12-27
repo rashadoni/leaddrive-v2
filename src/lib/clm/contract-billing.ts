@@ -197,7 +197,7 @@ export async function invoiceStage(
  * the old term ended made the old contract «Продлён» at once, and the job stopped invoicing it: the last weeks of the
  * old term were never invoiced (owner 2026-12-07, finishing the 2026-12-05 audit).
  */
-const BILLED_CONTRACT_STATUSES = ["active", "renewing", "renewed"]
+export const BILLED_CONTRACT_STATUSES = ["active", "renewing", "renewed"]
 
 const DAY_MS = 86_400_000
 const isLive = (status: string) => !(NON_COUNTING_INVOICE_STATUSES as readonly string[]).includes(status)
