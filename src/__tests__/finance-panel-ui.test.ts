@@ -1,171 +1,226 @@
 // @vitest-environment jsdom
-// The «Finance» panel (owner 2026-12-21: «панель сделай как все модули… список длинный — что будет?»): three figures,
-// what waits — short however much of it there is — and the sections as tiles. The server's side is
-// finance-panel-postgres.test.ts.
-import { act, createElement } from "react"
+/**
+ * The «Finance» panel on the real screen with the real Azerbaijani words (owner 2026-12-27, docs/mockups/finance-bank —
+ * «Давай, строй»): how much there is and what will be left, what waits today — a row a kind — the months with what each
+ * went on, every figure opening its payments, the sections, and the addresses the former tabs lead to. What the figures
+ * are is finance-panel-postgres.test.ts.
+ */
+import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { AttentionGroup, AttentionRow, FinancePanel as PanelData } from "@/lib/finance/panel-types"
+import az from "../../messages/az.json"
+import type { FinancePanel as PanelData } from "@/lib/finance/panel-types"
+import type { MoneyYearAnswer } from "@/lib/finance/money/store"
 
-const state = vi.hoisted(() => ({ role: "manager" }))
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>()
-  const { default: messages } = await import("../../messages/az.json")
-  const made = new Map<string, unknown>()
+  const translators = new Map<string, unknown>()
   return {
-    ...actual,
-    useLocale: () => "az",
+    ...actual, useLocale: () => "az",
     useTranslations: (namespace: string) => {
-      if (!made.has(namespace)) made.set(namespace, actual.createTranslator({ locale: "az", messages: messages as never, namespace: namespace as never }))
-      return made.get(namespace)
+      if (!translators.has(namespace)) translators.set(namespace, actual.createTranslator({ locale: "az", messages: az as never, namespace: namespace as never }))
+      return translators.get(namespace)
     },
   }
 })
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1", role: state.role } }, status: "authenticated" }) }))
-vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => {} }))
-vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never) }))
-const toasts = vi.hoisted(() => ({ said: [] as string[] }))
-vi.mock("sonner", () => ({ toast: { success: (text: string) => toasts.said.push(text), error: (text: string) => toasts.said.push(text), message: () => {} } }))
+const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin", orgModules: { finance: true, vat_declaration: true } } }, status: "authenticated" }
+vi.mock("next-auth/react", () => ({ useSession: () => session }))
+const place = vi.hoisted(() => ({ search: "", pushed: [] as string[], replaced: [] as string[] }))
+vi.mock("next/navigation", () => {
+  const router = { push: (to: string) => { place.pushed.push(to) }, replace: (to: string) => { place.replaced.push(to) } }
+  return { useRouter: () => router, usePathname: () => "/finance", useSearchParams: () => new URLSearchParams(place.search) }
+})
+vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => {}, useTour: () => ({}) }))
+vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () => null }))
+vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
+vi.mock("@/components/setup-helper/setup-helper-invite", () => ({ SetupHelperInvite: () => null }))
+vi.mock("@/components/finance/fund-manager", () => ({ FundManager: () => createElement("i", { "data-testid": "funds" }) }))
+vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => null }))
+vi.mock("@/components/finance/e-qaime-dashboard", () => ({ EQaimeDashboard: () => null }))
 
-import { FinancePanel } from "@/components/finance/finance-panel"
+import FinancePage from "@/app/(dashboard)/finance/page"
+import { FinancePanel } from "@/components/finance/panel/finance-panel"
 
-const rows = (kind: AttentionGroup["kind"], shown: number): AttentionRow[] => Array.from({ length: shown }, (_, i): AttentionRow =>
-  kind === "late" ? { kind, id: `i${i}`, number: `INV-${i}`, name: `Müştəri ${i}`, amount: 1840 + i, currency: "AZN", days: 21 - i }
-    : kind === "pay" ? { kind, id: `b${i}`, number: `${420 + i}`, name: `Satıcı ${i}`, amount: 960, currency: "AZN", due: "2026-11-12", days: i === 0 ? -1 : i }
-      : kind === "vat" ? { kind, id: `q${i}`, month: "2026-10", days: 10, question: { kind: "awaiting", id: `q${i}`, serial: "MT1", name: `Qaimə ${i}`, vat: 18000 } }
-        : { kind, id: `l${i}`, name: `Bank ${i}`, purpose: "Ödəniş", amount: 730, currency: "AZN", direction: "in", sure: i > 1 })
-const group = (kind: AttentionGroup["kind"], count: number, sure: string[] = []): AttentionGroup => ({ kind, count, sure, rows: rows(kind, Math.min(count, 6)) })
+const w = az.finance.panel
+const panel = (over: Partial<PanelData> = {}): PanelData => ({
+  today: "2026-12-28", currency: "AZN", figures: { currency: "AZN", cash: 14060, owed: { total: 20206.5, late: 16116.5 }, owe: { total: 11983, late: 1416 } },
+  others: [{ currency: "USD", cash: 3400, owed: { total: 200, late: 0 }, owe: { total: 0, late: 0 } }], statement: { on: "2026-12-28", unknown: 0, desk: true },
+  todo: [
+    { kind: "bank", count: 214, sure: 6 }, { kind: "late", count: 4, sums: [{ currency: "AZN", amount: 16116.5 }, { currency: "USD", amount: 200 }], top: "Xəzər MMC" },
+    { kind: "pay", count: 3, late: 1, sums: [{ currency: "AZN", amount: 1416 }], top: "Çap MMC" }, { kind: "agree", count: 1, sums: [{ currency: "AZN", amount: 5900 }], top: "Texno MMC" }, { kind: "vat", count: 3, month: "2026-12", days: 23 },
+  ],
+  tiles: {
+    receivables: { open: 6 }, recurring: { count: 4 }, payables: { open: 0 }, monthly: { count: 0 }, bank: { accounts: 2, desk: true }, funds: { count: 3, sums: [{ currency: "AZN", amount: 12400 }] },
+    eqaime: { count: 80, unchecked: 2, readAt: "2026-12-27T10:00:00.000Z" }, vat: { month: "2026-12", sum: 0, state: "questions", questions: 3, due: "2027-01-20", setUp: true },
+  }, empty: false, ...over,
+})
+const months = (over: Record<number, { came: number; went: number; plan?: number; noDay?: number }>): MoneyYearAnswer["months"] => Array.from({ length: 12 }, (_, index) => ({ came: 0, went: 0, plan: null, noDay: 0, ...over[index + 1] }))
+const twelve = (month: number, amount: number, also: Record<number, number> = {}) => Array.from({ length: 12 }, (_, index) => (index + 1 === month ? amount : also[index + 1] ?? 0))
+const year = (over: Partial<MoneyYearAnswer> = {}): MoneyYearAnswer => ({
+  year: 2026, currency: "AZN", months: months({ 11: { came: 500, went: 700 }, 12: { came: 19946.5, went: 12050, plan: 15000, noDay: 1 } }),
+  went: [{ category: "bank:salary", months: twelve(12, 7100, { 11: 700 }) }, { category: "İcarə", months: twelve(12, 2400) }, { category: "bank:new", months: twelve(12, 2486) }, { category: null, months: twelve(12, 64) }],
+  currencies: ["AZN", "USD"], years: [2025, 2026], thisMonth: 11, ...over,
+})
 
-function panel(over: Partial<PanelData> = {}): PanelData {
-  return {
-    today: "2026-11-10", currency: "AZN", currencies: ["AZN"],
-    cash: { amount: 48210.5, on: "2026-11-06", unknown: 0 },
-    receivables: { total: 86300, overdueTotal: 12480, overdueCount: 6 },
-    payables: { total: 23950, overdueTotal: 0, overdueCount: 0, dueSoon: 5 },
-    attention: [group("late", 6), group("pay", 5), group("vat", 12, ["q0", "q1"]), group("bank", 214, ["l2", "l3", "l4"])],
-    tiles: {
-      bank: { waiting: 214, accounts: 2 }, payments: { thisMonth: 46 }, funds: { count: 3, total: 12400 }, eqaime: { count: 23, readAt: "2026-11-10T05:40:00.000Z" },
-      pay: { toAgree: 2, monthly: 3 }, recurring: { count: 4 }, vat: { month: "2026-10", sum: 269397, state: "questions", questions: 12, due: "2026-11-20", setUp: true },
-    },
-    ...over,
-  }
-}
-
-let data: PanelData
-let sent: { url: string; body: unknown }[] = []
 let container: HTMLDivElement
 let root: Root
-const opened = vi.fn()
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 0)) })
-
+let answers: Record<string, unknown>
+let asked: string[]
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  state.role = "manager"; sent = []; toasts.said = []; opened.mockClear()
-  data = panel()
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    if ((init?.method ?? "GET") === "GET") return json({ data })
-    sent.push({ url: String(input), body: JSON.parse(String(init!.body)) })
-    return json({ data: { done: 3, skipped: [] } })
-  }))
+  place.search = ""; place.pushed.length = 0; place.replaced.length = 0; asked = []; session.data.user.role = "admin"
+  answers = { "/api/finance/panel": panel(), "/api/finance/money/year": year() }
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => { const url = new URL(String(input), "http://localhost"); asked.push(url.pathname + url.search); const data = answers[url.pathname]; return new Response(JSON.stringify({ data: data ?? null }), { status: data === undefined ? 500 : 200 }) }))
   container = document.createElement("div")
   document.body.appendChild(container)
-  root = createRoot(container)
 })
-afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() })
+afterEach(async () => { await act(async () => { root.unmount() }); container.remove(); vi.unstubAllGlobals() })
 
-async function show() {
-  await act(async () => { root.render(createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, createElement(FinancePanel, { onOpen: opened }))) })
+const settle = async () => { for (let turn = 0; turn < 6; turn++) await act(async () => { await new Promise((done) => setTimeout(done, 0)) }) }
+const show = async (screen: ComponentType = FinancePanel) => {
+  root = createRoot(container)
+  await act(async () => { root.render(createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, createElement(screen))) })
   await settle()
 }
-const text = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\u00a0/g, " ") ?? ""
-const all = (id: string) => [...container.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)]
-const button = (label: string) => {
-  const found = [...container.querySelectorAll("button")].find((b) => b.textContent?.replace(/\u00a0/g, " ").trim() === label)
-  if (!found) throw new Error(`no button «${label}» among: ${[...container.querySelectorAll("button")].map((b) => b.textContent).join(" | ")}`)
-  return found
-}
-const press = async (element: HTMLElement) => { await act(async () => element.click()); await settle() }
+const find = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`)
+const press = async (target: Element | null) => { expect(target).toBeTruthy(); await act(async () => { (target as HTMLElement).click() }); await settle() }
+const text = (id: string) => find(id)?.textContent?.replace(/\s+/g, " ") ?? ""
 
-describe("the «Finance» panel", () => {
-  it("opens with the three figures", async () => {
+describe("the money now", () => {
+  it("is in the bank and in cash, with what is owed both ways and what is left if everybody pays", async () => {
     await show()
-    const figures = text("panel-figures")
-    for (const part of ["48 210,50 ₼", "06.11.2026", "86 300,00 ₼", "ondan 12 480,00 ₼ gecikib", "23 950,00 ₼", "üstəgəl ƏDV 2 693,97 ₼"]) expect(figures).toContain(part)
-    expect(container.textContent).not.toMatch(/finance\.panel|undefined|NaN/)
+    expect(text("money-today")).toContain(w.cash.both)
+    expect(text("today-cash")).toBe("14 060,00 ₼")
+    expect(text("today-owed")).toBe("Sizə borcludurlar16 116,50 ₼ gecikir+20 206,50 ₼")
+    expect(text("today-owe")).toContain("−11 983 ₼")
+    expect(text("today-left")).toContain("22 283,50 ₼")
+    expect([find("today-owed")!.getAttribute("href"), find("today-owe")!.getAttribute("href")]).toEqual(["/invoices?view=customers", "/finance/pay"])
+    // dollars stand beside and are never added; a press asks for them
+    expect(text("today-USD")).toBe("3 400,00 $")
+    await press(find("today-USD"))
+    expect(asked).toContain("/api/finance/panel?currency=USD")
   })
 
-  it("shows three rows of 237 things waiting — one of each most urgent kind — and says how many more there are", async () => {
+  it("is not known without a statement: said in words, and nothing is counted from a zero", async () => {
+    answers["/api/finance/panel"] = panel({ figures: { currency: "AZN", cash: null, owed: { total: 0, late: 0 }, owe: { total: 100, late: 0 } }, statement: { on: null, unknown: 1, desk: false } })
     await show()
-    expect(text("panel-attention")).toContain("Diqqət tələb edir: 237")
-    expect(all("panel-row").map((row) => row.textContent!.slice(0, 12))).toEqual(["Müştəri 0 · ", "Satıcı 0 · h", "Qaimə 0 qaim"])
-    expect(button("Daha 234 iş — növlər üzrə göstər")).toBeTruthy()
+    expect(text("today-cash")).toBe(w.cash.none)
+    expect(text("today-left")).toBe(`Qalacaq${w.leftUnknown}—`)
+    expect(text("today-owed")).toContain(w.fine)
+    expect(find("today-upload")!.getAttribute("href")).toBe("/finance/bank?job=bank-statement")
   })
 
-  it("unfolds by kind: three rows a kind, a count, and the rest sent to its section", async () => {
+  it("a debt larger than everything is a minus", async () => {
+    answers["/api/finance/panel"] = panel({ figures: { currency: "AZN", cash: 100, owed: { total: 0, late: 0 }, owe: { total: 400, late: 0 } } })
     await show()
-    await press(button("Daha 234 iş — növlər üzrə göstər"))
-    expect(all("panel-row")).toHaveLength(12)
-    expect(text("panel-group-bank")).toContain("Bank sətirləri · 214")
-    await press(button("Qalan 211 — bölmədə aç →"))
-    expect(opened).toHaveBeenCalledWith("bank")
-    await press(button("Yığ"))
-    expect(all("panel-row")).toHaveLength(3)
+    expect(text("today-left")).toMatch(/[−-]300,00 ₼/)
+  })
+})
+
+describe("what waits today", () => {
+  it("is a row a kind and a button a row, however many there are, and each leads to its own work", async () => {
+    await show()
+    const rows = [...find("panel-todo")!.querySelectorAll("li")]
+    expect(rows.map((one) => [one.dataset.testid, one.querySelector("a")!.textContent, one.querySelector("a")!.getAttribute("href")])).toEqual([
+      ["todo-bank", w.todo.check, "/finance/bank?view=questions&check=1"], ["todo-late", w.todo.remind, "/invoices?group=late"], ["todo-pay", w.todo.pay, "/finance/pay?group=late"],
+      ["todo-agree", w.todo.see, "/finance/pay?group=ask"], ["todo-vat", w.todo.answer, "/finance?tab=vat"],
+    ])
+    expect(text("todo-bank")).toContain("Bankda 214 yeni əməliyyat")
+    expect(text("todo-late")).toContain("4 müştəri ödənişi gecikdirirCəmi 16 116,50 ₼ + 200,00 $, ən böyüyü Xəzər MMC")
+    expect(text("todo-pay")).toContain("1 ödənişiniz gecikirÇap MMC, 1 416,00 ₼")
   })
 
-  it("a kind chosen alone shows its six most urgent, never the two hundred", async () => {
+  it("a reader is offered to look, not to do", async () => {
+    session.data.user.role = "viewer"
     await show()
-    await press(button("Bank sətirləri 214"))
-    expect(all("panel-row")).toHaveLength(6)
-    expect(button("Qalan 208 — bölmədə aç →")).toBeTruthy()
+    expect([...find("panel-todo")!.querySelectorAll("a")].map((one) => one.textContent)).toEqual([w.todo.see, w.todo.see, w.todo.see, w.todo.open, w.todo.see])
+    expect(find("todo-bank")!.querySelector("a")!.getAttribute("href")).toBe("/finance/bank?view=questions")
+    expect(text("today-upload")).toBe(w.cash.openBank)
   })
 
-  it("confirms at one press the bank lines the CRM is sure of — only for one who may write", async () => {
+  it("with nothing waiting says so", async () => {
+    answers["/api/finance/panel"] = panel({ todo: [] })
     await show()
-    await press(button("Bank sətirləri 214"))
-    await press(button("CRM əmin olduğu 3 sətri təsdiqlə"))
-    expect(sent).toEqual([{ url: "/api/finance/bank/lines/sure", body: { lineIds: ["l2", "l3", "l4"] } }])
-    expect(toasts.said).toEqual(["3 sətir təsdiqləndi, ödənişlər yazıldı"])
-    await act(async () => root.unmount()); root = createRoot(container)
-    state.role = "viewer"
+    expect(text("panel-calm")).toBe(`${w.todo.calm}${w.todo.calmText}`)
+  })
+})
+
+describe("the months", () => {
+  it("open on this one: what came, what went, what it went on — and every figure opens its payments", async () => {
     await show()
-    await press(button("Bank sətirləri 214"))
-    expect([...container.querySelectorAll("button")].some((b) => b.textContent?.includes("təsdiqlə"))).toBe(false)
+    expect(text("picked-month")).toBe("Dekabr")
+    expect([text("month-came"), text("month-went"), text("month-left")]).toEqual(["Gəlib+19 946,50", "Gedib−12 050", "+7 896,50"])
+    expect([...document.querySelectorAll<HTMLElement>('[data-testid="went-on"]')].map((one) => [one.dataset.category, one.textContent!.replace(/\s+/g, " ")])).toEqual([["bank:salary", "Əmək haqqı7 100"], ["İcarə", "İcarə2 400"], ["bank:new", "Hələ yoxlanmayıb2 486"]])
+    expect(text("went-rest")).toBe("Qalanları: 64")
+    expect(text("no-day")).toContain("1 ödənişin günü məlum deyil")
+    await press(find("month-came"))
+    await press(document.querySelector('[data-category="bank:new"]'))
+    await press(find("month-payments"))
+    expect(place.pushed).toEqual(["/finance/bank?view=money&period=2026-12&currency=AZN&side=in", "/finance/bank?view=money&period=2026-12&currency=AZN&side=out&category=bank%3Anew", "/finance/bank?view=money&period=2026-12&currency=AZN"])
   })
 
-  it("a row leads to where it is settled", async () => {
+  it("another month and the whole year; an empty month is not pressed", async () => {
     await show()
-    expect(all("panel-row")[0].querySelector("a")!.getAttribute("href")).toBe("/invoices/i0")
-    await press(all("panel-row")[2].querySelector("button")!)
-    expect(opened).toHaveBeenCalledWith("vat")
+    await press(find("month-11"))
+    expect([text("picked-month"), text("month-left")]).toEqual(["Noyabr", "−200"])
+    expect(find("no-day")).toBeNull()
+    expect(find<HTMLButtonElement>("month-5")!.disabled).toBe(true)
+    await press(find("whole-year"))
+    expect([text("picked-month"), text("month-went")]).toEqual(["2026 ili", "Gedib−12 750"])
+    await press(find("month-went"))
+    expect(place.pushed).toEqual(["/finance/bank?view=money&period=2026&currency=AZN&side=out"])
   })
 
-  it("is calm when nothing waits", async () => {
-    data = panel({ attention: [] })
+  it("another year and another currency are asked for, and the file is of the shown year", async () => {
     await show()
-    expect(text("panel-calm")).toContain("Bu gün sizdən heç nə gözlənilmir")
-    expect(container.querySelector('[data-testid="panel-attention"]')).toBeNull()
+    expect(asked).toContain("/api/finance/money/year?currency=AZN")
+    answers["/api/finance/money/year"] = year({ year: 2025, thisMonth: null, months: months({}), went: [] })
+    await press(find("year-2025"))
+    expect(asked.at(-1)).toBe("/api/finance/money/year?year=2025&currency=AZN")
+    expect(text("months-empty")).toBe(w.months.nothingYear)
+    expect(find("panel-excel")!.getAttribute("href")).toBe("/api/finance/dashboard/export?year=2025")
+  })
+})
+
+describe("the sections", () => {
+  it("say what is in each now; a role that does not read invoices has no invoices there", async () => {
+    await show()
+    const tile = (id: string) => [text(`panel-tile-${id}`), find(`panel-tile-${id}`)!.getAttribute("href")]
+    expect(tile("invoices")).toEqual(["Hesab-fakturalar6 ödənilməyib", "/invoices"])
+    expect(tile("pay")).toEqual(["Biz ödəyirikHamısı ödənilib", "/finance/pay"])
+    expect(tile("monthly")[0]).toContain(w.wall.notYet)
+    expect(tile("bank")).toEqual(["Bank2 hesab və kassa", "/finance/bank"])
+    expect(tile("eqaime")[0]).toContain("2 qaimə yoxlanmayıb")
+    expect(tile("vat")[0]).toContain("3 sual, 23 gün qalıb")
   })
 
-  it("lays the sections out as tiles with what is in them now", async () => {
+  it("a company with nothing yet is told where to begin", async () => {
+    answers["/api/finance/panel"] = panel({ empty: true, todo: [] })
     await show()
-    expect(all("panel-wall")[0].querySelectorAll("h2")).toHaveLength(5)
-    expect(text("panel-tile-bank")).toContain("214 sətir gözləyir")
-    expect(text("panel-tile-vat")).toContain("12 sual · 10 gün qalıb")
-    expect(text("panel-tile-receivables")).toContain("6 hesab gecikib")
-    expect(text("panel-tile-payables")).toContain("2 razılıq gözləyir")
-    expect(text("panel-tile-monthly")).toContain("3 ödəniş")
-    expect(["payables", "monthly"].map((id) => container.querySelector(`[data-testid="panel-tile-${id}"]`)!.getAttribute("href"))).toEqual(["/finance/pay", "/finance/pay?view=monthly"])
-    await press(container.querySelector<HTMLElement>('[data-testid="panel-tile-overview"]')!)
-    expect(opened).toHaveBeenLastCalledWith("overview")
-    expect(container.querySelector('[data-testid="panel-tile-recurring"]')!.getAttribute("href")).toBe("/invoices/recurring")
+    expect(["first-bank", "first-invoice", "first-bill"].map((id) => find(id)?.getAttribute("href"))).toEqual(["/finance/bank?job=bank-statement", "/invoices/create", "/finance/pay/new"])
+    expect(container.textContent).toContain(w.first.sample)
+    expect(find("money-today")).toBeNull()
   })
+})
 
-  it("has no «ƏDV» tile for a company the tab is not on for", async () => {
-    data = panel({ tiles: { ...panel().tiles, vat: null } })
-    await show()
-    expect(container.querySelector('[data-testid="panel-tile-vat"]')).toBeNull()
-    expect(text("panel-figures")).toContain("gecikən yoxdur")
+describe("the former addresses", () => {
+  it("lead to the screens the tabs became; what stayed a tab stays", async () => {
+    const goes = async (search: string) => { place.search = search; place.replaced.length = 0; await show(FinancePage); const to = place.replaced[0] ?? null; await act(async () => { root.unmount() }); return to }
+    expect(await goes("tab=bank")).toBe("/finance/bank")
+    expect(await goes("tab=bank&job=bank-statement")).toBe("/finance/bank?job=bank-statement")
+    expect(await goes("tab=payments")).toBe("/finance/bank?view=money")
+    expect(await goes("tab=payments&view=bank-accounts")).toBe("/finance/bank?view=accounts")
+    expect(await goes("tab=payments&view=orders")).toBe("/finance/pay")
+    expect(await goes("tab=payments&paymentOrderId=o1")).toBe("/finance/pay/order-o1")
+    expect(await goes("tab=overview")).toBe("/finance")
+    expect(await goes("tab=receivables")).toBe("/invoices?view=customers")
+    expect(await goes("tab=payables&billId=b1")).toBe("/finance/pay/bill-b1")
+    expect(await goes("tab=funds")).toBeNull()
+    place.search = "tab=funds"
+    await show(FinancePage)
+    expect(find("funds")).toBeTruthy()
   })
 })

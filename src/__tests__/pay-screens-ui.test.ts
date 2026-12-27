@@ -176,7 +176,7 @@ describe("the list", () => {
     await show(PayBoard)
     expect(at("ahead-cash")).toBeNull()
     expect(at("ahead-verdict")).toBeNull()
-    expect(at("ahead-unknown")!.querySelector("a")!.getAttribute("href")).toBe("/finance?tab=bank")
+    expect(at("ahead-unknown")!.querySelector("a")!.getAttribute("href")).toBe("/finance/bank?job=bank-statement")
   })
 
   it("a payment is written from the row, from an account, and can be taken back at once", async () => {

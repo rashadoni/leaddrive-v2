@@ -12,9 +12,9 @@
  *   but nobody knows its day. It stands on the document's own date, and the figures say how much of it there is.
  * - **One currency at a time**: there are no exchange rates.
  * - **The forecast is a plan beside the money, never instead of it.** It is kept in the organization's own currency.
- * - **Money on the accounts is what the bank said** (2026-12-15): the closing balance of each account's latest statement
- *   (lib/finance/bank-statement). An account without one is named, not counted as zero. A statement's own lines that a
- *   person named («fee», «salaries», «taxes»…) are money in and out like payments; a transfer between own accounts is not.
+ * - **Money on the accounts is what the bank said** (2026-12-15), less what was written down as paid after that day and is
+ *   in no statement yet (accounts-now.ts). An account without a statement is named, not counted as zero. A statement's own
+ *   lines are money in and out like payments, checked or not; a transfer between own accounts is not.
  */
 import { cents, codeOf, currenciesOf, debtOf, type OpenItem } from "@/lib/finance/open-items"
 
