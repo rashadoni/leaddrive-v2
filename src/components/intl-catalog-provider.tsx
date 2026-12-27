@@ -4,6 +4,8 @@ import dynamic from "next/dynamic"
 import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl"
 import type { ComponentType, ReactNode } from "react"
 import type { Locale } from "@/i18n/routing"
+import type { Brand } from "@/lib/brand"
+import { messagesUnderStaffDrive } from "@/lib/brand-messages"
 
 /**
  * The interface catalog reaches the browser as a file of its own.
@@ -27,12 +29,14 @@ import type { Locale } from "@/i18n/routing"
  * The three imports are written out as literals, not as one template: the
  * `next/dynamic` transform can name a preload only for a literal request.
  */
-type CatalogProviderProps = { locale: Locale; timeZone: string; children?: ReactNode }
+type CatalogProviderProps = { locale: Locale; timeZone: string; brand?: Brand; children?: ReactNode }
 
 function withCatalog(messages: AbstractIntlMessages): ComponentType<CatalogProviderProps> {
-  return function CatalogProvider({ locale, timeZone, children }: CatalogProviderProps) {
+  // Said once per language and kept: the same catalog under StaffDrive's name (lib/brand-messages.ts).
+  let staffDrive: AbstractIntlMessages | undefined
+  return function CatalogProvider({ locale, timeZone, brand, children }: CatalogProviderProps) {
     return (
-      <NextIntlClientProvider locale={locale} timeZone={timeZone} messages={messages}>
+      <NextIntlClientProvider locale={locale} timeZone={timeZone} messages={brand === "staffdrive" ? (staffDrive ??= messagesUnderStaffDrive(messages, locale)) : messages}>
         {children}
       </NextIntlClientProvider>
     )
@@ -60,15 +64,16 @@ export function IntlCatalogProvider({
   locale,
   timeZone,
   messages,
+  brand,
   children,
 }: CatalogProviderProps & { messages: AbstractIntlMessages | null }) {
   if (messages) {
     return (
-      <NextIntlClientProvider locale={locale} timeZone={timeZone} messages={messages}>
+      <NextIntlClientProvider locale={locale} timeZone={timeZone} messages={brand === "staffdrive" ? messagesUnderStaffDrive(messages, locale) : messages}>
         {children}
       </NextIntlClientProvider>
     )
   }
   const Catalog = CATALOG_PROVIDERS[locale]
-  return <Catalog locale={locale} timeZone={timeZone}>{children}</Catalog>
+  return <Catalog locale={locale} timeZone={timeZone} brand={brand}>{children}</Catalog>
 }

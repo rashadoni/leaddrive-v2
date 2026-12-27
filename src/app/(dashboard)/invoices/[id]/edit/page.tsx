@@ -16,6 +16,11 @@ import { toast } from "sonner"
 import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { InvoiceReadOnly } from "@/components/invoices/invoice-read-only"
+import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
+import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
+import { vatPercent } from "@/lib/invoices/vat-rate"
+import { normalizeTaxRate } from "@/lib/validation/numeric"
 
 interface InvoiceItem {
   id: string
@@ -25,6 +30,7 @@ interface InvoiceItem {
   quantity: number
   unitPrice: number
   discount: number
+  customFields?: Record<string, string>
 }
 
 interface Contact { id: string; fullName: string; email: string }
@@ -38,6 +44,7 @@ export default function EditInvoicePage() {
   const { data: session } = useSession()
   const router = useRouter()
   const params = useParams()
+  const { canWrite } = useInvoiceAccess()
   const invoiceId = params.id as string
   const orgId = (session?.user as { organizationId?: string })?.organizationId
 
@@ -66,7 +73,8 @@ export default function EditInvoicePage() {
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage")
   const [discountValue, setDiscountValue] = useState(0)
   const [includeVat, setIncludeVat] = useState(false)
-  const [taxRate] = useState(0.18)
+  // The invoice's own rate: a correction used to put 18 % on every invoice with VAT.
+  const [taxRate, setTaxRate] = useState(0.18)
 
   // Details
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY)
@@ -108,7 +116,7 @@ export default function EditInvoicePage() {
         setContractNumber(inv.contractNumber || "")
         setContractDate(inv.contractDate || "")
         setCurrency(inv.currency || DEFAULT_CURRENCY)
-        setPaymentTerms(inv.paymentTerms || "net30")
+        setPaymentTerms(normalPaymentTerms(inv.paymentTerms || "net30"))
         setIssueDate(inv.issueDate ? inv.issueDate.split("T")[0] : "")
         setDueDate(inv.dueDate ? inv.dueDate.split("T")[0] : "")
         setVoen(inv.voen || "")
@@ -119,6 +127,8 @@ export default function EditInvoicePage() {
         setDiscountType((inv.discountType as "percentage" | "fixed") || "percentage")
         setDiscountValue(Number(inv.discountValue) || 0)
         setIncludeVat(inv.includeVat || false)
+        const rate = normalizeTaxRate(Number(inv.taxRate) || 0)
+        if (rate > 0) setTaxRate(rate)
         setItems(
           inv.items?.length
             ? inv.items.map((item: Record<string, unknown>) => ({
@@ -129,6 +139,8 @@ export default function EditInvoicePage() {
                 quantity: Number(item.quantity) || 1,
                 unitPrice: Number(item.unitPrice) || 0,
                 discount: Number(item.discount) || 0,
+                // The invoice's own columns are not on this screen: they go back as they came.
+                customFields: (item.customFields as Record<string, string> | null) ?? undefined,
               }))
             : [{ id: "item-1", name: "", description: "", quantity: 1, unitPrice: 0, discount: 0 }]
         )
@@ -200,20 +212,21 @@ export default function EditInvoicePage() {
       const payload = {
         title: title || invoiceNumber,
         companyId: company || undefined,
-        contactId: contact || undefined,
-        dealId: deal || undefined,
-        contractId: selectedContract || undefined,
-        contractNumber: contractNumber || undefined,
-        contractDate: contractDate || undefined,
+        // null, not «not sent»: the server keeps what it is not sent, and an emptied field stayed as it was.
+        contactId: contact || null,
+        dealId: deal || null,
+        contractId: selectedContract || null,
+        contractNumber: contractNumber || null,
+        contractDate: contractDate || null,
         currency,
         paymentTerms,
         issueDate,
-        dueDate: dueDate || undefined,
-        voen: voen || undefined,
-        recipientEmail: recipientEmail || undefined,
-        notes: notes || undefined,
-        termsAndConditions: terms || undefined,
-        footerNote: footerNote || undefined,
+        dueDate: dueDate || null,
+        voen: voen || null,
+        recipientEmail: recipientEmail || null,
+        notes: notes || null,
+        termsAndConditions: terms || null,
+        footerNote: footerNote || null,
         discountType,
         discountValue,
         includeVat,
@@ -226,6 +239,7 @@ export default function EditInvoicePage() {
           unitPrice: item.unitPrice,
           discount: item.discount,
           total: getLineTotal(item),
+          customFields: item.customFields,
         })),
       }
       const res = await fetch(`/api/v1/invoices/${invoiceId}`, {
@@ -252,6 +266,8 @@ export default function EditInvoicePage() {
       </div>
     )
   }
+
+  if (session && !canWrite) return <InvoiceReadOnly back={`/invoices/${invoiceId}`} />
 
   return (
     <div className="-mx-6 -mt-6 min-h-screen bg-muted/30">
@@ -446,7 +462,7 @@ export default function EditInvoicePage() {
                 <div className="space-y-1">
                   <Label className="text-xs">{t("paymentTerms")}</Label>
                   <Select value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} className="h-8 text-sm">
-                    <option value="dueOnReceipt">{t("dueOnReceipt")}</option>
+                    <option value="due_on_receipt">{t("dueOnReceipt")}</option>
                     <option value="net15">{t("net15")}</option>
                     <option value="net30">{t("net30")}</option>
                     <option value="net45">{t("net45")}</option>
@@ -504,7 +520,7 @@ export default function EditInvoicePage() {
               </span>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {notes || terms || footerNote
-                  ? <span className="text-amber-500 font-medium">● filled</span>
+                  ? <span className="text-amber-600 font-medium">● {t("notesFilled")}</span>
                   : <span>{t("optionalFields")}</span>
                 }
                 {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -559,11 +575,11 @@ export default function EditInvoicePage() {
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={includeVat} onChange={e => setIncludeVat(e.target.checked)} className="h-3.5 w-3.5 rounded border-input" />
-                    <span className="text-sm">{t("includeVat")} (18%)</span>
+                    <span className="text-sm">{t("includeVat")} ({vatPercent(taxRate)}%)</span>
                   </label>
                   {includeVat && (
                     <div className="flex justify-between text-sm max-w-xs">
-                      <span className="text-muted-foreground">{t("vat")} (18%)</span>
+                      <span className="text-muted-foreground">{t("vat")} ({vatPercent(taxRate)}%)</span>
                       <span className="tabular-nums">{fmt(calculations.taxAmount)} {currency}</span>
                     </div>
                   )}

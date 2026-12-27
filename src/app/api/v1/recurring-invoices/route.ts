@@ -49,7 +49,11 @@ export const GET = withRls(async (_req, { orgId }) => {
       include: { items: true, _count: { select: { invoices: true } } },
       orderBy: { createdAt: "desc" },
     })
-    return NextResponse.json({ success: true, data: recurring })
+    // The schedule keeps the company by its id alone: its name is what the list shows and searches by.
+    const companyIds = [...new Set((recurring as Array<{ companyId: string | null }>).flatMap((row) => row.companyId ?? []))]
+    const companies: Array<{ id: string; name: string }> = companyIds.length === 0 ? [] : await prisma.company.findMany({ where: { organizationId: orgId, id: { in: companyIds } }, select: { id: true, name: true } })
+    const byId = new Map(companies.map((company) => [company.id, company]))
+    return NextResponse.json({ success: true, data: (recurring as Array<{ companyId: string | null }>).map((row) => ({ ...row, company: row.companyId ? byId.get(row.companyId) ?? null : null })) })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

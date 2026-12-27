@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRls } from "@/lib/with-rls"
 import { heldText } from "@/lib/clm/invoice-hold"
-import { sendInvoiceToClient } from "@/lib/invoices/send-invoice"
+import { InvoiceMailRefusedError, sendInvoiceToClient } from "@/lib/invoices/send-invoice"
 
 const sendSchema = z.object({
   recipientEmail: z.string().email(),
@@ -26,8 +26,12 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
     if (outcome.code === "NOT_FOUND") return NextResponse.json({ error: "Not found" }, { status: 404 })
     // An invoice of a contract that has not taken effect stays with us (src/lib/clm/invoice-hold.ts).
     if (outcome.code === "HELD") return NextResponse.json({ error: heldText(outcome.hold), ...outcome.hold }, { status: 409 })
-    return NextResponse.json({ error: "SMTP not configured" }, { status: 400 })
+    return NextResponse.json({ error: "The company has no mail connected", code: outcome.code }, { status: 422 })
   } catch (e) {
+    if (e instanceof InvoiceMailRefusedError) {
+      console.error("[invoices/send] the mail server refused the letter", e.message)
+      return NextResponse.json({ error: "The mail server did not take the letter", code: "MAIL_FAILED" }, { status: 502 })
+    }
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

@@ -203,6 +203,8 @@ export const POST = withRlsAuth<RouteContext>(
       if (error instanceof InsufficientFundBalanceError) {
         return NextResponse.json({
           error: `Insufficient fund balance. Balance: ${decimalToNumber(error.balance).toLocaleString(undefined)} ${getCurrencySymbol(error.currency)}, requested: ${decimalToNumber(error.requested).toLocaleString(undefined)} ${getCurrencySymbol(error.currency)}`,
+          code: "INSUFFICIENT_BALANCE",
+          details: { left: decimalToNumber(error.balance), currency: error.currency },
         }, { status: 400 })
       }
       if (error && typeof error === "object" && "code" in error

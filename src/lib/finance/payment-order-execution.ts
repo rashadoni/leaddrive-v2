@@ -1,7 +1,7 @@
 /**
  * Carrying out an approved payment order: the button on «Payments» and a bank statement's line that shows the money
  * left (lib/finance/bank-statement). Approved → executed exactly once; the bill it pays gets its payment; the registry
- * gets the order's row. Undone only from the statement line that did it.
+ * gets the order's row. Undone from the statement line that did it, or by an administrator (payment-orders.ts).
  */
 import { Prisma } from "@prisma/client"
 import { applyBillPayment } from "@/lib/finance/bill-payment"
@@ -55,7 +55,7 @@ export async function executePaymentOrderInTx(tx: Prisma.TransactionClient, inpu
   return { order, billPaymentId: billPayment?.id ?? null }
 }
 
-/** Back to «approved»: the statement line that carried it out was a mistake. */
+/** Back to «approved»: carrying it out was a mistake. */
 export async function unexecutePaymentOrderInTx(tx: Prisma.TransactionClient, input: { orgId: string; orderId: string; billPaymentId: string | null }) {
   const { orgId, orderId, billPaymentId } = input
   const reopened = await tx.paymentOrder.updateMany({

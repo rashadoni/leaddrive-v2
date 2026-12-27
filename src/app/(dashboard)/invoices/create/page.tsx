@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useMemo, useCallback } from "react"
+import { useEffect, useRef, useState, useMemo, useCallback } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -16,6 +16,9 @@ import { toast } from "sonner"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { defaultInvoiceTitle } from "@/lib/invoices/default-title"
+import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
+import { vatPercent } from "@/lib/invoices/vat-rate"
+import { InvoiceReadOnly } from "@/components/invoices/invoice-read-only"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
@@ -62,6 +65,7 @@ export default function CreateInvoicePage() {
   const tc = useTranslations("common")
   const { data: session } = useSession()
   const router = useRouter()
+  const { canWrite } = useInvoiceAccess()
   const orgId = (session?.user as { organizationId?: string })?.organizationId
 
   // Client section
@@ -92,7 +96,8 @@ export default function CreateInvoicePage() {
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage")
   const [discountValue, setDiscountValue] = useState(0)
   const [includeVat, setIncludeVat] = useState(false)
-  const [taxRate] = useState(0.18)
+  // The rate «Настройки → Счета» names; whether this invoice has VAT is the box below.
+  const [taxRate, setTaxRate] = useState(0.18)
 
   // Details
   // The organisation's own currency (Invoice settings, else its base currency)
@@ -100,6 +105,7 @@ export default function CreateInvoicePage() {
   // currency, or the user's choice, is never overwritten.
   const { currency, setCurrency } = useCurrencyField()
   const [paymentTerms, setPaymentTerms] = useState("net30")
+  const termsTouched = useRef(false)
   const [issueDate, setIssueDate] = useState("")
   const [dueDate, setDueDate] = useState("")
 
@@ -173,6 +179,9 @@ export default function CreateInvoicePage() {
       .then((data) => {
         // The route answers { data: { number } }: read one level up, the field stayed empty.
         if (data.data?.number) setInvoiceNumber(data.data.number)
+        if (typeof data.data?.taxRate === "number" && data.data.taxRate > 0) setTaxRate(data.data.taxRate)
+        // The company's own terms, until the person has chosen others.
+        if (typeof data.data?.paymentTerms === "string" && !termsTouched.current) setPaymentTerms(data.data.paymentTerms)
       })
       .catch(console.error)
   }, [orgId, headers])
@@ -325,7 +334,11 @@ export default function CreateInvoicePage() {
   }
 
   // Submit handler
-  const handleSubmit = async (status: "draft" | "sent") => {
+  /**
+   * «Сохранить и отправить» saves a draft and opens its letter on the invoice's own page: until 2026-12-27 it only wrote
+   * «sent», no letter went, and the invoice became overdue for a customer who had never seen it.
+   */
+  const handleSubmit = async (then: "stay" | "send") => {
     if (!orgId) return
     if (!company) {
       toast.error(t("selectCompany") || "Please select a company")
@@ -346,14 +359,14 @@ export default function CreateInvoicePage() {
         contactId: contact || undefined,
         dealId: deal || undefined,
         contractId: selectedContract || undefined,
-        status,
+        status: "draft",
         currency,
         issueDate,
         dueDate,
         paymentTerms,
         voen,
         notes,
-        terms,
+        termsAndConditions: terms,
         footerNote,
         signerName: signerName || undefined,
         signerTitle: signerTitle || undefined,
@@ -400,7 +413,7 @@ export default function CreateInvoicePage() {
       const json = await res.json()
       const invoiceId = json.data?.id || json.id
       if (invoiceId) {
-        router.push(`/invoices/${invoiceId}`)
+        router.push(`/invoices/${invoiceId}${then === "send" ? "?send=1" : ""}`)
       } else {
         router.push("/invoices")
       }
@@ -411,6 +424,8 @@ export default function CreateInvoicePage() {
       setSaving(false)
     }
   }
+
+  if (session && !canWrite) return <InvoiceReadOnly back="/invoices" />
 
   return (
     <div className="-mx-6 -mt-6 min-h-screen bg-muted/30">
@@ -651,7 +666,7 @@ export default function CreateInvoicePage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">{t("paymentTerms") || "Terms"}</Label>
-                  <Select value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} className="h-8 text-sm">
+                  <Select value={paymentTerms} onChange={(e) => { termsTouched.current = true; setPaymentTerms(e.target.value) }} className="h-8 text-sm">
                     <option value="due_on_receipt">{t("dueOnReceipt") || "Due on receipt"}</option>
                     <option value="net15">{t("net15") || "Net 15"}</option>
                     <option value="net30">{t("net30") || "Net 30"}</option>
@@ -740,7 +755,7 @@ export default function CreateInvoicePage() {
               </span>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {notes || terms || footerNote
-                  ? <span className="text-amber-500 font-medium">● filled</span>
+                  ? <span className="text-amber-600 font-medium">● {t("notesFilled")}</span>
                   : <span>{t("optionalFields")}</span>
                 }
                 {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -796,11 +811,11 @@ export default function CreateInvoicePage() {
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={includeVat} onChange={(e) => setIncludeVat(e.target.checked)} className="h-3.5 w-3.5 rounded border-input" />
-                    <span className="text-sm">{t("includeVat") || "Include VAT"} (18%)</span>
+                    <span className="text-sm">{t("includeVat") || "Include VAT"} ({vatPercent(taxRate)}%)</span>
                   </label>
                   {includeVat && (
                     <div className="flex justify-between text-sm max-w-xs">
-                      <span className="text-muted-foreground">{t("vat") || "VAT"} (18%)</span>
+                      <span className="text-muted-foreground">{t("vat") || "VAT"} ({vatPercent(taxRate)}%)</span>
                       <span className="tabular-nums">{formatCurrency(calculations.taxAmount)} {currency}</span>
                     </div>
                   )}
@@ -817,11 +832,11 @@ export default function CreateInvoicePage() {
                   </span>
                 </div>
                 <div className="flex gap-2">
-                  <Button className="h-9" variant="outline" onClick={() => handleSubmit("draft")} disabled={saving}>
+                  <Button className="h-9" variant="outline" onClick={() => handleSubmit("stay")} disabled={saving}>
                     <Save className="h-4 w-4 mr-2" />
                     {saving ? (tc("saving") || "Saving...") : (t("saveDraft") || "Save Draft")}
                   </Button>
-                  <Button className="h-9" onClick={() => handleSubmit("sent")} disabled={saving}>
+                  <Button className="h-9" onClick={() => handleSubmit("send")} disabled={saving}>
                     <Send className="h-4 w-4 mr-2" />
                     {saving ? (tc("saving") || "Saving...") : (t("saveAndSend") || "Save & Send")}
                   </Button>

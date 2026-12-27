@@ -1544,6 +1544,28 @@ describe("middleware", async () => {
     warnSpy.mockRestore()
   })
 
+  // ─── StaffDrive addresses (src/lib/brand.ts) ───
+  it("keeps a StaffDrive address through every redirect, the common one included", async () => {
+    const user = { id: "u1", organizationId: "org-n", organizationSlug: "numune", role: "admin", plan: "enterprise", modules: { personnel: true, crm: true, sales: true } }
+    const go = async (host: string, pathname: string, auth: unknown) => (await authMiddleware(makeReq({ host, pathname, auth } as never))).headers.get("location")
+    for (const host of ["numune.staffdrive.app", "app.staffdrive.app"]) {
+      expect(await go(host, "/", null)).toBe(`https://${host}/login`)
+      expect(await go(host, "/mtm/attendance", null)).toContain(`https://${host}/login?callbackUrl=`)
+      expect(await go(host, "/mtm/attendance", { user: { ...user, needs2fa: true } })).toBe(`https://${host}/login/verify-2fa`)
+      // A company with sales as well starts with Personnel here…
+      expect(await go(host, "/", { user })).toBe(`https://${host}/mtm/attendance`)
+    }
+    // …and with its own first page at its LeadDrive address.
+    expect(await go("numune.leaddrivecrm.org", "/", { user })).toBe("https://numune.leaddrivecrm.org/dashboard")
+  })
+
+  it("refuses another company's session at a StaffDrive address", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const res = await authMiddleware(makeReq({ host: "numune.staffdrive.app", pathname: "/mtm/attendance", auth: { user: { id: "u1", organizationId: "o", organizationSlug: "basqa", role: "admin" } } }))
+    expect(res.headers.get("location")).toBe("https://numune.staffdrive.app/login?error=cross-tenant")
+    warnSpy.mockRestore()
+  })
+
   it("does not sign the person out of the tenant they just entered when a stale tab of another polls", async () => {
     // Production 2026-10-25: a Zeytun sign-in, then the still-open LeadDrive
     // tab's /api/v1/notifications poll arrived with the new Zeytun session.

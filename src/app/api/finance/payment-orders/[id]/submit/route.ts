@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
-import { prisma } from "@/lib/prisma"
+import { orderRefused, submitPaymentOrder } from "@/lib/finance/payment-orders"
 import { notifyPaymentOrderPending } from "@/lib/finance/telegram-notify"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -9,14 +9,12 @@ type RouteContext = { params: Promise<{ id: string }> }
 export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, { orgId }, { params }) => {
   const { id } = await params
 
-  const order = await prisma.paymentOrder.findFirst({ where: { id, organizationId: orgId } })
-  if (!order) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  if (order.status !== "draft") return NextResponse.json({ error: "Only drafts can be submitted" }, { status: 400 })
-
-  const updated = await prisma.paymentOrder.update({
-    where: { id },
-    data: { status: "pending_approval" },
-  })
+  let order
+  try {
+    order = await submitPaymentOrder(orgId, id)
+  } catch (e) {
+    return orderRefused(e)
+  }
 
   await notifyPaymentOrderPending({
     id: order.id,
@@ -27,5 +25,5 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, {
     purpose: order.purpose,
   }, orgId)
 
-  return NextResponse.json({ data: updated })
+  return NextResponse.json({ data: order })
 })

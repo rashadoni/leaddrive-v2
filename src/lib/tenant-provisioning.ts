@@ -1,3 +1,5 @@
+import { companyAddress, type Brand } from "@/lib/brand"
+import { productLineOf } from "@/lib/product-line"
 import { switchAttendanceOn } from "@/lib/mtm/attendance-feature"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
@@ -125,6 +127,8 @@ export interface ProvisionResult {
   user: { id: string; email: string; name: string }
   tempPassword: string
   url: string
+  /** Whose client the company is, read once it was made (lib/product-line.ts). */
+  brand: Brand
   provisioning: {
     id: string
     status: string
@@ -239,7 +243,8 @@ async function resumeIncompleteTenant(input: TenantInput, organization: {
     runId: provisioningRun.id,
   })
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-  const url = `https://${updatedOrganization.slug}.${baseDomain}`
+  const brand: Brand = productLineOf(updatedOrganization)
+  const url = companyAddress(updatedOrganization.slug, brand)
   updateRegistry(updatedOrganization.slug, updatedOrganization.name, updatedOrganization.plan, baseDomain)
 
   return {
@@ -256,6 +261,7 @@ async function resumeIncompleteTenant(input: TenantInput, organization: {
     },
     tempPassword,
     url,
+    brand,
     provisioning: {
       id: provisioning.id,
       status: provisioning.status,
@@ -417,7 +423,8 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
   }
 
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-  const url = `https://${input.slug}.${baseDomain}`
+  const brand: Brand = productLineOf(result.organization)
+  const url = companyAddress(input.slug, brand)
 
   // Core identity and login are now durable. Every following initializer is
   // additive and independently retryable; it does not send messages or start
@@ -465,6 +472,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     },
     tempPassword,
     url,
+    brand,
     provisioning: {
       id: provisioning.id,
       status: provisioning.status,
@@ -788,7 +796,7 @@ export async function hardDeleteTenant(
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_document_counters", "erp_documents", "erp_document_lines", "erp_payment_lines", "erp_document_advances", "erp_adjustment_lines", "erp_reconciliations", "erp_postings", "wh_stock_moves", "wh_balances", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_contracts", "erp_supplier_items", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "wh_value_balances", "erp_operation_lines", "acc_entries", "erp_report_settings", "erp_cash_flow_items", "erp_cash_entries", "erp_cash_balances"]
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_document_counters", "erp_documents", "erp_document_lines", "erp_payment_lines", "erp_document_advances", "erp_adjustment_lines", "erp_vat_offset_lines", "erp_reconciliations", "erp_postings", "wh_stock_moves", "wh_balances", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_contracts", "erp_supplier_items", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "wh_value_balances", "erp_operation_lines", "acc_entries", "erp_report_settings", "erp_cash_flow_items", "erp_cash_entries", "erp_cash_balances"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is

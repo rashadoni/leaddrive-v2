@@ -1172,13 +1172,130 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         expect((await names((await connect("rauf", ORG, true)).access_token)).filter((name) => name.endsWith("_service"))).toEqual([])
       })
 
+      it("prepares a segment, a letter and a campaign, and lets nothing of them go out", async () => {
+        await company({ modules: { ...OPEN, marketing: true } })
+        await bypass(async () => {
+          await prisma.contact.createMany({ data: [{ organizationId: ORG, fullName: "Vip One", email: "one@example.com", tags: ["vip"] }, { organizationId: ORG, fullName: "Vip Two", tags: ["vip"] }, { organizationId: OTHER, fullName: "Foreign", email: "f@example.com", tags: ["vip"] }] })
+          await prisma.contactSegment.create({ data: { organizationId: OTHER, name: "Foreign segment", conditions: { tag: "vip" } } })
+        })
+        const { access_token } = await connect("admin", ORG, true)
+        const refused = async (name: string, args: Record<string, unknown>, said: string) => expect((await ask(access_token, name, args)).text, said).toContain(said)
+
+        const segment = await write(access_token, "create_segment", { name: "VIP", tag: "vip" })
+        expect(segment.shown).toEqual({ segment: "VIP", tag: "vip", "contacts now": "2" })
+        expect(await one("contactSegment", { id: segment.made.id })).toMatchObject({ conditions: { tag: "vip" }, isDynamic: true, contactCount: 2 })
+        await refused("create_segment", { name: "Everybody" }, "every contact")
+        const narrowed = await write(access_token, "update_segment", { segment: "vip", hasEmail: true, inactiveDays: 30 })
+        expect(narrowed.shown).toEqual({ segment: "VIP", hasEmail: "yes", inactiveDays: "30", "contacts now": "1" })
+        expect((await one("contactSegment", { id: segment.made.id }))).toMatchObject({ conditions: { tag: "vip", hasEmail: true, inactiveDays: "30" } })
+        expect((await write(access_token, "update_segment", { segment: "VIP", remove: ["hasEmail", "inactiveDays"] })).shown).toMatchObject({ hasEmail: "yes → (empty)", "contacts now": "2" })
+        await refused("update_segment", { segment: "VIP", remove: ["tag"] }, "every contact")
+        // The contact's name is a condition; the segment's own name never becomes one.
+        const named = await write(access_token, "create_segment", { name: "Named", contactName: "Vip T" })
+        expect(named.shown).toEqual({ segment: "Named", contactName: "Vip T", "contacts now": "1" })
+        expect(await one("contactSegment", { id: named.made.id })).toMatchObject({ name: "Named", conditions: { name: "Vip T" } })
+        await refused("update_segment", { segment: "Foreign segment", newName: "x" }, "Nothing called")
+
+        const letter = { name: "New year", subject: "Happy new year, {{client_name}}", body: '<p>Hello, {{client_name}}!</p><script>x()</script><p><a href="https://example.com/gift">Your gift</a></p>' }
+        await refused("create_email_template", { ...letter, body: "<p>{{discount}}</p>" }, "{{discount}}")
+        const template = await write(access_token, "create_email_template", letter)
+        expect(template.shown).toMatchObject({ template: "New year", letter: "Hello, {{client_name}}!\nYour gift", "links and pictures": "https://example.com/gift" })
+        expect((await one("emailTemplate", { id: template.made.id }) as { htmlBody: string }).htmlBody).not.toContain("script")
+        expect((await write(access_token, "update_email_template", { template: "New year", subject: "A gift" })).shown).toMatchObject({ subject: "Happy new year, {{client_name}} → A gift" })
+        // The same words with another address behind them are shown too.
+        expect((await ask(access_token, "update_email_template", { template: "New year", body: letter.body.replace("example.com", "example.org") })).data.wouldChange["links and pictures"]).toBe("https://example.com/gift → https://example.org/gift")
+
+        await refused("create_campaign", { name: "x", template: "New year" }, "for whom")
+        const draft = await write(access_token, "create_campaign", { name: "Gifts", template: "New year", segment: "VIP" })
+        expect(draft.shown).toMatchObject({ campaign: "Gifts", subject: "A gift", for: "segment: VIP", "would get it now": "1 of 2" })
+        const { id } = draft.made
+        expect(await one("campaign", { id })).toMatchObject({ status: "draft", scheduledAt: null, type: "email", recipientMode: "segment", segmentId: segment.made.id, templateId: template.made.id, createdBy: `admin-${ORG}` })
+        for (const extra of [{ status: "scheduled" }, { scheduledAt: `${day(2)}T10:00:00Z` }, { budget: 100 }]) await refused("update_campaign", { id, name: "y", ...extra }, "Invalid details")
+        expect((await write(access_token, "update_campaign", { id, audience: "contacts" })).shown.for).toBe("segment: VIP → all contacts")
+        await write(access_token, "update_campaign", { id, segment: "VIP" })
+        expect(await one("campaign", { id })).toMatchObject({ status: "draft", scheduledAt: null, recipientMode: "segment", segmentId: segment.made.id })
+
+        // Given a time in the CRM it goes out by itself: neither it nor what it is made of is changed from here.
+        const before = await ask(access_token, "update_campaign", { id, subject: "Late change" })
+        await bypass(() => prisma.campaign.update({ where: { id }, data: { status: "scheduled", scheduledAt: new Date(Date.now() + 86_400_000) } }))
+        await refused("update_campaign", { id, subject: "Late change", confirmation: before.data.confirmation }, "not a draft any more")
+        await refused("update_email_template", { template: "New year", subject: "Late" }, "planned or already running")
+        await refused("update_segment", { segment: "VIP", tag: "other" }, "planned or already running")
+        expect(await one("campaign", { id })).toMatchObject({ subject: "A gift" })
+        await bypass(() => prisma.campaign.update({ where: { id }, data: { status: "draft", scheduledAt: null } }))
+        await bypass(() => prisma.journey.create({ data: { organizationId: ORG, name: "Welcome", status: "active", triggerType: "contact_created", segmentId: segment.made.id } }))
+        await refused("update_segment", { segment: "VIP", tag: "other" }, "«Welcome»")
+
+        const foreign = await bypass(() => prisma.campaign.create({ data: { organizationId: OTHER, name: "Foreign campaign" } }))
+        expect((await ask(access_token, "update_campaign", { id: foreign.id, name: "x" })).text).toBe("RECORD_NOT_FOUND")
+        expect((await names((await connect("leyla", ORG, true)).access_token)).filter((name) => /segment|template|campaign/.test(name))).toEqual([])
+        await company({ modules: OPEN })
+        expect((await names(access_token)).filter((name) => /segment|template|campaign/.test(name))).toEqual([])
+      })
+
+      it("adds a reward switched off, and changes none that members see", async () => {
+        await company({ modules: { ...OPEN, loyalty: true } })
+        const { access_token } = await connect("admin", ORG, true)
+        const { shown, made } = await write(access_token, "create_reward", { name: "Free coffee", pointsCost: 100 })
+        expect(shown).toMatchObject({ reward: "Free coffee", points: "100", "how many": "no limit", state: "switched off" })
+        expect(await one("loyaltyReward", { id: made.id })).toMatchObject({ isActive: false, pointsCost: 100, stockLimit: null, createdBy: `admin-${ORG}` })
+        expect((await write(access_token, "update_reward", { reward: "coffee", pointsCost: 120, stockLimit: 50 })).shown).toEqual({ reward: "Free coffee", points: "100 → 120", "how many": "no limit → 50" })
+        expect(await one("loyaltyReward", { id: made.id })).toMatchObject({ name: "Free coffee", isActive: false, pointsCost: 120, stockLimit: 50 })
+        await bypass(() => prisma.loyaltyReward.update({ where: { id: made.id }, data: { isActive: true } }))
+        expect((await ask(access_token, "update_reward", { reward: "coffee", pointsCost: 1 })).text).toContain("already see")
+        await write(access_token, "update_reward", { reward: "coffee", switchOff: true })
+        expect(await one("loyaltyReward", { id: made.id })).toMatchObject({ isActive: false, pointsCost: 120 })
+        expect((await names((await connect("leyla", ORG, true)).access_token)).filter((name) => name.endsWith("_reward"))).toEqual([])
+      })
+
+      it("decides about a finding and makes a task, a ticket or a lead of it, answering nobody in public", async () => {
+        await company({ modules: { ...OPEN, social: true } })
+        const mention = (externalId: string, data: Record<string, unknown> = {}) => bypass(() => prisma.socialMention.create({
+          data: { organizationId: ORG, platform: "instagram", externalId, text: `Text of ${externalId}`, authorName: "Murad", authorHandle: "murad", url: "https://example.com/p", sentiment: "negative", ...data },
+        }))
+        const { access_token } = await connect("admin", ORG, true)
+        const first = await mention("first")
+        const decided = await write(access_token, "update_finding", { id: first.id, decision: "seen" })
+        expect(decided.shown).toMatchObject({ finding: "Text of first", "written by": "Murad", decision: "to be decided → looked at" })
+        expect(await one("socialMention", { id: first.id })).toMatchObject({ status: "reviewed", handledBy: `admin-${ORG}` })
+        expect((await ask(access_token, "update_finding", { id: first.id, decision: "not_ours" })).text).toContain("undo")
+        await write(access_token, "update_finding", { id: first.id, decision: "undo" })
+        await write(access_token, "update_finding", { id: first.id, tone: "neutral" })
+        expect(await one("socialMention", { id: first.id })).toMatchObject({ status: "new", sentiment: "neutral" })
+
+        const task = await write(access_token, "create_task_from_finding", { id: first.id, assignee: "leyla" })
+        expect(task.shown).toMatchObject({ "task for": "leyla", priority: "medium" })
+        expect(await one("task", { id: task.made.id })).toMatchObject({ assignedTo: `leyla-${ORG}`, createdBy: `admin-${ORG}` })
+        expect(await one("socialMention", { id: first.id })).toMatchObject({ taskId: task.made.id, status: "converted_to_task" })
+        expect((await ask(access_token, "create_task_from_finding", { id: first.id })).text).toContain("already made")
+        expect((await ask(access_token, "update_finding", { id: first.id, decision: "undo" })).text).toContain("already made")
+
+        const second = await mention("second")
+        const ticket = await write(access_token, "create_ticket_from_finding", { id: second.id })
+        expect(await one("ticket", { id: ticket.made.id })).toMatchObject({ priority: "high", source: "instagram" })
+
+        const third = await mention("third")
+        expect((await ask(access_token, "create_lead_from_finding", { id: third.id, phone: "no" })).text).toContain("not a phone number")
+        const lead = await write(access_token, "create_lead_from_finding", { id: third.id, phone: "+994501239988", seller: "leyla" })
+        expect(lead.shown).toMatchObject({ lead: "Murad", for: "leyla" })
+        expect(await one("lead", { id: lead.made.id })).toMatchObject({ contactName: "Murad", assignedTo: `leyla-${ORG}`, source: "social:instagram" })
+        expect((await ask(access_token, "create_lead_from_finding", { id: (await mention("fourth")).id, phone: "+994501239988" })).data.warning).toContain("already in the CRM")
+
+        const foreign = await mention("foreign", { organizationId: OTHER })
+        for (const [name, args] of [["update_finding", { decision: "seen" }], ["create_task_from_finding", {}], ["create_ticket_from_finding", {}], ["create_lead_from_finding", { phone: "+994501239911" }]] as const) {
+          expect((await ask(access_token, name, { id: foreign.id, ...args })).text, name).toBe("RECORD_NOT_FOUND")
+        }
+        expect((await names((await connect("leyla", ORG, true)).access_token)).filter((name) => name.includes("finding"))).toEqual([])
+        expect(calls.filter((url) => /facebook|instagram|graph|telegram/i.test(url))).toEqual([])
+      })
+
       it("has no tool for money or staff", async () => {
-        await company({ modules: { ...OPEN, warehouse: true, procurement: true, manufacturing: true, accounting: true, pos: true, personnel: true, loyalty: true } })
+        await company({ modules: { ...OPEN, warehouse: true, procurement: true, manufacturing: true, accounting: true, pos: true, personnel: true, loyalty: true, marketing: true, social: true } })
         const { access_token } = await connect("admin", ORG, true)
         const offered = (await rpc(access_token, "tools/list")).body.result.tools as Array<{ name: string; annotations: { readOnlyHint: boolean } }>
         const writing = offered.filter((one) => !one.annotations.readOnlyHint).map((one) => one.name)
-        expect(writing.length).toBeGreaterThan(30)
-        expect(writing.filter((name) => /pay|account|cash|till|sale|refund|deposit|salary|employee|staff|personnel|hr_|approve|send|delete/.test(name))).toEqual([])
+        expect(writing.length).toBeGreaterThan(40)
+        expect(writing.filter((name) => /pay|account|cash|till|sale|refund|deposit|salary|employee|staff|personnel|hr_|approve|send|delete|points|publish|reply|schedule/.test(name))).toEqual([])
       })
 
       it("asks no paid AI: the thinking is the person's own Claude or ChatGPT", async () => {

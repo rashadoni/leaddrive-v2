@@ -3,6 +3,7 @@ import { z, ZodError } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { parseMoneyAmount } from "@/lib/finance/bill-payment"
+import { orderRefused, updatePaymentOrder } from "@/lib/finance/payment-orders"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -30,15 +31,9 @@ export const GET = withRlsAuth<RouteContext>("finance", "read", async (_req, { o
   return NextResponse.json({ data: order })
 })
 
-// PUT — update payment order (only draft/pending_approval)
+// PUT — correct an order nobody has approved yet; a rejected or a waiting one becomes a draft again
 export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { orgId }, { params }) => {
   const { id } = await params
-
-  const existing = await prisma.paymentOrder.findFirst({ where: { id, organizationId: orgId } })
-  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  if (!["draft", "pending_approval"].includes(existing.status)) {
-    return NextResponse.json({ error: "Cannot edit order in current status" }, { status: 400 })
-  }
 
   let body
   try { body = await req.json() } catch {
@@ -51,25 +46,18 @@ export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { o
     return NextResponse.json({ error: "Invalid request" }, { status: 400 })
   }
 
-  const updateData: any = {}
-  if (data.counterpartyName !== undefined) updateData.counterpartyName = data.counterpartyName
-  if (data.counterpartyId !== undefined) updateData.counterpartyId = data.counterpartyId
-  if (data.billId !== undefined) updateData.billId = data.billId
-  if (data.bankAccountId !== undefined) updateData.bankAccountId = data.bankAccountId
-  if (data.amount !== undefined) {
-    try {
-      updateData.amount = parseMoneyAmount(data.amount).toNumber()
-    } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid amount" }, { status: 400 })
-    }
+  let amount: number | undefined
+  try {
+    amount = data.amount === undefined ? undefined : parseMoneyAmount(data.amount).toNumber()
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid amount" }, { status: 400 })
   }
-  if (data.currency !== undefined) updateData.currency = data.currency
-  if (data.purpose !== undefined) updateData.purpose = data.purpose
-  if (data.paymentMethod !== undefined) updateData.paymentMethod = data.paymentMethod
-  if (data.bankDetails !== undefined) updateData.bankDetails = data.bankDetails
 
-  const order = await prisma.paymentOrder.update({ where: { id }, data: updateData })
-  return NextResponse.json({ data: order })
+  try {
+    return NextResponse.json({ data: await updatePaymentOrder(orgId, id, { ...data, amount }) })
+  } catch (e) {
+    return orderRefused(e)
+  }
 })
 
 // DELETE — delete payment order (only draft)

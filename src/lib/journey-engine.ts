@@ -832,7 +832,9 @@ async function processClaimedEnrollmentStep(
         // Get field value — check invoice first, then lead/contact
         if (field.startsWith("invoice_") || field === "balance_due") {
           if (invoice) {
-            if (field === "invoice_status") fieldValue = invoice.status || ""
+            // «Не оплачен» is kept as «sent»: a day later the same unpaid invoice is «overdue», and the chain that was to
+            // remind of it stopped there. Every status with money still owed answers it.
+            if (field === "invoice_status") fieldValue = value === "sent" && ["viewed", "overdue", "partially_paid"].includes(invoice.status) ? "sent" : invoice.status || ""
             else if (field === "balance_due") fieldValue = String(invoice.balanceDue || 0)
           }
         } else if (leadId) {

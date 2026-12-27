@@ -502,6 +502,8 @@ export const navItems: NavItem[] = [
   // ERP cards 031–033: how much money there is and what came and went, in the bank and in the cash desk.
   { module: "accounting", href: "/accounting/bank", icon: Landmark, tKey: "accountingBank", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 039: how much VAT a month owes, and «Взаимозачет НДС» of it.
+  { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
@@ -663,7 +665,7 @@ export const navItems: NavItem[] = [
   // they stay in Parametrlər. Moving them would 403 the page for a tenant that
   // has crm/finance but not the settings module.
   // Finance
-  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance" },
+  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance", permissionScope: "settings" },
   { module: "finance", href: "/settings/finance-notifications", icon: Bell, tKey: "financeNotificationsNav", group: "Finance", permissionScope: "finance" },
   // Support settings live inside the Support group next to /tickets above.
   // Communication

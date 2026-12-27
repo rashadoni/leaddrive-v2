@@ -250,7 +250,7 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
     try {
       const outcome = await sendInvoiceToClient(orgId, newest.id, { recipientEmail: rec.recipientEmail! })
       if (outcome.sent) sent = true
-      else problem = outcome.code === "HELD" ? "held" : outcome.code === "SMTP_NOT_CONFIGURED" ? "smtp" : "failed"
+      else problem = outcome.code === "HELD" ? "held" : outcome.code === "MAIL_NOT_CONNECTED" ? "smtp" : "failed"
     } catch (error) {
       console.error(`[recurring-invoices] ${orgId}/${rec.id}: sending ${newest.invoiceNumber} failed`, error)
       problem = "failed"

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
-import { usePayables, usePayablesStats, useUpdateBill, useDeleteBill, useFinanceAccess } from "@/lib/finance/hooks"
+import { usePayables, usePayablesStats, useUpdateBill, useDeleteBill, useFinanceAccess, FinanceApiError } from "@/lib/finance/hooks"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -49,7 +49,11 @@ export function APDashboard() {
   // there is nothing to select for.
   const canSelect = canWrite || canDelete
   /** The bill in the window: a new one or one of the list. */
-  const [opened, setOpened] = useState<"new" | "new-file" | string | null>(null)
+  const deepLinkedBillId = searchParams.get("billId")
+  const [opened, setOpened] = useState<"new" | "new-file" | string | null>(deepLinkedBillId)
+  // «Open» on the panel and in a notice names the bill; another link followed from here opens another one.
+  const [followed, setFollowed] = useState(deepLinkedBillId)
+  if (followed !== deepLinkedBillId) { setFollowed(deepLinkedBillId); if (deepLinkedBillId) setOpened(deepLinkedBillId) }
   // «Read a supplier's bill from a file» — Da Vinci's job on the page — is the new bill's own window.
   usePageJob("bill-file", canWrite, () => setOpened("new-file"))
   const [paying, setPaying] = useState<string | null>(null)
@@ -64,29 +68,29 @@ export function APDashboard() {
       return next
     })
   }
-  const toggleAll = () => {
-    if (!bills) return
-    if (selected.size === bills.length) setSelected(new Set())
-    else setSelected(new Set(bills.map((b: Bill) => b.id)))
-  }
+  // The days and the currency chosen above are the table's too: the cards answered them, the list did not.
+  const shown = (bills ?? []).filter((bill: Bill) => (!asked || bill.currency === asked)
+    && (!hasCustomRange || (bill.issueDate.slice(0, 10) >= dateFrom && bill.issueDate.slice(0, 10) <= dateTo)))
+  const allShown = shown.length > 0 && shown.every((bill: Bill) => selected.has(bill.id))
+  const toggleAll = () => setSelected(allShown ? new Set() : new Set(shown.map((bill: Bill) => bill.id)))
   const clearSelection = () => setSelected(new Set())
 
-  const failed = { onError: () => toast.error(t("actionFailed")) }
-  const bulkUpdateStatus = (status: string) => {
-    selected.forEach((id) => updateBill.mutate({ id, status }, failed))
+  const failed = { onError: (error: unknown) => { toast.error(error instanceof FinanceApiError && error.code === "HAS_PAYMENTS" ? t("cancelHasPayments") : t("actionFailed")) } }
+  const setStatus = (of: Bill[], status: string) => {
+    of.forEach((bill) => updateBill.mutate({ id: bill.id, status }, failed))
     clearSelection()
   }
   const bulkDelete = () => {
-    if (!confirm(t("confirmBulkDelete", { count: selected.size }))) return
-    selected.forEach((id) => deleteBill.mutate(id, failed))
+    if (!confirm(t("confirmBulkDelete", { count: selectedBills.length }))) return
+    selectedBills.forEach((bill: Bill) => deleteBill.mutate(bill.id, failed))
     clearSelection()
   }
 
-  const selectedBills = bills?.filter((b: Bill) => selected.has(b.id)) || []
-  const deepLinkedBillId = searchParams.get("billId")
+  const selectedBills = shown.filter((b: Bill) => selected.has(b.id))
   const focusedBill = bills?.find((bill: Bill) => bill.id === deepLinkedBillId) || (selectedBills.length === 1 ? selectedBills[0] : null)
-  const canBulkPending = selectedBills.some((b: Bill) => b.status === "draft" || b.status === "overdue")
-  const canBulkCancel = selectedBills.some((b: Bill) => !["paid", "cancelled"].includes(b.status))
+  // Each button acts on the bills it fits, and says how many: «Cancel» used to cancel the paid ones as well.
+  const toWork = selectedBills.filter((b: Bill) => b.status === "draft" || b.status === "cancelled")
+  const toCancel = selectedBills.filter((b: Bill) => !["paid", "cancelled"].includes(b.status) && b.paidAmount <= 0)
 
   const currency = stats?.currency ?? ""
   // Not yet due first: it used to share a bar with what is up to a month late.
@@ -199,20 +203,20 @@ export function APDashboard() {
       </div>
 
       {/* Bulk Actions Bar */}
-      {canSelect && selected.size > 0 && (
+      {canSelect && selectedBills.length > 0 && (
         <div className="flex items-center gap-3 p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800">
           <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-            {t("selected", { count: selected.size })}
+            {t("selected", { count: selectedBills.length })}
           </span>
           <div className="flex gap-2 ml-auto">
-            {canWrite && canBulkPending && (
-              <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => bulkUpdateStatus("pending")}>
-                <ArrowRight className="w-3 h-3 mr-1" /> {t("toWork")}
+            {canWrite && toWork.length > 0 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => setStatus(toWork, "pending")} data-testid="bulk-to-work">
+                <ArrowRight className="w-3 h-3 mr-1" /> {t("toWork")} · {toWork.length}
               </Button>
             )}
-            {canWrite && canBulkCancel && (
-              <Button size="sm" variant="outline" className="h-7 text-xs text-amber-700" onClick={() => bulkUpdateStatus("cancelled")}>
-                <XCircle className="w-3 h-3 mr-1" /> {t("bulkCancel")}
+            {canWrite && toCancel.length > 0 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs text-amber-700" onClick={() => { if (confirm(t("confirmBulkCancel", { count: toCancel.length }))) setStatus(toCancel, "cancelled") }} data-testid="bulk-cancel">
+                <XCircle className="w-3 h-3 mr-1" /> {t("bulkCancel")} · {toCancel.length}
               </Button>
             )}
             {canDelete && (
@@ -231,14 +235,14 @@ export function APDashboard() {
       <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${focusedBill ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
         <Card>
           <CardContent className="pt-4">
-            {bills && bills.length > 0 ? (
+            {shown.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
                     <th className="py-2 px-2 w-8">
                       {canSelect && (
-                        <input type="checkbox" checked={bills.length > 0 && selected.size === bills.length} onChange={toggleAll} className="rounded border-input" />
+                        <input type="checkbox" checked={allShown} onChange={toggleAll} className="rounded border-input" />
                       )}
                     </th>
                     <th className="py-2 px-2 font-medium text-muted-foreground">{t("colBillNumber")}</th>
@@ -251,7 +255,7 @@ export function APDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {bills.map((bill: Bill) => {
+                  {shown.map((bill: Bill) => {
                     const isOverdue = bill.status === "overdue" || (bill.dueDate && bill.dueDate.slice(0, 10) < today && bill.balanceDue > 0 && !["paid", "cancelled"].includes(bill.status))
                     const isFocused = focusedBill?.id === bill.id
                     return (
@@ -292,7 +296,7 @@ export function APDashboard() {
                               <Pencil className="w-3 h-3 mr-1" /> {t("edit")}
                             </Button>
                           )}
-                          {canWrite && bill.status === "draft" && (
+                          {canWrite && (bill.status === "draft" || bill.status === "cancelled") && (
                             <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => updateBill.mutate({ id: bill.id, status: "pending" }, failed)}>
                               <ArrowRight className="w-3 h-3 mr-1" /> {t("toWork")}
                             </Button>
@@ -316,7 +320,7 @@ export function APDashboard() {
                 </table>
               </div>
             ) : (
-              <div className="py-12 text-center text-muted-foreground text-sm">{t("noBills")}</div>
+              <div className="py-12 text-center text-muted-foreground text-sm">{t(bills?.length ? "noBillsShown" : "noBills")}</div>
             )}
           </CardContent>
         </Card>

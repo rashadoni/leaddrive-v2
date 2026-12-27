@@ -27,7 +27,6 @@ import type {
   CreateFundTransactionInput,
   CreateFundRuleInput,
   PaymentOrder,
-  PaymentOrdersStats,
   PaymentRegistryEntry,
   PaymentRegistryStats,
   PaymentRegistryFilters,
@@ -92,7 +91,7 @@ async function apiFetch<T>(url: string, orgId: string, options?: RequestInit): P
     },
   })
   const json = await res.json()
-  if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
+  if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined, json.details)
   return json.data ?? json
 }
 
@@ -253,15 +252,6 @@ export function useDeleteBill() {
   })
 }
 
-export function useBillPayments(billId: string) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "bill-payments", billId, orgId],
-    queryFn: () => apiFetch<BillPayment[]>(`/api/finance/payables/${billId}/payments`, orgId),
-    enabled: !!orgId && !!billId,
-  })
-}
-
 export function useCreateBillPayment() {
   const orgId = useOrgId()
   const qc = useQueryClient()
@@ -271,12 +261,22 @@ export function useCreateBillPayment() {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ["finance", "bill-payments", vars.billId, orgId] })
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] })
       qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
       qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
     },
+  })
+}
+
+/** A payment recorded by mistake, off the bill: the registry, the bank's line and the debts follow. */
+export function useRemoveBillPayment() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ billId, paymentId }: { billId: string; paymentId: string }) =>
+      apiFetch<void>(`/api/finance/payables/${billId}/payments/${paymentId}`, orgId, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance"] }),
   })
 }
 
@@ -484,15 +484,6 @@ export function usePaymentOrders(status?: string) {
   })
 }
 
-export function usePaymentOrdersStats() {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "payment-orders-stats", orgId],
-    queryFn: () => apiFetch<PaymentOrdersStats>("/api/finance/payment-orders/stats", orgId),
-    enabled: !!orgId,
-  })
-}
-
 export function useCreatePaymentOrder() {
   const orgId = useOrgId()
   const qc = useQueryClient()
@@ -504,7 +495,6 @@ export function useCreatePaymentOrder() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -520,7 +510,6 @@ export function useUpdatePaymentOrder() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -533,7 +522,6 @@ export function useDeletePaymentOrder() {
       apiFetch<void>(`/api/finance/payment-orders/${id}`, orgId, { method: "DELETE" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -546,7 +534,6 @@ export function useSubmitPaymentOrder() {
       apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/submit`, orgId, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -559,7 +546,6 @@ export function useApprovePaymentOrder() {
       apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/approve`, orgId, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -575,7 +561,6 @@ export function useRejectPaymentOrder() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
     },
   })
 }
@@ -588,7 +573,6 @@ export function useExecutePaymentOrder() {
       apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/execute`, orgId, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders-stats"] })
       qc.invalidateQueries({ queryKey: ["finance", "registry"] })
       qc.invalidateQueries({ queryKey: ["finance", "payables"] })
       qc.invalidateQueries({ queryKey: ["finance", "payables-stats"] })
@@ -597,7 +581,24 @@ export function useExecutePaymentOrder() {
   })
 }
 
+/** `cancel` — it will not be paid; `undo` — «executed» was pressed by mistake: approved again, the money off its bill. */
+export function useChangePaymentOrder() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "cancel" | "undo" }) =>
+      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/${action}`, orgId, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance"] }),
+  })
+}
+
 // ─── Bank Accounts ─────────────────────────────────────────────────────
+
+/** The «Bank» tab keeps the accounts in an answer of its own: a first account did not open it until a reload. */
+const refreshAccounts = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ["finance", "bank-accounts"] })
+  qc.invalidateQueries({ queryKey: ["finance", "bank"] })
+}
 
 export function useBankAccounts() {
   const orgId = useOrgId()
@@ -617,9 +618,7 @@ export function useCreateBankAccount() {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "bank-accounts"] })
-    },
+    onSuccess: () => refreshAccounts(qc),
   })
 }
 
@@ -632,9 +631,7 @@ export function useUpdateBankAccount() {
         method: "PUT",
         body: JSON.stringify(input),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "bank-accounts"] })
-    },
+    onSuccess: () => refreshAccounts(qc),
   })
 }
 
@@ -644,9 +641,7 @@ export function useDeleteBankAccount() {
   return useMutation({
     mutationFn: (id: string) =>
       apiFetch<void>(`/api/finance/bank-accounts/${id}`, orgId, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "bank-accounts"] })
-    },
+    onSuccess: () => refreshAccounts(qc),
   })
 }
 

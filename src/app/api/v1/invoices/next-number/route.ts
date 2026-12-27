@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server"
 import { withRls } from "@/lib/with-rls"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
+import { invoiceDefaults } from "@/lib/invoices/defaults"
+import { prisma } from "@/lib/prisma"
 
+/** What the form of a new invoice opens with: its number, and the terms and the VAT rate the company set for its invoices. */
 export const GET = withRls(async (_req, { orgId }) => {
   try {
     const number = await generateInvoiceNumber(orgId)
-    return NextResponse.json({ success: true, data: { number } })
+    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+    const { paymentTerms, taxRate } = invoiceDefaults(org?.settings)
+    return NextResponse.json({ success: true, data: { number, paymentTerms, taxRate } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

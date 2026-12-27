@@ -18,12 +18,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
 import { Plus, DollarSign, Clock, AlertTriangle, CheckCircle, Eye, Pencil, Trash2, Download, CalendarDays, TrendingUp, Send, FileText, BarChart3, XCircle, RefreshCw, List } from "lucide-react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
 import { defaultCurrencyCode } from "@/lib/currency"
 import { formatBucket, formatExtras, leadBucket, type MoneyBucket } from "@/lib/deal-money"
 import type { InvoiceMoney } from "@/lib/invoices/stats"
@@ -114,6 +110,7 @@ export default function InvoicesPage() {
   const locale = useLocale()
   const statusLabel = useEnumLabelBy("invoices", (v) => `status.${v}`, ["draft", "sent", "viewed", "partially_paid", "paid", "overdue", "cancelled", "refunded"])
   const router = useRouter()
+  const { canWrite, canDelete } = useInvoiceAccess()
   const searchParams = useSearchParams()
   const dealIdFilter = searchParams.get("dealId")
   useAutoTour("invoices")
@@ -131,11 +128,7 @@ export default function InvoicesPage() {
   const shipped = useShippedInvoices()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
-  const [editInvoice, setEditInvoice] = useState<Invoice | null>(null)
-  const [editForm, setEditForm] = useState({ title: "", issueDate: "", dueDate: "", paymentTerms: "", currency: "", notes: "" })
-  const [editLoading, setEditLoading] = useState(false)
   const orgId = (session?.user as { organizationId?: string })?.organizationId
-  const headers: Record<string, string> = { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) }
 
   // Every money figure below is per currency: the largest shown in full, the
   // others listed after it. Nothing is added across currencies.
@@ -207,36 +200,6 @@ export default function InvoicesPage() {
     }
     fetchInvoices()
     fetchStats()
-  }
-
-  function openEdit(item: Invoice, e: React.MouseEvent) {
-    e.stopPropagation()
-    setEditInvoice(item)
-    setEditForm({
-      title: item.title || "",
-      issueDate: "",
-      dueDate: item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "",
-      paymentTerms: "",
-      currency: item.currency || defaultCurrencyCode(),
-      notes: "",
-    })
-  }
-
-  async function handleSaveEdit() {
-    if (!editInvoice) return
-    setEditLoading(true)
-    try {
-      const body: Record<string, unknown> = { currency: editForm.currency }
-      if (editForm.title) body.title = editForm.title
-      if (editForm.dueDate) body.dueDate = editForm.dueDate
-      if (editForm.paymentTerms) body.paymentTerms = editForm.paymentTerms
-      if (editForm.notes) body.notes = editForm.notes
-      await fetch(`/api/v1/invoices/${editInvoice.id}`, { method: "PUT", headers, body: JSON.stringify(body) })
-      setEditInvoice(null)
-      fetchInvoices()
-    } finally {
-      setEditLoading(false)
-    }
   }
 
   const columns = [
@@ -329,7 +292,7 @@ export default function InvoicesPage() {
           >
             <Eye className="h-4 w-4" />
           </Button>
-          <Button
+          {canWrite && <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -337,17 +300,17 @@ export default function InvoicesPage() {
             onClick={(e: React.MouseEvent) => { e.stopPropagation(); router.push(`/invoices/${item.id}/edit`) }}
           >
             <Pencil className="h-4 w-4" />
-          </Button>
+          </Button>}
           <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
             title={t("downloadPdf")}
-            onClick={(e: React.MouseEvent) => { e.stopPropagation(); window.open(`/api/v1/invoices/${item.id}/pdf?stamp=true`, "_blank") }}
+            onClick={(e: React.MouseEvent) => { e.stopPropagation(); window.open(`/api/v1/invoices/${item.id}/pdf?format=pdf&stamp=true`, "_blank") }}
           >
             <Download className="h-4 w-4" />
           </Button>
-          <Button
+          {canDelete && <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
@@ -355,7 +318,7 @@ export default function InvoicesPage() {
             onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleteId(item.id); setDeleteName(item.invoiceNumber) }}
           >
             <Trash2 className="h-4 w-4" />
-          </Button>
+          </Button>}
         </div>
       ),
     },
@@ -403,9 +366,11 @@ export default function InvoicesPage() {
             <Button variant="outline" onClick={() => router.push("/invoices/recurring")}>
               <RefreshCw className="h-4 w-4 mr-1" /> {t("recurringInvoices")}
             </Button>
-            <Button data-tour-id="invoices-new" onClick={() => router.push("/invoices/create")}>
-              <Plus className="h-4 w-4 mr-1" /> {t("newInvoice")}
-            </Button>
+            {canWrite && (
+              <Button data-tour-id="invoices-new" onClick={() => router.push("/invoices/create")}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newInvoice")}
+              </Button>
+            )}
           </>
         }
       />
@@ -579,59 +544,6 @@ export default function InvoicesPage() {
         title={t("deleteInvoice")}
         itemName={deleteName}
       />
-
-      {/* Edit Dialog */}
-      <Dialog open={!!editInvoice} onOpenChange={(open) => { if (!open) setEditInvoice(null) }} widthClassName="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Pencil className="h-5 w-5" />
-            {tc("edit")} — {editInvoice?.invoiceNumber}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>{t("title")}</Label>
-              <Input value={editForm.title} onChange={(e) => setEditForm(p => ({ ...p, title: e.target.value }))} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>{t("dueDate")}</Label>
-                <Input type="date" value={editForm.dueDate} onChange={(e) => setEditForm(p => ({ ...p, dueDate: e.target.value }))} />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("paymentTerms")}</Label>
-                <Select value={editForm.paymentTerms} onChange={(e) => setEditForm(p => ({ ...p, paymentTerms: e.target.value }))}>
-                  <option value="">{tc("select")}</option>
-                  <option value="dueOnReceipt">{t("dueOnReceipt")}</option>
-                  <option value="net15">{t("net15")}</option>
-                  <option value="net30">{t("net30")}</option>
-                  <option value="net45">{t("net45")}</option>
-                  <option value="net60">{t("net60")}</option>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>{t("currency")}</Label>
-              <Select value={editForm.currency} onChange={(e) => setEditForm(p => ({ ...p, currency: e.target.value }))}>
-                {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
-                  <option key={code} value={code}>{code} {sym}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>{t("notes")}</Label>
-              <Textarea value={editForm.notes} onChange={(e) => setEditForm(p => ({ ...p, notes: e.target.value }))} rows={3} />
-            </div>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setEditInvoice(null)} disabled={editLoading}>{tc("cancel")}</Button>
-          <Button onClick={handleSaveEdit} disabled={editLoading}>
-            {editLoading ? <span className="flex items-center gap-2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />{tc("saving")}</span> : tc("save")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
     </div>
   )
 }

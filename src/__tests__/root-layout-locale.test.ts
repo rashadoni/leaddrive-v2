@@ -16,7 +16,7 @@ describe("root layout document language", () => {
   })
 
   it("never hard-codes the html lang attribute", () => {
-    expect(layout).toContain("<html lang={locale} translate=\"no\" suppressHydrationWarning>")
+    expect(layout).toContain("<html lang={locale} translate=\"no\" data-brand={page.brand} suppressHydrationWarning>")
     expect(layout).not.toMatch(/<html lang="[a-z-]+"/)
   })
 })

@@ -46,8 +46,8 @@ export default function InvoiceCreateHelpEn() {
           <HelpDef term="Item">One row in the table — product/service name, quantity, price and line amount.</HelpDef>
           <HelpDef term="Subtotal">The sum of all line amounts (after per-line discounts, before the overall discount and VAT).</HelpDef>
           <HelpDef term="Payment terms">«Due on receipt / Net 15 / 30 / 45 / 60» — choosing one auto-fills the Due Date.</HelpDef>
-          <HelpDef term="VAT">18% rate — ticking the box adds it on top of the after-discount amount.</HelpDef>
-          <HelpDef term="Save Draft / Save & Send">Two save modes — draft (draft status) or save-and-send (sent status).</HelpDef>
+          <HelpDef term="VAT">The rate from «Settings → Invoices» (usually 18%) — ticking the box adds it on top of the after-discount amount.</HelpDef>
+          <HelpDef term="Save Draft / Save & Send">A draft stays with you. «Save & Send» saves a draft too and opens the letter at once: the invoice becomes «Sent» when the letter has gone.</HelpDef>
         </dl>
         <p>
           Under the <strong>Details</strong> card there's a «Show advanced fields (VOEN, signer, contract,

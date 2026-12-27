@@ -8,6 +8,7 @@ import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { getInvoiceLabels } from "@/lib/invoice-html"
 import { companySigner } from "@/lib/company-signer"
+import { paymentTermsKey } from "@/lib/invoices/payment-terms"
 
 export interface InvoicePdfInput {
   invoice: Record<string, unknown> & {
@@ -46,6 +47,11 @@ export function invoiceDate(value: unknown): string {
   if (Number.isNaN(date.getTime())) return "—"
   const two = (n: number) => String(n).padStart(2, "0")
   return `${two(date.getUTCDate())}.${two(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`
+}
+
+/** The name of the file: the invoice's number without what a file name cannot carry. */
+export function invoicePdfFilename(invoiceNumber: string | null | undefined): string {
+  return `${(invoiceNumber || "invoice").replace(/[^\w.\-]/g, "_").slice(0, 80)}.pdf`
 }
 
 export function generateInvoicePdf(input: InvoicePdfInput): Uint8Array {
@@ -96,7 +102,7 @@ export function generateInvoicePdf(input: InvoicePdfInput): Uint8Array {
   const dates = [
     `${L.date}: ${invoiceDate(invoice.issueDate)}`,
     `${L.dueDate}: ${invoiceDate(invoice.dueDate)}`,
-    text(invoice.paymentTerms) && `${L.paymentTermsLabel}: ${L.paymentTerms[text(invoice.paymentTerms)] ?? text(invoice.paymentTerms)}`,
+    text(invoice.paymentTerms) && `${L.paymentTermsLabel}: ${L.paymentTerms[paymentTermsKey(text(invoice.paymentTerms))] ?? text(invoice.paymentTerms)}`,
     text(settings.companyEmail) && `${L.email}: ${text(settings.companyEmail)}`,
     text(settings.companyPhone) && `${L.phone}: ${text(settings.companyPhone)}`,
   ].filter(Boolean) as string[]

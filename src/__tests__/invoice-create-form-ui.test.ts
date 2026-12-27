@@ -21,7 +21,7 @@ vi.mock("next-intl", async (importOriginal) => {
     },
   }
 })
-const session = { data: { user: { organizationId: "org-1" } }, status: "authenticated" }
+const session = { data: { user: { organizationId: "org-1", role: "manager" } }, status: "authenticated" }
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 const searchParams = new URLSearchParams()
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
@@ -36,21 +36,33 @@ import { defaultInvoiceTitle, invoiceWord } from "@/lib/invoices/default-title"
 let container: HTMLDivElement
 let root: Root
 
+let sent: Array<{ path: string; body: Record<string, unknown> }> = []
+const draw = async (role = "manager") => {
+  session.data.user.role = role
+  await act(async () => root.render(createElement(CreateInvoicePage)))
+  await settle()
+}
+
 beforeEach(async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  sent = []
+  router.push.mockClear()
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), "http://localhost").pathname
+    if (init?.method === "POST") {
+      sent.push({ path, body: JSON.parse(String(init.body)) })
+      return new Response(JSON.stringify({ success: true, data: { id: "inv-9" } }), { status: 201 })
+    }
     const data = path === "/api/v1/invoices/next-number"
-      ? { number: "INV-2026-00007" }
+      ? { number: "INV-2026-00007", paymentTerms: "net15", taxRate: 0.1 }
       : path === "/api/v1/products"
         ? { products: [{ id: "p-1", name: "Qəhvə dənəli 1 kq", price: 19.9 }, { id: "p-2", name: "Yaşıl çay 100 q", price: 3.2 }] }
+        : path === "/api/v1/companies" ? { companies: [{ id: "c-1", name: "Nümunə MMC" }], total: 1 }
         : path === "/api/v1/organization/default-currency" ? { defaultCurrency: "AZN" } : []
     return new Response(JSON.stringify({ success: true, data }))
   }))
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  await act(async () => root.render(createElement(CreateInvoicePage)))
-  await settle()
 })
 
 afterEach(() => {
@@ -71,7 +83,16 @@ const press = async (words: string) => {
 /** The names written in the rows of goods. */
 const names = () => Array.from(container.querySelectorAll<HTMLInputElement>("tbody input")).filter((input) => input.placeholder === az.invoices.itemNamePlaceholder).map((input) => input.value)
 
+async function type(element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value)
+    element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }))
+  })
+}
+
 describe("a new invoice", () => {
+  beforeEach(() => draw())
+
   it("shows the number it is going to get", () => {
     expect(Array.from(container.querySelectorAll("input")).map((input) => input.value)).toContain("INV-2026-00007")
   })
@@ -99,5 +120,41 @@ describe("an invoice nobody named", () => {
     expect(defaultInvoiceTitle("en", "2026-12-23")).toBe("Invoice 23/12/2026")
     expect(defaultInvoiceTitle(null, "2026-12-23")).toBe("Hesab-faktura 23.12.2026")
     expect([invoiceWord("ru"), invoiceWord(undefined), invoiceWord("de")]).toEqual(["Счёт", "Hesab-faktura", "Hesab-faktura"])
+  })
+})
+
+// Until 2026-12-27 «Save and send» marked the invoice sent and sent nothing, and the text of the conditions was lost.
+describe("saving a new invoice", () => {
+  const fill = async () => {
+    await type(container.querySelector<HTMLInputElement>("#invoice-company")!, "Nüm")
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
+    await act(async () => { container.querySelector('[data-testid="company-picker-option"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })) })
+    await settle()
+    await press(az.invoices.fromProducts)
+    await press("Qəhvə dənəli 1 kq")
+    await settle()
+  }
+
+  it("«Save and send» keeps a draft and opens the letter: «sent» is the mail's word", async () => {
+    await draw()
+    await fill()
+    const button = Array.from(container.querySelectorAll("button")).filter((one) => one.textContent?.trim() === az.invoices.saveAndSend).at(-1)
+    expect(button).toBeTruthy()
+    await act(async () => button!.click())
+    await settle()
+    expect(sent.map((one) => one.path)).toEqual(["/api/v1/invoices"])
+    expect(sent[0].body).toMatchObject({ status: "draft", companyId: "c-1", paymentTerms: "net15" })
+    expect(router.push).toHaveBeenCalledWith("/invoices/inv-9?send=1")
+  })
+
+  it("starts from the company's own days to pay and VAT", async () => {
+    await draw()
+    expect(Array.from(container.querySelectorAll("select")).map((select) => select.value)).toContain("net15")
+  })
+
+  it("a seller reads why there is no form", async () => {
+    await draw("sales")
+    expect(container.textContent).toContain(az.invoices.readOnly)
+    expect(container.querySelector("tbody input")).toBeNull()
   })
 })
