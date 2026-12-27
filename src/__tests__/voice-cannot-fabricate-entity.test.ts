@@ -358,7 +358,7 @@ describe("the actor behind every CRM audit entry", () => {
     ["src/lib/crm-commands/task/create-task.ts", /logAudit\(orgId, "create", "task"[\s\S]{0,160}userId/],
     ["src/lib/crm-commands/lead/create-lead.ts", /logAudit\(orgId, "create", "lead"[\s\S]{0,160}userId/],
     ["src/lib/crm-commands/lead/update-lead.ts", /logAudit\(orgId, "update", "lead"[\s\S]{0,160}userId/],
-    ["src/lib/crm-commands/lead/convert-lead-to-deal.ts", /logAudit\(organizationId, "convert", "lead"[\s\S]{0,200}userId/],
+    ["src/lib/crm-commands/lead/convert-lead-to-deal.ts", /logAudit\(orgId, "convert", "lead"[\s\S]{0,200}userId/],
     ["src/lib/crm-commands/deal/effects.ts", /logAudit\(organizationId, "create", "deal"[\s\S]{0,160}userId/],
   ]
 

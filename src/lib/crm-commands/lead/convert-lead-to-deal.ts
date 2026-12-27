@@ -148,14 +148,9 @@ function resolveConversionStage(
 
 function dispatchLeadConvertedEffects(
   organizationId: string,
-  actorUserId: string | null,
   lead: Lead,
   result: ConvertLeadToDealCommandResult,
 ): void {
-  logAudit(organizationId, "convert", "lead", lead.id, lead.contactName, {
-    newValue: { status: "converted", dealId: result.deal.id, contactId: result.contact.id },
-    userId: actorUserId ?? undefined,
-  })
   executeWorkflows(organizationId, "lead", "status_changed", lead).catch(() => {})
   notifyInLanguage({
     organizationId,
@@ -346,6 +341,12 @@ export async function convertLeadToDealCommand(
       where: { id: leadId, organizationId: orgId },
     })
     if (!convertedLead) throw notFoundError("Lead not found")
+    // Written with the conversion, not after it: this row is how the lead finds its deal (lib/leads/converted-deal), and a
+    // card opened at once used to say «converted» with no deal.
+    await logAudit(orgId, "convert", "lead", convertedLead.id, convertedLead.contactName, {
+      newValue: { status: "converted", dealId: deal.id, contactId: contact.id },
+      userId: userId ?? undefined,
+    }, tx)
 
     return {
       result: {
@@ -365,7 +366,6 @@ export async function convertLeadToDealCommand(
     dispatchDealCreatedEffects(orgId, transactionResult.result.deal, userId)
     dispatchLeadConvertedEffects(
       orgId,
-      userId,
       transactionResult.convertedLead,
       transactionResult.result,
     )
