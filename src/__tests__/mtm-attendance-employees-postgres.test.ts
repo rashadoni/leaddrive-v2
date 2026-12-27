@@ -1184,40 +1184,73 @@ pgDescribe("MTM office employees on real PostgreSQL", () => {
     expect(await tenant(automaticOrg, () => prisma.mtmDepartment.findUniqueOrThrow({ where: { id: departmentId! }, select: { name: true } }))).toEqual({ name: "Fictional stock" })
   })
 
-  // Owner, 2026-10-15: Today shows an administrator what is left to set up; each
-  // step is read from its own data, never from a stored "done" flag.
-  it("reads the setup checklist from the real tables, step by step", async () => {
-    const setup = await import("@/lib/mtm/attendance-setup")
+  // Owner, 2026-12-27: a new company answers five questions on «Bu gün»; each is read from the data it stands for, and
+  // only «just a button» and «I handed the app out» — which leave none — are kept.
+  it("reads the first steps of a new company from the real tables, question by question", async () => {
+    const setup = await import("@/lib/mtm/attendance-setup"), route = await import("@/app/api/v1/mtm/attendance/setup/route")
     const org = "employee-pg-setup", now = new Date("2026-10-15T08:00:00Z")
     await bypass(async () => {
       await prisma.organization.create({ data: { id: org, name: "Fictional setup organization", slug: org, modules: { "route-field": true, personnel: true } } })
       await prisma.mtmSetting.create({ data: { organizationId: org, key: "attendanceEnabled", value: true } })
     })
-    const read = () => tenant(org, () => setup.readAttendanceSetup(org, "Asia/Baku", now))
-    const done = async () => Object.fromEntries((await read()).map(step => [step.key, step.done]))
-    expect(await done()).toEqual({ hours: false, holidays: false, branches: false, leave: false, employees: false, app: false })
-    await bypass(async () => {
-      await prisma.user.create({ data: { id: "setup-admin", organizationId: org, name: "Fictional setup admin", email: "setup-admin@example.invalid", passwordHash: "fixture", role: "admin" } })
+    const read = (canEditCompany = true) => tenant(org, () => setup.readAttendanceSetup(org, "Asia/Baku", { canEditCompany, now }))
+    const left = async () => (await read()).steps.filter(step => !step.done).map(step => step.key)
+    expect(await read()).toMatchObject({ phase: "first", later: [], marking: null, hasBranch: false, employees: 0, people: [], firstMark: null })
+    expect(await left()).toEqual(["company", "hours", "employees", "marking", "app"])
+    // HR without the right to change settings is not asked for the company's details.
+    expect((await read(false)).steps.map(step => step.key)).toEqual(["hours", "employees", "marking", "app"])
+
+    const cardOf = async (id: string, role: string, name: string) => {
+      await prisma.user.create({ data: { id, organizationId: org, name, email: `${id}@example.invalid`, passwordHash: "fixture", role } })
       // With the provisioning trigger installed the new user already has a card.
-      if (!await prisma.mtmAgent.findFirst({ where: { organizationId: org, userId: "setup-admin" } })) {
-        await prisma.mtmAgent.create({ data: { id: randomUUID(), organizationId: org, userId: "setup-admin", name: "Fictional setup admin", role: "EMPLOYEE", attendanceParticipant: true } })
-      }
-      const card = (await prisma.mtmAgent.findFirstOrThrow({ where: { organizationId: org, userId: "setup-admin" } })).id
-      await prisma.mtmWorkCalendarDay.create({ data: { organizationId: org, date: new Date("2026-11-08T00:00:00Z"), kind: "PUBLIC_HOLIDAY", name: "Fictional holiday" } })
+      const made = await prisma.mtmAgent.findFirst({ where: { organizationId: org, userId: id } })
+      return made?.id ?? (await prisma.mtmAgent.create({ data: { id: randomUUID(), organizationId: org, userId: id, name, role: "EMPLOYEE", attendanceParticipant: true } })).id
+    }
+    await bypass(() => cardOf("setup-admin", "admin", "Fictional setup admin"))
+    // Whoever registered the company has a card from the first minute and is not its first employee.
+    expect(await read()).toMatchObject({ phase: "first", employees: 0 })
+    expect(await left()).toContain("employees")
+
+    const person = await bypass(async () => {
+      const id = await cardOf("setup-person", "viewer", "Fictional setup person")
+      await prisma.organization.update({ where: { id: org }, data: { settings: { invoice: { companyVoen: "1234567891", companyName: "Fictional MMC" } } } })
       await prisma.$executeRaw`INSERT INTO mtm_attendance_rules ("id","organizationId","effectiveFrom","timezone","startTime","endTime","lunchMinutes","lateGraceMinutes","weekendDays","createdBy")
         VALUES ('setup-rule', ${org}, '2026-10-01', 'Asia/Baku', '09:00', '18:00', 60, 10, ARRAY[0,6]::int[], 'setup-admin')`
+      return id
+    })
+    expect(await read()).toMatchObject({ phase: "first", employees: 1, inApp: 0, people: [{ name: "Fictional setup person", inApp: false }] })
+    expect(await left()).toEqual(["marking", "app"])
+
+    // The two answers without data, through the page's own route: by whoever runs the section, and nothing else.
+    const answer = (body: unknown) => tenant(org, () => route.POST(new NextRequest("http://localhost/api/v1/mtm/attendance/setup", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }), undefined as never))
+    web.current = { orgId: org, userId: "setup-admin", role: "admin", email: "setup-admin@example.invalid", name: "Fictional setup admin", principalType: "session" }
+    try {
+      expect((await answer({ marking: "guess" })).status).toBe(400)
+      expect((await answer({ marking: "button", shared: true })).status).toBe(400)
+      expect((await answer({ marking: "button" })).status).toBe(200)
+      expect(await left()).toEqual(["app"])
+      expect((await answer({ shared: true })).status).toBe(200)
+    } finally { web.current = null }
+    // All answered and nobody has marked: what can wait is offered.
+    expect(await read()).toMatchObject({ phase: "ready", marking: "button", later: ["holidays", "leave", "contracts", "pay"] })
+
+    // The office on the map with the QR rule on, and no screen at the door yet.
+    await bypass(async () => {
       await prisma.mtmAttendanceBranch.create({ data: { id: "setup-branch", organizationId: org } })
       await prisma.mtmAttendanceBranchRevision.create({ data: { organizationId: org, branchId: "setup-branch", version: 1, requestId: randomUUID(), requestHash: "a".repeat(64),
         name: "Fictional branch", address: "Fictional address", latitude: 40.4, longitude: 49.8, radiusMeters: 150, active: true, createdBy: "setup-admin" } })
-      await prisma.mtmAgentWorkday.create({ data: { organizationId: org, agentId: card, workDate: new Date("2026-10-14T00:00:00Z"), status: "COMPLETED", startedAt: new Date("2026-10-14T05:00:00Z") } })
+      await prisma.mtmSetting.create({ data: { organizationId: org, key: "attendanceBranchQrEnabled", value: true } })
+      await prisma.mtmWorkCalendarDay.create({ data: { organizationId: org, date: new Date("2026-11-08T00:00:00Z"), kind: "PUBLIC_HOLIDAY", name: "Fictional holiday" } })
+      await prisma.mtmAgentWorkday.create({ data: { organizationId: org, agentId: person, workDate: new Date("2026-10-14T00:00:00Z"), status: "COMPLETED", startedAt: new Date("2026-10-14T05:00:00Z") } })
     })
-    const steps = await read()
-    expect(Object.fromEntries(steps.map(step => [step.key, step.done]))).toEqual({ hours: true, holidays: true, branches: true, leave: false, employees: true, app: true })
-    expect(steps.find(step => step.key === "app")).toMatchObject({ count: 1, total: 1 })
+    expect(await read()).toMatchObject({ phase: "running", hasBranch: true, later: ["screen", "leave", "contracts", "pay"], firstMark: { name: "Fictional setup person", at: "2026-10-14T05:00:00.000Z" } })
+    // A company two months old is told of what its figures lack, not of papers it chose not to keep here.
+    const older = await tenant(org, () => setup.readAttendanceSetup(org, "Asia/Baku", { canEditCompany: true, now: new Date("2026-12-15T08:00:00Z") }))
+    expect(older).toMatchObject({ later: ["screen", "leave"], firstMark: null })
     // An archived branch (its latest revision inactive) no longer counts.
     await bypass(() => prisma.mtmAttendanceBranchRevision.create({ data: { organizationId: org, branchId: "setup-branch", version: 2, requestId: randomUUID(), requestHash: "b".repeat(64),
       name: "Fictional branch", address: "Fictional address", latitude: 40.4, longitude: 49.8, radiusMeters: 150, active: false, createdBy: "setup-admin" } }))
-    expect((await done()).branches).toBe(false)
+    expect(await read()).toMatchObject({ hasBranch: false })
   })
   it("adds a hidden CRM profile from the add form through its existing card without duplicating identity", async () => {
     const { readAttendancePhoneMatch } = await import("@/lib/mtm/attendance-phone-match")

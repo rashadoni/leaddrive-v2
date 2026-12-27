@@ -17,7 +17,8 @@ import type { AttendanceReviewItem } from "@/lib/mtm/attendance-request-review"
 import { ATTENDANCE_EXPLANATION_LOOKBACK_DAYS, type AttendanceExplanationDto } from "@/lib/mtm/attendance-explanation-contract"
 import type { MtmAttendanceReportRow } from "@/lib/mtm/attendance-report"
 import { addDateKeyDays, isDateKey } from "@/lib/mtm/mobile-week"
-import { MtmAttendanceSetupChecklist } from "@/components/mtm/attendance-setup-checklist"
+import { MtmAttendanceFirstSteps } from "@/components/mtm/attendance-first-steps"
+import { MtmAttendanceContinue, MtmAttendanceLater, MtmAttendanceNobodyYet, MtmAttendanceWorks, useAttendanceStart } from "@/components/mtm/attendance-start"
 import { MtmAttendanceBoard } from "@/components/mtm/attendance-today-board"
 
 const ATTENTION_LIMIT = 6
@@ -38,6 +39,7 @@ export function MtmAttendanceToday() {
   const ofExpected = (total: number) => total === 0 ? t("kpiDayOff") : t("kpiOf", { total })
   const format = useFormatter()
   const locale = useLocale()
+  const start = useAttendanceStart()
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -160,6 +162,8 @@ export function MtmAttendanceToday() {
   const recordHref = (employeeId: string, date: string) => `/mtm/attendance/recordings?${new URLSearchParams({ employeeId, date })}`
   const dayHref = (employeeId: string, date: string) => `/mtm/attendance/timesheet?${new URLSearchParams({ date, employeeId })}`
 
+  // A new company answers its first questions here before there is a day to show (owner, 2026-12-27).
+  if (start.open && start.setup) return <MtmAttendanceFirstSteps setup={start.setup} reload={start.reload} onClose={() => { start.setOpen(false); void load() }} />
   if (error) return <div className="space-y-3"><h1 className="text-2xl font-bold tracking-tight">{t("todayTitle")}</h1><p role="alert" className="text-sm text-destructive">{error}</p>
     <Button variant="outline" className="min-h-11" onClick={() => void load()}>{a("reportReload")}</Button></div>
 
@@ -193,12 +197,15 @@ export function MtmAttendanceToday() {
         <p className="text-sm text-muted-foreground first-letter:uppercase">{data ? dateLabel(data.today, { weekday: "long", day: "numeric", month: "long" }) : " "}</p></div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/mtm/attendance/recordings" prefetch={false}><Plus className="mr-2 h-4 w-4" aria-hidden="true" />{t("recordDay")}</Link></Button>
-        <Button asChild className="min-h-11 rounded-full"><Link href="/mtm/attendance/timesheet" prefetch={false}><FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />{month ? t("openTimesheet", { month }) : t("timesheetTitle")}</Link></Button>
+        <Button asChild variant={start.setup?.phase === "first" ? "outline" : "default"} className="min-h-11 rounded-full"><Link href="/mtm/attendance/timesheet" prefetch={false}><FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />{month ? t("openTimesheet", { month }) : t("timesheetTitle")}</Link></Button>
       </div>
     </header>
 
-    {data ? <MtmAttendanceSetupChecklist year={data.today.slice(0, 4)} /> : null}
+    {start.setup ? <><MtmAttendanceContinue setup={start.setup} onOpen={() => start.setOpen(true)} /><MtmAttendanceWorks setup={start.setup} timezone={data?.timezone ?? "Asia/Baku"} />
+      {/* Nobody has marked yet: what can be done today comes before an empty day. */}
+      {start.setup.phase === "ready" ? <MtmAttendanceLater setup={start.setup} /> : null}</> : null}
 
+    {start.setup?.phase === "first" && start.setup.employees === 0 ? <MtmAttendanceNobodyYet /> : <>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {([
         { id: "arrived", label: t("kpiArrived"), icon: <LogIn className="h-4 w-4" />, tone: "green", value: summary?.arrived, unit: summary ? ofExpected(summary.expected) : null,
@@ -323,5 +330,7 @@ export function MtmAttendanceToday() {
         })}
       </div>
     </section> : null}
+    </>}
+    {start.setup?.phase === "running" ? <MtmAttendanceLater setup={start.setup} /> : null}
   </div>
 }

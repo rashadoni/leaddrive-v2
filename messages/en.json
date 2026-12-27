@@ -40838,42 +40838,6 @@
     "addEmployeeUserLimit": "The plan's user limit is reached. Free a seat or extend the plan.",
     "addEmployeeInvalid": "Check the name, number and email.",
     "addEmployeeFailed": "Couldn't add. Check the connection and try again.",
-    "setupTitle": "Attendance setup: {done} of {total} done",
-    "setupHint": "Until these steps are done, reports are wrong: days without rules read as absences, leave has no norm. Go through them in order — each takes a couple of minutes.",
-    "setupDo": "Set up",
-    "setupOpen": "Open",
-    "setupSteps": {
-      "hours": {
-        "title": "Working hours",
-        "todo": "When the day starts and when lateness counts",
-        "done": "Set"
-      },
-      "holidays": {
-        "title": "Holidays {year}",
-        "todo": "Enter the public holidays and moved days",
-        "done": "Days entered: {count}"
-      },
-      "branches": {
-        "title": "Branches",
-        "todo": "The office address — for the entrance QR code",
-        "done": "Branches: {count}"
-      },
-      "leave": {
-        "title": "Leave balances",
-        "todo": "Enter the employees' hire dates — the balance is counted from them",
-        "done": "Hire date recorded: {count} of {total}"
-      },
-      "employees": {
-        "title": "Employees",
-        "todo": "Add the people who mark arrival and departure",
-        "done": "Tracked: {count}"
-      },
-      "app": {
-        "title": "LeadDrive Time app",
-        "todo": "Nobody has marked in the app in the last 30 days",
-        "done": "Marking in the app: {count} of {total}"
-      }
-    },
     "preparation": {
       "title": "Employee preparation",
       "hint": "Settings for {date}. These are configuration facts, not confirmation that the phone works.",
@@ -56370,6 +56334,178 @@
       "MTM_ATTENDANCE_DOCUMENTS_OWN": "An administrator issues your own certificate.",
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
+    }
+  },
+  "attendanceFirst": {
+    "welcome": "Welcome, {name}!",
+    "welcomeNoName": "Welcome!",
+    "promise": "{count, plural, one {One question, and it works} other {# questions, and it works}}",
+    "now": "Now",
+    "then": "Later",
+    "done": "Done",
+    "next": "Next",
+    "skip": "I'll do it later",
+    "saving": "Saving…",
+    "failed": "Not saved. Try again.",
+    "loading": "Loading…",
+    "steps": {
+      "company": "Company",
+      "hours": "Hours",
+      "employees": "People",
+      "marking": "Marking",
+      "app": "App"
+    },
+    "company": {
+      "title": "What is your company's VÖEN?",
+      "text": "We take the name, address and director from the tax register.",
+      "find": "Find",
+      "finding": "Looking…",
+      "edit": "Edit",
+      "name": "Name",
+      "address": "Address",
+      "director": "Director",
+      "confirm": "Correct, next",
+      "byHand": "If the register did not find it, type it in.",
+      "needName": "Type the company's name.",
+      "live": "This is how your orders will look",
+      "order": "ORDER No. 1-K on hiring",
+      "orderText": "Aysel Nümunəvi is to be hired as a manager.",
+      "full": "No blanks left.",
+      "blank": "Type the VÖEN and the blanks fill in."
+    },
+    "hours": {
+      "title": "When does the working day start?",
+      "text": "Anyone on another schedule gets their own hours later.",
+      "days": "Which days do you work?",
+      "d5": "5 days",
+      "d5t": "Mon – Fri",
+      "d6": "6 days",
+      "d6t": "Mon – Sat",
+      "d7": "Every day",
+      "d7t": "Set shifts up later",
+      "start": "Starts",
+      "end": "Ends",
+      "earlier": "{what}: 30 minutes earlier",
+      "later": "{what}: 30 minutes later",
+      "grace": "How many minutes late is fine?",
+      "none": "None",
+      "minutes": "{count} minutes",
+      "holidays": "Add the {year} holidays",
+      "holidaysText": "The fixed ones now, Ramadan and Gurban once the government decides",
+      "holidaysFailed": "The hours are saved, the holidays are not. Add them in Settings.",
+      "live": "This is how it will count",
+      "came": "arrived {time}",
+      "onTime": "On time",
+      "lateWord": "Late",
+      "lunch": "Lunch {from}–{to} is not working time.",
+      "from": "Counted from {date}."
+    },
+    "employees": {
+      "title": "Who works for you?",
+      "text": "Start with two or three, add the rest later.",
+      "name": "Name",
+      "phone": "WhatsApp number",
+      "add": "Add",
+      "adding": "Adding…",
+      "needName": "Type the name.",
+      "open": "Open the People page",
+      "excel": "Have a list in Excel?",
+      "live": "Your team: {count}",
+      "empty": "Empty so far. Add the first person.",
+      "more": "and {count} more",
+      "seats": "People do not take user seats of your plan."
+    },
+    "marking": {
+      "title": "How should they mark arriving?",
+      "text": "Each on their own phone. You can change it later.",
+      "button": "Just a button",
+      "buttonText": "The simplest. Where it was pressed is not checked",
+      "qr": "QR at the door",
+      "qrText": "Scans the code on a tablet at the door",
+      "double": "QR and the phone's place",
+      "doubleText": "The strictest. The person gives consent",
+      "where": "Where is your office?",
+      "pick": "Show on the map",
+      "change": "Change the place",
+      "radius": "{meters} m around this point",
+      "needPlace": "Show the office on the map.",
+      "onMap": "The office is on the map.",
+      "office": "Office",
+      "pointOnly": "The point chosen on the map",
+      "afterQr": "You connect the tablet at the door later. Until then arrivals are recorded without the place confirmed.",
+      "afterDouble": "The phone's place is checked once you approve the consent text in Settings.",
+      "live": "This is what the person sees. Press it",
+      "came": "I'm here",
+      "scan": "Scan QR",
+      "marked": "Marked",
+      "idle": "Day not started",
+      "noPlace": "place not checked",
+      "inOffice": "at the office"
+    },
+    "app": {
+      "title": "Hand the app out",
+      "text": "Each signs in with their number; the code comes by WhatsApp.",
+      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Type your number, the code comes by WhatsApp\n3. Mark when you get to work",
+      "send": "Open the text in WhatsApp",
+      "sendText": "You choose the group and send it",
+      "print": "Print the leaflet",
+      "printText": "A QR and the steps, for the wall",
+      "finish": "Done",
+      "live": "In the app: {count} / {total}",
+      "in": "In",
+      "wait": "Waiting",
+      "self": "The list updates itself. No need to wait.",
+      "nobody": "Add people first."
+    },
+    "back": {
+      "title": "Next step: {step}",
+      "text": "{done} of {total} done, what you typed is kept",
+      "go": "Continue",
+      "empty": "You will see here who came today",
+      "emptyText": "As soon as the first person is added."
+    },
+    "ready": "All set. Waiting for the first mark.",
+    "works": "It works. First mark: {name}, {time}",
+    "worksText": "You can change the settings at any time.",
+    "laterTitle": "When you have time",
+    "open": "Open",
+    "laterItems": {
+      "company": {
+        "title": "Company details",
+        "text": "So orders have no blanks"
+      },
+      "hours": {
+        "title": "Working hours",
+        "text": "When the day starts and what counts as late"
+      },
+      "holidays": {
+        "title": "Holidays",
+        "text": "Without them a holiday counts as an absence"
+      },
+      "marking": {
+        "title": "The office's place",
+        "text": "For the QR code at the door"
+      },
+      "screen": {
+        "title": "The screen at the door",
+        "text": "Connect a tablet: it shows the QR code"
+      },
+      "consent": {
+        "title": "The consent text",
+        "text": "Approve it and the phone's place is checked"
+      },
+      "leave": {
+        "title": "Leave balances",
+        "text": "Type the hire dates and the balance counts itself"
+      },
+      "contracts": {
+        "title": "Labour contracts",
+        "text": "Made from the card, signed on the phone"
+      },
+      "pay": {
+        "title": "The first payroll",
+        "text": "Type the salaries; the month is counted from the timesheet"
+      }
     }
   },
   "personnelCompany": {
