@@ -3,19 +3,23 @@ import { createTranslator } from "next-intl"
 import { withRlsAuth } from "@/lib/with-rls"
 import { buildXlsxWorkbook, contentDispositionAttachment } from "@/lib/export/tabular"
 import { listSearchTerm } from "@/lib/list-view"
-import { BOARD_GROUPS, type BoardGroup } from "@/lib/invoices/board"
+import { BOARD_GROUPS, type AgeBucket, type BoardGroup } from "@/lib/invoices/board"
 import { loadBoardForFile } from "@/lib/invoices/board-store"
 
 const LANGUAGES = ["az", "ru", "en"]
 
-/** The invoices of the screen as an Excel file, in the reader's language (`lang`). Sums stay numbers: Excel adds them. */
-export const GET = withRlsAuth("invoices", "read", async (req, { orgId }) => {
+/** The invoices of the screen as an Excel file, in the reader's language (`lang`), narrowed as the screen is. Sums stay numbers: Excel adds them. */
+export const GET = withRlsAuth("invoices", "export", async (req, { orgId }) => {
   const params = req.nextUrl.searchParams
   const group = params.get("group")
+  const age = params.get("age")
   const locale = LANGUAGES.includes(params.get("lang") ?? "") ? params.get("lang")! : "az"
   try {
     const t = createTranslator({ locale, messages: (await import(`../../../../../../../messages/${locale}.json`)).default, namespace: "invoiceBoard" })
-    const rows = await loadBoardForFile(orgId, { group: (BOARD_GROUPS as readonly string[]).includes(group ?? "") ? (group as BoardGroup) : null, search: listSearchTerm(params) })
+    const rows = await loadBoardForFile(orgId, {
+      group: (BOARD_GROUPS as readonly string[]).includes(group ?? "") ? (group as BoardGroup) : null, age: age && /^[0-3]$/.test(age) ? (Number(age) as AgeBucket) : null,
+      currency: params.get("currency")?.toUpperCase() || null, search: listSearchTerm(params), dealId: params.get("dealId"),
+    })
     const workbook = buildXlsxWorkbook([{
       name: t("title"),
       headers: ["number", "customer", "for", "issued", "due", "state", "late", "total", "paid", "left", "currency"].map((key) => t(`file.${key}`)),

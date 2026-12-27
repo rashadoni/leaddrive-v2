@@ -206,6 +206,12 @@ pgDescribe("«Счета» on a real Postgres", () => {
     const sheet = workbook.worksheets[0]
     expect(sheet.rowCount).toBe(2)
     expect(sheet.getRow(2).values).toEqual(expect.arrayContaining(["LATE", "«Sahil Kafe» MMC", 40, 1000, 400, 600, "AZN"]))
+    // A bar of the band: the file holds what the list shows, not every invoice.
+    await workbook.xlsx.load(await (await file(request("/api/v1/invoices/board/export?lang=az&age=0&currency=AZN"), {})).arrayBuffer() as never)
+    expect(workbook.worksheets.at(-1)!.rowCount).toBe(1)
+    // Taking the list away as a file is a right of its own.
+    as("sales")
+    expect((await file(request("/api/v1/invoices/board/export?lang=az"), {})).status).toBe(403)
   })
 
   it("a reminder says what is left in the document's words, with the page and the PDF; the invoice stays in its state", async () => {

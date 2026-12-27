@@ -35,7 +35,7 @@ export function InvoiceBoard() {
   const words = useInvoiceWords()
   const { t, locale, money } = words
   const params = useSearchParams()
-  const { canWrite } = useInvoiceAccess()
+  const { canWrite, canExport } = useInvoiceAccess()
   useAutoTour("invoices")
   const view: View = (VIEWS as readonly string[]).includes(params?.get("view") ?? "") ? (params!.get("view") as View) : "bills"
   const group = (BOARD_GROUPS as readonly string[]).includes(params?.get("group") ?? "") ? (params!.get("group") as BoardGroup) : null
@@ -89,7 +89,8 @@ export function InvoiceBoard() {
   const pick = (next: Record<string, string | null>) => { setOpen(null); setTake(STEP); go(next) }
   const bare = board?.empty === true
   const all = board ? BOARD_GROUPS.reduce((sum, id) => sum + board.counts[id], 0) : 0
-  const file = `/api/v1/invoices/board/export?lang=${locale}${group ? `&group=${group}` : ""}${search ? `&search=${encodeURIComponent(search)}` : ""}`
+  const picked = new URLSearchParams(Object.entries({ lang: locale, group, age: age === null ? null : String(age), currency: age === null ? null : currency, dealId, search }).filter((pair): pair is [string, string] => !!pair[1]))
+  const file = `/api/v1/invoices/board/export?${picked}`
 
   const steps = (
     <section className={cn(PANEL, "grid gap-x-8 gap-y-3 p-5 @[760px]:grid-cols-3")} data-testid="board-guide-text">
@@ -104,7 +105,7 @@ export function InvoiceBoard() {
         {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
           <Button variant={view === "figures" ? "selected" : "ghost"} className="h-11 !rounded-xl text-[15px] max-[640px]:hidden" aria-pressed={view === "figures"} onClick={() => pick({ view: view === "figures" ? null : "figures" })}><BarChart3 aria-hidden />{t("view.figures")}</Button>
-          <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:hidden"><a href={file} data-testid="board-file"><Download aria-hidden />Excel</a></Button>
+          {canExport && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:hidden"><a href={file} data-testid="board-file"><Download aria-hidden />Excel</a></Button>}
           {canWrite && <Button asChild data-crm-accent="" className="h-11 !rounded-xl px-5 text-[15px] max-[480px]:flex-1" data-tour-id="invoices-new"><Link href="/invoices/create"><Plus aria-hidden />{t("new")}</Link></Button>}
         </>}
       </header>

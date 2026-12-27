@@ -98,6 +98,10 @@ async function scene(orgId: string, now: Date) {
   return { today: organizationToday(org?.settings, now).today, own }
 }
 
+/** A bar of the band counts unpaid invoices of its age in its currency; nothing pressed — every invoice. */
+const inAge = (query: Pick<BoardQuery, "age" | "currency">, row: BoardRow): boolean =>
+  query.age == null || ((row.group === "late" || row.group === "wait") && row.age === query.age && (!query.currency || row.currency === query.currency))
+
 export async function loadInvoiceBoard(orgId: string, query: BoardQuery, now = new Date()): Promise<BoardAnswer> {
   const { today, own } = await scene(orgId, now)
   const narrow: Prisma.InvoiceWhereInput[] = [searchWhere(query.search), query.dealId ? { dealId: query.dealId } : null].filter((part): part is Prisma.InvoiceWhereInput => !!part)
@@ -106,8 +110,7 @@ export async function loadInvoiceBoard(orgId: string, query: BoardQuery, now = n
   const take = Math.min(Math.max(query.take ?? 20, 1), 500)
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
 
-  const inAge = (row: BoardRow) => query.age == null || (row.age === query.age && (!query.currency || row.currency === query.currency))
-  const open = all.filter((row) => (!found || found.has(row.id)) && inAge(row))
+  const open = all.filter((row) => (!found || found.has(row.id)) && inAge(query, row))
   const statuses: Record<"draft" | "paid" | "off", Prisma.InvoiceWhereInput> = {
     draft: { status: "draft" },
     // In the whole list — what came in this month; pressed by itself — every paid invoice.
@@ -174,11 +177,11 @@ export async function loadCustomerDebts(orgId: string, search: string | undefine
   return { customers: customers.slice(0, CUSTOMERS_MAX), count: customers.length }
 }
 
-/** Every invoice of the picked group for the Excel file, in the order of the screen. */
-export async function loadBoardForFile(orgId: string, query: Pick<BoardQuery, "group" | "search">, now = new Date()): Promise<BoardRow[]> {
+/** Every invoice of what is picked on the screen — group, bar of the band, search, deal — for the Excel file, in its order. */
+export async function loadBoardForFile(orgId: string, query: Omit<BoardQuery, "take">, now = new Date()): Promise<BoardRow[]> {
   const { today, own } = await scene(orgId, now)
-  const search = searchWhere(query.search)
-  const invoices: Stored[] = await prisma.invoice.findMany({ where: { organizationId: orgId, ...(search ? { AND: [search] } : {}) }, select: SELECT, take: OPEN_MAX, orderBy: { createdAt: "desc" } })
-  const rows = invoices.map((invoice) => toRow(invoice, today, own)).filter((row) => !query.group || row.group === query.group)
+  const narrow: Prisma.InvoiceWhereInput[] = [searchWhere(query.search), query.dealId ? { dealId: query.dealId } : null].filter((part): part is Prisma.InvoiceWhereInput => !!part)
+  const invoices: Stored[] = await prisma.invoice.findMany({ where: { organizationId: orgId, ...(narrow.length > 0 ? { AND: narrow } : {}) }, select: SELECT, take: OPEN_MAX, orderBy: { createdAt: "desc" } })
+  const rows = invoices.map((invoice) => toRow(invoice, today, own)).filter((row) => (!query.group || row.group === query.group) && inAge(query, row))
   return BOARD_GROUPS.flatMap((id) => { const of = rows.filter((row) => row.group === id); return id === "late" || id === "wait" ? of.sort(byUrgency) : of })
 }

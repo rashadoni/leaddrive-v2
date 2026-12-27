@@ -167,6 +167,7 @@ describe("the list", () => {
     expect(asked.at(-1)).toBe("/api/v1/invoices/board?age=1&currency=AZN&take=20")
     await press(byId("group-draft"))
     expect(window.location.search).toBe("?group=draft")
+    expect(byId("board-file")!.getAttribute("href")).toMatch(/lang=az.*age=1.*currency=AZN/)
   })
 
   it("a seller reads the list and is offered no button the server would refuse", async () => {
@@ -174,6 +175,7 @@ describe("the list", () => {
     await show()
     for (const id of ["row-remind", "row-pay", "row-send", "remind-late"]) expect(byId(id), id).toBeNull()
     expect(container.textContent).not.toContain(words.new)
+    expect(byId("board-file")).toBeNull()
   })
 })
 
