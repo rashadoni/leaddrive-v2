@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { OpeningAssistant } from "@/components/erp/opening-assistant"
-import { Back, Failed, Page, SectionHead, useWholeDay, Waiting } from "@/components/erp/opening-parts"
+import { Back, BeginSteps, Failed, Page, SectionHead, useWholeDay, Waiting } from "@/components/erp/opening-parts"
 import { homePage, sectionPage, useOpeningHome, type OpeningHomeWork } from "@/components/erp/opening-state"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { MonthField } from "@/components/erp/month-field"
@@ -42,12 +42,13 @@ export function OpeningPage() {
   )
   if (!home.openingOn || changing) return <Page>{changing ? <Back href={homePage(home.legalEntityId)}>{t("title")}</Back> : back}{organizations}<DayChoice work={work} home={home} mayWrite={data.mayWrite} onStop={changing ? () => setChanging(false) : null} onDone={() => setChanging(false)} /></Page>
   const looks = <LookSwitch look={look} onChange={setLook} />
-  if (look === "sheet") return <Page>{back}<OpeningAssistant home={home} organizations={organizations} looks={looks} mayWrite={data.mayWrite} onDay={() => setChanging(true)} /></Page>
+  const live = data.trial?.state === "live", signed = data.trial?.signed === true
+  if (look === "sheet") return <Page>{back}<OpeningAssistant home={home} live={live} signed={signed} organizations={organizations} looks={looks} mayWrite={data.mayWrite} onDay={() => setChanging(true)} /></Page>
   return (
     <Page>
       {back}
       <Failed text={failed} />
-      <Head home={home} looks={looks} organizations={organizations} mayWrite={data.mayWrite} onDay={() => setChanging(true)} />
+      <Head home={home} live={live} signed={signed} looks={looks} organizations={organizations} mayWrite={data.mayWrite} onDay={() => setChanging(true)} />
       <div className="grid items-start gap-4 @[62rem]:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]">
         <Tiles home={home} mayWrite={data.mayWrite} />
         <div className="grid gap-4"><Balance home={home} /><FromExcel home={home} /></div>
@@ -56,13 +57,14 @@ export function OpeningPage() {
   )
 }
 
-function Head({ home, looks, organizations, mayWrite, onDay }: { home: OpeningHome; looks: React.ReactNode; organizations: React.ReactNode; mayWrite: boolean; onDay: () => void }) {
+function Head({ home, live, signed, looks, organizations, mayWrite, onDay }: { home: OpeningHome; /** The work has begun: the way to it is not drawn. */ live: boolean; signed: boolean; looks: React.ReactNode; organizations: React.ReactNode; mayWrite: boolean; onDay: () => void }) {
   const t = useTranslations("erpWork.opening")
   const wholeDay = useWholeDay()
   return (
     <section className={cn(BLOCK, "space-y-4")}>
       <SectionHead picture="opening" title={t("title")} looks={<>{organizations}{looks}</>} guide="opening"
         text={<>{home.legalEntityName} · <span data-testid="opening-day">{wholeDay(home.openingOn!)}</span>{mayWrite && <> · <button type="button" onClick={onDay} className={cn("font-semibold hover:underline", GO)} data-testid="opening-change-day">{t("changeDay")}</button></>}</>} />
+      {!live && <BeginSteps at="enter" organization={home.legalEntityId} finished={signed ? ["check"] : []} />}
     </section>
   )
 }

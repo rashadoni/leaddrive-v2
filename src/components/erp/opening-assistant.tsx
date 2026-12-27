@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Search } from "lucide-react"
-import { SectionHead } from "@/components/erp/opening-parts"
+import { BeginSteps, SectionHead } from "@/components/erp/opening-parts"
 import { sectionPage } from "@/components/erp/opening-state"
 import { figure, GO } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 /** What nearly everyone enters; the rest of the chart is one tick away. */
 const EVERYDAY: ReadonlySet<string> = new Set(["205.01", "211.01", ADVANCES_VAT_ACCOUNT, "221.01", "223.01", "241.03", "243.01", BUDGET_ACCOUNT, "531.01", "543.01"])
 
-export function OpeningAssistant({ home, organizations, looks, mayWrite, onDay }: { home: OpeningHome; organizations: ReactNode; looks: ReactNode; mayWrite: boolean; onDay: () => void }) {
+export function OpeningAssistant({ home, live, signed, organizations, looks, mayWrite, onDay }: { home: OpeningHome; live: boolean; signed: boolean; organizations: ReactNode; looks: ReactNode; mayWrite: boolean; onDay: () => void }) {
   const s = useTranslations("erpWork.opening.assistant")
   const router = useRouter()
   const [tab, setTab] = useState<"accounts" | "sales">("accounts")
@@ -46,6 +46,7 @@ export function OpeningAssistant({ home, organizations, looks, mayWrite, onDay }
     <section className={cn(BLOCK, "space-y-4")} data-testid="opening-assistant">
       <SectionHead picture="opening" title={s("title")} looks={<>{organizations}{looks}</>} guide="opening"
         text={<>{s("organization")}: <b className="text-foreground">{home.legalEntityName}</b> · {s("day")}: {mayWrite ? <button type="button" onClick={onDay} className={cn("font-semibold tabular-nums hover:underline", GO)} data-testid="assistant-day">{documentDateText(openingMoment(home.openingOn!)).slice(0, 10)}</button> : documentDateText(openingMoment(home.openingOn!)).slice(0, 10)}</>} />
+      {!live && <BeginSteps at="enter" organization={home.legalEntityId} finished={signed ? ["check"] : []} />}
       <div className="flex flex-wrap gap-x-1 border-b" role="tablist">{(["accounts", "sales"] as const).map((one) => <button key={one} type="button" role="tab" aria-selected={tab === one} onClick={() => setTab(one)} data-testid={`assistant-tab-${one}`} className={cn("-mb-px min-h-11 border-b-[3px] px-3.5 font-bold", tab === one ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{s(`tabs.${one}`)}</button>)}</div>
       {tab === "sales" ? (
         <div className="space-y-3" data-testid="assistant-sales">

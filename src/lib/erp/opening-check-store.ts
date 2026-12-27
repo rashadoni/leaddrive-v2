@@ -12,9 +12,10 @@ import { inTransaction } from "@/lib/erp/document-writes"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { dayAfter } from "@/lib/erp/opening-balances"
 import {
-  checkRows, countRows, OPENING_KINDS, signingStops, TRIAL_GROUPS, trialGroup, vatQuestions,
+  checkRows, countRows, moreAccounts, OPENING_KINDS, signingStops, TRIAL_GROUPS, trialGroup, vatQuestions,
   type CheckCounts, type CheckRow, type Decided, type OldBalance, type TrialGroup, type VatDecision, type VatQuestion, type VatRowSaid,
 } from "@/lib/erp/opening-check"
+import { organizationClock } from "@/lib/erp/organization-clock"
 import { holdOpening, readOpeningHome } from "@/lib/erp/opening-balances-store"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -36,7 +37,7 @@ export interface Signature { signedBy: string; signedAt: string; reason: string;
 export interface TrialCount { total: number; groups: { group: TrialGroup; count: number }[]; /** Of them on the day of the balances or before it. */ earlier: number }
 export interface OpeningCheck {
   legalEntityId: string; legalEntityName: string; openingOn: string; startsOn: string; state: "setup" | "live"; startedBy: string; startedAt: string | null
-  rows: CheckRow[]; others: OldBalance[]; counts: CheckCounts; questions: VatQuestion[]; signature: Signature | null; fingerprint: string
+  rows: CheckRow[]; others: OldBalance[]; /** Accounts nothing stands on yet. */ more: CheckRow[]; counts: CheckCounts; questions: VatQuestion[]; signature: Signature | null; fingerprint: string
   /** Sections written and not posted: nothing of them is in the books yet. */ drafts: number
   hasBalances: boolean; total: string; trial: TrialCount; kept: { items: number; companies: number; contracts: number }
 }
@@ -90,7 +91,8 @@ export async function readOpeningCheck(orgId: string, legalEntityId: string): Pr
   const home = await readOpeningHome(orgId, legalEntityId)
   const openingOn = home.openingOn
   if (!openingOn) throw new ErpRefusal("OPENING_DAY_REQUIRED", 409)
-  const [entity, chart, said, decisions, opening, signed, started, trial, fingerprint, items, companies, contracts] = await Promise.all([
+  const [clock, entity, chart, said, decisions, opening, signed, started, trial, fingerprint, items, companies, contracts] = await Promise.all([
+    organizationClock(orgId),
     prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { state: true } }) as Promise<{ state: string } | null>,
     readChart(orgId),
     prisma.erpOpeningCheck.findMany({ where: { organizationId: orgId, legalEntityId }, orderBy: { account: "asc" } }) as Promise<{ account: string; name: string; balance: unknown }[]>,
@@ -99,15 +101,21 @@ export async function readOpeningCheck(orgId: string, legalEntityId: string): Pr
     prisma.product.count({ where: { organizationId: orgId } }) as Promise<number>, prisma.company.count({ where: { organizationId: orgId } }) as Promise<number>, prisma.erpContract.count({ where: { organizationId: orgId, legalEntityId } }) as Promise<number>,
   ])
   const { rows, others } = checkRows(chart, home.table.filter((row) => !row.group).map((row) => ({ account: row.code, debit: row.debit, credit: row.credit })), said.map((one) => ({ account: one.account, name: one.name, balance: money(one.balance) })))
-  const decided = decisions.map((one): Decided => ({ settlementDocumentId: one.settlementDocumentId, account: one.account, amount: money(one.amount), decision: one.decision as VatDecision, month: dayOf(one.month)?.slice(0, 7) ?? null, authorName: one.authorName, decidedAt: one.createdAt.toISOString() }))
+  const decided = decisions.map((one): Decided => ({ settlementDocumentId: one.settlementDocumentId, account: one.account, amount: money(one.amount), decision: one.decision as VatDecision, month: dayOf(one.month)?.slice(0, 7) ?? null, authorName: one.authorName, decidedAt: clock(one.createdAt) }))
   const goods = home.goods.documents
   return {
-    legalEntityId, legalEntityName: home.legalEntityName, openingOn, startsOn: dayAfter(openingOn), state: entity?.state === "live" ? "live" : "setup", startedBy: started?.authorName ?? "", startedAt: started?.createdAt.toISOString() ?? null,
-    rows, others, counts: countRows(rows), questions: vatQuestions(opening.vat, opening.debts, rows, decided), fingerprint,
-    signature: signed && { signedBy: signed.authorName, signedAt: signed.createdAt.toISOString(), reason: signed.reason, compared: signed.compared, differences: signed.differences, holds: signed.fingerprint === fingerprint && dayOf(signed.openingOn) === openingOn },
+    legalEntityId, legalEntityName: home.legalEntityName, openingOn, startsOn: dayAfter(openingOn), state: entity?.state === "live" ? "live" : "setup", startedBy: started?.authorName ?? "", startedAt: started ? clock(started.createdAt) : null,
+    rows, others, more: moreAccounts(chart, rows), counts: countRows(rows), questions: vatQuestions(opening.vat, opening.debts, rows, decided), fingerprint,
+    signature: signed && { signedBy: signed.authorName, signedAt: clock(signed.createdAt), reason: signed.reason, compared: signed.compared, differences: signed.differences, holds: signed.fingerprint === fingerprint && dayOf(signed.openingOn) === openingOn },
     drafts: home.sections.filter((one) => one.lines > 0 && one.state !== "posted").length + goods.filter((one) => one.state !== "posted").length,
     hasBalances: home.sections.some((one) => one.lines > 0) || goods.length > 0, total: home.totals.debit, trial, kept: { items, companies, contracts },
   }
+}
+
+/** For the head of every screen of the balances: is it the trial still, and do the balances stand signed. */
+export async function readTrialState(orgId: string, legalEntityId: string, openingOn: string): Promise<{ state: "setup" | "live"; signed: boolean }> {
+  const [entity, signed] = await Promise.all([prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { state: true } }) as Promise<{ state: string } | null>, lastStep(orgId, legalEntityId, "checked")])
+  return { state: entity?.state === "live" ? "live" : "setup", signed: signed !== null && dayOf(signed.openingOn) === openingOn && signed.fingerprint === (await fingerprintOf(orgId, legalEntityId, openingOn)) }
 }
 
 // Writing

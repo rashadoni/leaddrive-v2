@@ -50,6 +50,12 @@ export function checkRows(chart: readonly ChartAccount[], entered: readonly { ac
   })
   return { rows, others: old.filter((one) => !rows.some((row) => row.account === one.account) && units(one.balance) !== 0n) }
 }
+/** The accounts a person may still add before a file is loaded, by the chart. */
+export const moreAccounts = (chart: readonly ChartAccount[], rows: readonly CheckRow[]): CheckRow[] => EVERYDAY_ACCOUNTS.flatMap((code): CheckRow[] => {
+  const one = chart.find((it) => it.code === code)
+  const thing = thingOf(code)
+  return !one || !thing || rows.some((row) => row.account === code) ? [] : [{ account: code, name: one.name, thing, side: OWED.includes(thing) ? "owes" : "has", old: null, entered: "0.00", difference: "0.00" }]
+})
 export const differs = (row: Pick<CheckRow, "difference">): boolean => units(row.difference) !== 0n
 /** A figure as its side reads it: what is owed is not shown with a minus. */
 export const shownFigure = (row: Pick<CheckRow, "side">, signed: string): string => (row.side === "owes" ? text(-units(signed)) : text(units(signed)))

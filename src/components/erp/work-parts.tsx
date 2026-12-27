@@ -120,12 +120,12 @@ export function PlacesLegend({ places }: { places: readonly { id: string; name: 
 }
 
 /** The steps of a document: what is behind can be pressed, what is ahead waits. */
-export function StepsBar<S extends string>({ steps, at, reached, onGo }: { steps: readonly { key: S; name: string }[]; at: S; /** How far the person has been. */ reached: number; onGo: (key: S) => void }) {
+export function StepsBar<S extends string>({ steps, at, reached, onGo, finished }: { steps: readonly { key: S; name: string }[]; at: S; /** Which are really done, when being behind does not say it. */ finished?: readonly S[]; /** How far the person has been. */ reached: number; onGo: (key: S) => void }) {
   const now = steps.findIndex((one) => one.key === at)
   return (
     <ol className="mb-5 flex gap-2" data-testid="document-steps">
       {steps.map((one, index) => {
-        const done = index < now
+        const done = finished ? finished.includes(one.key) && index !== now : index < now
         return (
           <li key={one.key} className="min-w-0 flex-1">
             <button type="button" onClick={() => onGo(one.key)} disabled={index > reached} aria-current={index === now ? "step" : undefined} data-testid={`step-${one.key}`}
