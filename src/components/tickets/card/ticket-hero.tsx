@@ -135,7 +135,7 @@ export function TicketHero({ ticket, from, stages, now, busy, closesAt, onStatus
           return (
             <li key={stage.key} className="-mr-[11px] flex min-w-[6.6rem] flex-1 last:mr-0">
               <button
-                type="button" disabled={busy} aria-current={here ? "step" : undefined} data-stage={stage.key}
+                type="button" disabled={busy} aria-current={here ? "step" : undefined} data-stage={stage.key} data-crm-color-role="status"
                 onClick={() => { if (here) return; if (stage.key === "resolved") setAsking(true); else onStatus(stage.key) }}
                 className={cn(
                   "flex min-h-[52px] w-full items-center justify-center gap-2 bg-white/[0.07] px-3 py-1.5 text-center text-[12px] font-semibold leading-tight text-[#dcc9ba] transition-colors hover:bg-white/[0.16] focus-visible:outline-none focus-visible:underline motion-reduce:transition-none @[760px]:text-sm",
