@@ -400,7 +400,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
     const billId = await newBill("100")
     await payBill(post(payUrl(billId), { amount: "30" }), idParams(billId))
     await payBill(post(payUrl(billId), { amount: "70" }), idParams(billId))
-    const wrong = (await paymentsOf(billId)).find((payment) => payment.amount.toFixed(2) === "70.00")!
+    const wrong = (await paymentsOf(billId)).find((payment: { amount: { toFixed: (digits: number) => string } }) => payment.amount.toFixed(2) === "70.00")!
     const off = () => takeOff(remove(`${payUrl(billId)}/${wrong.id}`), { params: Promise.resolve({ id: billId, paymentId: wrong.id }) })
     expect((await off()).status).toBe(403)
     signIn("admin")

@@ -390,7 +390,7 @@ describe("PUT /api/v1/invoices/:id", () => {
     )
 
     expect(res.status).toBe(200)
-    const written = Object.assign({}, ...vi.mocked(prisma.invoice.updateMany).mock.calls.map(([call]) => (call as { data: object }).data))
+    const written = Object.assign({}, ...(vi.mocked(prisma.invoice.updateMany).mock.calls as Array<[{ data: object }]>).map(([call]) => call.data))
     expect(written).toMatchObject({ notes: null, contactId: null, voen: null, dueDate: null, termsAndConditions: null, paymentTerms: "due_on_receipt" })
     expect((vi.mocked(prisma.invoiceItem.createMany).mock.calls[0][0] as { data: unknown[] }).data[0]).toMatchObject({ name: "Quraşdırma", customFields: { unit: "ədəd" } })
   })

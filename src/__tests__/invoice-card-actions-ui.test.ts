@@ -180,7 +180,7 @@ describe("correcting an invoice", () => {
       await press(all().find((one) => one.textContent?.includes(words.notes)))
       await type([...container.querySelectorAll("textarea")].find((one) => one.value === "Köhnə qeyd")!, "")
     }
-    await press(all().find((one) => one.textContent?.trim() === ru.common.save || one.textContent?.trim() === words.saveChanges))
+    await press(all().find((one) => one.textContent?.trim() === ru.common.save))
     expect(sent[0]).toMatchObject({ method: "PUT", path: "/api/v1/invoices/inv-1" })
     expect(sent[0].body).toMatchObject({ taxRate: 0.08, notes: null, items: [expect.objectContaining({ customFields: { unit: "ədəd" } })] })
   })
