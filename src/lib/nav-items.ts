@@ -551,6 +551,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/accounts", icon: Waypoints, tKey: "accountingAccountRules", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/access", icon: UsersRound, tKey: "accountingAccess", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  // «Помощник ввода остатков» (ERP card 042): what an organization had and owed on the evening before its books begin.
+  { module: "accounting", href: "/accounting/settings/opening", icon: Scale, tKey: "accountingOpening", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // «Параметры учёта → НДС → Способ расчёта НДС» (ERP card 014).
   { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", searchKeys: ["reportsFormer"], group: "Analytics" },

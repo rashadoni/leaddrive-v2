@@ -27022,6 +27022,8 @@ model ErpLegalEntity {
   /// "setup" — works on trial data; "live". Only the reset and the launch change it.
   state          String   @default("setup")
   resetNumber    Int      @default(0)
+  /// «Дата ввода остатков» (card 042): the last day of a month, the day before the books begin.
+  openingOn      DateTime? @db.Date
   createdById    String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -27577,6 +27579,43 @@ model ErpVatWriteoffLine {
   @@id([organizationId, documentId, lineNo])
   @@index([organizationId, settlementDocumentId], map: "erp_vat_writeoff_lines_settlement_idx")
   @@map("erp_vat_writeoff_lines")
+}
+
+/// The table of «Ввод остатков» (ERP card 042): each section fills its own columns.
+model ErpOpeningLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  /// «Документ расчётов» the program made for the row; of the VAT — the one of the debt it belongs to.
+  settlementDocumentId String?
+  /// "debt" | "advance"
+  debtKind             String?
+  counterpartyId       String?
+  contractId           String?
+  paperNumber          String    @default("")
+  paperDate            DateTime? @db.Date
+  /// «Вид списания оплаты»: "vat18" | "vat0" | "exempt"
+  vatKind              String?
+  /// «Сумма включает НДС (18 %)», «Это полная оплата НДС».
+  includesVat          Boolean   @default(false)
+  wholeVat             Boolean   @default(false)
+  itemKind             String?
+  vatAccount           String?
+  vatRate              String?
+  /// The balance; of the VAT — «без НДС».
+  amount               Decimal   @default(0) @db.Decimal(18, 2)
+  vat                  Decimal   @default(0) @db.Decimal(18, 2)
+  /// "cash" | "bank"; of the budget "owed" | "overpaid"
+  place                String?
+  bankAccountId        String?
+  /// «Вид платежа в бюджет»: "tax" | "interest" | "fine"
+  budgetKind           String?
+  /// The payment of the CRM taken before the books began (rule CH-08).
+  takesPaymentId       String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_opening_lines_settlement_idx")
+  @@map("erp_opening_lines")
 }
 
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.

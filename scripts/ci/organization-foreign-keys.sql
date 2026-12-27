@@ -209,6 +209,7 @@ BEGIN
     'erp_item_vat_rates',
     'erp_legal_entities',
     'erp_nomenclature_groups',
+    'erp_opening_lines',
     'erp_operation_lines',
     'erp_other_income_expenses',
     'erp_payment_lines',

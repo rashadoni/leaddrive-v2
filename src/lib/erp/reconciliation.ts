@@ -17,7 +17,7 @@ const abs = (sum: bigint) => (sum < 0n ? -sum : sum)
 
 const WORDS: Partial<Record<BookKind, readonly [ours: string, theirs: string]>> = {
   sale: ["Продажа", "Приход"], receipt: ["Приход", "Продажа"], bank_in: ["Оплата", "Оплата"], bank_out: ["Оплата", "Оплата"], cash_in: ["Оплата", "Оплата"], cash_out: ["Оплата", "Оплата"],
-  debt_adjustment: ["Корректировка долга", "Корректировка долга"], customer_return: ["Возврат от покупателя", "Возврат поставщику"], supplier_return: ["Возврат поставщику", "Возврат от покупателя"], receipt_correction: ["Корректировка прихода", "Корректировка продажи"],
+  opening_balance: ["Ввод остатков", "Ввод остатков"], debt_adjustment: ["Корректировка долга", "Корректировка долга"], customer_return: ["Возврат от покупателя", "Возврат поставщику"], supplier_return: ["Возврат поставщику", "Возврат от покупателя"], receipt_correction: ["Корректировка прихода", "Корректировка продажи"],
 }
 export const actDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
 /** «Продажа (30.01.2024)», and at the other side «Приход (30.01.2024)»; a storno names what it takes back. */

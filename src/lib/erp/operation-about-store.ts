@@ -9,6 +9,7 @@ import { RETURN_KINDS, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { VAT_RATES } from "@/lib/erp/nomenclature"
 import { MONEY_KINDS } from "@/lib/erp/money-documents"
+import { BUDGET_KIND_NAMES } from "@/lib/erp/opening-balances"
 import { isListed, type AboutValue, type ListedAbout } from "@/lib/erp/operations"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
@@ -18,7 +19,7 @@ export interface AboutChoice { id?: string; text: string; document?: AboutDocume
 
 /** Which documents a kind of analytics is about. */
 const DOCUMENTS: Partial<Record<ListedAbout, readonly BookKind[]>> = {
-  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", "settlement", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
 }
 /**
  * «Банковские счета» and «Статьи движения денежных средств» have a list since card 031, and the payments name them by it. A
@@ -56,7 +57,7 @@ async function listOf(orgId: string, kind: ListedAbout, ids?: readonly string[],
         where: {
           // The VAT of an advance waits under the payment itself: it is named there, and not offered as an invoice (rule C-06). So is the VAT of
           // goods a buyer brought back: under his invoice or under the return (rule V-01b).
-          ...where, kind: { in: [...new Set([...(DOCUMENTS[kind] ?? []), ...(ids ? [...MONEY_KINDS, ...RETURN_KINDS, "sale" as const] : [])])] },
+          ...where, kind: { in: [...new Set([...(DOCUMENTS[kind] ?? []), ...(ids ? [...MONEY_KINDS, ...RETURN_KINDS, "sale" as const, "settlement" as const] : [])])] },
           ...(ids ? {} : { state: "posted", ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}), ...(asked.counterpartyId && kind !== "batches" ? { counterpartyId: asked.counterpartyId } : {}) }),
         },
         select: { id: true, kind: true, number: true, date: true }, orderBy: [{ date: "desc" }, { number: "desc" }], take: MOST,
@@ -102,7 +103,7 @@ export async function nameAbouts(orgId: string, values: readonly AboutValue[]): 
     ...[...ids].map(async ([kind, some]) => { for (const one of await listOf(orgId, kind, [...some])) known.set(`${kind}|${one.id}`, one) }),
     ...[...own].map(async ([kind, some]) => { for (const one of await ownListOf(orgId, kind, [...some])) known.set(`${kind}|${one.id}`, one) }),
   ])
-  return ({ kind, id, text }) => (id && known.get(`${kind}|${id}`)) || { ...(id ? { id } : {}), text }
+  return ({ kind, id, text }) => (id && known.get(`${kind}|${id}`)) || { ...(id ? { id } : {}), text: kind === "budgetPaymentKinds" && id ? BUDGET_KIND_NAMES[id] ?? text : text }
 }
 
 /** The values a person wrote, checked: one of a list is really there, and its name is the list's. */

@@ -757,7 +757,7 @@ describe("the accountant's panel", () => {
     expect([text("rule-cost"), text("rule-form")]).toEqual([expect.stringContaining("Hələ hesablanmır"), "Hansı aydan başlayaq?"])
     expect(at("rule-form").getAttribute("href")).toBe("/accounting/cost")
     await press("rule-opening")
-    expect(at("rule-form").getAttribute("href")).toBe("/warehouse/opening-stock")
+    expect(at("rule-form").getAttribute("href")).toBe("/accounting/settings/opening")
   })
 
   it("nothing waits — it says so", async () => {

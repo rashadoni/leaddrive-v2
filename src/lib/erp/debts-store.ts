@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma"
 import { daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import type { DocumentKind } from "@/lib/erp/documents"
+import { SETTLEMENT_KIND, type DocumentKind } from "@/lib/erp/documents"
 import { postDocument } from "@/lib/erp/documents-store"
 import { vatOfInvoices, type InvoiceVat } from "@/lib/erp/money-books"
 import { repeatReversalsOf } from "@/lib/erp/operations-store"
@@ -98,7 +98,7 @@ export async function readPartyDebts(orgId: string, side: ContractKind, counterp
   const [rows, contracts, now] = await Promise.all([debtRows(orgId, side, legalEntityId, counterpartyId), readContracts(orgId, { kind: side, counterpartyId, legalEntityId }), organizationNow(orgId)])
   const ids = rows.map((row) => row.documentId)
   const [documents, vat] = await Promise.all([
-    (ids.length ? prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, number: true, date: true, incomingNumber: true }, orderBy: [{ date: "desc" }, { number: "desc" }] }) : []) as Promise<{ id: string; number: string; date: Date; incomingNumber: string }[]>,
+    (ids.length ? prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, number: true, date: true, kind: true, incomingNumber: true, paperNumber: true }, orderBy: [{ date: "desc" }, { number: "desc" }] }) : []) as Promise<{ id: string; number: string; date: Date; kind: string; incomingNumber: string; paperNumber: string }[]>,
     vatOfInvoices(prisma, orgId, ids, side === "supplier" ? "purchase" : "sale"),
   ])
   const rowOf = new Map(rows.map((row) => [row.documentId, row]))
@@ -108,7 +108,7 @@ export async function readPartyDebts(orgId: string, side: ContractKind, counterp
     contracts: contracts.map((contract) => ({
       ...contract, endsSoon: endsSoon(contract, now.slice(0, 10)), debt: sum(rows.filter((row) => row.contractId === contract.id)),
       invoices: documents.filter((document) => rowOf.get(document.id)?.contractId === contract.id).map((document) => ({
-        id: document.id, number: document.number, date: document.date.toISOString().slice(0, 19), incomingNumber: document.incomingNumber, amount: money(units(rowOf.get(document.id)!.amount)),
+        id: document.id, number: document.number, date: document.date.toISOString().slice(0, 19), incomingNumber: document.kind === SETTLEMENT_KIND ? document.paperNumber : document.incomingNumber, amount: money(units(rowOf.get(document.id)!.amount)),
         ...(vat.get(document.id) ?? { charged: "0.00", chargedVat: "0.00", paid: "0.00", paidVat: "0.00" }),
       })),
     })),
