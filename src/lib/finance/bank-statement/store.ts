@@ -596,9 +596,10 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
   for (const step of after) await Promise.resolve(step()).catch((error) => console.error("[bank line] after decision", error instanceof Error ? error.message : error))
 }
 
-/** What the line did, taken back: the payment it recorded, the order it carried out, the registry row it wrote. */
+/** For how long the person who answered takes the answer back without the administrator. */
 const OWN_UNDO_MS = 10 * 60_000
 
+/** What the line did, taken back: the payment it recorded, the order it carried out, the registry row it wrote. */
 export async function undoLine(orgId: string, userId: string | null, lineId: string, { ownOnly = false }: { ownOnly?: boolean } = {}) {
   const after: After[] = []
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {

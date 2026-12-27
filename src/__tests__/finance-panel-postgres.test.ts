@@ -1,9 +1,11 @@
 /**
  * The «Finance» panel on a real Postgres under row-level security (src/lib/finance/panel.ts), through its own route.
  *
- *  - Its three figures are the overview's own: the same request to the overview answers the same numbers.
- *  - What waits is sent short. 250 bank lines and 9 overdue invoices are a count and six rows each, the most overdue first.
- *  - The bank lines one press settles are named, and that press — the «Bank» tab's own route — settles exactly them.
+ *  - Its figures are the overview's own: the same request to the overview answers the same numbers.
+ *  - What waits is a row a kind: 250 bank lines and 10 overdue invoices are two rows with their counts and sums.
+ *  - The press that confirms what the CRM found — the route of «Bank» — settles exactly those lines.
+ *  - A month of the panel and the list of «Bank» it opens are one sum, and a bank line nobody answered is money in both.
+ *  - The cash desk is what a person counted plus what was paid in cash after that.
  *  - «ƏDV» is there only for a company the tab is on for, with the questions of its first open month.
  *  - Another organization and a role without Finance see nothing.
  *
@@ -70,6 +72,10 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   let panel!: typeof import("@/app/api/finance/panel/route").GET
   let overview!: typeof import("@/app/api/finance/dashboard/route").GET
   let sure!: typeof import("@/app/api/finance/bank/lines/sure/route").POST
+  let bank!: typeof import("@/app/api/finance/bank/route").GET
+  let desk!: typeof import("@/app/api/finance/bank/cash/route").PUT
+  let money!: typeof import("@/app/api/finance/money/route").GET
+  let year!: typeof import("@/app/api/finance/money/year/route").GET
   // The panel counts days on the organization's own day (Baku, as no zone is set here: finance/today.ts), not on UTC.
   // From 20:00 to 24:00 UTC Baku is already a day ahead, and a fixture built on the UTC day read every invoice one day
   // later than the test expected (static-checks-db on #2269, 2026-12-21 20:32 UTC).
@@ -104,6 +110,10 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
     panel = (await import("@/app/api/finance/panel/route")).GET
     overview = (await import("@/app/api/finance/dashboard/route")).GET
     sure = (await import("@/app/api/finance/bank/lines/sure/route")).POST
+    bank = (await import("@/app/api/finance/bank/route")).GET
+    desk = (await import("@/app/api/finance/bank/cash/route")).PUT
+    money = (await import("@/app/api/finance/money/route")).GET
+    year = (await import("@/app/api/finance/money/year/route")).GET
 
     await bypass(async () => {
       for (const id of [ORG, OTHER, OFF]) await app.organization.create({ data: { id, name: id, slug: id, modules: { crm: true, finance: true }, features: id === ORG ? ["vat_declaration"] : [] } })
@@ -144,36 +154,67 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   }, 60_000)
   beforeEach(() => signIn("manager"))
 
-  it("answers the overview's own three figures", async () => {
+  const list = async (query: string) => (await (await money(get(`/api/finance/money?${query}`))).json()).data as import("@/lib/finance/money/store").MoneyList
+  const send = (body: unknown) => new NextRequest("http://localhost:3000/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+
+  it("answers the overview's own figures, every currency apart", async () => {
     const data = await read()
     const seen = (await (await overview(get("/api/finance/dashboard?currency=AZN"))).json()).data
-    expect([data.currency, [...data.currencies].sort()]).toEqual(["AZN", ["AZN", "USD"]])
-    expect(data.receivables).toEqual({ total: seen.kpis.arTotal.amount, overdueTotal: seen.kpis.arTotal.overdueAmount, overdueCount: seen.kpis.arTotal.overdueCount })
-    expect(data.receivables).toEqual({ total: 1436, overdueTotal: 936, overdueCount: 9 })
-    expect(data.payables).toEqual({ total: 1400, overdueTotal: 300, overdueCount: 1, dueSoon: 2 })
-    expect(data.cash).toMatchObject({ amount: 48210.5, unknown: 0 })
-    expect((await read("?currency=usd")).receivables).toEqual({ total: 50, overdueTotal: 50, overdueCount: 1 })
+    expect(data.figures).toEqual({ currency: "AZN", cash: 48210.5, owed: { total: seen.kpis.arTotal.amount, late: seen.kpis.arTotal.overdueAmount }, owe: { total: seen.kpis.apTotal.amount, late: seen.kpis.apTotal.overdueAmount } })
+    expect(data.figures).toMatchObject({ owed: { total: 1436, late: 936 }, owe: { total: 1400, late: 300 } })
+    expect(data.others).toEqual([{ currency: "USD", cash: null, owed: { total: 50, late: 50 }, owe: { total: 0, late: 0 } }])
+    expect(data.statement).toEqual({ on: days(-4).toISOString().slice(0, 10), unknown: 0, desk: false })
+    expect((await read("?currency=usd")).figures).toMatchObject({ currency: "USD", cash: null, owed: { total: 50, late: 50 } })
   })
 
-  it("sends what waits short, the most overdue first", async () => {
-    const { attention, tiles } = await read()
-    expect(attention.map((group) => [group.kind, group.count, group.rows.length])).toEqual([["late", 10, 6], ["pay", 2, 2], ["bank", 250, 6]])
-    const late = attention[0].rows as Extract<import("@/lib/finance/panel-types").AttentionRow, { kind: "late" }>[]
-    expect(late.slice(0, 3).map((row) => [row.id, row.days, row.name])).toEqual([["late-8", 100, "Müştəri MMC"], ["late-7", 8, "Müştəri MMC"], ["late-6", 7, "Müştəri MMC"]])
-    expect(attention[1].rows.map((row) => [row.id, "days" in row && row.days])).toEqual([["b-late", -2], ["b-soon", 3]])
-    expect(tiles).toMatchObject({ bank: { waiting: 250, accounts: 1 }, funds: { count: 2, total: 1200 }, pay: { toAgree: 0, monthly: 0 }, eqaime: { count: 0, readAt: null } })
+  it("says what waits in a row a kind, with whose is the largest", async () => {
+    const { todo, tiles, empty } = await read()
+    expect(todo).toEqual([
+      { kind: "bank", count: 250, sure: 2 },
+      // two who owe — not ten invoices; manats and dollars are two sums
+      { kind: "late", count: 2, sums: [{ currency: "AZN", amount: 936 }, { currency: "USD", amount: 50 }], top: "Müştəri MMC" },
+      { kind: "pay", count: 2, late: 1, sums: [{ currency: "AZN", amount: 300 }], top: "Satıcı" },
+    ])
+    expect(tiles).toMatchObject({ receivables: { open: 11 }, payables: { open: 3 }, bank: { accounts: 1, desk: false }, funds: { count: 2, sums: [{ currency: "AZN", amount: 1200 }, { currency: "USD", amount: 40 }] }, eqaime: { count: 0, unchecked: 0, readAt: null } })
+    expect(empty).toBe(false)
   })
 
-  it("names the bank lines one press settles, and the press settles exactly them", async () => {
-    const bank = (await read()).attention.find((group) => group.kind === "bank")!
-    expect(bank.sure.sort()).toEqual(["sure-0", "sure-1"])
-    // What needs a person's word is shown before what one press settles.
-    expect(bank.rows.every((row) => row.kind === "bank" && !row.sure)).toBe(true)
-    const res = await sure(new NextRequest("http://localhost:3000/api/finance/bank/lines/sure", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lineIds: bank.sure }) }))
-    expect((await res.json()).data).toMatchObject({ done: 2 })
+  it("a month of the panel is the sum of the payments it opens, and an unanswered bank line is money in both", async () => {
+    const month = days(-5).toISOString().slice(0, 7)
+    const shown = await list(`period=${month}&currency=AZN&side=out&limit=1000`)
+    expect(shown.figures.went).toBe(248 * 7.5)
+    expect([shown.total, shown.rows.length, shown.rows[0]]).toEqual([248, 248, expect.objectContaining({ state: "new", category: "bank:new", account: "acc", amount: -7.5, undo: null, line: { id: expect.stringContaining("line-"), sure: false } })])
+    const twelve = (await (await year(get(`/api/finance/money/year?year=${month.slice(0, 4)}&currency=AZN`))).json()).data as import("@/lib/finance/money/store").MoneyYearAnswer
+    const index = Number(month.slice(5)) - 1
+    expect(twelve.months[index].went).toBe(shown.figures.went)
+    expect(twelve.months[index].came).toBe(shown.figures.came)
+    expect(twelve.went.find((row) => row.category === "bank:new")!.months[index]).toBe(248 * 7.5)
+    expect((await list(`period=${month}&currency=AZN&search=yoxdur`)).total).toBe(0)
+  })
+
+  it("confirming what the CRM found settles exactly that", async () => {
+    const found = ((await (await bank(get("/api/finance/bank"))).json()).data.lines as { id: string; sure: boolean }[]).filter((line) => line.sure).map((line) => line.id)
+    expect(found.sort()).toEqual(["sure-0", "sure-1"])
+    expect((await (await sure(send({ lineIds: found }))).json()).data).toMatchObject({ done: 2, confirmed: expect.arrayContaining(found), skipped: [] })
     const after = await read()
-    expect(after.attention.map((group) => [group.kind, group.count, group.sure.length])).toEqual([["late", 8, 0], ["pay", 2, 0], ["bank", 248, 0]])
-    expect(after.receivables.total).toBe(1436 - 100 - 101)
+    expect(after.todo.slice(0, 2)).toEqual([{ kind: "bank", count: 248, sure: 0 }, expect.objectContaining({ kind: "late", count: 2, sums: [{ currency: "AZN", amount: 735 }, { currency: "USD", amount: 50 }] })])
+    // The money was in the statement's balance already: the debt is less, the account is the same.
+    expect(after.figures).toMatchObject({ cash: 48210.5, owed: { total: 1436 - 100 - 101 } })
+  })
+
+  it("the cash desk is what was counted, plus what was paid in cash after it", async () => {
+    signIn("viewer")
+    expect((await desk(send({ amount: 1, currency: "AZN" }))).status).toBe(403)
+    signIn("manager")
+    for (const bad of [{ amount: -1, currency: "AZN" }, { amount: 5, currency: "XYZ" }, { amount: "5", currency: "AZN" }]) expect((await desk(send(bad))).status, JSON.stringify(bad)).toBe(400)
+    expect((await desk(send({ amount: 120.5, currency: "azn" }))).status).toBe(200)
+    expect(await read()).toMatchObject({ figures: { cash: 48210.5 + 120.5 }, statement: { desk: true }, tiles: { bank: { desk: true } } })
+    await bypass(() => app.invoicePayment.create({ data: { organizationId: ORG, invoiceId: "late-2", amount: 40, currency: "AZN", paymentMethod: "cash", paymentDate: today } }))
+    expect((await read()).figures.cash).toBe(48210.5 + 160.5)
+    const cash = await list(`period=${bakuDay.slice(0, 7)}&account=cash`)
+    expect([cash.figures, cash.rows.map((row) => [row.state, row.doc?.number])]).toEqual([{ came: 40, went: 0, left: 40 }, [["cash", "INV-2"]]])
+    // Counted again: the forty are in the drawer already.
+    expect((await desk(send({ amount: 160.5, currency: "AZN" }))).status).toBe(200)
   })
 
   it("has «ƏDV» only where the tab is on, with nothing to ask before it is set up", async () => {
@@ -181,14 +222,17 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
     signIn("admin", OFF)
     const off = await read()
     expect(off.tiles.vat).toBeNull()
-    expect(off.attention.map((group) => [group.kind, group.count])).toEqual([["late", 10], ["pay", 2]])
+    expect(off.todo.map((item) => [item.kind, item.count])).toEqual([["late", 2], ["pay", 2]])
   })
 
   it("another organization and a role without Finance see nothing", async () => {
     signIn("admin", OTHER)
     const other = await read()
-    expect([other.attention, other.receivables.total, other.cash, other.tiles.bank.waiting]).toEqual([[], 0, null, 0])
+    expect([other.todo, other.figures.owed.total, other.figures.cash, other.tiles.bank.accounts, other.empty]).toEqual([[], 0, null, 0, true])
+    expect((await list(`period=${days(-5).toISOString().slice(0, 7)}`)).total).toBe(0)
     signIn("sales")
     expect((await panel(get("/api/finance/panel"))).status).toBe(403)
+    expect((await money(get("/api/finance/money"))).status).toBe(403)
+    expect((await year(get("/api/finance/money/year"))).status).toBe(403)
   })
 })
