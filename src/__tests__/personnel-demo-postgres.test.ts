@@ -236,6 +236,48 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     expect(await tenant(ORG, async () => [await prisma.mtmPosition.count({ where: { archivedAt: null } }), await prisma.mtmEmploymentChange.count()])).toEqual([page.positions.length, before])
   }, 60_000)
 
+  it("counts the company's people for «Analitika» exactly as the timesheet and the cards do, and gives LeadDrive's «Analytics» the same figures", async () => {
+    const { readPeopleAnalytics } = await import("@/lib/mtm/people-analytics-store"), { loadHome, loadHomeRecords } = await import("@/lib/reports/home/figures")
+    const page = (await tenant(ORG, () => readPeopleAnalytics(actor, "month", AFTERNOON)))!
+    // Everybody the demo made and the company's own employee, who has no hire date and is named as such.
+    expect(page.staff).toHaveLength(PERSONNEL_DEMO_PEOPLE.length + 1); expect(page.noHireDate).toBe(1); expect(page.manages).toBe(true)
+    expect(page.months).toHaveLength(12); expect(page.months.at(-1)!.count).toBe(page.staff.length)
+    for (const [index, month] of page.months.entries()) if (index) expect(month.count, month.month).toBe(page.months[index - 1].count + month.joined - month.left)
+    const ids = [...(await demoCards()).map(card => card.id), "pdemo-real"], { readAttendanceProjectionInTransaction } = await import("@/lib/mtm/attendance-report-store")
+    const rows = async (from: string, to: string) => (await tenant(ORG, () => prisma.$transaction((tx: Prisma.TransactionClient) => readAttendanceProjectionInTransaction(tx, { organizationId: ORG, authorizedEmployeeIds: ids, query: { from, to, form: "ALL" }, now: AFTERNOON })))).rows as Array<ReportRow & { lateSeconds: number | null; explanations?: Array<{ kind: string; status: string }> }>
+    const december = await rows("2026-12-01", TODAY), november = await rows("2026-11-01", "2026-11-23"), late = (list: typeof december) => list.filter(row => row.kind !== "ABSENT" && (row.lateSeconds ?? 0) > 0).length
+    expect(late(december)).toBeGreaterThan(0)
+    expect(page.marks!.late).toMatchObject({ now: late(december), before: late(november) })
+    expect(page.marks!.absent.now).toBe(december.filter(row => row.kind === "ABSENT" && !row.explanations?.some(one => one.kind === "ABSENT" && one.status === "ACCEPTED")).length)
+    for (const parts of [page.marks!.late.units.map(one => one.count), page.marks!.late.weekdays, page.marks!.late.people.map(one => one.count)]) expect(parts.reduce((sum, one) => sum + one, 0)).toBe(page.marks!.late.now)
+    expect(page.marks!.absent.months.map(one => one.month)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12"])
+    // The company began in September: a year has nothing before it to be compared with, and says so.
+    const year = (await tenant(ORG, () => readPeopleAnalytics(actor, "year", AFTERNOON)))!
+    expect(year.marks!.late.before).toBeNull(); expect(year.marks!.late.now).toBeGreaterThan(page.marks!.late.now)
+    expect(page.leave).not.toBeNull(); expect(page.leave!.people).toBe(new Set(page.leave!.bars.map(bar => bar.id)).size)
+    expect(page.pay).toMatchObject({ months: [] }); expect(page.probation).toEqual(expect.any(Array))
+
+    const reader = { orgId: ORG, userId: "pdemo-admin", role: "admin", hiddenModules: [], hiddenChannelConfigIds: [] } as unknown as Parameters<typeof loadHome>[0]
+    const home = await tenant(ORG, () => loadHome(reader, { period: "month", now: AFTERNOON })), figure = (key: string) => home.figures.find(one => one.key === key)
+    expect(figure("staffWorking")).toMatchObject({ block: "people", now: page.staff.length, standing: true })
+    expect(figure("staffLate")).toMatchObject({ now: page.marks!.late.now, before: page.marks!.late.before }); expect(figure("staffAbsent")).toMatchObject({ now: page.marks!.absent.now })
+    expect(figure("staffJoined")).toMatchObject({ now: page.joined.now }); expect(figure("staffLeft")).toMatchObject({ now: page.left.now })
+    expect(await tenant(ORG, () => loadHomeRecords(reader, { figure: "staffLate", period: "month", now: AFTERNOON }))).toHaveLength(Math.min(50, page.marks!.late.now))
+
+    // Closed in the person's card — no page and no block; HR kept from salaries sees everything but the pay.
+    await bypass(async () => { for (const [id, hidden, all] of [["pdemo-hr", [], true], ["pdemo-closed", ["personnel"], false]] as const) await prisma.user.create({ data: { id, organizationId: ORG, email: `${id}@example.test`, name: id, role: "manager", passwordHash: "x", hiddenModules: [...hidden], mtmAttendanceAll: all } })
+      await prisma.mtmSetting.create({ data: { organizationId: ORG, key: "personnelPayAdminOnly", value: true } }) })
+    try {
+      const hr = (await tenant(ORG, () => readPeopleAnalytics({ ...actor, userId: "pdemo-hr" }, "month", AFTERNOON)))!
+      expect(hr.pay).toBeNull(); expect(hr.staff).toHaveLength(page.staff.length); expect(hr.marks!.late.now).toBe(page.marks!.late.now)
+      expect(await tenant(ORG, () => readPeopleAnalytics({ ...actor, userId: "pdemo-closed" }, "month", AFTERNOON))).toBeNull()
+      const closed = await tenant(ORG, () => loadHome({ ...reader, userId: "pdemo-closed", role: "manager", hiddenModules: ["personnel"] }, { period: "month", now: AFTERNOON }))
+      expect(closed.figures.filter(one => one.block === "people")).toEqual([])
+    } finally {
+      await bypass(async () => { await prisma.mtmSetting.deleteMany({ where: { organizationId: ORG, key: "personnelPayAdminOnly" } }); await prisma.user.deleteMany({ where: { id: { in: ["pdemo-hr", "pdemo-closed"] } } }) })
+    }
+  }, 120_000)
+
   it("shows one person leaving: the order signed, the last day ahead and part of the things handed over", async () => {
     const { readExitPage } = await import("@/lib/mtm/employment-exits-store"), leaving = PERSONNEL_DEMO_PEOPLE.find(person => person.key === PERSONNEL_DEMO_EXIT.person)!
     const { id } = await tenant(ORG, () => prisma.mtmAgent.findFirst({ where: { externalCode: personnelDemoCode(leaving) }, select: { id: true } }))

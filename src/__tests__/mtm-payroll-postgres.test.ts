@@ -248,6 +248,11 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
     expect(approved).toMatchObject({ state: "approved", approved: { by: "Aytən Quliyeva" }, changed: [], payChangesIn: "2027-01" })
     expect(approved.people.map(one => one.result)).toEqual(expect.arrayContaining(page.people.map(one => one.result)))
     expect(approved.totals).toEqual(page.totals)
+    // «Analitika» shows the month's sum, and not to whoever may not see salaries.
+    const { readApprovedPay } = await import("@/lib/mtm/payroll-store"), gross = approved.people.filter(one => one.currency === approved.currency).reduce((sum, one) => sum + one.result.gross, 0) / 100
+    const months = await tenant("pay-a", () => readApprovedPay({ organizationId: "pay-a", userId: "pay-admin", principalType: "session" }, ["2026-11", "2026-12"], new Date("2026-12-31T12:00:00Z")))
+    expect(months.months).toMatchObject([{ month: "2026-12", joined: 0, left: 0, raised: 0 }]); expect(months.months[0].gross).toBeCloseTo(gross, 2)
+    expect(months.months[0].units.reduce((sum, one) => sum + one.gross, 0)).toBeCloseTo(gross, 2)
     expect(pushed.map(one => one.title).sort()).toEqual(["Dekabr: maaş vərəqəniz hazırdır", "Декабрь: расчётный лист готов"])
     // The tap opens «Maaşım» itself in the app that knows it; an older one opens Kabinet.
     for (const one of pushed) expect(one.data).toMatchObject({ target: "OwnKabinet", section: "pay" })

@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 type Page = HomePage & { ask: { own: boolean; ready: string[] }; maySave: boolean }
 type Opened = { figure: HomeFigure; month?: string; won?: number }
 
-const BLOCKS: HomeBlock[] = ["money", "sales", "customers", "team", "calls", "till", "field", "contracts"]
+const BLOCKS: HomeBlock[] = ["money", "sales", "customers", "team", "calls", "till", "people", "field", "contracts"]
 const CARD = "rounded-xl border border-border bg-card"
 
 function Choice<T extends string>({ label, options, value, onPick }: { label: string; options: Array<{ value: T; label: string }>; value: T; onPick: (value: T) => void }) {
@@ -148,6 +148,7 @@ export default function AnalyticsPage() {
                       <span className={cn("text-right text-sm tabular-nums", figure.standing ? "text-xs text-muted-foreground" : cn("font-semibold", tone(figure)))}>{figure.standing ? t("standing") : change(figure)}</span>
                     </button>
                   ))}
+                  {block === "people" && <Button asChild variant="outline" className="mx-2 mb-2 mt-3 min-h-11"><Link href={`/mtm/attendance/analytics?period=${period}`}>{t("peopleDetails")}</Link></Button>}
                 </section>
               ))}
             </div>

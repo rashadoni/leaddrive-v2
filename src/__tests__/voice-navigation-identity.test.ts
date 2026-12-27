@@ -74,7 +74,7 @@ describe("voice navigation identity", () => {
     expect(resolveVoiceSectionAlias("Лиды", "ru")).toEqual({ status: "resolved", section: "leads" })
     expect(resolveVoiceSectionAlias("Аналитика", "ru")).toEqual({
       status: "ambiguous",
-      candidates: ["contracts_analytics", "mtm_analytics"],
+      candidates: ["contracts_analytics", "mtm_analytics", "mtm_attendance_analytics"],
     })
     expect(resolveVoiceSectionAlias("VoIP Звонки", "ru")).toEqual({
       status: "ambiguous",
