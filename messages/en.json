@@ -44343,7 +44343,7 @@
           "name": "The first month starts from it",
           "text": "«VAT of the month» adds the new VAT to it."
         },
-        "trouble": "Interest and fines are entered in the «Table» look: they have rows of their own there."
+        "trouble": "Interest and fines are entered in the «Sheet» look: they have rows of their own there."
       },
       "openingVat": {
         "one": {
@@ -44358,7 +44358,7 @@
           "name": "Taken off in the month of payment",
           "text": "The invoice is paid through the bank, and its VAT is in «VAT of the month»."
         },
-        "trouble": "Another rate or VAT account? Open the «Table» look."
+        "trouble": "Another rate or VAT account? Open the «Sheet» look."
       }
     },
     "start": {
