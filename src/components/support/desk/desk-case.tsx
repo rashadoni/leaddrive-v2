@@ -6,8 +6,9 @@
  * The page keeps every rule and request; these parts only show and call back.
  */
 import type { ReactNode } from "react"
+import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { Check, FileText, ListChecks, Loader2, Lock, Mail, Paperclip, X } from "lucide-react"
+import { BookOpen, Check, FileText, ListChecks, Loader2, Lock, Mail, Paperclip, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Chip, Pill, Ring } from "@/components/person-card/kit"
 import { ChatHistoryView } from "@/components/tickets/chat-history-view"
@@ -200,5 +201,25 @@ export function QuickStep({ picture, title, hint, busy, onClick, testId, buttonR
       {busy ? <Loader2 aria-hidden className="h-6 w-6 shrink-0 animate-spin motion-reduce:animate-none" /> : <Picture name={picture} className="h-10 w-10" />}
       <span className="min-w-0"><span className="block font-bold leading-tight">{title}</span><span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{hint}</span></span>
     </button>
+  )
+}
+
+/** An article as /api/v1/kb sends it: the category is the whole row, not its name. Written out as it came, it took the card down. */
+export interface CaseArticle { id: string; title: string; category?: { name: string } | null }
+
+/** Articles that may answer this request. */
+export function CaseArticles({ articles }: { articles: readonly CaseArticle[] }) {
+  const t = useTranslations("tickets")
+  if (!articles.length) return null
+  return (
+    <section className={cn(PANEL, "grid gap-2")} data-testid="case-articles">
+      <h2 className="flex items-center gap-2 text-sm font-bold"><BookOpen className="h-4 w-4" aria-hidden />{t("kbArticles")}</h2>
+      {articles.slice(0, 3).map((article) => (
+        <Link key={article.id} href={`/knowledge-base/${article.id}`} className="block min-h-11 rounded-xl p-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
+          <span className="line-clamp-1 text-sm font-medium">{article.title}</span>
+          <span className="line-clamp-1 text-xs text-muted-foreground">{article.category?.name || t("generalCategory")}</span>
+        </Link>
+      ))}
+    </section>
   )
 }
