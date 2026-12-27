@@ -185,9 +185,9 @@ export default {
     route: `${BASE}/positions`, title: v("Vəzifələr və maaş", "Должности и оклад", "Positions and pay"),
     scenes: [
       { voice: v(
-        "«Vəzifələr» — şirkətin ştatı. Neçə yer var, neçəsi tutulub, neçəsi boşdur və aylıq maaş fondu nə qədərdir. Siyahını sıfırdan yazmaq lazım deyil: CRM onu əməkdaşların kartlarından bir düymə ilə yığır.",
-        "«Должности» — это штат компании. Сколько мест есть, сколько занято, сколько свободно и какой фонд зарплаты в месяц. Список не нужно писать с нуля: CRM собирает его из карточек сотрудников одной кнопкой.",
-        "«Positions» is the company's staff list. How many places there are, how many are taken, how many are vacant and what the monthly pay fund is. No need to write the list from scratch: the CRM gathers it from the employees' cards with one button."),
+        "«Vəzifələr» — şirkətin ştatı. Neçə yer var, neçəsi tutulub, neçəsi boşdur və aylıq maaş fondu nə qədərdir. Siyahını sıfırdan yazmaq lazım deyil: proqram onu əməkdaşların kartlarından bir düymə ilə yığır.",
+        "«Должности» — это штат компании. Сколько мест есть, сколько занято, сколько свободно и какой фонд зарплаты в месяц. Список не нужно писать с нуля: программа собирает его из карточек сотрудников одной кнопкой.",
+        "«Positions» is the company's staff list. How many places there are, how many are taken, how many are vacant and what the monthly pay fund is. No need to write the list from scratch: the program gathers it from the employees' cards with one button."),
         ready: [tid("position-row")], do: async (p, l, h) => { await waitFor(p, tid("position-row")); await h.hover([tid("positions-figure-places")]); await h.holdUntil(0.35); await h.hover([tid("positions-figure-vacant")]); await h.holdUntil(0.6); await h.hover([tid("positions-figure-fund")]); } },
       { voice: v(
         "Vəzifəyə basırıq — onu tutan adamlar açılır. Vəzifə təlimatını burada yazır, nümunədən başlayır və ya öz PDF faylınızı qoyursunuz. Bir düymə ilə o, hamıya imzaya gedir, kimin imzaladığı isə adının altında görünür.",
@@ -222,9 +222,9 @@ export default {
           await h.hover(["#pay-positionId"]); if (boss > 0) await p.locator("#pay-positionId").selectOption({ index: boss }); else console.log("    ! not on the screen: Satış rəhbəri");
           await h.holdUntil(0.35); await h.hover(["#pay-pay"]); await h.holdUntil(0.55); await h.hover([tid("document-paper")]); await h.holdUntil(0.75); await show(p, h, tid("pay-papers")); } },
       { voice: v(
-        "Şərtləri şirkət özü dəyişirsə, CRM xatırladır: əməkdaşa ən azı bir ay əvvəl yazılı bildirilir. Razılaşmısınızsa, günü birlikdə seçirsiniz. Dəyişikliyi ƏMAS sistemində də qeyd edin: CRM ora yazmır.",
-        "Если условия меняет сама компания, CRM напомнит: сотрудника предупреждают письменно не позже чем за месяц. Если договорились, день выбираете вместе. Отметьте изменение и в государственной системе: CRM туда не пишет.",
-        "If the company changes the terms by itself, the CRM reminds you: the employee is told in writing at least a month ahead. If you agreed, you choose the day together. Record the change in the state system as well: the CRM does not write there."),
+        "Şərtləri şirkət özü dəyişirsə, proqram xatırladır: əməkdaşa ən azı bir ay əvvəl yazılı bildirilir. Razılaşmısınızsa, günü birlikdə seçirsiniz. Dəyişikliyi ƏMAS sistemində də qeyd edin: proqram ora yazmır.",
+        "Если условия меняет сама компания, программа напомнит: сотрудника предупреждают письменно не позже чем за месяц. Если договорились, день выбираете вместе. Отметьте изменение и в государственной системе: программа туда не пишет.",
+        "If the company changes the terms by itself, the program reminds you: the employee is told in writing at least a month ahead. If you agreed, you choose the day together. Record the change in the state system as well: the program does not write there."),
         do: async (p, l, h) => { await press(p, h, tid("pay-initiative-company")); await h.holdUntil(0.3); await show(p, h, tid("pay-notice")); await h.holdUntil(0.55); await press(p, h, tid("pay-initiative-agreed")); } },
       { voice: v(
         "İmza keçidlə, telefona gələn kodla və ya kağızda qoyulur. İmzalanana və günü çatana qədər kart dəyişmir. Sonra vəzifə və maaş özü yenilənir, tarixçədə isə nə vaxt, nə qədər və hansı əmrlə olduğu qalır.",
@@ -350,9 +350,9 @@ export default {
         "When a rule changes, you choose the day it starts from. Past days keep the old rule, so earlier months are not spoiled."),
         do: async (p, l, h) => { await show(p, h, "#attendance-effective-from"); } },
       { voice: v(
-        "«Bayramlar» — rəsmi bayram günlərini CRM özü təklif edir, siz təsdiqləyirsiniz. Şirkətin öz qeyri-iş gününü də buradan əlavə etmək olar. Bayram günü gəlməmə sayılmır.",
-        "«Праздники» — официальные праздничные дни CRM предлагает сама, вы подтверждаете. Здесь же можно добавить нерабочий день самой компании. Праздник прогулом не считается.",
-        "«Holidays» — the CRM suggests the official holidays itself and you confirm them. The company's own day off can be added here too. A holiday is never counted as absence."),
+        "«Bayramlar» — rəsmi bayram günlərini proqram özü təklif edir, siz təsdiqləyirsiniz. Şirkətin öz qeyri-iş gününü də buradan əlavə etmək olar. Bayram günü gəlməmə sayılmır.",
+        "«Праздники» — официальные праздничные дни программа предлагает сама, вы подтверждаете. Здесь же можно добавить нерабочий день самой компании. Праздник прогулом не считается.",
+        "«Holidays» — the program suggests the official holidays itself and you confirm them. The company's own day off can be added here too. A holiday is never counted as absence."),
         route: `${BASE}/settings?tab=holidays`, ready: [tid("attendance-calendar-day")],
         do: async (p, l, h) => { await waitFor(p, "#attendance-calendar-date"); await show(p, h, tid("attendance-calendar-official")); await h.holdUntil(0.5); await show(p, h, "#attendance-calendar-date"); await h.holdUntil(0.78); await show(p, h, tid("attendance-calendar-day")); } },
       { voice: v(
