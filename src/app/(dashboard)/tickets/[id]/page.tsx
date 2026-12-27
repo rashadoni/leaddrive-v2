@@ -1,6 +1,7 @@
 "use client"
 
 import { formatDateTime } from "@/lib/format-date"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -1155,32 +1156,22 @@ export default function TicketDetailPage() {
           )}
           {/* Macros dropdown — click toggle */}
           {activeMacros.length > 0 && (
-            <div className="relative">
-              <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9" onClick={() => setShowMacrosMenu(!showMacrosMenu)}>
-                <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
-              </Button>
-              {showMacrosMenu && (
-                <>
-                  <button type="button" tabIndex={-1} aria-hidden="true" className="fixed inset-0 z-10 cursor-default" onClick={() => setShowMacrosMenu(false)} />
-                  <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg p-1 min-w-[200px] z-20">
-                    {activeMacros.map(m => (
-                      <button
-                        key={m.id}
-                        disabled={Boolean(applyingMacroId)}
-                        className="flex min-h-11 w-full items-center justify-between rounded px-3 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        onClick={() => {
-                          setShowMacrosMenu(false)
-                          previewMacro(m)
-                        }}
-                      >
-                        <span>{applyingMacroId === m.id ? tm("applying") : m.name}</span>
-                        {m.shortcutKey && <kbd className="text-xs bg-muted px-1 rounded ml-2">{m.shortcutKey}</kbd>}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <DropdownMenu modal={false} open={showMacrosMenu} onOpenChange={setShowMacrosMenu}>
+              <DropdownMenuTrigger asChild>
+                <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9">
+                  <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
+                </Button>
+              </DropdownMenuTrigger>
+              {/* Outside the row of buttons: the row scrolls sideways and cut the list to its first line. */}
+              <DropdownMenuContent align="end" className="min-w-[200px]">
+                {activeMacros.map(m => (
+                  <DropdownMenuItem key={m.id} disabled={Boolean(applyingMacroId)} className="min-h-11 justify-between" onSelect={() => previewMacro(m)}>
+                    <span>{applyingMacroId === m.id ? tm("applying") : m.name}</span>
+                    {m.shortcutKey && <kbd className="text-xs bg-muted px-1 rounded ml-2">{m.shortcutKey}</kbd>}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {/* Customer 360 toggle */}
           <Button data-testid="ticket-context-toggle" size="sm" className="h-11 shrink-0 sm:h-9" variant={showContext ? "selected" : "outline"} onClick={() => setShowContext(!showContext)}>
