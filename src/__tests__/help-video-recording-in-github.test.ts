@@ -67,6 +67,22 @@ describe("films made outside the recording workflow", () => {
   })
 })
 
+describe("a film made again", () => {
+  it("is taken from the run named later, and the log says so", () => {
+    const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
+    const loop = /for film in "films-\$run"\/\*; do .*; done/.exec(workflow)![0]
+    const root = mkdtempSync(join(tmpdir(), "films-"))
+    for (const [run, text] of [["1", "first take"], ["2", "second take"]] as const) {
+      mkdirSync(join(root, `films-${run}`)); writeFileSync(join(root, `films-${run}`, "x.az.VOICE.mp4"), text)
+    }
+    mkdirSync(join(root, "films"))
+    const said = execFileSync("bash", ["-euo", "pipefail", "-c", `for run in 1 2; do ${loop}; done`], { cwd: root, encoding: "utf8" })
+    expect(readFileSync(join(root, "films", "x.az.VOICE.mp4"), "utf8")).toBe("second take")
+    expect(said.trim()).toBe("AGAIN x.az.VOICE.mp4: the one of 2 is taken")
+    rmSync(root, { recursive: true, force: true })
+  })
+})
+
 describe("the voice and the camera", () => {
   it("each machine is given the voice of the very lessons it films", () => {
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Hint } from "@/components/hint"
 import { HomeCard, HomeKpi, HomePill } from "@/components/mtm/home-parts"
 import { attendanceDayKindLabel } from "@/lib/mtm/attendance-day-kinds"
-import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
+import { formatAttendanceMinutes } from "@/lib/mtm/attendance-presentation"
 import { attendanceAskableExplanations, attendanceExplanationKey, attendanceNewlyAskable, attendanceRowExplanation, attendanceTodayRange, summarizeAttendanceToday, type AttendanceTodayAttention, type AttendanceTodaySummary } from "@/lib/mtm/attendance-today"
 import { ATTENDANCE_RISK_MESSAGES, type AttendanceRiskItem } from "@/lib/mtm/attendance-risk-contract"
 import type { AttendanceReviewItem } from "@/lib/mtm/attendance-request-review"
@@ -281,7 +281,7 @@ export function MtmAttendanceToday() {
               {/* The name keeps its width: a long label («Попросить объяснительную») sends the buttons to the next line instead. */}
               <div className="min-w-32 flex-1"><p className="truncate text-sm font-semibold">{item.employeeName}</p>
                 {item.type === "explanation" ? null : <p className="text-sm text-muted-foreground">{item.type === "absent" ? t("absentNoReason")
-                  : item.type === "late" ? t("lateBy", { duration: item.lateSeconds < 3600 ? t("minutes", { count: Math.round(item.lateSeconds / 60) }) : formatAttendanceDuration(item.lateSeconds), time: formatTime(item.startedAt, locale, { hour: "2-digit", minute: "2-digit", timeZone: item.timezone }) })
+                  : item.type === "late" ? t("lateBy", { duration: item.lateSeconds < 3600 ? t("minutes", { count: Math.round(item.lateSeconds / 60) }) : formatAttendanceMinutes(item.lateSeconds), time: formatTime(item.startedAt, locale, { hour: "2-digit", minute: "2-digit", timeZone: item.timezone }) })
                   : t("missingFinishOn", { date: dateLabel(item.date) })}</p>}
                 {about ? <p className="text-sm text-muted-foreground" data-testid="attendance-explain-about">{about}</p> : null}</div>
               {explainId && data?.explanations ? <span className="shrink-0 text-xs" data-testid="attendance-explain-status">{!explanation ? <span className="text-muted-foreground">{t("explainNotAsked")}</span>
