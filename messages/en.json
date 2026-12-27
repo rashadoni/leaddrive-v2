@@ -19788,6 +19788,11 @@
         "lead-scoring-template": "ready lead scoring"
       },
       "menuTitle": "The menu the client sees",
+      "address": {
+        "everything": "At this address the client sees everything that is on.",
+        "personnelOnly": "At this address the client sees Personnel only. The login and the data are the same.",
+        "staffClient": "This is StaffDrive's client: it sees StaffDrive's name and everything that is on."
+      },
       "count": "{count, plural, one {# module} other {# modules}} and settings",
       "nothing": "Nothing found for “{query}”.",
       "allOn": "No module is off.",
