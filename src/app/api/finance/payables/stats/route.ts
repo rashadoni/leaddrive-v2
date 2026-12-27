@@ -3,12 +3,10 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { parseOptionalDateRange } from "@/lib/finance/date-range"
-import { decimalToNumber } from "@/lib/prisma-decimal"
-import { cents, chooseCurrency, codeOf, currenciesOf, debtOf, openBillsWhere } from "@/lib/finance/open-items"
+import { cents, chooseCurrency, codeOf, currenciesOf, debtOf } from "@/lib/finance/open-items"
+import { loadOpenPayables } from "@/lib/finance/open-payables"
 import { organizationToday } from "@/lib/finance/today"
 import type { PayablesStats } from "@/lib/finance/types"
-
-type Row = { vendorName: string; vendorId: string | null; balanceDue: unknown; currency: string | null; dueDate: Date | null }
 
 /** GET — what the organization owes, in one currency (`?currency=`; else its own). */
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
@@ -19,21 +17,17 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   const [own, org, rows] = await Promise.all([
     resolveOrgDefaultCurrency(orgId),
     prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
-    prisma.bill.findMany({
-      where: openBillsWhere(orgId, rangeResult.dateRangeFilter),
-      select: { vendorName: true, vendorId: true, balanceDue: true, currency: true, dueDate: true },
-      orderBy: { dueDate: "asc" },
-    }) as Promise<Row[]>,
+    loadOpenPayables(orgId, rangeResult.dateRangeFilter),
   ])
   const { today } = organizationToday(org?.settings, new Date())
   const currencies = currenciesOf(rows, own)
   const currency = chooseCurrency(req.nextUrl.searchParams.get("currency"), currencies)
-  const bills = rows.filter((row) => codeOf(row, own) === currency).map((row) => ({ ...row, balance: decimalToNumber(row.balanceDue) }))
+  const bills = rows.filter((row) => codeOf(row, own) === currency)
 
   const vendors = new Map<string, PayablesStats["topVendors"][number]>()
   for (const bill of bills) {
-    const key = bill.vendorId || bill.vendorName
-    const vendor = vendors.get(key) ?? { vendorName: bill.vendorName, vendorId: bill.vendorId || undefined, amount: 0, billCount: 0 }
+    const key = bill.partyId || bill.party
+    const vendor = vendors.get(key) ?? { vendorName: bill.party, vendorId: bill.partyId || undefined, amount: 0, billCount: 0 }
     vendor.amount = cents(vendor.amount + bill.balance)
     vendor.billCount += 1
     vendors.set(key, vendor)

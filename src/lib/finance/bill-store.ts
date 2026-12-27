@@ -10,13 +10,18 @@
  *   moment waits, and is counted.
  * - A corrected supplier, number or category goes into the registry rows of the bill's own payments too: they are the
  *   same fact (the rows of payment orders describe the order and stay).
+ * - **The consent to pay it is asked when it is taken into work** (src/lib/finance/pay/board.ts): an administrator's own
+ *   bill carries theirs. What was agreed to is what was seen: a bigger sum, another currency or another supplier is asked
+ *   again, and a refused bill put right is asked again too.
  */
 import { Prisma, type Bill } from "@prisma/client"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { logAudit, prisma } from "@/lib/prisma"
 import { applyBillPayment, BillPaymentRefused, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
 import { billStatus, type BillRefusal } from "@/lib/finance/bills"
+import { needsConsent, readPayApproval } from "@/lib/finance/pay/board"
 import { organizationToday } from "@/lib/finance/today"
+import { isAdmin, type Role } from "@/lib/permissions"
 
 export class BillError extends Error {
   constructor(readonly code: BillRefusal, readonly details: Record<string, unknown> = {}) {
@@ -81,13 +86,25 @@ export type NewBill = BillFields & Required<Pick<BillFields, "billNumber" | "ven
 
 /** What else belongs to the same transaction: a bill made from an e-qaimə is tied to it, or neither is written. */
 export interface WithBill {
+  /** The role of the person who writes it: an administrator needs nobody's consent. Not said — the consent is asked. */
+  role?: string
   before?: (tx: Prisma.TransactionClient) => Promise<void>
   after?: (tx: Prisma.TransactionClient, bill: Bill) => Promise<void>
 }
 
+const NO_CONSENT = { approvalAskedAt: null, approvedAt: null, approvedBy: null, refusedAt: null, refusedBy: null, refusalReason: null }
+
+/** What a bill taken into work says about its consent: nothing, the administrator's own, or asked from now on. */
+function consentOnEntry(bill: { total: Prisma.Decimal; currency: string }, settings: unknown, own: string, userId: string | null, role: string | undefined) {
+  if (!needsConsent({ total: bill.total.toNumber(), currency: bill.currency.toUpperCase() }, readPayApproval(settings), own)) return NO_CONSENT
+  const now = new Date()
+  return userId && role && isAdmin(role as Role) ? { ...NO_CONSENT, approvedAt: now, approvedBy: userId } : { ...NO_CONSENT, approvalAskedAt: now }
+}
+
 export async function createBill(orgId: string, userId: string | null, input: NewBill, along: WithBill = {}): Promise<Bill> {
   const total = moneyOf(input.totalAmount)
-  const currency = input.currency ?? await resolveOrgDefaultCurrency(orgId)
+  const own = await resolveOrgDefaultCurrency(orgId)
+  const currency = input.currency ?? own
   const issueDate = input.issueDate ? dayOf(input.issueDate) : new Date()
   const dueDate = input.dueDate ? dayOf(input.dueDate) : null
 
@@ -113,6 +130,7 @@ export async function createBill(orgId: string, userId: string | null, input: Ne
         category: input.category || null,
         notes: input.notes || null,
         createdBy: userId,
+        ...(input.status === "draft" ? {} : consentOnEntry({ total, currency }, org?.settings, own, userId, along.role)),
       },
     })
     await logAudit(orgId, "create", "bill", bill.id, bill.billNumber, {
@@ -126,13 +144,15 @@ export async function createBill(orgId: string, userId: string | null, input: Ne
 /** For the journal: a date and an exact amount as text. */
 const shown = (value: unknown) => (value instanceof Date ? value.toISOString() : Prisma.Decimal.isDecimal(value) ? value.toString() : value)
 
-export async function updateBill(orgId: string, userId: string | null, billId: string, input: BillFields): Promise<Bill> {
+export async function updateBill(orgId: string, userId: string | null, billId: string, input: BillFields, along: WithBill = {}): Promise<Bill> {
+  const own = await resolveOrgDefaultCurrency(orgId)
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const renumbered = input.billNumber !== undefined || input.vendorName !== undefined || input.vendorId !== undefined || input.issueDate !== undefined
     if (renumbered) await lockOrganization(tx, orgId)
     await tx.$executeRaw`SELECT 1 FROM "bills" WHERE "id" = ${billId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
     const before: Bill | null = await tx.bill.findFirst({ where: { id: billId, organizationId: orgId } })
     if (!before) throw new BillError("NOT_FOUND")
+    await along.before?.(tx)
 
     const paid = new Prisma.Decimal(String(before.paidAmount))
     const total = input.totalAmount === undefined ? new Prisma.Decimal(String(before.totalAmount)) : moneyOf(input.totalAmount)
@@ -164,7 +184,11 @@ export async function updateBill(orgId: string, userId: string | null, billId: s
       balanceDue: total.lt(paid) ? new Prisma.Decimal(0) : total.minus(paid),
       paidAt: status !== "paid" ? null : before.paidAt ?? (before.status === "paid" ? null : new Date()),
     }
-    const bill: Bill = await tx.bill.update({ where: { id: billId }, data: next })
+    const more = total.gt(String(before.totalAmount)) || currency !== before.currency || vendorId !== before.vendorId || vendorName !== before.vendorName
+    const putRight = more || !total.eq(String(before.totalAmount)) || billNumber !== before.billNumber || next.title !== before.title || String(dueDate) !== String(before.dueDate)
+    const entered = before.status === "draft" && status !== "draft"
+    const askAgain = status !== "cancelled" && status !== "draft" && (entered || (before.approvedAt && more && !(along.role && isAdmin(along.role as Role))) || (before.refusedAt && putRight))
+    const bill: Bill = await tx.bill.update({ where: { id: billId }, data: { ...next, ...(askAgain ? consentOnEntry({ total, currency }, org?.settings, own, userId, along.role) : {}) } })
 
     if (vendorName !== before.vendorName || vendorId !== before.vendorId || billNumber !== before.billNumber || next.category !== before.category) {
       await tx.paymentRegistryEntry.updateMany({
@@ -179,6 +203,7 @@ export async function updateBill(orgId: string, userId: string | null, billId: s
       const of = (row: Record<string, unknown>) => Object.fromEntries(changed.map((key) => [key, shown(row[key]) ?? null]))
       await logAudit(orgId, "update", "bill", billId, billNumber, { oldValue: of(before as unknown as Record<string, unknown>), newValue: of(next), userId: userId ?? undefined }, tx)
     }
+    await along.after?.(tx, bill)
     return bill
   })
 }
@@ -192,6 +217,7 @@ export interface BillPaymentRecord {
   reference: string | null
   notes: string | null
   createdBy: string | null
+  bankAccountId?: string | null
 }
 
 /** A payment on a supplier's bill with its row in the payment registry — one fact in two places, in one transaction. */

@@ -20,7 +20,7 @@ export const GET = withRlsAuth<RouteContext>("finance", "read", async (_req, { o
 })
 
 // PUT — correct a bill: what is sent changes, the rest stays
-export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { orgId, userId }, { params }) => {
+export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { orgId, userId, role }, { params }) => {
   const { id } = await params
 
   const body = await req.json().catch(() => null)
@@ -30,7 +30,7 @@ export const PUT = withRlsAuth<RouteContext>("finance", "write", async (req, { o
     return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
   try {
-    return NextResponse.json({ data: normalizeBillRow(await updateBill(orgId, userId || null, id, parsed.data)) })
+    return NextResponse.json({ data: normalizeBillRow(await updateBill(orgId, userId || null, id, parsed.data, { role })) })
   } catch (error) {
     return billRefused(error)
   }

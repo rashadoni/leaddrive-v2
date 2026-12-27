@@ -52,7 +52,7 @@ export class BillNotFoundError extends Error {
   }
 }
 
-/** Why a payment on a supplier's bill is not taken. Said in words by the screen (`finance.ap.payRefused`). */
+/** Why a payment on a supplier's bill is not taken. Said in words by the screen (`finance.payRefused`). */
 export type BillPaymentRefusal =
   | "BILL_PAID"
   | "BILL_CANCELLED"
@@ -64,6 +64,11 @@ export type BillPaymentRefusal =
   | "ORDER_WAITS"
   /** The payment was made by an order and is taken back with it. */
   | "PAYMENT_OF_ORDER"
+  /** Somebody must agree to this sum first (src/lib/finance/pay/board.ts). */
+  | "NEEDS_APPROVAL"
+  | "ACCOUNT_NOT_FOUND"
+  /** The account keeps another currency: `details.currency` — the bill's. */
+  | "ACCOUNT_CURRENCY"
 
 export class BillPaymentRefused extends Error {
   constructor(readonly code: BillPaymentRefusal, readonly details: Record<string, unknown> = {}) {
@@ -83,6 +88,8 @@ export interface BillPaymentInput {
   notes: string | null
   /** The person recording the payment; null only for a caller with no user behind it. */
   createdBy: string | null
+  /** From which of our accounts; nothing — nobody said, or cash. */
+  bankAccountId?: string | null
 }
 
 export interface AppliedBillPayment {
@@ -133,6 +140,11 @@ export async function applyBillPayment(
   const { left, ...bill } = await payableBill(tx, input.organizationId, input.billId)
   if (input.currency && input.currency !== bill.currency) throw new BillPaymentRefused("CURRENCY_DIFFERS", { currency: bill.currency })
   if (input.amount.gt(left)) throw new BillPaymentRefused("OVER_BALANCE", { left: left.toNumber(), currency: bill.currency })
+  if (input.bankAccountId) {
+    const account = await tx.bankAccount.findFirst({ where: { id: input.bankAccountId, organizationId: input.organizationId }, select: { currency: true } })
+    if (!account) throw new BillPaymentRefused("ACCOUNT_NOT_FOUND")
+    if (account.currency.toUpperCase() !== bill.currency.toUpperCase()) throw new BillPaymentRefused("ACCOUNT_CURRENCY", { currency: bill.currency })
+  }
 
   const payment = await tx.billPayment.create({
     data: {
@@ -145,6 +157,7 @@ export async function applyBillPayment(
       reference: input.reference,
       notes: input.notes,
       createdBy: input.createdBy,
+      ...(input.bankAccountId ? { bankAccountId: input.bankAccountId } : {}),
     },
   })
 
