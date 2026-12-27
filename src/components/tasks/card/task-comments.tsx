@@ -6,6 +6,7 @@ import { Loader2, Send } from "lucide-react"
 import { toast } from "sonner"
 import { Face } from "@/components/invoices/board/kit"
 import { LinkedText } from "@/components/ui/linked-text"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Block, useCardDays } from "./kit"
 
@@ -61,9 +62,9 @@ export function TaskComments({ taskId, orgId, comments, inputRef, onRefresh }: {
           aria-label={t("addComment")} placeholder={t("card.writeTeam")} disabled={posting}
           className="min-h-9 w-full min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:text-muted-foreground"
         />
-        <button type="button" onClick={() => void post()} disabled={!text.trim() || posting} aria-label={t("postComment")} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] bg-foreground px-3 text-sm font-semibold text-background transition-opacity disabled:opacity-40">
+        <Button type="button" onClick={() => void post()} disabled={!text.trim() || posting} aria-label={t("postComment")} className="shrink-0 px-4">
           {posting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}<span className="hidden @[640px]:inline">{t("postComment")}</span>
-        </button>
+        </Button>
       </div>
     </Block>
   )

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { CheckSquare, ChevronDown, Loader2, Plus, Square, X } from "lucide-react"
 import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Block } from "./kit"
 import { checklistOf, type CardCheck } from "./model"
@@ -65,7 +66,7 @@ export function TaskChecklist({ taskId, orgId, items, onRefresh }: { taskId: str
           aria-label={t("addChecklistItem")} placeholder={total === 0 ? t("card.firstCheck") : t("addChecklistItem")} disabled={adding}
           className="min-h-11 w-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
-        {text.trim() && <button type="button" onClick={() => void add()} disabled={adding} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] bg-foreground px-3.5 text-sm font-semibold text-background disabled:opacity-50">{adding && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{t("card.add")}</button>}
+        {text.trim() && <Button type="button" onClick={() => void add()} disabled={adding} className="shrink-0 px-4">{adding && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{t("card.add")}</Button>}
       </div>
     </Block>
   )
