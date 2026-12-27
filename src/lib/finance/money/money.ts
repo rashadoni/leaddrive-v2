@@ -33,7 +33,7 @@ export interface MoneyRow {
   currency: string
   who: string | null
   what: string | null
-  doc: { kind: "invoice" | "bill" | "order"; number: string; href: string } | null
+  doc: { kind: "invoice" | "bill" | "order" | "books"; number: string; href: string } | null
   /** What it went on: a bill's category, else the supplier; a bank line's own word is `bank:<what>`; not said yet — `bank:new`. */
   category: string | null
   /** Our account in the bank, or `cash`; null — nobody said. */
@@ -46,6 +46,11 @@ export interface MoneyRow {
   /** Who wrote it down, or confirmed the bank's line. */
   by: string | null
   undo: MoneyUndo | null
+  /**
+   * «Бухгалтерия» has to do with it: it was written there; the bank's line is to be answered there (`answer`); or the
+   * customer paid here and the books are to take the payment (`take`). `href` — where that is done.
+   */
+  books: { wants: "answer" | "take" | null; href: string } | null
 }
 
 /** The rows a figure is made of. */
@@ -126,9 +131,9 @@ export function pickMoney(rows: readonly MoneyRow[], filter: MoneyFilter): Money
     && (words.length === 0 || ((text) => words.every((word) => text.includes(word)))(inWords(row))))
 }
 
-export type MoneySide = "in" | "out" | "missing"
+export type MoneySide = "in" | "out" | "missing" | "take"
 export const ofSide = (rows: readonly MoneyRow[], side: MoneySide | null): MoneyRow[] =>
-  side === null ? [...rows] : rows.filter((row) => (side === "missing" ? row.state === "missing" : side === "in" ? row.amount > 0 : row.amount < 0))
+  side === null ? [...rows] : rows.filter((row) => (side === "missing" ? row.state === "missing" : side === "take" ? row.books?.wants === "take" : side === "in" ? row.amount > 0 : row.amount < 0))
 
 /** `2026-12` — a month, `2026` — a year; anything else is this month. */
 export function readPeriod(asked: string | null, today: Date): { id: string; from: Date; to: Date } {

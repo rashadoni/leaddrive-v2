@@ -2078,7 +2078,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bb2cc93cfe626f53402ffb67c83a00b0f21490770474b731ea03ba868e4378aa",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "bb2cc93cfe626f53402ffb67c83a00b0f21490770474b731ea03ba868e4378aa",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-77: the assistant is of one organization and one day; until the day is said nothing is entered"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-77а",
@@ -2089,7 +2101,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0fa4f5c6d348d15f85f2be89f05caa7fe867d73dfc9ee4126b575ed750f14da5",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0fa4f5c6d348d15f85f2be89f05caa7fe867d73dfc9ee4126b575ed750f14da5",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-77a: only the last day of a month can be the day of the balances"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-78",
@@ -2100,7 +2124,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3446a9690c9182155ff44771fb59947809f3cdd41435887a9162b94a0ba78573",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3446a9690c9182155ff44771fb59947809f3cdd41435887a9162b94a0ba78573",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-78: what is entered stands on its account and on the groups above it; the two totals differ and nothing is stopped",
+     "the opening balances, on a real Postgres u1-A-78: another day carries every document of the balances with it, the goods too"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-79",
@@ -2111,7 +2148,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1e62755d04ec636d4dc3a12bd7cb122ec36f0b43f0929f4f2b62a3ebb1d79018",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1e62755d04ec636d4dc3a12bd7cb122ec36f0b43f0929f4f2b62a3ebb1d79018",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-79: each unpaid invoice and each advance is a row of its own, and a payment closes the invoice it is of"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-80",
@@ -2122,7 +2171,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bcfbca58d28c464f105192237e14a2c09eb2cd162b68bda86ae7a3928b808867",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "bcfbca58d28c464f105192237e14a2c09eb2cd162b68bda86ae7a3928b808867",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-80: the program makes the document of settlement of each row; the row a payment stands on cannot be taken away"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-81",
@@ -2133,7 +2194,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "017": {
      "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
@@ -2158,7 +2219,30 @@
      ],
      "run_id": "51634649426",
      "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+    },
+    "042": {
+     "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u1-A-81#042: the money of each account and of the cash desk, and the debt to the budget by the kind of the payment"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "025",
+     "042"
+    ]
    }
   },
   {
@@ -2194,7 +2278,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b47c0490a19663fd719707d9b1e28d797d0f3c03bb2c154f17f8a66850c5901a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b47c0490a19663fd719707d9b1e28d797d0f3c03bb2c154f17f8a66850c5901a",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-83: 5 900,00 owed and 900,00 of VAT are two entries on one document of settlement; the month takes the VAT when the invoice is paid",
+     "the opening balances, on a real Postgres u1-A-83: «Вид списания оплаты» is asked of every row; without the tick nothing is taken out, and the switch of the simple look writes and removes the row of th"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-84",
@@ -2205,7 +2302,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eb7eece8537783e108c389274d6e6c0d9bb7c8603bdaa04dc1166d6a5c2af4ca",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "eb7eece8537783e108c389274d6e6c0d9bb7c8603bdaa04dc1166d6a5c2af4ca",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-84: the VAT of an advance is 18/118 of the sum entered: 1 000,00 is 152,54 on 217.АВ"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-85",
@@ -2216,7 +2325,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3cbf14050abfa5bd9c9d3ea93fedb2f58d5df6ea8b40e2e4a2881ba613da5009",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3cbf14050abfa5bd9c9d3ea93fedb2f58d5df6ea8b40e2e4a2881ba613da5009",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-85: a buyer's advance stands on 543.01; its VAT goes back when the goods are sold",
+     "the opening balances, on a real Postgres u1-A-85: «Это полная оплата НДС» calls the whole debt VAT; the VAT of sales needs the number and the day of its invoice and writes no entries"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-86",
@@ -2227,7 +2349,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "026": {
      "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
@@ -2239,7 +2361,29 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "042": {
+     "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u1-A-86#042: every balance stands against 000 on the last second of the day; what 000 has left is the difference of the assistant"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "042"
+    ]
    }
   },
   {
@@ -7738,7 +7882,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "036": {
      "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
@@ -7751,7 +7895,29 @@
      ],
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+    },
+    "042": {
+     "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u3-CH-08#042: a payment the CRM took before the day becomes the buyer's advance by a row of the balances, and the invoice's first sale is posted"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "036",
+     "042"
+    ]
    }
   },
   {

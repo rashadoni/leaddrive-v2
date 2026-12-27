@@ -4,7 +4,7 @@ import type { MoneySide } from "@/lib/finance/money/money"
 import { loadMoneyList } from "@/lib/finance/money/store"
 import { withRlsAuth } from "@/lib/with-rls"
 
-const SIDES: readonly string[] = ["in", "out", "missing"]
+const SIDES: readonly string[] = ["in", "out", "missing", "take"]
 
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   const asked = req.nextUrl.searchParams

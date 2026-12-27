@@ -1,5 +1,6 @@
 /** What the «Finance» panel shows (lib/finance/panel.ts). Sums are in the currency's own units, as the overview's. */
 import type { MonthState } from "@/lib/finance/vat/types"
+import type { BooksDebt } from "@/lib/invoices/books-link"
 
 export interface Sum { currency: string; amount: number }
 
@@ -15,6 +16,8 @@ export type TodoItem =
   /** Due within a week; `late` of them are past their day. */
   | { kind: "pay"; count: number; late: number; sums: Sum[]; top: string | null }
   | { kind: "agree"; count: number; sums: Sum[]; top: string | null }
+  /** Payments customers made here, for invoices whose debt is kept in the books: they are to be taken there. */
+  | { kind: "take"; count: number; sums: Sum[]; top: string | null; /** The list opens on the year the oldest of them is of. */ year: string }
   | { kind: "vat"; count: number; month: string; days: number }
 
 export interface PanelFigures {
@@ -34,6 +37,11 @@ export interface FinancePanel {
   /** The newest statement's day; accounts no statement speaks for; is the cash desk in the sum. */
   statement: { on: string | null; unknown: number; desk: boolean }
   todo: TodoItem[]
+  /**
+   * What «Бухгалтерия» has that is in no figure here: the bank's lines to be answered there, and the debts by delivery
+   * notes that have no bill or invoice in «Finance»; null — the company keeps no books in the program.
+   */
+  books: { waiting: number; owe: BooksDebt; owed: BooksDebt } | null
   tiles: {
     receivables: { open: number }
     recurring: { count: number }

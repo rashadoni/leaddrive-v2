@@ -22,6 +22,8 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: { href: string; children: unknown }) => h("a", { href, ...rest }, children as never) }
 })
 vi.mock("sonner", () => ({ toast: vi.fn() }))
+// The door to the books belongs to the server and brings the sign-in with it, which refuses to load in a page.
+vi.mock("@/lib/invoices/books-link", () => ({ billsInBooks: async () => new Map(), stillOwed: (balance: number) => balance }))
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: {
