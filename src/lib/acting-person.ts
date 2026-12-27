@@ -32,7 +32,7 @@ export function readAsPerson<T>(person: ActingPerson, request: Request, work: ()
 
 /** Only after this very person confirmed this very change (lib/mcp/write-tools.ts). */
 export function writeAsPerson<T>(person: ActingPerson, request: Request, work: () => Promise<T>): Promise<T> {
-  if (request.method !== "POST" && request.method !== "PATCH") throw new Error("Only creating and changing is done for a person")
+  if (!["POST", "PUT", "PATCH"].includes(request.method)) throw new Error("Only creating and changing is done for a person")
   if (!person.id || !person.organizationId) throw new Error("The acting person is not known")
   return acting.run({ person, write: request }, work)
 }

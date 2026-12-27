@@ -967,10 +967,12 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
 
 /** Every number that ever wrote to the company: these people know it, the rest have only its word for their consent. */
 async function numbersThatWrote(orgId: string): Promise<Set<string>> {
-  const senders: Array<{ from: string | null }> = await prisma.channelMessage.groupBy({
-    by: ["from"], where: { organizationId: orgId, channelType: "whatsapp", direction: "inbound" },
-  })
-  return new Set(senders.map(sender => normalizeCampaignPhone(sender.from)).filter((phone): phone is string => Boolean(phone)))
+  // `from` of an inbound row is the customer's profile name; the number is `metadata.waPhone` (rows without it kept it in `from`).
+  const senders: Array<{ phone: string | null }> = await prisma.$queryRaw`
+    SELECT DISTINCT COALESCE(NULLIF(metadata->>'waPhone', ''), "from") AS phone
+    FROM "channel_messages"
+    WHERE "organizationId" = ${orgId} AND "channelType" = 'whatsapp' AND direction = 'inbound'`
+  return new Set(senders.map(sender => normalizeCampaignPhone(sender.phone)).filter((phone): phone is string => Boolean(phone)))
 }
 
 function campaignPhones(recipients: CampaignRecipient[]): string[] {

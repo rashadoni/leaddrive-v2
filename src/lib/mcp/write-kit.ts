@@ -52,7 +52,8 @@ export const text = (description: string) => ({ type: "string", description })
 export const number = (description: string) => ({ type: "number", description })
 export const lines = (rows: Record<string, string | undefined | null>) => Object.fromEntries(Object.entries(rows).filter((row): row is [string, string] => Boolean(row[1])))
 export const money = (amount: number, currency: string) => `${amount.toFixed(2)} ${currency}`
-export const fold = (value: string) => value.trim().toLocaleLowerCase("az")
+/** İ, I, ı and i are one letter here: «vip» finds «VIP», which by the Azerbaijani rules alone would become «vıp». */
+export const fold = (value: string) => value.trim().toLocaleLowerCase("az").replaceAll("ı", "i")
 
 export const RECORDS = ["contact", "company", "deal", "lead", "task", "ticket"] as const
 export type RecordEntity = (typeof RECORDS)[number]
@@ -115,7 +116,7 @@ type RouteWrite = (request: NextRequest, context: never) => Promise<Response>
  * after the confirmation. The site's entrance is not passed on the way, so its question about the address is asked here.
  */
 export async function sendAsPerson(
-  person: McpPerson, method: "POST" | "PATCH", path: string, load: () => Promise<RouteWrite>,
+  person: McpPerson, method: "POST" | "PUT" | "PATCH", path: string, load: () => Promise<RouteWrite>,
   { params = {}, body, words = {} }: { params?: Record<string, string>; body: unknown; words?: Record<string, string> },
 ): Promise<Record<string, unknown>> {
   if (!addressOpen(person, path)) throw new Refused("This section of the CRM is not open to this person.")

@@ -1025,8 +1025,8 @@ pgDescribe("campaign sends on a real Postgres", () => {
         await prisma.channelConfig.create({ data: { id: "wa-1", organizationId: WA, channelType: "whatsapp", configName: "WA", isActive: true, accessToken: "token", phoneNumberId: "111" } as never })
         await prisma.whatsAppTemplate.create({ data: { organizationId: WA, channelConfigId: "wa-1", name: "promo", language: "az", status: "APPROVED", category: "MARKETING", bodyText: "Salam", variables: [] } as never })
         await prisma.contact.createMany({ data: Array.from({ length: 5 }, (_, i) => ({ id: `wa-c${i}`, organizationId: WA, fullName: `Müştəri ${i}`, phone: `+99450000000${i}` })) })
-        // Only the last one ever wrote to the shop.
-        await prisma.channelMessage.create({ data: { organizationId: WA, channelConfigId: "wa-1", channelType: "whatsapp", direction: "inbound", from: "994500000004", to: "111", body: "Salam", status: "received" } as never })
+        // Only the last one ever wrote to the shop. The row is the webhook's: the name in `from`, the number in `waPhone`.
+        await prisma.channelMessage.create({ data: { organizationId: WA, channelConfigId: "wa-1", channelType: "whatsapp", direction: "inbound", from: "Nərgiz", to: "111", body: "Salam", status: "received", metadata: { waPhone: "994500000004" } } as never })
       })
     }, 60_000)
 
