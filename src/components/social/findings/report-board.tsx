@@ -11,12 +11,13 @@ import { Download, FileSpreadsheet, Loader2, Send } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { Chip } from "@/components/person-card/kit"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { RAW_LOCATION_CHANGE_EVENT } from "@/lib/nav-items"
-import { FINDING_TONES, type FindingTone } from "@/lib/social/findings/model"
+import { dayOf, FINDING_TONES, firstDay, type FindingTone } from "@/lib/social/findings/model"
 import type { FindingBrand } from "@/lib/social/findings/store"
 import type { ReportMail } from "@/lib/social/report/mail"
-import { REPORT_DAYS, clockText, periodText, shortText, type SocialReport } from "@/lib/social/report/model"
+import { REPORT_DAYS, REPORT_DAYS_AT_MOST, clockText, periodText, shortText, type SocialReport } from "@/lib/social/report/model"
 import { reportLead, reportTitle } from "@/lib/social/report/sentences"
 import { cn } from "@/lib/utils"
 import { BrandChips } from "./brand-chips"
@@ -37,13 +38,15 @@ export function ReportBoard({ search }: { search: string }) {
   const params = new URLSearchParams(search)
   const brand = params.get("subjectId")
   const days = REPORT_DAYS.find((n) => String(n) === params.get("days")) ?? 7
-  const to = params.get("to")
-  const query = new URLSearchParams({ days: String(days), ...(brand ? { brand } : {}), ...(to ? { to } : {}) }).toString()
+  const from = params.get("from"), to = params.get("to")
+  const query = new URLSearchParams({ days: String(days), ...(brand ? { brand } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()
   const [data, setData] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
   const [reading, setReading] = useState(false)
   const [busy, setBusy] = useState<"pdf" | "xlsx" | "mail" | "me" | null>(null)
   const [said, setSaid] = useState<{ at: "file" | "mail"; ok: boolean; text: string } | null>(null)
+  /** The dates as they stand in the fields, until they make a period. */
+  const [dates, setDates] = useState<{ from: string; to: string } | null>(null)
   const reads = useRef(0)
 
   const reload = useCallback(async () => {
@@ -54,14 +57,15 @@ export function ReportBoard({ search }: { search: string }) {
       const body = await response.json()
       if (mine !== reads.current) return
       if (!response.ok || !body.data) throw new Error(String(response.status))
-      setData(body.data); setFailed(false)
+      setData(body.data); setFailed(false); setDates(null)
     } catch { if (mine === reads.current) { setFailed(true); setData(null) } } finally { if (mine === reads.current) setReading(false) }
   }, [query])
   useEffect(() => { void reload() }, [reload])
 
-  const choose = (next: { brand?: string | null; days?: number }) => {
-    const chosen = { brand, days, ...next }
-    window.history.replaceState(null, "", `${window.location.pathname}?${new URLSearchParams({ scope: "all", view: "reports", days: String(chosen.days), ...(chosen.brand ? { subjectId: chosen.brand } : {}) })}`)
+  /** Another brand keeps the period; «son 7 gün» forgets the dates. */
+  const choose = (next: { brand?: string | null; days?: number; from?: string; to?: string }) => {
+    const chosen = { brand, days, ...("days" in next ? {} : { from, to }), ...next }
+    window.history.replaceState(null, "", `${window.location.pathname}?${new URLSearchParams({ scope: "all", view: "reports", days: String(chosen.days), ...(chosen.from ? { from: chosen.from } : {}), ...(chosen.to ? { to: chosen.to } : {}), ...(chosen.brand ? { subjectId: chosen.brand } : {}) })}`)
     window.dispatchEvent(new Event(RAW_LOCATION_CHANGE_EVENT))
     setSaid(null)
   }
@@ -111,6 +115,17 @@ export function ReportBoard({ search }: { search: string }) {
   const paper = { t: t as unknown as (key: string, values?: Record<string, string | number>) => string }
   const written = report.places.filter((place) => place.total > 0).sort((a, b) => b.total - a.total)
   const findings = (choice: Record<string, string>) => `/social-monitoring?${new URLSearchParams({ scope: "all", view: "mentions", shelf: "any", days: String(days), ...(brand ? { subjectId: brand } : {}), ...choice })}`
+  const today = dayOf(new Date(), report.zone), oldest = firstDay(REPORT_DAYS_AT_MOST, new Date(), report.zone)
+  const period = dates ?? { from: report.first, to: report.last }
+  const inside = (day: string) => day >= oldest && day <= today
+  /** One date past the other takes it along: a period never stands back to front. */
+  const date = (change: { from?: string; to?: string }) => {
+    const next = { ...period, ...change }
+    if (change.from && inside(change.from) && next.from > next.to) next.to = next.from
+    if (change.to && inside(change.to) && next.to < next.from) next.from = next.to
+    setDates(next)
+    if (inside(next.from) && inside(next.to)) choose({ from: next.from, to: next.to })
+  }
   const message = (at: "file" | "mail") => said?.at === at && <p role={said.ok ? "status" : "alert"} data-testid={`said-${at}`} className={cn("text-[15px] font-semibold", said.ok ? "text-emerald-800 dark:text-emerald-300" : "text-red-800 dark:text-red-300")}>{said.text}</p>
   const most = Math.max(...report.byDay.map((day) => day.total), 1)
   const more = report.tones.bad - report.posts.reduce((sum, post) => sum + 1 + post.alike, 0)
@@ -125,7 +140,10 @@ export function ReportBoard({ search }: { search: string }) {
             {data.brands.length > 1 && <><h2 className="text-base font-bold">{t("whichBrand")}</h2><BrandChips brands={data.brands} chosen={brand} onChoose={(id) => choose({ brand: id })} /></>}
             <h2 className="text-base font-bold">{t("whichDays")}</h2>
             <div role="group" aria-label={t("whichDays")} className="flex flex-wrap gap-2">{REPORT_DAYS.map((n) => <Chip key={n} testId={`days-${n}`} pressed={!to && days === n} onClick={() => choose({ days: n })}>{words("lastDays", { n })}</Chip>)}</div>
-            {to && <p data-testid="report-past" className="text-sm text-muted-foreground">{t("pastWeek", { period: periodText(report) })}</p>}
+            <div className="grid grid-cols-2 gap-2">{(["from", "to"] as const).map((end) => (
+              <label key={end} className="flex min-w-0 flex-col gap-1 text-sm font-medium">{t(end)}<Input type="date" data-testid={`report-${end}`} min={oldest} max={today} value={period[end]} onChange={(event) => date({ [end]: event.target.value })} className="h-11 min-w-0 text-[15px]" /></label>
+            ))}</div>
+            {dates && !(inside(dates.from) && inside(dates.to)) ? <p role="alert" data-testid="dates-wrong" className="text-sm font-semibold text-red-800 dark:text-red-300">{t("datesWrong")}</p> : <p className="text-sm text-muted-foreground">{t("datesAbout")}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
               <Button data-testid="take-pdf" disabled={busy !== null} onClick={() => void take("pdf")} className="h-11 text-[15px]">{busy === "pdf" ? <Loader2 aria-hidden className="animate-spin" /> : <Download aria-hidden />}{t("pdf")}</Button>
               <Button data-testid="take-xlsx" variant="outline" disabled={busy !== null} onClick={() => void take("xlsx")} className="h-11 text-[15px]">{busy === "xlsx" ? <Loader2 aria-hidden className="animate-spin" /> : <FileSpreadsheet aria-hidden />}{t("xlsx")}</Button>

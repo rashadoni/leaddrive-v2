@@ -8,6 +8,9 @@ import { panelFigures } from "@/lib/social/findings/panel"
 
 /** Nothing older than thirty days is kept. */
 export const REPORT_DAYS = [7, 14, 30] as const
+export const REPORT_DAYS_AT_MOST = 30
+/** Both days counted: from the 5th to the 5th is one. */
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
 export type ReportDays = (typeof REPORT_DAYS)[number]
 /** «Diqqət tələb edən yazılar»: on the screen and in the letter; the PDF takes more, the Excel file everything. */
 export const POSTS_ON_SCREEN = 5
