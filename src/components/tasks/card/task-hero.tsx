@@ -114,7 +114,7 @@ export function TaskHero({ task, checklist, stages, stageLabel, link, repeats, b
           return (
             <li key={stage.columnKey ?? stage.key} className="-mr-[11px] flex min-w-[6.6rem] flex-1 last:mr-0">
               <button
-                type="button" disabled={busy} aria-current={here ? "step" : undefined} data-stage={stage.key} onClick={() => onStage(stage.key)}
+                type="button" disabled={busy} aria-current={here ? "step" : undefined} data-stage={stage.key} data-crm-color-role="status" onClick={() => onStage(stage.key)}
                 className={cn(
                   "flex min-h-[52px] w-full items-center justify-center gap-2 bg-white/[0.07] px-3 py-1.5 text-center text-[12px] font-semibold leading-tight text-[#dcc9ba] transition-colors hover:bg-white/[0.16] focus-visible:outline-none focus-visible:underline @[760px]:text-sm",
                   index === 0 ? "[clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%)]" : index === stages.length - 1 ? "[clip-path:polygon(0_0,100%_0,100%_100%,0_100%,11px_50%)]" : "[clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)]",
