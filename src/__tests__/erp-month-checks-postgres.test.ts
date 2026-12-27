@@ -257,6 +257,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const waits = await month(entity, "2026-01")
     expect([waits.state, waits.toClose, states(waits)]).toEqual(["failed", [], [["repost", "done"], ["cost_adjustment", "done"]]])
     expect(check(waits, "accounts")).toMatchObject({ state: "stops", count: 1, documents: [{ id: bought.id, kind: "receipt" }] })
+    // The row of months says so too, whichever of them is opened.
+    expect((await month(entity, "2026-02")).months.find((one) => one.month === "2026-01")!.state).toBe("failed")
     // The entry that is missing is what the two books differ by: the goods by their cost, and the supplier by the same sum.
     expect(check(waits, "books")).toMatchObject({ state: "error", count: 2, sum: "1000.00" })
     await rls.runWithRlsBypass(() => prisma.product.update({ where: { id: odd }, data: { erpKind: "goods" } }))

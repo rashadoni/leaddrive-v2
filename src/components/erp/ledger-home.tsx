@@ -97,7 +97,7 @@ function Agreement({ start }: { start: LedgerStart }) {
   )
   return (
     <section className={BLOCK} data-testid="home-agrees">
-      <h2 className="mb-3.5 text-lg font-bold leading-tight">{t("agreement")}</h2>
+      <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-lg font-bold leading-tight">{t("agreement")}</h2><Link href={`${REPORTS_PAGE}/books`} className={cn(LINK, "text-sm")} data-testid="agrees-all">{t("agreementAll")}</Link></div>
       <div className="grid gap-2.5">
         {balance && line("sides", even, t("sides"), even ? t("sidesText", { sum: signed(debit) }) : t("sidesDiffer", { debit: signed(debit), credit: signed(credit) }), "/accounting/not-reflected")}
         {warehouse && check && line("totals", broken === 0, t("totals"), broken ? t("totalsBrokenText", { count: broken }) : t("totalsHoldText"), "/warehouse/reports/check")}

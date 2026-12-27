@@ -39,7 +39,6 @@ let container: HTMLDivElement
 let root: Root
 const onError = vi.fn()
 const ok = (data: unknown) => ({ body: { success: true, data } })
-const refuse = (code: string, status: number) => ({ status, body: { code } })
 const month = (name: "warns" | "wrong" | "done" | "unsaid") => SCENES[name] as unknown as MonthAnswer
 
 const show = async (node: ReactNode, locale = "az") => {

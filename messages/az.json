@@ -47314,7 +47314,8 @@
       "look": "Bax",
       "comparing": "Yoxlanılır",
       "notCompared": "Yoxlamaq alınmadı. Səhifəni yeniləyin.",
-      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır."
+      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır.",
+      "agreementAll": "Pul və borcları da tutuşdur"
     },
     "due": {
       "title": "Ödəniş müddəti",

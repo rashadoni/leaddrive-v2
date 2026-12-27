@@ -72,6 +72,14 @@ async function notReflected(orgId: string, entity: Place, from: string, to: stri
      WHERE d."organizationId" = ${orgId} AND d."id" IN (SELECT r."documentId" FROM acc_reflection(${orgId}, ${from}::date, ${to}::date) r WHERE r."legalEntityId" = ${entity.id} AND (r."debit" IS NULL OR r."credit" IS NULL))
      ORDER BY d."date", d."number"`) as GlanceRow[]
 }
+/** Which of the months hold a document without an account: closed, they are not «Выполнено» either (rule D-5.10.6). */
+export async function monthsWithoutAccounts(orgId: string, legalEntityId: string, months: readonly string[]): Promise<Set<string>> {
+  await ensureAccountRules(orgId)
+  const rows = (await prisma.$queryRaw`
+    SELECT DISTINCT to_char(r."date", 'YYYY-MM') AS "month" FROM acc_reflection(${orgId}, ${first(months[0])}::date, ${lastDayOf(months[months.length - 1])}::date) r
+     WHERE r."legalEntityId" = ${legalEntityId} AND (r."debit" IS NULL OR r."credit" IS NULL)`) as { month: string }[]
+  return new Set(rows.map((row) => row.month))
+}
 /** «Не настроены счета учета (N)» of the month (rule D-5.10.6). */
 async function accounts(orgId: string, entity: Place, month: string): Promise<MonthCheck> {
   const rows = await notReflected(orgId, entity, first(month), lastDayOf(month))

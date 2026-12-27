@@ -44535,7 +44535,7 @@
           "name": "Set the account",
           "text": "Most often the reason is a document without an account. Set it and the difference goes by itself."
         },
-        "trouble": "Operations entered by hand are not a mistake: the “Table” shows them on a line of their own."
+        "trouble": "Operations entered by hand are not a mistake: the “Sheet” shows them on a line of their own."
       }
     },
     "start": {
@@ -47318,7 +47318,8 @@
       "look": "See",
       "comparing": "Comparing",
       "notCompared": "Could not compare. Refresh the page.",
-      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books."
+      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books.",
+      "agreementAll": "Check money and debts too"
     },
     "due": {
       "title": "Payment due",
@@ -49942,7 +49943,7 @@
       }
     },
     "monthMoney": {
-      "back": "Closing the month",
+      "back": "Month close",
       "title": "Bank and cash",
       "month": "Month",
       "account": "Bank account",

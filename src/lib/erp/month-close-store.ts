@@ -12,7 +12,7 @@ import { MONTH_OPERATION_KIND, type StockKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
 import { stateWithChecks, type MonthCheck } from "@/lib/erp/month-checks"
-import { readMonthChecks } from "@/lib/erp/month-checks-store"
+import { monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
 import { monthBy, monthsAround } from "@/lib/erp/vat-offset"
@@ -129,9 +129,11 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   const checks = begins.books !== null && month >= begins.books && month <= now.slice(0, 7) ? await readMonthChecks(orgId, entity, month, now) : null
   const state = stateWithChecks(operations, checks ?? [])
   const changed = kept.flatMap((one) => one.changedFrom ?? []).sort()[0]
+  const around = monthsAround(month, now), unset = await monthsWithoutAccounts(orgId, entity.id, around)
+  const stateIn = (one: string) => { const own = states.find((other) => other.month === one)?.state ?? monthStateOf(operationsOf(one, begins, kept, clock)); return own === "done" && unset.has(one) ? "failed" : own }
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
-    months: monthsAround(month, now).map((one) => ({ month: one, state: one === month ? state : states.find((state) => state.month === one)?.state ?? monthStateOf(operationsOf(one, begins, kept, clock)) })),
+    months: around.map((one) => ({ month: one, state: one === month ? state : stateIn(one) })),
     state, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
