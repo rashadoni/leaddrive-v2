@@ -43,8 +43,8 @@ async function batchesOf(db: Db, orgId: string, place: OutputPlace): Promise<Out
   return rows.map(({ quantity, plan, ...row }) => ({ ...row, quantity: pieces(quantity), plan: units(plan) }))
 }
 
-/** What stands on the accounts of the workshop at the end of the month by group, without the difference itself: `side` 1 — debit, −1 — credit. */
-export async function workshopBalances(db: Db, orgId: string, place: OutputPlace, accounts: readonly string[]): Promise<PoolCost[]> {
+/** What stands on the accounts of the workshop at the end of the month by group; the month's own document is not in it, unless it is asked for `whole`. */
+export async function workshopBalances(db: Db, orgId: string, place: OutputPlace, accounts: readonly string[], whole = false): Promise<PoolCost[]> {
   if (!accounts.length) return []
   const codes = Prisma.sql`ANY(${[...accounts]}::text[])`, till = Prisma.sql`(${first(monthBy(place.month, 1))}::date - 1)`
   const rows = (await db.$queryRaw`
@@ -56,7 +56,7 @@ export async function workshopBalances(db: Db, orgId: string, place: OutputPlace
       SELECT e."debit", ${groupOf("debitAbout")}, e."amount", e."documentId" FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${place.legalEntityId} AND e."date" < ${first(monthBy(place.month, 1))}::date AND e."debit" = ${codes}
       UNION ALL
       SELECT e."credit", ${groupOf("creditAbout")}, -e."amount", e."documentId" FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${place.legalEntityId} AND e."date" < ${first(monthBy(place.month, 1))}::date AND e."credit" = ${codes}
-    ) x WHERE NOT EXISTS (SELECT 1 FROM "erp_documents" own WHERE own."organizationId" = ${orgId} AND own."id" = x."documentId" AND own."kind" = ${MONTH_OPERATION_KIND} AND own."date" >= ${first(place.month)}::date)
+    ) x WHERE NOT EXISTS (SELECT 1 FROM "erp_documents" own WHERE own."organizationId" = ${orgId} AND own."id" = x."documentId" AND own."kind" = ${MONTH_OPERATION_KIND} AND own."date" >= ${first(place.month)}::date AND NOT ${whole})
      GROUP BY 1, 2 HAVING SUM(x."amount") <> 0 ORDER BY 1, 2`) as { account: string; itemGroupId: string; cost: string }[]
   return rows.map((row) => ({ ...row, cost: units(row.cost) }))
 }

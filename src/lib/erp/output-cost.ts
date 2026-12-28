@@ -140,3 +140,58 @@ export function outputCost(month: { batches: readonly OutputBatch[]; costs: read
   const settled = same(fed, round.gone)
   return { ...round, settled, restless: settled ? [] : [...new Set(month.gone.flatMap((one, index) => (one.into && fed[index] !== round.gone[index] ? [one.itemId] : [])))] }
 }
+
+// «Калькуляция себестоимости» (rule B-516): what each product's cost is made of
+
+/** «Материалы», what was paid to people, everything else, and what was in work when the month began. */
+export const COST_SORTS = ["material", "people", "other", "before"] as const
+export type CostSort = (typeof COST_SORTS)[number]
+/** One thing the workshop spent: by the group it stands beside, "" — of all the products; `madeItemId` — of one product. */
+export interface CostLine extends Pool { key: string; sort: CostSort; madeItemId: string; quantity: bigint; amount: bigint }
+/** The part of a line that went into a product. */
+export interface CostPiece { key: string; quantity: bigint; amount: bigint }
+
+/**
+ * The cost of each product by the lines it was gathered from: a line written into a product is its own, the others are shared as their pool was — by what the
+ * product has taken of it. The pieces add up to the cost of the product to the kopeck; the last line takes it.
+ */
+export function calculationOf(cost: Pick<OutputCost, "batches">, lines: readonly CostLine[]): Map<string, CostPiece[]> {
+  const pieces = new Map<string, Map<string, CostPiece>>()
+  const add = (itemId: string, key: string, quantity: bigint, amount: bigint) => {
+    if (quantity === 0n && amount === 0n) return
+    const own = pieces.get(itemId) ?? new Map<string, CostPiece>()
+    const one = own.get(key)
+    own.set(key, { key, quantity: (one?.quantity ?? 0n) + quantity, amount: (one?.amount ?? 0n) + amount })
+    pieces.set(itemId, own)
+  }
+  const pools = [...new Map(lines.map((one) => [poolKey(one), { account: one.account, itemGroupId: one.itemGroupId }])).values()]
+  for (const pool of pools) {
+    const served = cost.batches.filter((one) => one.account === pool.account && (!pool.itemGroupId || one.itemGroupId === pool.itemGroupId))
+    const items = [...new Set(served.map((one) => one.itemId))]
+    const here = lines.filter((one) => poolKey(one) === poolKey(pool))
+    const direct = (itemId: string) => here.filter((one) => one.madeItemId === itemId)
+    const shared = here.filter((one) => !one.madeItemId || !items.includes(one.madeItemId)), whole = sum(shared.map((one) => one.amount))
+    for (const itemId of items) {
+      const taken = sum(served.filter((one) => one.itemId === itemId).map((one) => (pool.itemGroupId ? one.own : one.common)))
+      const own = direct(itemId), named = sum(own.map((one) => one.amount))
+      // What stayed in work took a part of the lines written into the product too: they are said in the measure they were taken.
+      const less = named > taken && named > 0n
+      let left = taken
+      for (const [index, one] of own.entries()) {
+        const last = less && index === own.length - 1
+        const amount = last ? left : less ? share(one.amount, taken, named) : one.amount
+        add(itemId, one.key, less ? share(one.quantity, taken, named) : one.quantity, amount)
+        left -= amount
+      }
+      if (left === 0n) continue
+      if (whole === 0n) { add(itemId, shared[0]?.key ?? "", 0n, left); continue }
+      const rest = left
+      shared.forEach((one, index) => {
+        const amount = index === shared.length - 1 ? left : share(one.amount, rest, whole)
+        add(itemId, one.key, share(one.quantity, rest, whole), amount)
+        left -= amount
+      })
+    }
+  }
+  return new Map([...pieces].map(([itemId, own]) => [itemId, [...own.values()]]))
+}
