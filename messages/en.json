@@ -45591,6 +45591,14 @@
         "price": {
           "name": "Prices",
           "text": "Retail, wholesale, what is left"
+        },
+        "label": {
+          "name": "Print labels",
+          "text": "Name, price, barcode"
+        },
+        "reserve": {
+          "name": "Keep for a customer",
+          "text": "What is promised goes to nobody else"
         }
       }
     },
