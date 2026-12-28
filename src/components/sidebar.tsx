@@ -30,6 +30,7 @@ import { useShellRefresh } from "@/components/shell-events-provider"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { SIGNATURES_CHANGED } from "@/lib/sign-docs/signatures-changed"
 import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
+import { MTM_REQUESTS_CHANGED } from "@/lib/mtm/agent-requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
 import { PLANOGRAM_QUEUE_CHANGED, planogramRequest } from "@/components/mtm/planogram/planogram-client"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
@@ -54,6 +55,7 @@ const BADGE_MARKS: Readonly<Record<string, string>> = {
   "/requests": "data-requests-badge",
   "/sequences": "data-sequence-touch-badge",
   "/mtm/planograms": "data-planogram-badge",
+  "/mtm/requests": "data-mtm-requests-badge",
 }
 
 // NavItem type, the `navItems` array, and the GROUP_* colour maps now live in
@@ -161,6 +163,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [sequenceTouches, setSequenceTouches] = useState({ due: 0, overdue: 0 })
   const [mySignatures, setMySignatures] = useState(0)
   const [myRequests, setMyRequests] = useState(0)
+  const agentRequestsEnabled = accessibleItems.some((item) => item.href === "/mtm/requests")
+  const [agentRequests, setAgentRequests] = useState(0)
   const planogramsEnabled = accessibleItems.some((item) => item.href === "/mtm/planograms")
   const [planogramPhotos, setPlanogramPhotos] = useState(0)
   const prevUnread = useRef(0)
@@ -348,6 +352,30 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       window.removeEventListener(REQUESTS_CHANGED, onChanged)
     }
   }, [requestsEnabled])
+
+  // «Sorğular» of the field (owner 2026-12-28) — agents' requests waiting for this manager's decision.
+  useEffect(() => {
+    if (!agentRequestsEnabled) {
+      setAgentRequests(0)
+      return
+    }
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/mtm/requests/count")
+        if (!res.ok) return
+        const body = await res.json()
+        if (mounted.current && body?.success) setAgentRequests(body.data.waiting || 0)
+      } catch {}
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(MTM_REQUESTS_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(MTM_REQUESTS_CHANGED, onChanged)
+    }
+  }, [agentRequestsEnabled])
 
   // «Planoqram» badge — shelf photos waiting for a look. Read like the touches above: on load, every
   // 5 minutes while the tab is on screen, and at once when one is checked in this tab.
@@ -582,6 +610,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       case "/requests": return myRequests
       case "/sequences": return sequenceTouches.due
       case "/mtm/planograms": return planogramPhotos
+      case "/mtm/requests": return agentRequests
       default: return 0
     }
   }
