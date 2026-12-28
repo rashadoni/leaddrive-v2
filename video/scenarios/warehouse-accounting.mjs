@@ -206,9 +206,9 @@ export default {
       },
       {
         ready: `${tid("usual-parties")} button`,
-        voice: v("Birinci sual: malı kim gətirib? Tanış təchizatçılar kart kimi qarşınızdadır, «Kofe İdxal» seçirik. Başqasını adı və ya VÖEN ilə tapırsınız. Mal «Əsas anbar»a gedir, davam edirik.",
-          "Первый вопрос: кто привёз товар? Знакомые поставщики стоят карточками, выбираем «Кофе Идхал». Другого найдёте по названию или ВОЕН. Товар кладём на основной склад и идём дальше.",
-          "First question: who brought the goods? The suppliers you know are here as cards; we choose Kofe Idkhal. Find anyone else by name or tax number. The goods go to the main warehouse, and we go on."),
+        voice: v("Birinci sual: malı kim gətirib? Tanış təchizatçılar kart kimi qarşınızdadır, «Kofe İdxal» seçirik. Başqasını adı və ya VÖEN ilə tapırsınız. Mal «Əsas anbar»a gedir, müqaviləni proqram özü seçir. Davam edirik.",
+          "Первый вопрос: кто привёз товар? Знакомые поставщики стоят карточками, выбираем «Кофе Идхал». Другого найдёте по названию или ВОЕН. Товар кладём на основной склад, договор программа выбирает сама. Идём дальше.",
+          "First question: who brought the goods? The suppliers you know are here as cards; we choose Kofe Idkhal. Find anyone else by name or tax number. The goods go to the main warehouse, and the program chooses the contract itself. We go on."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await h.click([PARTY("Kofe İdxal")]); await h.holdUntil(0.5); await h.moveTo([tid("document-counterparty")]); await h.holdUntil(0.7); await show(p, h, PLACE("Əsas anbar")); await h.holdUntil(0.9); await press(p, h, tid("step-next")); },
       },
       {
@@ -244,9 +244,9 @@ export default {
         do: async (p, l, h) => { await h.moveTo([tid("document-done")]); await h.holdUntil(0.4); await h.moveTo([tid("document-said")]); await h.holdUntil(0.78); await h.moveTo([tid("document-paper")]); },
       },
       {
-        voice: v("Gələn malı dərhal mağazaya göndərmək və ya satmaq olar: aşağıda bunun düymələri var, sətirlər yeni sənədə özü köçür.",
-          "Пришедший товар можно сразу отправить в магазин или продать: ниже есть для этого кнопки, а строки перейдут в новый документ сами.",
-          "You can send the goods to the shop or sell them at once: the buttons are below, and the lines move into the new document by themselves."),
+        voice: v("Gələn malı dərhal mağazaya göndərmək, satmaq və ya pulunu təchizatçıya ödəmək olar: düymələr aşağıdadır, sətirlər yeni sənədə özü köçür.",
+          "Пришедший товар можно сразу отправить в магазин, продать или оплатить поставщику: кнопки ниже, а строки перейдут в новый документ сами.",
+          "You can send the goods to the shop, sell them or pay the supplier at once: the buttons are below, and the lines move into the new document by themselves."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, tid("based-on-transfer")); await h.holdUntil(0.6); await show(p, h, tid("based-on-sale")); },
       },
       {
