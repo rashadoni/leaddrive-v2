@@ -248,6 +248,9 @@ async function paper() {
     <table><tr><th>Ad</th><th>Say</th><th>Qiymət</th><th>Məbləğ</th></tr><tr><td>Yeni il kataloqu</td><td>300</td><td>3,00</td><td>900,00</td></tr><tr><td>ƏDV 18%</td><td></td><td></td><td>162,00</td></tr><tr class="sum"><td>Yekun</td><td></td><td></td><td>1 062,00 AZN</td></tr></table>
     <p>Ödəniş müddəti: ${text(read.dueDate)}</p><p style="margin-top:60px">Direktor ______________________</p>`);
   await page.pdf({ path: join(FILES, "hesab-RC-0931.pdf"), format: "A4", printBackground: true });
+  // The firm's own logo, uploaded in the film of the settings.
+  await page.setContent(`<body style="margin:0;background:transparent"><svg id="logo" width="420" height="140" viewBox="0 0 420 140" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="14" width="112" height="112" rx="30" fill="#0e6a40"/><path d="M40 96V46l48 50V46" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><text x="142" y="68" font-family="Arial" font-weight="700" font-size="46" fill="#123d29">Nümunə</text><text x="142" y="112" font-family="Arial" font-size="38" fill="#0e6a40">Reklam</text></svg></body>`);
+  await page.locator("#logo").screenshot({ path: join(FILES, "loqo.png"), omitBackground: true });
   await browser.close();
 }
 
