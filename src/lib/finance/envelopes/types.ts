@@ -8,7 +8,9 @@ export interface EnvelopeView {
   currency: string
   sum: number
   goal: number | null
-  /** The next day it is needed by; of a monthly one — of the month that comes. */
+  /** Of the goal: already paid out of it, for this day. */
+  paid: number
+  /** The next day it is needed by; of a monthly one — of the month that comes, or the one after when this one is paid. */
   due: string | null
   /** The day as it was written. */
   dueOn: string | null

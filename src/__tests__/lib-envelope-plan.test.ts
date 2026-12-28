@@ -3,7 +3,7 @@
  * by its day, what would make it, which envelope a payment is of, and how the screen's figures stay honest.
  */
 import { describe, expect, it } from "vitest"
-import { addedBy, envelopeFor, forecastPoints, fullOn, kindOfName, monthlyToReach, neediest, nextDue, paint, shareToReach, stateOf, type EnvelopeAim, type EnvelopeOf } from "@/lib/finance/envelopes/plan"
+import { addedBy, envelopeFor, forecastPoints, fullOn, kindOfName, monthlyToReach, neediest, nextDue, paint, shareToReach, standing, stateOf, type EnvelopeAim, type EnvelopeOf } from "@/lib/finance/envelopes/plan"
 
 const TODAY = "2026-12-28"
 const share = (percent: number, active = true) => ({ share: percent / 100, monthly: null, active })
@@ -18,6 +18,42 @@ describe("the day it is needed", () => {
     expect(nextDue("2027-05-20", true, TODAY)).toBe("2027-05-20")
     expect(nextDue("2026-12-20", false, TODAY)).toBe("2026-12-20")
     expect(nextDue(null, true, TODAY)).toBeNull()
+  })
+})
+
+describe("what is bought is not saved for again", () => {
+  const plan = (over: Partial<Parameters<typeof standing>[0]> = {}) => ({ kind: "salary" as const, goal: 4200, dueOn: "2026-12-05", repeats: true, ...over })
+  const paid = (on: string, amount: number) => ({ on, amount })
+
+  it("a salary paid before its day sends the envelope to the next month; one paid late is of the month behind", () => {
+    expect(standing(plan(), [], TODAY)).toEqual({ due: "2027-01-05", paid: 0 })
+    expect(standing(plan(), [paid("2027-01-03", 4150)], "2027-01-03")).toEqual({ due: "2027-02-05", paid: 0 })
+    expect(standing(plan(), [paid("2027-01-05", 4200)], "2027-01-05")).toEqual({ due: "2027-02-05", paid: 0 })
+    expect(standing(plan(), [paid("2027-01-08", 4200)], "2027-01-09")).toEqual({ due: "2027-02-05", paid: 0 })
+    expect(standing(plan({ dueOn: "2026-12-31" }), [paid("2027-02-26", 4200)], "2027-02-26")).toEqual({ due: "2027-03-31", paid: 0 })
+  })
+
+  it("an advance is a part of the sum; once more than half is paid the month is behind", () => {
+    expect(standing(plan(), [paid("2026-12-24", 1500)], TODAY)).toEqual({ due: "2027-01-05", paid: 1500 })
+    expect(standing(plan(), [paid("2026-12-24", 1500), paid("2027-01-04", 2700)], "2027-01-04")).toEqual({ due: "2027-02-05", paid: 0 })
+    expect(stateOf(aim({ goal: 4200, sum: 2700, paid: 1500, due: "2027-01-05" }), 0, TODAY)).toMatchObject({ id: "full", missing: 0 })
+  })
+
+  it("a purchase counts what was paid, whenever; a reserve and an envelope with no day are filled again", () => {
+    const once = { repeats: false, goal: 1416, dueOn: "2027-01-07" }
+    expect(standing(plan({ ...once, kind: "purchase" }), [paid("2026-12-28", 1416)], TODAY)).toEqual({ due: "2027-01-07", paid: 1416 })
+    expect(standing(plan({ ...once, kind: "purchase", dueOn: null }), [paid("2026-12-28", 900)], TODAY)).toEqual({ due: null, paid: 900 })
+    expect(standing(plan({ ...once, kind: "reserve" }), [paid("2026-12-28", 900)], TODAY)).toEqual({ due: "2027-01-07", paid: 0 })
+    expect(standing(plan({ ...once, kind: "tax", dueOn: null }), [paid("2026-12-28", 900)], TODAY)).toEqual({ due: null, paid: 0 })
+  })
+
+  it("paid, it says so and asks for nothing — on its day and after it; half paid, only the rest is missing", () => {
+    const bought = aim({ goal: 1416, paid: 1416, due: "2027-01-07" })
+    expect(stateOf(bought, 0, TODAY)).toMatchObject({ id: "paid", tone: "good", missing: 0, lack: 0 })
+    expect(stateOf(bought, 0, "2027-02-01").id).toBe("paid")
+    expect(neediest([bought], () => 0, TODAY)).toBeNull()
+    expect(stateOf(aim({ goal: 3000, paid: 1800, sum: 200, due: "2027-01-07" }), 0, TODAY)).toMatchObject({ id: "short", missing: 1000, lack: 1000 })
+    expect(fullOn(aim({ goal: 3000, paid: 2000, rules: [share(10)] }), 1000, TODAY)).toBe("2027-01-07")
   })
 })
 

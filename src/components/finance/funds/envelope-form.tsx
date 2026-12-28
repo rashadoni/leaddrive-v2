@@ -12,7 +12,7 @@ import { toast } from "sonner"
 import { Choice, fieldClass, HERO, Labelled, PANEL, QUIET } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { typedNumber } from "@/lib/clm/contract-documents"
-import { ENVELOPE_KINDS, forecastPoints, isEnvelopeKind, monthlyToReach, nextDue, shareToReach, stateOf, type EnvelopeKind } from "@/lib/finance/envelopes/plan"
+import { ENVELOPE_KINDS, forecastPoints, isEnvelopeKind, monthlyToReach, isPaid, nextDue, shareToReach, stateOf, type EnvelopeKind } from "@/lib/finance/envelopes/plan"
 import type { EnvelopeBoard, EnvelopeCard, EnvelopeHints, EnvelopeView, Pace } from "@/lib/finance/envelopes/types"
 import { cents } from "@/lib/finance/open-items"
 import { cn } from "@/lib/utils"
@@ -81,6 +81,8 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
   const goal = cents(typedNumber(form.goal) ?? Number.NaN)
   const monthly = cents(typedNumber(form.monthly) ?? Number.NaN)
   const due = nextDue(form.dueOn || null, form.repeats, today)
+  // Paid for the aim it had: a new sum or a new day begins from nothing, as the server counts it.
+  const paid = before && (!isPaid(before) || (goal === before.goal && form.dueOn === (before.due ?? before.dueOn ?? ""))) ? before.paid : 0
   const named = !!before || form.kind === "purchase" || form.kind === "other" || form.kind === "loan"
   const slider = Math.max(SLIDER, Math.ceil(form.percent))
 
@@ -174,7 +176,7 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @[900px]:sticky @[900px]:top-20">
-        <Forecast form={form} goal={goal} monthly={monthly} due={due} sum={before?.sum ?? 0} pace={pace[currency] ?? null} today={today} slider={slider} onPercent={(percent) => set({ percent })} onMonthly={(sum) => set({ monthly: plain(sum) })} />
+        <Forecast form={form} goal={goal} monthly={monthly} due={due} sum={before?.sum ?? 0} paid={paid} pace={pace[currency] ?? null} today={today} slider={slider} onPercent={(percent) => set({ percent })} onMonthly={(sum) => set({ monthly: plain(sum) })} />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" data-crm-accent="" className="h-[50px] flex-auto !rounded-2xl px-6 text-base" data-testid="form-save" disabled={busy}>{busy && <Loader2 className="animate-spin" aria-hidden />}{t(before ? "form.save" : "form.make")}</Button>
           <Button asChild variant="ghost" className="h-[50px] !rounded-2xl text-[15px]"><Link href={back}>{t("close")}</Link></Button>
@@ -185,37 +187,39 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
   )
 }
 
-function Forecast({ form, goal, monthly, due, sum, pace, today, slider, onPercent, onMonthly }: {
-  form: Form; goal: number; monthly: number; due: string | null; sum: number; pace: Pace | null; today: string; slider: number; onPercent: (percent: number) => void; onMonthly: (sum: number) => void
+function Forecast({ form, goal: whole, monthly, due, sum, paid, pace, today, slider, onPercent, onMonthly }: {
+  form: Form; goal: number; monthly: number; due: string | null; sum: number; paid: number; pace: Pace | null; today: string; slider: number; onPercent: (percent: number) => void; onMonthly: (sum: number) => void
 }) {
   const words = useEnvelopeWords()
   const { t, round, day, by, monthIn } = words
   const { currency, how, percent } = form
   const perDay = pace?.perDay ?? 0
   const rules = useMemo(() => (how === "share" ? [{ share: percent / 100, monthly: null, active: true }] : how === "monthly" && monthly > 0 ? [{ share: null, monthly, active: true }] : []), [how, percent, monthly])
-  const ready = goal > 0
-  const aim = { sum, goal: ready ? goal : null, due, rules }
+  // What is still to be saved: a part of the purchase may be paid.
+  const goal = whole > 0 ? Math.max(0, whole - paid) : whole
+  const ready = whole > 0
+  const aim = { sum, goal: ready ? whole : null, due, rules, paid }
   const state = stateOf(aim, perDay, today)
   // A screen reader hears the outcome once the hand is off the slider, not every step of it.
   const [said, setSaid] = useState("")
   const title = !ready ? t("fore.start")
-    : how === "hand" ? t("fore.hand", { sum: round(state.missing, currency) })
+    : how === "hand" && state.id !== "paid" ? t("fore.hand", { sum: round(state.missing, currency) })
     : how === "share" && perDay <= 0 ? t("fore.noPace")
-    : state.id === "full" ? t("state.full")
+    : state.id === "paid" || state.id === "full" ? t(`state.${state.id}`)
     : state.id === "intime" ? t("fore.intime", { day: day(state.on) })
     : state.id === "short" ? t("state.short", { day: by(due!), sum: round(state.lack, currency) })
     : state.id === "someday" ? t("fore.someday", { month: monthIn(state.on!, true), sum: round(goal, currency) })
     : state.id === "past" ? t("fore.past") : t("state.never", { sum: round(state.missing, currency) })
   useEffect(() => { const timer = setTimeout(() => setSaid(title), 500); return () => clearTimeout(timer) }, [title])
-  const points = ready && how !== "hand" && !(how === "share" && perDay <= 0) && state.id !== "past" ? forecastPoints(aim, perDay, today) : []
+  const points = ready && how !== "hand" && !(how === "share" && perDay <= 0) && state.id !== "past" && state.id !== "paid" ? forecastPoints(aim, perDay, today) : []
   const enough = due && state.id === "short" ? (how === "share" ? shareToReach(goal - sum, perDay, today, due, 100) : monthlyToReach(goal - sum, today, due)) : null
   return (
     <section className={cn(HERO, "grid gap-3 p-4 @[760px]:p-6")} data-testid="form-forecast" data-state={ready ? state.id : "start"}>
-      <p className="text-[#dcc9ba]">{t(how === "hand" ? "fore.byHand" : "fore.title")}</p>
+      <p className="text-[#dcc9ba]">{state.id === "paid" ? form.name : t(how === "hand" ? "fore.byHand" : "fore.title")}</p>
       <h2 className="text-balance text-[23px] font-bold leading-tight tracking-tight @[1010px]:text-[26px]" data-testid="form-outcome">{title}</h2>
       <p className="sr-only" aria-live="polite">{said}</p>
       {points.length > 0 && <Bars dark goal={goal} goalText={t("fore.need", { sum: round(goal, currency) })} text={(amount) => round(Math.round(amount), currency).replace(/\u00a0[^\u00a0]*$/, "")} bars={points.map((point) => ({ key: point.on, label: day(point.on), short: `${Number(point.on.slice(8, 10))} ${words.monthShort(point.on)}`, sum: point.sum, colour: point.sum >= goal - 0.5 ? "#6fd39d" : "#ff9b4a" }))} />}
-      <p className="text-[14.5px] leading-snug text-[#dcc9ba]">{how === "hand" ? t("fore.handText") : how === "share" ? (perDay > 0 ? t("fore.pace", { sum: round(Math.round(pace!.monthly), currency), share: round(Math.round(pace!.monthly * percent / 100), currency) }) : t("fore.noPaceText")) : monthly > 0 ? t("rule.monthly", { sum: round(monthly, currency) }) : t("fore.monthlyEmpty")}</p>
+      <p className="text-[14.5px] leading-snug text-[#dcc9ba]">{state.id === "paid" ? t("state.paidText") : how === "hand" ? t("fore.handText") : how === "share" ? (perDay > 0 ? t("fore.pace", { sum: round(Math.round(pace!.monthly), currency), share: round(Math.round(pace!.monthly * percent / 100), currency) }) : t("fore.noPaceText")) : monthly > 0 ? t("rule.monthly", { sum: round(monthly, currency) }) : t("fore.monthlyEmpty")}</p>
       {enough !== null && (how === "monthly" || enough <= Math.max(slider, 60)) && <button type="button" className={cn(QUIET, "justify-self-start max-[480px]:w-full")} data-testid="form-enough" onClick={() => (how === "share" ? onPercent(enough) : onMonthly(enough))}>{how === "share" ? t("fore.makePercent", { percent: enough }) : t("fore.makeMonthly", { sum: round(enough, currency) })}</button>}
     </section>
   )

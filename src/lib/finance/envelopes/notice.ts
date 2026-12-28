@@ -18,7 +18,7 @@ export async function tellOfShortEnvelopes(org: { id: string; settings: unknown 
   const { hour } = organizationToday(org.settings, now)
   if (hour < FIRST_HOUR || hour >= LAST_HOUR || !readFinanceNotifSettings(org.settings).advance.enabled) return 0
   const scene = await envelopeScene(org.id, now)
-  const near = (await openEnvelopes(org.id, scene.today)).filter((one) => one.due && one.due >= scene.today && daysTo(scene.today, one.due) <= TELL_DAYS)
+  const near = (await openEnvelopes(org.id, scene)).filter((one) => one.due && one.due >= scene.today && daysTo(scene.today, one.due) <= TELL_DAYS)
   if (near.length === 0) return 0
   const pace = await loadPace(org.id, scene)
   let told = 0

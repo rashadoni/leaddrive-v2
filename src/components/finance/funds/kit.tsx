@@ -81,11 +81,13 @@ export function useEnvelopeWords() {
     /** How it stands, and the one thing worth adding to it. */
     state: (aim: EnvelopeAim & { currency: string }, state: EnvelopeState): { title: string; sub: string } => {
       const sum = (amount: number) => round(amount, aim.currency)
+      const rest = (aim.goal ?? 0) - (aim.paid ?? 0)
       const until = aim.due ? t("state.until", { day: by(aim.due), sum: sum(state.missing) }) : t("state.noDay", { sum: sum(state.missing) })
       switch (state.id) {
-        case "full": return { title: t("state.full"), sub: aim.due ? t("state.ready", { day: by(aim.due) }) : "" }
+        case "paid": return { title: t("state.paid"), sub: t("state.paidText") }
+        case "full": return { title: t("state.full"), sub: aim.paid ? t("state.fullPaid", { paid: sum(aim.paid), left: sum(aim.sum) }) : aim.due ? t("state.ready", { day: by(aim.due) }) : "" }
         case "intime": return { title: t("state.intime", { day: day(state.on) }), sub: until }
-        case "short": return { title: t("state.short", { day: by(aim.due!), sum: sum(state.lack) }), sub: state.lack < state.missing ? t("state.byItself", { sum: sum(aim.goal! - state.lack), goal: sum(aim.goal!) }) : until }
+        case "short": return { title: t("state.short", { day: by(aim.due!), sum: sum(state.lack) }), sub: state.lack < state.missing ? t("state.byItself", { sum: sum(rest - state.lack), goal: sum(rest) }) : until }
         case "someday": return { title: t("state.someday", { month: monthIn(state.on!, true) }), sub: until }
         case "never": return { title: t("state.never", { sum: sum(state.missing) }), sub: t("state.neverText") }
         case "past": return { title: t("state.past", { sum: sum(state.missing) }), sub: t("state.pastText", { day: day(aim.due) }) }

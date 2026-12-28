@@ -49,6 +49,10 @@ export default function FinanceFundsHelpRu() {
           <p>Когда вы записываете оплату в «Мы платим», конверт уже выбран. Не нужно — нажмите <HelpKey>Не брать</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">Вернёте оплату — деньги вернутся и в конверт.</HelpCallout>
         </HelpStep>
+        <HelpStep n={3}>
+          <p>Покупка оплачена — на конверте написано <HelpKey>Оплачено</HelpKey>. Закройте его или нажмите <HelpKey>Изменить</HelpKey> и впишите новую цель.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Конверт на каждый месяц после оплаты сам начинает копить на следующий.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpSection title="Откройте конверт">
