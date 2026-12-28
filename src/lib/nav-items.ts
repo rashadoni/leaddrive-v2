@@ -145,6 +145,8 @@ export interface NavItem {
    * writes its contract protocols from that catalog, so it keeps the page where it was.
    */
   homeFallback?: { module: ModuleId; group: string }
+  /** The page joins two modules: without the other one the menus do not show it, and its address still opens. */
+  alsoModule?: ModuleId
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
@@ -477,6 +479,8 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/sales", icon: PackageMinus, tKey: "warehouseSales", group: "Warehouse", permissionScope: "warehouse" },
   // «Возврат товаров от покупателя», «Возврат товаров поставщику», «Корректировка поступления» (ERP card 040): one page for the three.
   { module: "warehouse", href: "/warehouse/returns", icon: Undo2, tKey: "warehouseReturns", group: "Warehouse", permissionScope: "warehouse" },
+  // «Отчёт производства за смену» (ERP card 047a): the warehouse's side of «Производство», in the menu of a company that has both.
+  { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
   { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/transfers", icon: ArrowRightLeft, tKey: "warehouseTransfers", group: "Warehouse", permissionScope: "warehouse" },
@@ -918,6 +922,7 @@ export function accessibleNavItems(org: OrgNavContext): NavItem[] {
     isNavItemEnabled(org, item, { ignoreModuleGate: showAll })
     && isNavItemRoleAllowed(org, item)
     && isNavItemOrgSettingEnabled(org, item)
+    && (!item.alsoModule || showAll || hasModule(org, item.alsoModule))
   ).map((item) => navItemAtHome(org, item, showAll))
 }
 

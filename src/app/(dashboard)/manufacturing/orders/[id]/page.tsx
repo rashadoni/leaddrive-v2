@@ -22,8 +22,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { FinishDialog } from "@/components/manufacturing/finish-dialog"
 import { OrderCost } from "@/components/manufacturing/order-cost"
 import { OrderHistory, type OrderEvent } from "@/components/manufacturing/order-history"
+import { HandedOver, HandOver, leftToHand, MaterialOnStock, PieceCost, StagesDone, useOrderStand, type Stand } from "@/components/manufacturing/order-warehouse"
 import type { WorkshopMaterial, WorkshopOrder, WorkshopPerson, WorkshopStage } from "@/components/manufacturing/types"
 import { Chip, DrawingPicture, StatusChip, useWorkshopText, WorkshopError, workshopRequest } from "@/components/manufacturing/workshop"
+import { withUnit } from "@/components/erp/production-parts"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { cn } from "@/lib/utils"
 
@@ -43,7 +45,7 @@ export default function ProductionOrderPage() {
   const [card, setCard] = useState<Card | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [people, setPeople] = useState<WorkshopPerson[]>([])
-  const [tab, setTab] = useState("stages")
+  const [tab, setTab] = useState("")
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -65,6 +67,7 @@ export default function ProductionOrderPage() {
     void load()
     return startVisibleInterval(() => void load(), 60_000)
   }, [load])
+  const stand = useOrderStand(id, card)
   const manage = card?.may.manage ?? false
   useEffect(() => {
     if (manage) workshopRequest<{ people: WorkshopPerson[] }>("/people").then((data) => setPeople(data.people)).catch(() => undefined)
@@ -105,6 +108,8 @@ export default function ProductionOrderPage() {
   const missing = order.materials.filter((material) => material.state !== "have").length
   const done = order.stages.filter((stage) => stage.status === "done").length
   const customer = order.customerName ?? order.deal?.name
+  // Ready and not handed over yet: what matters now is the materials, the stages stand in a row above (card 047a).
+  const handing = order.status === "ready" && Boolean(leftToHand(stand))
 
   return (
     <div className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-16 md:p-6" data-testid="production-order">
@@ -119,10 +124,12 @@ export default function ProductionOrderPage() {
         <Chip tint={order.daysLate > 0 ? "bad" : "neutral"}><Clock aria-hidden />{say.day(order.dueDate)}{order.daysLate > 0 && ` · ${tc("late", { count: order.daysLate })}`}</Chip>
       </div>
 
+      {handing && <StagesDone order={order} />}
       <div className="mt-4 grid items-start gap-4 min-[68.75rem]:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <NextStep
             card={card}
+            stand={stand}
             busy={busy}
             onAct={(body) => void act(body, (data) => {
               if (body.action === "ask_materials") toast.success(tn("asked", { number: (data.request as { number: string }).number }))
@@ -133,7 +140,7 @@ export default function ProductionOrderPage() {
           />
           {/* Its rows fit themselves to this card, not to the window: the menu and the details beside it take their share. */}
           <section className="@container rounded-xl border bg-card">
-            <Tabs value={tab} onValueChange={setTab}>
+            <Tabs value={tab || (handing ? "materials" : "stages")} onValueChange={setTab}>
               <div className="border-b p-2.5">
                 <TabsList className="justify-start">
                   <TabsTrigger value="stages">{t("tabStages")} <span className="ml-1.5 text-muted-foreground">{done}/{order.stages.length}</span></TabsTrigger>
@@ -146,14 +153,15 @@ export default function ProductionOrderPage() {
                 <Stages card={card} people={people} busy={busy} open={open} onStage={(stageId, body) => void onStage(stageId, body)} />
               </TabsContent>
               <TabsContent value="materials" className="mt-0">
-                <Materials card={card} busy={busy} open={open} onState={(materialId, state) => void run(`/materials/${materialId}`, "PATCH", { state })} />
+                <Materials card={card} stand={stand} busy={busy} open={open} onState={(materialId, state) => void run(`/materials/${materialId}`, "PATCH", { state })} />
               </TabsContent>
-              {order.cost && <TabsContent value="cost" className="mt-0"><OrderCost cost={order.cost} actualMinutes={order.actualMinutes} /></TabsContent>}
+              {order.cost && <TabsContent value="cost" className="mt-0"><OrderCost cost={order.cost} actualMinutes={order.actualMinutes} spent={stand?.sums ? stand.reports.reduce((sum, one) => sum + Number(one.spent ?? 0), 0) : 0} /></TabsContent>}
               <TabsContent value="history" className="mt-0"><OrderHistory events={card.events} /></TabsContent>
             </Tabs>
           </section>
         </div>
 
+        <div className="space-y-4">
         <aside className="overflow-hidden rounded-xl border bg-card">
           {order.drawing?.image && <a href={order.drawing.url} target="_blank" rel="noopener"><DrawingPicture drawing={order.drawing} name={order.name} className="h-48 border-b p-3" /></a>}
           <dl className="grid gap-3 p-4 text-sm sm:grid-cols-2 min-[68.75rem]:grid-cols-1">
@@ -171,7 +179,10 @@ export default function ProductionOrderPage() {
               {may.manage && open && <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}><Ban />{t("cancel")}</Button>}
             </div>
           )}
+          {stand && <HandedOver stand={stand} open={open} />}
         </aside>
+        {stand && <PieceCost order={order} stand={stand} />}
+        </div>
       </div>
 
       {editing && <EditDialog order={order} people={people} onClose={() => setEditing(false)} onSave={(body) => run("", "PATCH", body, () => toast.success(t("saved")))} />}
@@ -189,8 +200,8 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
   return <div className={cn("min-w-0", wide && "sm:col-span-2 min-[68.75rem]:col-span-1")}><dt className="text-[13px] text-muted-foreground">{label}</dt><dd className="break-words font-semibold">{children}</dd></div>
 }
 
-function NextStep({ card, busy, onAct, onStart, onFinish, onMaterials }: {
-  card: Card; busy: boolean
+function NextStep({ card, stand, busy, onAct, onStart, onFinish, onMaterials }: {
+  card: Card; stand: Stand | null; busy: boolean
   onAct: (body: Record<string, unknown>) => void
   onStart: (stageId: string) => void
   onFinish: (stageId: string) => void
@@ -225,6 +236,12 @@ function NextStep({ card, busy, onAct, onStart, onFinish, onMaterials }: {
       title = t("deliver")
       hint = t("deliverHint")
       button = may.deliver && <Button disabled={busy} onClick={() => onAct({ action: "deliver" })}>{t("deliverButton")}</Button>
+      // A company with a warehouse hands the ready goods over to it first (card 047a); given straight to the customer — the other button.
+      if (stand && leftToHand(stand) && stand.mayWrite) {
+        title = t("toWarehouse")
+        hint = t("toWarehouseHint", { left: leftToHand(stand) })
+        button = <span className="flex flex-wrap gap-2"><HandOver stand={stand} />{may.deliver && <Button variant="outline" disabled={busy} onClick={() => onAct({ action: "deliver" })}>{t("deliverButton")}</Button>}</span>
+      }
       break
     case "done":
       tone = "good"
@@ -335,7 +352,7 @@ function Stages({ card, people, busy, open, onStage }: {
   )
 }
 
-function Materials({ card, busy, open, onState }: { card: Card; busy: boolean; open: boolean; onState: (materialId: string, state: "have" | "buy") => void }) {
+function Materials({ card, stand, busy, open, onState }: { card: Card; stand: Stand | null; busy: boolean; open: boolean; onState: (materialId: string, state: "have" | "buy") => void }) {
   const t = useTranslations("manufacturing.materials")
   const say = useWorkshopText()
   const { order, may } = card
@@ -343,32 +360,42 @@ function Materials({ card, busy, open, onState }: { card: Card; busy: boolean; o
   const chip = (material: WorkshopMaterial) => material.state === "have" ? <Chip tint="ok">{t("have")}</Chip>
     : material.state === "buy" ? <Chip tint="wait">{t("buy")}</Chip>
       : <Chip tint="run">{material.request?.arrived ? t("arrived") : t("asked")}</Chip>
+  const onStock = leftToHand(stand) && open ? stand!.order!.needs : null
   if (order.materials.length === 0) return <p className="p-6 text-center text-sm text-muted-foreground">{t("none")}</p>
   return (
     <>
       <ul className="divide-y">
-        {order.materials.map((material) => (
-          <li key={material.id} data-testid="material-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_120px_210px_130px]">
-            <div className="min-w-0">
-              <b className="break-words">{material.name}</b>
-              {material.wastePct > 0 && <span className="block text-[13px] text-muted-foreground">{t("withWaste", { amount: say.amount(material.needed, material.unit) })}</span>}
-            </div>
-            <span className="text-right tabular-nums @2xl:text-left">{say.amount(material.quantity, material.unit)}</span>
-            <span className="flex flex-wrap items-center gap-2">
-              {chip(material)}
+        {order.materials.map((material) => {
+          const need = onStock?.find((one) => one.materialId === material.id)
+          const mark = <>{chip(material)}
               {material.request && material.state === "asked" && (may.openRequest
                 ? <Link href={`/procurement/requests/${material.request.id}`} className="text-[13px] text-primary underline-offset-4 hover:underline">{material.request.number}</Link>
-                : <span className="text-[13px] text-muted-foreground">{material.request.number}</span>)}
-            </span>
-            <span className="flex justify-end">
-              {may.manage && open && (material.state === "have"
-                ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => onState(material.id, "buy")}>{t("missing")}</Button>
-                : <Button size="sm" variant="outline" disabled={busy} onClick={() => onState(material.id, "have")}>{material.state === "asked" ? t("came") : t("found")}</Button>)}
-            </span>
-          </li>
-        ))}
+                : <span className="text-[13px] text-muted-foreground">{material.request.number}</span>)}</>
+          const press = may.manage && open && (material.state === "have"
+            ? !need?.itemId && <Button size="sm" variant="ghost" disabled={busy} onClick={() => onState(material.id, "buy")}>{t("missing")}</Button>
+            : <Button size="sm" variant="outline" disabled={busy} onClick={() => onState(material.id, "have")}>{material.state === "asked" ? t("came") : t("found")}</Button>)
+          // The warehouse says itself what is there (card 047a): the foreman's mark is shown only when something is to be done.
+          if (need) return (
+            <li key={material.id} data-testid="material-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_190px_140px]">
+              <div className="min-w-0"><b className="break-words">{material.name}</b>{(material.state !== "have" || press) && <span className="mt-1 flex flex-wrap items-center gap-2">{material.state !== "have" && mark}{press}</span>}</div>
+              <span className="@max-2xl:order-3 @max-2xl:col-span-2"><MaterialOnStock need={need} /></span>
+              <b className="whitespace-nowrap text-right tabular-nums">{t("needed", { amount: withUnit(need.needed, need.unit) })}</b>
+            </li>
+          )
+          return (
+            <li key={material.id} data-testid="material-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_120px_210px_130px]">
+              <div className="min-w-0">
+                <b className="break-words">{material.name}</b>
+                {material.wastePct > 0 && <span className="block text-[13px] text-muted-foreground">{t("withWaste", { amount: say.amount(material.needed, material.unit) })}</span>}
+              </div>
+              <span className="text-right tabular-nums @2xl:text-left">{say.amount(material.quantity, material.unit)}</span>
+              <span className="flex flex-wrap items-center gap-2">{mark}</span>
+              <span className="flex justify-end">{press}</span>
+            </li>
+          )
+        })}
       </ul>
-      {may.manage && open && <p className="border-t px-4 py-3 text-[13px] text-muted-foreground">{missing && may.askPurchasing ? t("hintAsk") : t("hintHand")}</p>}
+      {may.manage && open && <p className="border-t px-4 py-3 text-[13px] text-muted-foreground">{missing && may.askPurchasing ? t("hintAsk") : stand ? t("hintStock", { warehouse: stand.warehouse }) : t("hintHand")}</p>}
     </>
   )
 }

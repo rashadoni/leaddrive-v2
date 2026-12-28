@@ -66,19 +66,19 @@ export const ENTRIES_LIMIT = 20_000
 const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
-const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver", "writeoff.cost", "requisition.cost",
+const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver", "writeoff.cost", "requisition.cost", "production.output", "production.waste", "production.material",
   "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
 const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
   SELECT r."documentId", r."legalEntityId", r."date", r."kind", 0 AS "rowNo", r."itemId", r."layerId", r."costItemId", r."vatRate", r."debitRole", r."creditRole", r."debit", r."credit",
          NULL::jsonb AS "debitAbout", NULL::jsonb AS "creditAbout", '' AS "content", r."amount", COALESCE(r."quantity", 0) AS "debitQuantity", COALESCE(r."quantity", 0) AS "creditQuantity",
-         r."placeId", r."otherPlaceId", r."contractId", r."settlementDocumentId", r."cashFlowItemId", r."otherContractId", r."otherDocumentId"
+         r."placeId", r."otherPlaceId", r."contractId", r."settlementDocumentId", r."cashFlowItemId", r."otherContractId", r."otherDocumentId", r."itemGroupId"
     FROM acc_reflection(${orgId}, ${asked.from ?? FIRST_DAY}::date, ${asked.to ?? LAST_DAY}::date, ${asked.documentId ?? null}::text) r
    WHERE ${asked.waiting ?? false}::boolean OR r."debit" IS NOT NULL AND r."credit" IS NOT NULL
   UNION ALL
   SELECT e."documentId", e."legalEntityId", e."date"::timestamp, 'manual', e."rowNo", NULL, '', '', '', 'manual', 'manual', COALESCE(e."debit", ''), COALESCE(e."credit", ''),
-         e."debitAbout", e."creditAbout", e."content", SUM(e."amount"), SUM(e."debitQuantity"), SUM(e."creditQuantity"), '', '', '', '', '', '', ''
+         e."debitAbout", e."creditAbout", e."content", SUM(e."amount"), SUM(e."debitQuantity"), SUM(e."creditQuantity"), '', '', '', '', '', '', '', ''
     FROM "acc_entries" e
    WHERE e."organizationId" = ${orgId} AND e."date" >= ${asked.from ?? FIRST_DAY}::date AND e."date" < ${asked.to ?? LAST_DAY}::date + 1 AND (${asked.documentId ?? null}::text IS NULL OR e."documentId" = ${asked.documentId ?? null}::text)
    GROUP BY e."documentId", e."legalEntityId", e."date", e."rowNo", e."debit", e."credit", e."debitAbout", e."creditAbout", e."content" HAVING SUM(e."amount") <> 0`
@@ -88,7 +88,7 @@ const withDocument = (orgId: string) => Prisma.sql`
   LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
   LEFT JOIN "erp_documents" i ON (x."kind" IN ('vat.offset', 'vat.restore') OR x."kind" LIKE 'opening.%' AND x."kind" <> 'opening.goods') AND i."organizationId" = d."organizationId" AND i."id" = x."settlementDocumentId"
   LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = x."itemId"`
-const KNOWN = Prisma.sql`x."kind", x."itemId", p."nomenclatureGroupId" AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(NULLIF(x."layerId", ''), o."id", d."id") ELSE x."layerId" END AS "batchId",
+const KNOWN = Prisma.sql`x."kind", x."itemId", CASE WHEN x."kind" LIKE 'production.%' THEN NULLIF(x."itemGroupId", '') ELSE p."nomenclatureGroupId" END AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(NULLIF(x."layerId", ''), o."id", d."id") ELSE x."layerId" END AS "batchId",
   x."costItemId", x."vatRate", COALESCE(i."counterpartyId", d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",
   CASE WHEN x."placeId" <> '' OR x."kind" LIKE 'vat.%' OR x."kind" LIKE 'advance.%' OR x."kind" LIKE 'adjust.%' THEN x."settlementDocumentId" ELSE COALESCE(NULLIF(x."settlementDocumentId", ''), o."id", d."id") END AS "baseId", CASE WHEN x."kind" LIKE 'advance.%' THEN COALESCE(o."id", d."id") ELSE '' END AS "ownId", x."placeId", x."otherPlaceId", x."cashFlowItemId", x."otherContractId", x."otherDocumentId",
   x."debitRole", x."creditRole", x."debit", x."credit", x."debitAbout", x."creditAbout"`

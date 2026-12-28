@@ -11,6 +11,8 @@ export const rightsOf = ({ orgId, role, erpProfile }: ErpAsker): ErpRights => er
 
 /** Which documents these rights write: «Реализация» — whoever sells, the others — whoever keeps the stock. */
 export const mayWriteKind = (may: ErpRights, kind: DocumentKind): boolean => (kind === "sale" ? may.sell : may.stock)
+/** A report of production (card 047a) is written by whoever keeps the stock. */
+export const mayWriteProduction = (may: ErpRights): boolean => may.stock
 /** What follows an invoice (card 040): goods a buyer brings back are taken by whoever sells, and a new price is written by whoever sees prices. */
 export const mayWriteReturn = (may: ErpRights, kind: ReturnKind): boolean => (kind === "customer_return" ? may.sell : kind === "supplier_return" ? may.stock : may.stock && may.cost)
 /** Whether the sums of a document are shown: what was sold for, or what was bought for. */

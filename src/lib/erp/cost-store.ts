@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client"
 import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import type { DocumentKind, ReturnKind } from "@/lib/erp/documents"
+import { PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 import { RETURN_DIFFERENCE_ACCOUNT } from "@/lib/erp/returns"
 
@@ -91,12 +91,14 @@ export async function unitCosts(db: Tx, orgId: string, at: { legalEntityId: stri
  * The goods of a document: how many of each, and — for one that brings them — the sum without VAT written in it.
  * `account`, `costItemId` — what the document names for the other side of its entry (rules B-443, B-453, B-463, A-86).
  */
-export interface CostedLine { itemId: string; quantity: string; amount: string; account: string; costItemId: string }
-export interface CostedDocument { id: string; kind: DocumentKind | ReturnKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string } }
+export interface CostedLine { itemId: string; quantity: string; amount: string; account: string; costItemId: string; /** Of a production report (card 047a). */ made?: MadeLine }
+/** Which table of the report the line stands in, the group its costs are gathered by, the product a material went into — "" is all of the group. */
+export interface MadeLine { part: "product" | "material" | "waste"; itemGroupId: string; madeItemId: string }
+export interface CostedDocument { id: string; kind: StockKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string } }
 /** Which fact the cost is (rules B-414, B-423, B-453, B-463), and what brings goods of its own accord (B-443, A-86). */
-const COST_FACT: Partial<Record<DocumentKind | ReturnKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
-const BROUGHT_FACT: Partial<Record<DocumentKind | ReturnKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
-const BRINGS: readonly (DocumentKind | ReturnKind)[] = ["receipt", "surplus", "opening"]
+const COST_FACT: Partial<Record<StockKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
+const BROUGHT_FACT: Partial<Record<StockKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
+const BRINGS: readonly StockKind[] = ["receipt", "surplus", "opening"]
 
 /** What the document writes to the book of value and to the facts. The caller holds the goods' locks (posting-store.ts). */
 export async function costOf(tx: Tx, orgId: string, document: CostedDocument, lines: readonly CostedLine[]): Promise<Cost> {
@@ -114,13 +116,14 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
   if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) {
     // Until the cost is kept, goods go back to a supplier at the price they were bought for: «Претензии» are to close all the same.
     if (document.kind === "supplier_return") return { ...NO_COST, facts: [...goods].map(([itemId, one]) => factOf({ legalEntityId, kind: "return.cost", date, itemId, ...named, quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) })) }
-    if (document.kind === "customer_return" || document.kind === "receipt_correction") return NO_COST
+    if (document.kind === "customer_return" || document.kind === "receipt_correction" || document.kind === PRODUCTION_KIND) return NO_COST
     return { ...NO_COST, facts: [...goods].flatMap(([itemId, one]) => (one.amount > 0n ? brought(itemId, one.quantity, one.amount) : [])) }
   }
   const line = (itemId: string, layerId: string, direction: ValueLine["direction"], quantity: bigint, amount: bigint): ValueLine =>
     ({ legalEntityId, itemId, layerId, date, direction, quantity: quantityOf(quantity), amount: moneyOf(amount) })
 
   if (document.kind === "customer_return") return broughtBack(tx, orgId, document, goods)
+  if (document.kind === PRODUCTION_KIND) return madeOf(tx, orgId, document, lines)
   if (document.kind === "receipt_correction") {
     // The same batch is cheaper or dearer from this day on; what was sold of it is not counted again (rule B-475).
     const batch = document.source?.id ?? ""
@@ -179,6 +182,40 @@ async function broughtBack(tx: Tx, orgId: string, document: CostedDocument, good
     for (const part of takeFromLayers(layers, quantity)) {
       cost.value.push({ legalEntityId, itemId, layerId: part.layerId, date, direction: "out", quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) })
       cost.facts.push(factOf({ legalEntityId, kind: "sale.cost", date, itemId, layerId: part.layerId, rulesDay: source.day, quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) }))
+    }
+  }
+  return cost
+}
+
+/**
+ * A production report (card 047a, rule B-496): what was made comes at its planned sum and what was cut off at the sum written, both as batches of the
+ * report itself; the materials leave by FIFO. Each is said with the group its costs are gathered by, a material — with the product it went into.
+ */
+async function madeOf(tx: Tx, orgId: string, document: CostedDocument, lines: readonly CostedLine[]): Promise<Cost> {
+  const { id, legalEntityId, date } = document
+  const cost: Cost = { facts: [], value: [] }
+  const parts = new Map<string, CostedLine & { made: MadeLine; units: bigint; sum: bigint }>()
+  for (const line of lines) {
+    if (!line.made) continue
+    const key = [line.made.part, line.itemId, line.account, line.costItemId, line.made.itemGroupId, line.made.madeItemId].join("|")
+    const one = parts.get(key)
+    parts.set(key, { ...line, made: line.made, units: (one?.units ?? 0n) + toUnits(line.quantity, SCALE.quantity), sum: (one?.sum ?? 0n) + toUnits(line.amount, SCALE.money) })
+  }
+  const all = [...parts.values()]
+  const layers = await layersAt(tx, orgId, { legalEntityId, date, without: id }, [...new Set(all.filter((one) => one.made.part === "material").map((one) => one.itemId))])
+  for (const { itemId, account, costItemId, made: { part, itemGroupId, madeItemId }, units, sum } of all) {
+    const about = { legalEntityId, date, itemId, account, itemGroupId, ...(part === "product" ? {} : { costItemId, madeItemId }) }
+    if (part !== "material") {
+      const sign = part === "waste" ? -1n : 1n
+      cost.value.push({ legalEntityId, itemId, layerId: id, date, direction: "in", quantity: quantityOf(units), amount: moneyOf(sum) })
+      cost.facts.push(factOf({ ...about, kind: part === "waste" ? "production.waste" : "production.output", layerId: id, quantity: quantityOf(sign * units), amount: moneyOf(sign * sum) }))
+      continue
+    }
+    const taken = takeFromLayers(layers.get(itemId) ?? [], units)
+    layers.set(itemId, leftOf(layers.get(itemId) ?? [], taken))
+    for (const one of taken) {
+      cost.value.push({ legalEntityId, itemId, layerId: one.layerId, date, direction: "out", quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) })
+      cost.facts.push(factOf({ ...about, kind: "production.material", layerId: one.layerId, quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) }))
     }
   }
   return cost

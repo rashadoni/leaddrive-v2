@@ -7,6 +7,7 @@ import { answer, ok, refuse } from "@/lib/manufacturing/http"
 import { notifyProduction } from "@/lib/manufacturing/notify"
 import { OPEN_STATUSES, productionNumber } from "@/lib/manufacturing/order-state"
 import { createOrder, dayOf, ORDER_INCLUDE, viewOrders, type OrderRow } from "@/lib/manufacturing/orders"
+import { markedByWarehouse } from "@/lib/manufacturing/on-warehouse"
 import { workshopPeople } from "@/lib/manufacturing/people"
 import { MAX_ORDER_QUANTITY } from "@/lib/manufacturing/recipe"
 import { workshopContext } from "@/lib/manufacturing/settings"
@@ -24,7 +25,7 @@ export const GET = withRlsAuth("manufacturing", "read", (req, { orgId, role }) =
     }) as Promise<OrderRow[]>,
     workshopContext(orgId),
   ])
-  return ok({ today, orders: await viewOrders(orgId, orders, { today, costs: seesProductionCosts(role) }) })
+  return ok({ today, orders: await viewOrders(orgId, closed ? orders : await markedByWarehouse(orgId, orders), { today, costs: seesProductionCosts(role) }) })
 }))
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {

@@ -337,6 +337,8 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["warehouse/documents/[kind]", "Documents of one kind; id is the kind: receipt, sale, transfer, surplus, writeoff, requisition, opening, stocktaking", () => import("@/app/api/v1/warehouse/documents/[kind]/route"), { filters: "organization" }],
     ["warehouse/returns", "Returns of buyers, returns to suppliers and price corrections, the newest first", () => import("@/app/api/v1/warehouse/returns/route"), { filters: "kind organization" }],
     ["warehouse/returns/[kind]/[id]", "One return or correction; id is kind/id, e.g. customer_return/abc", () => import("@/app/api/v1/warehouse/returns/[kind]/[id]/route")],
+    ["warehouse/production", "Output of the workshop: orders that wait to be received, what is short for them, the month, the latest reports; list=1 — every report, order — those of one order", () => import("@/app/api/v1/warehouse/production/route"), { filters: "list order warehouse organization" }],
+    ["warehouse/production/[id]", "One report of production: what was made, what went into it, what it cost", () => import("@/app/api/v1/warehouse/production/[id]/route")],
     ["warehouse/invoices", "Invoices to customers", () => import("@/app/api/v1/warehouse/invoices/route"), { filters: "search counterparty" }],
     ["warehouse/invoices/[id]", "One invoice", () => import("@/app/api/v1/warehouse/invoices/[id]/route"), { filters: "fill" }],
     ["warehouse/counterparties", "Customers and suppliers", () => import("@/app/api/v1/warehouse/counterparties/route"), { filters: "folderId search" }],

@@ -11,7 +11,7 @@ import { readChart } from "@/lib/erp/chart-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
-import { ADJUSTMENT_KIND, OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, OPERATION_KIND, PRODUCTION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { MONEY_KINDS } from "@/lib/erp/money-documents"
 import { hasMoney, moneyInForce, NO_MONEY, reversedMoney, type MoneyLines } from "@/lib/erp/money-books"
@@ -213,7 +213,7 @@ export async function readBalances(orgId: string, asked: { legalEntityId: string
 // «Сторнируемый документ» (rules D-4.4, D-4.5)
 
 /** The kinds a storno takes back: everything that writes to the books. */
-const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND, "receipt_correction"]
+const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND, "receipt_correction", PRODUCTION_KIND]
 const FOUND = 20
 /** The posted documents to choose from, the newest first; by the number, the counterparty or «Содержание». */
 export async function findReversible(orgId: string, asked: { legalEntityId?: string; search?: string; id?: string }): Promise<{ documents: (ReversedGlance & { content: string; reversals: { id: string; number: string; date: string }[] })[]; more: boolean }> {

@@ -32,7 +32,7 @@ export default function ManufacturingReportsHelpAz() {
 
       <HelpCallout kind="tip">Fakt daim plandan çoxdursa, məhsulun tərkibində dəqiqələri yeni versiya ilə düzəldin.</HelpCallout>
 
-      <HelpCallout kind="warning">Materialın faktiki xərci hələ hesablanmır: CRM anbar saymır.</HelpCallout>
+      <HelpCallout kind="warning">Bu hesabatda materialın faktiki xərci yoxdur. Şirkət «Anbar» işlədirsə, o, sifarişin səhifəsində, «Maya dəyəri» bölməsindədir.</HelpCallout>
 
       <HelpCallout kind="security">Mənfəəti yalnız xərcləri görməyə icazəsi olanlar görür.</HelpCallout>
     </div>
