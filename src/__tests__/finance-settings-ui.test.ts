@@ -84,6 +84,16 @@ describe("the invoice", () => {
     expect(text("place-company")).toContain("+994 12 555 77 88")
   })
 
+  it("a question about the foot of the sheet stands at its foot, the others at the top", async () => {
+    await show()
+    for (const [place, foot] of [["company", false], ["due", false], ["bank", true], ["note", true], ["sign", true]] as const) {
+      await press(`list-${place}`)
+      expect(find("ask-panel")!.className.includes("self-end"), place).toBe(foot)
+      await press("ask-close")
+    }
+    expect(find("ask-panel")!.className).not.toContain("self-end")
+  })
+
   it("a closed question takes its change back, and «Geri al» brings it again", async () => {
     await show()
     await press("list-note")

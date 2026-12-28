@@ -26,6 +26,8 @@ const PLACE = "relative -my-1 block w-full rounded-[11px] px-2.5 py-2 text-left 
 /** Where «Dəyiş» stands over a pressed place: never over the words of the line above. */
 const TAG: Partial<Record<SheetPlace, string>> = { number: "right-2 @[420px]:left-2 @[420px]:right-auto", vat: "left-1/2 -translate-x-1/2" }
 const RIGHT: readonly SheetPlace[] = ["number", "due"]
+/** The places at the foot of the sheet: their question stands beside them, so what is typed is seen on the sheet. */
+const FOOT: readonly SheetPlace[] = ["bank", "sign", "note", "card"]
 
 export function InvoiceTab({ data, language, onLanguage, onSaved, onDirty }: {
   data: FinanceSettingsData; language: SheetLanguage; onLanguage: (language: SheetLanguage) => void
@@ -66,7 +68,10 @@ export function InvoiceTab({ data, language, onLanguage, onSaved, onDirty }: {
       const box = panel.current
       if (!box) return
       const { top, bottom } = box.getBoundingClientRect()
-      if (place && (top < 0 || top > window.innerHeight * 0.6 || bottom < 80)) box.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })
+      const away = top < 0 || top > window.innerHeight * 0.6 || bottom < 80
+      // A question that fits the window is shown with its «Yadda saxla».
+      const cut = bottom > window.innerHeight && bottom - top < window.innerHeight - 80
+      if (place && (away || cut)) box.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: away ? "start" : "nearest" })
       box.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true })
     })
   }
@@ -155,7 +160,7 @@ export function InvoiceTab({ data, language, onLanguage, onSaved, onDirty }: {
             {dirty && step === null && <span role="status" data-testid="unsaved" className="absolute -top-2.5 left-6 z-10 rounded-full bg-[#ffc46b] px-3 py-0.5 text-[12.5px] font-bold text-[#3d2503]">{t("unsaved")}</span>}
             <InvoiceSheet invoice={sample} seller={seller} place={place} pictures={pictures} payable={data.card.active} />
           </div>
-          <div ref={panel} className="min-w-0 scroll-mt-20 @container">
+          <div ref={panel} data-testid="ask-panel" className={cn("min-w-0 scroll-mb-4 scroll-mt-20 @container", step === null && open && FOOT.includes(open) && "@[820px]:self-end")}>
             {step !== null ? <FirstQuestions facts={facts} data={data} onChange={patch} onSave={() => save(real)} onAll={() => setStep(null)} step={step} onStep={setStep} />
               : open && may ? (
                 <form className={ASK} data-testid={`ask-${open}`} onSubmit={(event) => { event.preventDefault(); if (open !== "card" && !busy) void press() }}>
