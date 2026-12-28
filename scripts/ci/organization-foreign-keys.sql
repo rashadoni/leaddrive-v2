@@ -238,6 +238,7 @@ BEGIN
     'erp_supplier_items',
     'erp_tax_settings',
     'erp_trial_steps',
+    'erp_unfinished_work',
     'erp_units',
     'erp_vat_decisions',
     'erp_vat_events',

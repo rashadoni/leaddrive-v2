@@ -19,7 +19,8 @@ type Tx = any
 
 /** What a document's own posting is: an ordinary one, «Ввод остатков», «Операция», «Сторно документа». */
 /** "return" — a document that follows an invoice (card 040): its lines may stand below zero. */
-export type PostingKind = "regular" | "opening" | "manual" | "document_storno" | "return"
+/** "cost_adjustment" — the difference a month writes at its end (card 047b): sums without a quantity, below zero too. */
+export type PostingKind = "regular" | "opening" | "manual" | "document_storno" | "return" | "cost_adjustment"
 const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */

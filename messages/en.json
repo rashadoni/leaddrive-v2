@@ -820,7 +820,8 @@
     "accountingMonthOpen": "Move the ban date back and open the month for changes",
     "accountingMonthCompare": "Do the balances of the month agree with the previous program",
     "accountingExpressCheck": "Is everything in order in the books of a month",
-    "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse"
+    "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse",
+    "accountingMonthOutput": "See what each product of the month came to"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1497,7 +1498,8 @@
     "accountingMonthOpen": "Open a closed month",
     "accountingMonthCompare": "Comparison with the previous program",
     "accountingExpressCheck": "Express check",
-    "warehouseProduction": "From the workshop"
+    "warehouseProduction": "From the workshop",
+    "accountingMonthOutput": "Cost of what the workshop made"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44902,6 +44904,21 @@
           "text": "The materials are written off and what is ready comes in at the planned price. Wages and power are added when the month is closed."
         },
         "trouble": "Made a mistake? Open the output and press «Correct»: the materials go back and everything is written anew."
+      },
+      "outputCost": {
+        "one": {
+          "name": "Look at the products",
+          "text": "The coloured bar is what a product came to, the grey one below is the plan. Press a product to see what its price is made of."
+        },
+        "two": {
+          "name": "Add what is missing",
+          "text": "The program knows the materials itself. Enter the wages, the wear and the light with “Add a cost”."
+        },
+        "three": {
+          "name": "Close the month",
+          "text": "Then the real price goes to the books. Until then the products stand in stock at the planned one."
+        },
+        "trouble": "Entered a cost by mistake? Press it in the list and mark the entry for deletion, the prices will be counted again."
       }
     },
     "start": {
@@ -46960,7 +46977,9 @@
         "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
         "production_output": "Output of products",
         "production_material": "Materials written off to production",
-        "production_waste": "Returned offcuts taken in"
+        "production_waste": "Returned offcuts taken in",
+        "output_adjust": "Adjustment of the output of products (services)",
+        "cost_adjust": "Adjustment of the cost written off"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47047,6 +47066,33 @@
             "name": "Supplier’s VAT",
             "short": "VAT",
             "means": "changed with the price"
+          }
+        },
+        "month_operation": {
+          "production_output": {
+            "name": "The products got their real price",
+            "short": "difference with the plan",
+            "means": "the planned price is brought to what the products came to"
+          },
+          "sale_cost": {
+            "name": "The share of what was sold",
+            "short": "cost",
+            "means": "the products sold took their part of the difference"
+          },
+          "production_material": {
+            "name": "The share of what went into other products",
+            "short": "materials",
+            "means": "the product went into another one at its real price"
+          },
+          "writeoff_cost": {
+            "name": "The share of what was written off",
+            "short": "write-off",
+            "means": "the products written off took their part of the difference"
+          },
+          "requisition_cost": {
+            "name": "The share of what we took ourselves",
+            "short": "own needs",
+            "means": "what was taken for ourselves changed by its part"
           }
         }
       },
@@ -50190,6 +50236,11 @@
           "name": "Cost of goods",
           "text": "By FIFO it is counted already, the program only checks it",
           "done": "Counted by FIFO, nothing to correct"
+        },
+        "output_cost": {
+          "name": "Cost of the workshop’s products",
+          "text": "The planned price becomes the real one, with wages and light",
+          "done": "The products stand at what they came to"
         }
       },
       "late": "A document of {day} was entered later",
@@ -50240,7 +50291,8 @@
         "recount": "A recount is needed from the period: {month}",
         "operations": {
           "repost": "Documents of the month posted again",
-          "cost_adjustment": "Adjustment of the cost of goods"
+          "cost_adjustment": "Adjustment of the cost of goods",
+          "output_cost": "Closing of accounts 202"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
@@ -50248,11 +50300,15 @@
         "nothing": "The operation is not carried out yet",
         "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
         "ban": "Change ban dates",
-        "cancelMonth": "Cancel the month close"
+        "cancelMonth": "Cancel the month close",
+        "outputCalculations": "Cost of the products released and its calculation"
       },
       "checkedAgain": "It is checked once more",
       "reasons": {
-        "PRICE_REQUIRED": "The document has no price of the goods"
+        "PRICE_REQUIRED": "The document has no price of the goods",
+        "UNFINISHED_OVER": "More unfinished work was entered than was spent",
+        "COSTS_BELOW": "The costs of the group are below zero: check the returned offcuts",
+        "OUTPUT_RESTLESS": "The products go into one another without end, the price cannot be counted"
       },
       "noBooks": "There were no books in {at}",
       "noBooksText": "The books here begin in {month}.",
@@ -50335,7 +50391,8 @@
             "accounts": "Accounts are not set ({count})",
             "books": "Operational data beside the accounts ({count})",
             "vat": "VAT offset ({count})",
-            "returns": "Returns not confirmed on the portal ({count})"
+            "returns": "Returns not confirmed on the portal ({count})",
+            "output": "Output and workshop costs ({count})"
           },
           "do": {
             "negative": "Open the report",
@@ -50343,15 +50400,28 @@
             "money": "Compare",
             "accounts": "Set the missing accounts",
             "books": "Open the report",
-            "vat": "Open"
+            "vat": "Open",
+            "output": "Open"
           }
+        },
+        "output": {
+          "name": "Output and workshop costs",
+          "fine": "The costs are shared by what is ready",
+          "materials": "{count, plural, one {# report} other {# reports}} without materials",
+          "idle": "{names}: nothing was made, the costs go on",
+          "do": "Look",
+          "idleAll": "The general costs went into nothing",
+          "others": "{sum} more stands on the other accounts 202 and will not go into the products"
         }
       },
       "steps": {
         "check": "1. Check",
         "close": "2. Close the month",
         "ban": "3. Ban changes"
-      }
+      },
+      "see": "Look",
+      "progressOf": "{month}: {done} of {total} counted",
+      "general": "General costs of the workshop"
     },
     "monthMoney": {
       "back": "Month close",
@@ -50950,7 +51020,8 @@
         "releases": "{count, plural, one {# output} other {# outputs}}",
         "spent": "of materials went into them",
         "open": "Planned price",
-        "openText": "wages and power are added when the month is closed"
+        "openText": "wages and power are added when the month is closed",
+        "real": "What has it come to so far?"
       },
       "last": {
         "title": "Latest outputs",
@@ -51146,6 +51217,109 @@
         "whole": "Total",
         "over": "More than ordered ({left} left), more were made"
       }
+    },
+    "outputCost": {
+      "title": "What did each product come to?",
+      "back": "Month close",
+      "month": "Month",
+      "products": "Made in {at}",
+      "nothing": "The workshop handed nothing over in {at}.",
+      "toWorkshop": "Open “From the workshop to stock”",
+      "plan": "Plan",
+      "planned": "plan {sum}",
+      "more": "Show what it is made of",
+      "less": "Hide",
+      "sorts": {
+        "material": "Materials",
+        "people": "Wages",
+        "other": "The rest",
+        "before": "From last month"
+      },
+      "waste": "{name}, came back to stock",
+      "forAll": "For {quantity}",
+      "sold": "The difference of what was sold goes to the cost of sales. What is left in stock gets the new price.",
+      "spent": "Workshop costs for {of}",
+      "noExpenses": "No costs yet.",
+      "total": "Total",
+      "byHand": "written by hand, {day}",
+      "fromReleases": "from the production reports",
+      "fromBefore": "was left in work",
+      "written": "The real price is in the books",
+      "writtenText": "It stands on the last day of the month",
+      "entries": "What was written to the books?",
+      "toMonth": "Open the month close",
+      "waits": "For now the products stand at the planned price",
+      "waitsText": "The real price is written when you close the month. Until then the figures change with the costs.",
+      "close": "Close {whom}",
+      "restless": "These products go into one another without end: {names}. Their real price cannot be counted. Check the materials in the reports.",
+      "add": {
+        "open": "Add a cost",
+        "what": "What do you add?",
+        "kinds": {
+          "wages": {
+            "name": "Workshop wages",
+            "text": "how much was accrued for the month",
+            "said": "Workshop wages"
+          },
+          "wear": {
+            "name": "Wear of equipment",
+            "text": "depreciation for the month",
+            "said": "Wear of equipment"
+          },
+          "other": {
+            "name": "Something else",
+            "text": "light, rent, repairs"
+          }
+        },
+        "name": "What is it?",
+        "nameHint": "Workshop electricity",
+        "sum": "How much?",
+        "noSum": "Enter the sum",
+        "whose": "For which products?",
+        "all": "For all",
+        "entry": "The entry: workshop cost 202.03.1 from account {credit}.",
+        "save": "Add",
+        "cancel": "Cancel"
+      },
+      "unfinished": {
+        "title": "Is any work unfinished?",
+        "titleSaid": "Unfinished work",
+        "text": "All the costs are shared by what is ready. If something is not finished, enter how much has been spent on it: that sum goes to the next month.",
+        "idle": "{name}: nothing was made, the costs stay for the next month",
+        "idleAll": "General costs: nothing was made, they stay for the next month",
+        "open": "There is unfinished work",
+        "gathered": "{sum} spent",
+        "none": "none",
+        "save": "Save",
+        "notSum": "This is not a sum",
+        "over": "This is more than was spent. Correct the sum.",
+        "goes": "Goes on to the next month"
+      },
+      "sheet": {
+        "output": "Cost of the products released",
+        "account": "Account",
+        "group": "Product group",
+        "gathered": "Costs to share",
+        "unfinished": "In work at the end",
+        "included": "Included in the cost",
+        "product": "Product",
+        "plan": "Planned cost",
+        "coefficient": "Coefficient",
+        "actual": "Actual cost",
+        "difference": "Difference with the plan",
+        "noGroup": "No group (for all products)",
+        "nothing": "Nothing was released this month",
+        "calculation": "Cost calculation",
+        "productOrArticle": "Product, cost item",
+        "material": "Material, cost",
+        "quantity": "Quantity",
+        "price": "Price",
+        "sum": "Sum",
+        "inWork": "Work in progress at the end of the month: {sum}"
+      },
+      "changed": "The costs changed after the closing",
+      "changedText": "Close the month again and the real price will be updated.",
+      "closeAgain": "Close {whom} again"
     }
   },
   "erpSettings": {
@@ -51671,7 +51845,10 @@
       "PERIOD_CLOSED_UNTIL": "Changes up to {day} are banned. The chief accountant moves the ban date.",
       "BAN_LAST_DAY": "The general date has to be the last day of a month.",
       "MONTH_NOT_DONE": "The month is not closed yet.",
-      "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again."
+      "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again.",
+      "MONTH_ORDER_OF": "Close {month} first: its products are not counted yet.",
+      "UNFINISHED_OVER": "This is more than the workshop spent on this group: {spent} ₼.",
+      "GROUP_NOT_FOUND": "This group is no longer in the list."
     }
   },
   "dealFiles": {
@@ -55553,7 +55730,9 @@
       "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
       "production_output": "Output of products",
       "production_material": "Materials written off to production",
-      "production_waste": "Returned offcuts taken in"
+      "production_waste": "Returned offcuts taken in",
+      "output_adjust": "Adjustment of the output of products (services)",
+      "cost_adjust": "Adjustment of the cost written off"
     },
     "shown": {
       "sums": "Shown: amounts"

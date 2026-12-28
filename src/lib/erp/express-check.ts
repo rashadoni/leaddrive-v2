@@ -8,15 +8,17 @@ import { NEW_POLICY, recordOn } from "@/lib/erp/accounting-settings"
 import type { AccountKind } from "@/lib/erp/chart"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import type { BookKind } from "@/lib/erp/documents"
-import { MONTH_CHECKS, SHOWN_IN_CHECK, type CheckState, type MonthCheck } from "@/lib/erp/month-checks"
+import { SHOWN_IN_CHECK, type CheckState, type MonthCheck, type MonthCheckKey } from "@/lib/erp/month-checks"
 import { MONTH, monthBy } from "@/lib/erp/vat-offset"
 
+/** What this check takes from the ones before a closing; the workshop is asked about there alone (rule D-5.17). */
+export const OWN_CHECKS = ["drafts", "negative", "eqaime", "money", "accounts", "books", "vat", "returns"] as const satisfies readonly MonthCheckKey[]
 /** In the order of the program. Its last three groups have no check yet: nobody has read what they ask (rule D-7.13а). */
 export const EXPRESS_GROUPS = {
   policy: ["policy", "policyStable", "policyVat", "signers"],
   state: ["chart", "opening", "toClose", "sides", "pairs"],
   cash: [], salesBook: [], purchaseBook: [],
-  own: [...MONTH_CHECKS, "invoices"],
+  own: [...OWN_CHECKS, "invoices"],
 } as const
 export type ExpressGroup = keyof typeof EXPRESS_GROUPS
 export type ExpressKey = (typeof EXPRESS_GROUPS)[ExpressGroup][number]
@@ -136,7 +138,7 @@ export function rightPairs(pairs: readonly ManualPair[]): ExpressResult {
 // Проверки LeadDrive
 
 /** A check before the closing, as a line here; those the month has nothing for are in order. */
-export function ofMonthCheck(key: MonthCheck["key"], one: MonthCheck | undefined): ExpressResult {
+export function ofMonthCheck(key: (typeof OWN_CHECKS)[number], one: MonthCheck | undefined): ExpressResult {
   if (!one) return fine(key, { note: "none" })
   const note = key !== "money" || one.state === "fine" ? "" : one.sum === null ? "unsaid" : one.count > 1 ? "many" : units(one.sum) > 0n ? "less" : "more"
   return {

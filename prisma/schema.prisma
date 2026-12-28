@@ -28056,7 +28056,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment
+  /// repost | cost_adjustment | output_cost
   operation      String
   /// done | failed | cancelled
   state          String
@@ -28077,6 +28077,8 @@ model ErpMonthRun {
   legalEntityId  String
   id             String
   month          DateTime  @db.Date
+  /// The month this part of the closing goes to (card 047b): a month whose costs go into batches is closed before the next one.
+  through        DateTime? @db.Date
   operation      String?
   from           DateTime? @db.Timestamp(0)
   after          Json?
@@ -28108,6 +28110,23 @@ model ErpMonthBalance {
 
   @@id([organizationId, legalEntityId, month, bankAccountId])
   @@map("erp_month_balances")
+}
+
+/// «Незавершённое производство» at the end of a month (ERP card 047b, rule B-513): how much of a group's costs stays in work; written by a person.
+model ErpUnfinishedWork {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  account        String
+  itemGroupId    String
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, account, itemGroupId])
+  @@map("erp_unfinished_work")
 }
 
 /// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.

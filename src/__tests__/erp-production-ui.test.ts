@@ -121,7 +121,7 @@ describe("the output of the workshop, as its people see it", () => {
       "KSKomod “Söyüd” × 12İS-0023 · Mebel Evi MMCLaminat lövhə, 16 mmнадо 90 · есть 92,2 m²Kənar lenti, 22 mmнадо 216 · есть 420 mSiyirmə reyki, 40 smнадо 36 · есть 24 cütГотовне хватает 1 материалаЧего не хватает?",
     ])
     expect([at("order-go-o-ready").getAttribute("href"), at("order-go-o-short").getAttribute("href"), plain("order-go-o-work")]).toEqual(["/warehouse/production/new?order=o-ready&warehouse=main", "/warehouse/production/new?order=o-short&warehouse=main", "Принять готовое"])
-    expect(plain("production-month")).toBe("6 ədədпришло из цеха на склад в этом месяце526,30 ₼ушло на них материаловПлановая ценазарплата и свет добавятся при закрытии месяца")
+    expect(plain("production-month")).toBe("6 ədədпришло из цеха на склад в этом месяце526,30 ₼ушло на них материаловПлановая ценазарплата и свет добавятся при закрытии месяцаВо что обошлось на сегодня?")
     expect(plain("production-last")).toBe("Последние выпускиKRKitab rəfi “Ladin” × 419 декабря · заказ İS-0021 · Əsas anbar246,40 ₼материалыKSKomod “Söyüd” × 212 декабря · без заказа · Əsas anbar279,90 ₼материалы")
   })
 

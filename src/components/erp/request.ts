@@ -2,6 +2,7 @@
 
 import { useCallback } from "react"
 import { useTranslations } from "next-intl"
+import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 
@@ -53,6 +54,9 @@ export function useErpProblem() {
     // A closed day is named, and who may move the date (card 046, rule D-1.6).
     if (error instanceof ErpError && code === "PERIOD_CLOSED" && typeof error.more.until === "string") return t("PERIOD_CLOSED_UNTIL", { day: error.more.until.split("-").reverse().join(".") })
     if (store.has(code as never)) return store(code as never)
+    // An earlier month whose products are not counted yet, and how much the workshop has spent (card 047b, rules B-513, B-517).
+    if (error instanceof ErpError && code === "MONTH_ORDER" && typeof error.more.month === "string") return t("MONTH_ORDER_OF", { month: error.more.month.split("-").reverse().join(".") })
+    if (error instanceof ErpError && code === "UNFINISHED_OVER" && typeof error.more.spent === "string") return t("UNFINISHED_OVER", { spent: formatFigure(error.more.spent, SCALE.money) })
     return t.has(code as never) ? t(code as never) : t("FAILED")
   }, [t, store])
 }

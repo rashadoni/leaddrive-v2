@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
-import { MONTH_CLOSE_PAGE } from "@/lib/erp/documents"
+import { MONTH_CLOSE_PAGE, OUTPUT_COST_PAGE } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import type { MonthOperation, OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
@@ -27,7 +27,7 @@ export function useMonthClose(document?: string) {
   const [answer, setAnswer] = useState<MonthAnswer | null>(null)
   const [failed, setFailed] = useState("")
   const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number; month: string | null } | null>(null)
   const turn = useRef(0)
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
@@ -56,7 +56,7 @@ export function useMonthClose(document?: string) {
       for (let over = false; !over && live.current;) {
         const part = await erpRequest<MonthProgress>("/month", { method: "POST", body: { ...body, legalEntityId: month.legalEntityId, month: month.month } })
         over = part.closed !== null
-        if (live.current && !over) setProgress({ done: part.done, total: part.total })
+        if (live.current && !over) setProgress({ done: part.done, total: part.total, month: part.month ?? null })
       }
     } catch (error) {
       if (live.current) setFailed(problemText(error))
@@ -70,4 +70,6 @@ export function useMonthClose(document?: string) {
     close: () => void send({ action: "close" }), cancelMonth: () => void send({ action: "cancel_month" }), run: (operation: MonthOperation) => void send({ action: "run", operation }), cancel: (operation: MonthOperation) => void send({ action: "cancel", operation }),
   }
 }
+/** «Во что обошлось каждое изделие?» of the same month (card 047b). */
+export const outputAddress = (month: Pick<MonthClose, "legalEntityId" | "month">) => `${OUTPUT_COST_PAGE}?${new URLSearchParams({ month: month.month, [ORGANIZATION_PARAM]: month.legalEntityId })}`
 export const reportAddress = (month: Pick<MonthClose, "legalEntityId" | "month">) => `/api/v1/accounting/month/report?${new URLSearchParams({ [ORGANIZATION_PARAM]: month.legalEntityId, month: month.month })}`

@@ -1,0 +1,1435 @@
+{
+ "open": {
+  "now": "2026-12-28T21:46:43",
+  "legalEntities": [
+   {
+    "id": "e1",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayWrite": true,
+  "mayClose": true,
+  "view": {
+   "legalEntityId": "e1",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-12",
+   "products": [
+    {
+     "itemId": "komod",
+     "name": "Komod “Söyüd”",
+     "unit": "ədəd",
+     "quantity": "2.000",
+     "plan": "390.00",
+     "actual": "538.74",
+     "difference": "148.74",
+     "planPrice": "195.00",
+     "price": "269.37",
+     "sorts": {
+      "material": "279.90",
+      "people": "224.38",
+      "other": "34.46",
+      "before": "0.00"
+     },
+     "pieces": [
+      {
+       "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+       "sort": "people",
+       "waste": false,
+       "article": "",
+       "name": "Sexin maaşı",
+       "unit": "",
+       "quantity": null,
+       "price": null,
+       "amount": "224.38"
+      },
+      {
+       "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+       "sort": "other",
+       "waste": false,
+       "article": "",
+       "name": "Sexin işığı",
+       "unit": "",
+       "quantity": null,
+       "price": null,
+       "amount": "34.46"
+      },
+      {
+       "key": "material|lam|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Laminat lövhə, 16 mm",
+       "unit": "m²",
+       "quantity": "15.000",
+       "price": "14.50",
+       "amount": "217.50"
+      },
+      {
+       "key": "material|lent|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Kənar lenti, 22 mm",
+       "unit": "m",
+       "quantity": "36.000",
+       "price": "0.60",
+       "amount": "21.60"
+      },
+      {
+       "key": "material|reyk|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Siyirmə reyki, 40 sm",
+       "unit": "cüt",
+       "quantity": "6.000",
+       "price": "6.80",
+       "amount": "40.80"
+      }
+     ]
+    },
+    {
+     "itemId": "ref",
+     "name": "Kitab rəfi “Ladin”",
+     "unit": "ədəd",
+     "quantity": "4.000",
+     "plan": "340.00",
+     "actual": "472.06",
+     "difference": "132.06",
+     "planPrice": "85.00",
+     "price": "118.02",
+     "sorts": {
+      "material": "246.40",
+      "people": "195.62",
+      "other": "30.04",
+      "before": "0.00"
+     },
+     "pieces": [
+      {
+       "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+       "sort": "people",
+       "waste": false,
+       "article": "",
+       "name": "Sexin maaşı",
+       "unit": "",
+       "quantity": null,
+       "price": null,
+       "amount": "195.62"
+      },
+      {
+       "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+       "sort": "other",
+       "waste": false,
+       "article": "",
+       "name": "Sexin işığı",
+       "unit": "",
+       "quantity": null,
+       "price": null,
+       "amount": "30.04"
+      },
+      {
+       "key": "material|ayaq|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Metal ayaq, 72 sm",
+       "unit": "ədəd",
+       "quantity": "16.000",
+       "price": "1.10",
+       "amount": "17.60"
+      },
+      {
+       "key": "material|lam|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Laminat lövhə, 16 mm",
+       "unit": "m²",
+       "quantity": "12.800",
+       "price": "14.50",
+       "amount": "185.60"
+      },
+      {
+       "key": "material|lent|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Kənar lenti, 22 mm",
+       "unit": "m",
+       "quantity": "44.000",
+       "price": "0.60",
+       "amount": "26.40"
+      },
+      {
+       "key": "material|vida|supplied:materials-written-off",
+       "sort": "material",
+       "waste": false,
+       "article": "Materialların silinməsi",
+       "name": "Vida dəsti",
+       "unit": "dəst",
+       "quantity": "4.000",
+       "price": "4.20",
+       "amount": "16.80"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "account": "202.03.1",
+     "group": "Mebel",
+     "itemId": "komod",
+     "name": "Komod “Söyüd”",
+     "plan": "390.00",
+     "coefficient": "0.53425",
+     "own": "279.90",
+     "common": "258.84",
+     "actual": "538.74",
+     "difference": "148.74"
+    },
+    {
+     "account": "202.03.1",
+     "group": "Mebel",
+     "itemId": "ref",
+     "name": "Kitab rəfi “Ladin”",
+     "plan": "340.00",
+     "coefficient": "0.46575",
+     "own": "246.40",
+     "common": "225.66",
+     "actual": "472.06",
+     "difference": "132.06"
+    }
+   ],
+   "groups": [
+    {
+     "account": "202.03.1",
+     "itemGroupId": "mebel",
+     "name": "Mebel",
+     "cost": "526.30",
+     "unfinished": null,
+     "stays": "0.00",
+     "made": true,
+     "over": false
+    },
+    {
+     "account": "202.03.1",
+     "itemGroupId": "",
+     "name": "",
+     "cost": "484.50",
+     "unfinished": null,
+     "stays": "0.00",
+     "made": true,
+     "over": false
+    }
+   ],
+   "expenses": [
+    {
+     "key": "material",
+     "sort": "material",
+     "name": "",
+     "amount": "526.30",
+     "group": "",
+     "document": null
+    },
+    {
+     "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+     "sort": "people",
+     "name": "Sexin maaşı",
+     "amount": "420.00",
+     "group": "",
+     "document": {
+      "id": "cmy7kk0w5002mfl37aqtdy4na",
+      "kind": "operation",
+      "number": "0000-000001",
+      "date": "2026-12-28T21:46:39",
+      "content": "Sexin maaşı"
+     }
+    },
+    {
+     "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+     "sort": "other",
+     "name": "Sexin işığı",
+     "amount": "64.50",
+     "group": "",
+     "document": {
+      "id": "cmy7kk0yh002nfl37rrqiuk3i",
+      "kind": "operation",
+      "number": "0000-000002",
+      "date": "2026-12-28T21:46:39",
+      "content": "Sexin işığı"
+     }
+    }
+   ],
+   "spent": "1010.80",
+   "included": "1010.80",
+   "stays": "0.00",
+   "restless": [],
+   "counted": null,
+   "closed": null
+  }
+ },
+ "month": {
+  "now": "2026-12-28T21:46:43",
+  "legalEntities": [
+   {
+    "id": "e1",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "e1",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-12",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "none"
+    },
+    {
+     "month": "2026-10",
+     "state": "none"
+    },
+    {
+     "month": "2026-11",
+     "state": "none"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "ban": null,
+   "compared": null,
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "output_cost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 3,
+     "sum": null,
+     "day": "2026-12-02",
+     "documents": [
+      {
+       "id": "cmy7kk0dn0002fl37wwivcyc0",
+       "kind": "receipt",
+       "number": "0000-000001",
+       "date": "2026-12-02T10:00:00",
+       "counterpartyName": "Lövhə Dünyası MMC"
+      },
+      {
+       "id": "cmy7kk0hi0003fl378s0z4d8l",
+       "kind": "receipt",
+       "number": "0000-000002",
+       "date": "2026-12-04T10:00:00",
+       "counterpartyName": "Lövhə Dünyası MMC"
+      },
+      {
+       "id": "cmy7kk117002pfl37w27ld370",
+       "kind": "sale",
+       "number": "0000-000001",
+       "date": "2026-12-22T11:00:00",
+       "counterpartyName": "Mebel Evi MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 0,
+     "sum": "0.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "output",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 3
+   },
+   "begins": "2026-12",
+   "recountFrom": null,
+   "toClose": [
+    "2026-12"
+   ],
+   "run": null
+  }
+ },
+ "empty": {
+  "now": "2026-12-28T21:46:43",
+  "legalEntities": [
+   {
+    "id": "e1",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayWrite": true,
+  "mayClose": true,
+  "view": {
+   "legalEntityId": "e1",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "products": [],
+   "rows": [],
+   "groups": [],
+   "expenses": [],
+   "spent": "0.00",
+   "included": "0.00",
+   "stays": "0.00",
+   "restless": [],
+   "counted": null,
+   "closed": null
+  }
+ },
+ "unfinished": {
+  "legalEntityId": "e1",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "month": "2026-12",
+  "products": [
+   {
+    "itemId": "komod",
+    "name": "Komod “Söyüd”",
+    "unit": "ədəd",
+    "quantity": "2.000",
+    "plan": "390.00",
+    "actual": "471.57",
+    "difference": "81.57",
+    "planPrice": "195.00",
+    "price": "235.79",
+    "sorts": {
+     "material": "212.73",
+     "people": "224.38",
+     "other": "34.46",
+     "before": "0.00"
+    },
+    "pieces": [
+     {
+      "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+      "sort": "people",
+      "waste": false,
+      "article": "",
+      "name": "Sexin maaşı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "224.38"
+     },
+     {
+      "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+      "sort": "other",
+      "waste": false,
+      "article": "",
+      "name": "Sexin işığı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "34.46"
+     },
+     {
+      "key": "material|lam|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Laminat lövhə, 16 mm",
+      "unit": "m²",
+      "quantity": "11.400",
+      "price": "14.50",
+      "amount": "165.30"
+     },
+     {
+      "key": "material|lent|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Kənar lenti, 22 mm",
+      "unit": "m",
+      "quantity": "27.361",
+      "price": "0.60",
+      "amount": "16.42"
+     },
+     {
+      "key": "material|reyk|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Siyirmə reyki, 40 sm",
+      "unit": "cüt",
+      "quantity": "4.560",
+      "price": "6.80",
+      "amount": "31.01"
+     }
+    ]
+   },
+   {
+    "itemId": "ref",
+    "name": "Kitab rəfi “Ladin”",
+    "unit": "ədəd",
+    "quantity": "4.000",
+    "plan": "340.00",
+    "actual": "412.93",
+    "difference": "72.93",
+    "planPrice": "85.00",
+    "price": "103.23",
+    "sorts": {
+     "material": "187.27",
+     "people": "195.62",
+     "other": "30.04",
+     "before": "0.00"
+    },
+    "pieces": [
+     {
+      "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+      "sort": "people",
+      "waste": false,
+      "article": "",
+      "name": "Sexin maaşı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "195.62"
+     },
+     {
+      "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+      "sort": "other",
+      "waste": false,
+      "article": "",
+      "name": "Sexin işığı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "30.04"
+     },
+     {
+      "key": "material|ayaq|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Metal ayaq, 72 sm",
+      "unit": "ədəd",
+      "quantity": "12.160",
+      "price": "1.10",
+      "amount": "13.38"
+     },
+     {
+      "key": "material|lam|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Laminat lövhə, 16 mm",
+      "unit": "m²",
+      "quantity": "9.728",
+      "price": "14.50",
+      "amount": "141.06"
+     },
+     {
+      "key": "material|lent|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Kənar lenti, 22 mm",
+      "unit": "m",
+      "quantity": "33.441",
+      "price": "0.60",
+      "amount": "20.06"
+     },
+     {
+      "key": "material|vida|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Vida dəsti",
+      "unit": "dəst",
+      "quantity": "3.040",
+      "price": "4.20",
+      "amount": "12.77"
+     }
+    ]
+   }
+  ],
+  "rows": [
+   {
+    "account": "202.03.1",
+    "group": "Mebel",
+    "itemId": "komod",
+    "name": "Komod “Söyüd”",
+    "plan": "390.00",
+    "coefficient": "0.53425",
+    "own": "212.73",
+    "common": "258.84",
+    "actual": "471.57",
+    "difference": "81.57"
+   },
+   {
+    "account": "202.03.1",
+    "group": "Mebel",
+    "itemId": "ref",
+    "name": "Kitab rəfi “Ladin”",
+    "plan": "340.00",
+    "coefficient": "0.46575",
+    "own": "187.27",
+    "common": "225.66",
+    "actual": "412.93",
+    "difference": "72.93"
+   }
+  ],
+  "groups": [
+   {
+    "account": "202.03.1",
+    "itemGroupId": "mebel",
+    "name": "Mebel",
+    "cost": "526.30",
+    "unfinished": "126.30",
+    "stays": "126.30",
+    "made": true,
+    "over": false
+   },
+   {
+    "account": "202.03.1",
+    "itemGroupId": "",
+    "name": "",
+    "cost": "484.50",
+    "unfinished": null,
+    "stays": "0.00",
+    "made": true,
+    "over": false
+   }
+  ],
+  "expenses": [
+   {
+    "key": "material",
+    "sort": "material",
+    "name": "",
+    "amount": "526.30",
+    "group": "",
+    "document": null
+   },
+   {
+    "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+    "sort": "people",
+    "name": "Sexin maaşı",
+    "amount": "420.00",
+    "group": "",
+    "document": {
+     "id": "cmy7kk0w5002mfl37aqtdy4na",
+     "kind": "operation",
+     "number": "0000-000001",
+     "date": "2026-12-28T21:46:39",
+     "content": "Sexin maaşı"
+    }
+   },
+   {
+    "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+    "sort": "other",
+    "name": "Sexin işığı",
+    "amount": "64.50",
+    "group": "",
+    "document": {
+     "id": "cmy7kk0yh002nfl37rrqiuk3i",
+     "kind": "operation",
+     "number": "0000-000002",
+     "date": "2026-12-28T21:46:39",
+     "content": "Sexin işığı"
+    }
+   }
+  ],
+  "spent": "1010.80",
+  "included": "884.50",
+  "stays": "126.30",
+  "restless": [],
+  "counted": null,
+  "closed": null
+ },
+ "closed": {
+  "legalEntityId": "e1",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "month": "2026-12",
+  "products": [
+   {
+    "itemId": "komod",
+    "name": "Komod “Söyüd”",
+    "unit": "ədəd",
+    "quantity": "2.000",
+    "plan": "390.00",
+    "actual": "471.57",
+    "difference": "81.57",
+    "planPrice": "195.00",
+    "price": "235.79",
+    "sorts": {
+     "material": "212.73",
+     "people": "224.38",
+     "other": "34.46",
+     "before": "0.00"
+    },
+    "pieces": [
+     {
+      "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+      "sort": "people",
+      "waste": false,
+      "article": "",
+      "name": "Sexin maaşı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "224.38"
+     },
+     {
+      "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+      "sort": "other",
+      "waste": false,
+      "article": "",
+      "name": "Sexin işığı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "34.46"
+     },
+     {
+      "key": "material|lam|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Laminat lövhə, 16 mm",
+      "unit": "m²",
+      "quantity": "11.400",
+      "price": "14.50",
+      "amount": "165.30"
+     },
+     {
+      "key": "material|lent|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Kənar lenti, 22 mm",
+      "unit": "m",
+      "quantity": "27.361",
+      "price": "0.60",
+      "amount": "16.42"
+     },
+     {
+      "key": "material|reyk|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Siyirmə reyki, 40 sm",
+      "unit": "cüt",
+      "quantity": "4.560",
+      "price": "6.80",
+      "amount": "31.01"
+     }
+    ]
+   },
+   {
+    "itemId": "ref",
+    "name": "Kitab rəfi “Ladin”",
+    "unit": "ədəd",
+    "quantity": "4.000",
+    "plan": "340.00",
+    "actual": "412.93",
+    "difference": "72.93",
+    "planPrice": "85.00",
+    "price": "103.23",
+    "sorts": {
+     "material": "187.27",
+     "people": "195.62",
+     "other": "30.04",
+     "before": "0.00"
+    },
+    "pieces": [
+     {
+      "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+      "sort": "people",
+      "waste": false,
+      "article": "",
+      "name": "Sexin maaşı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "195.62"
+     },
+     {
+      "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+      "sort": "other",
+      "waste": false,
+      "article": "",
+      "name": "Sexin işığı",
+      "unit": "",
+      "quantity": null,
+      "price": null,
+      "amount": "30.04"
+     },
+     {
+      "key": "material|ayaq|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Metal ayaq, 72 sm",
+      "unit": "ədəd",
+      "quantity": "12.160",
+      "price": "1.10",
+      "amount": "13.38"
+     },
+     {
+      "key": "material|lam|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Laminat lövhə, 16 mm",
+      "unit": "m²",
+      "quantity": "9.728",
+      "price": "14.50",
+      "amount": "141.06"
+     },
+     {
+      "key": "material|lent|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Kənar lenti, 22 mm",
+      "unit": "m",
+      "quantity": "33.441",
+      "price": "0.60",
+      "amount": "20.06"
+     },
+     {
+      "key": "material|vida|supplied:materials-written-off",
+      "sort": "material",
+      "waste": false,
+      "article": "Materialların silinməsi",
+      "name": "Vida dəsti",
+      "unit": "dəst",
+      "quantity": "3.040",
+      "price": "4.20",
+      "amount": "12.77"
+     }
+    ]
+   }
+  ],
+  "rows": [
+   {
+    "account": "202.03.1",
+    "group": "Mebel",
+    "itemId": "komod",
+    "name": "Komod “Söyüd”",
+    "plan": "390.00",
+    "coefficient": "0.53425",
+    "own": "212.73",
+    "common": "258.84",
+    "actual": "471.57",
+    "difference": "81.57"
+   },
+   {
+    "account": "202.03.1",
+    "group": "Mebel",
+    "itemId": "ref",
+    "name": "Kitab rəfi “Ladin”",
+    "plan": "340.00",
+    "coefficient": "0.46575",
+    "own": "187.27",
+    "common": "225.66",
+    "actual": "412.93",
+    "difference": "72.93"
+   }
+  ],
+  "groups": [
+   {
+    "account": "202.03.1",
+    "itemGroupId": "mebel",
+    "name": "Mebel",
+    "cost": "526.30",
+    "unfinished": "126.30",
+    "stays": "126.30",
+    "made": true,
+    "over": false
+   },
+   {
+    "account": "202.03.1",
+    "itemGroupId": "",
+    "name": "",
+    "cost": "484.50",
+    "unfinished": null,
+    "stays": "0.00",
+    "made": true,
+    "over": false
+   }
+  ],
+  "expenses": [
+   {
+    "key": "material",
+    "sort": "material",
+    "name": "",
+    "amount": "526.30",
+    "group": "",
+    "document": null
+   },
+   {
+    "key": "manual|cmy7kk0w5002mfl37aqtdy4na|1||",
+    "sort": "people",
+    "name": "Sexin maaşı",
+    "amount": "420.00",
+    "group": "",
+    "document": {
+     "id": "cmy7kk0w5002mfl37aqtdy4na",
+     "kind": "operation",
+     "number": "0000-000001",
+     "date": "2026-12-28T21:46:39",
+     "content": "Sexin maaşı"
+    }
+   },
+   {
+    "key": "manual|cmy7kk0yh002nfl37rrqiuk3i|1||",
+    "sort": "other",
+    "name": "Sexin işığı",
+    "amount": "64.50",
+    "group": "",
+    "document": {
+     "id": "cmy7kk0yh002nfl37rrqiuk3i",
+     "kind": "operation",
+     "number": "0000-000002",
+     "date": "2026-12-28T21:46:39",
+     "content": "Sexin işığı"
+    }
+   }
+  ],
+  "spent": "1010.80",
+  "included": "884.50",
+  "stays": "126.30",
+  "restless": [],
+  "counted": {
+   "state": "done",
+   "stale": false,
+   "document": {
+    "id": "cmy7kk4540001fl8fnizqbhiy",
+    "number": "0000-000002"
+   }
+  },
+  "closed": null
+ },
+ "monthClosed": {
+  "legalEntityId": "e1",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "month": "2026-12",
+  "months": [
+   {
+    "month": "2026-08",
+    "state": "none"
+   },
+   {
+    "month": "2026-09",
+    "state": "none"
+   },
+   {
+    "month": "2026-10",
+    "state": "none"
+   },
+   {
+    "month": "2026-11",
+    "state": "none"
+   },
+   {
+    "month": "2026-12",
+    "state": "done"
+   }
+  ],
+  "state": "done",
+  "ban": null,
+  "compared": false,
+  "operations": [
+   {
+    "operation": "repost",
+    "state": "done",
+    "changedFrom": null,
+    "executedAt": "2026-12-28T21:46:43",
+    "authorName": "Leyla Məmmədova",
+    "document": null,
+    "problems": []
+   },
+   {
+    "operation": "cost_adjustment",
+    "state": "done",
+    "changedFrom": null,
+    "executedAt": "2026-12-28T21:46:43",
+    "authorName": "Leyla Məmmədova",
+    "document": {
+     "id": "cmy7kk44p0000fl8f921gm6hf",
+     "number": "0000-000001"
+    },
+    "problems": []
+   },
+   {
+    "operation": "output_cost",
+    "state": "done",
+    "changedFrom": null,
+    "executedAt": "2026-12-28T21:46:43",
+    "authorName": "Leyla Məmmədova",
+    "document": {
+     "id": "cmy7kk4540001fl8fnizqbhiy",
+     "number": "0000-000002"
+    },
+    "problems": []
+   }
+  ],
+  "checks": [
+   {
+    "key": "drafts",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "negative",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "eqaime",
+    "state": "look",
+    "count": 3,
+    "sum": null,
+    "day": "2026-12-02",
+    "documents": [
+     {
+      "id": "cmy7kk0dn0002fl37wwivcyc0",
+      "kind": "receipt",
+      "number": "0000-000001",
+      "date": "2026-12-02T10:00:00",
+      "counterpartyName": "Lövhə Dünyası MMC"
+     },
+     {
+      "id": "cmy7kk0hi0003fl378s0z4d8l",
+      "kind": "receipt",
+      "number": "0000-000002",
+      "date": "2026-12-04T10:00:00",
+      "counterpartyName": "Lövhə Dünyası MMC"
+     },
+     {
+      "id": "cmy7kk117002pfl37w27ld370",
+      "kind": "sale",
+      "number": "0000-000001",
+      "date": "2026-12-22T11:00:00",
+      "counterpartyName": "Mebel Evi MMC"
+     }
+    ],
+    "names": []
+   },
+   {
+    "key": "money",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "accounts",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "books",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "vat",
+    "state": "look",
+    "count": 0,
+    "sum": "0.00",
+    "day": null,
+    "documents": [],
+    "names": []
+   },
+   {
+    "key": "output",
+    "state": "fine",
+    "count": 0,
+    "sum": null,
+    "day": null,
+    "documents": [],
+    "names": []
+   }
+  ],
+  "counts": {
+   "done": 3,
+   "repeat": 0,
+   "failed": 0,
+   "skipped": 0,
+   "none": 0
+  },
+  "begins": "2026-12",
+  "recountFrom": null,
+  "toClose": [],
+  "run": null
+ },
+ "entries": {
+  "movements": {
+   "document": {
+    "id": "cmy7kk4540001fl8fnizqbhiy",
+    "kind": "month_operation",
+    "number": "0000-000002",
+    "date": "2026-12-31T23:59:59",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "counterpartyName": "",
+    "reversed": null
+   },
+   "entries": [
+    {
+     "kind": "sale.cost",
+     "date": "2026-12-31T23:59:59",
+     "debit": {
+      "code": "701.01",
+      "name": "İşlərin (xidmətlərin) maya dəyəri üzrə xərclər",
+      "role": "expense",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "itemGroups",
+        "text": "Mebel"
+       }
+      ]
+     },
+     "credit": {
+      "code": "204.01",
+      "name": "İstehsaldan alınan hazır məhsul",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Kitab rəfi “Ladin”"
+       },
+       {
+        "kind": "batches",
+        "text": "0000-000002",
+        "document": {
+         "id": "cmy7kk0sw002lfl37c11oiqnl",
+         "kind": "production",
+         "number": "0000-000002",
+         "date": "2026-12-19T16:05:00"
+        }
+       }
+      ]
+     },
+     "amount": "36.47"
+    },
+    {
+     "kind": "production.output",
+     "date": "2026-12-31T23:59:59",
+     "debit": {
+      "code": "204.01",
+      "name": "İstehsaldan alınan hazır məhsul",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Komod “Söyüd”"
+       },
+       {
+        "kind": "batches",
+        "text": "0000-000001",
+        "document": {
+         "id": "cmy7kk0pg002kfl37dlx1rsrd",
+         "kind": "production",
+         "number": "0000-000001",
+         "date": "2026-12-12T17:20:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "202.03.1",
+      "name": "Əsas istehsalat",
+      "role": "ownCost",
+      "quantity": null,
+      "unit": "",
+      "about": []
+     },
+     "amount": "258.84"
+    },
+    {
+     "kind": "production.output",
+     "date": "2026-12-31T23:59:59",
+     "debit": {
+      "code": "204.01",
+      "name": "İstehsaldan alınan hazır məhsul",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Komod “Söyüd”"
+       },
+       {
+        "kind": "batches",
+        "text": "0000-000001",
+        "document": {
+         "id": "cmy7kk0pg002kfl37dlx1rsrd",
+         "kind": "production",
+         "number": "0000-000001",
+         "date": "2026-12-12T17:20:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "202.03.1",
+      "name": "Əsas istehsalat",
+      "role": "ownCost",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "itemGroups",
+        "text": "Mebel"
+       }
+      ]
+     },
+     "amount": "-177.27"
+    },
+    {
+     "kind": "production.output",
+     "date": "2026-12-31T23:59:59",
+     "debit": {
+      "code": "204.01",
+      "name": "İstehsaldan alınan hazır məhsul",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Kitab rəfi “Ladin”"
+       },
+       {
+        "kind": "batches",
+        "text": "0000-000002",
+        "document": {
+         "id": "cmy7kk0sw002lfl37c11oiqnl",
+         "kind": "production",
+         "number": "0000-000002",
+         "date": "2026-12-19T16:05:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "202.03.1",
+      "name": "Əsas istehsalat",
+      "role": "ownCost",
+      "quantity": null,
+      "unit": "",
+      "about": []
+     },
+     "amount": "225.66"
+    },
+    {
+     "kind": "production.output",
+     "date": "2026-12-31T23:59:59",
+     "debit": {
+      "code": "204.01",
+      "name": "İstehsaldan alınan hazır məhsul",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Kitab rəfi “Ladin”"
+       },
+       {
+        "kind": "batches",
+        "text": "0000-000002",
+        "document": {
+         "id": "cmy7kk0sw002lfl37c11oiqnl",
+         "kind": "production",
+         "number": "0000-000002",
+         "date": "2026-12-19T16:05:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "202.03.1",
+      "name": "Əsas istehsalat",
+      "role": "ownCost",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "itemGroups",
+        "text": "Mebel"
+       }
+      ]
+     },
+     "amount": "-152.73"
+    }
+   ],
+   "owed": [],
+   "due": [],
+   "vatOffsets": [],
+   "saleVat": [],
+   "saleSettlements": [],
+   "vatPresented": []
+  }
+ },
+ "accounts": [
+  {
+   "code": "202.03.1",
+   "name": "Əsas istehsalat",
+   "kind": "A",
+   "quantity": false,
+   "offBalance": false,
+   "about": [
+    "itemGroups",
+    "costItems"
+   ],
+   "group": false
+  },
+  {
+   "code": "531",
+   "name": "Malsatan və podratçılara qısamüddətli kreditor borcları",
+   "kind": "P",
+   "quantity": false,
+   "offBalance": false,
+   "about": [
+    "counterparties",
+    "contracts",
+    "settlementDocuments"
+   ],
+   "group": true
+  },
+  {
+   "code": "531.01",
+   "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+   "kind": "P",
+   "quantity": false,
+   "offBalance": false,
+   "about": [
+    "counterparties",
+    "contracts",
+    "settlementDocuments"
+   ],
+   "group": false
+  },
+  {
+   "code": "533.01",
+   "name": "İşçi heyəti ilə əməyin ödənilməsi üzrə hesablaşmalar",
+   "kind": "AP",
+   "quantity": false,
+   "offBalance": false,
+   "about": [],
+   "group": false
+  }
+ ]
+}

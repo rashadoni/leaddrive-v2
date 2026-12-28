@@ -9,7 +9,7 @@ import type { BookReport } from "@/lib/erp/book-check-sheet"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { ADVANCE_INVOICE_KIND, MONTH_OPERATION_KIND, RECONCILIATION_KIND, RETURN_KINDS, SETTLEMENT_KIND, type BookKind } from "@/lib/erp/documents"
+import { ADVANCE_INVOICE_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, RECONCILIATION_KIND, RETURN_KINDS, SETTLEMENT_KIND, type BookKind } from "@/lib/erp/documents"
 import { inTransaction, wallClock } from "@/lib/erp/document-writes"
 import { listMissingEqaime } from "@/lib/erp/eqaime-store"
 import { FIRST_DAY, readSums } from "@/lib/erp/entries-store"
@@ -19,6 +19,8 @@ import { bookCheck, differenceOf, differs, isBookRole, SHOWN_IN_CHECK, type Book
 import { statementsOnDay, type StatementOnDay } from "@/lib/erp/statement-store"
 import { nameAbouts } from "@/lib/erp/operation-about-store"
 import { organizationClock, organizationNow } from "@/lib/erp/organization-clock"
+import { workshopBalances } from "@/lib/erp/output-cost-store"
+import { PRODUCTION_COST_ACCOUNT } from "@/lib/erp/production"
 import { confirmBy } from "@/lib/erp/returns"
 import { isDay } from "@/lib/erp/stock-reports"
 import { readVatMonth } from "@/lib/erp/vat-month-store"
@@ -104,6 +106,40 @@ async function returns(orgId: string, entity: Place, month: string): Promise<Mon
   const open = rows.filter((row) => !row.confirmedOn)
   const until = open.map((row) => confirmBy({ incomingDate: row.incomingDate?.toISOString().slice(0, 10) ?? null, date: wallClock(row.date) })).sort()[0] ?? null
   return { key: "returns", state: open.length ? "look" : "fine", count: open.length, sum: null, day: until, documents: await glances(orgId, open.slice(0, SHOWN_IN_CHECK)), names: [] }
+}
+
+/**
+ * «Выпуск и расходы цеха» (rule D-5.17): reports without a material, groups that spent and made nothing — their costs go on to the next month —, and what stands on
+ * the other accounts 202, which no product takes. Null — there is no workshop here.
+ */
+async function output(orgId: string, entity: Place, month: string): Promise<MonthCheck | null> {
+  // Most companies have no workshop: their books are not read through for it.
+  const [any] = (await prisma.$queryRaw`
+    SELECT EXISTS (SELECT 1 FROM "erp_facts" f WHERE f."organizationId" = ${orgId} AND f."legalEntityId" = ${entity.id} AND f."account" LIKE '202%')
+        OR EXISTS (SELECT 1 FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${entity.id} AND (e."debit" LIKE '202%' OR e."credit" LIKE '202%')) AS "spent"`) as { spent: boolean }[]
+  if (!any?.spent) return null
+  const [made, rows] = (await Promise.all([
+    prisma.$queryRaw`
+      SELECT DISTINCT f."account", f."itemGroupId" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" = ${PRODUCTION_KIND} AND d."state" = 'posted'
+       WHERE f."organizationId" = ${orgId} AND f."legalEntityId" = ${entity.id} AND f."kind" = 'production.output' AND f."date" >= ${first(month)}::date AND f."date" < ${first(monthBy(month, 1))}::date`,
+    prisma.$queryRaw`
+      SELECT d."id", d."kind", d."number", d."date", d."counterpartyId" FROM "erp_documents" d
+       WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${entity.id} AND d."kind" = ${PRODUCTION_KIND} AND d."state" = 'posted' AND d."date" >= ${first(month)}::date AND d."date" < ${first(monthBy(month, 1))}::date
+         AND NOT EXISTS (SELECT 1 FROM "erp_document_lines" l WHERE l."organizationId" = d."organizationId" AND l."documentId" = d."id" AND l."part" = 'material') ORDER BY d."date", d."number"`,
+  ])) as [{ account: string | null; itemGroupId: string | null }[], GlanceRow[]]
+  const accounts = [...new Set([...made.flatMap((one) => one.account ?? []), PRODUCTION_COST_ACCOUNT])]
+  const [pools, [other]] = [await workshopBalances(prisma, orgId, { legalEntityId: entity.id, month }, accounts), (await prisma.$queryRaw`
+    SELECT COALESCE(SUM(CASE WHEN r."debit" LIKE '202%' AND r."debit" <> ALL(${accounts}::text[]) THEN r."amount" ELSE 0 END) - SUM(CASE WHEN r."credit" LIKE '202%' AND r."credit" <> ALL(${accounts}::text[]) THEN r."amount" ELSE 0 END), 0)::text AS "sum"
+      FROM acc_ledger(${orgId}, ${FIRST_DAY}::date, ${lastDayOf(month)}::date) r WHERE r."legalEntityId" = ${entity.id} AND (r."debit" LIKE '202%' OR r."credit" LIKE '202%')`) as { sum: string }[]]
+  const idle = pools.filter((pool) => pool.cost > 0n && !made.some((one) => one.account === pool.account && (!pool.itemGroupId || one.itemGroupId === pool.itemGroupId)))
+  const left = units(other?.sum)
+  if (!made.length && !idle.length && left === 0n) return null
+  const groups = idle.length ? ((await prisma.erpNomenclatureGroup.findMany({ where: { organizationId: orgId, id: { in: idle.map((one) => one.itemGroupId) } }, select: { id: true, name: true } })) as Place[]) : []
+  const count = rows.length + idle.length + (left === 0n ? 0 : 1)
+  return {
+    key: "output", state: count ? "look" : "fine", count, sum: left === 0n ? null : money(left), day: null, documents: await glances(orgId, rows.slice(0, SHOWN_IN_CHECK)),
+    names: idle.map((one) => groups.find((group) => group.id === one.itemGroupId)?.name ?? ""),
+  }
 }
 
 // Bank and cash beside the statement
@@ -217,6 +253,6 @@ export const booksDiffer = async (orgId: string, entity: Place, month: string) =
 
 /** Every check of a month, in the order of the rule. Those a month has nothing for are not in it (rule D-5.3). */
 export async function readMonthChecks(orgId: string, entity: Place, month: string, now: string): Promise<MonthCheck[]> {
-  const found = await Promise.all([drafts(orgId, entity, month), negative(orgId, entity, month), eqaime(orgId, entity, month), bankAndCash(orgId, entity, month), accounts(orgId, entity, month), books(orgId, entity, month), vat(orgId, entity, month, now), returns(orgId, entity, month)])
+  const found = await Promise.all([drafts(orgId, entity, month), negative(orgId, entity, month), eqaime(orgId, entity, month), bankAndCash(orgId, entity, month), accounts(orgId, entity, month), books(orgId, entity, month), vat(orgId, entity, month, now), returns(orgId, entity, month), output(orgId, entity, month)])
   return found.flatMap((one) => one ?? [])
 }

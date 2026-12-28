@@ -534,6 +534,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/open", icon: LockOpen, tKey: "accountingMonthOpen", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/money", icon: Landmark, tKey: "accountingMonthMoney", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
+  // ERP card 047b: what each product of the workshop came to; opened from «Закрытие месяца» and «Из цеха на склад».
+  { module: "accounting", href: "/accounting/month/output", icon: Hammer, tKey: "accountingMonthOutput", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
