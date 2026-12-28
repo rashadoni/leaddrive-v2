@@ -18,6 +18,8 @@ name: Record Personnel video lessons
 # filmed here.
 # So do the lessons of «Maliyyə» and of the invoices (2026-12-27): scripts/help-video/finance-film-seed.mjs makes half a
 # year of money up to the day of the films, which is the 26th of a month or later.
+# And the lessons of «Mühasibat uçotu» (2026-12-28): the warehouse's company on its first day, then three months of books made by
+# scripts/help-video/accounting-film-seed.mjs up to the day of the films; the sums the voice names are those of 2026-12-28.
 # Nothing is published here: read the log, look at the frames, then start
 # publish-help-videos.yml with this run's id.
 
@@ -25,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       lessons:
-        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-… and invoice-shipment; finance, finance-… and invoices"
+        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-… and invoice-shipment; accounting, accounting-…; finance, finance-… and invoices"
         required: true
         default: personnel-reports
         type: string
@@ -39,7 +41,7 @@ on:
         required: false
         type: string
       day:
-        description: "personnel, finance: the working day the films are set on"
+        description: "personnel, finance, accounting: the working day the films are set on"
         required: true
         default: '2026-12-28'
         type: string
@@ -72,7 +74,7 @@ concurrency:
 env:
   LESSONS: ${{ inputs.lessons }}
   LANGUAGES: ${{ inputs.languages }}
-  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment')) && 'warehouse' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || 'personnel' }}
+  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || 'personnel' }}
 
 jobs:
   plan:
@@ -96,7 +98,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$LESSONS" =~ ^[a-z-]+(\ [a-z-]+)*$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be names separated by spaces, without warehouse-start"; exit 1; }
-          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|finance(-[a-z-]+)?|invoices)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
+          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|accounting(-[a-z-]+)?|finance(-[a-z-]+)?|invoices)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
           [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$VOICE_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
           [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
@@ -280,7 +282,7 @@ jobs:
           db=postgresql://postgres:postgres@127.0.0.1:5432/film
           psql "$db" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$db" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
-          [ "$SECTION" != warehouse ] || DATABASE_URL="$db" node scripts/help-video/warehouse-film-db.mjs "$SITE_DIR"
+          [[ "$SECTION" != warehouse && "$SECTION" != accounting ]] || DATABASE_URL="$db" node scripts/help-video/warehouse-film-db.mjs "$SITE_DIR"
           secret="$(openssl rand -hex 32)"; password="$(openssl rand -hex 16)"
           echo "::add-mask::$secret"; echo "::add-mask::$password"
           mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/logs"
@@ -319,8 +321,8 @@ jobs:
           tail -40 "$RUNNER_TEMP/site.log"; echo "::error::the site did not start"; exit 1
       - name: Film
         env:
-          HELP_VIDEO_EMAIL: ${{ env.SECTION == 'warehouse' && 'anbar@numune.example' || env.SECTION == 'finance' && 'kamran@numune.example' || 'nergiz@numune.example' }}
-          HELP_VIDEO_ORG_SLUG: ${{ env.SECTION == 'warehouse' && 'numune-ticaret' || env.SECTION == 'finance' && 'numune-reklam' || 'demo' }}
+          HELP_VIDEO_EMAIL: ${{ env.SECTION == 'warehouse' && 'anbar@numune.example' || env.SECTION == 'accounting' && 'muhasib@numune.example' || env.SECTION == 'finance' && 'kamran@numune.example' || 'nergiz@numune.example' }}
+          HELP_VIDEO_ORG_SLUG: ${{ (env.SECTION == 'warehouse' || env.SECTION == 'accounting') && 'numune-ticaret' || env.SECTION == 'finance' && 'numune-reklam' || 'demo' }}
           FILM_TZ: ${{ env.SECTION == 'warehouse' && inputs.clock || 'Asia/Baku' }}
           GUIDE_TIMEZONE: ${{ env.SECTION == 'warehouse' && inputs.clock || 'Asia/Baku' }}
           GUIDE_TIGHT: '1'
@@ -336,17 +338,29 @@ jobs:
           read -ra lessons <<<"$LESSONS"
           if [ "$SECTION" != personnel ]; then
             # Their films press real buttons, so the books go back to what the example made before every one of them.
-            if [ "$SECTION" = warehouse ]; then node scripts/help-video/warehouse-film-seed.mjs "$SITE" month; else node scripts/help-video/finance-film-seed.mjs "$SITE"; fi
-            more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
-            [ -z "$more" ] || node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more"
             server="${DATABASE_URL%/*}/postgres"
-            copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('film', 'film_ready') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
-            copy film film_ready
+            copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$1', '$2') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
+            # The site finds its old connections closed, one question each: a public page that reads the company asks
+            # enough of them before anybody signs in (three sign-ins of four failed without it).
+            wake() { seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/$HELP_VIDEO_ORG_SLUG" || true; }
+            if [ "$SECTION" = accounting ]; then
+              # The first balances are entered on empty books, everything else is filmed on three months of them.
+              node scripts/help-video/warehouse-film-seed.mjs "$SITE" start
+              copy film film_start
+              for stage in $(for lesson in "${lessons[@]}"; do node scripts/help-video/film-plan.mjs --stage "$lesson"; done | sort -u); do
+                copy film_start film; wake
+                node scripts/help-video/accounting-film-seed.mjs "$SITE" "$stage"
+                copy film "film_$stage"
+              done
+            else
+              if [ "$SECTION" = warehouse ]; then node scripts/help-video/warehouse-film-seed.mjs "$SITE" month; else node scripts/help-video/finance-film-seed.mjs "$SITE"; fi
+              more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
+              [ -z "$more" ] || node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more"
+              copy film film_ready
+            fi
             for lesson in "${lessons[@]}"; do
-              copy film_ready film
-              # The site finds its old connections closed, one question each: a public page that reads the company asks
-              # enough of them before the film signs in (three sign-ins of four failed without it).
-              seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/$HELP_VIDEO_ORG_SLUG" || true
+              copy "film_$(node scripts/help-video/film-plan.mjs --stage "$lesson")" film
+              wake
               node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
             done
             exit 0
