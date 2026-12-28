@@ -12,12 +12,13 @@ import type { NavOrgSettingKey } from "@/lib/nav-items"
 
 const SETTINGS_ADMIN_ROLES = new Set(["admin", "superadmin"])
 
-// Each namespace carries title / body / openSettings / askAdmin in en, ru, az.
+// Each namespace carries title / body / openSettings / askAdmin in en, ru, az. Personnel's own switches are not here: it
+// says itself that a page is off, and its settings are another page.
 const FEATURES = {
   fieldContactsEnabled: { namespace: "mtmFieldContactsDisabled", icon: UsersRound, testId: "field-contacts" },
   pharmacyPromotionsEnabled: { namespace: "mtmPharmacyPromotionsDisabled", icon: Megaphone, testId: "pharmacy-promotions" },
   planogramsEnabled: { namespace: "mtmPlanogramsDisabled", icon: PlanogramIcon, testId: "planograms" },
-} as const satisfies Record<Exclude<NavOrgSettingKey, "attendanceEnabled">, { namespace: string; icon: LucideIcon; testId: string }>
+} as const satisfies Record<Exclude<NavOrgSettingKey, "attendanceEnabled" | "attendanceHiringEnabled">, { namespace: string; icon: LucideIcon; testId: string }>
 
 /**
  * The organization switched an MTM feature off in MTM settings. The menus no

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { MTM_SETTING_NUMBER_RANGES } from "@/lib/mtm/settings-validation"
+import { notifyMtmSettingsChanged } from "@/hooks/use-mtm-org-settings"
 
 /**
  * Personnel → Settings: the attendance switches that used to sit in MTM →
@@ -13,10 +14,10 @@ import { MTM_SETTING_NUMBER_RANGES } from "@/lib/mtm/settings-validation"
  * same words (`mtmSettingsPage`), saved through Personnel's own endpoint so HR
  * without Route & Field can run them (`/api/v1/mtm/attendance/policy`).
  *
- * One card opens one of three editors. Saving sends only the keys this editor
+ * One card opens one of four editors. Saving sends only the keys this editor
  * changed, so it never overwrites what another page saved meanwhile.
  */
-export type AttendancePolicyCard = "reminders" | "approval" | "checks"
+export type AttendancePolicyCard = "reminders" | "approval" | "checks" | "hiring"
 
 type Item = { key: string; labelKey: string; hintKey: string } & ({ type: "boolean" } | { type: "number"; unitKey: string })
 
@@ -34,6 +35,9 @@ export const ATTENDANCE_POLICY_ITEMS: Record<AttendancePolicyCard, readonly Item
     { key: "attendanceAllowSharedInstallations", labelKey: "lblAttendanceAllowSharedInstallations", hintKey: "hintAttendanceAllowSharedInstallations", type: "boolean" },
     { key: "attendanceRejectMockLocations", labelKey: "lblAttendanceRejectMockLocations", hintKey: "hintAttendanceRejectMockLocations", type: "boolean" },
     { key: "attendanceClockDifferenceSeconds", labelKey: "lblAttendanceClockDifferenceSeconds", hintKey: "hintAttendanceClockDifferenceSeconds", type: "number", unitKey: "unitSeconds" },
+  ],
+  hiring: [
+    { key: "attendanceHiringEnabled", labelKey: "lblAttendanceHiring", hintKey: "hintAttendanceHiring", type: "boolean" },
   ],
 }
 
@@ -82,6 +86,8 @@ export function MtmAttendancePolicySettings({ card, canChange }: { card: Attenda
       toast.success(ts("savedToast"))
       setLoaded((previous) => ({ ...previous, ...changes }))
       setNumbers({})
+      // The menu loses or gains the page at once.
+      if (typeof changes.attendanceHiringEnabled === "boolean") notifyMtmSettingsChanged({ attendanceHiringEnabled: changes.attendanceHiringEnabled })
     } catch {
       toast.error(ts("saveFailed"))
     } finally {

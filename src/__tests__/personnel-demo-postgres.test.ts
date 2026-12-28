@@ -85,12 +85,12 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Personnel demo fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // What production's migrations add and the schema cannot say: the checks, the triggers and the tenant policies.
-    sql(scratch!.adminDb, `DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
+    sql(scratch!.adminDb, `DROP TABLE mtm_candidate_events; DROP TABLE mtm_candidates; DROP TABLE mtm_vacancies; DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
       DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails";
       ALTER TABLE mtm_agents DROP COLUMN "workPhone"; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash"; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";`)
     const migration = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
     for (const name of ["20260830150000_workforce_employment_history", "20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20261013040000_mtm_attendance_requests",
-      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement"]) sql(scratch!.adminDb, migration(name))
+      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement", "20270420093000_personnel_hiring"]) sql(scratch!.adminDb, migration(name))
     const foundation = migration("20260828223000_workforce_h3_foundation")
     sql(scratch!.adminDb, foundation.slice(foundation.indexOf("-- Tenant data ships fail-closed."), foundation.indexOf("-- A migration runner may own new tables")))
     // The database's own guard on working time: a finished day is neither rewritten nor deleted.
@@ -303,6 +303,18 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     expect(await bypass(() => prisma.notification.count({ where: { organizationId: ORG, entityType: { in: ["mtm_attendance_certificate", "mtm_attendance_deadline"] } } }))).toBe(0)
   }, 60_000)
 
+  it("looks for two people: candidates at every step, and nobody is told of them", async () => {
+    const { readHiringPage, readVacancyBoard, runHiring } = await import("@/lib/mtm/hiring-store")
+    const page = await tenant(ORG, () => readHiringPage(actor, AFTERNOON))
+    expect(page.vacancies.map(row => [row.title, row.days, row.stages, row.rejected])).toEqual([["Dəstək mütəxəssisi", 6, { new: 1, call: 0, meet: 1, offer: 0, hired: 0 }, 0], ["Satış meneceri", 12, { new: 2, call: 1, meet: 1, offer: 1, hired: 0 }, 1]])
+    expect(page.waiting.map(row => [row.kind, row.count])).toEqual(expect.arrayContaining([["call", 4], ["answer", 1]]))
+    const board = async (now: Date) => (await tenant(ORG, () => readVacancyBoard(actor, page.vacancies[1].id, now))).candidates.find(one => one.name === "Aysel Nağıyeva")!
+    const first = await board(AFTERNOON); expect(new Date(first.meetAt!).getTime()).toBeGreaterThan(AFTERNOON.getTime())
+    // The real administrators hear of none of them, not even an hour before a meeting or on the day of a call.
+    for (const at of [new Date(new Date(first.meetAt!).getTime() - 30 * 60_000), new Date(AFTERNOON.getTime() + 3 * 86_400_000)]) expect(await runHiring(at)).toEqual({ told: 0, erased: 0 })
+    expect(await bypass(() => prisma.notification.count({ where: { organizationId: ORG, entityType: "mtm_attendance_hiring" } }))).toBe(0)
+  }, 60_000)
+
   it("goes home in the evening and comes back the next morning; a weekend stays empty", async () => {
     await run(NIGHT)
     const night = await reportOf(TODAY, TODAY, NIGHT)
@@ -313,6 +325,9 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     await tenant(ORG, async () => {
       const days = await prisma.mtmAgentWorkday.groupBy({ by: ["workDate"], where: { workDate: { gt: new Date(`${TODAY}T00:00:00Z`) } }, _count: true, orderBy: { workDate: "asc" } })
       expect(days.map((day: { workDate: Date }) => day.workDate.toISOString().slice(0, 10))).toEqual(["2026-12-24", "2026-12-25"])
+      // The meeting of the 24th that nobody opened stands on Monday now, and is still told to nobody.
+      const meetings = await prisma.mtmCandidate.findMany({ where: { stage: "meet", rejectedAt: null }, select: { meetAt: true, meetToldAt: true } })
+      expect(meetings).toHaveLength(2); for (const one of meetings) expect([one.meetAt?.toISOString(), one.meetToldAt !== null]).toEqual(["2026-12-28T07:00:00.000Z", true])
     })
   }, 60_000)
 

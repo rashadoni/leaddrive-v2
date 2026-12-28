@@ -62,6 +62,8 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   // An employee's personal file in Personnel (src/lib/mtm/employee-dossier-store.ts).
   mtm_employee_dossiers: ["dossier"],
   // A position's salary (src/lib/mtm/positions-store.ts).
+  // Whoever applied for a vacancy (src/lib/mtm/hiring-store.ts).
+  mtm_candidates: ["details"],
   mtm_positions: ["pay"],
   // What a labour contract, a bonus or a reprimand says (src/lib/mtm/employee-documents-store.ts).
   mtm_employee_sign_documents: ["sealedFields"],

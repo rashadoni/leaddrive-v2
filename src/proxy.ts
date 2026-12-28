@@ -97,7 +97,7 @@ const MCP_PUBLIC_PATHS: readonly string[] = [
   "/api/mcp", "/api/mcp/register", "/api/mcp/token", "/api/mcp/revoke",
   "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-authorization-server",
 ]
-const publicPaths = ["/login", "/start", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/allow/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
+const publicPaths = ["/login", "/start", "/is/", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/allow/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
 const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe", ...MCP_PUBLIC_PATHS])
 
 /**
@@ -366,6 +366,14 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
   // A quote's own page for its customer (/q/<token>, src/lib/cpq/client-link.ts): the token in the
   // address is the right to read and answer the quote — the same treatment as the member's card.
   if (!!pathname && matchesPublicPath(pathname, "/q/")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
+  // A vacancy for people outside (/is/<token>, src/lib/mtm/hiring-link.ts): put up for everybody to open, but what is written
+  // on the page is a person's own name and number.
+  if (!!pathname && matchesPublicPath(pathname, "/is/")) {
     response.headers.set("Referrer-Policy", "no-referrer")
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
     response.headers.set("Pragma", "no-cache")
@@ -849,6 +857,8 @@ const authMiddleware = auth(async (req) => {
     // The trial's sign-up page (src/lib/trial): the site's «try it» buttons lead here, to people with no
     // language cookie. It starts in Azerbaijani too, and its AZ · RU · EN switch is a `?lang=` link.
     const startPage = matchesPublicPath(pathname, "/start")
+    // A vacancy's page is opened by candidates, in Azerbaijani until they choose.
+    const vacancyPage = matchesPublicPath(pathname, "/is/")
     const linkLocaleQuery = pathname.startsWith("/legal/")
       || pathname.startsWith("/share/location/")
       || pathname.startsWith("/ticket-closure/")
@@ -862,6 +872,7 @@ const authMiddleware = auth(async (req) => {
       || branchScreenPage
       || kabinetPage
       || startPage
+      || vacancyPage
       ? req.nextUrl.searchParams.get("lang")
       : null
     // The guided demo exists in exactly one language — the scenario's — so it
@@ -881,7 +892,7 @@ const authMiddleware = auth(async (req) => {
         ? linkLocaleQuery
         // An agent opening the link for the first time has no language cookie;
         // these apps are used in Azerbaijan, so their pages start in Azerbaijani.
-        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage || startPage ? "az" : undefined))
+        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage || startPage || vacancyPage ? "az" : undefined))
     if (publicLocale) {
       requestHeaders.set("x-locale", publicLocale)
     }
