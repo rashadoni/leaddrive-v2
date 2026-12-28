@@ -270,11 +270,17 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
     for (const locale of LOCALES) {
       expect(films("/warehouse", locale)).toEqual([
-        "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
-        "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
+        "warehouse", "warehouse-start", "warehouse-receipts", "accounting-receive", "warehouse-sales", "invoice-shipment", "accounting-returns",
+        "warehouse-transfers", "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature",
+        "warehouse-directories",
       ])
-      // The work first, the rules and the accounts it goes by at the end.
-      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-eqaime", "accounting-policy", "accounting-chart"])
+      // The way a company goes: the balances, the work, the month, and the rules and the accounts it goes by at the end.
+      expect(films("/accounting", locale)).toEqual([
+        "accounting", "accounting-start", "accounting-receive", "accounting-bank", "accounting-statement", "accounting-debts", "accounting-returns",
+        "accounting-entries", "accounting-reports", "accounting-eqaime", "accounting-vat", "accounting-month", "accounting-month-open",
+        "accounting-compare", "accounting-express", "accounting-people", "accounting-policy", "accounting-chart",
+      ])
+      for (const film of films("/accounting", locale)) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(25)
       for (const [path, slug] of [
         ["/warehouse/opening-stock/new", "warehouse-start"],
         ["/warehouse/receipts/cm1", "warehouse-receipts"],
@@ -289,6 +295,20 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         ["/accounting/settings/taxes", "accounting-policy"],
         ["/accounting/settings/chart", "accounting-chart"],
         ["/accounting/eqaime", "accounting-eqaime"],
+        ["/warehouse/eqaime/cm1", "accounting-receive"],
+        ["/warehouse/returns/new", "accounting-returns"],
+        ["/accounting/settings/opening/check", "accounting-start"],
+        ["/accounting/settings/access", "accounting-people"],
+        ["/accounting/cash", "accounting-bank"],
+        ["/accounting/bank/statement", "accounting-statement"],
+        ["/accounting/reports/debts", "accounting-debts"],
+        ["/accounting/reports/turnover", "accounting-reports"],
+        ["/accounting/reports/express", "accounting-express"],
+        ["/accounting/operations/new", "accounting-entries"],
+        ["/accounting/vat/writeoff", "accounting-vat"],
+        ["/accounting/month", "accounting-month"],
+        ["/accounting/month/open", "accounting-month-open"],
+        ["/accounting/month/compare", "accounting-compare"],
         ["/invoices", "invoices"],
       ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
     }
@@ -467,10 +487,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-mcp-connect",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-accounting-lessons",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261228-mcp-connect",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261228-accounting-lessons",
     )
   })
 
