@@ -12,13 +12,13 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Select } from "@/components/ui/select"
-import { AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Keyboard, Loader2, Lock, MessageSquareWarning, Paperclip, Pencil, Play, RefreshCw, Send, ShieldCheck, Sparkles, Star, Timer, UserCheck, UserPlus, X, Zap } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Keyboard, Loader2, Lock, MessageSquareWarning, Paperclip, Pencil, Play, RefreshCw, Send, ShieldCheck, Sparkles, Star, Timer, UserCheck, UserPlus, X, Zap } from "lucide-react"
 import { parseChatDescription, ChatHistoryView } from "@/components/tickets/chat-history-view"
 import { InfoHint } from "@/components/info-hint"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
-import { CaseChat, CaseCustomer, CaseHelper, CasePath, CasePeople, CaseTime, QuickStep } from "@/components/support/desk/desk-case"
+import { CaseArticles, type CaseArticle, CaseChat, CaseCustomer, CaseHelper, CasePath, CasePeople, CaseTime, QuickStep } from "@/components/support/desk/desk-case"
 import { DESK_BUTTON, PANEL } from "@/components/support/desk/parts"
 import { deskStep, deskTime, isDone } from "@/lib/ticketing/desk"
 import { portalCommentView } from "@/lib/ticketing/portal-ticket-view"
@@ -176,12 +176,6 @@ interface TicketMacroData {
   isActive: boolean
 }
 
-interface KnowledgeBaseArticle {
-  id: string
-  title: string
-  category?: string | null
-}
-
 interface CustomerContextData {
   contact?: {
     id: string
@@ -304,7 +298,7 @@ export default function TicketDetailPage() {
   const [actionError, setActionError] = useState("")
 
   // Related KB articles
-  const [kbArticles, setKbArticles] = useState<KnowledgeBaseArticle[]>([])
+  const [kbArticles, setKbArticles] = useState<CaseArticle[]>([])
 
   // Inline status change
   const [newStatus, setNewStatus] = useState("")
@@ -2017,30 +2011,7 @@ export default function TicketDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Related KB Articles */}
-          {kbArticles.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <BookOpen className="h-3.5 w-3.5" /> {t("kbArticles")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {kbArticles.slice(0, 3).map(article => (
-                    <Link
-                      key={article.id}
-                      href={`/knowledge-base/${article.id}`}
-                      className="block rounded-lg p-2 transition-colors hover:bg-muted/50 motion-reduce:transition-none"
-                    >
-                      <p className="text-sm font-medium line-clamp-1">{article.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-1">{article.category || t("generalCategory")}</p>
-                    </Link>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          <CaseArticles articles={kbArticles} />
           </div>
         </details>
             </div>
