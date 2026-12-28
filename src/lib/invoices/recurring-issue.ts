@@ -28,7 +28,6 @@ import { recurringInvoiceNotice, type RecurringSendProblem } from "@/lib/notific
 import { checkPermission } from "@/lib/permissions"
 import crypto from "crypto"
 
-export const RECURRING_FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "yearly"] as const
 /** An invoice of a day further back than this does not send itself. */
 export const SEND_WITHIN_DAYS = 2
 export { invoiceTerms, MAX_RUNS_BACK, nextScheduleDay, owedDays, resumeDay, scheduleDays, type Schedule } from "@/lib/invoices/schedule"
