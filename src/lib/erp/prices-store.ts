@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { inTransaction } from "@/lib/erp/document-writes"
-import { fromUnits, SCALE, toUnits, type PriceMode, type VatRate } from "@/lib/erp/document-math"
+import { fromUnits, readNumber, SCALE, toUnits, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { linePrices } from "@/lib/erp/nomenclature-store"
@@ -452,9 +452,9 @@ export async function setLossGuard(orgId: string, userId: string, on: boolean): 
   return on
 }
 /** The lines of a sale below what the goods were bought for (rule B-637), by their number. */
-export async function linesAtLoss(orgId: string, lines: readonly { itemId: string; price?: string; vatRate?: VatRate }[], mode: PriceMode): Promise<number[]> {
+export async function linesAtLoss(orgId: string, lines: readonly { itemId: string; price?: string | number; vatRate?: VatRate }[], mode: PriceMode): Promise<number[]> {
   const paid = await bought(prisma, orgId, [...new Set(lines.map((one) => one.itemId).filter(Boolean))])
-  return lines.flatMap((one, index) => { const left = stays(money(one.price ?? null), paid.get(one.itemId)?.last ?? null, one.vatRate ?? null, mode); return left !== null && toUnits(left, SCALE.price) < 0n ? [index + 1] : [] })
+  return lines.flatMap((one, index) => { const left = stays(money(readNumber(String(one.price ?? ""))), paid.get(one.itemId)?.last ?? null, one.vatRate ?? null, mode); return left !== null && toUnits(left, SCALE.price) < 0n ? [index + 1] : [] })
 }
 /** What the goods of a sale were bought for, for whoever sees it: a price below is told at its line. */
 export const purchasesOf = async (orgId: string, itemIds: readonly string[]): Promise<Record<string, string>> => Object.fromEntries([...(await bought(prisma, orgId, itemIds))].map(([id, one]) => [id, one.last]))
