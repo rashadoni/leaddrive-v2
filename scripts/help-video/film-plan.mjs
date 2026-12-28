@@ -16,8 +16,8 @@ import { pathToFileURL } from "node:url"
 /** Films that need more than the example of their section (owner-money-film-seed.mjs): they are filmed in a run of their own. */
 export const OWNER_MONEY = ["finance-forecast", "finance-what-if", "finance-letter", "finance-expenses", "finance-discount", "warehouse-profit"]
 
-/** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books. */
-export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : "personnel")
+/** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books; «Merçendayzinq» — merch-film-seed.mjs. */
+export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : lesson === "mtm-merchandising" ? "merch" : "personnel")
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —

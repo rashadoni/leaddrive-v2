@@ -286,6 +286,22 @@ describe("who films what", () => {
     expect(workflow).toContain("env.SECTION == 'finance' && 'numune-reklam'")
   })
 
+  // «Merçendayzinq» (2026-12-28): half of it is on the agent's phone, and that is the other application of the repository.
+  it("films merchandising with its own company and Route Field on the phone", async () => {
+    const { default: all } = await import("../../video/scenarios/merchandising.mjs")
+    expect(Object.keys(all)).toEqual(["mtm-merchandising"])
+    expect(filmPlan("mtm-merchandising", "az,ru").include).toEqual(["az", "ru"].map((lang) => ({ name: `${lang}-day-1`, lang, clock: "14:20", lessons: "mtm-merchandising" })))
+    expect(() => filmPlan("mtm-merchandising personnel-today", "az")).toThrow("two sections")
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    for (const words of ["node scripts/help-video/merch-film-seed.mjs", "env.SECTION == 'merch' && 'numune-techizat'", "FILM_PHONE=field", '"$packages" time-phone $which']) expect(workflow).toContain(words)
+    // The film presses a button by the words on it: those of the office are read from its own dictionary.
+    const film = readFileSync("video/scenarios/merchandising.mjs", "utf8")
+    for (const lang of ["az", "ru", "en"]) {
+      const { mtmMerch: t } = JSON.parse(readFileSync(`messages/${lang}.json`, "utf8"))
+      for (const words of [t.title, t.tabs.settings, t.set.add, t.stand.give, t.stand.BROKEN, t.stock.onlyOut]) expect(film, `${lang}: ${words}`).toContain(`"${words}"`)
+    }
+  })
+
   // «Mühasibat uçotu» (2026-12-28): the first balances are entered on books that have nothing, every other film finds three months of them.
   it("films the lessons of the books with the warehouse's company, each from the state it begins from", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)

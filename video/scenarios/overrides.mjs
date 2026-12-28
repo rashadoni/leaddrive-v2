@@ -60,6 +60,7 @@ import analytics from "./analytics.mjs";
 import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
+import merchandising from "./merchandising.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1072,6 +1073,7 @@ export default {
   ...personnelPapers,
   ...personnelStart,
   ...mcpConnect,
+  ...merchandising,
   ...inboxSections,
   ...finance,
   ...ownerMoney,

@@ -8,6 +8,8 @@
  *   await phone.press("explanations…") // a test id of the application, or any selector
  *   await phone.away()
  *
+ * FILM_PHONE=field — the phone of a field agent instead: Route Field, in the films of «Marşrut & Sahə» (field-phone/).
+ *
  * The words of a notification and of a WhatsApp message are not written here: the stand keeps what it would have sent
  * (events-surveys-film-net.cjs) and the phone shows that. A scene that waits for one in vain says so in the log.
  */
@@ -16,12 +18,17 @@ import { join } from "node:path"
 
 const DIR = process.env.TIME_PHONE_DIR, SENT = process.env.FILM_DIR
 const PASSWORD = process.env.HELP_VIDEO_PASSWORD
-/** The people of personnel-film-seed.mjs, by their numbers there. */
+const FIELD = process.env.FILM_PHONE === "field"
+/** Which of the two applications this film holds: its company on the stand, and how it says who it is. */
+const APP = FIELD
+  ? { name: "LeadDrive Route Field", grant: "ROUTE_FIELD", company: "numune-techizat", version: "3.17.0+2200", token: "field-phone-of-the-film" }
+  : { name: "LeadDrive Time", grant: "TIME", company: "demo", version: "1.0.0+1072", token: "time-phone-of-the-film" }
+/** The people of personnel-film-seed.mjs, by their numbers there; Elvin is of merch-film-seed.mjs. */
 const PEOPLE = {
   kamran: ["Kamran Hüseynov", 0], aynur: ["Aynur Məmmədova", 1], nigar: ["Nigar Səfərova", 2], orxan: ["Orxan Quliyev", 3], rauf: ["Rauf Əliyev", 4], gunel: ["Günel Həsənova", 5], tural: ["Tural İsmayılov", 6],
-  sevda: ["Sevda Cəfərova", 7], elchin: ["Elçin Babayev", 8], vusal: ["Vüsal Kərimov", 9], zaur: ["Zaur Nəbiyev", 10], ferid: ["Fərid Abbasov", 11], lale: ["Lalə Rzayeva", 12], sebine: ["Səbinə Məlikova", 99],
+  sevda: ["Sevda Cəfərova", 7], elchin: ["Elçin Babayev", 8], vusal: ["Vüsal Kərimov", 9], zaur: ["Zaur Nəbiyev", 10], ferid: ["Fərid Abbasov", 11], lale: ["Lalə Rzayeva", 12], sebine: ["Səbinə Məlikova", 99], elvin: ["Elvin Quliyev", 101],
 }
-const NAMES = { ru: { kamran: "Камран Гусейнов", aynur: "Айнур Мамедова", nigar: "Нигяр Сафарова", orxan: "Орхан Гулиев", rauf: "Рауф Алиев", gunel: "Гюнель Гасанова", tural: "Турал Исмаилов", sevda: "Севда Джафарова", elchin: "Эльчин Бабаев", vusal: "Вюсал Керимов", zaur: "Заур Набиев", ferid: "Фарид Аббасов", lale: "Лала Рзаева", sebine: "Сабина Меликова" } }
+const NAMES = { ru: { kamran: "Камран Гусейнов", aynur: "Айнур Мамедова", nigar: "Нигяр Сафарова", orxan: "Орхан Гулиев", rauf: "Рауф Алиев", gunel: "Гюнель Гасанова", tural: "Турал Исмаилов", sevda: "Севда Джафарова", elchin: "Эльчин Бабаев", vusal: "Вюсал Керимов", zaur: "Заур Набиев", ferid: "Фарид Аббасов", lale: "Лала Рзаева", sebine: "Сабина Меликова", elvin: "Эльвин Гулиев" } }
 const WHOSE = { az: "telefonu", ru: "телефон", en: "phone" }
 const NOW = { az: "indi", ru: "сейчас", en: "now" }
 const SITE = () => (process.env.HELP_VIDEO_BASE_URL || process.env.SITE || "http://localhost:4551").replace(/\/$/, "")
@@ -45,7 +52,7 @@ export async function servePhone(context) {
 }
 
 const lines = (name) => { try { return readFileSync(join(SENT, name), "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) } catch { return [] } }
-const pushes = (person) => lines("push.jsonl").map((one) => one.message).filter((one) => one?.token === `time-phone-of-the-film-${person}`)
+const pushes = (person) => lines("push.jsonl").map((one) => one.message).filter((one) => one?.token === `${APP.token}-${person}`)
 const messages = (person) => lines("whatsapp.jsonl").filter((one) => String(one.to).replace(/\D/g, "") === phoneNumber(person).slice(1))
 /** The link to sign and the code of the last WhatsApp message, as they stood in it. */
 export const lastLink = (person) => messages(person).map((one) => JSON.stringify(one.template ?? {})).map((text) => (text.includes("contract_sign_request") ? text.match(/"text":"([\w.~-]{40,})"/)?.[1] : null)).filter(Boolean).at(-1)
@@ -57,14 +64,14 @@ export async function signIn(page, person, lang) {
   if (signedIn.has(person)) return signedIn.get(person)
   const device = `rf-film-${person.padEnd(12, "0")}-000000000`
   const ask = async (path, token, body) => {
-    const answer = await fetch(SITE() + path, { method: "POST", headers: { "content-type": "application/json", "x-field-device-id": device, "x-field-apk-version": "1.0.0+1072", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    const answer = await fetch(SITE() + path, { method: "POST", headers: { "content-type": "application/json", "x-field-device-id": device, "x-field-apk-version": APP.version, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     const data = await answer.json().catch(() => ({}))
     if (!answer.ok) throw new Error(`${person}'s phone: ${path} → ${answer.status} ${JSON.stringify(data).slice(0, 200)}`)
     return data.data ?? data
   }
-  const { token, agent } = await ask("/api/v1/mtm/mobile/auth", null, { application: "TIME", phone: phoneNumber(person), password: PASSWORD, organizationSlug: "demo" })
-  await ask("/api/v2/mtm/mobile/route-field/device-tokens", token, { token: `time-phone-of-the-film-${person}`, platform: "android", deviceId: device, appVersion: "1.0.0+1072" })
-  const kept = { "@mtm_server": "demo.leaddrivecrm.org", "@mtm_token": token, "@mtm_agent": JSON.stringify(agent), "@mtm_attendance_login_v1": `${Date.now()}-film` }
+  const { token, agent } = await ask("/api/v1/mtm/mobile/auth", null, { application: APP.grant, phone: phoneNumber(person), password: PASSWORD, organizationSlug: APP.company })
+  await ask("/api/v2/mtm/mobile/route-field/device-tokens", token, { token: `${APP.token}-${person}`, platform: "android", deviceId: device, appVersion: APP.version })
+  const kept = { "@mtm_server": `${APP.company}.leaddrivecrm.org`, "@mtm_token": token, "@mtm_agent": JSON.stringify(agent), "@mtm_attendance_login_v1": `${Date.now()}-film` }
   signedIn.set(person, kept)
   return kept
 }
@@ -72,6 +79,8 @@ export const forgetPhones = () => signedIn.clear()
 
 // ── The frame ───────────────────────────────────────────────────────────────────────────────────────────────
 const TIME_ICON = `<svg viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#103E36"/><circle cx="54" cy="54" r="32" fill="#E7F2E9"/><path d="M54 34v21l15 9" stroke="#103E36" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="79" cy="29" r="9" fill="#D7A94B"/></svg>`
+const FIELD_ICON = `<svg viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#045343"/><path d="M83 25 24 50l24 9 9 24Z" fill="#fff"/><path d="M83 25 48 59l9 24Z" fill="#F9C878"/></svg>`
+const APP_ICON = FIELD ? FIELD_ICON : TIME_ICON
 const CHAT_ICON = `<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#25D366"/><path d="M24 11a13 13 0 0 0-11.2 19.6L11 37l6.6-1.7A13 13 0 1 0 24 11Z" fill="none" stroke="#fff" stroke-width="3"/><path d="M19.5 18.5c-1.6 1.6-.6 4.6 2 7.3s5.9 3.9 7.5 2.3l-2.3-3-2 .9c-1.3-.6-2.5-1.8-3.1-3.1l.9-2Z" fill="#fff"/></svg>`
 const CSS = `
 #ld-phone-veil{position:fixed;inset:0;z-index:2147482000;background:linear-gradient(90deg,rgba(9,14,24,.16),rgba(9,14,24,.5) 72%);opacity:0;transition:opacity .45s;pointer-events:none}
@@ -101,7 +110,7 @@ const CSS = `
 export async function phoneOf(page, h, lang, person, { place = "right", fresh = false, home = false } = {}) {
   const [name] = PEOPLE[person], shown = NAMES[lang]?.[person] ?? name
   const kept = fresh ? {} : await signIn(page, person, lang), seen = { push: pushes(person).length }
-  await page.evaluate(({ css, person, lang, kept, shown, whose, place, home, timeIcon, chatIcon, fresh }) => {
+  await page.evaluate(({ css, person, lang, kept, shown, whose, place, home, timeIcon, chatIcon, fresh, appName, company }) => {
     for (const id of ["ld-phone", "ld-phone-veil", "ld-phone-whose", "ld-phone-css"]) document.getElementById(id)?.remove()
     const prefix = `time-phone:${person}:`
     if (fresh) for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key)
@@ -110,10 +119,10 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
     add("style", "ld-phone-css").textContent = css
     add("div", "ld-phone-veil")
     const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date()), day = lang === "az" ? `${new Date().getDate()} ${"yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr".split(" ")[new Date().getMonth()]}, ${["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"][new Date().getDay()]}` : new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date())
-    const tag = add("div", "ld-phone-whose", `${shown}<small>${whose}</small>`), el = add("div", "ld-phone", `<div class="screen"><div class="bar"><span>${clock}</span><span>4G<i></i></span></div><iframe name="ld-phone" src="/__time/phone.html?person=${person}&lang=${lang}"></iframe><div class="home" ${home ? "" : "hidden"}><b>${clock}</b><small>${day}</small><div class="apps"><div data-app="time">${timeIcon}LeadDrive Time</div><div data-app="chat">${chatIcon}WhatsApp</div></div></div><div class="note"></div></div>`)
+    const tag = add("div", "ld-phone-whose", `${shown}<small>${whose}</small>`), el = add("div", "ld-phone", `<div class="screen"><div class="bar"><span>${clock}</span><span>4G<i></i></span></div><iframe name="ld-phone" src="/__time/phone.html?person=${person}&lang=${lang}&company=${company}"></iframe><div class="home" ${home ? "" : "hidden"}><b>${clock}</b><small>${day}</small><div class="apps"><div data-app="time">${timeIcon}${appName}</div><div data-app="chat">${chatIcon}WhatsApp</div></div></div><div class="note"></div></div>`)
     tag.dataset.place = place; el.dataset.place = place
     if (home) el.querySelector(".bar").style.color = "#fff"
-  }, { css: CSS, person, lang, kept, shown, whose: WHOSE[lang], place, home, timeIcon: TIME_ICON, chatIcon: CHAT_ICON, fresh })
+  }, { css: CSS, person, lang, kept, shown, whose: WHOSE[lang], place, home, timeIcon: APP_ICON, chatIcon: CHAT_ICON, fresh, appName: APP.name, company: APP.company })
   const frame = page.frameLocator("#ld-phone iframe"), inside = (what) => frame.locator(/^[\w-]+$/.test(what) ? `[data-testid="${what}"]` : what).first()
   await frame.locator("[data-testid]").first().waitFor({ state: "visible", timeout: 15000 }).catch(() => console.log(`    ! ${person}'s phone stayed empty`))
   const everywhere = (on) => page.evaluate((on) => { for (const id of ["ld-phone", "ld-phone-veil", "ld-phone-whose"]) document.getElementById(id)?.classList.toggle("here", on); document.getElementById("ld-pilot-cursor")?.classList.toggle("finger", on) }, on)
@@ -150,7 +159,7 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
     },
     /** A notification over whatever is on the phone. */
     async note({ app = "time", title, body }) {
-      await page.evaluate(({ icon, from, now, title, body }) => { const el = document.querySelector("#ld-phone .note"); el.innerHTML = `${icon}<em></em><strong></strong><span></span>`; el.children[1].textContent = `${from} · ${now}`; el.children[2].textContent = title; el.children[3].textContent = body; el.classList.add("here") }, { icon: app === "time" ? TIME_ICON : CHAT_ICON, from: app === "time" ? "LeadDrive Time" : "WhatsApp", now: NOW[lang], title, body })
+      await page.evaluate(({ icon, from, now, title, body }) => { const el = document.querySelector("#ld-phone .note"); el.innerHTML = `${icon}<em></em><strong></strong><span></span>`; el.children[1].textContent = `${from} · ${now}`; el.children[2].textContent = title; el.children[3].textContent = body; el.classList.add("here") }, { icon: app === "time" ? APP_ICON : CHAT_ICON, from: app === "time" ? APP.name : "WhatsApp", now: NOW[lang], title, body })
       await page.waitForTimeout(650)
     },
     async noteAway() { await page.evaluate(() => document.querySelector("#ld-phone .note")?.classList.remove("here")); await page.waitForTimeout(300) },
@@ -176,6 +185,8 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
     async open() { await touch(page.locator("#ld-phone [data-app=time]")); await page.waitForTimeout(250); await homeScreen(false); await page.waitForTimeout(500) },
     /** A page a message leads to — the paper to sign — stands where the application was. */
     async browse(path) { await page.evaluate((path) => { document.querySelector("#ld-phone iframe").src = path }, path); await phone.noteAway(); await homeScreen(false); await page.waitForTimeout(900) },
+    /** What the next photo will be of (Route Field): a drawn picture beside field-phone/native.jsx. */
+    photo: (name) => page.frame("ld-phone").evaluate((picture) => { window.film.photo = picture }, `data:image/jpeg;base64,${readFileSync(new URL(`../field-phone/${name}.jpg`, import.meta.url)).toString("base64")}`),
     /** What the camera is held to: a picture with the code in it. */
     camera: (picture) => page.frame("ld-phone").evaluate((picture) => { window.film.qr = picture }, picture),
     // The day screen reads its queue again once a minute, or when the application comes to the front: a film has no minute to wait.
