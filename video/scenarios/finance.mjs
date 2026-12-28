@@ -1,6 +1,6 @@
 /**
  * «Maliyyə» filmed anew on the screens of December 2026 (owner 2026-12-27: «пересними видеоуроки «Финансов»»): the panel, the
- * invoices, who owes us, what repeats every month, what we pay, the director's consent, the bank, the money set aside — and two whole
+ * invoices, who owes us, what repeats every month, what we pay, the director's consent, the bank, the money set aside, the settings — and two whole
  * ways, a customer's and a supplier's.
  *
  * Recorded on a made-up advertising firm (scripts/help-video/finance-film-seed.mjs). The films press the real buttons: a
@@ -23,7 +23,10 @@ const file = async (p, h, near, input, path) => { await show(p, h, near); await 
 const v = (az, ru, en) => ({ az, ru, en });
 
 const FILES = process.env.FILM_FILES_DIR || "video/.tmp-guides/files";
-const STATEMENT = `${FILES}/cixaris-son-hefte.csv`, ONE_TRANSFER = `${FILES}/cixaris-bir-kocurme.csv`, PAPER = `${FILES}/hesab-RC-0931.pdf`;
+const STATEMENT = `${FILES}/cixaris-son-hefte.csv`, ONE_TRANSFER = `${FILES}/cixaris-bir-kocurme.csv`, PAPER = `${FILES}/hesab-RC-0931.pdf`, LOGO = `${FILES}/loqo.png`;
+/** No such bot: the stand answers for Telegram (events-surveys-film-net.cjs). */
+const BOT_KEY = "7000000001:FILM-the-bot-of-the-made-up-firm-0001";
+const NOTE = v("Ödəniş təyinatında hesabın nömrəsini yazın.", "Укажите номер счёта в назначении платежа.", "Please write the invoice number in the payment details.");
 /** The month before the day of the take: the whole of it stands in the panel. */
 const now = new Date(Date.now() + 4 * 3600_000);
 const LAST_MONTH = tid(`month-${((now.getUTCMonth() + 11) % 12) + 1}`);
@@ -658,6 +661,63 @@ export default {
           "Каталог куплен, на его конверте написано «Оплачено»: копить на него больше не нужно. Теперь нажмём на название конверта с налогами: там видно, как он наполнялся и откуда каждая сумма. Пополнение выключается одной кнопкой. Конверт больше не нужен — закрываете его: деньги снова свободны, история остаётся.",
           "The catalogue is bought, and its envelope says Paid: there is nothing more to save for it. Now we press the name of the tax envelope: there you see how it filled, and where every sum came from. Filling by itself is switched off with one button. When an envelope is no longer needed, you close it: the money is free again, and its history stays."),
         do: async (p, l, h) => { await show(p, h, `${ENVELOPE("Kataloq çapı")} ${tid("envelope-state")}`); await h.holdUntil(0.3); await press(p, h, `${ENVELOPE("Vergilər")} h2 a`); await waitFor(p, tid("envelope-hero"), 15000); await show(p, h, tid("envelope-moves")); await h.holdUntil(0.56); await show(p, h, tid("envelope-rules")); await h.holdUntil(0.76); await show(p, h, tid("envelope-close")); await h.holdUntil(0.96); },
+      },
+    ],
+  },
+
+  // ── The settings: the invoice on its own sheet, its letter, where the notices go ──
+  "finance-settings": {
+    route: "/finance/settings", title: v("Maliyyə parametrləri", "Настройки финансов", "Finance Settings"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("settings-invoice"),
+        voice: v("Müştərinizə gedən hesab buradadır, olduğu kimi. Harasını dəyişmək istəyirsinizsə, ora basırsınız: yanında sual açılır. Nə yazsanız, hesabda dərhal görünür.",
+          "Перед вами счёт, который получает клиент, как он есть. Что хотите изменить — на то и нажимаете: рядом откроется вопрос. Всё, что вы пишете, сразу видно на счёте.",
+          "Here is the invoice your customer gets, just as it is. Whatever you want to change, you press: a question opens beside it. What you write is seen on the invoice at once."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo([tid("place-company")]); await h.holdUntil(0.44); await h.moveTo([tid("place-due")]); await h.holdUntil(0.66); await h.moveTo([tid("place-bank")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Şirkətinizin rəngini seçək: yaşıl. Sonra adına basıb loqonu yükləyirik və yadda saxlayırıq. Rəng və loqo PDF-də, məktubda və müştərinin açdığı səhifədə də eyni olacaq.",
+          "Выберем цвет компании: зелёный. Потом нажмём на название, загрузим логотип и сохраним. Цвет и логотип будут такими же в PDF, в письме и на странице, которую открывает клиент.",
+          "Let us choose the company's colour: green. Then we press the name, upload the logo and save. The colour and the logo will be the same in the PDF, in the letter and on the page the customer opens."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("color-green")); await h.holdUntil(0.3); await press(p, h, tid("place-company")); await waitFor(p, tid("ask-company")); await file(p, h, `label:has(${tid("logo-file")})`, tid("logo-file"), LOGO); await h.holdUntil(0.58); await press(p, h, tid("ask-save")); await waitFor(p, tid("place-list")); await show(p, h, tid("place-company")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Müştərinin ödəməyə neçə günü olsun? Son günə basırıq, otuz gün seçirik: tarix dərhal dəyişdi. Aşağıya bir qeyd də yazaq. Bundan sonrakı hesablar belə gedəcək, göndərdiklərinizin məbləği və son günü isə dəyişmir.",
+          "Сколько дней дать клиенту на оплату? Нажимаем на срок, выбираем тридцать дней: дата сразу изменилась. Внизу допишем заметку. Следующие счета уйдут в таком виде, а у отправленных сумма и срок не меняются.",
+          "How many days should a customer have to pay? We press the due date and choose thirty days: the date changes at once. Below we add a note. The next invoices go out like this, while the sum and the due date of the sent ones stay."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("place-due")); await waitFor(p, tid("ask-due")); await h.holdUntil(0.28); await press(p, h, "[data-choice='net30']"); await h.holdUntil(0.44); await press(p, h, tid("place-note")); await waitFor(p, tid("ask-note")); await type(p, h, tid("fact-footerNote"), NOTE[l], 0.66); await h.holdUntil(0.7); await press(p, h, tid("ask-save")); await waitFor(p, tid("place-list")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("İndi «Məktub». Hesabla birlikdə bu məktub gedir. Mətni elə burada dəyişirsiniz, rəngli yerləri isə proqram hər müştəri üçün özü doldurur: şirkətin adı, hesabın nömrəsi, məbləğ və son gün.",
+          "Теперь «Письмо». Оно уходит вместе со счётом. Текст меняете прямо здесь, а цветные места программа заполняет сама для каждого клиента: название компании, номер счёта, сумму и срок.",
+          "Now the Letter. It goes together with the invoice. You change the text right here, and the program fills in the coloured places for every customer: the company's name, the invoice number, the sum and the due date."),
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("tab-letter")); await waitFor(p, tid("letter-text")); await h.holdUntil(0.34); await show(p, h, tid("letter-text")); await h.holdUntil(0.7); await show(p, h, tid("insert-company")); await h.holdUntil(0.84); await h.moveTo([tid("insert-due")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Müştəriyə göndərməzdən əvvəl özünüz baxın: «Özümə göndər». Sınaq məktubu sizin ünvanınıza gəlir, müştəriyə heç nə getmir.",
+          "Прежде чем писать клиентам, посмотрите сами: «Отправить себе». Пробное письмо придёт на ваш адрес, клиенту ничего не уйдёт.",
+          "Before your customers get it, look at it yourself: Send to myself. A trial letter comes to your own address, and nothing goes to a customer."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await press(p, h, tid("letter-self")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Bildirişlər»: kim gecikir, hansı son gün yaxınlaşır, hansı ödəniş razılıq gözləyir. Hər birinin yanında hara gələcəyini seçirsiniz: proqrama, Telegrama və ya poçta. Sağda bildirişin özü görünür.",
+          "«Уведомления»: кто опаздывает, какой срок подходит, какой платёж ждёт согласия. У каждого выбираете, куда оно придёт: в программу, в Telegram или на почту. Справа видно само уведомление.",
+          "Notifications: who is late, which due date is near, which payment awaits consent. For each of them you choose where it comes: to the program, to Telegram or to your mailbox. On the right you see the notice itself."),
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("tab-notices")); await waitFor(p, tid("notice-overdue")); await h.holdUntil(0.24); await show(p, h, tid("notice-advance")); await h.holdUntil(0.44); await show(p, h, tid("notice-paymentOrders-inApp")); await h.holdUntil(0.8); await show(p, h, tid("notice-preview")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Telegramı qoşaq. Telegramda BotFather sizə bot yaradır və açarını verir, onu bura yapışdırırıq. Sonra botu maliyyə qrupunuza əlavə edirsiniz, proqram isə qrupu özü tapır: heç bir nömrə köçürmək lazım deyil.",
+          "Подключим Telegram. В самом Telegram «BotFather» создаёт вам бота и даёт ключ, вставляем его сюда. Потом вы добавляете бота в свою финансовую группу, а программа находит группу сама: никаких номеров переписывать не нужно.",
+          "Let us connect Telegram. In Telegram itself, BotFather makes you a bot and gives you its key; we paste it here. Then you add the bot to your finance group, and the program finds the group by itself: there are no numbers to copy."),
+        do: async (p, l, h) => { await press(p, h, tid("telegram-connect")); await waitFor(p, tid("telegram-token")); await h.holdUntil(0.24); await type(p, h, tid("telegram-token"), BOT_KEY, 0.44); await press(p, h, tid("telegram-bot-connect")); await waitFor(p, tid("telegram-waiting"), 20000); await h.holdUntil(0.66); await waitFor(p, tid("telegram-take"), 30000); await show(p, h, tid("telegram-group")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Qrupun yanında «Bura göndər» basırıq, qrupa dərhal bir mesaj gəlir. Bundan sonra gecikən ödəniş də, razılıq gözləyən ödəniş də ora yazılır. Botu qrupdan çıxarsalar, bunu burada görəcəksiniz.",
+          "Рядом с группой нажимаем «Слать сюда», и в группу сразу приходит сообщение. Теперь туда пишется и об опоздавшей оплате, и о платеже, который ждёт согласия. Если бота уберут из группы, вы увидите это здесь.",
+          "Next to the group we press Send here, and a message comes to the group at once. From now on it hears both of a late payment and of one that awaits consent. If the bot is taken out of the group, you will see it here."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, tid("telegram-take")); await waitFor(p, tid("telegram-test"), 20000); await show(p, h, tid("telegram-card")); await h.holdUntil(0.48); await show(p, h, tid("notice-overdue-telegram")); await h.holdUntil(0.66); await show(p, h, tid("notice-paymentOrders-telegram")); await h.holdUntil(0.96); },
       },
     ],
   },
