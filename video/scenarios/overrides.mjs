@@ -50,6 +50,7 @@ import personnelStart from "./personnel-start.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
 import finance from "./finance.mjs";
+import ownerMoney from "./owner-money.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
@@ -1072,6 +1073,7 @@ export default {
   ...mcpConnect,
   ...inboxSections,
   ...finance,
+  ...ownerMoney,
   ...warehouseAccounting,
   ...eventsSurveys,
   ...personCards,

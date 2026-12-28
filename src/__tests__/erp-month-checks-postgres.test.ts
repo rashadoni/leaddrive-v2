@@ -16,6 +16,7 @@ import type { MonthCheck, MoneyPlace } from "@/lib/erp/month-checks"
 import type { NamedBookRow } from "@/lib/erp/month-checks-store"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
 import type { PaymentCard } from "@/lib/erp/payments-store"
+import type { ReturnCard } from "@/lib/erp/returns-store"
 import type { OffsetRow } from "@/lib/erp/vat-offset-store"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
@@ -87,6 +88,8 @@ describe.skipIf(!databaseUrl)("the checks before a month is closed, on a real Po
   let offsets!: typeof import("@/app/api/v1/accounting/vat/route")
   let documents!: typeof import("@/app/api/v1/warehouse/documents/[kind]/route")
   let contracts!: typeof import("@/app/api/v1/warehouse/contracts/route")
+  let returned!: typeof import("@/app/api/v1/warehouse/returns/[kind]/route")
+  let numbers!: typeof import("@/app/api/v1/warehouse/eqaime/numbers/[id]/route")
   let runtime = ""
   let logs = ""
   let schemaFolder = ""
@@ -198,6 +201,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     offsets = await import("@/app/api/v1/accounting/vat/route")
     documents = await import("@/app/api/v1/warehouse/documents/[kind]/route")
     contracts = await import("@/app/api/v1/warehouse/contracts/route")
+    returned = await import("@/app/api/v1/warehouse/returns/[kind]/route")
+    numbers = await import("@/app/api/v1/warehouse/eqaime/numbers/[id]/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, plan: "enterprise", settings: { language: "az", timezone: "Asia/Baku" }, modules: { crm: true, finance: true, accounting: true, warehouse: true, contracts: true } } })
@@ -296,7 +301,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([code(await say(entity, "2026-02", "1", "kb-nobody")), code(await say(entity, "2099-01", "1"))]).toEqual([[404, "BANK_ACCOUNT_NOT_FOUND"], [409, "MONTH_AHEAD"]])
   })
 
-  it("u4-D-5.10.7, u4-D-5.10.8: by each account and object the books stand beside the entries in three lines; what was written by hand stands apart and is no difference", async () => {
+  it("u4-D-5.10.7, u4-D-5.10.8, u4-D-4.3#045: by each account and object the books stand beside the entries in three lines; what was written by hand stands apart and is no difference", async () => {
     as("chief")
     const entity = await firm(), supplier = await party(entity, "supplier", "LD Təchizatçı MMC"), buyer = await party(entity, "customer", "LD Alıcı MMC")
     await bank(entity)
@@ -330,6 +335,28 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const { rows: lines } = good<{ rows: OffsetRow[] }>(await call(filled.GET(req(`${ACCOUNTING}/vat/fill?organization=${entity}&on=2026-01-31`))))
     good(await call(offsets.POST(req(`${ACCOUNTING}/vat`, "POST", { legalEntityId: entity, month: "2026-01", balancesOn: "2026-01-31", comment: "", post: true, lines: lines.map(({ settlementDocumentId, charged, chargedVat, paid, paidVat, amount }) => ({ settlementDocumentId, charged, chargedVat, paid, paidVat, amount })) }))))
     expect(check(await month(entity, "2026-01"), "vat")).toMatchObject({ state: "fine", sum: "180.00" })
+  })
+
+  it("u3-E-09#045: a return the other side has not confirmed is named with the last day it can; it holds nothing, and confirmed it is fine", async () => {
+    as("chief")
+    const entity = await firm(), buyer = await party(entity, "customer", "LD Alıcı MMC")
+    await bring(entity, "2026-01-05", "10", "100")
+    const sold = await invoice("sale", entity, buyer, "2026-01-10", "10", "200")
+    // Nothing went back: there is nothing to say of it.
+    expect((await month(entity, "2026-01")).checks!.some((one) => one.key === "returns")).toBe(false)
+    const back = async (day: string, quantity: string, more: object = {}) => good<{ document: ReturnCard }>(await call(returned.POST(req(`${WAREHOUSE}/returns/customer_return`, "POST", { sourceId: sold.id, date: `${day}T12:00:00`, post: true, lines: [{ lineNo: 1, quantity }], ...more }), ctx({ kind: "customer_return" })))).document
+    const confirm = async (card: ReturnCard, confirmedOn: string) => good(await call(numbers.PATCH(req(`${WAREHOUSE}/eqaime/numbers/${card.id}`, "PATCH", { confirmedOn, updatedAt: card.updatedAt }), ctx({ id: card.id }))))
+    const early = await back("2026-01-20", "2")
+    // Its e-qaimə was issued in February: it has that month to be confirmed.
+    const late = await back("2026-01-31", "1", { incomingNumber: "MT260212345678", incomingDate: "2026-02-02" })
+    const open = check(await month(entity, "2026-01"), "returns")
+    expect(open).toMatchObject({ state: "look", count: 2, day: "2026-01-31", documents: [{ id: early.id, kind: "customer_return", number: early.number, counterpartyName: "LD Alıcı MMC" }, { id: late.id }] })
+    expect([(await close(entity, "2026-01")).closed, (await month(entity, "2026-01")).state]).toEqual([["2026-01"], "done"])
+    await confirm(early, "2026-01-25")
+    expect(check(await month(entity, "2026-01"), "returns")).toMatchObject({ state: "look", count: 1, day: "2026-02-28", documents: [{ id: late.id }] })
+    await confirm(late, "2026-02-03")
+    const after = await month(entity, "2026-01")
+    expect([check(after, "returns"), after.state]).toEqual([expect.objectContaining({ state: "fine", count: 0, day: null, documents: [] }), "done"])
   })
 
   it("u4-D-5.13: one person closes the month of an organization at a time, and the other is told who", async () => {

@@ -1,0 +1,15 @@
+{
+ "key": "045",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/045-pre-close-checks",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/045-pre-close-checks"
+   }
+  ]
+ }
+}

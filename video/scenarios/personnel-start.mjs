@@ -111,7 +111,7 @@ export default {
         do: async (p, l, h) => {
           const phone = phones.start; await phone.come(); await h.holdUntil(0.2); await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.58);
           // The next scene opens another page, and with it goes the phone: the mark has to be with the company by then.
-          const arrived = p.waitForResponse((answer) => answer.request().method() === "POST" && answer.url().includes("workday") && answer.ok(), { timeout: 8000 }).catch(() => console.log("    ! the mark did not reach the company"));
+          const arrived = p.waitForResponse((answer) => answer.request().method() === "POST" && answer.url().includes("/sync/push") && (answer.request().postData() || "").includes('"workdays"') && answer.ok(), { timeout: 8000 }).catch(() => console.log("    ! the mark did not reach the company"));
           await phone.press("office-workday-action"); await arrived; await h.holdUntil(0.97);
         } },
       { route: `${BASE}?day=1`, voice: v(
