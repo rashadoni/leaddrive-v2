@@ -306,6 +306,9 @@ describe("a lesson that has been spoken", () => {
 })
 
 describe("the books on the stand's database", () => {
+  let dir = ""
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
   it("are made by every migration of the books there is: a new one the script cannot read is red here, not on the filming machine", () => {
     dir = mkdtempSync(join(tmpdir(), "books-"))
     writeFileSync(join(dir, "psql"), `#!/bin/sh\ncat > "${join(dir, "sent.sql")}"\n`); chmodSync(join(dir, "psql"), 0o755)
