@@ -8,13 +8,21 @@ import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
 import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { prisma } from "@/lib/prisma"
 import { companySigner } from "@/lib/company-signer"
+import { REMINDER_WENT } from "@/lib/invoices/board-store"
 import { readReminderPlan } from "@/lib/invoices/reminder-plan"
+import { letterReason, readWhatsappSetting, type LetterReason } from "@/lib/invoices/whatsapp/sender"
 import { organizationToday } from "@/lib/finance/today"
 
 /** Who the document is from (`settings.invoice`): what stands on the sheet, never the stamp or the file names. */
 export interface InvoiceSeller { name: string; voen: string; address: string; bank: string; account: string; signer: string; signerTitle: string; logo: string }
 
-export interface SentReminder { id: string; at: string; channel: string; status: string; byItself: boolean; recipient: string | null; planDay: number | null; dueOn: string | null }
+export interface SentReminder {
+  id: string; at: string; channel: string; status: string; byItself: boolean; recipient: string | null; planDay: number | null; dueOn: string | null
+  readAt: string | null; repliedAt: string | null
+  /** The company writes in WhatsApp and this one went by letter: why. */
+  why: LetterReason | "refused" | null
+}
+
 
 const word = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
@@ -33,7 +41,7 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
   const owes = (invoice.status === "draft" || OPEN_INVOICE_STATUSES.includes(invoice.status)) && Number(invoice.balanceDue) > 0
   const [org, reminders, chain, advance] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }) as Promise<{ name: string; settings: unknown } | null>,
-    prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: invoice.id, status: { in: ["sent", "opened", "failed"] } }, orderBy: { createdAt: "desc" }, take: 50 }) as Promise<{ id: string; createdAt: Date; channel: string; status: string; planDay: number | null; dueOn: Date | null; recipient: string | null }[]>,
+    prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: invoice.id, status: { in: [...REMINDER_WENT, "failed"] } }, orderBy: { createdAt: "desc" }, take: 50 }) as Promise<{ id: string; createdAt: Date; channel: string; status: string; planDay: number | null; dueOn: Date | null; recipient: string | null; readAt: Date | null; repliedAt: Date | null; waProblem: string | null }[]>,
     invoice.chainJourneyId ? prisma.journeyEnrollment.count({ where: { organizationId: orgId, journeyId: invoice.chainJourneyId, status: "active" } }) as Promise<number> : null,
     owes ? loadAdvance(orgId, { side: "in", companyId: invoice.companyId, name: invoice.company?.name ?? invoice.recipientName, currency: invoice.currency }) : null,
   ])
@@ -42,7 +50,9 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
     /** Whether every new invoice starts with «CRM özü xatırladır» on. */
     planForNew: readReminderPlan(((org?.settings ?? {}) as { invoice?: { reminderPlan?: unknown } }).invoice?.reminderPlan).on,
     today: organizationToday(org?.settings, new Date()).today.toISOString().slice(0, 10),
-    reminders: reminders.map((row): SentReminder => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel, status: row.status, byItself: row.planDay !== null, recipient: row.recipient, planDay: row.planDay, dueOn: row.dueOn?.toISOString().slice(0, 10) ?? null })),
+    reminders: reminders.map((row): SentReminder => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel, status: row.status, byItself: row.planDay !== null, recipient: row.recipient, planDay: row.planDay, dueOn: row.dueOn?.toISOString().slice(0, 10) ?? null, readAt: row.readAt?.toISOString() ?? null, repliedAt: row.repliedAt?.toISOString() ?? null, why: letterReason(row.waProblem) })),
+    /** The company writes its reminders in WhatsApp: the widget of the plan says so. */
+    whatsapp: readWhatsappSetting(org?.settings).on,
     /** The old chain of letters: shown only where it was set up; while it runs the plan above is silent. */
     chain: chain === null ? null : { active: chain > 0 },
     /** The customer paid ahead («Bank», a rest left as an advance). */

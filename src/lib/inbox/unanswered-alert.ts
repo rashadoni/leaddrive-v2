@@ -153,7 +153,8 @@ export function outboundKind(message: Pick<AlertMessage, "direction" | "status" 
   if (meta.aiDraftApproved === true && typeof meta.approvedBy === "string" && meta.approvedBy) return "person"
   const byAi = meta.aiAutoReply === true || meta.aiGenerated === true || meta.authorType === "ai" || meta.bookingAgent === true
   if (byAi) return meta.escalated === true ? "ai_handoff" : "ai"
-  if (meta.autoReply === true || meta.followUp === true) return "canned"
+  // A payment reminder answers nobody either (src/lib/invoices/whatsapp).
+  if (meta.autoReply === true || meta.followUp === true || meta.invoiceReminder) return "canned"
   return "person"
 }
 

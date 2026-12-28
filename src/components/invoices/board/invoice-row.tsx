@@ -20,7 +20,7 @@ export const TONE = { late: "text-red-700 dark:text-red-400", wait: "text-amber-
 /** The state in words, and what was last heard of it. */
 export function stateWords(row: BoardRow, words: InvoiceWords): { title: string; sub: string } {
   const { t, day } = words
-  if (row.group === "late") return { title: t("state.late", { days: row.late ?? 0 }), sub: row.reminded ? t(row.reminded.channel === "whatsapp" ? "state.remindedWhatsapp" : "state.reminded", { day: day(row.reminded.at) }) : t("state.notReminded") }
+  if (row.group === "late") return { title: t("state.late", { days: row.late ?? 0 }), sub: row.reminded?.answered ? t("state.answered", { day: day(row.reminded.answered) }) : row.reminded ? t(row.reminded.read ? "state.readWhatsapp" : row.reminded.channel === "whatsapp" ? "state.remindedWhatsapp" : "state.reminded", { day: day(row.reminded.at) }) : t("state.notReminded") }
   if (row.group === "wait") return {
     title: row.late === null ? t("state.noDay") : row.late >= 0 ? t("state.today") : t("state.left", { days: -row.late }),
     sub: row.viewedAt ? t("state.opened", { day: day(row.viewedAt) }) : t("state.notOpened"),

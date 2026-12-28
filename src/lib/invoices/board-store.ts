@@ -20,6 +20,9 @@ const OPEN_MAX = 10_000
 /** Customers drawn at once; the search finds the rest. */
 const CUSTOMERS_MAX = 200
 
+/** A reminder that left the company, whatever is known of it since. */
+export const REMINDER_WENT = ["sent", "delivered", "read", "opened"] as const
+
 const SELECT = {
   id: true, invoiceNumber: true, title: true, status: true, currency: true, totalAmount: true, paidAmount: true, balanceDue: true,
   dueDate: true, issueDate: true, sentAt: true, viewedAt: true, paidAt: true, recurringInvoiceId: true, recipientName: true, recipientEmail: true, documentLanguage: true,
@@ -75,10 +78,10 @@ async function told(orgId: string, rows: BoardRow[]): Promise<BoardRow[]> {
   const unpaid = rows.filter((row) => row.group === "late" || row.group === "wait").map((row) => row.id)
   const paid = rows.filter((row) => row.group === "paid").map((row) => row.id)
   const [reminders, payments] = await Promise.all([
-    unpaid.length === 0 ? [] : prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: { in: unpaid }, status: { in: ["sent", "opened"] } }, orderBy: { createdAt: "desc" }, distinct: ["invoiceId"], select: { invoiceId: true, createdAt: true, channel: true } }),
+    unpaid.length === 0 ? [] : prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: { in: unpaid }, status: { in: [...REMINDER_WENT] } }, orderBy: { createdAt: "desc" }, distinct: ["invoiceId"], select: { invoiceId: true, createdAt: true, channel: true, status: true, repliedAt: true } }),
     paid.length === 0 ? [] : prisma.invoicePayment.findMany({ where: { organizationId: orgId, invoiceId: { in: paid } }, orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }], distinct: ["invoiceId"], select: { invoiceId: true, paymentDate: true, paymentMethod: true } }),
-  ]) as [{ invoiceId: string; createdAt: Date; channel: string }[], { invoiceId: string; paymentDate: Date; paymentMethod: string }[]]
-  const reminded = new Map(reminders.map((row) => [row.invoiceId, { at: row.createdAt.toISOString(), channel: row.channel }]))
+  ]) as [{ invoiceId: string; createdAt: Date; channel: string; status: string; repliedAt: Date | null }[], { invoiceId: string; paymentDate: Date; paymentMethod: string }[]]
+  const reminded = new Map(reminders.map((row) => [row.invoiceId, { at: row.createdAt.toISOString(), channel: row.channel, ...(row.status === "read" ? { read: true } : {}), ...(row.repliedAt ? { answered: row.repliedAt.toISOString() } : {}) }]))
   const payment = new Map(payments.map((row) => [row.invoiceId, { at: row.paymentDate.toISOString().slice(0, 10), method: row.paymentMethod }]))
   return rows.map((row) => ({ ...row, reminded: reminded.get(row.id) ?? null, payment: payment.get(row.id) ?? null }))
 }
@@ -157,7 +160,7 @@ export async function remindedToday(orgId: string, invoiceIds: readonly string[]
   if (invoiceIds.length === 0) return new Set()
   const since = new Date(now.getTime() - 20 * 3_600_000)
   const rows: { invoiceId: string }[] = await prisma.invoiceReminder.findMany({
-    where: { organizationId: orgId, invoiceId: { in: [...invoiceIds] }, status: { in: ["sending", "sent", "opened"] }, createdAt: { gte: since } }, select: { invoiceId: true },
+    where: { organizationId: orgId, invoiceId: { in: [...invoiceIds] }, status: { in: ["sending", ...REMINDER_WENT] }, createdAt: { gte: since } }, select: { invoiceId: true },
   })
   return new Set(rows.map((row) => row.invoiceId))
 }

@@ -120,6 +120,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
     // The migration itself, not what `db push` made of the schema: its CHECKs and its policy are what is tested.
     sql(scratch!.adminDb, `DROP TABLE "invoice_reminders"; ALTER TABLE "invoices" DROP COLUMN "reminderPlan";`)
     sql(scratch!.adminDb, readFileSync(MIGRATION, "utf8"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270417090000_invoice_whatsapp_reminders/migration.sql"), "utf8"))
     sql(scratch!.adminDb, ["invoices", "companies"].map(policy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -218,7 +219,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
 
   it("a reminder says what is left in the document's words, with the page and the PDF; the invoice stays in its state", async () => {
     await invoice("late", { totalAmount: 1000, paidAmount: 400, balanceDue: 600, status: "partially_paid" })
-    expect((await answer(one(request("/api/v1/invoices/late/remind", "POST", { channel: "email", message: "Salam! <b>600</b> qalıb" }), id("late")))).body).toEqual({ success: true, data: { whatsappUrl: null } })
+    expect((await answer(one(request("/api/v1/invoices/late/remind", "POST", { channel: "email", message: "Salam! <b>600</b> qalıb" }), id("late")))).body).toEqual({ success: true, data: { whatsappUrl: null, went: "email", instead: false } })
     expect(mail.letters).toHaveLength(1)
     expect(mail.letters[0]).toMatchObject({ to: "late@example.az", files: 1 })
     expect(mail.letters[0].subject).toContain("LATE")
@@ -262,8 +263,10 @@ pgDescribe("«Счета» on a real Postgres", () => {
     for (const key of ["a", "b"]) await invoice(key)
     await invoice("bare", { recipientEmail: null })
     const press = () => answer(bulk(request("/api/v1/invoices/remind", "POST", { invoiceIds: ["a", "b", "bare"] }), {}))
-    expect((await press()).body.data).toEqual({ sent: 2, failed: [{ invoiceId: "bare", code: "NO_EMAIL" }] })
-    expect((await press()).body.data).toEqual({ sent: 0, failed: [{ invoiceId: "bare", code: "NO_EMAIL" }] })
+    const first = (await press()).body.data
+    expect(first).toMatchObject({ sent: 2, failed: [{ invoiceId: "bare", code: "NO_EMAIL" }] })
+    expect(first.reminders.map((row: { way: string }) => row.way)).toEqual(["email", "email"])
+    expect((await press()).body.data).toEqual({ sent: 0, reminders: [], failed: [{ invoiceId: "bare", code: "NO_EMAIL" }] })
     expect(mail.letters.map((letter) => letter.to).sort()).toEqual(["a@example.az", "b@example.az"])
   })
 

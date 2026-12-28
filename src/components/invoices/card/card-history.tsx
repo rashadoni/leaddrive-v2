@@ -3,7 +3,7 @@
 /** The invoice's sayings under the sheet: with whom and what it is tied to, and everything that happened to it. */
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { Bell, CalendarDays, Check, CircleAlert, Clock, Eye, FileText, Handshake, Mail, Phone, Send, User } from "lucide-react"
+import { Bell, CalendarDays, Check, CircleAlert, Clock, Eye, FileText, Handshake, Mail, MessageCircle, Phone, Send, User } from "lucide-react"
 import { formatDateTime } from "@/lib/format-date"
 import { paymentTermsKey } from "@/lib/invoices/payment-terms"
 import { useTranslations } from "next-intl"
@@ -44,6 +44,7 @@ const LOGGED = new Set(["price_deviation"])
 export function CardHistory({ invoice, reload }: { invoice: CardInvoice; reload: number }) {
   const { t, locale, money, day } = useInvoiceWords()
   const contract = useTranslations("contractDocuments")
+  const why = useTranslations("invoiceWhatsapp")
   const [log, setLog] = useState<LogRow[]>([])
   useEffect(() => {
     let live = true
@@ -55,10 +56,23 @@ export function CardHistory({ invoice, reload }: { invoice: CardInvoice; reload:
   if (invoice.sentAt) lines.push({ id: "sent", at: invoice.sentAt, icon: <Send />, title: t("history.sent"), sub: invoice.recipientEmail })
   if (invoice.viewedAt) lines.push({ id: "opened", at: invoice.viewedAt, icon: <Eye />, title: t("history.opened") })
   for (const payment of invoice.payments) lines.push({ id: payment.id, at: payment.paymentDate.slice(0, 10), calendar: true, icon: <Check />, tone: "good", title: t("history.paid", { sum: money(payment.amount, invoice.currency) }), sub: [t(`method.${payment.paymentMethod}`), payment.reference].filter(Boolean).join(", ") })
-  for (const reminder of invoice.reminders ?? []) lines.push({
-    id: reminder.id, at: reminder.at, icon: reminder.status === "failed" ? <CircleAlert /> : <Bell />, tone: reminder.status === "failed" ? "bad" : "warm",
-    title: t(reminder.status === "failed" ? "history.reminderFailed" : reminder.channel === "whatsapp" ? "history.reminderWhatsapp" : "history.reminder"), sub: [reminder.byItself ? t("history.byItself") : null, phoneText(reminder.recipient)].filter(Boolean).join(", "),
-  })
+  const moment = (at: string) => formatDateTime(at, locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+  for (const reminder of invoice.reminders ?? []) {
+    const failed = reminder.status === "failed"
+    const own = reminder.channel === "whatsapp" && reminder.status !== "opened"
+    lines.push({
+      id: reminder.id, at: reminder.at, icon: failed ? <CircleAlert /> : <Bell />, tone: failed ? "bad" : "warm",
+      title: t(failed ? "history.reminderFailed" : own ? "history.companyWhatsapp" : reminder.channel === "whatsapp" ? "history.reminderWhatsapp" : "history.reminder"),
+      sub: [
+        reminder.byItself ? t("history.byItself") : null, phoneText(reminder.recipient),
+        own && !failed ? (reminder.readAt ? t("history.readAt", { at: moment(reminder.readAt) }) : reminder.status === "delivered" ? t("history.arrived") : null) : null,
+        // Why it is a letter though the company writes in WhatsApp.
+        reminder.why && reminder.channel === "email" && !failed ? why(`why.${reminder.why}`) : null,
+      ].filter(Boolean).join(", "),
+    })
+    // One answer holds every reminder before it: it is one line all the same.
+    if (reminder.repliedAt && !lines.some((line) => line.at === reminder.repliedAt)) lines.push({ id: `${reminder.id}-answer`, at: reminder.repliedAt, icon: <MessageCircle />, tone: "good", title: t("history.answered") })
+  }
   for (const row of log) if (LOGGED.has(row.action)) lines.push({ id: row.id, at: row.createdAt, icon: <Clock />, title: contract("activityPriceDeviation"), sub: [row.actorName ?? row.actorEmail, typeof row.newValue?.reason === "string" ? row.newValue.reason : null].filter(Boolean).join(": ") })
   // A payment has a day, not a minute: on one day it stands after what was sent.
   lines.sort((a, b) => (a.at.slice(0, 10) === b.at.slice(0, 10) ? Number(!!b.calendar) - Number(!!a.calendar) || b.at.localeCompare(a.at) : b.at.localeCompare(a.at)))

@@ -1481,6 +1481,17 @@ async function processMessages(
       contactId, leadId, conversationId: convId,
     })
 
+    // The customer wrote after a payment reminder: the CRM stops reminding by itself until a person decides
+    // (src/lib/invoices/whatsapp). STOP is not an answer: the reminders go on by letter.
+    if (convId && !optedOut && !optedIn) {
+      try {
+        const { noteReminderAnswer } = await import("@/lib/invoices/whatsapp/answers")
+        await noteReminderAnswer(orgId, convId)
+      } catch (error: unknown) {
+        console.warn("[WA Webhook] invoice reminder answer failed", error instanceof Error ? error.name : typeof error)
+      }
+    }
+
     // Update lastContactAt
     if (contactId) {
       await prisma.contact.updateMany({
@@ -2510,6 +2521,18 @@ async function handleStatusUpdate(
     ))
   } catch (error: unknown) {
     console.warn("[WA Webhook] loyalty message status failed", error instanceof Error ? error.name : typeof error)
+  }
+
+  // A reminder of an unpaid invoice (src/lib/invoices/whatsapp): whether it arrived stands on the invoice, and one that
+  // did not arrive goes by letter.
+  try {
+    const { recordReminderStatus } = await import("@/lib/invoices/whatsapp/answers")
+    await runWithTenant(organizationId, () => recordReminderStatus(organizationId, {
+      messageId: waMessageId, status: mappedStatus, mark: asStringOrNull(status.biz_opaque_callback_data),
+      code: status.errors?.[0]?.code == null ? null : String(status.errors[0].code),
+    }))
+  } catch (error: unknown) {
+    console.warn("[WA Webhook] invoice reminder status failed", error instanceof Error ? error.name : typeof error)
   }
 
   // A signing invitation (owner 2026-12-01) goes from LeadDrive's own number for

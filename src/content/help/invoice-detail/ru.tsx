@@ -27,7 +27,11 @@ export default function InvoiceDetailHelpRu() {
       <HelpSection title="Чтобы CRM напоминала сама">
         <HelpStep n={1}>
           <p>Включите <HelpKey>CRM напоминает сама</HelpKey>. Дни меняются кнопкой <HelpKey>Изменить дни</HelpKey>.</p>
-          <HelpCallout kind="see" label="Что вы увидите">На каждый день из списка уходит одно письмо, с 9 до 18 часов. После оплаты напоминания прекращаются. Пока не включите, клиенту пишете только вы.</HelpCallout>
+          <HelpCallout kind="see" label="Что вы увидите">На каждый день из списка уходит одно напоминание, с 9 до 18 часов: в WhatsApp, если он включён, иначе письмом. После оплаты напоминания прекращаются. Пока не включите, клиенту пишете только вы.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Если клиент ответил в WhatsApp, нажмите <HelpKey>Через 3 дня</HelpKey>, <HelpKey>Через неделю</HelpKey> или <HelpKey>Больше не писать</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Слова клиента стоят вверху страницы. Пока вы не выберете, CRM по этому счёту не пишет.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

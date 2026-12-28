@@ -4,6 +4,7 @@
  */
 import { withJobLease } from "@/lib/cron/job-lease"
 import { runInvoicePlans } from "@/lib/invoices/remind"
+import { watchTexts } from "@/lib/invoices/whatsapp/switch"
 
 /** Twice an hour: a plan counts in days. */
 export function isInvoiceReminderMinute(now: Date): boolean {
@@ -12,7 +13,11 @@ export function isInvoiceReminderMinute(now: Date): boolean {
 
 export async function invoiceRemindersTick(now: Date): Promise<void> {
   try {
-    const run = await withJobLease({ name: "invoice-reminders", ttlMs: 10 * 60_000 }, () => runInvoicePlans(now))
+    const run = await withJobLease({ name: "invoice-reminders", ttlMs: 10 * 60_000 }, async () => {
+      // First what Meta says of the texts: a reminder due this half-hour may already go in WhatsApp.
+      const texts = await watchTexts()
+      return { ...(await runInvoicePlans(now)), texts }
+    })
     if (run.status !== "skipped" && run.value.sent + run.value.failed > 0) console.info("[invoice-reminders] run", JSON.stringify(run.value))
   } catch (error) {
     console.error("[invoice-reminders] run failed", error instanceof Error ? error.name : typeof error)

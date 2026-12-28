@@ -452,6 +452,25 @@ export function invoicePaidNotice(invoice: { number: string }): NoticeText {
   })
 }
 
+/** The customer wrote back after a WhatsApp reminder; the CRM keeps silent until a person decides (src/lib/invoices/whatsapp). */
+export function invoiceReminderAnsweredNotice(invoice: { number: string; customer: string }): NoticeText {
+  const who = invoice.customer ? `${invoice.customer}: ` : ""
+  return say({
+    az: { title: "Müştəri xatırlatmaya cavab yazıb", message: `${who}${invoice.number} nömrəli hesab. CRM ona özü daha yazmır, nə vaxt davam edəcəyini siz seçin` },
+    ru: { title: "Клиент ответил на напоминание", message: `${who}счёт ${invoice.number}. Сама CRM ему больше не пишет, выберите, когда продолжить` },
+    en: { title: "The customer answered a reminder", message: `${who}invoice ${invoice.number}. The CRM no longer writes by itself: say when to go on` },
+  })
+}
+
+/** Meta approved the texts of the reminders: from now on they go in WhatsApp. */
+export function invoiceWhatsappReadyNotice(): NoticeText {
+  return say({
+    az: { title: "WhatsApp xatırlatmaları işləyir", message: "Meta mətnləri təsdiqlədi. Ödəniş xatırlatmaları artıq WhatsApp-da gedir" },
+    ru: { title: "Напоминания в WhatsApp работают", message: "Meta одобрила тексты. Напоминания об оплате теперь уходят в WhatsApp" },
+    en: { title: "WhatsApp reminders work", message: "Meta approved the texts. Payment reminders now go in WhatsApp" },
+  })
+}
+
 /** Why a recurring invoice that was to send itself stayed a draft (src/lib/invoices/recurring-issue.ts). */
 export type RecurringSendProblem = "held" | "smtp" | "failed" | "no_email"
 

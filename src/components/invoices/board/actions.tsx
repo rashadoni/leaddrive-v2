@@ -4,8 +4,9 @@
  * What one does with an invoice without leaving where one stands: «Xatırlat», «Ödənildi», «Göndər». The same three forms
  * open under a row of the list and in the dark band of the invoice's own page (docs/mockups/invoices).
  */
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { Check, Loader2, Mail, Send } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { typedNumber } from "@/lib/clm/contract-documents"
@@ -109,10 +110,13 @@ function PayForm({ invoice, dark, onDone, onClose }: FormProps) {
   )
 }
 
-/** «Xatırlat» and «Göndər»: by letter from the company's mail, or in WhatsApp of the person who presses. */
+interface Way { working: boolean; way: "whatsapp" | "email"; why: string | null; sentence: string | null }
+
+/** «Xatırlat» and «Göndər»: by letter from the company's mail, in WhatsApp from its own number, or in that of the person who presses. */
 function WriteForm({ act, invoice, dark, onDone, onClose }: FormProps & { act: "remind" | "send" }) {
   const words = useInvoiceWords()
   const { t } = words
+  const reason = useTranslations("invoiceWhatsapp")
   const id = useId()
   const [channel, setChannel] = useState<"email" | "whatsapp">(invoice.email || !invoice.phone ? "email" : "whatsapp")
   const known = { email: invoice.email ?? "", whatsapp: phoneText(invoice.phone) }
@@ -124,7 +128,30 @@ function WriteForm({ act, invoice, dark, onDone, onClose }: FormProps & { act: "
   const text = texts[channel]
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Where the company writes from its own number, the form shows the very message that goes; it cannot be changed.
+  const [company, setCompany] = useState<Way | null>(null)
+  useEffect(() => {
+    if (act !== "remind") return
+    let live = true
+    askInvoices<Way>(`/api/v1/invoices/${invoice.id}/remind`).then((way) => { if (live && way?.working) { setCompany(way); if (way.way === "whatsapp") setChannel("whatsapp") } }, () => {})
+    return () => { live = false }
+  }, [act, invoice.id])
+  const own = channel === "whatsapp" && company?.way === "whatsapp" ? company : null
 
+  const byCompany = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      const answer = await askInvoices<{ instead: boolean }>(`/api/v1/invoices/${invoice.id}/remind`, "POST", { channel: "whatsapp", by: "company" })
+      if (answer?.instead) toast.warning(t("write.wentLetter"))
+      else toast.success(t("write.wentWhatsapp"))
+      onDone()
+    } catch (error) {
+      setProblem(words.refusal(error))
+    } finally {
+      setBusy(false)
+    }
+  }
   const go = async () => {
     const address = to[channel].trim()
     if (!address) return setProblem(t(channel === "email" ? "refused.NO_EMAIL" : "refused.NO_PHONE"))
@@ -165,14 +192,22 @@ function WriteForm({ act, invoice, dark, onDone, onClose }: FormProps & { act: "
           ]}
         />
       </Labelled>
-      <Labelled dark={dark} label={invoice.person ? t("write.toPerson", { name: invoice.person }) : t("write.to")} htmlFor={`${id}-to`} problem={problem}>
-        <input id={`${id}-to`} data-testid="write-to" value={to[channel]} inputMode={channel === "email" ? "email" : "tel"} autoComplete="off" aria-invalid={!!problem} placeholder={channel === "email" ? "ad@sirket.az" : "+994 50 000 00 00"} onChange={(event) => { setTo({ ...to, [channel]: event.target.value }); setProblem(null) }} className={fieldClass(dark, !!problem)} />
-      </Labelled>
-      <Labelled dark={dark} label={t(act === "remind" || channel === "whatsapp" ? "write.text" : "write.textOptional")} htmlFor={`${id}-text`}>
-        <textarea id={`${id}-text`} data-testid="write-text" value={text} rows={act === "remind" ? 3 : 2} maxLength={2000} placeholder={act === "send" ? t("write.textPlaceholder") : undefined} onChange={(event) => setTexts(act === "remind" ? { email: event.target.value, whatsapp: event.target.value } : { ...texts, [channel]: event.target.value })} className={cn(fieldClass(dark), "resize-y text-[15px] leading-relaxed [field-sizing:content]")} />
-        <p className={cn("text-[13px]", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{t(channel === "email" ? "write.withFile" : "write.withLink")}</p>
-      </Labelled>
-      <Foot dark={dark} busy={busy} icon={<Send aria-hidden />} label={t(channel === "whatsapp" ? "write.openWhatsapp" : act === "remind" ? "write.goRemind" : "write.goSend")} testId="write-go" onGo={() => void go()} onClose={onClose} />
+      {own ? (
+        <Labelled dark={dark} label={`${invoice.person ? t("write.toPerson", { name: invoice.person }) : t("write.to")}${known.whatsapp ? `, ${known.whatsapp}` : ""}`} problem={problem}>
+          <p data-testid="write-fixed" className={cn("rounded-xl border px-3.5 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere]", dark ? "border-white/20 bg-black/20" : "bg-card")}>{own.sentence}</p>
+          <p className={cn("text-[13px]", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{t("write.fixed")}</p>
+        </Labelled>
+      ) : <>
+        <Labelled dark={dark} label={invoice.person ? t("write.toPerson", { name: invoice.person }) : t("write.to")} htmlFor={`${id}-to`} problem={problem}>
+          <input id={`${id}-to`} data-testid="write-to" value={to[channel]} inputMode={channel === "email" ? "email" : "tel"} autoComplete="off" aria-invalid={!!problem} placeholder={channel === "email" ? "ad@sirket.az" : "+994 50 000 00 00"} onChange={(event) => { setTo({ ...to, [channel]: event.target.value }); setProblem(null) }} className={fieldClass(dark, !!problem)} />
+        </Labelled>
+        <Labelled dark={dark} label={t(act === "remind" || channel === "whatsapp" ? "write.text" : "write.textOptional")} htmlFor={`${id}-text`}>
+          <textarea id={`${id}-text`} data-testid="write-text" value={text} rows={act === "remind" ? 3 : 2} maxLength={2000} placeholder={act === "send" ? t("write.textPlaceholder") : undefined} onChange={(event) => setTexts(act === "remind" ? { email: event.target.value, whatsapp: event.target.value } : { ...texts, [channel]: event.target.value })} className={cn(fieldClass(dark), "resize-y text-[15px] leading-relaxed [field-sizing:content]")} />
+          <p className={cn("text-[13px]", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{t(channel === "email" ? "write.withFile" : "write.withLink")}</p>
+        </Labelled>
+        {channel === "whatsapp" && company?.why && <p className={cn("text-[14px]", dark ? "text-[#ffe3cf]" : "text-amber-800 dark:text-amber-300")} data-testid="write-why">{reason(`why.${company.why}`)}</p>}
+      </>}
+      <Foot dark={dark} busy={busy} icon={<Send aria-hidden />} label={t(own ? "write.goRemind" : channel === "whatsapp" ? "write.openWhatsapp" : act === "remind" ? "write.goRemind" : "write.goSend")} testId="write-go" onGo={() => void (own ? byCompany() : go())} onClose={onClose} />
     </div>
   )
 }

@@ -4918,7 +4918,7 @@ model InvoiceReminder {
   invoice        Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   /// email | whatsapp — DB CHECK
   channel        String
-  /// sending | sent | failed | opened — DB CHECK. «opened»: WhatsApp was opened with the text; what was sent there the CRM does not see.
+  /// sending | sent | delivered | read | failed | opened — DB CHECK. «opened»: WhatsApp was opened with the text; what was sent there the CRM does not see.
   status         String    @default("sending")
   /// Days from the due date; null — a person pressed. A day of one due date is claimed once.
   planDay        Int?
@@ -4926,10 +4926,23 @@ model InvoiceReminder {
   recipient      String?
   error          String?
   sentBy         String?
+  /// What went from the company's own number (src/lib/invoices/whatsapp): Meta's id of the message and the category it is billed by.
+  waMessageId    String?
+  category       String?
+  /// The number it was written to, kept when it went by letter instead — and why it did.
+  waPhone        String?
+  waProblem      String?
+  conversationId String?
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  /// The customer's first message after it: until a person decides, the plan of the invoice is silent.
+  repliedAt      DateTime?
   createdAt      DateTime  @default(now())
 
   @@unique([invoiceId, planDay, dueOn])
   @@index([organizationId, invoiceId, createdAt])
+  @@index([organizationId, waMessageId])
+  @@index([organizationId, conversationId, createdAt])
   @@map("invoice_reminders")
 }
 

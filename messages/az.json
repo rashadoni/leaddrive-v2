@@ -35397,6 +35397,7 @@
     "messageAuthorRuleHint": "«Avtomatik cavablar» bölməsindəki qayda göndərib",
     "messageAuthorReminder": "Xatırlatma",
     "messageAuthorReminderHint": "Susan müştəriyə avtomatik xatırlatma («Avtomatik cavablar → Susan müştərilər»)",
+    "messageAuthorPaymentHint": "CRM ödənilməmiş hesabı xatırladıb («Maliyyə → Hesab-fakturalar»)",
     "messageAuthorApp": "{app} tətbiqindən",
     "messageAuthorAppHint": "Bu cavab CRM-də yox, {app} tətbiqinin özündə yazılıb. Onu hansı əməkdaşın göndərdiyini Meta bildirmir. Cavabın altında ad görünsün deyə CRM-dən cavab verin.",
     "mediaPreview": "Qoşma",
@@ -35541,6 +35542,8 @@
       "invoice_paid": "Faktura ödənildi",
       "invoice_overdue": "Faktura vaxtı keçdi",
       "invoice_recurring_issued": "Təkrarlanan hesab yaradıldı",
+      "invoice_reminder_answered": "Müştəri xatırlatmaya cavab yazdı",
+      "invoice_whatsapp_ready": "WhatsApp xatırlatmaları işləməyə başladı",
       "bill_overdue": "Ödənişin vaxtı keçdi",
       "bill_payment_recorded": "Hesabın ödənişi qeyd edildi",
       "finance_deadlines": "Yaxınlaşan ödəniş tarixləri",
@@ -58673,7 +58676,9 @@
       "refunded": "Pul qaytarılıb",
       "notSent": "Göndərilməyib",
       "bySchedule": "Özü yaranıb: hər ayın hesabı",
-      "written": "Yazılıb: {day}"
+      "written": "Yazılıb: {day}",
+      "readWhatsapp": "{day}: WhatsApp-da oxunub",
+      "answered": "{day}: müştəri cavab yazıb"
     },
     "method": {
       "bank_transfer": "Bank köçürməsi",
@@ -58699,7 +58704,15 @@
       "noEmail": "e-poçt yoxdur, hesabı açıb WhatsApp-da yazın",
       "go": "Göndər",
       "done": "{count} müştəriyə xatırlatma göndərildi",
-      "some": "{sent} məktub getdi, {failed} məktub getmədi. Getməyənlər siyahıda qalıb."
+      "some": "{sent} məktub getdi, {failed} məktub getmədi. Getməyənlər siyahıda qalıb.",
+      "whatWhatsapp": "Cavab yazanlar seçilməyib. WhatsApp-ı olmayana məktub gedir.",
+      "answered": "cavab yazıb",
+      "letter": "Məktub",
+      "whatsapp": "{count} WhatsApp, təxminən {sum}",
+      "letters": "{count} məktub",
+      "nobody": "Heç kim seçilməyib",
+      "way": "Mesajlar yoldadır",
+      "wayText": "Bu səhifədə qalmaq lazım deyil, nəticə hər hesabın tarixçəsinə yazılır."
     },
     "customers": {
       "none": "Borclu müştəri yoxdur",
@@ -58775,7 +58788,11 @@
       "openWhatsapp": "WhatsApp-ı aç",
       "reminded": "Xatırlatma göndərildi: {email}",
       "sent": "Hesab göndərildi: {email}",
-      "opened": "WhatsApp açıldı, mətn hazırdır: orada göndərin"
+      "opened": "WhatsApp açıldı, mətn hazırdır: orada göndərin",
+      "company": "Şirkətin nömrəsindən",
+      "fixed": "Mətni Meta təsdiqləyib, onu dəyişmək olmur. Altında «Hesabı aç» düyməsi olacaq.",
+      "wentWhatsapp": "Xatırlatma WhatsApp-da getdi",
+      "wentLetter": "WhatsApp alınmadı, xatırlatma məktubla getdi"
     },
     "refused": {
       "NOT_OPEN": "Bu hesab üzrə borc yoxdur.",
@@ -58788,7 +58805,8 @@
       "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat» sənədindən gəlib, onu orada ləğv edin.",
       "INVOICE_IN_POSTED_SALE": "Bu hesab üzrə keçirilmiş satış var, ona görə silmək olmaz.",
       "right": "Bunun üçün icazəniz yoxdur.",
-      "other": "Alınmadı. Bir az sonra yenidən yoxlayın."
+      "other": "Alınmadı. Bir az sonra yenidən yoxlayın.",
+      "WHATSAPP_FAILED": "WhatsApp mesajı qəbul etmədi, e-poçt isə yoxdur. Müştəriyə zəng edin."
     },
     "stage": {
       "draft": "Qaralama",
@@ -58832,7 +58850,9 @@
       "paid": "Ödənilib",
       "whole": "Hesabın cəmi",
       "way": "Hesabın yolu",
-      "sheet": "Sənəd"
+      "sheet": "Sənəd",
+      "answer": "Cavab yaz",
+      "answered": "Müştəri xatırlatmaya cavab yazıb"
     },
     "payments": {
       "title": "Ödənişlər",
@@ -58864,7 +58884,15 @@
       "forNew": "Bütün yeni hesablar üçün belə olsun",
       "stopForNew": "Yeni hesablarda da söndür",
       "forNewDone": "Yeni hesablarda CRM özü xatırladacaq",
-      "forNewOff": "Yeni hesablarda xatırlatma sönülü olacaq"
+      "forNewOff": "Yeni hesablarda xatırlatma sönülü olacaq",
+      "stopsWhatsapp": "WhatsApp-da, alınmasa məktubla. Ödəniləndə dayanır.",
+      "wentWhatsapp": "WhatsApp, göndərilib",
+      "arrived": "WhatsApp, çatıb",
+      "read": "WhatsApp, oxunub",
+      "skipped": "getməyəcək",
+      "held": "gözləyir",
+      "again": "Yenə yazılacaq",
+      "neither": "Müştərinin nə nömrəsi, nə e-poçtu var, xatırlatma getməyəcək."
     },
     "link": {
       "title": "Müştərinin linki",
@@ -58912,7 +58940,11 @@
       "reminder": "Xatırlatma məktubu göndərilib",
       "reminderWhatsapp": "WhatsApp-da xatırlatma açılıb",
       "reminderFailed": "Xatırlatma məktubu getmədi",
-      "byItself": "CRM özü göndərib"
+      "byItself": "CRM özü göndərib",
+      "companyWhatsapp": "WhatsApp-da xatırladılıb",
+      "readAt": "Oxunub: {at}",
+      "arrived": "Çatıb",
+      "answered": "Müştəri xatırlatmaya cavab yazıb"
     },
     "file": {
       "number": "Nömrə",
@@ -59010,7 +59042,8 @@
       "lineText": "İzah: nə daxildir, müddət",
       "lineDiscount": "Endirim, %",
       "lineMore": "İzah və ya endirim əlavə et"
-    }
+    },
+    "whatsapp": "WhatsApp xatırlatmaları"
   },
   "financeBooks": {
     "name": "Mühasibat",
@@ -60439,6 +60472,173 @@
       "INVOICE_DEAD": "Qaimə ləğv edilib və ya ondan imtina olunub.",
       "NOT_A_PURCHASE": "Bu növ qaimədən ödəniş yazılmır.",
       "NUMBER_TAKEN": "Bu təchizatçının həmin nömrəli hesabı artıq var."
+    }
+  },
+  "invoiceWhatsapp": {
+    "title": "WhatsApp xatırlatmaları",
+    "back": "Hesab-fakturalara qayıt",
+    "failed": "Səhifə yüklənmədi.",
+    "guide": {
+      "name": "Necə işləyir?",
+      "who": "Kim yazır?",
+      "whoText": "CRM, şirkətinizin öz nömrəsindən. Telefonunuzdan heç nə göndərmək lazım deyil.",
+      "text": "Mətni niyə dəyişmək olmur?",
+      "textText": "Meta belə mətni xidməti sayır, ona görə ucuzdur. Reklam mətni təxminən dörd dəfə bahadır.",
+      "stop": "Müştəri STOP yazsa?",
+      "stopText": "Ona WhatsApp-da daha yazılmır, xatırlatma məktubla gedir."
+    },
+    "off": {
+      "title": "Ödənişi müştəriyə CRM özü xatırlatsın",
+      "text": "Mesaj şirkətinizin WhatsApp nömrəsindən gedir. Müştəri düyməni basır və hesabı telefonunda görür.",
+      "go": "Yandır",
+      "note": "Yandırandan sonra Meta mətni yoxlayır. İndi xatırlatmalar yalnız məktubla gedir.",
+      "admin": "Bunu administrator yandırır.",
+      "connect": "WhatsApp nömrəsini qoş",
+      "noNumber": "Əvvəlcə şirkətin WhatsApp nömrəsini qoşun, sonra xatırlatmaları yandırın."
+    },
+    "waiting": {
+      "title": "Meta mətni yoxlayır",
+      "text": "Adətən bir neçə dəqiqə, bəzən bir gün çəkir. Təsdiqlənəndə sizə bildiriş gələcək.",
+      "letters": "O vaxta qədər xatırlatmalar <b>məktubla</b> gedir, heç nə itmir."
+    },
+    "refused": {
+      "title": "Meta mətni qəbul etmədi",
+      "text": "Xatırlatmalar məktubla gedir. CRM sabah yenidən göndərəcək, alınmasa, dəstəyə yazın."
+    },
+    "noNumber": {
+      "title": "WhatsApp nömrəsi qoşulu deyil",
+      "text": "Seçdiyiniz nömrə söndürülüb, ona görə xatırlatmalar məktubla gedir. Başqa nömrə seçin və ya onu yenidən qoşun."
+    },
+    "step": {
+      "number": "Nömrə seçilib",
+      "sent": "Mətn göndərilib",
+      "check": "Meta yoxlayır",
+      "works": "İşləyir"
+    },
+    "month": {
+      "name": "Son 30 gün",
+      "title": "Xatırlatmadan sonra {count} hesaba ödəniş gəlib",
+      "none": "Mesajlar hələ getməyib",
+      "noneText": "İlk xatırlatmalar öz günündə gedəcək. İstəsəniz, gecikənlərə indi yazın.",
+      "cost": "{count} mesaj getdi, Meta-ya təxminən {sum} ödəyəcəksiniz.",
+      "sent": "Göndərilib",
+      "arrived": "Çatıb",
+      "read": "Oxunub",
+      "paid": "3 gün içində ödəniş",
+      "remind": "Gecikənlərə xatırlat"
+    },
+    "tab": {
+      "messages": "Mesajlar",
+      "settings": "Parametrlər"
+    },
+    "answered": {
+      "title": "Cavab yazıblar",
+      "text": "Müştəri yazandan sonra CRM ona özü xatırlatmır, söz sizindir.",
+      "reply": "Cavab yaz",
+      "hidden": "Müştəri cavab yazıb"
+    },
+    "today": "Bu gün gedəcək",
+    "next": "Sonrakı günlər",
+    "letters": {
+      "title": "WhatsApp-a çatmayıb",
+      "went": "Məktub gedib",
+      "none": "Getmədi"
+    },
+    "nothing": "Hələ heç nə gözləmir. Yeni hesab yazanda xatırlatmaları burada görəcəksiniz.",
+    "count": "{count} hesab",
+    "more": "və daha {count}",
+    "skip": "Getməsin",
+    "unskip": "Qoy getsin",
+    "skipped": "Getməyəcək",
+    "skippedBy": "Siz dayandırdınız",
+    "byLetter": "{day}, məktubla",
+    "open": "Aç",
+    "why": {
+      "no_whatsapp": "Bu nömrədə WhatsApp yoxdur",
+      "refused": "Meta mesajı çatdırmadı",
+      "stopped": "Müştəri STOP yazıb",
+      "no_phone": "Müştərinin nömrəsi yoxdur",
+      "text_waits": "Bu dildə mətn hələ təsdiqlənməyib",
+      "no_due": "Hesabda son ödəniş günü yoxdur"
+    },
+    "when": {
+      "title": "Nə vaxt yazılsın?",
+      "add": "Gün əlavə et",
+      "remove": "Bu günü sil",
+      "due": "Son ödəniş günü",
+      "sample": "məsələn, {day}",
+      "before": "{days} gün əvvəl",
+      "after": "{days} gün sonra",
+      "on": "Həmin gün",
+      "earlier": "Bir gün tez",
+      "later": "Bir gün gec",
+      "text": "Bütün yeni hesablar belə gedəcək, bir hesabda günləri ayrıca dəyişmək olur. Yalnız saat 9-dan 18-dək yazılır."
+    },
+    "number": {
+      "title": "Hansı nömrədən getsin?",
+      "text": "Müştərinin cavabı bu nömrənin yazışmasına, «Gələn qutusu»na düşür.",
+      "other": "Başqa nömrə qoş"
+    },
+    "see": {
+      "title": "Müştəri belə görür",
+      "kind": "Hansı mesaj",
+      "before": "Vaxtından əvvəl",
+      "late": "Gecikəndə",
+      "language": "Mesajın dili",
+      "test": "Özümə sınaq göndər",
+      "tested": "Sınaq mesajı getdi: {phone}"
+    },
+    "facts": {
+      "price": "Qiyməti",
+      "priceText": "Bir mesaj təxminən {sum}, Meta-ya ödənilir",
+      "letter": "WhatsApp alınmasa",
+      "letterText": "CRM məktub göndərir",
+      "stops": "Nə vaxt dayanır",
+      "stopsText": "Hesab ödəniləndə və ya müştəri cavab yazanda"
+    },
+    "switchOff": {
+      "title": "WhatsApp-ı söndürmək",
+      "text": "Söndürsəniz, xatırlatmalar yenə məktubla gedəcək.",
+      "go": "Söndür",
+      "done": "WhatsApp xatırlatmaları söndürüldü"
+    },
+    "saved": "Yadda saxlanıldı",
+    "language": {
+      "pending": "{language} mətn hələ yoxlanılır, bu dildə hesablara məktub gedir.",
+      "refused": "{language} mətni Meta qəbul etmədi, bu dildə hesablara məktub gedir.",
+      "az": "Azərbaycanca",
+      "ru": "Rusca",
+      "en": "İngiliscə"
+    },
+    "error": {
+      "NO_NUMBER": "Bu WhatsApp nömrəsi qoşulu deyil.",
+      "BAD_DAYS": "Günlər fərqli olmalıdır və ödəniş günündən 60 gündən uzaq olmamalıdır.",
+      "ADMIN_ONLY": "Bunu yalnız administrator dəyişə bilər.",
+      "NOT_WORKING": "Mətn hələ təsdiqlənməyib.",
+      "NO_PHONE_SELF": "Kartınızda telefon nömrəsi yoxdur. Onu profilinizdə yazın.",
+      "NO_INVOICE": "Əvvəl son ödəniş günü olan bir hesab yazın.",
+      "WHATSAPP_FAILED": "WhatsApp mesajı qəbul etmədi. Bir az sonra yenidən yoxlayın."
+    },
+    "hold": {
+      "ask": "Müştəri yazıb, ona görə növbəti xatırlatma dayanıb. Nə vaxt davam edək?",
+      "again": "Ödənilməsə, CRM {day} yenə yazacaq.",
+      "in3": "3 gün sonra",
+      "in7": "Bir həftə sonra",
+      "never": "Daha yazma",
+      "stopped": "Bu hesab üzrə CRM daha yazmayacaq"
+    },
+    "chat": {
+      "title": "WhatsApp yazışması",
+      "open": "Gələn qutusunda aç",
+      "said": "{name}, WhatsApp, {at}"
+    },
+    "status": {
+      "sending": "Gedir",
+      "sent": "Göndərildi",
+      "delivered": "Çatdı",
+      "read": "Oxundu",
+      "failed": "Getmədi",
+      "letter": "Məktub getdi"
     }
   }
 }

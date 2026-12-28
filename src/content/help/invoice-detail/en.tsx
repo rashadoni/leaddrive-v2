@@ -27,7 +27,11 @@ export default function InvoiceDetailHelpEn() {
       <HelpSection title="Let the CRM remind by itself">
         <HelpStep n={1}>
           <p>Switch on <HelpKey>The CRM reminds by itself</HelpKey>. <HelpKey>Change the days</HelpKey> changes when.</p>
-          <HelpCallout kind="see" label="What you will see">One letter goes on each of those days, between 9 and 18. It stops once the invoice is paid. Until you switch it on, only you write to the customer.</HelpCallout>
+          <HelpCallout kind="see" label="What you will see">One reminder goes on each of those days, between 9 and 18: in WhatsApp where it is on, otherwise a letter. It stops once the invoice is paid. Until you switch it on, only you write to the customer.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>If the customer answered in WhatsApp, press <HelpKey>In 3 days</HelpKey>, <HelpKey>In a week</HelpKey> or <HelpKey>Do not write again</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">Their words stand at the top of the page. Until you choose, the CRM does not write about this invoice.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

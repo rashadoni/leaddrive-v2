@@ -35401,6 +35401,7 @@
     "messageAuthorRuleHint": "Sent by a rule in Auto-replies",
     "messageAuthorReminder": "Reminder",
     "messageAuthorReminderHint": "An automatic reminder to a silent customer (Auto-replies → Silent customers)",
+    "messageAuthorPaymentHint": "The CRM reminded of an unpaid invoice (Finance → Invoices)",
     "messageAuthorApp": "From the {app} app",
     "messageAuthorAppHint": "This reply was written in the {app} app itself, not in the CRM. Meta does not say which team member sent it. To have a name under a reply, answer from the CRM.",
     "mediaPreview": "Attachment",
@@ -35545,6 +35546,8 @@
       "invoice_paid": "Invoice paid",
       "invoice_overdue": "Invoice overdue",
       "invoice_recurring_issued": "Recurring invoice made",
+      "invoice_reminder_answered": "The customer answered a payment reminder",
+      "invoice_whatsapp_ready": "WhatsApp reminders began to work",
       "bill_overdue": "Payment overdue",
       "bill_payment_recorded": "Bill payment recorded",
       "finance_deadlines": "Upcoming payment deadlines",
@@ -58677,7 +58680,9 @@
       "refunded": "Refunded",
       "notSent": "Not sent",
       "bySchedule": "Made by its schedule",
-      "written": "Written: {day}"
+      "written": "Written: {day}",
+      "readWhatsapp": "{day}: read in WhatsApp",
+      "answered": "{day}: the customer answered"
     },
     "method": {
       "bank_transfer": "Bank transfer",
@@ -58703,7 +58708,15 @@
       "noEmail": "no e-mail: open the invoice and write in WhatsApp",
       "go": "Send",
       "done": "Reminder sent to {count, plural, one {# customer} other {# customers}}",
-      "some": "{sent} sent, {failed} not sent. Those are still in the list."
+      "some": "{sent} sent, {failed} not sent. Those are still in the list.",
+      "whatWhatsapp": "Whoever has answered is not ticked. Whoever has no WhatsApp gets a letter.",
+      "answered": "the customer answered",
+      "letter": "Letter",
+      "whatsapp": "{count} in WhatsApp, about {sum}",
+      "letters": "{count, plural, one {# letter} other {# letters}}",
+      "nobody": "Nobody is picked",
+      "way": "The messages are on their way",
+      "wayText": "You need not stay here, the result is kept in each invoice's history."
     },
     "customers": {
       "none": "Nobody owes",
@@ -58779,7 +58792,11 @@
       "openWhatsapp": "Open WhatsApp",
       "reminded": "Reminder sent: {email}",
       "sent": "Invoice sent: {email}",
-      "opened": "WhatsApp is open with the text ready: send it there"
+      "opened": "WhatsApp is open with the text ready: send it there",
+      "company": "From the company's number",
+      "fixed": "Meta approved this text, so it cannot be changed. The «Open the invoice» button stands under it.",
+      "wentWhatsapp": "The reminder went in WhatsApp",
+      "wentLetter": "WhatsApp did not work, the reminder went by letter"
     },
     "refused": {
       "NOT_OPEN": "Nothing is owed on this invoice.",
@@ -58792,7 +58809,8 @@
       "PAYMENT_IN_BOOKS": "This payment came from a document of «Accounting»: cancel it there.",
       "INVOICE_IN_POSTED_SALE": "A posted sale stands on this invoice, so it cannot be deleted.",
       "right": "You do not have the right to do this.",
-      "other": "It did not work. Try again a little later."
+      "other": "It did not work. Try again a little later.",
+      "WHATSAPP_FAILED": "WhatsApp did not take the message and there is no e-mail. Call the customer."
     },
     "stage": {
       "draft": "Draft",
@@ -58836,7 +58854,9 @@
       "paid": "Paid",
       "whole": "Invoice total",
       "way": "The way of the invoice",
-      "sheet": "The document"
+      "sheet": "The document",
+      "answer": "Answer",
+      "answered": "The customer answered the reminder"
     },
     "payments": {
       "title": "Payments",
@@ -58868,7 +58888,15 @@
       "forNew": "Do the same for every new invoice",
       "stopForNew": "Switch it off for new invoices too",
       "forNewDone": "The CRM will remind of new invoices by itself",
-      "forNewOff": "Reminders are off for new invoices"
+      "forNewOff": "Reminders are off for new invoices",
+      "stopsWhatsapp": "In WhatsApp, or by letter if it does not arrive. It stops when paid.",
+      "wentWhatsapp": "WhatsApp, sent",
+      "arrived": "WhatsApp, arrived",
+      "read": "WhatsApp, read",
+      "skipped": "will not go",
+      "held": "waits",
+      "again": "Will write again",
+      "neither": "The customer has neither a number nor an e-mail, the reminder will not go."
     },
     "link": {
       "title": "The customer's link",
@@ -58916,7 +58944,11 @@
       "reminder": "Reminder sent",
       "reminderWhatsapp": "Reminder opened in WhatsApp",
       "reminderFailed": "The reminder did not go",
-      "byItself": "sent by the CRM itself"
+      "byItself": "sent by the CRM itself",
+      "companyWhatsapp": "Reminded in WhatsApp",
+      "readAt": "Read: {at}",
+      "arrived": "Arrived",
+      "answered": "The customer answered the reminder"
     },
     "file": {
       "number": "Number",
@@ -59014,7 +59046,8 @@
       "lineText": "Details: what is included, dates",
       "lineDiscount": "Discount, %",
       "lineMore": "Add details or a discount"
-    }
+    },
+    "whatsapp": "WhatsApp reminders"
   },
   "financeBooks": {
     "name": "Accounting",
@@ -60443,6 +60476,173 @@
       "INVOICE_DEAD": "The invoice is cancelled or refused.",
       "NOT_A_PURCHASE": "An invoice of this kind makes no payment.",
       "NUMBER_TAKEN": "The supplier has a bill with this number already."
+    }
+  },
+  "invoiceWhatsapp": {
+    "title": "WhatsApp reminders",
+    "back": "Back to invoices",
+    "failed": "The page did not load.",
+    "guide": {
+      "name": "How does it work?",
+      "who": "Who writes?",
+      "whoText": "The CRM, from your company's own number. Nothing has to be sent from your phone.",
+      "text": "Why can the text not be changed?",
+      "textText": "Meta counts this text as a service message, so it is cheap. An advertising one costs about four times more.",
+      "stop": "What if the customer writes STOP?",
+      "stopText": "Nothing more goes to them in WhatsApp, the reminder goes by letter."
+    },
+    "off": {
+      "title": "Let the CRM remind customers to pay",
+      "text": "The message goes from your company's WhatsApp number. The customer presses the button and sees the invoice on their phone.",
+      "go": "Switch on",
+      "note": "After that Meta checks the text. Now reminders go only by letter.",
+      "admin": "An administrator switches it on.",
+      "connect": "Connect a WhatsApp number",
+      "noNumber": "First connect the company's WhatsApp number, then switch the reminders on."
+    },
+    "waiting": {
+      "title": "Meta is checking the text",
+      "text": "It usually takes minutes, sometimes a day. You will be notified when it is approved.",
+      "letters": "Until then the reminders go <b>by letter</b>, nothing is lost."
+    },
+    "refused": {
+      "title": "Meta did not take the text",
+      "text": "The reminders go by letter. The CRM hands the text in again tomorrow; if that fails, write to support."
+    },
+    "noNumber": {
+      "title": "The WhatsApp number is not connected",
+      "text": "The number you picked is disconnected, so the reminders go by letter. Pick another number or connect it again."
+    },
+    "step": {
+      "number": "Number picked",
+      "sent": "Text handed in",
+      "check": "Meta checks",
+      "works": "It works"
+    },
+    "month": {
+      "name": "The last 30 days",
+      "title": "{count, plural, one {# invoice was} other {# invoices were}} paid after a reminder",
+      "none": "No messages have gone yet",
+      "noneText": "The first reminders go on their day. If you like, write to the late ones now.",
+      "cost": "{count, plural, one {# message} other {# messages}} went, Meta will take about {sum}.",
+      "sent": "Sent",
+      "arrived": "Arrived",
+      "read": "Read",
+      "paid": "Paid within 3 days",
+      "remind": "Remind the late ones"
+    },
+    "tab": {
+      "messages": "Messages",
+      "settings": "Settings"
+    },
+    "answered": {
+      "title": "Answered",
+      "text": "Once the customer answers, the CRM no longer reminds by itself: you decide.",
+      "reply": "Answer",
+      "hidden": "The customer answered"
+    },
+    "today": "Going today",
+    "next": "The days ahead",
+    "letters": {
+      "title": "Did not reach WhatsApp",
+      "went": "Went by letter",
+      "none": "Did not go"
+    },
+    "nothing": "Nothing is waiting yet. Write an invoice and its reminders appear here.",
+    "count": "{count, plural, one {# invoice} other {# invoices}}",
+    "more": "and {count} more",
+    "skip": "Do not send",
+    "unskip": "Let it go",
+    "skipped": "Will not go",
+    "skippedBy": "You stopped it",
+    "byLetter": "{day}, by letter",
+    "open": "Open",
+    "why": {
+      "no_whatsapp": "This number has no WhatsApp",
+      "refused": "Meta did not deliver the message",
+      "stopped": "The customer wrote STOP",
+      "no_phone": "The customer has no number",
+      "text_waits": "The text in this language is not approved yet",
+      "no_due": "The invoice has no due day"
+    },
+    "when": {
+      "title": "When to write?",
+      "add": "Add a day",
+      "remove": "Remove this day",
+      "due": "Due day",
+      "sample": "for example, {day}",
+      "before": "{days, plural, one {# day} other {# days}} before",
+      "after": "{days, plural, one {# day} other {# days}} after",
+      "on": "On that day",
+      "earlier": "A day earlier",
+      "later": "A day later",
+      "text": "All new invoices go this way; one invoice can have its own days. We write only from 9 to 18."
+    },
+    "number": {
+      "title": "Which number does it go from?",
+      "text": "The customer's answer comes to this number's conversations, to the inbox.",
+      "other": "Connect another number"
+    },
+    "see": {
+      "title": "What the customer sees",
+      "kind": "Which message",
+      "before": "Before the due day",
+      "late": "When it is late",
+      "language": "Language of the message",
+      "test": "Send a trial to me",
+      "tested": "The trial message went to {phone}"
+    },
+    "facts": {
+      "price": "Price",
+      "priceText": "About {sum} a message, paid to Meta",
+      "letter": "If WhatsApp does not arrive",
+      "letterText": "The CRM sends a letter",
+      "stops": "When it stops",
+      "stopsText": "When the invoice is paid or the customer answers"
+    },
+    "switchOff": {
+      "title": "Switch WhatsApp off",
+      "text": "If you switch it off, the reminders go by letter again.",
+      "go": "Switch off",
+      "done": "WhatsApp reminders are off"
+    },
+    "saved": "Saved",
+    "language": {
+      "pending": "The {language} text is still being checked: such invoices get a letter.",
+      "refused": "Meta did not take the {language} text: such invoices get a letter.",
+      "az": "Azerbaijani",
+      "ru": "Russian",
+      "en": "English"
+    },
+    "error": {
+      "NO_NUMBER": "This WhatsApp number is not connected.",
+      "BAD_DAYS": "The days must differ and be within 60 days of the due day.",
+      "ADMIN_ONLY": "Only an administrator can change this.",
+      "NOT_WORKING": "The text is not approved yet.",
+      "NO_PHONE_SELF": "Your card has no phone number. Write it in your profile.",
+      "NO_INVOICE": "First write an invoice with a due day.",
+      "WHATSAPP_FAILED": "WhatsApp did not take the message. Try again a little later."
+    },
+    "hold": {
+      "ask": "The customer answered, so the next reminder is held. When shall we go on?",
+      "again": "If it is not paid, the CRM writes again on {day}.",
+      "in3": "In 3 days",
+      "in7": "In a week",
+      "never": "Do not write again",
+      "stopped": "The CRM will not write about this invoice again"
+    },
+    "chat": {
+      "title": "WhatsApp conversation",
+      "open": "Open in the inbox",
+      "said": "{name}, WhatsApp, {at}"
+    },
+    "status": {
+      "sending": "Going",
+      "sent": "Sent",
+      "delivered": "Arrived",
+      "read": "Read",
+      "failed": "Did not go",
+      "letter": "Letter sent"
     }
   }
 }

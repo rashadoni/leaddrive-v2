@@ -2,7 +2,8 @@
 import type { AdvanceSeen } from "@/lib/finance/types"
 import { groupOf, type BoardGroup } from "@/lib/invoices/board"
 import type { InvoiceSeller, SentReminder } from "@/lib/invoices/screen-data"
-import { daysBetween } from "@/lib/invoices/reminder-plan"
+import { daysBetween, heldByAnswer, readReminderPlan } from "@/lib/invoices/reminder-plan"
+import type { ReminderChat } from "@/lib/invoices/whatsapp/chat"
 import { vatPercent } from "@/lib/invoices/vat-rate"
 import type { SheetInvoice } from "../invoice-sheet"
 
@@ -23,6 +24,8 @@ export interface CardInvoice {
   reminders?: SentReminder[]
   chain?: { active: boolean } | null
   planForNew?: boolean
+  /** The company writes its reminders from its own WhatsApp number. */
+  whatsapp?: boolean
   advance?: AdvanceSeen | null
   /** The organization's own day. */
   today?: string
@@ -39,6 +42,19 @@ export function cardState(invoice: CardInvoice): CardState {
     customer: company?.name ?? contact?.fullName ?? (invoice.recipientName?.trim() || null), person: company ? contact?.fullName ?? null : null,
     phone: contact?.phone || company?.phone || null, email: invoice.recipientEmail || contact?.email || company?.email || null,
   }
+}
+
+/** The customer's answer to a reminder that nobody has decided about yet. The words — only when the reader may see them. */
+export interface CardAnswer { at: string; text: string | null; person: string | null; conversationId: string | null }
+export function cardAnswer(invoice: CardInvoice, chat: ReminderChat | null): CardAnswer | null {
+  const plan = readReminderPlan(invoice.reminderPlan)
+  const at = (invoice.reminders ?? []).map((one) => one.repliedAt).filter((one): one is string => !!one && heldByAnswer(plan, one)).sort().at(-1)
+  if (!at) return null
+  const last = chat?.messages.at(-1)
+  // Nothing is planned here and the customer has been answered: there is nothing left to do about it.
+  if (!plan.on && last?.own && last.at > at) return null
+  const said = chat?.messages.filter((message) => !message.own).at(-1)
+  return { at: said?.at ?? at, text: said?.text || null, person: chat?.person ?? null, conversationId: chat?.conversationId ?? null }
 }
 
 /** Which of «Qaralama → Göndərilib → Müştəri açıb → Ödənilib» the invoice has reached. */
