@@ -61,7 +61,7 @@ export const POST = withRlsAuth("settings", "write", async (req, { orgId, userId
       })),
       filename: invoicePdfFilename(sample.number),
     })
-    if (outcome === "nowhere") return NextResponse.json({ error: "Mail is not connected", code: "MAIL_NOT_CONNECTED" }, { status: 409 })
+    if (outcome === "nowhere") return NextResponse.json({ error: "Mail is not connected", code: "MAIL_NOT_CONNECTED" }, { status: 422 })
     return NextResponse.json({ success: true, data: { to: person.email } })
   } catch (error) {
     if (!(error instanceof InvoiceMailRefusedError)) throw error

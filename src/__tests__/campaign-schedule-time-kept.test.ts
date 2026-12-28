@@ -12,7 +12,7 @@
  * keeps what the page hands it, and that value goes through the form's own
  * conversion and back the way the form submits it.
  */
-import { act, createElement, type ReactNode } from "react"
+import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { scheduledAtInputValue } from "@/lib/campaigns/schedule-input"
@@ -40,10 +40,6 @@ vi.mock("@/components/delete-confirm-dialog", () => ({ DeleteConfirmDialog: () =
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("@/components/ai/advisor-record-widget", () => ({ AdvisorRecordWidget: () => null }))
 vi.mock("@/components/info-hint", () => ({ InfoHint: () => null }))
-vi.mock("@/components/ui/tabs", () => {
-  const pass = ({ children }: { children?: ReactNode }) => createElement("div", null, children)
-  return { Tabs: pass, TabsList: pass, TabsTrigger: pass, TabsContent: pass }
-})
 
 import CampaignDetailPage from "@/app/(dashboard)/campaigns/[id]/page"
 
