@@ -8,24 +8,24 @@ import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { receiptRefusalOf } from "@/lib/erp/eqaime-receipt"
-import type { EQaimeRowView } from "@/lib/finance/hooks"
+import type { EQaimeRow } from "@/lib/finance/e-qaime-board-store"
 
-export function EQaimeReceiptCell({ row }: { row: EQaimeRowView }) {
+export function EQaimeReceiptCell({ row }: { row: Pick<EQaimeRow, "id" | "direction" | "kind" | "status" | "receipt"> & { goods: boolean } }) {
   const t = useTranslations("erpWork.incoming")
   const { has } = useOrgModules()
   const mayWrite = useMayWriteKind()
   if (!has("warehouse")) return null
   if (row.receipt) {
     return (
-      <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" asChild>
-        <Link href={`/warehouse/receipts/${row.receipt.id}`} data-testid="receipt-open"><PackageCheck className="h-3 w-3" />{t("financeReceived", { number: row.receipt.number })}</Link>
+      <Button variant="outline" className="h-10 !rounded-xl" asChild>
+        <Link href={`/warehouse/receipts/${row.receipt.id}`} data-testid="receipt-open"><PackageCheck aria-hidden />{t("financeReceived", { number: row.receipt.number })}</Link>
       </Button>
     )
   }
   if (!row.goods || receiptRefusalOf(row) || !mayWrite("receipt")) return null
   return (
-    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" asChild>
-      <Link href={`/warehouse/eqaime/${row.id}`} data-testid="receipt-make"><PackagePlus className="h-3 w-3" />{t("financeReceive")}</Link>
+    <Button variant="outline" className="h-10 !rounded-xl" asChild>
+      <Link href={`/warehouse/eqaime/${row.id}`} data-testid="receipt-make"><PackagePlus aria-hidden />{t("financeReceive")}</Link>
     </Button>
   )
 }

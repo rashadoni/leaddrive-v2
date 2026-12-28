@@ -36,8 +36,8 @@ export function PanelWall({ data }: { data: FinancePanel }) {
       { id: "funds", icon: "/icons/accounting/cash.svg", href: "/finance?tab=funds", note: tiles.funds.count ? t("fundsHave", { count: tiles.funds.count, sum: tiles.funds.sums.map((one) => sumText(one.amount, one.currency, locale)).join(" + ") }) : t("notYet") },
     ] },
     { id: "tax", tiles: [
-      { id: "eqaime", icon: "/icons/documents/archive.svg", href: "/finance?tab=e-qaime", note: tiles.eqaime.unchecked ? t("unchecked", { count: tiles.eqaime.unchecked }) : tiles.eqaime.readAt ? t("readOn", { day: dayText(tiles.eqaime.readAt.slice(0, 10), locale) }) : t("notYet") },
-      { id: "risks", icon: "/icons/kabinet/approvals.svg", href: "/finance?tab=e-qaime&view=risks", note: t("risksText") },
+      { id: "eqaime", icon: "/icons/documents/archive.svg", href: "/finance/e-qaime", note: tiles.eqaime.unchecked ? t("unchecked", { count: tiles.eqaime.unchecked }) : tiles.eqaime.readAt ? t("readOn", { day: dayText(tiles.eqaime.readAt.slice(0, 10), locale) }) : t("notYet") },
+      { id: "risks", icon: "/icons/kabinet/approvals.svg", href: "/finance/e-qaime?view=checks", note: t("risksText") },
       ...(vat ? [{ id: "vat", icon: "/icons/accounting/vatacc.svg", href: "/finance?tab=vat", note: vatNote }] : []),
     ] },
   ]

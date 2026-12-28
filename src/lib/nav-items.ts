@@ -44,6 +44,7 @@ import {
   Download,
   FileCheck2,
   Undo2,
+  ReceiptText,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -423,6 +424,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
   // The statement, the payments that came and went, the accounts (owner 2026-12-27, docs/mockups/finance-bank).
   { module: "finance", href: "/finance/bank", icon: Landmark, tKey: "financeBank", searchKeys: ["financeBankFormer"], group: "Finance", permissionScope: "finance" },
+  // The electronic invoices of e-Taxes by what there is to do with them (owner 2026-12-28, docs/mockups/e-qaime).
+  { module: "finance", href: "/finance/e-qaime", icon: ReceiptText, tKey: "eqaime", searchKeys: ["eqaimeFormer"], group: "Finance", permissionScope: "finance" },
   // Will the money last the next thirteen weeks (owner 2026-12-27, docs/mockups/owner-money).
   { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):

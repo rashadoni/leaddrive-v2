@@ -1,7 +1,7 @@
 // «Analysis» and «Tax risks» of the e-qaimə tab: the figures themselves. The routes, the lock and the other
-// organization are e-qaime-postgres.test.ts; the screens are finance-e-qaime-insight-ui.test.ts.
+// organization are e-qaime-postgres.test.ts; the screens are e-qaime-screens-ui.test.ts.
 import { describe, expect, it } from "vitest"
-import { analyseEQaime, analysisRanges, analysisSince, billRefusalOf, type AnalysisInvoice } from "@/lib/finance/e-qaime-analysis"
+import { analyseEQaime, analysisRanges, analysisSince, billRefusalOf, periodsOf, priceNews, readPeriod, type AnalysisInvoice } from "@/lib/finance/e-qaime-analysis"
 import { CHECKS_PER_PRESS, eQaimeRisks } from "@/lib/finance/e-qaime-risks"
 import type { StoredTaxCheck } from "@/lib/clm/counterparty-check-store"
 
@@ -20,20 +20,26 @@ function invoice(over: Partial<AnalysisInvoice> & { sum?: number; price?: number
 
 describe("the period and the one it is compared with", () => {
   it.each([
-    ["thisMonth", "2026-12-01", "2026-12-24", "2026-11-01", "2026-11-24"],
-    ["lastMonth", "2026-11-01", "2026-11-30", "2026-10-01", "2026-10-31"],
-    ["quarter", "2026-10-01", "2026-12-24", "2026-07-01", "2026-09-24"],
-    ["year", "2026-01-01", "2026-12-24", "2025-01-01", "2025-12-24"],
+    ["2026-12", "2026-12-01", "2026-12-24", "2026-11-01", "2026-11-24"],
+    ["2026-11", "2026-11-01", "2026-11-30", "2026-10-01", "2026-10-31"],
+    ["2026-03", "2026-03-01", "2026-03-31", "2026-02-01", "2026-02-28"],
+    ["2026", "2026-01-01", "2026-12-24", "2025-01-01", "2025-12-24"],
+    ["2025", "2025-01-01", "2025-12-31", "2024-01-01", "2024-12-31"],
   ] as const)("%s", (period, from, to, from2, to2) => {
     expect(analysisRanges(period, TODAY)).toEqual({ range: { from, to }, previous: { from: from2, to: to2 } })
   })
-  it("in January last month is December, and the 31st meets a shorter month at its last day", () => {
-    expect(analysisRanges("lastMonth", "2027-01-15").range).toEqual({ from: "2026-12-01", to: "2026-12-31" })
-    expect(analysisRanges("thisMonth", "2027-03-31").previous).toEqual({ from: "2027-02-01", to: "2027-02-28" })
+  it("in January the month before is December, and the last day of a month is held against the whole of a shorter one", () => {
+    expect(analysisRanges("2027-01", "2027-01-15").previous).toEqual({ from: "2026-12-01", to: "2026-12-15" })
+    expect(analysisRanges("2027-03", "2027-03-31").previous).toEqual({ from: "2027-02-01", to: "2027-02-28" })
+    expect(analysisRanges("2027-02", "2027-02-28").previous).toEqual({ from: "2027-01-01", to: "2027-01-31" })
+  })
+  it("offers this month and three before it, this year and the earlier ones with invoices; nonsense is this month", () => {
+    expect(periodsOf("2027-02-10", [2026, 2025, 2024])).toEqual(["2027-02", "2027-01", "2026-12", "2026-11", "2027", "2026", "2025"])
+    expect(["2026-11", "2025", "2026-13", "all", null].map((asked) => readPeriod(asked, TODAY))).toEqual(["2026-11", "2025", "2026-12", "2026-12", "2026-12"])
   })
   it("reads back far enough for twelve months and for last year", () => {
-    expect(analysisSince("thisMonth", TODAY)).toBe("2026-01-01")
-    expect(analysisSince("year", TODAY)).toBe("2025-01-01")
+    expect(analysisSince("2026-12", TODAY)).toBe("2026-01-01")
+    expect(analysisSince("2026", TODAY)).toBe("2025-01-01")
   })
 })
 
@@ -48,7 +54,7 @@ describe("what was bought and sold", () => {
       invoice({ sum: 700, kind: "advanceInvoice" }),
       invoice({ sum: 400, day: "2026-11-20" }),
       invoice({ sum: 999, day: "2026-11-28" }), // after the same day of the month before
-    ], "thisMonth", TODAY)
+    ], "2026-12", TODAY)
     expect(found.bought).toEqual({ net: 800, vat: 144, count: 2, before: 400, change: 100 })
     expect(found.sold).toEqual({ net: 2900, vat: 522, count: 2, before: 0, change: null })
     expect(found.leftOut).toBe(1)
@@ -57,11 +63,11 @@ describe("what was bought and sold", () => {
     expect(found.months).toHaveLength(12)
   })
   it("one supplier under two spellings of its name is one, by its VÖEN", () => {
-    const found = analyseEQaime([invoice({ sum: 300 }), invoice({ sum: 100, counterpartyName: "GƏNCƏ KƏRPİC ASC" }), invoice({ sum: 600, counterpartyVoen: "1111111111", counterpartyName: "B" })], "thisMonth", TODAY)
+    const found = analyseEQaime([invoice({ sum: 300 }), invoice({ sum: 100, counterpartyName: "GƏNCƏ KƏRPİC ASC" }), invoice({ sum: 600, counterpartyVoen: "1111111111", counterpartyName: "B" })], "2026-12", TODAY)
     expect(found.suppliers.map((one) => [one.voen, one.net, one.count, one.share])).toEqual([["1111111111", 600, 1, 60], ["1700000011", 400, 2, 40]])
   })
   it("adds six-decimal sums without losing a qəpik", () => {
-    expect(analyseEQaime(Array.from({ length: 1000 }, () => invoice({ net: "0.333333", vat: "0", items: [] })), "thisMonth", TODAY).bought.net).toBe(333.33)
+    expect(analyseEQaime(Array.from({ length: 1000 }, () => invoice({ net: "0.333333", vat: "0", items: [] })), "2026-12", TODAY).bought.net).toBe(333.33)
   })
 })
 
@@ -72,7 +78,7 @@ describe("whose prices moved", () => {
       invoice({ day: "2026-11-28", price: 10 }),
       invoice({ day: "2026-12-05", price: 11, quantity: 100 }),
       invoice({ day: "2026-12-20", price: 12, quantity: 50 }),
-    ], "thisMonth", TODAY).prices
+    ], "2026-12", TODAY).prices
     expect(rest).toEqual([])
     expect(one).toMatchObject({ before: 10, beforeDay: "2026-11-28", now: 12, nowDay: "2026-12-20", change: 20, extra: 200 })
   })
@@ -82,10 +88,27 @@ describe("whose prices moved", () => {
       invoice({ day: "2026-11-02", items: [{ name: "Kərpic", unit: "palet", quantity: "1", cost: "900" }] }),
       invoice({ day: "2026-11-03", items: [{ name: "Kərpic", unit: "ədəd", quantity: null, cost: "900" }] }),
       invoice({ day: "2026-12-05", price: 11 }),
-    ], "thisMonth", TODAY).prices).toEqual([])
+    ], "2026-12", TODAY).prices).toEqual([])
   })
   it("a cheaper one is said too, below zero", () => {
-    expect(analyseEQaime([invoice({ day: "2026-11-01", price: 10 }), invoice({ price: 9 })], "thisMonth", TODAY).prices[0]).toMatchObject({ change: -10, extra: -10 })
+    expect(analyseEQaime([invoice({ day: "2026-11-01", price: 10 }), invoice({ price: 9 })], "2026-12", TODAY).prices[0]).toMatchObject({ change: -10, extra: -10 })
+  })
+})
+
+describe("the price on the invoice itself", () => {
+  const now = invoice({ day: "2026-12-12", items: [{ name: "Kağız A3", unit: "paçka", quantity: "100", cost: "910" }, { name: "Karton", unit: "vərəq", quantity: "2000", cost: "890" }, { name: "Lent", unit: "ədəd", quantity: "1", cost: "5" }] })
+  it("is held against the last time from this supplier, whatever came later or was cancelled", () => {
+    const before = [
+      invoice({ day: "2026-10-01", items: [{ name: "KAĞIZ A3", unit: "paçka", quantity: "10", cost: "70" }] }),
+      invoice({ day: "2026-11-14", items: [{ name: "kağız a3", unit: "paçka", quantity: "10", cost: "82" }, { name: "Karton", unit: "vərəq", quantity: "1000", cost: "445" }] }),
+      invoice({ day: "2026-12-01", status: "canceled", items: [{ name: "Kağız A3", unit: "paçka", quantity: "10", cost: "10" }] }),
+      invoice({ day: "2026-12-20", items: [{ name: "Kağız A3", unit: "paçka", quantity: "10", cost: "10" }] }),
+    ]
+    expect(priceNews(now, before)).toEqual([{ product: "Kağız A3", unit: "paçka", before: 8.2, beforeDay: "2026-11-14", now: 9.1, change: 11 }])
+  })
+  it("a sale and a return have no such news", () => {
+    expect(priceNews({ ...now, direction: "outbox" }, [invoice({ day: "2026-11-01", items: now.items })])).toEqual([])
+    expect(priceNews({ ...now, kind: "returnInvoice" }, [invoice({ day: "2026-11-01", price: 1 })])).toEqual([])
   })
 })
 

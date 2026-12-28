@@ -283,7 +283,7 @@ describe("the list", () => {
   it("an empty company sees three ways to begin and what the list will look like", async () => {
     answers["GET /api/finance/pay"] = board({ rows: [], dues: [], empty: true, earlier: false })
     await show(PayBoard)
-    expect(["first-file", "first-eqaime", "first-hand"].map((id) => at(id)!.getAttribute("href"))).toEqual(["/finance/pay/new?read=1", "/finance?tab=e-qaime", "/finance/pay/new"])
+    expect(["first-file", "first-eqaime", "first-hand"].map((id) => at(id)!.getAttribute("href"))).toEqual(["/finance/pay/new?read=1", "/finance/e-qaime", "/finance/pay/new"])
     expect(text(container)).toContain(w.first.sampleText)
     expect(at("pay-hero")).toBeNull()
   })

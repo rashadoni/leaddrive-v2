@@ -319,3 +319,18 @@ describe("a lesson that has been spoken", () => {
     expect(take("ru")).toContain("personnel-reports.ru is not in that run")
   })
 })
+
+describe("the books on the stand's database", () => {
+  let dir = ""
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+  it("are made by every migration of the books there is: a new one the script cannot read is red here, not on the filming machine", () => {
+    dir = mkdtempSync(join(tmpdir(), "books-"))
+    writeFileSync(join(dir, "psql"), `#!/bin/sh\ncat > "${join(dir, "sent.sql")}"\n`); chmodSync(join(dir, "psql"), 0o755)
+    const said = execFileSync(process.execPath, ["scripts/help-video/warehouse-film-db.mjs"], { encoding: "utf8", env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, DATABASE_URL: "postgresql://film@localhost:5432/film" } })
+    const migrations = readdirSync("prisma/migrations").filter((one) => one >= "20270302090000" && /^\d{14}_erp_/.test(one))
+    expect(said).toContain(`books: ${migrations.length} migrations`)
+    const sent = readFileSync(join(dir, "sent.sql"), "utf8")
+    expect(sent.slice(0, sent.indexOf("CREATE TABLE"))).toMatch(/DROP TABLE IF EXISTS .*"erp_change_bans".* CASCADE;/)
+  })
+})

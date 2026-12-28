@@ -18,8 +18,10 @@ export const WAITING_E_QAIME_STATUSES = ["onApproval", "onApprovalEdited", "upda
 const SUPPLY = new Set<string | null>([null, "defaultInvoice", "exportNoteInvoice", "resale"])
 const RETURNS = new Set<string | null>(["returnInvoice"])
 
-export const ANALYSIS_PERIODS = ["thisMonth", "lastMonth", "quarter", "year"] as const
-export type AnalysisPeriod = (typeof ANALYSIS_PERIODS)[number]
+/** «2026-12» — a month, «2026» — a year: the same words as the chips over the list of invoices. */
+export type AnalysisPeriod = string
+const PERIOD = /^(\d{4})(?:-(0[1-9]|1[0-2]))?$/
+export const readPeriod = (asked: string | null | undefined, today: string): AnalysisPeriod => (asked && PERIOD.test(asked) ? asked : today.slice(0, 7))
 
 export interface AnalysisInvoice {
   id: string
@@ -94,18 +96,27 @@ const monthEnd = (day: string) => {
   return `${day.slice(0, 7)}-${pad(lastOf(y, m))}`
 }
 
-/** The period up to today, and the same stretch before it. */
+/** The days of a month or of a year. */
+export function periodDays(period: AnalysisPeriod): DayRange {
+  return period.length === 4 ? { from: `${period}-01-01`, to: `${period}-12-31` } : { from: `${period}-01`, to: monthEnd(`${period}-01`) }
+}
+
+/** This month and the three before it, this year, and the earlier years that have invoices. */
+export function periodsOf(today: string, years: readonly number[]): AnalysisPeriod[] {
+  const year = Number(today.slice(0, 4))
+  return [
+    ...[0, -1, -2, -3].map((by) => shiftMonths(monthStart(today), by).slice(0, 7)),
+    String(year), ...[...new Set(years)].filter((one) => one < year).sort((a, b) => b - a).slice(0, 2).map(String),
+  ]
+}
+
+/** The period up to today, and the same stretch before it: a month not over yet is held against as many days of the last one. */
 export function analysisRanges(period: AnalysisPeriod, today: string): { range: DayRange; previous: DayRange } {
-  if (period === "lastMonth") {
-    const from = monthStart(shiftMonths(today, -1))
-    const before = shiftMonths(from, -1)
-    return { range: { from, to: monthEnd(from) }, previous: { from: before, to: monthEnd(before) } }
-  }
-  const month = Number(today.slice(5, 7))
-  const back = period === "thisMonth" ? 0 : period === "quarter" ? (month - 1) % 3 : month - 1
-  const step = period === "thisMonth" ? 1 : period === "quarter" ? 3 : 12
-  const from = monthStart(shiftMonths(monthStart(today), -back))
-  return { range: { from, to: today }, previous: { from: shiftMonths(from, -step), to: shiftMonths(today, -step) } }
+  const whole = periodDays(period)
+  const step = period.length === 4 ? 12 : 1
+  const going = today >= whole.from && today < whole.to
+  const from = shiftMonths(whole.from, -step)
+  return { range: going ? { from: whole.from, to: today } : whole, previous: { from, to: going ? shiftMonths(today, -step) : period.length === 4 ? shiftMonths(whole.to, -step) : monthEnd(from) } }
 }
 
 /** The first day the figures need: twelve months for the chart, and the earlier period. */
@@ -221,9 +232,37 @@ export function analyseEQaime(invoices: readonly AnalysisInvoice[], period: Anal
   }
 }
 
+/** A line without a quantity has no price. */
+function priceOf(line: AnalysisInvoice["items"][number]): { name: string; quantity: number; price: number } | null {
+  const name = words(line.name)
+  const quantity = Number(line.quantity ?? 0)
+  const price = Number(line.cost ?? 0) / quantity
+  return name && quantity > 0 && price > 0 && Number.isFinite(price) ? { name, quantity, price } : null
+}
+const goodsKey = (line: AnalysisInvoice["items"][number]) => `${key(line.name)}|${key(line.unit)}`
+const changed = (before: number, now: number) => Math.round(((now - before) / before) * 1000) / 10
+
+export interface PriceNews { product: string; unit: string; before: number; beforeDay: string; now: number; change: number }
+/** What of this purchase costs otherwise than the last time from the same supplier; what moved most stands first. */
+export function priceNews(invoice: Pick<AnalysisInvoice, "items" | "day" | "direction" | "kind">, earlier: readonly AnalysisInvoice[]): PriceNews[] {
+  if (sideOf(invoice)?.side !== "bought" || sideOf(invoice)?.sign !== 1) return []
+  const last = new Map<string, { price: number; day: string }>()
+  const before = earlier.filter((one) => one.day < invoice.day && !DEAD_E_QAIME_STATUSES.includes(one.status) && sideOf(one)?.side === "bought" && sideOf(one)?.sign === 1)
+  for (const one of [...before].sort((a, b) => a.day.localeCompare(b.day))) for (const line of one.items) { const price = priceOf(line)?.price; if (price) last.set(goodsKey(line), { price, day: one.day }) }
+  const news = new Map<string, PriceNews>()
+  for (const line of invoice.items) {
+    const now = priceOf(line)
+    const was = last.get(goodsKey(line))
+    if (!now || !was) continue
+    const change = changed(was.price, now.price)
+    if (Math.abs(change) >= PRICE_STEP) news.set(goodsKey(line), { product: now.name, unit: words(line.unit), before: was.price, beforeDay: was.day, now: now.price, change })
+  }
+  return [...news.values()].sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+}
+
 /**
  * The same goods from the same supplier: the last price before the period (without one — the first price in it) against
- * the last price in the period. A line without a quantity has no price.
+ * the last price in the period.
  */
 function priceChanges(alive: readonly AnalysisInvoice[], range: DayRange): PriceRise[] {
   interface Bought { day: string; price: number; quantity: number }
@@ -233,11 +272,10 @@ function priceChanges(alive: readonly AnalysisInvoice[], range: DayRange): Price
     const place = sideOf(invoice)
     if (!place || place.side !== "bought" || place.sign < 0) continue
     for (const line of invoice.items) {
-      const name = words(line.name)
-      const quantity = Number(line.quantity ?? 0)
-      const price = Number(line.cost ?? 0) / quantity
-      if (!name || !(quantity > 0) || !(price > 0) || !Number.isFinite(price)) continue
-      const id = `${partyKey(invoice)}|${key(name)}|${key(line.unit)}`
+      const bought = priceOf(line)
+      if (!bought) continue
+      const { name, quantity, price } = bought
+      const id = `${partyKey(invoice)}|${goodsKey(line)}`
       const one = history.get(id) ?? { product: name, unit: words(line.unit), supplier: invoice.counterpartyName, supplierVoen: invoice.counterpartyVoen, rows: [] }
       one.rows.push({ day: invoice.day, price, quantity })
       history.set(id, one)
@@ -249,7 +287,7 @@ function priceChanges(alive: readonly AnalysisInvoice[], range: DayRange): Price
     const base = rows.filter((row) => row.day < range.from).at(-1) ?? inPeriod[0]
     const last = inPeriod.at(-1)
     if (!last || !base || base === last) continue
-    const change = Math.round(((last.price - base.price) / base.price) * 1000) / 10
+    const change = changed(base.price, last.price)
     if (Math.abs(change) < PRICE_STEP) continue
     const extra = inPeriod.reduce((sum, row) => sum + (row.price - base.price) * row.quantity, 0)
     out.push({ ...about, before: base.price, beforeDay: base.day, now: last.price, nowDay: last.day, change, extra: Math.round(extra * 100) / 100 })
