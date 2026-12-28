@@ -117,6 +117,8 @@ pgDescribe("what a customer says on the page of an invoice, on a real Postgres",
   const due = (days: number) => new Date(`${new Date(Date.now() + 4 * 3_600_000 + days * DAY).toISOString().slice(0, 10)}T00:00:00.000Z`)
   const day = (days: number) => due(days).toISOString().slice(0, 10)
   const noon = (days = 0) => new Date(due(days).getTime() + 8 * 3_600_000)
+  /** Noon of the day the suite runs, whatever a case before did with the clock. */
+  const start = noon()
 
   async function invoice(key: string, over: Record<string, unknown> = {}) {
     await bypass(() => prisma.invoice.create({ data: {
@@ -172,7 +174,7 @@ pgDescribe("what a customer says on the page of an invoice, on a real Postgres",
   }, 120_000)
 
   beforeEach(async () => {
-    vi.setSystemTime(noon())
+    vi.setSystemTime(start)
     as("manager")
     mail.letters = []
     mail.answer = { success: true }
@@ -294,20 +296,22 @@ pgDescribe("what a customer says on the page of an invoice, on a real Postgres",
 
   it("the CRM writes nothing by itself while the word stands; a broken promise is told once, in the morning, and the plan goes on", async () => {
     const plan = { on: true, days: [1, 2, 3, 4, 5] }
+    // Named before the clock moves: `noon(3)` said on the second day would be the fifth.
+    const [promised, morningAfter] = [noon(2), noon(3)]
     await invoice("a", { dueDate: due(-1), reminderPlan: plan })
     await invoice("b", { dueDate: due(-1), reminderPlan: plan })
     await tell("a", { kind: "later", day: day(2) })
     await bypass(() => runPlans(noon()))
     expect(mail.letters.map((letter) => letter.to)).toEqual(["b@example.az"])
     // The promised day itself.
-    vi.setSystemTime(noon(2))
+    vi.setSystemTime(promised)
     await bypass(() => runPlans(new Date()))
     expect(await bypass(() => tellPassed(new Date()))).toBe(0)
     expect(mail.letters.filter((letter) => letter.to === "a@example.az")).toEqual([])
     // The morning after it: at night nobody is told.
-    vi.setSystemTime(new Date(noon(3).getTime() - 8 * 3_600_000))
+    vi.setSystemTime(new Date(morningAfter.getTime() - 8 * 3_600_000))
     expect(await bypass(() => tellPassed(new Date()))).toBe(0)
-    vi.setSystemTime(noon(3))
+    vi.setSystemTime(morningAfter)
     const told = await Promise.all([bypass(() => tellPassed(new Date())), bypass(() => tellPassed(new Date()))])
     expect(told[0] + told[1]).toBe(1)
     expect(await bypass(() => tellPassed(new Date()))).toBe(0)
