@@ -434,6 +434,41 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await entries(sale.id)).filter(([debit]) => debit === "701.01")).toEqual([["701.01", "205.01", "50.00"]])
   })
 
+  it("u4-D-5.17: before a month is closed it is said what the workshop did not get right: a report without a material, costs of a group nothing was made of, a sum on another account 202; none of it stands in the way", async () => {
+    as("admin")
+    const x = await place()
+    const check = async (of = "2026-01") => (await month(x, of)).checks?.find((one) => one.key === "output")
+    // No workshop — nothing to ask about.
+    expect((await check()) ?? null).toBeNull()
+    await january(x)
+    expect(await check()).toMatchObject({ state: "fine", count: 0, documents: [], names: [], sum: null })
+    const bare = await made(x, { products: [{ itemId: x.shelf, quantity: "1", amount: "30" }] }, "2026-01-12T12:00:00")
+    const idle = await rls.runWithRlsBypass(() => prisma.erpNomenclatureGroup.create({ data: { organizationId: ORG, name: `Qapılar ${++count}`, createdById: `admin-${ORG}` } })) as { id: string; name: string }
+    good(await spend(x, "2026-01", "Qapı boyası", "15", idle.id))
+    const { writeOperation } = await import("@/lib/erp/operations-store")
+    await rls.runWithTenant(ORG, () => writeOperation(ORG, `admin-${ORG}`, { legalEntityId: x.entity, date: "2026-01-20T12:00:00", content: "Təmir", comment: "", lines: [{ debit: "202.05", credit: "531.01", debitAbout: [], creditAbout: [], amount: "12", content: "Təmir" }] } as never))
+    const found = await check()
+    expect(found).toMatchObject({ state: "look", count: 3, sum: "12.00", names: [idle.name] })
+    expect(found!.documents.map((one) => one.id)).toEqual([bare.id])
+    await closed(x, "2026-01")
+    expect([(await month(x, "2026-01")).state, (await check())!.state]).toEqual(["done", "look"])
+    // The costs that nothing took go on, and are told about in the next month too.
+    expect(await check("2026-02")).toMatchObject({ state: "look", names: [idle.name], sum: "12.00" })
+  })
+
+  it("u4-D-5.16: what is written after the closing makes the page say that the written price is not this one", async () => {
+    as("admin")
+    const x = await place()
+    await january(x)
+    expect((await view(x, "2026-01")).counted).toBeNull()
+    await closed(x, "2026-01")
+    expect((await view(x, "2026-01")).counted).toMatchObject({ state: "done", stale: false })
+    good(await spend(x, "2026-01", "Sexin işığı", "44.50", null))
+    expect((await view(x, "2026-01")).counted).toMatchObject({ state: "done", stale: true })
+    await closed(x, "2026-01")
+    expect((await view(x, "2026-01")).counted).toMatchObject({ state: "done", stale: false })
+  })
+
   it("u4-D-5.18: an expense nobody counts here is written from the screen as an «Операция»; who only reads writes nothing", async () => {
     as("admin")
     const x = await place()
