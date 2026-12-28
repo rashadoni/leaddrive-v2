@@ -249,11 +249,12 @@ export function MtmAgentRequestsPage() {
   )
 }
 
+// A status is the colour of its words and a dot, never a pale pill (MTM calm colours, owner 2026-10-18).
 function StatusChip({ status, label }: { status: string; label: string }) {
-  const tone = status === "APPROVED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-    : status === "REJECTED" ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-      : "bg-muted text-muted-foreground"
-  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+  const tone = status === "APPROVED" ? "text-emerald-700 dark:text-emerald-300"
+    : status === "REJECTED" ? "text-red-700 dark:text-red-300"
+      : "text-muted-foreground"
+  return <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${tone}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{label}</span>
 }
 
 /** The kind's own card and buttons — the same decision every queue of the CRM makes. */

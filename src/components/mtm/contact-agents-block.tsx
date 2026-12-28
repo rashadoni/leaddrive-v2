@@ -141,7 +141,7 @@ export function ContactAgentsBlock({
 
       <div className="mt-3 grid gap-2">
         {sorted.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">{t("none")}</p>
+          <p className="rounded-xl border border-border border-l-4 border-l-amber-500 bg-card p-3 text-sm">{t("none")}</p>
         ) : null}
         {sorted.map((row) => (
           <div key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2.5" data-testid={`mtm-contact-agent-${row.agent.id}`}>
