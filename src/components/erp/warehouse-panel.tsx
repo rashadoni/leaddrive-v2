@@ -31,7 +31,7 @@ export const WAREHOUSE_WALL = [
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
-  ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
+  ["low", "/warehouse/supply"], ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
   ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
 /** A company that produces receives from its workshop every day (card 047a): the job takes the place of the write-off, which goes to the rarer ones. */
@@ -146,8 +146,20 @@ function Figures({ data, week, place }: { data: WarehouseSummary; week: readonly
 }
 
 /** «Sizi gözləyir»: what is late or left half-done; each thing looked after stands here also when it is in order. */
+/** How many goods have to be ordered today (card 047c). Asked by itself: the panel does not wait for four weeks of movements to be counted. */
+function useToOrder() {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<{ counts: { now: number } }>("/supply?group=now").then((answer) => { if (live) setCount(answer.counts?.now ?? 0) }).catch(() => { /* the panel is whole without it */ })
+    return () => { live = false }
+  }, [])
+  return count
+}
+
 function Waiting({ data }: { data: WarehouseSummary }) {
   const t = useTranslations("erpWork.panel.waiting")
+  const toOrder = useToOrder()
   const say = useDocumentSaying()
   const { day } = useDays(data.today)
   const { missing, late, lateNames } = data.eqaime
@@ -166,12 +178,13 @@ function Waiting({ data }: { data: WarehouseSummary }) {
   )
   const mayReceive = useMayWriteKind()("receipt")
   const incoming = mayReceive ? data.incoming ?? 0 : 0
-  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0)
+  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0) + (toOrder ? 1 : 0)
   const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
   return (
     <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
       <ul className="grid gap-2">
         {incoming > 0 && row("incoming", "receive", t("incoming", { count: incoming }), t("incomingText"), "/warehouse/eqaime", t("receive"), true)}
+        {toOrder > 0 && row("supply", "low", t("supply", { count: toOrder }), t("supplyText"), "/warehouse/supply", t("supplyLook"))}
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
         {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}

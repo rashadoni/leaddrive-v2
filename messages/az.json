@@ -821,7 +821,8 @@
     "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
     "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı",
     "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir",
-    "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın"
+    "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın",
+    "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1499,7 +1500,8 @@
     "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
     "accountingExpressCheck": "Ekspress-yoxlama",
     "warehouseProduction": "İstehsaldan anbara",
-    "accountingMonthOutput": "Sexin məhsullarının maya dəyəri"
+    "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
+    "warehouseSupply": "Nə qurtarır?"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -35521,7 +35523,8 @@
       "Media Cloud": "Media Buludu",
       "Energy & Utilities": "Enerji və Kommunal",
       "Settings": "Tənzimləmələr",
-      "Accounting": "Mühasibat"
+      "Accounting": "Mühasibat",
+      "Warehouse": "Anbar"
     },
     "groupDesc": {
       "CRM": "Tapşırıqlar, sövdələşmələr, lidlər, kontaktlar, şirkətlər",
@@ -35543,7 +35546,8 @@
       "Public Sector": "Vətəndaş xidmətləri hadisələri",
       "Media Cloud": "Media və abunəlik hadisələri",
       "Energy & Utilities": "Sayğac və xidmət hadisələri",
-      "Settings": "Sistem konfiqurasiya hadisələri"
+      "Settings": "Sistem konfiqurasiya hadisələri",
+      "Warehouse": "Sifariş veriləsi mal"
     },
     "kinds": {
       "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
@@ -35654,7 +35658,8 @@
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
       "bill_consent_answered": "Ödənişə razılıq və ya imtina",
       "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
-      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi"
+      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi",
+      "erp_supply_order": "Mal sifariş olunmalıdır"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -44915,6 +44920,21 @@
           "text": "Həqiqi qiymət onda uçota yazılır. Ona qədər məhsul anbarda plan qiyməti ilə durur."
         },
         "trouble": "Artıq xərc yazmısınız? Siyahıda ona basın və əməliyyatı silinmək üçün qeyd edin, qiymətlər yenidən hesablanacaq."
+      },
+      "supply": {
+        "one": {
+          "name": "Xəttə baxın",
+          "text": "O, malın neçə gün çatacağını göstərir. Yük maşını yeni malın gələcəyi günü göstərir. Qırmızı zolaqlar — rəfin boş qaldığı günlər."
+        },
+        "two": {
+          "name": "Neçə sifariş verək?",
+          "text": "Proqram özü təklif edir: yol müddətinə və bir ay irəliyə, bütöv qutularla. Miqdarı dəyişmək olar."
+        },
+        "three": {
+          "name": "Təchizata göndərin",
+          "text": "Bir sorğu gedir. Təchizat sifariş verir, mal isə «Artıq yoldadır» bölməsinə keçir."
+        },
+        "trouble": "Düz təklif etmir? Malı açın: orada neçə günlük ehtiyat saxlanacağı, neçə gün yolda olduğu və qutuda neçə olduğu seçilir."
       }
     },
     "start": {
@@ -45394,7 +45414,10 @@
         "allDrafts": "Bütün qaralamalar · {count}",
         "incoming": "{count} qaimə malını gözləyir",
         "incomingText": "Qaimə yüklənib: yazmayın, malı tutuşdurun",
-        "receive": "Qəbul et"
+        "receive": "Qəbul et",
+        "supply": "{count} məhsul sifariş olunmalıdır",
+        "supplyText": "Yoxsa yenisi gələnə qədər qurtarar",
+        "supplyLook": "Bax"
       },
       "week": {
         "title": "Həftənin hərəkəti",
@@ -45482,6 +45505,10 @@
         "production": {
           "name": "Sexdən qəbul et",
           "text": "Hazır mal, gedən material"
+        },
+        "low": {
+          "name": "Nə qurtarır?",
+          "text": "Təchizata vaxtında sorğu"
         }
       }
     },
@@ -51316,6 +51343,145 @@
       "changed": "Ay bağlanandan sonra xərclər dəyişib",
       "changedText": "Ayı yenidən bağlayın, həqiqi qiymət yenilənəcək.",
       "closeAgain": "{whomFirst} yenidən bağla"
+    },
+    "supply": {
+      "name": "Nə qurtarır?",
+      "back": "Anbar",
+      "title": "{count, plural, =0 {Bu gün sifariş verməyə ehtiyac yoxdur} other {# məhsul bu gün sifariş olunmalıdır}}",
+      "about": "Proqram malın necə getdiyinə və neçə gün yolda olduğuna baxır",
+      "more": "Daha çox göstər",
+      "groups": {
+        "now": {
+          "name": "Bu gün sifariş ver",
+          "text": "yoxsa rəf boş qalar",
+          "none": "Bu gün sifariş verməyə ehtiyac yoxdur."
+        },
+        "soon": {
+          "name": "Bu həftə",
+          "text": "vaxt var, unutmayın",
+          "none": "Bu həftə sifariş veriləsi mal yoxdur."
+        },
+        "coming": {
+          "name": "Artıq yoldadır",
+          "text": "ikinci dəfə təklif etmirik",
+          "none": "Hazırda yolda mal yoxdur."
+        },
+        "enough": {
+          "name": "Çatır",
+          "text": "baxmağa ehtiyac yoxdur",
+          "none": "Ehtiyatı çox olan mal hələ yoxdur."
+        }
+      },
+      "line": "{lasts} gün çatır.{known, select, yes { Yeni mal {arrives} gündən sonra gəlir.} other {}}",
+      "held": "Qalıb <b>{quantity}</b>",
+      "daily": "gündə gedir <b>{quantity}</b>",
+      "empty": "{days} gün rəf boş qalacaq",
+      "today": "bu gün sifariş verilməlidir",
+      "belowOwn": "sizin minimumdan azdır",
+      "left": "{days, plural, =0 {sabah sifariş verilməlidir} other {hələ # gün var}}",
+      "arrived": "{number}: təchizat malı qəbul edib, mədaxili keçirin",
+      "asked": "təchizatda {quantity}, sorğu {number}",
+      "ordered": "yolda {quantity}, sifariş {number}",
+      "comes": "yolda {quantity}, gəlir: {day}",
+      "take": "Sorğuya əlavə et: {name}",
+      "less": "Az",
+      "moreOf": "Çox",
+      "howMany": "Neçə sifariş verilsin: {name}",
+      "packs": "{packs} qutu × {size}",
+      "request": {
+        "title": "Anbarı doldurmaq",
+        "name": "Təchizata sorğu",
+        "list": "Təchizatçı üçün siyahı",
+        "nothing": "Siyahıdan mal seçin.",
+        "noSupplier": "Təchizatçı yazılmayıb",
+        "sum": "Son qiymətlərlə",
+        "sumSome": "Son qiymətlərlə, bəzi malların qiyməti yoxdur",
+        "send": "Təchizata göndər",
+        "mayNot": "Sorğunu təchizat açıq olan şəxs göndərir.",
+        "copy": "Siyahını kopyala",
+        "copied": "Kopyalandı"
+      },
+      "sent": {
+        "title": "Sorğu göndərildi",
+        "text": "{number}, {count} məhsul. Təchizat bildiriş aldı.",
+        "open": "Sorğunu aç",
+        "once": "Mal yolda olanda onu ikinci dəfə təklif etmirik.",
+        "steps": {
+          "request": {
+            "name": "Sorğu",
+            "text": "bu gün"
+          },
+          "order": {
+            "name": "Sifariş",
+            "text": "təchizat hazırlayır"
+          },
+          "road": {
+            "name": "Yolda",
+            "text": "anbar gözləyir"
+          },
+          "there": {
+            "name": "Anbarda",
+            "text": "mədaxili siz keçirirsiniz"
+          }
+        }
+      },
+      "card": {
+        "price": "son qiymət {price}",
+        "pack": "qutuda {size}",
+        "unknown": "Təchizatçı və qiymət hələ məlum deyil",
+        "story": "Malın tarixçəsi",
+        "leaves": "Gündə {quantity} gedir",
+        "still": "Mal hələ getmir",
+        "weeks": "Son 12 həftə. Hesab son dörd həftəyə görədir",
+        "keep": "Neçə günlük ehtiyat saxlayaq?",
+        "keepFor": {
+          "14": "2 həftə",
+          "30": "1 ay",
+          "45": "1,5 ay",
+          "60": "2 ay"
+        },
+        "keepOther": "Və ya öz rəqəminiz:",
+        "days": "gün",
+        "road": "{days, plural, =0 {Mal elə həmin gün gətirilir} other {Mal # gün yolda olur}}",
+        "roadBy": "Son sifarişlər bu qədər yolda olub. Özünüz də yaza bilərsiniz",
+        "roadNobody": "Bu mal hələ «Təchizat» ilə sifariş olunmayıb, bir həftə götürdük. Sizdə necə olur, onu yazın",
+        "roadOwn": "Yolda olur",
+        "packOwn": "Qutuda",
+        "tell": "{quantity} qalanda xəbər verəcəyik",
+        "tellNothing": "Nə qədər saxlayaq, yazın",
+        "own": "Nə qədər saxlayacağımızı özüm yazacağam",
+        "least": "Sifariş həddi",
+        "most": "Bura qədər al",
+        "save": "Yadda saxla",
+        "saved": "Yadda saxlanılıb",
+        "held": "indi var",
+        "orderAt": "sifariş vaxtı",
+        "fillTo": "bura qədər alırıq"
+      },
+      "problems": {
+        "days": "Günləri yazın, ən çoxu {max}",
+        "quantity": "Miqdarı yazın",
+        "below": "«Sifariş həddi»ndən az olmasın"
+      },
+      "sheet": {
+        "title": "Ehtiyatın saxlanmasının tənzimlənməsi",
+        "none": "Anbardan hələ mal getməyib.",
+        "more": "Daha çox göstər",
+        "heads": {
+          "item": "Nomenklatura",
+          "held": "Qalıq",
+          "coming": "Yolda",
+          "daily": "Gündə gedir",
+          "lasts": "Çatır, gün",
+          "lead": "Çatdırılma müddəti, gün",
+          "keep": "Təmin olunan dövr, gün",
+          "least": "Minimum ehtiyat",
+          "most": "Maksimum ehtiyat",
+          "order": "Sifariş üçün",
+          "supplier": "Təminat mənbəyi",
+          "group": "Vəziyyət"
+        }
+      }
     }
   },
   "erpSettings": {
@@ -55487,7 +55653,8 @@
       "PLAN_SUM_REQUIRED": "Məhsulun plan qiymətini yazın: onsuz buraxılış keçirilmir. Qiymətləri görmürsünüzsə, mühasibdən xahiş edin.",
       "ORDER_OVER": "Bu, sifarişdə qalandan çoxdur. Artıq düzəldilibsə, təsdiq edin.",
       "PRODUCTION_ORDER_NOT_FOUND": "Sexin bu sifarişi tapılmadı və ya ləğv olunub.",
-      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil."
+      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil.",
+      "SUPPLY_RULES": "Rəqəmləri yoxlayın: nəsə düz yazılmayıb"
     }
   },
   "erpReports": {

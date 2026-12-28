@@ -1,0 +1,383 @@
+{
+ "shelf": {
+  "items": [
+   {
+    "group": "now",
+    "daily": "1.500",
+    "lasts": 6,
+    "least": "15.000",
+    "most": "60.000",
+    "order": "60.000",
+    "empty": 4,
+    "left": 0,
+    "id": "box",
+    "name": "Hədiyyə qutusu",
+    "unit": "ədəd",
+    "held": "9.000",
+    "used": "42.000",
+    "usedDays": 89,
+    "leadDays": 10,
+    "leadFrom": "card",
+    "keepDays": 30,
+    "pack": "10.000",
+    "own": false,
+    "supplier": "Qablaşdırma Evi",
+    "supplierId": "p2692",
+    "price": "3.20",
+    "coming": []
+   },
+   {
+    "group": "now",
+    "daily": "3.500",
+    "lasts": 4,
+    "least": "25.000",
+    "most": "130.000",
+    "order": "120.000",
+    "empty": 3,
+    "left": 0,
+    "id": "coffee",
+    "name": "Dənəli kofe, 1 kq",
+    "unit": "ədəd",
+    "held": "14.000",
+    "used": "98.000",
+    "usedDays": 89,
+    "leadDays": 7,
+    "leadFrom": "orders",
+    "keepDays": 30,
+    "pack": "12.000",
+    "own": false,
+    "supplier": "Qafqaz Kofe",
+    "supplierId": "p2690",
+    "price": "18.40",
+    "coming": []
+   },
+   {
+    "group": "now",
+    "daily": "12.000",
+    "lasts": 5,
+    "least": "60.000",
+    "most": "420.000",
+    "order": "360.000",
+    "empty": 0,
+    "left": 0,
+    "id": "tea",
+    "name": "Qara çay, 100 q",
+    "unit": "ədəd",
+    "held": "60.000",
+    "used": "336.000",
+    "usedDays": 89,
+    "leadDays": 5,
+    "leadFrom": "card",
+    "keepDays": 30,
+    "pack": "24.000",
+    "own": false,
+    "supplier": "Lənkəran Çay",
+    "supplierId": "p2694",
+    "price": "2.10",
+    "coming": []
+   },
+   {
+    "group": "soon",
+    "daily": "7.000",
+    "lasts": 12,
+    "least": "49.000",
+    "most": "259.000",
+    "order": "180.000",
+    "empty": 0,
+    "left": 5,
+    "id": "choco",
+    "name": "Şokolad, 90 q",
+    "unit": "ədəd",
+    "held": "84.000",
+    "used": "196.000",
+    "usedDays": 89,
+    "leadDays": 7,
+    "leadFrom": "none",
+    "keepDays": 30,
+    "pack": "20.000",
+    "own": false,
+    "supplier": "Qafqaz Kofe",
+    "supplierId": "p2690",
+    "price": "2.60",
+    "coming": []
+   },
+   {
+    "group": "soon",
+    "daily": "1.000",
+    "lasts": 22,
+    "least": "17.000",
+    "most": "47.000",
+    "order": "30.000",
+    "empty": 0,
+    "left": 5,
+    "id": "cup",
+    "name": "Fincan dəsti",
+    "unit": "ədəd",
+    "held": "22.000",
+    "used": "28.000",
+    "usedDays": 89,
+    "leadDays": 17,
+    "leadFrom": "card",
+    "keepDays": 30,
+    "pack": "6.000",
+    "own": false,
+    "supplier": "Keramika MMC",
+    "supplierId": "p2696",
+    "price": "14.00",
+    "coming": []
+   },
+   {
+    "group": "coming",
+    "daily": "4.000",
+    "lasts": 4,
+    "least": "12.000",
+    "most": "132.000",
+    "order": "0.000",
+    "empty": 0,
+    "left": 25,
+    "id": "green",
+    "name": "Yaşıl çay, 100 q",
+    "unit": "ədəd",
+    "held": "18.000",
+    "used": "112.000",
+    "usedDays": 89,
+    "leadDays": 3,
+    "leadFrom": "card",
+    "keepDays": 30,
+    "pack": "24.000",
+    "own": false,
+    "supplier": "Lənkəran Çay",
+    "supplierId": "p2694",
+    "price": "2.40",
+    "coming": [
+     {
+      "number": "PO-0017",
+      "id": "cmy7n4biy0017flerh23p5ta3",
+      "kind": "order",
+      "quantity": "96.000",
+      "day": "2026-12-31",
+      "arrived": false
+     }
+    ]
+   },
+   {
+    "group": "enough",
+    "daily": "20.000",
+    "lasts": 45,
+    "least": "80.000",
+    "most": "680.000",
+    "order": "0.000",
+    "empty": 0,
+    "left": 41,
+    "id": "sugar",
+    "name": "Şəkər paketi",
+    "unit": "ədəd",
+    "held": "900.000",
+    "used": "560.000",
+    "usedDays": 89,
+    "leadDays": 4,
+    "leadFrom": "card",
+    "keepDays": 30,
+    "pack": "0.000",
+    "own": false,
+    "supplier": "Qafqaz Kofe",
+    "supplierId": "p2690",
+    "price": "0.08",
+    "coming": []
+   },
+   {
+    "group": "enough",
+    "daily": "2.000",
+    "lasts": 80,
+    "least": "14.000",
+    "most": "74.000",
+    "order": "0.000",
+    "empty": 0,
+    "left": 73,
+    "id": "spoon",
+    "name": "Taxta qaşıq",
+    "unit": "ədəd",
+    "held": "160.000",
+    "used": "56.000",
+    "usedDays": 89,
+    "leadDays": 7,
+    "leadFrom": "none",
+    "keepDays": 30,
+    "pack": "0.000",
+    "own": false,
+    "supplier": "Mebel Evi",
+    "supplierId": "p2698",
+    "price": "0.90",
+    "coming": []
+   }
+  ],
+  "more": false,
+  "today": "2026-12-28",
+  "counts": {
+   "now": 3,
+   "soon": 2,
+   "coming": 1,
+   "enough": 2
+  },
+  "sums": true,
+  "mayWrite": true,
+  "mayAsk": true,
+  "purchasing": true
+ },
+ "coffee": {
+  "card": {
+   "item": {
+    "group": "now",
+    "daily": "3.500",
+    "lasts": 4,
+    "least": "25.000",
+    "most": "130.000",
+    "order": "120.000",
+    "empty": 3,
+    "left": 0,
+    "id": "coffee",
+    "name": "Dənəli kofe, 1 kq",
+    "unit": "ədəd",
+    "held": "14.000",
+    "used": "98.000",
+    "usedDays": 89,
+    "leadDays": 7,
+    "leadFrom": "orders",
+    "keepDays": 30,
+    "pack": "12.000",
+    "own": false,
+    "supplier": "Qafqaz Kofe",
+    "supplierId": "p2690",
+    "price": "18.40",
+    "coming": []
+   },
+   "name": "Dənəli kofe, 1 kq",
+   "unit": "ədəd",
+   "today": "2026-12-28",
+   "weeks": [
+    {
+     "from": "2026-10-06",
+     "quantity": "13.000"
+    },
+    {
+     "from": "2026-10-13",
+     "quantity": "15.000"
+    },
+    {
+     "from": "2026-10-20",
+     "quantity": "12.000"
+    },
+    {
+     "from": "2026-10-27",
+     "quantity": "16.000"
+    },
+    {
+     "from": "2026-11-03",
+     "quantity": "17.000"
+    },
+    {
+     "from": "2026-11-10",
+     "quantity": "14.000"
+    },
+    {
+     "from": "2026-11-17",
+     "quantity": "18.000"
+    },
+    {
+     "from": "2026-11-24",
+     "quantity": "19.000"
+    },
+    {
+     "from": "2026-12-01",
+     "quantity": "23.000"
+    },
+    {
+     "from": "2026-12-08",
+     "quantity": "25.000"
+    },
+    {
+     "from": "2026-12-15",
+     "quantity": "24.000"
+    },
+    {
+     "from": "2026-12-22",
+     "quantity": "26.000"
+    }
+   ],
+   "roads": [
+    {
+     "day": "2026-08-06",
+     "days": 6
+    },
+    {
+     "day": "2026-09-06",
+     "days": 7
+    },
+    {
+     "day": "2026-10-03",
+     "days": 9
+    },
+    {
+     "day": "2026-10-26",
+     "days": 7
+    },
+    {
+     "day": "2026-11-19",
+     "days": 6
+    }
+   ],
+   "rules": {
+    "keepDays": null,
+    "leadDays": null,
+    "pack": "12.000",
+    "own": null
+   }
+  },
+  "sums": true,
+  "mayWrite": true
+ },
+ "panel": {
+  "today": "2026-12-28",
+  "warehouses": [
+   {
+    "id": "main",
+    "name": "Əsas anbar",
+    "items": 8,
+    "negative": 0
+   },
+   {
+    "id": "second",
+    "name": "Mağaza",
+    "items": 0,
+    "negative": 0
+   }
+  ],
+  "items": 8,
+  "negative": 0,
+  "days": [
+   {
+    "day": "2026-12-26",
+    "kind": "sale",
+    "warehouseId": "main",
+    "toWarehouseId": null,
+    "count": 1
+   }
+  ],
+  "eqaime": {
+   "missing": 20,
+   "withNumber": 0,
+   "late": 20,
+   "lateNames": [
+    "Qafqaz Kofe"
+   ]
+  },
+  "start": null,
+  "incoming": 0,
+  "drafts": {
+   "count": 0,
+   "first": []
+  },
+  "recent": [],
+  "mayWrite": true
+ }
+}
