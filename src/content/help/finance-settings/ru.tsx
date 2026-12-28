@@ -46,7 +46,7 @@ export default function FinanceSettingsHelpRu() {
 
       <HelpSection title="Включите оплату картой">
         <HelpStep n={1}>
-          <p>Откройте <HelpKey>Оплата картой</HelpKey> и введите логин и пароль, которые дал Kapital Bank.</p>
+          <p>Откройте <HelpKey>Оплата картой</HelpKey> и введите логин и пароль, которые дал банк.</p>
           <HelpCallout kind="see" label="Что вы увидите">Банк даёт их, когда вы заключаете с ним договор.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

@@ -27,7 +27,7 @@ describe("the sections out of the menu", () => {
 
   it("leave «Финансы» with what a company works in", () => {
     expect(accessibleNavItems(org).filter(isMenuEntry).filter((item) => item.group === "Finance").map((item) => item.href))
-      .toEqual(["/invoices", "/finance/pay", "/finance/bank", "/finance/funds", "/finance/e-qaime", "/finance/forecast", "/finance", "/settings/invoice-settings", "/settings/finance-notifications"])
+      .toEqual(["/invoices", "/finance/pay", "/finance/bank", "/finance/funds", "/finance/e-qaime", "/finance/forecast", "/finance", "/finance/settings"])
   })
 
   it("still open by address, behind the same module and role", () => {

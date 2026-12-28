@@ -15,6 +15,7 @@ import { SHEET_COLORS, sheetHex } from "@/lib/invoices/look"
 import { sampleInvoice } from "@/lib/invoices/sample"
 import type { SheetLanguage } from "@/lib/invoices/sheet-words"
 import { cn } from "@/lib/utils"
+import { PAYMENT_BANK } from "@/lib/payments/kapitalbank/name"
 import { CardAsk } from "./card-ask"
 import { FirstQuestions } from "./first-questions"
 import { ASK, askSettings, Go, INVOICE_API, LanguageSwitch, NOTE, SETTINGS_API, useSettingsWords } from "./kit"
@@ -124,7 +125,7 @@ export function InvoiceTab({ data, language, onLanguage, onSaved, onDirty }: {
     number,
     sign: !facts.signerName.trim() ? t("value.none") : hasStamp ? facts.signerName.trim() : t("value.noStamp", { name: facts.signerName.trim() }),
     note: facts.footerNote.trim() || facts.termsAndConditions.trim() || t("value.noNote"),
-    card: !data.card.active ? t("value.cardOff") : data.card.test ? t("value.cardTest") : t("value.cardOn"),
+    card: !data.card.active ? t("value.cardOff") : data.card.test ? t("value.cardTest") : t("value.cardOn", { bank: PAYMENT_BANK }),
   }
   const row = (id: SheetPlace, go?: ReactNode) => <><span className="min-w-0"><b className="block text-[15px] font-semibold leading-snug">{t(`place.${id}`)}</b><small className={cn("block text-[13.5px] leading-snug [overflow-wrap:anywhere]", may && missing[id] ? "font-semibold text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{value[id]}</small></span>{go}</>
 

@@ -1,7 +1,7 @@
 /**
  * What «Maliyyə parametrləri» shows (owner 2026-12-28, docs/mockups/finance-settings — «Давай, строй»): the company's
  * invoice, the letter it goes with and the notices of «Finance» — read together, each from where it is kept
- * (`settings.invoice`, `settings.financeNotifications`, Kapital Bank, the company's bot and its mail). Reads only.
+ * (`settings.invoice`, `settings.financeNotifications`, the card payments, the company's bot and its mail). Reads only.
  *
  * One page instead of two of the settings: until then the invoice's requisites, its letter, card payments and the bot's
  * token were thirty fields on `/settings/invoice-settings` and `/settings/finance-notifications`.
@@ -115,7 +115,7 @@ export async function loadFinanceSettings(auth: AuthResult): Promise<FinanceSett
       act: { name: word(invoice.actSignerName), title: word(invoice.actSignerTitle) },
     },
     letters: Object.fromEntries(SHEET_LANGUAGES.map((language) => [language, letterOf(invoice, language)])) as FinanceSettingsData["letters"],
-    mail: road ? { address: road.address, via: road.via } : null,
+    mail: road.address ? { address: road.address, via: road.via } : null,
     card: { connected: card.configured, active: card.configured && card.isActive, test: card.isTestMode, login: mayInvoice ? card.login : "" },
     notices: { rows: Object.fromEntries(FINANCE_NOTIF_ROWS.map((row) => [row, rowChannels(notices[row])])) as FinanceSettingsData["notices"]["rows"], days: notices.advance.daysBeforeDeadline, email: notices.recipientEmail },
     telegram,

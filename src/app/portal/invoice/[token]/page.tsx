@@ -19,8 +19,8 @@ import { sheetLetter } from "@/lib/invoices/look"
 
 interface PublicInvoice {
   sellerName: string
-  /** The address of the company's logo; none — its first letter in the company's colour. */
-  logo: string | null
+  /** The address of the company's logo; empty — its first letter in the company's colour. */
+  logo: string
   color: string
   invoiceNumber: string
   title: string

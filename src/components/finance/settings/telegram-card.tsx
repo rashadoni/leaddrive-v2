@@ -11,6 +11,7 @@ import { fieldClass, Labelled } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import type { FinanceTelegram } from "@/lib/finance/settings-screen"
+import { cn } from "@/lib/utils"
 import { askSettings, NOTICES_API, SETTINGS_API, TEXT_LINK, useSettingsWords, Widget } from "./kit"
 
 const ASK_EVERY_MS = 4000
@@ -33,10 +34,10 @@ export function TelegramCard({ telegram, may, mayBot, open, onOpen, onChanged }:
     try { await work() } catch (error) { setProblem(refusal(error)) } finally { setBusy(null) }
   }, [refusal])
 
-  const connectBot = () => run("bot", async () => { await askSettings("/api/v1/settings/telegram-bot", "PUT", { token: token.trim() }); setToken(""); setNow(await askSettings<FinanceTelegram>(`${SETTINGS_API}/telegram`)) })
+  const connectBot = () => (!token.trim() ? (setProblem(t("telegram.tokenNeed")), document.getElementById("telegram-token")?.focus()) : void run("bot", async () => { await askSettings("/api/v1/settings/telegram-bot", "PUT", { token: token.trim() }); setToken(""); setNow(await askSettings<FinanceTelegram>(`${SETTINGS_API}/telegram`)) }))
   const take = (group: string) => run(group, async () => { await askSettings(`${SETTINGS_API}/telegram`, "POST", { group }); await onChanged(); onOpen(false); toast.success(t("telegram.taken")) })
   const test = () => run("test", async () => { await askSettings(`${NOTICES_API}/test`, "POST"); toast.success(t("telegram.tested")) })
-  const disconnect = () => run("off", async () => { await askSettings(`${SETTINGS_API}/telegram`, "DELETE"); await onChanged(); toast(t("telegram.disconnected")) })
+  const disconnect = () => run("off", async () => { await askSettings(`${SETTINGS_API}/telegram`, "POST", { group: null }); await onChanged(); toast(t("telegram.disconnected")) })
 
   const spin = <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />
   const strong = (chunk: ReactNode) => <b className="font-semibold text-foreground">{chunk}</b>
@@ -49,7 +50,7 @@ export function TelegramCard({ telegram, may, mayBot, open, onOpen, onChanged }:
     <Step number={1} title={t("telegram.tokenTitle")}>{t.rich("telegram.tokenText", { bot: (chunk) => <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-semibold text-orange-800 underline underline-offset-4 dark:text-orange-300">{chunk}</a> })}</Step>
     <Labelled label={t("telegram.token")} htmlFor="telegram-token"><input id="telegram-token" data-testid="telegram-token" className={fieldClass(false, !!problem)} value={token} autoComplete="off" spellCheck={false} onChange={(event) => { setProblem(null); setToken(event.target.value) }} /></Labelled>
     {alert}
-    <div className="flex flex-wrap gap-2"><Button data-crm-accent="" className={BUTTON} disabled={!token.trim() || busy !== null} data-testid="telegram-bot-connect" onClick={() => void connectBot()}>{busy === "bot" && spin}{t("telegram.tokenSave")}</Button><Button variant="ghost" className={BUTTON} onClick={() => onOpen(false)}>{t("telegram.later")}</Button></div>
+    <div className="flex flex-wrap gap-2"><Button data-crm-accent="" className={BUTTON} disabled={busy !== null} data-testid="telegram-bot-connect" onClick={connectBot}>{busy === "bot" && spin}{t("telegram.tokenSave")}</Button><Button variant="ghost" className={BUTTON} onClick={() => onOpen(false)}>{t("telegram.later")}</Button></div>
   </> : <><p>{t("telegram.tokenAdmin")}</p><Button variant="ghost" className={`${BUTTON} justify-self-start`} onClick={() => onOpen(false)}>{t("close")}</Button></>
   else if (open && may) body = <>
     <Step number={1} title={t("telegram.addTitle")}>{t.rich("telegram.addText", { bot: now.bot!, b: strong })}</Step>
@@ -70,7 +71,7 @@ export function TelegramCard({ telegram, may, mayBot, open, onOpen, onChanged }:
       {now.state === "connected" ? <>
         <Button variant="outline" className={BUTTON} disabled={busy !== null} data-testid="telegram-test" onClick={() => void test()}>{busy === "test" ? spin : <Send aria-hidden />}{t("telegram.test")}</Button>
         <button type="button" className={TEXT_LINK} data-testid="telegram-other" onClick={() => onOpen(true)}>{t("telegram.other")}</button>
-        <button type="button" className={`${TEXT_LINK} text-muted-foreground dark:text-muted-foreground`} disabled={busy !== null} data-testid="telegram-off" onClick={() => void disconnect()}>{t("telegram.disconnect")}</button>
+        <button type="button" className={cn(TEXT_LINK, "text-muted-foreground dark:text-muted-foreground")} disabled={busy !== null} data-testid="telegram-off" onClick={() => void disconnect()}>{t("telegram.disconnect")}</button>
       </> : <Button variant="outline" className={BUTTON} data-testid="telegram-connect" onClick={() => onOpen(true)}>{t("telegram.connect")}</Button>}
     </div>}
   </>

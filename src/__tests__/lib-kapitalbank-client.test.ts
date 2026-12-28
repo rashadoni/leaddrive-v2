@@ -13,7 +13,7 @@ import {
   kapitalPaymentPageUrl,
   KapitalBankError,
 } from "@/lib/payments/kapitalbank/client"
-import { getEmailTemplate } from "@/lib/invoice-html"
+import { letterHtml } from "@/lib/invoices/letter"
 
 const creds = { login: "TerminalSys/kapital", password: "kapital123", isTestMode: true }
 
@@ -107,16 +107,18 @@ describe("Kapital Bank client", () => {
 })
 
 describe("invoice e-mail", () => {
-  const data = { orgName: "Acme", invoiceNumber: "INV-1", total: "10.00", currency: "AZN", dueDate: "01.11.2026" }
+  const letter = { language: "az" as const, company: "Acme", number: "INV-1", text: "Salam!\n\nHesabınız hazırdır.", color: "orange" }
 
   it("carries a pay-by-card button when the invoice can be paid online", () => {
-    const { html } = getEmailTemplate("az", { ...data, payUrl: "https://app.example/portal/invoice/t?lang=az&x=\"1\"" })
+    const html = letterHtml({ ...letter, link: { url: "https://app.example/portal/invoice/t?lang=az&x=\"1\"", pays: true } })
 
     expect(html).toContain('href="https://app.example/portal/invoice/t?lang=az&amp;x=&quot;1&quot;"')
     expect(html).toContain("Kartla ödə")
   })
 
-  it("has no button otherwise", () => {
-    expect(getEmailTemplate("ru", data).html).not.toContain("Оплатить картой")
+  it("only opens the invoice otherwise", () => {
+    const html = letterHtml({ ...letter, language: "ru", link: { url: "https://app.example/portal/invoice/t", pays: false } })
+    expect(html).not.toContain("Оплатить картой")
+    expect(html).toContain("Открыть счёт")
   })
 })

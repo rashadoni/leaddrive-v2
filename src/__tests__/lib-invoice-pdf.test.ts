@@ -54,10 +54,10 @@ describe("an invoice as a PDF", () => {
   it("prints what its page prints: both parties, the lines, VAT, the total, our bank and who signs", async () => {
     const [page] = await pagesOf(generateInvoicePdf({ invoice: invoice(), orgName: "Nümunə", settings: SETTINGS }))
     for (const text of [
-      "HESAB-FAKTURA", "# INV-2027-0042", "10.01.2027", "20.01.2027",
+      "Hesab-faktura", "INV-2027-0042", "10 yanvar 2027", "20 yanvar 2027",
       "«Nümunə Proqram» MMC", "1700000001", "Müştəri MMC", "1400000002", "Gəncə",
-      "Quraşdırma", "Təlim", "üç gün", "2 500,00 AZN", "1 200,00 AZN",
-      "ƏDV 18%", "666,00 AZN", "YEKUN", "4 366,00 AZN",
+      "Quraşdırma", "Təlim", "üç gün", "2 500,00", "1 200,00", "ƏDV-siz", "3 700,00",
+      "ƏDV 18%", "666,00", "Ödəniləcək", "4 366,00 AZN",
       "Kapital Bank ASC", "AZ86AIIB00000000000000000001", "AZ66AIIB38060000000000000002", "Aytən Quliyeva", "Direktor",
     ]) {
       expect(page).toContain(text)
@@ -68,9 +68,9 @@ describe("an invoice as a PDF", () => {
     const items = Array.from({ length: 60 }, (_, i) => ({ name: `Строка ${i + 1}`, quantity: 1, unitPrice: 10, total: 10, discount: 0 }))
     const pages = await pagesOf(generateInvoicePdf({ invoice: invoice({ documentLanguage: "ru", items }), orgName: "Nümunə", settings: SETTINGS }))
     expect(pages.length).toBeGreaterThan(1)
-    expect(pages[0]).toContain("СЧЁТ-ФАКТУРА")
+    expect(pages[0]).toContain("Счёт")
     expect(pages.at(-1)).toContain("НДС 18%")
-    expect(pages[1]).toContain("Товар / Услуга")
+    expect(pages[1]).toContain("Услуга или товар")
     expect(pages.at(-1)).toContain(`${pages.length} / ${pages.length}`)
     expect(pages.join(" ")).toContain("Строка 60")
   })
@@ -79,7 +79,8 @@ describe("an invoice as a PDF", () => {
     expect(invoiceMoney(1234.5, "az")).toBe("1 234,50")
     expect(invoiceMoney(1234.5, "en")).toBe("1,234.50")
     expect(invoiceMoney(-5, "ru")).toBe("-5,00")
-    expect(invoiceDate("2027-03-05T00:00:00Z")).toBe("05.03.2027")
-    expect(invoiceDate(null)).toBe("—")
+    expect(invoiceDate("2027-03-05T00:00:00Z", "az")).toBe("5 mart 2027")
+    expect(invoiceDate("2027-03-05T00:00:00Z", "en")).toBe("5 March 2027")
+    expect(invoiceDate(null, "az")).toBe("—")
   })
 })

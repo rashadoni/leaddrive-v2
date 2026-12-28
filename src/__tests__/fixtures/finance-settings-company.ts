@@ -78,8 +78,7 @@ export function financeSettingsCompany(kind: "full" | "new" | "reader" = "full")
       case "POST /api/finance/payment-orders/notification-settings/test": return fresh({ sent: true })
       case "PUT /api/v1/settings/telegram-bot": data.telegram.bot = "numune_servis_bot"; return fresh({})
       case "GET /api/finance/settings/telegram": return fresh(data.telegram)
-      case "POST /api/finance/settings/telegram": data.telegram = { ...data.telegram, state: "connected", group: data.telegram.groups.find((group) => group.id === body!.group)!.title }; return fresh(data.telegram)
-      case "DELETE /api/finance/settings/telegram": data.telegram = { ...data.telegram, state: "none", group: null }; return fresh(data.telegram)
+      case "POST /api/finance/settings/telegram": data.telegram = body!.group === null ? { ...data.telegram, state: "none", group: null } : { ...data.telegram, state: "connected", group: data.telegram.groups.find((group) => group.id === body!.group)!.title }; return fresh(data.telegram)
     }
     return null
   }

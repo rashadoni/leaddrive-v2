@@ -84,7 +84,7 @@ export function NoticesTab({ data, onSaved }: { data: FinanceSettingsData; onSav
                     const on = notices.rows[one].includes(id) && (id !== "telegram" || telegram) && (id !== "email" || !!notices.email)
                     return (
                       <button key={id} type="button" data-crm-color-role="toggle" aria-pressed={on} disabled={!may} data-testid={`notice-${one}-${id}`} onClick={() => press(one, id)} onFocus={() => setRow(one)}
-                        className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3.5 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default @max-[480px]:flex-1 [&_svg]:h-[18px] [&_svg]:w-[18px]",
+                        className={cn("inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default @max-[480px]:flex-1 [&_svg]:h-[18px] [&_svg]:w-[18px]",
                           on ? "border-emerald-700 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-card text-muted-foreground enabled:hover:border-foreground/40")}>
                         {on ? <Check aria-hidden /> : <Icon aria-hidden />}{t(`notices.${id}`)}
                       </button>

@@ -68,9 +68,6 @@ vi.mock("@/lib/api-auth", () => ({
   isAuthError: (value: unknown) => value instanceof Response,
 }))
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
-vi.mock("@/lib/invoice-html", () => ({
-  generateInvoiceHtml: vi.fn().mockReturnValue("<html>invoice</html>"),
-}))
 vi.mock("@/lib/invoice-chain-template", () => ({
   getOrCreateInvoiceChainJourney: vi.fn().mockResolvedValue("j1"),
 }))
@@ -394,7 +391,8 @@ describe("Invoice [id] pdf — GET", () => {
     vi.mocked(prisma.invoice.findFirst).mockResolvedValue({ id: "inv1", invoiceNumber: "INV-001", items: [] } as any)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ name: "Org", settings: {} } as any)
     const res = await pdfGet(new NextRequest("http://x"), { params: mkParams("id", "inv1") })
-    expect(res.headers.get("Content-Type")).toContain("text/html")
+    expect(res.headers.get("Content-Type")).toBe("application/pdf")
+    expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-")
   })
 })
 

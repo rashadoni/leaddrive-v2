@@ -36,7 +36,7 @@ export const POST = withRlsAuth("settings", "write", async (req, { orgId, userId
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   const own = (settings.invoice ?? {}) as Record<string, unknown>
   const road = await invoiceMailRoad(orgId, org?.name, settings)
-  const company = road?.fromName || org?.name || "LeadDrive"
+  const company = road.fromName || org?.name || "LeadDrive"
   const defaults = invoiceDefaults(settings)
   const sample = sampleInvoice(language, {
     number: await generateInvoiceNumber(orgId), terms: defaults.paymentTerms, currency: await resolveOrgDefaultCurrency(orgId),

@@ -14,7 +14,7 @@ import { organizationLocale } from "@/lib/ticketing/customer-locale"
 /**
  * The group finance notices go to (docs/mockups/finance-settings, «Bildirişlər»). GET — the groups the company's bot was
  * added to, asked again while the person is adding it; POST { group } — notices go to this one, said in the group itself;
- * DELETE — nowhere.
+ * POST { group: null } — nowhere.
  */
 export const GET = withRlsAuth("finance", "read", async (_req, { orgId }) => {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
@@ -27,8 +27,13 @@ const audit = (orgId: string, userId: string | null | undefined, before: boolean
   })
 
 export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId }) => {
-  const parsed = z.object({ group: z.string().min(1).max(100) }).strict().safeParse(await req.json().catch(() => null))
+  const parsed = z.object({ group: z.string().min(1).max(100).nullable() }).strict().safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Which group?", code: "GROUP_UNKNOWN" }, { status: 400 })
+  if (parsed.data.group === null) {
+    const { before, after } = await changeFinanceNotifSettings(orgId, (saved) => ({ ...saved, telegramVia: "", telegramChatId: "", telegramBotToken: "" }))
+    if (before.telegramChatId) await audit(orgId, userId, true, false)
+    return NextResponse.json({ data: await telegramOfFinance(orgId, { financeNotifications: after }) })
+  }
   const group = (await staffGroups(orgId)).find((one) => one.id === parsed.data.group)
   if (!group) return NextResponse.json({ error: "The bot is not in this group", code: "GROUP_UNKNOWN" }, { status: 404 })
 
@@ -41,11 +46,4 @@ export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId 
   const { before, after } = await changeFinanceNotifSettings(orgId, (saved) => ({ ...saved, telegramVia: "company", telegramChatId: group.chatId, telegramBotToken: "" }))
   if (before.telegramChatId !== after.telegramChatId) await audit(orgId, userId, before.telegramChatId !== "", true)
   return NextResponse.json({ data: await telegramOfFinance(orgId, { ...((org?.settings ?? {}) as object), financeNotifications: after }) })
-})
-
-export const DELETE = withRlsAuth("finance", "write", async (_req, { orgId, userId }) => {
-  const { before } = await changeFinanceNotifSettings(orgId, (saved) => ({ ...saved, telegramVia: "", telegramChatId: "", telegramBotToken: "" }))
-  if (before.telegramChatId) await audit(orgId, userId, true, false)
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
-  return NextResponse.json({ data: await telegramOfFinance(orgId, org?.settings) })
 })

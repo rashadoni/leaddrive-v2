@@ -50,11 +50,6 @@ vi.mock("@/lib/invoice-number", () => ({
 const mail = vi.hoisted(() => ({ domain: null as unknown, answer: { success: true } as { success: boolean; error?: string }, letters: [] as Array<Record<string, unknown>> }))
 vi.mock("@/lib/company-mail/sender", () => ({ verifiedCompanyMail: async () => mail.domain }))
 vi.mock("@/lib/email", () => ({ sendEmail: async (letter: Record<string, unknown>) => { mail.letters.push(letter); return mail.answer } }))
-vi.mock("@/lib/invoice-html", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  generateInvoiceHtml: vi.fn().mockReturnValue("<html>invoice</html>"),
-  getEmailTemplate: vi.fn().mockReturnValue({ subject: "Invoice", html: "<p>Pay please</p>" }),
-}))
 vi.mock("@/lib/invoice-templates", () => ({
   getTranslations: vi.fn().mockReturnValue({
     actTitle: "Act",

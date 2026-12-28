@@ -46,7 +46,7 @@ export default function FinanceSettingsHelpAz() {
 
       <HelpSection title="Kartla ödənişi yandırın">
         <HelpStep n={1}>
-          <p><HelpKey>Kartla ödəniş</HelpKey> açın, Kapital Bank-ın verdiyi giriş və parolu yazın.</p>
+          <p><HelpKey>Kartla ödəniş</HelpKey> açın, bankın verdiyi giriş və parolu yazın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Bunları bank müqavilə bağlayanda verir.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

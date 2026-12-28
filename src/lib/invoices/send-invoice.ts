@@ -50,7 +50,7 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
   const settings = (org?.settings as Record<string, unknown>) || {}
   const invoiceSettings = (settings.invoice as Record<string, unknown>) || {}
   const road = await invoiceMailRoad(orgId, org?.name, settings)
-  const company = road?.fromName || (typeof invoiceSettings.companyName === "string" && invoiceSettings.companyName.trim()) || org?.name || "LeadDrive"
+  const company = road.fromName || (typeof invoiceSettings.companyName === "string" && invoiceSettings.companyName.trim()) || org?.name || "LeadDrive"
   const language = sheetLanguage(invoice.documentLanguage)
 
   // The page of the invoice, with a card-payment button when the organization takes cards and this one can be paid so.
@@ -84,7 +84,7 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
   })
   if (outcome === "nowhere") return { sent: false, code: "MAIL_NOT_CONNECTED" }
 
-  if (reminder) return { sent: true }
+  if (input.reminder) return { sent: true }
   await prisma.invoice.updateMany({
     where: { id: invoiceId, organizationId: orgId },
     data: { status: invoice.status === "draft" ? "sent" : invoice.status, sentAt: new Date(), recipientEmail: input.recipientEmail },

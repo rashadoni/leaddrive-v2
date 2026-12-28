@@ -46,7 +46,7 @@ export default function FinanceSettingsHelpEn() {
 
       <HelpSection title="Switch on payment by card">
         <HelpStep n={1}>
-          <p>Open <HelpKey>Payment by card</HelpKey> and write the login and the password Kapital Bank gave you.</p>
+          <p>Open <HelpKey>Payment by card</HelpKey> and write the login and the password the bank gave you.</p>
           <HelpCallout kind="see" label="What you will see">The bank gives them when you sign a contract with it.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

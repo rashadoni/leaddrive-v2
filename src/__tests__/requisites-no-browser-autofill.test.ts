@@ -21,11 +21,11 @@ const FORMS: Record<string, (element: string) => boolean> = {
     ['id="wizard-voen"', 'id="wizard-name"', 'id="wizard-address"', 'id="wizard-director"', "id={`wizard-${field}`}"].some((key) => el.includes(key)),
   "src/components/company-form.tsx": (el) =>
     ['id="name"', 'id="director"', 'id="email"', 'id="phone"', 'id="city"', 'id="country"', 'id="address"', "id={field}"].some((key) => el.includes(key)),
-  "src/app/(dashboard)/settings/invoice-settings/page.tsx": (el) =>
-    ["settings.companyName", "settings.companyAddress", "settings.companyVoen", "settings.companyEmail", "settings.companyPhone", "settings.bank", "signer-name", "signer-title"].some((key) => el.includes(key)),
+  "src/components/finance/settings/questions.tsx": () => true,
+  "src/components/finance/settings/first-questions.tsx": () => true,
 }
 
-const elements = (source: string) => [...source.matchAll(/<(Input|Textarea)\b/g)].map((m) => source.slice(m.index, source.indexOf("/>", m.index)))
+const elements = (source: string) => [...source.matchAll(/<(Input|Textarea|input)\b/g)].map((m) => source.slice(m.index, source.indexOf("/>", m.index))).filter((el) => !/type="(file|hidden|checkbox)"/.test(el))
 
 describe("requisites forms keep the browser's autofill out", () => {
   it("the token is one Chrome does not know — not «off», which it ignores here", () => {
