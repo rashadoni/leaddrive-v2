@@ -189,6 +189,11 @@ describe("the narration", () => {
 })
 
 describe("who films what", () => {
+  it("waits for the run that is filming instead of stopping it: it is another session's work", () => {
+    const flow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    expect(flow).toMatch(/\nconcurrency:\n {2}group: record-personnel-lessons-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/)
+  })
+
   const every = async () => Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-"))
 
   it("gives every lesson of every language to one machine, and no machine more than it can film in an hour", async () => {
