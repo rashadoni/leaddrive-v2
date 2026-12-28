@@ -809,7 +809,8 @@
     "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır",
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
     "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun",
-    "eqaime": "Hansı qaimə cavab, hansı ödəniş gözləyir, kimdən nə almısınız"
+    "eqaime": "Hansı qaimə cavab, hansı ödəniş gözləyir, kimdən nə almısınız",
+    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1484,7 +1485,8 @@
     "accountingMonthMoney": "Ayın bankı və kassası",
     "accountingBooksCheck": "Uçot düz gəlirmi",
     "eqaime": "E-qaimə",
-    "eqaimeFormer": "Elektron qaimə, vergi riskləri, e-Taxes"
+    "eqaimeFormer": "Elektron qaimə, vergi riskləri, e-Taxes",
+    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44407,7 +44409,7 @@
       "monthClose": {
         "one": {
           "name": "Yoxlamalara baxın",
-          "text": "Narıncı sətirləri yuxarıdan aşağı keçin: hər birinin düyməsi sizi düzəldiləcək yerə aparır."
+          "text": "Əvvəlcə ayı bağlamayanlar üçün keçmiş günləri qadağan edin: «Dəyişikliyin qadağa tarixləri». Sonra narıncı sətirləri yuxarıdan aşağı keçin: hər birinin düyməsi düzəliş yerinə aparır."
         },
         "two": {
           "name": "«Bağla» düyməsini basın",
@@ -44415,7 +44417,7 @@
         },
         "three": {
           "name": "Hesabatlara baxın",
-          "text": "Dövriyyə-qalıq cədvəli, subkontonun təhlili, ayın ƏDV-si. Səhv tapsanız, sənədi düzəldin və ayı yenidən bağlayın."
+          "text": "Dövriyyə-qalıq cədvəli, subkontonun təhlili, ayın ƏDV-si. Səhv tapsanız, sənədi düzəldin və ayı yenidən bağlayın. Hər şey düzdürsə, düzəlişi qadağan edin: bu, son addımdır."
         },
         "trouble": "Bağlanmış aya sənəd yazılsa, aylar zolağında «yenidən bağlayın» yazılır. Ay özü dəyişmir, düyməni siz basırsınız."
       },
@@ -44448,6 +44450,21 @@
           "text": "Çox vaxt səbəb hesabı olmayan sənəddir. Hesabı göstərin: fərq özü gedəcək."
         },
         "trouble": "Əl ilə yazılmış əməliyyatlar burada səhv sayılmır: «Cədvəl» onları ayrı sətirdə göstərir."
+      },
+      "changeBan": {
+        "one": {
+          "name": "Ayı bağlayın",
+          "text": "Ümumi tarix yalnız bağlanmış aya qoyulur. Operativ uçotun tarixi üçün ayı bağlamaq lazım deyil."
+        },
+        "two": {
+          "name": "Tarixi seçin",
+          "text": "Bu gün də daxil olmaqla əvvəlki bütün sənədlər bağlanır."
+        },
+        "three": {
+          "name": "Yadda saxlayın",
+          "text": "Bağlı günün sənədini açmaq və çap etmək olar, dəyişmək olmaz. E-qaimənin nömrəsi yazılır."
+        },
+        "trouble": "Bağlı ayda səhv tapdınız? Tarixi geri çəkin və səbəbini yazın: kim və niyə açdığı burada qalacaq."
       }
     },
     "start": {
@@ -49754,7 +49771,8 @@
         "run": "Əməliyyatı yerinə yetir",
         "cancel": "Əməliyyatı ləğv et",
         "nothing": "Əməliyyat hələ yerinə yetirilməyib",
-        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır."
+        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
+        "ban": "Qadağa tarixləri"
       },
       "checkedAgain": "Bir daha yoxlanacaq",
       "reasons": {
@@ -49852,6 +49870,11 @@
             "vat": "Aç"
           }
         }
+      },
+      "steps": {
+        "check": "1. Yoxla",
+        "close": "2. Ayı bağla",
+        "ban": "3. Düzəlişi qadağan et"
       }
     },
     "monthMoney": {
@@ -49919,6 +49942,88 @@
       "between": "Fərq",
       "notReflected": "{count} sənədin hesabı yoxdur, fərq ondan ola bilər.",
       "setAccounts": "Hesabı göstər"
+    },
+    "changeBan": {
+      "title": "Dəyişikliyin qadağa tarixləri",
+      "subtitle": "Keçmiş dövrlərin məlumatlarının dəyişdirilməsinin qadağan edilməsi: bu günədək heç kim sənədi dəyişə, keçirə və ya ləğv edə bilməz.",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "organization": "Təşkilat",
+      "ask": "{day} tarixinədək olanları kim dəyişə biləcək?",
+      "askText": "{month} bağlanıb. İndi ona kimin toxuna biləcəyini seçin.",
+      "choices": {
+        "nobody": {
+          "name": "Heç kim",
+          "text": "Hesabatlar və yazılışlar daha dəyişməyəcək"
+        },
+        "chief": {
+          "name": "Yalnız baş mühasib",
+          "text": "Bəyannamə hələ verilməyibsə, bunu seçin"
+        },
+        "books": {
+          "name": "Yalnız mühasibat",
+          "text": "Anbar, satış və pul bağlıdır, əl ilə yazılışlar açıqdır"
+        }
+      },
+      "set": "{day} tarixinədək düzəlişi qadağan et",
+      "held": "{day} tarixinədək düzəliş qadağandır",
+      "everyone": "Hamıya qadağan et",
+      "dates": "Bütün qadağa tarixləri",
+      "readOnly": "Qadağa tarixini baş mühasib qoyur.",
+      "after": {
+        "title": "Sonra nə olacaq",
+        "number": {
+          "name": "E-qaimənin nömrəsini yazmaq olar",
+          "text": "Qadağa buna mane olmur."
+        },
+        "mistake": {
+          "name": "Səhvi yeni ayın sənədi ilə düzəldin",
+          "text": "Qaytarma, düzəliş və ya storno ilə."
+        }
+      },
+      "forAll": "Hamı üçün",
+      "forPeople": "Ayrı-ayrı adamlar üçün",
+      "sections": {
+        "all": {
+          "name": "Ümumi tarix",
+          "text": "Bütün sənədlər"
+        },
+        "operations": {
+          "name": "Operativ uçot",
+          "text": "Anbar, alış, satış, bank və kassa"
+        },
+        "accounting": {
+          "name": "Mühasibat uçotu",
+          "text": "Yazılışlar, ƏDV-nin əvəzləşdirilməsi, ayın bağlanması. Sənədlər də bağlanır"
+        }
+      },
+      "others": "Baş mühasibdən başqa hamı",
+      "othersText": "Özünüz düzəldə biləcəksiniz, qalanlar yox",
+      "personText": "Yalnız bu adama aiddir",
+      "addPerson": "Adam əlavə et",
+      "setBy": "{name}, {at}",
+      "notSet": "yoxdur",
+      "untilOf": "{name}: hansı günədək",
+      "wholeMonth": "Ayın son günü. Ay və ondan əvvəlkilər bağlı olmalıdır.",
+      "why": "Niyə geri çəkirsiniz?",
+      "save": "Yadda saxla",
+      "takeAway": "Tarixi götür",
+      "cancel": "Ləğv et",
+      "moves": "Kim dəyişib?",
+      "noMoves": "Hələ heç kim.",
+      "setTo": "{to} qoyulub",
+      "movedTo": "{from} → {to}",
+      "takenAway": "{from} götürülüb",
+      "pinnedWhole": "Bu dövrün rəqəmləri bərkidilib və daha dəyişməyəcək.",
+      "pinnedPart": "{day} tarixinədək rəqəmlər bərkidilib, sonrakılar hələ dəyişə bilər.",
+      "pinnedBefore": "{day} tarixindən sonrakı rəqəmlər hələ dəyişə bilər.",
+      "refused": {
+        "open": "{month} hələ bağlanmayıb. Əvvəlcə onu bağlayın.",
+        "repeat": "{month} yenidən bağlanmalıdır: ona gec sənəd yazılıb.",
+        "failed": "{month} səhvlə bağlanıb. Səhvi düzəldin və yenidən bağlayın.",
+        "accounts": "{month}: hesabı olmayan sənəd var. Hesabı göstərin.",
+        "books": "{month}: anbar, pul və ya borclar hesablarla düz gəlmir."
+      },
+      "who": "Kim dəyişə bilər?"
     }
   },
   "erpSettings": {
@@ -50176,6 +50281,10 @@
       "money": {
         "name": "Pulun ayarları",
         "text": "Bank hesabları, ödəniş müddəti və pulun nəyə getdiyi"
+      },
+      "ban": {
+        "name": "Dəyişikliyin qadağa tarixləri",
+        "text": "Hansı günədək heç kim sənəd dəyişə bilməz"
       }
     },
     "functionality": {
@@ -50421,7 +50530,7 @@
       "OPENING_EMPTY": "Hələ boşdur. Ən azı bir sətir əlavə edin.",
       "BALANCES_CHANGED": "Siz baxarkən qalıqlar dəyişib. Bir də baxın və imzalayın.",
       "VAT_UNDECIDED": "Əvvəlcə köhnə proqramın ƏDV-si ilə nə edəcəyinizi seçin.",
-      "REASON_REQUIRED": "Niyə düz gəlmədiyini yazın.",
+      "REASON_REQUIRED": "Səbəbini yazın.",
       "OPENING_DRAFTS": "Qalıqların bir hissəsi hələ qaralamadır. Əvvəlcə onları uçota yazın.",
       "VAT_QUESTION_CHANGED": "Məbləğ dəyişib. Ona bir də baxın.",
       "VAT_TAKE_NEEDS_INVOICE": "Yalnız qaiməsi olan ƏDV-ni əvəzləşdirmək olar. Əvvəlcə onu əlavə edin.",
@@ -50435,7 +50544,11 @@
       "MONTH_AHEAD": "Bu ay hələ başlamayıb.",
       "MONTH_OPERATION_ABSENT": "Bu ayda belə əməliyyat yoxdur.",
       "MONTH_ORDER": "Əvvəlcə bundan qabaqkı əməliyyatı yerinə yetirin.",
-      "MONTH_OPERATION_NOT_DONE": "Bu əməliyyat yerinə yetirilməyib, ona görə yazılışı yoxdur."
+      "MONTH_OPERATION_NOT_DONE": "Bu əməliyyat yerinə yetirilməyib, ona görə yazılışı yoxdur.",
+      "PERIOD_CLOSED": "Bu gün düzəliş üçün bağlıdır. Qadağa tarixini baş mühasib dəyişir.",
+      "PERIOD_CLOSED_UNTIL": "{day} tarixinədək düzəliş qadağandır. Qadağa tarixini baş mühasib dəyişir.",
+      "BAN_LAST_DAY": "Ümumi tarix ayın son günü olmalıdır.",
+      "MONTH_NOT_DONE": "Ay hələ bağlanmayıb."
     }
   },
   "dealFiles": {

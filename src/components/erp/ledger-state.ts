@@ -17,7 +17,12 @@ import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import type { Words } from "@/lib/erp/report-sheet"
 
 export const REPORTS_PAGE = "/accounting/reports"
-export interface LedgerStart { today: string; accounts: ChartAccount[]; organizations: { id: string; name: string }[]; saved: SavedSettings[]; costFrom: string | null; maySave: boolean }
+export interface LedgerStart { today: string; /** By the organization: up to which day its figures stand; null — nothing is pinned. */ pinned?: Record<string, string | null>; accounts: ChartAccount[]; organizations: { id: string; name: string }[]; saved: SavedSettings[]; costFrom: string | null; maySave: boolean }
+/** Of one organization — its own day; of all of them — the day every one of them is pinned to. */
+export function pinnedOf(start: LedgerStart, organization: string): string | null {
+  const days = organization ? [start.pinned?.[organization] ?? null] : start.organizations.map((one) => start.pinned?.[one.id] ?? null)
+  return days.length && days.every((one) => one !== null) ? [...days].sort()[0] : null
+}
 export interface LedgerDraft extends LedgerPeriod { organization: string; settings: ReportSettings }
 
 /** Only what differs from the usual goes into the address. */

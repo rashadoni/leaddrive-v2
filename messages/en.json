@@ -809,7 +809,8 @@
     "accountingMonth": "Close a month: what was entered late is counted again",
     "accountingMonthMoney": "Compare the statement balance with the books",
     "accountingBooksCheck": "Compare goods, money and debts with the accounts",
-    "eqaime": "Which invoices wait for an answer or a payment, what was bought from whom"
+    "eqaime": "Which invoices wait for an answer or a payment, what was bought from whom",
+    "accountingChangeBan": "Up to which day documents do not change"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1484,7 +1485,8 @@
     "accountingMonthMoney": "Bank and cash of a month",
     "accountingBooksCheck": "Do the books agree",
     "eqaime": "E-qaimə",
-    "eqaimeFormer": "Electronic invoices, tax risks, e-Taxes"
+    "eqaimeFormer": "Electronic invoices, tax risks, e-Taxes",
+    "accountingChangeBan": "Change ban dates"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44411,7 +44413,7 @@
       "monthClose": {
         "one": {
           "name": "Look at the checks",
-          "text": "Go through the orange lines from the top: the button of each leads to where it is put right."
+          "text": "First close the past days for those who do not close the month: “Change ban dates”. Then go through the orange lines from the top: the button of each leads to where it is put right."
         },
         "two": {
           "name": "Press “Close”",
@@ -44419,7 +44421,7 @@
         },
         "three": {
           "name": "Look at the reports",
-          "text": "The trial balance, the analysis of subkonto, the VAT of the month. Found a mistake: correct the document and close the month again."
+          "text": "The trial balance, the analysis of subkonto, the VAT of the month. Found a mistake: correct the document and close the month again. All right: ban the changes, that is the last step."
         },
         "trouble": "Entered a document in a closed month? The row of months will say “close again”. It does not count itself: you press the button."
       },
@@ -44452,6 +44454,21 @@
           "text": "Most often the reason is a document without an account. Set it and the difference goes by itself."
         },
         "trouble": "Operations entered by hand are not a mistake: the “Sheet” shows them on a line of their own."
+      },
+      "changeBan": {
+        "one": {
+          "name": "Close the month",
+          "text": "The general date is taken only for a closed month. The date of operational records needs no closing."
+        },
+        "two": {
+          "name": "Choose the day",
+          "text": "Every document up to and including this day closes."
+        },
+        "three": {
+          "name": "Save",
+          "text": "A document of a closed day can be opened and printed, not changed. The e-qaimə number can be entered."
+        },
+        "trouble": "Found a mistake in a closed month? Move the date back and write why: who opened it and why stays here."
       }
     },
     "start": {
@@ -49758,7 +49775,8 @@
         "run": "Carry out the operation",
         "cancel": "Cancel the operation",
         "nothing": "The operation is not carried out yet",
-        "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here."
+        "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
+        "ban": "Change ban dates"
       },
       "checkedAgain": "It is checked once more",
       "reasons": {
@@ -49856,6 +49874,11 @@
             "vat": "Open"
           }
         }
+      },
+      "steps": {
+        "check": "1. Check",
+        "close": "2. Close the month",
+        "ban": "3. Ban changes"
       }
     },
     "monthMoney": {
@@ -49923,6 +49946,88 @@
       "between": "Difference",
       "notReflected": "{count, plural, one {# document has} other {# documents have}} no account: the difference may be from that.",
       "setAccounts": "Set the account"
+    },
+    "changeBan": {
+      "title": "Change ban dates",
+      "subtitle": "A ban on changing past periods: up to this day nobody can change, post or cancel a document.",
+      "noOrganization": "First add an organization in “Companies”.",
+      "organization": "Organization",
+      "ask": "Who may change what is up to {day}?",
+      "askText": "{month} is closed. Choose who may still touch it.",
+      "choices": {
+        "nobody": {
+          "name": "Nobody",
+          "text": "Reports and entries will not change any more"
+        },
+        "chief": {
+          "name": "Only the chief accountant",
+          "text": "Choose this if the tax return is not filed yet"
+        },
+        "books": {
+          "name": "Only accounting",
+          "text": "Goods, sales and money are closed, entries by hand are open"
+        }
+      },
+      "set": "Ban changes up to {day}",
+      "held": "Changes up to {day} are banned",
+      "everyone": "Ban for everyone",
+      "dates": "All ban dates",
+      "readOnly": "The ban date is set by the chief accountant.",
+      "after": {
+        "title": "What happens next",
+        "number": {
+          "name": "The e-qaimə number can still be entered",
+          "text": "The ban does not stand in its way."
+        },
+        "mistake": {
+          "name": "Put a mistake right with a document of the new month",
+          "text": "By a return, a correction or a reversal."
+        }
+      },
+      "forAll": "For everyone",
+      "forPeople": "For particular people",
+      "sections": {
+        "all": {
+          "name": "General date",
+          "text": "Every document"
+        },
+        "operations": {
+          "name": "Operational records",
+          "text": "Goods, purchases, sales, bank and cash"
+        },
+        "accounting": {
+          "name": "Accounting",
+          "text": "Entries, VAT offset, the closing of a month. Documents close too"
+        }
+      },
+      "others": "Everyone but the chief accountant",
+      "othersText": "You will be able to change things, the others will not",
+      "personText": "Holds for this person only",
+      "addPerson": "Add a person",
+      "setBy": "{name}, {at}",
+      "notSet": "not set",
+      "untilOf": "{name}: up to which day",
+      "wholeMonth": "The last day of a month. It and every month before it have to be closed.",
+      "why": "Why are you moving it back?",
+      "save": "Save",
+      "takeAway": "Take the date away",
+      "cancel": "Cancel",
+      "moves": "Who changed it?",
+      "noMoves": "Nobody yet.",
+      "setTo": "set to {to}",
+      "movedTo": "{from} → {to}",
+      "takenAway": "{from} taken away",
+      "pinnedWhole": "The figures of this period are pinned and will not change.",
+      "pinnedPart": "Figures up to {day} are pinned, later ones may still change.",
+      "pinnedBefore": "Figures after {day} may still change.",
+      "refused": {
+        "open": "{month} is not closed yet. Close it first.",
+        "repeat": "{month} has to be closed again: a document was entered in it late.",
+        "failed": "{month} was closed with errors. Put them right and close it again.",
+        "accounts": "{month}: a document has no account. Set the account.",
+        "books": "{month}: goods, money or debts do not agree with the accounts."
+      },
+      "who": "Who may change it?"
     }
   },
   "erpSettings": {
@@ -50180,6 +50285,10 @@
       "money": {
         "name": "Money settings",
         "text": "Bank accounts, payment terms and what the money goes to"
+      },
+      "ban": {
+        "name": "Change ban dates",
+        "text": "Up to which day nobody changes documents"
       }
     },
     "functionality": {
@@ -50425,7 +50534,7 @@
       "OPENING_EMPTY": "It is empty so far. Add at least one row.",
       "BALANCES_CHANGED": "The balances changed while you were looking. Look again and sign.",
       "VAT_UNDECIDED": "First decide what to do with the VAT of the old program.",
-      "REASON_REQUIRED": "Say why it does not agree.",
+      "REASON_REQUIRED": "Write the reason.",
       "OPENING_DRAFTS": "Some balances are still drafts. Put them into the books first.",
       "VAT_QUESTION_CHANGED": "The sum has changed. Look at it again.",
       "VAT_TAKE_NEEDS_INVOICE": "Only the VAT of an invoice can be taken. Add the invoice first.",
@@ -50439,7 +50548,11 @@
       "MONTH_AHEAD": "This month has not begun yet.",
       "MONTH_OPERATION_ABSENT": "This month has no such operation.",
       "MONTH_ORDER": "Carry out the operation above it first.",
-      "MONTH_OPERATION_NOT_DONE": "This operation is not carried out, so it has no entries."
+      "MONTH_OPERATION_NOT_DONE": "This operation is not carried out, so it has no entries.",
+      "PERIOD_CLOSED": "This day is closed for changes. The chief accountant moves the ban date.",
+      "PERIOD_CLOSED_UNTIL": "Changes up to {day} are banned. The chief accountant moves the ban date.",
+      "BAN_LAST_DAY": "The general date has to be the last day of a month.",
+      "MONTH_NOT_DONE": "The month is not closed yet."
     }
   },
   "dealFiles": {

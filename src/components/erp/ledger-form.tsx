@@ -10,7 +10,8 @@ import { useLocale, useTranslations } from "next-intl"
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
 import { DrillMenu, drillAt, type DrillAt } from "@/components/erp/ledger-parts"
 import { SavedActions, SavedDialogs, useSavedSettings, type SavedOpen } from "@/components/erp/ledger-saved"
-import { quickPeriods, REPORTS_PAGE, useLedgerWords, type LedgerDraft, type LedgerWork, type QuickPeriod } from "@/components/erp/ledger-state"
+import { PinnedNote } from "@/components/erp/change-ban"
+import { pinnedOf, quickPeriods, REPORTS_PAGE, useLedgerWords, type LedgerDraft, type LedgerWork, type QuickPeriod } from "@/components/erp/ledger-state"
 import { SearchChoice } from "@/components/erp/operation-parts"
 import { ReportDay, ReportFrame } from "@/components/erp/report-frame"
 import { erpRequest } from "@/components/erp/request"
@@ -94,6 +95,7 @@ export function LedgerForm({ work, looks }: { work: LedgerWork; looks?: ReactNod
             </label>
           </>
         )}
+        above={start && work.formed && <PinnedNote until={pinnedOf(start, work.formed.asked.organization)} from={work.formed.asked.from} to={work.formed.asked.to} today={start.today} />}
         settings={draft && <LedgerSettings work={work} draft={draft} />}
         actions={<SavedActions kept={kept} onOpen={setSaved} />}
         ready={work.ready} sheet={sheet} stale={work.stale} busy={work.busy} failed={work.failed} onForm={() => work.form()} fileHref={work.file} figure={figure}
