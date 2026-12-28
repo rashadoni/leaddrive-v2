@@ -100,6 +100,25 @@ describe("the screen", () => {
     expect(text("funds-free")).toBe("25 850,00 ₼")
   })
 
+  it("a purchase paid from its envelope is not asked for again: the band offers the next one, the tile says it can be closed", async () => {
+    company.world.envelopes = company.world.envelopes.map((one) => (one.id === "f-prn" ? { ...one, sum: 0, paid: 2600 } : one.id === "f-pay" || one.id === "f-tax" ? { ...one, sum: one.goal! } : one))
+    await show(createElement(EnvelopeBoardPage))
+    expect(find("funds-add")).toBeNull()
+    expect(find("envelope-state", tile("f-prn"))!.dataset.state).toBe("paid")
+    expect(text("envelope-state", tile("f-prn"))).toBe("ÖdənilibZərf öz işini görüb: onu bağlayın və ya yeni məqsəd yazın")
+    expect(text("envelope-paid", tile("f-prn"))).toBe("2 600 ₼ ödənilib")
+    expect(find("envelope-put", tile("f-prn"))).toBeNull()
+    expect(find("envelope-open", tile("f-prn"))!.getAttribute("href")).toBe("/finance/funds/f-prn")
+    expect(find("envelope-paid", tile("f-tax"))).toBeNull()
+  })
+
+  it("of a purchase half paid it asks only for the rest", async () => {
+    company.world.envelopes = company.world.envelopes.map((one) => (one.id === "f-prn" ? { ...one, sum: 0, paid: 1600 } : one))
+    await show(createElement(EnvelopeBoardPage))
+    expect(text("envelope-put", tile("f-prn"))).toBe("1 000 ₼ əlavə et")
+    expect(text("envelope-paid", tile("f-prn"))).toBe("1 600 ₼ ödənilib")
+  })
+
   it("refuses at the field: more than is free, more than there is, and what the server says", async () => {
     await show(createElement(EnvelopeBoardPage))
     await press(find("envelope-put", tile("f-res")))
@@ -235,6 +254,20 @@ describe("one envelope", () => {
     await press(find("close-sure"))
     expect(sent[0].slice(0, 2)).toEqual(["DELETE", "/api/finance/envelopes/f-res"])
     expect(place.pushed).toEqual(["/finance/funds"])
+  })
+
+  it("a paid one draws no days ahead, and a new sum begins the count again", async () => {
+    company.world.envelopes = company.world.envelopes.map((one) => (one.id === "f-prn" ? { ...one, sum: 0, paid: 2600 } : one))
+    await show(createElement(EnvelopePage, { id: "f-prn" }))
+    expect(find("envelope-hero")!.dataset.state).toBe("paid")
+    expect(find("envelope-missing")).toBeNull()
+    expect(find("envelope-put")).toBeNull()
+    expect(text("envelope-paid")).toBe("2 600 ₼")
+    expect(text("envelope-bars")).not.toContain("təxmini")
+    await show(createElement(EnvelopeFormPage, { id: "f-prn" }))
+    expect(find("form-forecast")!.dataset.state).toBe("paid")
+    await type("form-goal", "3000")
+    expect(find("form-forecast")!.dataset.state).toBe("short")
   })
 
   it("a closed one is only read; an unknown one is said to be so", async () => {

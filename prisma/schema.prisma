@@ -5994,6 +5994,8 @@ model FundPlan {
   repeats        Boolean   @default(false)
   /// The due day it was told of that the money will not be enough.
   toldFor        DateTime? @db.Date
+  /// The aim was changed then: what was paid out before belonged to the one before.
+  paidFrom       DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @default(now()) @updatedAt
 

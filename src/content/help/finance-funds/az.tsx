@@ -49,6 +49,10 @@ export default function FinanceFundsHelpAz() {
           <p>«Biz ödəyirik» bölməsində ödənişi yazanda zərf seçilmiş olur. Lazım deyilsə, <HelpKey>Zərfdən götürmə</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Ödənişi geri qaytarsanız, pul da zərfə qayıdır.</HelpCallout>
         </HelpStep>
+        <HelpStep n={3}>
+          <p>Alış ödənildi: zərfdə <HelpKey>Ödənilib</HelpKey> yazılır. Onu bağlayın və ya <HelpKey>Redaktə et</HelpKey> basıb yeni məqsəd yazın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər ay üçün olan zərf ödənişdən sonra özü növbəti ayın pulunu yığmağa başlayır.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpSection title="Zərfi açın">

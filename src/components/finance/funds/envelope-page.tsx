@@ -46,11 +46,12 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
   const colour = paint([envelope]).get(envelope.id)!
   const state = stateOf(envelope, pace.perDay, today)
   const said = words.state(envelope, state)
-  const missing = goal && data.open ? cents(Math.max(0, goal - sum)) : 0
+  const missing = data.open ? state.missing : 0
+  const paid = data.open && state.id === "paid"
   const bars: Bar[] = [
     ...data.past.map((one) => ({ key: one.on, label: month(one.on), short: words.monthShort(one.on), sum: one.sum, colour })),
     { key: "today", label: t("today"), sum, colour },
-    ...(data.open && due && due > today ? [{ key: due, label: t("card.about", { day: day(due) }), short: `≈ ${Number(due.slice(8, 10))} ${words.monthShort(due)}`, sum: cents(sum + addedBy(envelope.rules, pace.perDay, today, due)), colour, pale: true }] : []),
+    ...(data.open && !paid && due && due > today ? [{ key: due, label: t("card.about", { day: day(due) }), short: `≈ ${Number(due.slice(8, 10))} ${words.monthShort(due)}`, sum: cents(sum + addedBy(envelope.rules, pace.perDay, today, due)), colour, pale: true }] : []),
   ]
   return (
     <>
@@ -62,7 +63,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
             </div>
             <h2 className="mt-1.5 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[31px]" data-testid="envelope-outcome">{data.open ? said.title : t("card.closed")}</h2>
             <p className="max-w-[56ch] text-[#dcc9ba]">{data.open ? said.sub : t("card.closedText")}</p>
-            {canWrite && (form
+            {canWrite && !paid && (form
               ? <div className="mt-1 w-full max-w-[460px]"><MoveForm key={form} dark envelope={envelope} direction={form} money={data.money} perDay={pace.perDay} today={today} onDone={onDone} onClose={() => setForm(null)} /></div>
               : <div className="mt-2 flex w-full flex-wrap gap-2.5">
                 <button type="button" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="envelope-put" onClick={() => setForm("in")}><ArrowDown aria-hidden />{t("put")}</button>
@@ -73,7 +74,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
             <p className="text-[#dcc9ba]">{t("card.inside")}</p>
             <strong className="whitespace-nowrap text-[36px] font-bold leading-none tracking-[-0.03em] tabular-nums @[1010px]:text-[42px]" data-testid="envelope-sum">{exact(sum, currency)}</strong>
             <Fill envelope={envelope} colour={colour} dark />
-            {goal && <dl className="grid grid-cols-2 gap-3 pt-1"><div><dt className="text-[14px] text-[#dcc9ba]">{t("card.goal")}</dt><dd className="whitespace-nowrap text-[17px] font-bold tabular-nums">{round(goal, currency)}</dd></div>{missing > 0 && <div><dt className="text-[14px] text-[#dcc9ba]">{t("card.missing")}</dt><dd className="whitespace-nowrap text-[17px] font-bold tabular-nums" data-testid="envelope-missing">{round(missing, currency)}</dd></div>}</dl>}
+            {goal && <dl className="grid grid-cols-2 gap-3 pt-1"><div><dt className="text-[14px] text-[#dcc9ba]">{t("card.goal")}</dt><dd className="whitespace-nowrap text-[17px] font-bold tabular-nums">{round(goal, currency)}</dd></div>{envelope.paid > 0 && <div><dt className="text-[14px] text-[#dcc9ba]">{t("card.paid")}</dt><dd className="whitespace-nowrap text-[17px] font-bold tabular-nums" data-testid="envelope-paid">{round(envelope.paid, currency)}</dd></div>}{missing > 0 && <div><dt className="text-[14px] text-[#dcc9ba]">{t("card.missing")}</dt><dd className="whitespace-nowrap text-[17px] font-bold tabular-nums" data-testid="envelope-missing">{round(missing, currency)}</dd></div>}</dl>}
           </div>
         </div>
       </section>
@@ -84,6 +85,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
           <Moves moves={data.moves} currency={currency} today={today} />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {canDelete && paid && <CloseCard data={data} />}
           {data.open && <RuleCard data={data} canWrite={canWrite} onDone={onDone} />}
           {data.open && envelope.kind === "tax" && data.hints.tax && currency === "AZN" && (
             <section className={cn(PANEL, "grid gap-2 p-4 @[760px]:p-5")} data-testid="envelope-hint">
@@ -92,7 +94,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
               {canWrite && goal !== data.hints.tax.sum && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href={`${FUNDS_PATH}/${envelope.id}/edit`}>{t("card.changeGoal")}</Link></Button>}
             </section>
           )}
-          {canDelete && <CloseCard data={data} />}
+          {canDelete && !paid && <CloseCard data={data} />}
         </div>
       </div>
     </>
