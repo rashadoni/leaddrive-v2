@@ -17,21 +17,21 @@ export function ActSheet({ statement, seller, customer, currency, language, agre
   const w = ACT_WORDS[language], money = (value: number) => sheetMoney(value, language)
   const { lines } = statement, long = lines.length > EDGE * 2 + 1
   const result = actResult(statement, { company: seller.name, customer }, currency, language)
-  const strong = (label: string, charged: string, paid: string) => <tr className="bg-[#f6f2ee] font-semibold"><td colSpan={2} className="px-2 py-2">{label}</td><td className="whitespace-nowrap py-2 text-right tabular-nums">{charged}</td><td className="whitespace-nowrap py-2 pr-2 text-right tabular-nums">{paid}</td></tr>
+  const strong = (label: string, charged: string, paid: string) => <tr className="bg-[#f6f2ee] font-semibold"><td colSpan={2} className="px-2 py-2">{label}</td><td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{charged}</td><td className="whitespace-nowrap py-2 pl-3 pr-2 text-right tabular-nums">{paid}</td></tr>
   const short = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(2, 4)}`
   return (
     <article lang={language} data-testid="act-sheet" className="grid gap-4 rounded-[22px] bg-white p-5 text-[14px] leading-snug text-[#1f1a16] shadow-[0_1px_2px_rgb(40_25_10/0.08),0_24px_40px_-32px_rgb(40_25_10/0.5)] @[520px]:p-7">
       <header><h3 className="text-[19px] font-bold tracking-tight" style={{ color: seller.color || sheetHex(null) }}>{w.title}</h3><p className={MUTED}>{actPeriod(statement, language)}</p></header>
       <p className="[overflow-wrap:anywhere]"><span className={cn("block text-[13px]", MUTED)}>{w.parties}</span>{seller.name} / {customer}</p>
-      <table className="w-full border-collapse text-[13.5px]">
-        <thead><tr className={cn("border-b-2 text-left text-[13px]", MUTED)} style={{ borderColor: seller.color || sheetHex(null) }}><th className="py-1.5 pl-2 font-normal">{w.date}</th><th className="py-1.5 font-normal">{w.document}</th><th className="py-1.5 text-right font-normal">{w.charged}</th><th className="py-1.5 pr-2 text-right font-normal">{w.paid}</th></tr></thead>
+      <table className="w-full border-collapse text-[13px] @[420px]:text-[13.5px]">
+        <thead><tr className={cn("border-b-2 text-left text-[13px]", MUTED)} style={{ borderColor: seller.color || sheetHex(null) }}><th className="py-1.5 pl-2 font-normal">{w.date}</th><th className="py-1.5 font-normal">{w.document}</th><th className="py-1.5 text-right font-normal">{w.charged}</th><th className="py-1.5 pl-3 pr-2 text-right font-normal">{w.paid}</th></tr></thead>
         <tbody>
           {strong(w.opening, statement.opening >= 0 ? money(statement.opening) : "", statement.opening < 0 ? money(-statement.opening) : "")}
           {lines.length === 0 && <tr><td colSpan={4} className={cn("px-2 py-3", MUTED)}>{w.none}</td></tr>}
           {lines.map((move, index) => long && index >= EDGE && index < lines.length - EDGE ? (index === EDGE ? <tr key="between"><td colSpan={4} className={cn("py-1.5 text-center", CELL, MUTED)}>⋯ {lines.length - EDGE * 2} ⋯</td></tr> : null) : (
             <tr key={move.id}>
               <td className={cn("whitespace-nowrap pl-2 pr-2.5 tabular-nums", CELL, MUTED)}>{short(move.day)}</td><td className={cn("pr-2 [overflow-wrap:anywhere]", CELL)}>{moveName(move, language)}</td>
-              <td className={cn("whitespace-nowrap text-right tabular-nums", CELL)}>{move.kind === "invoice" ? money(move.amount) : ""}</td><td className={cn("whitespace-nowrap pr-2 text-right tabular-nums", CELL)}>{move.kind === "invoice" ? "" : money(move.amount)}</td>
+              <td className={cn("whitespace-nowrap pl-2 text-right tabular-nums", CELL)}>{move.kind === "invoice" ? money(move.amount) : ""}</td><td className={cn("whitespace-nowrap pl-3 pr-2 text-right tabular-nums", CELL)}>{move.kind === "invoice" ? "" : money(move.amount)}</td>
             </tr>
           ))}
           {strong(w.turnover, money(statement.charged), money(statement.paid))}

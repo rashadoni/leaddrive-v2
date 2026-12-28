@@ -44,7 +44,7 @@ export function actPeriod({ from, to }: Pick<Period, "from" | "to">, language: S
 }
 export function moveName(move: Pick<Move, "kind" | "number">, language: SheetLanguage): string {
   const w = ACT_WORDS[language]
-  return move.kind === "advance" ? w.advance : `${w[move.kind]}${move.number ? ` ${move.number}` : ""}`
+  return move.kind === "advance" ? w.advance : `${w[move.kind]}${move.number ? `${move.kind === "payment" ? "," : ""} ${move.number}` : ""}`
 }
 /** What the act comes to, in two parts: the sum of the day, and who owes it. */
 export function actResult(statement: Pick<Statement, "to" | "closing">, sides: { company: string; customer: string }, currency: string, language: SheetLanguage): { text: string; debtor: string | null } {

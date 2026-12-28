@@ -8,7 +8,7 @@ import { ArrowLeft, Bell, Eye, FileText, Link2, Loader2, Send } from "lucide-rea
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { Button } from "@/components/ui/button"
-import { mayRemind, running } from "@/lib/invoices/reconcile/rules"
+import { keyInAddress, mayRemind, running } from "@/lib/invoices/reconcile/rules"
 import type { ReconcileCard } from "@/lib/invoices/reconcile/store"
 import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
 import { cn } from "@/lib/utils"
@@ -17,6 +17,7 @@ import { ActSheet } from "./act-sheet"
 import { Gap } from "./gap"
 import { copyLink, remind, sendOne, useReconcileWords, type ReconcileWords } from "./words"
 
+const endsMonth = (day: string) => new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000).getUTCDate() === 1
 const ACCENT = cn(LIGHT, "!bg-[#ff8a3d] !text-[#241811] hover:!bg-[#ff9c5a]")
 
 export function ReconcileCardPage() {
@@ -48,7 +49,7 @@ export function ReconcileCardPage() {
     try { await work(); if (said) toast.success(said) } catch (error) { toast.error(refusal(error)) } finally { await read(); setBusy(false) }
   }
   const period = card.period.id
-  const file = `/api/v1/invoices/reconcile/pdf?${card.sent && card.act && !card.stale && !card.outgrown ? new URLSearchParams({ act: card.act.id }) : new URLSearchParams({ key: key.startsWith("act-") ? "" : key, period, currency: card.currency })}`
+  const file = `/api/v1/invoices/reconcile/pdf?${card.sent && card.act && !card.stale && !card.outgrown ? new URLSearchParams({ act: card.act.id }) : new URLSearchParams({ key: keyInAddress(card.key), period, currency: card.currency })}`
   return (
     <div className="grid gap-4 @container" data-testid="reconcile-card">
       <header className="flex flex-wrap items-center gap-2">
@@ -62,7 +63,7 @@ export function ReconcileCardPage() {
       <Gap card={card} words={words} canWrite={canWrite} onDone={read} />
       <div className="grid items-start gap-4 @[900px]:grid-cols-2">
         <Moves card={card} words={words} />
-        <div className="@container min-w-0"><ActSheet statement={card.statement} seller={card.seller} customer={card.customer} currency={card.currency} language={card.language} agreed={card.state === "agreed" && !card.settled && !card.stale && card.act?.answeredBy && card.act.answeredAt ? { by: card.act.answeredBy, at: card.act.answeredAt } : null} /></div>
+        <div className="@container min-w-0"><ActSheet statement={card.statement} seller={card.seller} customer={card.customer} currency={card.currency} language={card.language} agreed={card.state === "agreed" && !card.settled && !card.stale && card.act?.answeredBy && card.act.answeredAt ? { by: card.act.answeredBy, at: new Date(card.act.answeredAt).toLocaleDateString("en-CA") } : null} /></div>
       </div>
     </div>
   )
@@ -99,13 +100,13 @@ function Hero({ card, words, canWrite, busy, file, onSend, onLink, onRemind }: {
           <div role="group" aria-label={t("card.months")} className="grid grid-cols-12 items-end gap-[3px] @[480px]:gap-1.5">
             {months.map((value, index) => (
               <button key={index} type="button" disabled={value === null} aria-pressed={shown === index} aria-label={`${month(index, "long")}: ${value === null ? "—" : money(value, currency)}`} data-testid={`month-${index + 1}`} onClick={() => setPicked(index)}
-                className="grid min-h-11 justify-items-center gap-1 rounded-lg pt-1 text-[12px] font-semibold text-[#dcc9ba] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f] disabled:opacity-40 disabled:hover:bg-transparent aria-pressed:text-[#fff8f2]">
+                className="grid min-h-11 content-end justify-items-center gap-1 rounded-lg pt-1 text-[12px] font-semibold text-[#dcc9ba] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f] disabled:opacity-40 disabled:hover:bg-transparent aria-pressed:text-[#fff8f2]">
                 <i aria-hidden className={cn("w-full rounded-b-[3px] rounded-t-[7px] transition-[height] duration-500 motion-reduce:transition-none", shown === index ? "bg-[#ff9a4a]" : (value ?? 0) < 0 ? "bg-[#74d6a4]/60" : "bg-white/25")} style={{ height: `${value ? Math.max(6, Math.round((Math.abs(value) / highest) * 100)) : 4}px` }} />
                 {month(index, "short")}
               </button>
             ))}
           </div>
-          <p data-testid="month-sum"><b className="font-semibold tabular-nums">{money(months[shown] ?? 0, currency)}</b> <span className="text-[#dcc9ba]">{shown === last && !/-(31|30|28|29)$/.test(card.period.to) ? t("card.monthNow") : t("card.monthEnd", { month: month(shown, "long") })}</span></p>
+          <p data-testid="month-sum"><b className="font-semibold tabular-nums">{money(months[shown] ?? 0, currency)}</b> <span className="text-[#dcc9ba]">{shown === last && !endsMonth(card.period.to) ? t("card.monthNow") : t("card.monthEnd", { month: month(shown, "long") })}</span></p>
         </div>
       </div>
     </section>

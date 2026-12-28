@@ -62002,6 +62002,7 @@
       "unopened": "Not opened yet. Sent {day}",
       "reminded": "Reminded {day}",
       "linked": "Link copied {day}",
+      "byHand": "Send the link yourself",
       "ready": "The statement is ready",
       "unsent": "The letter did not go, send it again",
       "outgrown": "The earlier one ended on {day}"
@@ -62146,6 +62147,13 @@
     "by": "{name}, {day}",
     "reply": "{company} answers",
     "lines": "Invoices and payments",
+    "opening": "Brought forward",
+    "closing": "Balance",
+    "move": {
+      "invoice": "Invoice {number}",
+      "payment": "Payment for {number}",
+      "advance": "Advance"
+    },
     "noLines": "No invoices or payments in this period.",
     "pdf": "Download the PDF",
     "refused": {

@@ -11,6 +11,7 @@ import { invoiceSettingsWithPictures } from "@/lib/company-marks"
 import { splitLine } from "@/lib/finance/bank-statement/split-store"
 import { cents as minor } from "@/lib/finance/bank-statement/store"
 import { notifyActAnswered } from "@/lib/finance/telegram-notify"
+import { organizationToday } from "@/lib/finance/today"
 import { removeAnswerFiles, storeAnswerFile, type AnswerFile } from "@/lib/invoices/answer-files"
 import { publicLogoPath } from "@/lib/invoices/logo-link"
 import { InvoiceMailRefusedError, invoiceMailRoad, mailInvoice, type MailRoad } from "@/lib/invoices/mail-out"
@@ -74,9 +75,9 @@ async function postOf(orgId: string, scene: Scene): Promise<Post> {
   return { road, pictures, look: { color: own.accentColor, ...(logo ? { logoUrl: `${appBaseUrl()}${logo}` } : {}) } }
 }
 
-const pdfOf = (act: StoredAct, orgName: string, pictures: Record<string, unknown>, language = sheetLanguage(act.language)) => Buffer.from(generateActPdf({
+const pdfOf = (act: StoredAct, { name: orgName, settings }: Scene, pictures: Record<string, unknown>, language = sheetLanguage(act.language)) => Buffer.from(generateActPdf({
   statement: statementOfAct(act), currency: act.currency, language, customer: act.customerName, orgName, settings: pictures,
-  agreed: act.state === "agreed" && act.answeredBy && act.answeredAt ? { by: act.answeredBy, at: act.answeredAt.toISOString() } : null,
+  agreed: act.state === "agreed" && act.answeredBy && act.answeredAt ? { by: act.answeredBy, at: organizationToday(settings, act.answeredAt).today.toISOString() } : null,
 }))
 
 /** «nowhere» — the company has no mail to send from; «refused» — the server did not take this one. */
@@ -84,7 +85,7 @@ async function post(orgId: string, scene: Scene, { road, look, pictures }: Post,
   const language = sheetLanguage(act.language), day = act.toDay.toISOString().slice(0, 10)
   const letter = actLetter(kind, { company: road.fromName, closing: decimalToNumber(act.closing), to: day, currency: act.currency, url: actPageUrl(act.token, language) }, language, look)
   try {
-    return await mailInvoice(orgId, road, { to, contactId: act.contactId ?? undefined, subject: letter.subject.slice(0, 200), html: letter.html, pdf: pdfOf(act, scene.name, pictures), filename: actPdfFilename(language, day) })
+    return await mailInvoice(orgId, road, { to, contactId: act.contactId ?? undefined, subject: letter.subject.slice(0, 200), html: letter.html, pdf: pdfOf(act, scene, pictures), filename: actPdfFilename(language, day) })
   } catch (error) {
     if (!(error instanceof InvoiceMailRefusedError)) console.error("[reconcile] the letter failed", error instanceof Error ? error.name : typeof error)
     return "refused"
@@ -232,7 +233,7 @@ export async function actPdf(orgId: string, id: string, language?: SheetLanguage
   if (!act) return null
   const own = language ?? sheetLanguage(act.language)
   const pictures = await invoiceSettingsWithPictures(orgId, (scene.settings.invoice ?? {}) as Record<string, unknown>, false)
-  return { bytes: pdfOf(act, scene.name, pictures, own), name: actPdfFilename(own, act.toDay.toISOString().slice(0, 10)) }
+  return { bytes: pdfOf(act, scene, pictures, own), name: actPdfFilename(own, act.toDay.toISOString().slice(0, 10)) }
 }
 
 /** The same for an act that has not been sent: the figures of now. */

@@ -61998,6 +61998,7 @@
       "unopened": "Hələ açmayıb. Göndərilib {day}",
       "reminded": "Xatırladılıb {day}",
       "linked": "Link kopyalanıb {day}",
+      "byHand": "Linki özünüz göndərin",
       "ready": "Akt hazırdır",
       "unsent": "Məktub getmədi, yenidən göndərin",
       "outgrown": "Əvvəlki akt {day} gününədək idi"
@@ -62142,6 +62143,13 @@
     "by": "{name}, {day}",
     "reply": "{company} cavab yazıb",
     "lines": "Hesablar və ödənişlər",
+    "opening": "Əvvəlki qalıq",
+    "closing": "Qalıq",
+    "move": {
+      "invoice": "Hesab {number}",
+      "payment": "{number} üzrə ödəniş",
+      "advance": "Avans"
+    },
     "noLines": "Bu dövrdə hesab və ödəniş olmayıb.",
     "pdf": "PDF yüklə",
     "refused": {

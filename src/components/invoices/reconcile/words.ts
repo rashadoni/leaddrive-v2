@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
 import type { Period } from "@/lib/invoices/reconcile/rules"
-import type { ReconcileRow } from "@/lib/invoices/reconcile/store"
+import type { ReconcileRow } from "@/lib/invoices/reconcile/rows"
 import { daysBetween } from "@/lib/invoices/reminder-plan"
 import { askInvoices, dayText, InvoiceRefused, localDay, useInvoiceWords } from "../board/kit"
 
@@ -30,7 +30,7 @@ export function useReconcileWords() {
       if (one.stale) return t("row.changed")
       return act.openedAt ? t("row.opened", { day: day(act.sentAt) }) : act.remindedAt ? t("row.reminded", { day: day(act.remindedAt) }) : t(act.email ? "row.unopened" : "row.linked", { day: day(act.sentAt) })
     }
-    return one.unsent ? t("row.unsent") : one.outgrown ? t("row.outgrown", { day: day(one.outgrown) }) : one.email ? t("row.ready") : t("row.noEmail")
+    return one.unsent ? t("row.unsent") : one.outgrown ? t("row.outgrown", { day: day(one.outgrown) }) : t(one.email ? "row.ready" : "row.byHand")
   }
   return {
     t, locale, money, round, day, row, /** The words «Счета» already has. */ invoice: words.t,

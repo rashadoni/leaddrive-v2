@@ -13,7 +13,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { foldText as fold } from "@/lib/finance/money/money"
 import { keyInAddress, mayRemind, type ActState } from "@/lib/invoices/reconcile/rules"
-import type { ReconcileAnswer, ReconcileRow } from "@/lib/invoices/reconcile/store"
+import type { ReconcileRow } from "@/lib/invoices/reconcile/rows"
+import type { ReconcileAnswer } from "@/lib/invoices/reconcile/store"
 import { cn } from "@/lib/utils"
 import { askInvoices, Face, FIELD, HERO, LIGHT, PANEL, QUIET } from "../board/kit"
 import { StateRing } from "./ring"
@@ -26,7 +27,8 @@ export const cardAddress = (row: Pick<ReconcileRow, "key" | "currency">, period:
 export function ReconcileBoard({ canWrite, tabs }: { canWrite: boolean; tabs: React.ReactNode }) {
   const words = useReconcileWords()
   const { t, refusal } = words
-  const period = useSearchParams()?.get("period") ?? null
+  const params = useSearchParams()
+  const period = params?.get("period") ?? null
   const [answer, setAnswer] = useState<ReconcileAnswer | null>(null)
   const [failed, setFailed] = useState(false)
   const [state, setState] = useState<ActState | null>(null)
@@ -67,7 +69,7 @@ export function ReconcileBoard({ canWrite, tabs }: { canWrite: boolean; tabs: Re
   const word = fold(search.trim())
   const rows = answer.rows.filter((row) => (!state || row.state === state) && (!word || fold(`${row.customer} ${row.email ?? ""}`).includes(word)))
   const pick = (id: string) => {
-    const query = new URLSearchParams(window.location.search)
+    const query = new URLSearchParams(params?.toString())
     query.set("period", id)
     window.history.pushState(null, "", `/invoices?${query}`)
     setState(null); setTake(STEP); setSending(false)
