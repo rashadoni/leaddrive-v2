@@ -1,14 +1,19 @@
 /**
- * An invoice as a PDF (owner 2026-12-20, «сделай» on «общий PDF пакета документов»): the same sheet the invoice's own
- * page prints (src/lib/invoice-html.ts) — seller, buyer, the lines, the totals with VAT, our bank, who signs and the
- * stamp — drawn with jsPDF, so it can stand in one file with the contract, its appendix and its act
- * (src/lib/clm/contract-pack-pdf.ts). The words are invoice-html's own (`getInvoiceLabels`).
+ * An invoice as a PDF: the sheet of the screen (src/components/invoices/invoice-sheet.tsx) drawn with jsPDF — the same
+ * places in the same order, the same words (src/lib/invoices/sheet-words.ts), the company's logo and colour, and, on what
+ * goes to the customer, the signature and the stamp. It leaves by e-mail, is downloaded from the customer's page and stands
+ * in one file with a contract and its papers (src/lib/clm/contract-pack-pdf.ts).
+ *
+ * Until 2026-12-28 there were two more invoices beside the sheet — a page of HTML and a PDF of its own — in another colour
+ * and with other words; the logo stood on neither.
  */
 import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
-import { getInvoiceLabels } from "@/lib/invoice-html"
 import { companySigner } from "@/lib/company-signer"
-import { paymentTermsKey } from "@/lib/invoices/payment-terms"
+import { formatDate } from "@/lib/format-date"
+import { sheetHex, sheetLetter } from "@/lib/invoices/look"
+import { sheetLanguage, SHEET_WORDS } from "@/lib/invoices/sheet-words"
+import { vatPercent } from "@/lib/invoices/vat-rate"
 
 export interface InvoicePdfInput {
   invoice: Record<string, unknown> & {
@@ -18,20 +23,18 @@ export interface InvoicePdfInput {
     company?: Record<string, unknown> | null
   }
   orgName: string
-  /** `settings.invoice`, with the stamp as a picture (`invoiceSettingsWithStamp`) when it is to be printed. */
+  /** `settings.invoice` with its pictures (`invoiceSettingsWithPictures`). */
   settings: Record<string, unknown>
 }
 
-const TEAL: [number, number, number] = [8, 145, 178]
-const PALE: [number, number, number] = [240, 253, 250]
-
-const NAME_WORD: Record<string, { name: string; address: string }> = {
-  az: { name: "Ad", address: "Ünvan" },
-  ru: { name: "Название", address: "Адрес" },
-  en: { name: "Name", address: "Address" },
-}
+type Rgb = [number, number, number]
+const INK: Rgb = [31, 26, 22]
+const MUTED: Rgb = [107, 98, 91]
+const LINE: Rgb = [226, 220, 214]
+const rgb = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Rgb
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+const picture = (value: unknown) => (typeof value === "string" && value.startsWith("data:image/") ? value : "")
 
 export function invoiceMoney(value: unknown, lang: string): string {
   const amount = Number(value ?? 0)
@@ -41,12 +44,10 @@ export function invoiceMoney(value: unknown, lang: string): string {
   return lang === "en" ? `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}` : `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`
 }
 
-export function invoiceDate(value: unknown): string {
+/** «10 yanvar 2027»: a day kept at midnight UTC, in the language of the document. */
+export function invoiceDate(value: unknown, lang: string): string {
   if (!value) return "—"
-  const date = new Date(value as string)
-  if (Number.isNaN(date.getTime())) return "—"
-  const two = (n: number) => String(n).padStart(2, "0")
-  return `${two(date.getUTCDate())}.${two(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`
+  return formatDate(value as string | Date, lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) || "—"
 }
 
 /** The name of the file: the invoice's number without what a file name cannot carry. */
@@ -54,275 +55,213 @@ export function invoicePdfFilename(invoiceNumber: string | null | undefined): st
   return `${(invoiceNumber || "invoice").replace(/[^\w.\-]/g, "_").slice(0, 80)}.pdf`
 }
 
-export function generateInvoicePdf(input: InvoicePdfInput): Uint8Array {
-  const { invoice, settings } = input
-  const lang = text(invoice.documentLanguage) === "ru" ? "ru" : text(invoice.documentLanguage) === "en" ? "en" : "az"
-  const L = getInvoiceLabels(lang)
-  const W = NAME_WORD[lang]
-  const money = (value: unknown) => `${invoiceMoney(value, lang)} ${invoice.currency}`
+const MARGIN = 18
+const TOP = 18
+/** Height of one line of text at a size, in mm. */
+const step = (size: number) => size * 0.48
 
-  const companyName = text(settings.companyName) || input.orgName
-  const companyAddress = text(settings.companyAddress)
-  const companyVoen = text(settings.companyVoen) || text(invoice.sellerVoen)
-  const buyer = (invoice.company ?? null) as Record<string, unknown> | null
-  const buyerVoen = text(invoice.voen) || text(buyer?.voen)
-  const signer = companySigner(settings)
-  const stamp = typeof settings.companyStampUrl === "string" && settings.companyStampUrl.startsWith("data:image/") ? settings.companyStampUrl : ""
+export function generateInvoicePdf({ invoice, orgName, settings }: InvoicePdfInput): Uint8Array {
+  const lang = sheetLanguage(invoice.documentLanguage)
+  const w = SHEET_WORDS[lang]
+  const accent = rgb(sheetHex(settings.accentColor))
+  const money = (value: unknown) => invoiceMoney(value, lang)
 
   const doc = new jsPDF({ unit: "mm", format: "a4" })
   const FONT = registerUnicodeFont(doc)
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 15
-  const width = pageWidth - margin * 2
-  const bottom = pageHeight - 18
+  const right = doc.internal.pageSize.getWidth() - MARGIN
+  const bottom = doc.internal.pageSize.getHeight() - 18
+  const width = right - MARGIN
+  let y = TOP
 
-  // ── The band: our name and the invoice's number ──
-  doc.setFillColor(...TEAL)
-  doc.rect(0, 0, pageWidth, 26, "F")
-  doc.setTextColor(255, 255, 255)
-  doc.setFont(FONT, "bold")
-  doc.setFontSize(13)
-  doc.text(doc.splitTextToSize(companyName, width * 0.6) as string[], margin, 11)
-  doc.setFont(FONT, "normal")
-  doc.setFontSize(8)
-  const sub = [companyVoen && `VÖEN: ${companyVoen}`, companyAddress].filter(Boolean).join(" · ")
-  if (sub) doc.text(doc.splitTextToSize(sub, width * 0.6)[0] as string, margin, 20)
-  doc.setFont(FONT, "bold")
-  doc.setFontSize(15)
-  doc.text(L.invoiceTitle.toLocaleUpperCase(lang === "az" ? "tr" : lang), pageWidth - margin, 12, { align: "right" })
-  doc.setFont(FONT, "normal")
-  doc.setFontSize(9)
-  doc.text(`# ${invoice.invoiceNumber}`, pageWidth - margin, 19, { align: "right" })
-
-  // ── Dates ──
-  let y = 32
-  doc.setTextColor(...TEAL)
-  doc.setFontSize(8.5)
-  const dates = [
-    `${L.date}: ${invoiceDate(invoice.issueDate)}`,
-    `${L.dueDate}: ${invoiceDate(invoice.dueDate)}`,
-    text(invoice.paymentTerms) && `${L.paymentTermsLabel}: ${L.paymentTerms[paymentTermsKey(text(invoice.paymentTerms))] ?? text(invoice.paymentTerms)}`,
-    text(settings.companyEmail) && `${L.email}: ${text(settings.companyEmail)}`,
-    text(settings.companyPhone) && `${L.phone}: ${text(settings.companyPhone)}`,
-  ].filter(Boolean) as string[]
-  doc.text(doc.splitTextToSize(dates.join("    "), width) as string[], margin, y)
-  y += 7
-
-  // ── Seller and buyer ──
-  const boxWidth = (width - 6) / 2
-  const partyRows = (rows: Array<[string, string]>) => rows.filter(([, v]) => v)
-  const seller = partyRows([[W.name, companyName], ["VÖEN", companyVoen], [W.address, companyAddress]])
-  const client = partyRows([
-    [W.name, text(buyer?.name) || "—"],
-    ["VÖEN", buyerVoen],
-    [W.address, text(buyer?.address)],
-    [L.email, text(buyer?.email)],
-    [L.phone, text(buyer?.phone)],
-  ])
-  const box = (x: number, title: string, rows: Array<[string, string]>): number => {
-    doc.setFontSize(8.5)
-    const wrapped = rows.map(([k, v]) => [k, doc.splitTextToSize(v, boxWidth - 26) as string[]] as const)
-    const height = 7 + wrapped.reduce((sum, [, lines]) => sum + lines.length * 4, 0) + 3
-    doc.setFillColor(...PALE)
-    doc.setDrawColor(178, 235, 242)
-    doc.rect(x, y, boxWidth, height, "FD")
-    doc.setFillColor(...TEAL)
-    doc.rect(x, y, boxWidth, 5.5, "F")
-    doc.setTextColor(255, 255, 255)
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(7.5)
-    doc.text(title.toLocaleUpperCase(lang === "az" ? "tr" : lang), x + 3, y + 3.9)
-    let row = y + 10
-    for (const [k, lines] of wrapped) {
-      doc.setFont(FONT, "normal")
-      doc.setTextColor(14, 116, 144)
-      doc.setFontSize(8.5)
-      doc.text(`${k}:`, x + 3, row)
-      doc.setTextColor(34, 34, 34)
-      doc.setFont(FONT, "bold")
-      doc.text(lines, x + 24, row)
-      row += lines.length * 4
-    }
-    return height
+  /** Writes lines at a place and returns the height they took; long ones are wrapped to `wide`. */
+  const write = (value: string, x: number, at: number, options: { size?: number; bold?: boolean; color?: Rgb; wide?: number; align?: "left" | "right" } = {}) => {
+    const { size = 9.5, bold = false, color = INK, wide, align = "left" } = options
+    doc.setFont(FONT, bold ? "bold" : "normal")
+    doc.setFontSize(size)
+    doc.setTextColor(...color)
+    const lines = (wide ? doc.splitTextToSize(value, wide) : [value]) as string[]
+    lines.forEach((line, index) => doc.text(line, x, at + index * step(size), { align }))
+    return lines.length * step(size)
   }
-  const partiesHeight = Math.max(box(margin, L.seller, seller), box(margin + boxWidth + 6, L.buyer, client))
-  y += partiesHeight + 6
+  /** A picture inside a box, by its own proportions; returns its width, 0 when jsPDF cannot read it. */
+  const draw = (data: string, name: string, x: number, at: number, box: { w: number; h: number }) => {
+    try {
+      const own = doc.getImageProperties(data)
+      const scale = Math.min(box.w / own.width, box.h / own.height)
+      const size = { w: own.width * scale, h: own.height * scale }
+      doc.addImage(data, data.startsWith("data:image/png") ? "PNG" : "JPEG", x, at + (box.h - size.h) / 2, size.w, size.h, name)
+      return size.w
+    } catch {
+      return 0
+    }
+  }
+  const rule = (from: number, to: number, at: number, color: Rgb, thick = 0.2) => {
+    doc.setDrawColor(...color)
+    doc.setLineWidth(thick)
+    doc.line(from, at, to, at)
+  }
+  const page = () => { doc.addPage(); y = TOP }
+  const room = (height: number) => { if (y + height > bottom) page() }
+
+  // ── Who it is from, and what it is ──
+  const name = text(settings.companyName) || orgName
+  const voen = text(settings.companyVoen) || text(invoice.sellerVoen)
+  const logo = picture(settings.companyLogoUrl)
+  const logoWidth = logo ? draw(logo, "invoice-logo", MARGIN, y - 4, { w: 34, h: 15 }) : 0
+  if (!logoWidth) {
+    doc.setFillColor(...accent)
+    doc.roundedRect(MARGIN, y - 4, 13, 13, 3, 3, "F")
+    doc.setFont(FONT, "bold")
+    doc.setFontSize(17)
+    doc.setTextColor(255, 255, 255)
+    doc.text(sheetLetter(name), MARGIN + 6.5, y + 4.7, { align: "center" })
+  }
+  const sellerX = MARGIN + (logoWidth || 13) + 4.5
+  const headRight = 62
+  let sellerY = y
+  sellerY += write(name || w.from, sellerX, sellerY, { size: 11.5, bold: true, wide: right - headRight - sellerX - 4 })
+  for (const line of [voen && `VÖEN ${voen}`, text(settings.companyAddress), text(settings.companyPhone), text(settings.companyEmail)]) {
+    if (line) sellerY += write(line, sellerX, sellerY, { size: 8.5, color: MUTED, wide: right - headRight - sellerX - 4 })
+  }
+  write(w.invoice, right, y + 1, { size: 16, bold: true, color: accent, align: "right" })
+  write(text(invoice.invoiceNumber), right, y + 8, { size: 10, bold: true, align: "right" })
+  write(invoiceDate(invoice.issueDate, lang), right, y + 13, { size: 8.5, color: MUTED, align: "right" })
+  y = Math.max(sellerY, y + 15) + 8
+
+  // ── To whom, and by when ──
+  const buyer = invoice.company ?? null
+  let buyerY = y
+  buyerY += write(w.to, MARGIN, buyerY, { size: 8.5, color: MUTED })
+  buyerY += write(text(buyer?.name) || text(invoice.recipientName) || "—", MARGIN, buyerY + 0.6, { size: 10.5, bold: true, wide: width * 0.58 }) + 0.6
+  const buyerVoen = text(invoice.voen) || text(buyer?.voen)
+  for (const line of [buyerVoen && `VÖEN ${buyerVoen}`, text(buyer?.address)]) if (line) buyerY += write(line, MARGIN, buyerY, { size: 8.5, color: MUTED, wide: width * 0.58 })
+  write(w.due, right, y, { size: 8.5, color: MUTED, align: "right" })
+  write(invoiceDate(invoice.dueDate, lang), right, y + step(8.5) + 0.6, { size: 10.5, bold: true, align: "right" })
+  y = Math.max(buyerY, y + 11) + 6
 
   // ── The lines ──
   const items = invoice.items
-  const withDiscount = items.some((item) => Number(item.discount) > 0)
-  const cols = withDiscount
-    ? [{ w: 8, a: "left" }, { w: 0, a: "left" }, { w: 16, a: "right" }, { w: 30, a: "right" }, { w: 16, a: "right" }, { w: 32, a: "right" }]
-    : [{ w: 8, a: "left" }, { w: 0, a: "left" }, { w: 16, a: "right" }, { w: 32, a: "right" }, { w: 34, a: "right" }]
-  cols[1].w = width - cols.reduce((s, c) => s + c.w, 0)
-  const head = withDiscount ? ["#", L.itemName, L.qty, L.price, L.disc, L.sum] : ["#", L.itemName, L.qty, L.price, L.sum]
-  const header = () => {
-    doc.setFillColor(...TEAL)
-    doc.rect(margin, y, width, 6.5, "F")
-    doc.setTextColor(255, 255, 255)
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(7.5)
-    let x = margin
-    head.forEach((title, i) => {
-      const c = cols[i]
-      doc.text(title, c.a === "right" ? x + c.w - 2 : x + 2, y + 4.4, { align: c.a as "left" | "right" })
-      x += c.w
-    })
-    y += 6.5
+  const sumX = right
+  const priceX = right - 34
+  const countX = priceX - 34
+  const nameWide = countX - 18 - MARGIN
+  const head = () => {
+    write(w.service, MARGIN, y, { size: 8.5, color: MUTED })
+    write(w.count, countX, y, { size: 8.5, color: MUTED, align: "right" })
+    write(w.price, priceX, y, { size: 8.5, color: MUTED, align: "right" })
+    write(w.sum, sumX, y, { size: 8.5, color: MUTED, align: "right" })
+    y += 2.6
+    rule(MARGIN, right, y, accent, 0.6)
+    y += 5.6
   }
-  header()
-  items.forEach((item, index) => {
-    doc.setFontSize(8.5)
-    const name = doc.splitTextToSize(text(item.name) || "—", cols[1].w - 4) as string[]
-    const description = text(item.description) ? (doc.splitTextToSize(text(item.description), cols[1].w - 4) as string[]) : []
-    const height = 3 + (name.length + description.length) * 4
-    if (y + height > bottom - 30) {
-      doc.addPage()
-      y = 18
-      header()
-    }
-    if (index % 2 === 1) {
-      doc.setFillColor(...PALE)
-      doc.rect(margin, y, width, height, "F")
-    }
-    const cells = withDiscount
-      ? [String(index + 1), "", String(item.quantity ?? ""), money(item.unitPrice), Number(item.discount) > 0 ? `${item.discount}%` : "—", money(item.total)]
-      : [String(index + 1), "", String(item.quantity ?? ""), money(item.unitPrice), money(item.total)]
-    let x = margin
-    cells.forEach((cell, i) => {
-      const c = cols[i]
-      if (i === 1) {
-        doc.setTextColor(51, 51, 51)
-        doc.setFont(FONT, "normal")
-        doc.text(name, x + 2, y + 4.5)
-        if (description.length) {
-          doc.setTextColor(150, 150, 150)
-          doc.setFontSize(7.5)
-          doc.text(description, x + 2, y + 4.5 + name.length * 4)
-          doc.setFontSize(8.5)
-        }
-      } else {
-        const last = i === cells.length - 1
-        doc.setTextColor(...(last ? TEAL : i === 0 ? ([170, 170, 170] as [number, number, number]) : ([51, 51, 51] as [number, number, number])))
-        doc.setFont(FONT, last ? "bold" : "normal")
-        doc.text(cell, c.a === "right" ? x + c.w - 2 : x + 2, y + 4.5, { align: c.a as "left" | "right" })
-      }
-      x += c.w
-    })
-    doc.setDrawColor(224, 242, 241)
-    doc.line(margin, y + height, margin + width, y + height)
+  head()
+  for (const item of items) {
+    doc.setFontSize(9.5)
+    const title = doc.splitTextToSize(text(item.name) || w.noName, nameWide) as string[]
+    doc.setFontSize(8)
+    const about = text(item.description) ? (doc.splitTextToSize(text(item.description), nameWide) as string[]) : []
+    const height = Math.max(title.length * step(9.5) + about.length * step(8), step(9.5) + (Number(item.discount) > 0 ? step(8) : 0))
+    if (y + height > bottom - 6) { page(); head() }
+    const quantity = String(item.quantity ?? "").replace(".", lang === "en" ? "." : ",")
+    write(quantity, countX, y, { align: "right" })
+    write(money(item.unitPrice), priceX, y, { align: "right" })
+    if (Number(item.discount) > 0) write(`−${String(item.discount).replace(".", lang === "en" ? "." : ",")}%`, priceX, y + step(9.5), { size: 8, color: MUTED, align: "right" })
+    write(money(item.total), sumX, y, { align: "right" })
+    title.forEach((line, index) => write(line, MARGIN, y + index * step(9.5)))
+    about.forEach((line, index) => write(line, MARGIN, y + title.length * step(9.5) + index * step(8), { size: 8, color: MUTED }))
     y += height
-  })
+    rule(MARGIN, right, y - 1, LINE)
+    y += 5
+  }
 
   // ── The totals ──
-  y += 4
-  const totals: Array<[string, string, boolean]> = [[L.subtotal, money(invoice.subtotal), false]]
-  if (Number(invoice.discountAmount) > 0) totals.push([L.discount, `−${money(invoice.discountAmount)}`, false])
-  if (invoice.includeVat) totals.push([`${L.vat} ${Math.round(Number(invoice.taxRate) * 10000) / 100}%`, money(invoice.taxAmount), false])
-  totals.push([L.total, money(invoice.totalAmount), true])
-  if (Number(invoice.paidAmount) > 0) {
-    totals.push([L.paid, money(invoice.paidAmount), false])
-    totals.push([L.balance, money(invoice.balanceDue), true])
+  const off = Number(invoice.discountAmount) > 0
+  const rows: Array<[string, string]> = []
+  if (off || invoice.includeVat) rows.push([off ? w.subtotal : w.net, money(invoice.subtotal)])
+  if (off) rows.push([w.discount, `−${money(invoice.discountAmount)}`])
+  if (invoice.includeVat) rows.push([`${w.vat} ${String(vatPercent(Number(invoice.taxRate))).replace(".", lang === "en" ? "." : ",")}%`, money(invoice.taxAmount)])
+  const part = Number(invoice.paidAmount) > 0
+  room(rows.length * 5.2 + 12 + (part ? 12 : 0))
+  const totalsX = right - 78
+  y += 1
+  for (const [label, value] of rows) {
+    write(label, totalsX, y, { color: MUTED })
+    write(value, right, y, { align: "right" })
+    y += 5.2
   }
-  const totalsWidth = 78
-  if (y + totals.length * 7 > bottom) {
-    doc.addPage()
-    y = 18
-  }
-  for (const [label, value, strong] of totals) {
-    const x = margin + width - totalsWidth
-    if (strong) {
-      doc.setFillColor(...TEAL)
-      doc.rect(x, y, totalsWidth, 7, "F")
-      doc.setTextColor(255, 255, 255)
-      doc.setFont(FONT, "bold")
-      doc.setFontSize(10)
-    } else {
-      doc.setDrawColor(178, 235, 242)
-      doc.rect(x, y, totalsWidth, 7, "S")
-      doc.setTextColor(85, 85, 85)
-      doc.setFont(FONT, "normal")
-      doc.setFontSize(9)
-    }
-    doc.text(label, x + 3, y + 4.8)
-    doc.text(value, x + totalsWidth - 3, y + 4.8, { align: "right" })
+  const strong = (label: string, value: unknown) => {
+    rule(totalsX, right, y - 2, accent, 0.6)
+    y += 4
+    write(label, totalsX, y, { size: 12, bold: true, color: accent })
+    write(`${money(value)} ${invoice.currency}`, right, y, { size: 12, bold: true, color: accent, align: "right" })
     y += 7
   }
-  y += 6
+  strong(w.pay, invoice.totalAmount)
+  if (part) {
+    write(w.paid, totalsX, y, { color: MUTED })
+    write(money(invoice.paidAmount), right, y, { align: "right" })
+    y += 5.2
+    strong(w.left, invoice.balanceDue)
+  }
 
   // ── Our bank, and who signs ──
-  const bank = partyRows([
-    ["Bank", text(settings.bankName)],
-    ["VÖEN", text(settings.bankVoen)],
-    ["Kod", text(settings.bankCode)],
-    ["SWIFT", text(settings.bankSwift)],
-    ["M/H", text(settings.bankCorrAccount)],
-    ["H/H", text(settings.bankAccount)],
-  ])
-  const signHeight = stamp ? 62 : 34
-  if (y + Math.max(signHeight, 12 + bank.length * 4.5) > bottom) {
-    doc.addPage()
-    y = 18
-  }
-  if (bank.length) box(margin, L.bank, bank)
-  const sx = margin + boxWidth + 6
-  doc.setDrawColor(178, 235, 242)
-  doc.rect(sx, y, boxWidth, signHeight, "S")
-  doc.setFillColor(...TEAL)
-  doc.rect(sx, y, boxWidth, 5.5, "F")
-  doc.setTextColor(255, 255, 255)
-  doc.setFont(FONT, "bold")
-  doc.setFontSize(7.5)
-  doc.text(L.stamp.toLocaleUpperCase(lang === "az" ? "tr" : lang), sx + 3, y + 3.9)
-  let sy = y + 9
-  if (stamp) {
-    try {
-      const kind = stamp.startsWith("data:image/png") ? "PNG" : "JPEG"
-      doc.addImage(stamp, kind, sx + boxWidth / 2 - 18, sy, 36, 36, "invoice-stamp")
-    } catch {
-      // a picture jsPDF cannot read: the line and the name stay
+  const bank = [
+    text(settings.bankAccount) && `IBAN ${text(settings.bankAccount)}`,
+    [text(settings.bankCode) && `${w.bankCode} ${text(settings.bankCode)}`, text(settings.bankSwift) && `SWIFT ${text(settings.bankSwift)}`].filter(Boolean).join(", "),
+    text(settings.bankVoen) && `VÖEN ${text(settings.bankVoen)}`,
+    text(settings.bankCorrAccount) && `${w.corr} ${text(settings.bankCorrAccount)}`,
+  ].filter((line): line is string => !!line)
+  const signer = companySigner(settings)
+  const stamp = picture(settings.companyStampUrl)
+  const signature = picture(settings.signerSignatureUrl)
+  const signs = signer.name || signer.title || stamp || signature
+  if (bank.length || text(settings.bankName) || signs) {
+    room(Math.max(12 + bank.length * 4.4, signs ? (stamp ? 48 : signature ? 32 : 22) : 0) + 6)
+    y += 3
+    rule(MARGIN, right, y, LINE)
+    y += 7
+    const half = width * 0.55
+    let bankY = y
+    if (bank.length || text(settings.bankName)) {
+      bankY += write(w.bank, MARGIN, bankY, { size: 8.5, color: MUTED })
+      if (text(settings.bankName)) bankY += write(text(settings.bankName), MARGIN, bankY + 0.6, { size: 10, bold: true, wide: half - 6 }) + 0.6
+      for (const line of bank) bankY += write(line, MARGIN, bankY, { size: 8.5, color: MUTED, wide: half - 6 })
     }
-    sy += 38
-  } else sy += 10
-  doc.setDrawColor(51, 51, 51)
-  doc.line(sx + boxWidth / 2 - 30, sy, sx + boxWidth / 2 + 30, sy)
-  doc.setTextColor(...TEAL)
-  doc.setFont(FONT, "bold")
-  doc.setFontSize(9)
-  if (signer.name) doc.text(signer.name, sx + boxWidth / 2, sy + 5, { align: "center" })
-  doc.setTextColor(119, 119, 119)
-  doc.setFont(FONT, "normal")
-  doc.setFontSize(8)
-  if (signer.title) doc.text(signer.title, sx + boxWidth / 2, sy + 9, { align: "center" })
-  y += signHeight + 6
-
-  // ── Terms and the note ──
-  const terms = text(invoice.termsAndConditions) || text(settings.termsAndConditions)
-  const note = text(invoice.footerNote) || text(settings.footerNote)
-  if (terms || note) {
-    doc.setFontSize(8)
-    doc.setTextColor(140, 140, 140)
-    const lines = [...(terms ? (doc.splitTextToSize(`${L.terms}: ${terms}`, width) as string[]) : []), ...(note ? (doc.splitTextToSize(note, width) as string[]) : [])]
-    for (const line of lines) {
-      if (y > bottom) {
-        doc.addPage()
-        y = 18
+    const signX = MARGIN + half + 4
+    let signY = y
+    if (signs) {
+      if (signer.title) signY += write(signer.title, signX, signY, { size: 8.5, color: MUTED, wide: right - signX })
+      if (signer.name) signY += write(signer.name, signX, signY + 0.6, { size: 10, bold: true, wide: right - signX }) + 0.6
+      if (signature || stamp) {
+        const drawn = signature ? draw(signature, "invoice-signature", signX, signY - 1 + (stamp ? 8 : 0), { w: 36, h: 16 }) : 0
+        if (stamp) draw(stamp, "invoice-stamp", signX + (drawn ? drawn - 7 : 0), signY - 2, { w: 34, h: 34 })
+        signY += stamp ? 34 : 17
+      } else {
+        rule(signX, right, signY + 8, MUTED)
+        signY += 10
       }
-      doc.text(line, margin, y)
-      y += 3.8
     }
+    y = Math.max(bankY, signY) + 5
   }
 
-  // «page N / M» on every page
-  const pages = doc.getNumberOfPages()
-  if (pages > 1) {
-    for (let n = 1; n <= pages; n++) {
-      doc.setPage(n)
-      doc.setFontSize(7.5)
-      doc.setTextColor(150, 150, 150)
-      doc.text(`${n} / ${pages}`, pageWidth - margin, pageHeight - 8, { align: "right" })
+  // ── The terms and the note at the bottom ──
+  for (const note of [text(invoice.notes), text(invoice.termsAndConditions) || text(settings.termsAndConditions), text(invoice.footerNote) || text(settings.footerNote)]) {
+    if (!note) continue
+    doc.setFont(FONT, "normal")
+    doc.setFontSize(8.5)
+    for (const line of doc.splitTextToSize(note, width) as string[]) {
+      room(0)
+      write(line, MARGIN, y, { size: 8.5, color: MUTED })
+      y += step(8.5)
     }
+    y += 2
+  }
+
+  // «N / M» on every page of a long one.
+  const pages = doc.getNumberOfPages()
+  if (pages > 1) for (let n = 1; n <= pages; n++) {
+    doc.setPage(n)
+    write(`${n} / ${pages}`, right, doc.internal.pageSize.getHeight() - 9, { size: 8, color: MUTED, align: "right" })
   }
   return new Uint8Array(doc.output("arraybuffer"))
 }
