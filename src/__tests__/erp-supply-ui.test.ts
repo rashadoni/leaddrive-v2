@@ -95,7 +95,7 @@ const buttons = (id: string) => at<HTMLButtonElement>(id).disabled
 const asked = () => calls.filter((one) => one.method === "POST").map((one) => one.body)
 
 describe("what runs out soon", () => {
-  it("u3-B-605: says first how many items have to be ordered today, and shows them on one line of days with the lorry and the empty shelf", async () => {
+  it("u2-B-605: says first how many items have to be ordered today, and shows them on one line of days with the lorry and the empty shelf", async () => {
     respond = shop()
     await show(createElement(SupplyPage), "ru")
     expect(plain("supply-title")).toBe("3 товара пора заказать сегодня")
@@ -107,7 +107,7 @@ describe("what runs out soon", () => {
     expect([days.getAttribute("aria-label"), (days.firstElementChild as HTMLElement).style.width, days.querySelectorAll("[data-testid=supply-empty]").length]).toEqual(["Хватит на 4 дн. Новый товар приедет через 7 дн.", `${(4 / 14) * 100}%`, 1])
   })
 
-  it("u3-B-606: the quantity is offered in whole packs, changes by a pack, and what was typed is brought to one", async () => {
+  it("u2-B-606: the quantity is offered in whole packs, changes by a pack, and what was typed is brought to one", async () => {
     respond = shop()
     await show(createElement(SupplyPage), "az")
     expect([at<HTMLInputElement>("quantity-coffee").value, plain("supply-coffee").includes("10 qutu × 12 · 2 208,00 ₼"), plain("request-sum")]).toEqual(["120", true, "Son qiymətlərlə3 156,00 ₼"])
@@ -124,7 +124,7 @@ describe("what runs out soon", () => {
     expect(at<HTMLInputElement>("quantity-coffee").value).toBe("12")
   })
 
-  it("u3-B-607: one request goes to purchasing with every supplier named, and what was taken out stays out", async () => {
+  it("u2-B-607: one request goes to purchasing with every supplier named, and what was taken out stays out", async () => {
     respond = shop()
     await show(createElement(SupplyPage), "az")
     expect([...container.querySelectorAll("[data-testid=request-supplier] > p:first-child > b")].map((one) => one.textContent).sort()).toEqual(["Lənkəran Çay", "Qablaşdırma Evi", "Qafqaz Kofe"])
@@ -147,14 +147,14 @@ describe("what runs out soon", () => {
     expect([calls.length > before, find("supply-page") !== null]).toEqual([true, true])
   })
 
-  it("u3-B-607: a refusal is said in words and the request stays whole", async () => {
+  it("u2-B-607: a refusal is said in words and the request stays whole", async () => {
     respond = shop({}, () => ({ status: 403, body: { code: "PROCUREMENT_OFF" } }))
     await show(createElement(SupplyPage), "ru")
     await press("request-send")
     expect([plain("supply-failed").length > 10, /PROCUREMENT/.test(plain("supply-failed")), plain("request-sum"), buttons("request-send")]).toEqual([true, false, "По последним ценам3 156,00 ₼", false])
   })
 
-  it("u3-B-604: what is on its way says when it comes, and what purchasing has taken in leads to the receipt", async () => {
+  it("u2-B-604: what is on its way says when it comes, and what purchasing has taken in leads to the receipt", async () => {
     const [green] = SHOP.items.filter((one) => one.group === "coming")
     const arrived = { ...green, id: "g2", name: "Göy çay", coming: [{ ...green.coming[0], arrived: true, number: "PO-0014" }] }
     const requested = { ...green, id: "g3", name: "Bitki çayı", coming: [{ ...green.coming[0], kind: "request" as const, number: "PR-0007", day: null }] }
@@ -165,7 +165,7 @@ describe("what runs out soon", () => {
     expect(at("supply-g2").querySelector<HTMLAnchorElement>("[data-testid=supply-arrived]")!.getAttribute("href")).toBe("/warehouse/receipts/new")
   })
 
-  it("u3-B-609: without «Закупки» the list of a supplier is copied; whoever only reads has neither ticks nor the request; no prices — no sums", async () => {
+  it("u2-B-609: without «Закупки» the list of a supplier is copied; whoever only reads has neither ticks nor the request; no prices — no sums", async () => {
     const written: string[] = []
     Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (text: string) => { written.push(text) } }, configurable: true })
     respond = shop({ purchasing: false, mayAsk: false, sums: false, items: SHOP.items.map((one) => ({ ...one, price: "" })) })
@@ -182,7 +182,7 @@ describe("what runs out soon", () => {
     expect([find("take-coffee"), find("supply-request"), find("quantity-coffee")]).toEqual([null, null, null])
   })
 
-  it("u3-B-601: the table shows the least, the most and what to order of every item", async () => {
+  it("u2-B-601: the table shows the least, the most and what to order of every item", async () => {
     window.localStorage.setItem("ld-erp-look", "sheet")
     respond = shop()
     await show(createElement(SupplyPage), "ru")
@@ -195,7 +195,7 @@ describe("the card of an item", () => {
   const coffee = SCENE.coffee
   const page = (write?: (rules: SupplyRules) => Reply) => (call: Call): Reply | null => (call.url.includes("/supply/coffee") ? (call.method === "PUT" ? write?.(call.body as SupplyRules) ?? ok({ ...coffee, card: { ...coffee.card, rules: call.body } }) : ok(coffee)) : null)
 
-  it("u3-B-603, u3-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays", async () => {
+  it("u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays", async () => {
     respond = page()
     await show(createElement(SupplyCardPage, { id: "coffee" }), "ru")
     expect([plain("shelf-title"), plain("mark-held"), plain("mark-orderAt"), plain("mark-fillTo"), buttons("supply-save")]).toEqual(["Скажем, когда останется 25 ədəd", "14есть сейчас", "25пора заказать", "130докупаем до", true])
@@ -206,7 +206,7 @@ describe("the card of an item", () => {
     expect(calls.filter((one) => one.method === "PUT").map((one) => one.body)).toEqual([{ keepDays: 60, leadDays: null, pack: coffee.card.rules.pack, own: null }])
   })
 
-  it("u3-B-601, u3-B-608: own limits are written by hand, and what cannot be is said at its field without a request", async () => {
+  it("u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request", async () => {
     respond = page()
     await show(createElement(SupplyCardPage, { id: "coffee" }), "az")
     await press("own-limits")
@@ -221,7 +221,7 @@ describe("the card of an item", () => {
 })
 
 describe("the way to it", () => {
-  it("u1-B-610: the panel says how many items have to be ordered, and the page stands in the menu of the warehouse", async () => {
+  it("u2-B-610: the panel says how many items have to be ordered, and the page stands in the menu of the warehouse", async () => {
     respond = (call) => (call.url.includes("/warehouse/summary") ? ok(SCENE.panel) : shop()(call))
     await show(createElement(WarehousePanel), "ru")
     await settle(20)
