@@ -11,7 +11,7 @@ export interface FormProduct { id: string; name: string; price: number; currency
 const CHIPS = 6
 const fold = (value: string) => value.toLocaleLowerCase("az").replace(/[əıöüğşç]/g, (letter) => ({ ə: "e", ı: "i", ö: "o", ü: "u", ğ: "g", ş: "s", ç: "c" })[letter] ?? letter)
 
-export function FormLines({ form, products, used, problems, onChange }: { form: FormState; products: FormProduct[]; used: readonly string[]; problems: FormProblem[]; onChange: (lines: FormLine[]) => void }) {
+export function FormLines({ form, products, used, problems, onChange }: { form: Pick<FormState, "lines" | "columns" | "currency">; products: FormProduct[]; used: readonly string[]; problems: FormProblem[]; onChange: (lines: FormLine[]) => void }) {
   const { t, locale } = useInvoiceWords()
   const [search, setSearch] = useState("")
   /** Lines whose words and discount are open: a line that has them opens with them. */

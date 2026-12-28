@@ -53,7 +53,7 @@ describe("Personnel → Settings page", () => {
   it("sends a manager asking for an administrator card, or anyone with an unknown one, to the cards", async () => {
     expect((await open({ tab: "nothing" })).type).toBe(MtmAttendanceSettingsHub)
     session.role = "manager"
-    for (const tab of ["location", "reminders", "approval", "checks"]) {
+    for (const tab of ["location", "reminders", "approval", "checks", "hiring"]) {
       const page = await open({ tab })
       expect(page.type).toBe(MtmAttendanceSettingsHub)
       expect(page.props.isAdmin).toBe(false)
@@ -91,15 +91,15 @@ describe("Settings cards", () => {
   }
   const card = (key: string) => container.querySelector<HTMLAnchorElement>(`[data-testid="attendance-settings-card-${key}"]`)
 
-  it("groups twelve cards for an administrator, each opening its editor", async () => {
+  it("groups thirteen cards for an administrator, each opening its editor", async () => {
     await render(true)
     const cards = Array.from(container.querySelectorAll<HTMLAnchorElement>('[data-testid^="attendance-settings-card-"]'))
     // Reminders, request approval and the checks of marks came from MTM → Settings (owner, 2026-10-18).
-    expect(cards.map(link => link.getAttribute("href"))).toEqual(["hours", "holidays", "shifts", "day-kinds", "breaks", "reminders", "requests", "approval", "qr", "location", "checks", "access"].map(key => `/mtm/attendance/settings?tab=${key}`))
+    expect(cards.map(link => link.getAttribute("href"))).toEqual(["hours", "holidays", "shifts", "day-kinds", "breaks", "reminders", "requests", "approval", "qr", "location", "checks", "hiring", "access"].map(key => `/mtm/attendance/settings?tab=${key}`))
     expect(Array.from(container.querySelectorAll("h2")).map(heading => heading.textContent)).toEqual(Object.values(ru.personnel.settingsGroups))
     // A card alone in its row takes the whole row (owner: no half-empty rows).
     expect(cards.filter(link => link.className.includes("md:col-span-2")).map(link => link.dataset.testid))
-      .toEqual(["checks", "access"].map(card => `attendance-settings-card-${card}`))
+      .toEqual(["checks", "hiring", "access"].map(card => `attendance-settings-card-${card}`))
     // Suspicious marks are a daily queue on Today, not a setting (owner, 2026-10-15).
     expect(card("review")).toBeNull()
   })
@@ -114,7 +114,7 @@ describe("Settings cards", () => {
 
   it("hides the administrator cards from a manager", async () => {
     await render(false)
-    for (const key of ["location", "reminders", "approval", "checks"]) expect(card(key)).toBeNull()
+    for (const key of ["location", "reminders", "approval", "checks", "hiring"]) expect(card(key)).toBeNull()
     expect(container.querySelectorAll('[data-testid^="attendance-settings-card-"]')).toHaveLength(8)
     // Kinds of breaks (owner, 2026-11-04) are read by a manager too; without «reminders» it is alone in its row.
     expect(card("breaks")!.className).toContain("md:col-span-2")

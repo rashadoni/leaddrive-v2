@@ -113,13 +113,13 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   field: [
     { id: "today", work: ["mtmDashboard", "mtmMap", "mtmRoutes", "mtmCalendar", "mtmVisits", "mtmTasks"] },
-    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmProducts", "mtmPromotions", "mtmPlanograms"] },
+    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmRequests", "mtmProducts", "mtmPromotions", "mtmPlanograms"] },
     { id: "team", work: ["mtmAgents", "mtmOperations", "mtmAlerts", "mtmPhotos"], setup: ["mtmAccess", "mtmSettings"] },
     { id: "results", work: ["mtmAnalytics", "mtmReports", "mtmLeaderboard", "mtmActivity"] },
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelAnalytics", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelHiring", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelAnalytics", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },

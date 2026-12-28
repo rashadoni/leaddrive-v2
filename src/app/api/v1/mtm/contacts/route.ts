@@ -29,6 +29,7 @@ import {
 import { contactCategoryWhere } from "@/lib/mtm/contact-categories"
 import { contactSpecialtyFilterValues } from "@/lib/mtm/contact-explorer"
 import { contactFieldFilters } from "@/lib/mtm/list-field-filters"
+import { readContactBreakdown } from "@/lib/mtm/contact-breakdown"
 import { personNameContains } from "@/lib/mtm/person-name"
 import {
   mtmClientCategoryCounts,
@@ -192,6 +193,12 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   })
   const quickExtra = quick ? [quickWhere[quick]] : []
   const where = contactWhere(quickExtra)
+
+  // «Müştərilər» counts by specialty, agent and district, under the filters already chosen (owner 2026-12-28).
+  if (params.get("breakdown") === "1") {
+    const breakdown = await readContactBreakdown(prisma, auth.orgId, where, asOf)
+    return NextResponse.json({ success: true, data: breakdown }, { headers: { "Cache-Control": "no-store" } })
+  }
 
   // How many each chip holds — asked for by the Clients page only, so the
   // route builder and the other readers of this list do not pay for it.

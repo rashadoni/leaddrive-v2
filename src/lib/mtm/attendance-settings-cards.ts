@@ -9,12 +9,13 @@ export const ATTENDANCE_SETTINGS_GROUPS = [
   { key: "leave", cards: ["requests", "approval"] },
   // Suspicious marks are a daily queue on Today (/mtm/attendance/review), not a setting.
   { key: "marks", cards: ["qr", "location", "checks"] },
+  { key: "hiring", cards: ["hiring"] },
   { key: "access", cards: ["access"] },
 ] as const
 export type AttendanceSettingsCard = (typeof ATTENDANCE_SETTINGS_GROUPS)[number]["cards"][number]
 export const ATTENDANCE_SETTINGS_CARDS: readonly AttendanceSettingsCard[] = ATTENDANCE_SETTINGS_GROUPS.flatMap(group => [...group.cards])
 /** For whoever runs Personnel, like their endpoints: an administrator or HR. */
-export const ATTENDANCE_ADMIN_SETTINGS: readonly AttendanceSettingsCard[] = ["location", "reminders", "approval", "checks"]
+export const ATTENDANCE_ADMIN_SETTINGS: readonly AttendanceSettingsCard[] = ["location", "reminders", "approval", "checks", "hiring"]
 
 /** Working days as runs: [1,2,3,4,5] → "Mon–Fri", [1,2,4] → "Mon, Tue, Thu".
  * `weekendDays` uses JavaScript's numbering (0 = Sunday); the week starts on Monday. */

@@ -46,7 +46,7 @@ export async function invoiceMailRoad(orgId: string, organizationName: string | 
 }
 
 /** Throws `InvoiceMailRefusedError` when the server did not take it; «nowhere» — there is no road. */
-export async function mailInvoice(orgId: string, road: MailRoad, letter: { to: string; subject: string; html: string; pdf: Buffer; filename: string; contactId?: string }): Promise<"sent" | "nowhere"> {
+export async function mailInvoice(orgId: string, road: MailRoad, letter: { to: string; subject: string; html: string; /** Without them the letter goes alone. */ pdf?: Buffer; filename?: string; contactId?: string }): Promise<"sent" | "nowhere"> {
   const subject = assertSafeMailHeaderValue("Subject", letter.subject)
   const to = assertSafeMailHeaderValue("Recipient", letter.to)
   if (road.smtp) {
@@ -54,7 +54,7 @@ export async function mailInvoice(orgId: string, road: MailRoad, letter: { to: s
       const transporter = createSecureSmtpTransport(road.smtp)
       await transporter.sendMail({
         from: `"${road.fromName}" <${road.address}>`, to, subject, html: letter.html,
-        attachments: [{ filename: letter.filename, content: letter.pdf, contentType: "application/pdf" }],
+        ...(letter.pdf ? { attachments: [{ filename: letter.filename, content: letter.pdf, contentType: "application/pdf" }] } : {}),
       })
       return "sent"
     } catch (error) {
@@ -62,14 +62,14 @@ export async function mailInvoice(orgId: string, road: MailRoad, letter: { to: s
     }
   }
   // `sendEmail` takes a file by its path, and only from /tmp or the mail's own folder.
-  const file = path.join("/tmp", `invoice-${randomBytes(12).toString("hex")}.pdf`)
-  await writeFile(file, letter.pdf, { mode: 0o600 })
+  const file = letter.pdf ? path.join("/tmp", `invoice-${randomBytes(12).toString("hex")}.pdf`) : null
+  if (file && letter.pdf) await writeFile(file, letter.pdf, { mode: 0o600 })
   try {
-    const result = await sendEmail({ to, subject, html: letter.html, replyTo: road.replyTo, organizationId: orgId, transactional: true, contactId: letter.contactId, attachments: [{ filename: letter.filename, path: file }] })
+    const result = await sendEmail({ to, subject, html: letter.html, replyTo: road.replyTo, organizationId: orgId, transactional: true, contactId: letter.contactId, ...(file ? { attachments: [{ filename: letter.filename ?? "invoice.pdf", path: file }] } : {}) })
     if (result.success) return "sent"
     if (result.error === "SMTP not configured") return "nowhere"
     throw new InvoiceMailRefusedError(result.error ?? "the letter was not taken")
   } finally {
-    await unlink(file).catch(() => {})
+    if (file) await unlink(file).catch(() => {})
   }
 }

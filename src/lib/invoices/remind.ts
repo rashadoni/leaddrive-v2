@@ -23,6 +23,8 @@ import { orgFieldsHaveModule } from "@/lib/org-module-check"
 import { ensureInvoiceViewToken, invoicePageUrl } from "@/lib/payments/kapitalbank/invoice-checkout"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { remindedToday } from "@/lib/invoices/board-store"
+import { holdsReminders } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
 import { duePlanDay, heldByAnswer, readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { withLink } from "@/lib/invoices/reminder-words"
 import { InvoiceMailRefusedError, sendInvoiceToClient } from "@/lib/invoices/send-invoice"
@@ -237,13 +239,15 @@ async function plansOf(orgId: string, now: Date, today: string, max: number, dep
     select: { ...SELECT, reminderPlan: true, reminders: { where: { OR: [{ planDay: { not: null } }, { repliedAt: { not: null } }] }, select: { planDay: true, dueOn: true, repliedAt: true } } }, take: 2000,
   })
   const result = { sent: 0, failed: 0 }
-  const sender = await loadReminderSender(orgId, now)
+  const [sender, stands] = await Promise.all([loadReminderSender(orgId, now), readStandings(orgId, invoices.map((invoice) => invoice.id), today)])
   let mail = true
   for (const invoice of invoices) {
     if (result.sent + result.failed >= max) break
     const plan = readReminderPlan(invoice.reminderPlan)
     // The customer answered: the CRM does not talk over a person, who says on the invoice when to go on.
     if (invoice.reminders.some((row) => heldByAnswer(plan, row.repliedAt))) continue
+    // The same on the page of the invoice: «we have paid», a day that has not come yet, a question nobody has answered.
+    if (holdsReminders(stands.get(invoice.id) ?? null)) continue
     const dueOn = invoice.dueDate.toISOString().slice(0, 10)
     const claimed = invoice.reminders.filter((row) => row.planDay !== null && row.dueOn?.toISOString().slice(0, 10) === dueOn).map((row) => row.planDay!)
     const day = duePlanDay(plan, dueOn, today, claimed)

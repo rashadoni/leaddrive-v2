@@ -726,6 +726,45 @@ export function payConsentLetter(pay: PayConsentWords & { number: string }): Fin
   }
 }
 
+type CustomerAnswerWords = {
+  /** `passed` — the day they promised is behind and the money is not there. */
+  said: "paid" | "later" | "question" | "passed"
+  number: string; customer: string; amount: number; currency: string; day: string | null
+}
+const answerDay = (locale: Locale, day: string | null) => (day ? formatDate(`${day}T00:00:00.000Z`, locale, { day: "numeric", month: "long", timeZone: "UTC" }) : "")
+
+/** What a customer said on the page of an invoice. Their own words stay out: a push is read on a locked screen. */
+export function customerAnswerNotice(one: CustomerAnswerWords): NoticeText {
+  const message = (locale: Locale) => `${one.customer ? `${one.customer}: ` : ""}${one.number}, ${sumIn(locale, one.amount, one.currency)}`
+  const day = (locale: Locale) => answerDay(locale, one.day)
+  const title: Record<CustomerAnswerWords["said"], Record<Locale, string>> = {
+    paid: { az: "Müştəri yazır: hesabı ödəmişik", ru: "Клиент пишет: счёт оплачен", en: "The customer says: the invoice is paid" },
+    later: { az: `Müştəri ödəyəcəyi günü yazıb: ${day("az")}`, ru: `Клиент назвал день оплаты: ${day("ru")}`, en: `The customer named the day of payment: ${day("en")}` },
+    question: { az: "Müştərinin hesab üzrə sualı var", ru: "У клиента вопрос по счёту", en: "The customer has a question about an invoice" },
+    passed: { az: `Müştəri söz verdiyi gün ödəmədi: ${day("az")}`, ru: `Клиент не заплатил в обещанный день: ${day("ru")}`, en: `The customer did not pay on the promised day: ${day("en")}` },
+  }
+  return say({ az: { title: title[one.said].az, message: message("az") }, ru: { title: title[one.said].ru, message: message("ru") }, en: { title: title[one.said].en, message: message("en") } })
+}
+
+/** The same for the chat and the mailbox the company chose: there the question itself may stand. */
+export function customerAnswerLetter(one: CustomerAnswerWords & { text: string | null; file: string | null }): FinanceLetterText {
+  return (locale) => {
+    const { title } = customerAnswerNotice(one)(locale)
+    const paid = one.said === "paid" && one.day
+    return {
+      subject: `${title} — ${one.number}`, title,
+      groups: [{ lines: [
+        { icon: "📋", text: [one.number, one.customer].filter(Boolean).join(" — ") },
+        { icon: "💰", text: "", sum: sumIn(locale, one.amount, one.currency) },
+        ...(paid ? [{ icon: "📅", text: `${{ az: "Ödəniş günü", ru: "День оплаты", en: "Paid on" }[locale]}: ${answerDay(locale, one.day)}` }] : []),
+        ...(one.file ? [{ icon: "📎", text: one.file }] : []),
+        ...(one.text ? [{ icon: "💬", text: one.text.length > 300 ? `${one.text.slice(0, 300)}…` : one.text }] : []),
+      ] }],
+      open: OPEN_IN_CRM[locale],
+    }
+  }
+}
+
 export function billPaymentLetter(bill: BillPaymentWords & { vendor: string }): FinanceLetterText {
   return (locale) => {
     const { title } = billPaymentNotice(bill)(locale)
@@ -1261,6 +1300,19 @@ export function personnelDeadlinesNotice(list: ReadonlyArray<{ name: string; kin
     ru: { title: list.length > 1 ? `Сроки подходят: ${list.length}` : "Подходит срок", message: line("ru") },
     en: { title: list.length > 1 ? `Deadlines ahead: ${list.length}` : "A deadline is near", message: line("en") },
   })
+}
+
+export type HiringNoticeWhat = "applied" | "meeting" | "call" | "answer" | "agreed"
+/** A vacancy's candidate waits for somebody (src/lib/mtm/hiring-store.ts). Never their name: a notice stays when they are erased. */
+export function hiringNotice(what: HiringNoticeWhat, vacancy: string): NoticeText {
+  const words = {
+    applied: { az: "Yeni namizəd var", ru: "Новый кандидат", en: "A new candidate" },
+    meeting: { az: "Bir saata müsahibəniz var", ru: "Через час встреча с кандидатом", en: "You meet a candidate in an hour" },
+    call: { az: "Namizədə yenidən zəng edin", ru: "Перезвоните кандидату", en: "Call the candidate again" },
+    answer: { az: "Namizəddən cavabı soruşun", ru: "Спросите у кандидата ответ", en: "Ask the candidate for an answer" },
+    agreed: { az: "Namizəd razıdır, işə qəbul edin", ru: "Кандидат согласен, можно принимать", en: "The candidate said yes: take them on" },
+  }[what]
+  return say({ az: { title: words.az, message: vacancy }, ru: { title: words.ru, message: vacancy }, en: { title: words.en, message: vacancy } })
 }
 
 /** Nothing about the person in any of them: a notice for everybody must not carry a patient's or a citizen's name. */

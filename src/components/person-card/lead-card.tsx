@@ -23,8 +23,8 @@ import { LEAD_WAY, type LeadStep } from "@/lib/person-card/lead-model"
 import type { LeadCard as LeadCardData } from "@/lib/person-card/read-lead"
 import { cn } from "@/lib/utils"
 import { usePersonCard } from "./contact-card"
-import { channelName, sendJson, showBlock, useMoments, WidgetWall } from "./kit"
-import { HeroStep, LeadHero, QUIET, ScoreDial } from "./lead-hero"
+import { channelName, sendJson, showBlock, useMoments, lastSpan, WALL, WidgetWall } from "./kit"
+import { HeroStep, LeadWay, PersonBand, QUIET, ScoreDial } from "./lead-hero"
 import { LeadMeetings } from "./lead-meetings"
 import { FirstMessageWidget, OpenTool, percent, ScoreWidget, ToolsWidget, WantWidget, WhatsAppSign, type LeadTool, type LeadWant } from "./lead-widgets"
 import { CallPanel, type OutcomeCode, type StepView } from "./main-step"
@@ -51,13 +51,6 @@ const digits = (phone: string) => phone.replace(/\D/g, "")
 const OUTCOMES: readonly OutcomeCode[] = ["interested", "potential", "askedPrice", "callLater", "noResult", "notSold", "sold"]
 /** The outcomes the sales reports count (`Lead.salesCallOutcomes`); the rest are words of the talk. */
 const REPORTED: Partial<Record<OutcomeCode, string>> = { interested: "interested", potential: "potential", sold: "sold", notSold: "not_sold", noResult: "no_result" }
-
-/** Three in a row, two on a narrower card, one on a phone; the last one takes what is left, so a row has no hole. */
-const WALL = "grid items-stretch gap-4 @[680px]:grid-cols-2 @[1000px]:grid-cols-3"
-const lastSpan = (count: number) => cn(
-  count % 2 === 1 && "@[680px]:[&>:last-child]:col-span-2",
-  count % 3 === 0 ? "@[1000px]:[&>:last-child]:col-span-1" : count % 3 === 1 ? "@[1000px]:[&>:last-child]:col-span-3" : "@[1000px]:[&>:last-child]:col-span-2",
-)
 
 export function LeadCard({ lead, orgId, userId, mayReport, mayEdit, showScore, currency, back, head, facts, tools, extra, extraMore, onEdit, onConvert, onDelete, onChanged }: {
   lead: LeadOnCard
@@ -201,8 +194,8 @@ export function LeadCard({ lead, orgId, userId, mayReport, mayEdit, showScore, c
           {head}
           <MoreActions items={more} testId="lead-more" className="flex-none" triggerClassName="min-h-10 rounded-lg px-3.5 text-sm max-sm:px-2.5" />
         </div>
-        <LeadHero
-          name={lead.contactName} company={lead.company} source={lead.source} phone={lead.phone ?? lead.phoneWhatsApp} email={lead.email} tag={lead.status === "lost" ? t("lead.stage.lost") : undefined} way={points} wayLabel={t("lead.pathLabel")}
+        <PersonBand
+          name={lead.contactName} company={lead.company} source={lead.source} phone={lead.phone ?? lead.phoneWhatsApp} email={lead.email} tag={lead.status === "lost" ? t("lead.stage.lost") : undefined} foot={<LeadWay points={points} label={t("lead.pathLabel")} />} tour="lead"
           lastTouch={card ? (card.lastTouch ? touchWords(t, card.lastTouch, moment(card.lastTouch.at)) : null) : undefined}
           dial={showScore ? <ScoreDial score={lead.scored ? percent(lead.score) : null} chance={lead.scored ? modelConversionProbability(lead.scoreDetails) : null} /> : null}
         >
@@ -220,8 +213,8 @@ export function LeadCard({ lead, orgId, userId, mayReport, mayEdit, showScore, c
               ways={has("voip") && phones.length > 0 ? <><LeadBrowserCallAction leadId={lead.id} phone={lead.phone} /><LeadManualCallAction leadId={lead.id} phone={lead.phone} /><LeadAiCallAction leadId={lead.id} organizationId={orgId} /></> : undefined}
               onClose={() => setCalling(false)} onSaved={() => { setCalling(false); changed() }}
             />
-          ) : <HeroStep step={step} done={done} doneTitle={lead.status === "lost" ? t("lead.lostTitle") : undefined} quiet={quiet} />}
-        </LeadHero>
+          ) : <HeroStep tour="lead" step={step} done={done} doneTitle={lead.status === "lost" ? t("lead.lostTitle") : undefined} quiet={quiet} />}
+        </PersonBand>
 
         {card ? <div data-tour-id="lead-widgets" data-testid="lead-wall" className={cn(WALL, lastSpan(wall.length))}>{wall}</div>
           : !failed && <div aria-hidden className={WALL}>{[0, 1, 2].map((one) => <span key={one} className="h-72 animate-pulse rounded-[22px] bg-muted" />)}</div>}

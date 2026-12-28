@@ -65,6 +65,8 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   searchSupplierTroubleNotice: (["refused", "failed", "changed", "silent", "figures"] as const).map((trouble) => [notices.searchSupplierTroubleNotice({ platform: "tiktok", trouble }), ["TikTok"]]),
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
   certificateAskedNotice: (["work", "pay"] as const).map((kind) => [notices.certificateAskedNotice({ name: "Kamran", kind }), ["Kamran"]]),
+  // The vacancy is named; the candidate never is (src/lib/mtm/hiring-store.ts).
+  hiringNotice: (["applied", "meeting", "call", "answer", "agreed"] as const).map((what) => [notices.hiringNotice(what, "Kassir"), ["Kassir"]]),
   personnelDeadlinesNotice: [
     [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "probation", dueOn: "2027-01-19" }]), ["Kamran", "19"]],
     [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "contract", dueOn: "2027-01-19" }, { name: "Nigar", kind: "document", dueOn: "2027-01-21" }, { name: "Rauf", kind: "probation", dueOn: "2027-01-22" }, { name: "Samir", kind: "contract", dueOn: "2027-01-23" }]), ["Kamran", "Nigar", "Rauf", "4", "+1"]],
@@ -84,6 +86,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   upcomingDeadlinesNotice: [[notices.upcomingDeadlinesNotice({ toPay: 2, awaiting: 3 }), ["2", "3"]]],
   payConsentNotice: (["asked", "given", "refused"] as const).map((state) => [notices.payConsentNotice({ party: "Nur", about: "AC-12", amount: 900, currency: "AZN", state, by: "Kamal", reason: state === "refused" ? "AC-13" : null }), ["Nur", "AC-12", "900 AZN", ...(state === "asked" ? [] : ["Kamal"]), ...(state === "refused" ? ["AC-13"] : [])]]),
   paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
+  customerAnswerNotice: (["paid", "later", "question", "passed"] as const).map((said) => [notices.customerAnswerNotice({ said, number: "INV-1", customer: "Nur", amount: 900, currency: "AZN", day: said === "question" ? null : "2026-12-28" }), ["INV-1", "Nur", "900 AZN"]]),
   billPaymentNotice: [0, 70].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: 900, remaining, currency: "AZN" }), ["B-1", "900 AZN", remaining ? "70 AZN" : ""]]),
   campaignSentNotice: (["email", "sms", "telegram"] as const).map((channel) => [notices.campaignSentNotice({ name: "C-1", channel, sent: 7, total: 9 }), ["C-1", "7", "9"]]),
   campaignPausedNotice: (["quality_dropped", "quality_red", "spam_limit", "policy_block", "account_locked", "template_paused", "template_disabled"] as const).map((reason) => [notices.campaignPausedNotice({ name: "C-1", reason }), ["C-1"]]),
@@ -156,6 +159,7 @@ const LETTERS: Record<string, Array<[FinanceLetterText, string[]]>> = {
   payConsentLetter: (["asked", "given", "refused"] as const).map((state) => [notices.payConsentLetter({ number: "PO-1", party: "Nur", about: "AC-12", amount: 900, currency: "AZN", state, by: null, reason: null }), ["PO-1", "Nur", "900 AZN", "AC-12"]]),
   envelopeShortLetter: [[notices.envelopeShortLetter({ name: "Nur", lack: 900, currency: "AZN", days: 5 }), ["Nur", "900 AZN", "5"]]],
   paymentOrderLetter: (["executed", "pending"] as const).map((state) => [notices.paymentOrderLetter({ ...order, state }), ["PO-1", "Nur", "900 AZN", "AC-12"]]),
+  customerAnswerLetter: (["paid", "later", "question", "passed"] as const).map((said) => [notices.customerAnswerLetter({ said, number: "INV-1", customer: "Nur", amount: 900, currency: "AZN", day: said === "question" ? null : "2026-12-28", text: said === "question" ? "AC-13" : null, file: said === "paid" ? "AC-14.pdf" : null }), ["INV-1", "Nur", "900 AZN", said === "question" ? "AC-13" : "", said === "paid" ? "AC-14.pdf" : ""]]),
   billPaymentLetter: [0, 70].map((remaining) => [notices.billPaymentLetter({ number: "B-1", vendor: "Nur", paid: 900, remaining, currency: "AZN" }), ["B-1", "Nur", "900 AZN", remaining ? "70 AZN" : ""]]),
   contractsExpiredLetter: [[notices.contractsExpiredLetter({ count: 4 }), ["4"]]],
   financeChatConnectedLetter: [[notices.financeChatConnectedLetter(), []]],

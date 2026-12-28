@@ -1120,6 +1120,57 @@
    "steps": 9
   },
   {
+   "number": "047a",
+   "slice": 5,
+   "slug": "production-output-to-warehouse",
+   "title": "Выпуск из цеха на склад",
+   "kind": "work",
+   "after": [
+    "047"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-491",
+    "u2-B-492",
+    "u2-B-493",
+    "u2-B-494",
+    "u2-B-495",
+    "u2-B-496",
+    "u2-B-497",
+    "u2-B-498",
+    "u2-B-499",
+    "u2-B-499a",
+    "u2-B-499b"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047b",
+   "slice": 5,
+   "slug": "output-cost-at-month-close",
+   "title": "Себестоимость выпуска при закрытии месяца",
+   "kind": "work",
+   "after": [
+    "047a"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-511",
+    "u2-B-511a",
+    "u2-B-512",
+    "u2-B-513",
+    "u2-B-514",
+    "u2-B-515",
+    "u2-B-516",
+    "u2-B-517",
+    "u2-B-518",
+    "u4-D-5.16",
+    "u4-D-5.17",
+    "u4-D-5.18"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1151,6 +1202,7 @@
    "title": "Ворота запуска: переход в работу",
    "kind": "gate",
    "after": [
+    "047b",
     "048"
    ],
    "parallel_ok": false,
@@ -1167,7 +1219,9 @@
    "title": "Ворота среза 5: первый закрытый месяц",
    "kind": "gate",
    "after": [
-    "048a"
+    "048a",
+    "047a",
+    "047b"
    ],
    "parallel_ok": false,
    "rules": [],

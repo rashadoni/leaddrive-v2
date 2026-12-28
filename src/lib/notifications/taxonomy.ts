@@ -128,6 +128,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // Somebody asks for a certificate; a trial, a contract or a document is about to end (src/lib/mtm/personnel-notices.ts).
   mtm_attendance_certificate: "mtm",
   mtm_attendance_deadline: "mtm",
+  mtm_attendance_hiring: "mtm",
   // Purchasing for a customer order (src/lib/procurement/notify.ts). Both open in the
   // Procurement module, as the screens do: an order needs the `procurement` scope
   // (/procurement/orders), a request the `purchase-requests` one (/procurement/requests).
@@ -297,6 +298,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // WhatsApp reminders (src/lib/invoices/whatsapp): the customer answered; Meta approved the texts.
     { kind: "invoice.reminder_answered", entityType: "invoice" },
     { kind: "invoice.whatsapp_ready", entityType: "invoice" },
+    // What a customer said on the page of the invoice (src/lib/invoices/answers-store.ts, 2026-12-28).
+    { kind: "invoice.customer_answered", entityType: "invoice" },
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },
@@ -338,6 +341,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "mtm.attendanceExplanation.answered", entityType: "mtm_attendance_explanation" },
     { kind: "mtm.attendanceCertificate.asked", entityType: "mtm_attendance_certificate" },
     { kind: "mtm.attendanceDeadline.near", entityType: "mtm_attendance_deadline" },
+    { kind: "mtm.attendanceHiring.candidate", entityType: "mtm_attendance_hiring" },
     // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
     // «The deal changed» is told about requests and orders alike — same section either way.
     { kind: "procurement.request.submitted",      entityType: "purchase_request" },
