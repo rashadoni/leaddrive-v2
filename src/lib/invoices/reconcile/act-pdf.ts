@@ -116,7 +116,7 @@ export function generateActPdf({ statement, currency, language, customer, orgNam
   // ── What it comes to, and who signs: the result never stands alone on a page without the signatures ──
   if (y + 58 > bottom) page()
   y += 5
-  const result = actResult(statement, { company, customer }, currency, language)
+  const result = actResult(statement, { company, customer }, currency, language, true)
   y += write(result.text, MARGIN, y, { size: 12, bold: true, wide: width })
   if (result.debtor) y += write(result.debtor, MARGIN, y + 0.8, { size: 10.5, wide: width }) + 0.8
   if (agreed) y += write(`${w.agreed}: ${agreed.by}, ${sheetDay(agreed.at, language)}`, MARGIN, y + 2, { size: 9.5, color: MUTED, wide: width }) + 2

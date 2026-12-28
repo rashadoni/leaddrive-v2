@@ -115,6 +115,8 @@ describe("the words of the act", () => {
   it("puts the names after a colon and never owes a case to them", () => {
     const owes = actResult({ to: "2026-12-31", closing: 826 }, sides, "AZN", "az")
     expect([plain(owes.text), owes.debtor]).toEqual(["31 dekabr 2026: borc 826,00 ₼.", "Borclu tərəf: «Dalğa Servis» MMC"])
+    // The file says the code of the currency: its letters have no «₼», and the sum would stand without one.
+    expect(plain(actResult({ to: "2026-12-31", closing: 826 }, sides, "AZN", "az", true).text)).toBe("31 dekabr 2026: borc 826,00 AZN.")
     expect(actResult({ to: "2026-12-31", closing: -5 }, sides, "AZN", "ru").debtor).toBe("Должник: «Nümunə Servis» MMC")
     expect(actResult({ to: "2026-12-31", closing: 0 }, sides, "AZN", "en")).toEqual({ text: "31 December 2026: neither side owes the other.", debtor: null })
     expect(actPeriod({ from: "2026-01-01", to: "2026-12-28" }, "az")).toBe("1 yanvar – 28 dekabr 2026")
