@@ -4972,6 +4972,51 @@ model InvoiceAnswer {
   @@map("invoice_answers")
 }
 
+/// «Üzləşmə» (owner 2026-12-28, docs/mockups/customer-reconciliation): an act of reconciliation as it was sent, and the customer's answer to it.
+model CustomerReconciliation {
+  id             String    @id @default(cuid())
+  organizationId String
+  /// «c:<company>», «p:<contact>» or «n:<name>», as the list of invoices keys its customers
+  customerKey    String
+  customerName   String
+  companyId      String?
+  contactId      String?
+  currency       String
+  /// «2026» or «2026-4»
+  period         String
+  fromDay        DateTime  @db.Date
+  toDay          DateTime  @db.Date
+  opening        Decimal   @db.Decimal(18, 2)
+  closing        Decimal   @db.Decimal(18, 2)
+  lines          Json
+  language       String
+  token          String    @unique
+  /// made | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
+  state          String    @default("made")
+  email          String?
+  sentAt         DateTime?
+  sentBy         String?
+  openedAt       DateTime?
+  remindedAt     DateTime?
+  answeredAt     DateTime?
+  answeredBy     String?
+  /// payment | invoice | balance — DB CHECK
+  answerKind     String?
+  answerAmount   Decimal?  @db.Decimal(18, 2)
+  answerInvoice  String?
+  theirs         Decimal?  @db.Decimal(18, 2)
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, period])
+  @@map("customer_reconciliations")
+}
+
 model InvoiceItem {
   id           String  @id @default(cuid())
   invoiceId    String
