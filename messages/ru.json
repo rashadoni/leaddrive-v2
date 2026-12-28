@@ -35562,6 +35562,7 @@
       "invoice_recurring_issued": "Регулярный счёт создан",
       "invoice_reminder_answered": "Клиент ответил на напоминание об оплате",
       "invoice_customer_answered": "Клиент ответил по счёту",
+      "invoice_act_answered": "Клиент ответил на акт сверки",
       "invoice_whatsapp_ready": "Напоминания в WhatsApp заработали",
       "bill_overdue": "Просрочен платёж",
       "bill_payment_recorded": "Оплата входящего счёта записана",

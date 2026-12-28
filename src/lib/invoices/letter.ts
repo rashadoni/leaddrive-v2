@@ -80,7 +80,7 @@ export interface LetterInput {
   /** An address a mail program may open; without it the letter of the company's name stands there. */
   logoUrl?: string
   /** The page of the invoice: with a card payment when it can be paid so. */
-  link?: { url: string; pays: boolean }
+  link?: { url: string; pays: boolean; /** What the button says where the page is not an invoice's. */ label?: string }
 }
 
 export function letterHtml(input: LetterInput): string {
@@ -99,7 +99,7 @@ export function letterHtml(input: LetterInput): string {
   </tr></table>
   <div style="padding:22px 22px 10px;">
     ${rest.length ? `${paragraph(first)}${message}${rest.map((one) => paragraph(one)).join("")}` : `${paragraph(first)}${message}`}
-    ${input.link ? `<p style="margin:6px 0 18px;"><a href="${escape(input.link.url)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:12px 22px;border-radius:11px;">${input.link.pays ? w.payByCard : w.open}</a></p>` : ""}
+    ${input.link ? `<p style="margin:6px 0 18px;"><a href="${escape(input.link.url)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:12px 22px;border-radius:11px;">${escape(input.link.label ?? (input.link.pays ? w.payByCard : w.open))}</a></p>` : ""}
   </div>
 </div>`
 }

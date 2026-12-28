@@ -20,7 +20,7 @@ import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { envelopeShortLetter, envelopeShortNotice,
   billPaymentLetter,
   billPaymentNotice,
-  customerAnswerLetter,
+  actAnswerLetter, actAnswerNotice, customerAnswerLetter,
   customerAnswerNotice,
   overduePaymentsLetter,
   overduePaymentsNotice,
@@ -72,7 +72,7 @@ type FinanceNotice = {
     text: NoticeText
     type: "info" | "warning" | "success"
     kind: string
-    entityType: FinanceNoticeEntity | "invoice"
+    entityType: FinanceNoticeEntity | "invoice" | "invoice_act"
     entityId?: string
     /** Who hears it; not named — the organization's administrators. */
     userIds?: string[]
@@ -227,6 +227,18 @@ export async function notifyCustomerAnswer(one: Parameters<typeof customerAnswer
     icon: words.said === "question" ? "❓" : words.said === "passed" ? "⏰" : "💬",
     path: `/invoices/${invoiceId}`,
     bell: { text: customerAnswerNotice(words), type: words.said === "passed" ? "warning" : "info", kind: "invoice.customer_answered", entityType: "invoice", entityId: invoiceId, userIds },
+  })
+}
+
+/** What a customer answered to an act of reconciliation: told like their word on an invoice, by the same choice of the settings. */
+export async function notifyActAnswered(one: Parameters<typeof actAnswerLetter>[0] & { id: string; userIds: string[] }, orgId: string): Promise<void> {
+  const { id, userIds, ...words } = one
+  await sendToChannels(orgId, {
+    category: (settings) => settings.answers,
+    letter: actAnswerLetter(words),
+    icon: words.agreed ? "✅" : "⚠️",
+    path: `/invoices/reconcile/act-${id}`,
+    bell: { text: actAnswerNotice(words), type: words.agreed ? "success" : "warning", kind: "invoice.act_answered", entityType: "invoice_act", entityId: id, userIds },
   })
 }
 

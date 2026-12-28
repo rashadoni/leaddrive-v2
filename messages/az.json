@@ -35558,6 +35558,7 @@
       "invoice_recurring_issued": "Təkrarlanan hesab yaradıldı",
       "invoice_reminder_answered": "Müştəri xatırlatmaya cavab yazdı",
       "invoice_customer_answered": "Müştəri hesaba cavab yazdı",
+      "invoice_act_answered": "Müştəri üzləşmə aktına cavab verdi",
       "invoice_whatsapp_ready": "WhatsApp xatırlatmaları işləməyə başladı",
       "bill_overdue": "Ödənişin vaxtı keçdi",
       "bill_payment_recorded": "Hesabın ödənişi qeyd edildi",

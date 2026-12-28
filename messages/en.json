@@ -35562,6 +35562,7 @@
       "invoice_recurring_issued": "Recurring invoice made",
       "invoice_reminder_answered": "The customer answered a payment reminder",
       "invoice_customer_answered": "A customer answered about an invoice",
+      "invoice_act_answered": "A customer answered a statement of account",
       "invoice_whatsapp_ready": "WhatsApp reminders began to work",
       "bill_overdue": "Payment overdue",
       "bill_payment_recorded": "Bill payment recorded",
