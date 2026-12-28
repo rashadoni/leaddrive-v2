@@ -317,7 +317,8 @@ async function pastAnswers(orgId: string, lines: readonly LineRow[]): Promise<Pa
  * (overview-store).
  *
  * - `recorded` — the payment already written down by hand that this movement most likely is: the money is counted by it,
- *   and one payment stands for one movement;
+ *   and one payment stands for one movement; `named` — the bank names whose payment or which document it is, and not
+ *   only the same sum in the same week;
  * - `books` — the payment of the books behind it: what it was is said there;
  * - `line` — the bank's line it is; null — only the books have it. `elsewhere` — it is answered in the books, not here.
  */
@@ -332,6 +333,7 @@ export interface UncheckedMove {
   what: string | null
   sure: boolean
   recorded: { kind: CandidateKind; id: string } | null
+  named: boolean
   books: BooksMove | null
   elsewhere: boolean
 }
@@ -355,7 +357,7 @@ export async function uncheckedMoves(orgId: string, within: { gte: Date; lte: Da
     if (recorded) taken.add(`${recorded.kind}:${recorded.id}`)
     return {
       id: row.id, line, on: row.bookedAt, direction: row.direction as "in" | "out", amount: toNumber(row.amount), currency: row.currency, who: move?.who ?? row.counterpartyName, what: move?.about ?? row.purpose,
-      sure: isSure(found), recorded, books: move, elsewhere: !!move || (!!line && theirs.has(line.bankAccountId)),
+      sure: isSure(found), recorded, named: !!move?.crmPaymentId || !!best?.reasons.some((reason) => reason !== "amount" && reason !== "day"), books: move, elsewhere: !!move || (!!line && theirs.has(line.bankAccountId)),
     }
   }
   return [

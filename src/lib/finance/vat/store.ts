@@ -4,7 +4,10 @@
  * sent there by a person, and «sent» here only says that it was.
  *
  * Money from customers comes from the payments of CRM invoices and from the lines of the bank statement that are not
- * a recorded payment. In Azerbaijan a company pays the price to the bank account and the VAT to the deposit account, so
+ * a recorded payment — nor one still unanswered in which the bank names a payment already written down by hand: «Bank»
+ * and the panel read it as that payment (bank-statement/store.ts `uncheckedMoves`), and until 2026-12-28 this tab asked
+ * about it and counted the same money twice. The same sum alone is not enough here: a sale passed over in silence is VAT
+ * not declared, so such a line is still asked about. In Azerbaijan a company pays the price to the bank account and the VAT to the deposit account, so
  * money that came through the bank from a company is read as without VAT, money recorded by hand as the whole sum; a
  * person can say otherwise for any receipt.
  */
@@ -14,6 +17,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { zoneDay } from "@/lib/sequence-touch-digest"
+import { uncheckedMoves } from "@/lib/finance/bank-statement/store"
 import type { VatUnsupported } from "@/lib/finance/vat-declaration"
 import {
   dueDay, lastDay, monthOf, vatMonths,
@@ -73,7 +77,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
   const until = dateOf(lastDay(upTo))
   const day = (at: Date) => at.toISOString().slice(0, 10)
 
-  const [invoiceRows, paymentRows, answers, sent, bankLines, crmPayments] = await Promise.all([
+  const [invoiceRows, paymentRows, answers, sent, bankLines, crmPayments, unchecked] = await Promise.all([
     prisma.eQaimeInvoice.findMany({
       where: { organizationId: orgId, ownVoen },
       select: { id: true, serialNumber: true, direction: true, kind: true, status: true, issuedAt: true, counterpartyVoen: true, counterpartyName: true, vatAmount: true, items: true, sourceSerials: true },
@@ -102,7 +106,17 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
       },
       orderBy: [{ paymentDate: "asc" }, { createdAt: "asc" }],
     }),
+    isFirst ? uncheckedMoves(orgId, { gte: since, lte: until }) : [],
   ])
+  /** Lines that bring nothing of their own: a payment counted below, or money moved between the company's own places. */
+  const counted = new Set<string>()
+  /** Payments written by hand that the bank confirms: they came the way the bank's money comes. */
+  const byBank = new Set<string>()
+  for (const move of unchecked) {
+    if (!move.line || move.direction !== "in") continue
+    if (move.books?.transfer) counted.add(move.line.id)
+    else if (move.recorded?.kind === "invoicePayment" && move.named) { counted.add(move.line.id); byBank.add(move.recorded.id) }
+  }
 
   type AnswerRow = { refType: string; refId: string; month: string; answer: string }
   const answerOf = new Map((answers as AnswerRow[]).filter((a) => !a.month).map((a) => [`${a.refType}:${a.refId}`, a.answer]))
@@ -147,6 +161,8 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
       payments.push({ id: `bank:${line.id}`, invoiceId: null, day: day(line.bookedAt), vat: cents(line.amount), label: line.purpose ?? "", byHand: false, name, taxId: line.counterpartyTaxId })
       continue
     }
+    // A person's own word about the line stands.
+    if (!answer && counted.has(line.id)) continue
     if (answer === "not_sale") said.push({ id: `bank:${line.id}`, day: day(line.bookedAt), name, amount: cents(line.amount), answer })
     if (answer === "not_sale" || line.status === "ignored" || line.category === "transfer" || line.category === "refund") {
       if (answer !== "sale_net" && answer !== "sale_gross") continue
@@ -176,7 +192,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
     const answer = answerOf.get(`invoice_payment:${row.id}`) as ReceiptAnswer | undefined
     const on = dayOf(row.paymentDate)
     if (answer === "not_sale") { said.push({ id: `pay:${row.id}`, day: on, name, amount, answer }); continue }
-    const mode = answer === "sale_net" ? "net" : answer === "sale_gross" ? "gross" : row.bankLine && voen ? "net" : "gross"
+    const mode = answer === "sale_net" ? "net" : answer === "sale_gross" ? "gross" : (row.bankLine || byBank.has(row.id)) && voen ? "net" : "gross"
     const done = taken.get(row.invoiceId) ?? { net: 0, paid: 0 }
     let net: number | null
     if (vat > 0 && total > 0) {
