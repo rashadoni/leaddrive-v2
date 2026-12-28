@@ -120,7 +120,7 @@ export function InvoiceBoard() {
   return (
     <div className="grid gap-4 @container" data-testid="invoice-board">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
+        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug={reconcile ? "invoices-reconcile" : monthly ? "invoices-recurring" : "invoices"} variant="label" /></h1>
         {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
           {!own && <>
