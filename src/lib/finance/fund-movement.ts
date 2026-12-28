@@ -12,7 +12,9 @@
  */
 import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
-import { appendDomainEvent, eventProducerVersion } from "@/lib/event-platform"
+import { AggregateVersionConflictError, appendDomainEvent, eventProducerVersion, isUniqueConstraintError } from "@/lib/event-platform"
+import { prisma } from "@/lib/prisma"
+import { runWithTenant } from "@/lib/rls-context"
 
 export type FundMovementType = "deposit" | "withdrawal" | "transfer_in" | "transfer_out" | "auto_allocation"
 
@@ -38,7 +40,10 @@ export interface FundMovementInput {
   /** Positive, at most four decimal places, as text: «12.5000». */
   amount: string
   description: string | null
-  /** What moved it: «manual» from the screen, «rule_payment», «rule_month», «rule_reversal» from a fund rule. */
+  /**
+   * What moved it: «rule_payment», «rule_month», «rule_reversal» — a fund rule; «hand», «bank_line», «payment»,
+   * «taken_back» — «Ayrılmış pul» (src/lib/finance/envelopes); «manual» — the API of the funds.
+   */
   relatedType: string
   relatedId?: string | null
   createdBy?: string | null
@@ -169,4 +174,25 @@ export async function recordFundMovementInTx(tx: Prisma.TransactionClient, input
     eventId: appended.eventId,
     aggregateVersion: appended.aggregateVersion,
   }
+}
+
+/**
+ * One movement in its own transaction (one movement of a fund per transaction, see above). A key already
+ * written means another run counted it: nothing to do. A fund another writer moved at the same instant is asked again.
+ * A new writer of a fund's money does the same: `runWithTenant`, not the bypass.
+ */
+export async function moveFundOnce(orgId: string, work: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      // Always as the organization itself, never under the all-organizations bypass the finance job runs in: the
+      // projection's policy knows only `app.org_id` (migration 20260901100000_fund_event_source_pilot), and the
+      // commit check, reading it as the application, would not find the row and refuse the movement.
+      return await runWithTenant(orgId, () => prisma.$transaction(work)) as boolean
+    } catch (error) {
+      if (isUniqueConstraintError(error)) return false
+      if (error instanceof AggregateVersionConflictError || error instanceof FundChangedConcurrentlyError) continue
+      throw error
+    }
+  }
+  return false
 }
