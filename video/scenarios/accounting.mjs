@@ -31,6 +31,9 @@ const WAITS = (name) => `[data-testid^='vat-waits-']:has-text('${name}')`;
 const ROW = (name) => `[data-testid^='money-row-']:has-text('${name}')`;
 const DEBTOR = (name) => `[data-testid^='debts-party-']:has-text('${name}')`;
 
+const SOLD = (name) => `[data-testid^='invoice-']:has-text('${name}')`;
+const PERSON = (name) => `${tid("access-list")} button:has-text('${name}')`;
+
 export default {
   // ── The first day: what the company has and what it owes ──────────────────
   "accounting-start": {
@@ -227,7 +230,7 @@ export default {
         voice: v("«Kimə zəng edək?» — yalnız gecikənlər qalır, telefonları ilə birlikdə. Zəng etdiniz, pul gəldi — «Ödənişi qəbul et» həmin alıcının ödənişini açır.",
           "«Кому позвонить?» — остаются только опоздавшие, вместе с телефонами. Позвонили, деньги пришли — «Принять оплату» открывает платёж этого покупателя.",
           "Whom to call: only the late ones remain, with their telephones. You called and the money came: Take the payment opens a payment of that customer."),
-        do: async (p, l, h) => { await top(p); await press(p, h, tid("debts-call")); await h.holdUntil(0.4); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-phone-']`); await h.holdUntil(0.72); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-pay-']`); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("debts-call")); await h.holdUntil(0.4); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-phone-']`); await h.holdUntil(0.72); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-phone-'] ~ a`); await h.holdUntil(0.95); },
       },
       {
         voice: v("Bütün siyahıya qayıdırıq və alıcının adına basırıq: hansı qaimə ödənilməyib, ödəniş günü nə vaxt idi və neçə gün gecikir.",
@@ -349,4 +352,109 @@ export default {
   },
 };
 
-export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v, LAST, BEFORE, DEBTOR };
+export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v, LAST, BEFORE, DEBTOR,
+
+  // ── What went back, and a price that has changed ──────────────────────────
+  "accounting-returns": {
+    route: "/warehouse/returns", title: v("Mal geri qayıdıb, qiymət dəyişib", "Товар вернули, цена изменилась", "Goods Returned, a Price Changed"),
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: tid("return-jobs"),
+        voice: v("Üç hal var: alıcı malı qaytarıb, biz təchizatçıya qaytarırıq və ya təchizatçı qiyməti dəyişib. Hər birini satışın və ya alışın öz qaiməsindən yazırıq.",
+          "Случаев три: покупатель вернул товар, мы возвращаем поставщику или поставщик изменил цену. Каждый записываем из самой накладной продажи или покупки.",
+          "There are three cases: a customer has returned goods, we return them to a supplier, or a supplier has changed the price. Each is written from the invoice itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await h.moveTo([tid("job-customer_return")]); await h.holdUntil(0.42); await h.moveTo([tid("job-supplier_return")]); await h.holdUntil(0.6); await h.moveTo([tid("job-receipt_correction")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Dəniz Otel qəhvənin bir hissəsini qaytarıb. Onun satışını tapıb «Seç» basırıq.",
+          "Дениз Отель вернул часть кофе. Находим его продажу и нажимаем «Выбрать».",
+          "Deniz Otel has returned some of the coffee. We find its sale and press Choose."),
+        do: async (p, l, h) => { await show(p, h, SOLD("Dəniz Otel")); await h.holdUntil(0.86); await press(p, h, `${SOLD("Dəniz Otel")} [data-testid^='choose-']`); },
+      },
+      {
+        ready: tid("return-quantity-1"),
+        voice: v("Yalnız bir şey yazırıq: neçə ədəd qayıdıb. Beş. Qiyməti, ƏDV-ni və müqaviləni proqram satışdan özü götürüb.",
+          "Пишем только одно: сколько вернулось. Пять. Цену, НДС и договор программа сама взяла из продажи.",
+          "We type only one thing: how many came back. Five. The price, the VAT and the contract the program has taken from the sale itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await type(p, h, tid("return-quantity-1"), "5", 0.42); await h.holdUntil(0.56); await show(p, h, tid("return-total")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Sağda nə dəyişəcəyi yazılıb: mal anbara qayıdır, alıcının borcu azalır. Pul hələ gəlməmişdisə, heç nə qaytarmaq lazım deyil. Gəlmişdisə, proqram qaytarılacaq məbləği deyir.",
+          "Справа написано, что изменится: товар вернётся на склад, долг покупателя уменьшится. Если денег ещё не было, возвращать нечего. Если были, программа назовёт сумму к возврату.",
+          "On the right is what will change: the goods come back to the warehouse and the customer's debt gets smaller. If no money had come, there is nothing to pay back; if it had, the program names the sum."),
+        do: async (p, l, h) => { await show(p, h, tid("effect-stock")); await h.holdUntil(0.36); await show(p, h, tid("effect-debt")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Keçiririk. Qaytarmaya da e-qaimə yazılır: üç gün vaxt var, alıcı isə onu ayın sonuna qədər təsdiqləməlidir. Nömrəni bura yazırsınız, vaxtı proqram sayır.",
+          "Проводим. На возврат тоже выписывают э-гайме: на это три дня, а покупатель должен подтвердить её до конца месяца. Номер пишете здесь, срок считает программа.",
+          "We post it. A return needs an e-invoice too: there are three days for it, and the customer must confirm it by the end of the month. You type its number here; the program counts the days."),
+        do: async (p, l, h) => { await press(p, h, tid("return-post")); await waitFor(p, tid("return-done")); await h.holdUntil(0.4); await show(p, h, tid("return-eqaime-block")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("İndi qiymət. Təchizatçı qəhvəni on dörd manatdan yox, on yeddidən hesablayıb. «Təchizatçı qiyməti dəyişib» seçib həmin alışı açırıq.",
+          "Теперь цена. Поставщик посчитал кофе не по четырнадцать манатов, а по семнадцать. Выбираем «Поставщик изменил цену» и открываем ту покупку.",
+          "Now the price. The supplier has charged seventeen manats for the coffee, not fourteen. We choose The supplier has changed the price and open that purchase."),
+        do: async (p, l, h) => { await open(p, "/warehouse/returns"); await waitFor(p, tid("job-receipt_correction")); await h.holdUntil(0.5); await press(p, h, tid("job-receipt_correction")); await h.sleep(900); await h.holdUntil(0.84); await press(p, h, `${SOLD("Kofe İdxal")} [data-testid^='choose-'] >> nth=0`); },
+      },
+      {
+        ready: tid("return-price-1"),
+        voice: v("Yeni qiyməti yazırıq. Mal yerində qalır, dəyişən məbləğdir: təchizatçıya borcumuz artır, anbardakı qəhvənin maya dəyəri bahalaşır. Artıq satılmış mal yenidən hesablanmır.",
+          "Пишем новую цену. Товар остаётся на месте, меняется только сумма: долг поставщику растёт, себестоимость кофе на складе тоже. Уже проданный товар не пересчитывается.",
+          "We type the new price. The goods stay where they are, only the sum changes: we owe the supplier more, and the coffee in the warehouse costs more. What is already sold is not counted again."),
+        do: async (p, l, h) => { await type(p, h, tid("return-price-1"), "17", 0.2); await h.holdUntil(0.38); await show(p, h, tid("effect-debt")); await h.holdUntil(0.6); await show(p, h, tid("effect-cost")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Yeni qiyməti keçir» — və hər şey yerindədir: borc, maya dəyəri və ƏDV. Köhnə qaimə olduğu kimi qalır.",
+          "«Провести новую цену» — и всё на месте: долг, себестоимость и НДС. Прежняя накладная остаётся какой была.",
+          "Post the new price, and everything is in its place: the debt, the cost and the VAT. The old invoice stays as it was."),
+        do: async (p, l, h) => { await press(p, h, tid("return-post")); await waitFor(p, tid("return-goods")); await h.holdUntil(0.6); await show(p, h, tid("return-goods")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── Who does what ─────────────────────────────────────────────────────────
+  "accounting-people": {
+    route: "/accounting/settings/access", title: v("Kim nə edir: hüquqlar", "Кто что делает: права", "Who Does What: Rights"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("access-list"),
+        voice: v("Anbardar qiymətləri görməməlidir, satıcı isə uçota toxunmamalıdır. Bunun üçün onlarla qutunu işarələmək lazım deyil: adama işini seçirik, hüquqları proqram özü yazır.",
+          "Кладовщик не должен видеть цены, а продавец — трогать учёт. Для этого не нужно ставить десятки галочек: выбираем человеку его работу, а права программа пишет сама.",
+          "The storekeeper should not see prices, and the salesperson should not touch the books. There are no dozens of boxes to tick: we choose a person's job, and the program writes the rights itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo([tid("access-list")]); await h.holdUntil(0.9); await press(p, h, PERSON("Elvin")); },
+      },
+      {
+        voice: v("Elvin anbarda işləyir. «Anbardar» kartına basırıq.",
+          "Эльвин работает на складе. Нажимаем карточку «Кладовщик».",
+          "Elvin works in the warehouse. We press the card Storekeeper."),
+        do: async (p, l, h) => { await waitFor(p, tid("job-storekeeper")); await h.holdUntil(0.5); await press(p, h, tid("job-storekeeper")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Aşağıda dərhal görünür: nə edə bilər və nə bağlıdır. Anbardar malı qəbul edir, buraxır və sayır, amma qiymətləri və mühasibatı görmür.",
+          "Ниже сразу видно, что он может и что закрыто. Кладовщик принимает товар, отпускает и считает его, но цен и бухгалтерии не видит.",
+          "Below you see at once what he can do and what is closed. The storekeeper receives, releases and counts the goods, but sees neither the prices nor the books."),
+        do: async (p, l, h) => { await show(p, h, tid("access-can")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Hüquqları yadda saxla». Elvin səhifəni yeniləyən kimi yalnız öz işini görəcək.",
+          "«Сохранить права». Как только Эльвин обновит страницу, он увидит только свою работу.",
+          "Save the rights. As soon as Elvin refreshes the page, he sees only his own work."),
+        do: async (p, l, h) => { await press(p, h, tid("access-save")); await h.sleep(900); await h.holdUntil(0.6); await show(p, h, PERSON("Elvin")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Günay satır: ona «Satış meneceri». O, malı satır və qalıqları görür, alış qiymətini isə yox. Adam işini dəyişsə, bura qayıdıb başqa kart seçirsiniz.",
+          "Гюнай продаёт: ей — «Менеджер по продажам». Она продаёт товар и видит остатки, но не закупочную цену. Сменит человек работу — вернётесь сюда и выберете другую карточку.",
+          "Gunay sells: she gets Sales manager. She sells the goods and sees the stock, but not the purchase price. If someone changes jobs, come back here and choose another card."),
+        do: async (p, l, h) => { await press(p, h, PERSON("Günay")); await waitFor(p, tid("job-sales")); await press(p, h, tid("job-sales")); await h.holdUntil(0.46); await show(p, h, tid("access-can")); await h.holdUntil(0.68); await press(p, h, tid("access-save")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Şirkətin admini hər şeyi edə bilir, onun hüququ buradan dəyişmir. Hüquq verməyi də yalnız administrator edir.",
+          "Администратор компании может всё, его права здесь не меняются. И давать права другим может только администратор.",
+          "The company's administrator can do everything, and those rights are not changed here. Only an administrator gives rights to others."),
+        do: async (p, l, h) => { await press(p, h, PERSON("Aysel")); await h.holdUntil(0.5); await show(p, h, tid("access-person")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+};
