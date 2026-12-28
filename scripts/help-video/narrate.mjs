@@ -43,6 +43,15 @@ export function pcmToMp3(pcm, file) {
   execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-codec:a", "libmp3lame", "-q:a", "3", "-f", "mp3", file], { input: pcm, maxBuffer: 1 << 28 })
 }
 
+const EDGE = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08"
+/**
+ * The free voice leaves up to a second of silence after its last word. The film counts that second as speech: its presses
+ * come late, and with the pause between two scenes it made a hole of more than two and a half seconds (2026-12-28).
+ */
+export function withoutTails(from, to) {
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", from, "-af", `${EDGE},areverse,${EDGE},areverse`, "-codec:a", "libmp3lame", "-q:a", "3", "-f", "mp3", to])
+}
+
 async function gemini(lang, text, file) {
   pcmToMp3(await geminiPcm(text, lang), `${file}.part`)
 }
@@ -55,6 +64,8 @@ async function free(lang, text, file) {
     // The service refuses a new Russian phrase about every other time, sometimes with an empty file and no error.
     if (run.status === 0 && existsSync(`${file}.part`) && statSync(`${file}.part`).size > 0 && seconds(`${file}.part`) > text.length * 0.03) {
       rmSync(`${file}.txt`)
+      withoutTails(`${file}.part`, `${file}.cut`)
+      renameSync(`${file}.cut`, `${file}.part`)
       return
     }
     console.log(`    ${lang}: refused, attempt ${attempt} of ${FREE_ATTEMPTS}`)
