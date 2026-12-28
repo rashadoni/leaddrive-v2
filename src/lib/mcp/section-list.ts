@@ -463,6 +463,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["mtm/reports", "Reports of the field team", () => import("@/app/api/v1/mtm/reports/route"), { filters: "type period page limit agentId teamId regionId" }],
     ["mtm/products", "Products the team presents", () => import("@/app/api/v1/mtm/products/route")],
     ["mtm/planograms", "Planograms", () => import("@/app/api/v1/mtm/planograms/route")],
+    ["mtm/merch", "Merchandising: stock, stands and vinyls in pharmacies", () => import("@/app/api/v1/mtm/merch/route")],
     ["mtm/planograms/results", "Results of the shelf checks", () => import("@/app/api/v1/mtm/planograms/results/route"), { filters: "week" }],
     ["mtm/alerts", "Alerts of the field team", () => import("@/app/api/v1/mtm/alerts/route"), { filters: "view resolved type page limit agentId status date" }],
     ["mtm/teams", "Teams", () => import("@/app/api/v1/mtm/teams/route"), { filters: "regionId includeInactive" }],

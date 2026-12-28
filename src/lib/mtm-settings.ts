@@ -29,6 +29,7 @@ import {
   type MtmVisitEvaluationQuestion,
 } from "@/lib/mtm/visit-evaluation-questions"
 import { coerceOrderRuleLevel } from "@/lib/mtm/agent-order-rules"
+import { coerceMerchLevel } from "@/lib/mtm/merch/model"
 
 // F-11: replaces scattered magic numbers in locations/route.ts and mobile/location/route.ts.
 // Defaults match the historical hardcoded values so behavior is identical for orgs
@@ -242,6 +243,14 @@ export const MTM_SETTING_DEFAULTS = {
   // OFF, so nobody finds a section he did not ask for. OFF hides and refuses,
   // it deletes nothing (src/lib/mtm/planogram).
   planogramsEnabled: false,
+  // «Merçendayzinq» (Zeytun, owner 2026-12-28; src/lib/mtm/merch): the stock of
+  // the company's products, its stands and its vinyls, checked on a visit to a
+  // pharmacy. OFF until an administrator turns it on; OFF hides and refuses, it
+  // deletes nothing. Each part is «off» | «ask» | «required».
+  merchandisingEnabled: false,
+  merchStock: "ask",
+  merchStands: "ask",
+  merchVinyl: "ask",
   // «Sifariş qaydaları» (Global Selfcare's brief, owner 2026-12-24): what an
   // agent's order needs — written at the client, on the client's route day,
   // with a shelf photo. Each «off» | «ask» | «required» («Yoxdur / Var /
@@ -311,6 +320,7 @@ function coerce<K extends keyof MtmSettingsShape>(
     }
     return (Array.isArray(raw) ? raw : fallback) as MtmSettingsShape[K]
   }
+  if (key === "merchStock" || key === "merchStands" || key === "merchVinyl") return coerceMerchLevel(raw) as MtmSettingsShape[K]
   if (key === "agentOrderAtClient" || key === "agentOrderRouteDay" || key === "agentOrderShelfPhoto") {
     return coerceOrderRuleLevel(raw) as MtmSettingsShape[K]
   }
