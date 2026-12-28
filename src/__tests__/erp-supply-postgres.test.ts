@@ -275,6 +275,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const mark = async () => (await rows<{ told: boolean }>(`SELECT "toldAt" IS NOT NULL AS "told" FROM "erp_item_supply" WHERE "organizationId" = $1 AND "itemId" = $2`, ORG, jam.id))[0]?.told
     expect(await mark()).toBe(true)
     // It came: the word is taken back, so the next time is a new one.
+    as("admin")
     await write("receipt", 0, [[jam.id, "500"]])
     await run("10")
     expect(await mark()).toBe(false)
