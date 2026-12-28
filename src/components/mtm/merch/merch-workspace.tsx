@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Settings2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { mtmChipClass } from "@/components/mtm/calm-classes"
 import { MtmPageHeader } from "@/components/mtm/page-header"
-import { PackArt, StandArt, VinylArt } from "@/components/mtm/merch/merch-art"
+import { ArtGround, PackArt, StandArt, VinylArt } from "@/components/mtm/merch/merch-art"
 import { merchRequest, type MerchBoard } from "@/components/mtm/merch/merch-client"
 import { SettingsView } from "@/components/mtm/merch/settings-view"
 import { StandsView } from "@/components/mtm/merch/stands-view"
@@ -58,12 +59,12 @@ export function MerchWorkspace() {
     stock: {
       figure: String(board.stock.length ? out.length : board.products.length),
       words: board.stock.length ? t("tile.out", { count: out.length }) : t("tile.products", { count: board.products.length }),
-      art: <span className="flex h-full items-end justify-center gap-4 bg-orange-100 dark:bg-orange-950/60">{(shown.length ? shown : [0, 1, 2, 3].map((id) => ({ id: String(id), zero: false }))).map((product, index) => <span key={product.id} className="relative"><PackArt index={index} className="h-24 w-12" />{product.zero ? <b className="absolute -right-2 top-1 grid h-7 min-w-7 place-items-center rounded-full bg-red-700 text-sm text-white">0</b> : null}</span>)}</span>,
+      art: <span className="relative flex h-full items-end justify-center gap-4"><ArtGround kind="stock" />{(shown.length ? shown : [0, 1, 2, 3].map((id) => ({ id: String(id), zero: false }))).map((product, index) => <span key={product.id} className="relative"><PackArt index={index} className="h-24 w-12" />{product.zero ? <b className="absolute -right-2 top-1 grid h-7 min-w-7 place-items-center rounded-full bg-red-700 text-sm text-white">0</b> : null}</span>)}</span>,
     },
     stands: {
       figure: String(problems || board.stands.length),
       words: problems ? t("tile.standProblems", { count: problems }) : t("tile.stands", { count: board.stands.length }),
-      art: <span className="flex h-full items-end justify-center gap-2 bg-amber-100 dark:bg-amber-950/60">{(problems ? ["OK", "BROKEN", "MISSING"] as const : ["OK", "OK"] as const).map((state, index) => <StandArt key={index} state={state} className="h-28 w-16" />)}</span>,
+      art: <span className="relative flex h-full items-end justify-center gap-2"><ArtGround kind="stands" />{(problems ? ["OK", "BROKEN", "MISSING"] as const : ["OK", "OK"] as const).map((state, index) => <StandArt key={index} state={state} className="relative h-28 w-16" />)}</span>,
     },
     vinyl: {
       figure: String(vinyls.total),
@@ -74,7 +75,7 @@ export function MerchWorkspace() {
 
   return (
     <div className="space-y-5">
-      <MtmPageHeader title={t("title")} description={t("about")} help="mtm-merchandising" actions={<Button variant={tab === "settings" ? "default" : "outline"} aria-pressed={tab === "settings"} onClick={() => open("settings")}><Settings2 aria-hidden="true" />{t("tabs.settings")}</Button>} />
+      <MtmPageHeader title={t("title")} description={t("about")} help="mtm-merchandising" actions={<Button variant="outline" className={mtmChipClass(tab === "settings", "text-foreground")} aria-pressed={tab === "settings"} onClick={() => open("settings")}><Settings2 aria-hidden="true" />{t("tabs.settings")}</Button>} />
       {parts.length ? (
         <div role="tablist" aria-label={t("title")} className={cn("grid gap-3", parts.length > 1 && "sm:grid-cols-2", parts.length > 2 && "lg:grid-cols-3")}>
           {parts.map((part) => (

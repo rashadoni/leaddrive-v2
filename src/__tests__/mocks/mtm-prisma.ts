@@ -184,6 +184,11 @@ export interface MtmPrismaMock {
   mtmPlanogramCheck: ModelMock
   mtmPlanogramPhoto: ModelMock
   mtmPlanogramReport: ModelMock
+  mtmMerchProduct: ModelMock
+  mtmMerchStockCount: ModelMock
+  mtmMerchStand: ModelMock
+  mtmMerchStandCheck: ModelMock
+  mtmMerchVinylCheck: ModelMock
   mtmPresentationSession: ModelMock
   mtmHrmRequest: ModelMock
   mtmRoute: ModelMock
@@ -433,6 +438,11 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmPlanogramCheck: makeModel(),
     mtmPlanogramPhoto: makeModel(),
     mtmPlanogramReport: makeModel(),
+    mtmMerchProduct: makeModel(),
+    mtmMerchStockCount: makeModel(),
+    mtmMerchStand: makeModel(),
+    mtmMerchStandCheck: makeModel(),
+    mtmMerchVinylCheck: makeModel(),
     mtmPresentationSession: makeModel(),
     mtmHrmRequest: makeModel(),
     mtmRoute: makeModel(),

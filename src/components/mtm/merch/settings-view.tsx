@@ -32,7 +32,7 @@ export function SettingsView({ board, onChanged }: { board: MerchBoard; onChange
             const Icon = ICONS[part]
             return (
               <li key={part} className="flex flex-wrap items-center gap-3 py-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border text-orange-700 dark:text-orange-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1 basis-52"><span className="block font-semibold">{t(`tabs.${part}`)}</span><span className="block text-sm text-muted-foreground">{t(`set.what.${part}`)}</span></span>
                 <span role="radiogroup" aria-label={t(`tabs.${part}`)} className="inline-flex gap-0.5 rounded-xl border border-border p-0.5">
                   {MERCH_LEVELS.map((level) => (
