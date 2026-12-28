@@ -1,6 +1,6 @@
 /**
  * «Maliyyə» filmed anew on the screens of December 2026 (owner 2026-12-27: «пересними видеоуроки «Финансов»»): the panel, the
- * invoices, who owes us, what repeats every month, what we pay, the director's consent, the bank, the funds — and two whole
+ * invoices, who owes us, what repeats every month, what we pay, the director's consent, the bank, the money set aside — and two whole
  * ways, a customer's and a supplier's.
  *
  * Recorded on a made-up advertising firm (scripts/help-video/finance-film-seed.mjs). The films press the real buttons: a
@@ -30,6 +30,8 @@ const LAST_MONTH = tid(`month-${((now.getUTCMonth() + 11) % 12) + 1}`);
 const LINES = (name) => `${tid("form-product")}:has-text('${name}')`;
 const PAYMENT = (name) => `${tid("pay-row")}:has-text('${name}')`;
 const INVOICE = (name) => `${tid("invoice-row")}:has-text('${name}')`;
+const ENVELOPE = (name) => `${tid("envelope")}:has-text('${name}')`;
+const dayAfter = (days) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 const BUTTON = (l, words) => `button:has-text('${words[l]}')`;
 /** A customer in the form of an invoice, found by the first letters. */
 const customer = async (p, h, letters, until) => {
@@ -60,10 +62,10 @@ export default {
     scenes: [
       {
         ready: tid("money-today"),
-        voice: v("Maliyyə paneli bir suala cavab verir: pulunuz nə vəziyyətdədir? Yuxarıda bankda və kassada nə qədər olduğu, kimin sizə, sizin kimə borclu olduğunuz yazılıb.",
-          "Панель финансов отвечает на один вопрос: что с вашими деньгами? Сверху видно, сколько лежит в банке и в кассе, кто должен вам и кому должны вы.",
-          "The finance panel answers one question: how is your money doing? At the top you see what is in the bank and in the cash desk, who owes you, and whom you owe."),
-        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo([tid("today-cash")]); await h.holdUntil(0.66); await h.moveTo([tid("today-owed")]); await h.holdUntil(0.84); await h.moveTo([tid("today-owe")]); },
+        voice: v("Maliyyə paneli bir suala cavab verir: pulunuz nə vəziyyətdədir? Yuxarıda bankda və kassada nə qədər olduğu, bunun nə qədərinin sərbəst olduğu, kimin sizə, sizin kimə borclu olduğunuz yazılıb.",
+          "Панель финансов отвечает на один вопрос: что с вашими деньгами? Сверху видно, сколько лежит в банке и в кассе, сколько из этого свободно, кто должен вам и кому должны вы.",
+          "The finance panel answers one question: how is your money doing? At the top you see what is in the bank and in the cash desk, how much of it is free, who owes you, and whom you owe."),
+        do: async (p, l, h) => { await h.holdUntil(0.38); await h.moveTo([tid("today-cash")]); await h.holdUntil(0.56); await h.moveTo([tid("today-free")]); await h.holdUntil(0.72); await h.moveTo([tid("today-owed")]); await h.holdUntil(0.84); await h.moveTo([tid("today-owe")]); },
       },
       {
         voice: v("«Qalacaq» hesabı sizin yerinizə aparır: hamı sizə ödəsə, siz də hamıya ödəsəniz, əlinizdə nə qədər pul qalar.",
@@ -96,9 +98,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([tid("money-figures")]); await h.holdUntil(0.55); await h.moveTo([`${tid("money-row")} >> nth=0`]); await h.holdUntil(0.75); await h.moveTo([`${tid("money-row")} >> nth=2`]); },
       },
       {
-        voice: v("Panelin sonunda bölmələr var: hesab-fakturalar, ödənişlər, bank, fondlar. Hər plitə içində indi nə olduğunu deyir. İlin cədvəlini isə yuxarıdakı Excel düyməsi verir.",
-          "В конце панели стоят разделы: счета, платежи, банк, фонды. Каждая плитка говорит, что в ней сейчас. А таблицу за год даёт кнопка Excel наверху.",
-          "At the end of the panel are the sections: invoices, payments, bank, funds. Each tile says what is in it now. The table for the whole year comes from the Excel button at the top."),
+        voice: v("Panelin sonunda bölmələr var: hesab-fakturalar, ödənişlər, bank, ayrılmış pul. Hər plitə içində indi nə olduğunu deyir. İlin cədvəlini isə yuxarıdakı Excel düyməsi verir.",
+          "В конце панели стоят разделы: счета, платежи, банк, отложенные деньги. Каждая плитка говорит, что в ней сейчас. А таблицу за год даёт кнопка Excel наверху.",
+          "At the end of the panel are the sections: invoices, payments, bank, money set aside. Each tile says what is in it now. The table for the whole year comes from the Excel button at the top."),
         do: async (p, l, h) => { await press(p, h, tid("bank-back")); await waitFor(p, LAST_MONTH, 15000); await show(p, h, tid("panel-wall")); await h.moveTo([tid("panel-tile-invoices")]); await h.holdUntil(0.32); await h.moveTo([tid("panel-tile-pay")]); await h.holdUntil(0.42); await h.moveTo([tid("panel-tile-bank")]); await h.holdUntil(0.66); await top(p); await h.sleep(500); await h.moveTo([tid("panel-excel")]); },
       },
     ],
@@ -604,39 +606,57 @@ export default {
   },
 
   "finance-funds": {
-    route: "/finance?tab=funds", title: v("Fondlar", "Фонды", "Funds"),
-    posterAfterScene: 3,
+    route: "/finance/funds", title: v("Ayrılmış pul", "Отложенные деньги", "Money Set Aside"),
+    posterAfterScene: 0,
     scenes: [
       {
-        ready: "main h3:has-text('Vergi ehtiyatı'), main :text('Vergi ehtiyatı')",
-        voice: v("Fond kənara qoyduğunuz puldur: vergi, bonus, ehtiyat. Pul bankda qalır, amma bilirsiniz ki, onu xərcləmək olmaz.",
-          "Фонд — это деньги, которые вы откладываете: на налоги, премии, про запас. Они лежат в банке, но вы знаете, что тратить их нельзя.",
-          "A fund is money you put aside: for taxes, bonuses, a reserve. It stays in the bank, but you know it is not to be spent."),
-        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo(["main :text('Vergi ehtiyatı')"]); await h.holdUntil(0.94); },
+        ready: tid("funds-hero"),
+        voice: v("Hesabdakı pulun hamısı sizin deyil: vergi və maaş da onun içindədir. Burada görünür ki, nə qədər pul həqiqətən sərbəstdir, nə qədəri isə ayrılıb. Pul hesabınızda qalır, proqram heç nə köçürmür.",
+          "Не все деньги на счёте ваши: в них сидят налоги и зарплата. Здесь видно, сколько на самом деле свободно, а сколько отложено. Деньги остаются на вашем счёте, программа ничего не переводит.",
+          "Not all the money on the account is yours: the taxes and the salaries sit in it. Here you see how much is really free, and how much is set aside. The money stays on your account, the program transfers nothing."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await h.moveTo([tid("funds-free")]); await h.holdUntil(0.6); await h.moveTo([`${tid("funds-cut")} a >> nth=0`]); await h.holdUntil(0.95); },
       },
       {
-        voice: v("Yenisini yaradaq: «Yeni fond», ad və hədəf məbləği. Hədəf yazmasanız da olar.",
-          "Создадим новый: «Новый фонд», название и целевая сумма. Цель можно и не указывать.",
-          "Let us make a new one: New Fund, its name and the target sum. The target may be left out."),
-        do: async (p, l, h) => { await press(p, h, `main ${BUTTON(l, { az: "Yeni fond", ru: "Новый фонд", en: "New Fund" })}`); await h.sleep(500); await type(p, h, "[role=dialog] input >> nth=0", { az: "Bonus fondu", ru: "Фонд премий", en: "Bonus fund" }[l], 0.44); await type(p, h, "#fund-target", "3000", 0.62); await h.holdUntil(0.76); await press(p, h, `[role=dialog] ${BUTTON(l, { az: "Yarat", ru: "Создать", en: "Create" })}`); },
+        voice: v("Bank vergini köçürüb, proqram isə soruşur: bu məbləğ vergi zərfindən götürülsün? «Hə, götür» basırıq. Cavab verməsəniz, özü heç nə götürmür.",
+          "Банк перевёл налог, и программа спрашивает: взять эту сумму из конверта с налогами? Нажимаем «Да, взять». Без вашего ответа она ничего не берёт.",
+          "The bank has sent a tax, and the program asks: take this sum out of the tax envelope? We press Yes, take it. Without your answer it takes nothing."),
+        do: async (p, l, h) => { await waitFor(p, tid("ask-take")); await h.holdUntil(0.3); await h.moveTo([tid("ask-take")]); await h.holdUntil(0.68); await press(p, h, tid("ask-take")); await h.holdUntil(0.95); },
       },
       {
-        voice: v("Hər dəfə əllə pul qoymamaq üçün «Qaydalar» var. Vergi ehtiyatının qaydalarını açaq.",
-          "Чтобы не откладывать каждый раз руками, есть «Правила». Откроем правила налогового запаса.",
-          "So that you do not put money in by hand each time, there are Rules. Let us open the rules of the tax reserve."),
-        do: async (p, l, h) => { await h.sleep(900); await h.holdUntil(0.62); await press(p, h, `main ${BUTTON(l, { az: "Qaydalar", ru: "Правила", en: "Rules" })} >> nth=0`); await waitFor(p, tid("fund-rule-new")); },
+        voice: v("Hər zərf deyir ki, pul vaxtında yığılacaq, yoxsa yox. Maaş üçün çatmır, nə qədər çatmayacağı da yazılıb. Yuxarıdakı düymə bu məbləği sərbəst puldan ayırır.",
+          "Каждый конверт говорит, успеет ли собраться сумма. На зарплату не хватает, и написано сколько. Кнопка наверху откладывает эту сумму из свободных денег.",
+          "Each envelope says whether the money will be there in time. There is not enough for the salaries, and it says how much is missing. The button at the top sets that sum aside from the free money."),
+        do: async (p, l, h) => { await show(p, h, `${ENVELOPE("Maaş")} ${tid("envelope-state")}`); await h.holdUntil(0.56); await top(p); await h.sleep(500); await h.moveTo([tid("funds-add")]); await h.holdUntil(0.8); await press(p, h, tid("funds-add")); await h.holdUntil(0.96); },
       },
       {
-        voice: v("Qayda iki cürdür: müştərinin hər ödənişindən faiz, ya da hər ay eyni məbləğ. Birincini seçirik, adını və on faizi yazırıq.",
-          "Правила бывают двух видов: процент от каждой оплаты клиента или одна сумма каждый месяц. Берём первое, пишем название и десять процентов.",
-          "There are two kinds of rules: a percent of every customer payment, or the same sum every month. We take the first, write its name and ten percent."),
-        do: async (p, l, h) => { await h.holdUntil(0.18); await h.moveTo([`${tid("fund-rule-new")} [role=radio] >> nth=0`]); await h.holdUntil(0.4); await h.moveTo([`${tid("fund-rule-new")} [role=radio] >> nth=1`]); await h.holdUntil(0.54); await h.click([`${tid("fund-rule-new")} [role=radio] >> nth=0`]); await type(p, h, "#fund-rule-name", { az: "Vergi üçün", ru: "На налоги", en: "For taxes" }[l], 0.76); await type(p, h, "#fund-rule-value", "10", 0.9); },
+        voice: v("Yeni zərf yaradaq. Nəyə pul ayırdığımızı seçirik: böyük alış. Sonra adını, məbləği və pulun lazım olduğu günü yazırıq.",
+          "Создадим новый конверт. Выбираем, на что откладываем: крупная покупка. Потом пишем название, сумму и день, к которому нужны деньги.",
+          "Let us create a new envelope. We choose what it is for: a big purchase. Then we write its name, the sum, and the day the money is needed by."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("funds-new")); await waitFor(p, tid("envelope-form"), 15000); await h.holdUntil(0.34); await press(p, h, tid("form-kind-purchase"));
+          await h.holdUntil(0.5); await p.locator(tid("form-name")).first().fill("", { timeout: 4000 }).catch(() => missing("form-name")); await type(p, h, tid("form-name"), "Yeni kamera", 0.66);
+          await type(p, h, tid("form-goal"), "3000", 0.8); await show(p, h, tid("form-due")); await p.locator(tid("form-due")).first().fill(dayAfter(60), { timeout: 4000 }).catch(() => missing("form-due")); await h.holdUntil(0.96);
+        },
       },
       {
-        voice: v("Əlavə edirik. Bu gündən müştəri hər dəfə ödəyəndə payı fonda özü düşür. Ödəniş geri alınarsa, pay da geri qayıdır.",
-          "Добавляем. С этого дня с каждой оплаты клиента доля уходит в фонд сама. Отменили оплату — вернётся и доля.",
-          "We add it. From today, each time a customer pays, the share goes into the fund by itself. If the payment is taken back, so is the share."),
-        do: async (p, l, h) => { await h.holdUntil(0.04); await press(p, h, `${tid("fund-rule-new")} ${BUTTON(l, { az: "Qayda əlavə et", ru: "Добавить правило", en: "Add the rule" })}`); await h.holdUntil(0.94); },
+        voice: v("Sağda dərhal görünür: belə getsə, pul vaxtında yığılmayacaq. Müştərilərin ödənişinə görə hesablanır. Hər ödənişdən neçə faiz ayırmaq lazım olduğunu proqram özü deyir. Basırıq, indi çatır. Zərfi yaradırıq.",
+          "Справа сразу видно: так к сроку не соберётся. Считается по тому, как платят ваши клиенты. Какой процент с каждой оплаты нужен, программа говорит сама. Нажимаем, теперь хватает. Создаём конверт.",
+          "On the right you see at once: at this pace it will not be there in time. It is counted from how your customers pay. The program itself says what percentage of every payment is needed. We press it, and now it is enough. We create the envelope."),
+        do: async (p, l, h) => { await show(p, h, tid("form-outcome")); await h.holdUntil(0.6); await press(p, h, tid("form-enough")); await h.holdUntil(0.76); await show(p, h, tid("form-share-sum")); await h.holdUntil(0.88); await press(p, h, tid("form-save")); await waitFor(p, tid("funds-hero"), 15000); },
+      },
+      {
+        route: "/finance/pay", ready: tid("pay-row"),
+        voice: v("Ödəyəndə bu pul yada düşür. Kataloqun ödənişi altında yazılıb ki, pulu artıq ayrılıb. «Ödə» basırıq, zərf seçilmiş durur. Ödənişi yazırıq, və məbləğ zərfdən özü çıxır.",
+          "Когда вы платите, программа об этих деньгах напомнит. Под платежом за каталог написано, что деньги уже отложены. Нажимаем «Оплатить», конверт уже выбран. Записываем оплату, и сумма сама уходит из конверта.",
+          "When you pay, the program remembers this money. Under the payment for the catalogue it says the money is already set aside. We press Pay, and the envelope is already chosen. We write the payment, and the sum leaves the envelope by itself."),
+        do: async (p, l, h) => { await show(p, h, tid("set-aside")); await h.holdUntil(0.46); await press(p, h, `${PAYMENT("Rəngli Çap")} ${tid("row-pay")}`); await waitFor(p, tid("pay-envelope")); await show(p, h, tid("pay-envelope")); await h.holdUntil(0.76); await press(p, h, tid("pay-go")); await h.holdUntil(0.97); },
+      },
+      {
+        route: "/finance/funds", ready: tid("funds-hero"),
+        voice: v("Zərfin adına basın: necə dolduğu, hər məbləğin haradan gəldiyi orada yazılıb. Özü dolmasını bir düymə ilə söndürmək olar. Zərf daha lazım deyilsə, bağlayırsınız: pul yenidən sərbəst olur, tarixçəsi qalır.",
+          "Нажмите на название конверта: там видно, как он наполнялся и откуда каждая сумма. Пополнение выключается одной кнопкой. Конверт больше не нужен — закрываете его: деньги снова свободны, история остаётся.",
+          "Press the name of an envelope: there you see how it filled, and where every sum came from. Filling by itself is switched off with one button. When an envelope is no longer needed, you close it: the money is free again, and its history stays."),
+        do: async (p, l, h) => { await h.holdUntil(0.05); await press(p, h, `${ENVELOPE("Vergilər")} h2 a`); await waitFor(p, tid("envelope-hero"), 15000); await show(p, h, tid("envelope-moves")); await h.holdUntil(0.42); await show(p, h, tid("envelope-rules")); await h.holdUntil(0.7); await show(p, h, tid("envelope-close")); await h.holdUntil(0.96); },
       },
     ],
   },

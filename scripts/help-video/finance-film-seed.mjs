@@ -208,8 +208,11 @@ async function money() {
   await as(DIRECTOR);
 
   await api("PUT", "/api/finance/bank/cash", { amount: 640, currency: "AZN" });
-  const fund = await api("POST", "/api/finance/funds", { name: "Vergi ehtiyatı", targetAmount: 6000, currency: "AZN", color: "#16a34a" });
-  await api("POST", `/api/finance/funds/${(fund.fund ?? fund).id}/transactions`, { type: "deposit", amount: 2400, description: "İlk ayırma" });
+  // What of it is not the firm's own: the tax comes together in time, the salaries do not.
+  for (const [name, kind, goal, due, percent, sum] of [["Vergilər", "tax", 900, 18, 5, 700], ["Maaş", "salary", 4200, 8, 20, 2600]]) {
+    const { id } = await api("POST", "/api/finance/envelopes", { name, kind, goal, dueOn: day(due), repeats: true, currency: "AZN", how: "share", percent, monthly: null, requestKey: randomUUID() });
+    await api("POST", `/api/finance/envelopes/${id}/move`, { direction: "in", amount: sum, requestKey: randomUUID() });
+  }
   await api("POST", "/api/v1/recurring-invoices", { title: "Sosial şəbəkə idarəsi", companyId: ids["Xəzər Otel MMC"], frequency: "monthly", intervalCount: 1, startDate: inMonth(-1, 1), currency: "AZN", taxRate: 0.18, includeVat: true, paymentTerms: "net15", recipientEmail: "xezer@numune.example", items: [{ name: "Sosial şəbəkə idarəsi, 1 ay", quantity: 1, unitPrice: 1000 }] });
 
   // The week the bank has seen and the program has not: two it finds itself, four it asks about.
