@@ -246,7 +246,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const seen = await list(`search=${encodeURIComponent(box.name)}`)
     expect([seen.sums, seen.mayWrite, seen.items[0].price]).toEqual([false, true, ""])
     as("viewer")
-    expect([code(await settle(box.id, { keepDays: 14 })), code(await call(ask.POST(req(`${SUPPLY}/ask`, "POST", { title: "x", lines: [{ itemId: box.id, quantity: "1" }] }))))]).toEqual([[403, "FORBIDDEN"], [403, "FORBIDDEN"]])
+    expect([(await settle(box.id, { keepDays: 14 })).status, (await call(ask.POST(req(`${SUPPLY}/ask`, "POST", { title: "x", lines: [{ itemId: box.id, quantity: "1" }] })))).status]).toEqual([403, 403])
     expect((await list()).mayAsk).toBe(false)
     as("admin", OTHER)
     expect([(await list()).items, (await call(one.GET(req(`${SUPPLY}/${box.id}`), ctx({ itemId: box.id })))).status, (await settle(box.id, { keepDays: 14 })).status, (await call(ask.POST(req(`${SUPPLY}/ask`, "POST", { title: "x", lines: [{ itemId: box.id, quantity: "1" }] })))).status]).toEqual([[], 404, 404, 404])

@@ -55,15 +55,15 @@ export async function tellSupply(orgId: string): Promise<number> {
 
 export async function runSupplyMornings(now: Date): Promise<SupplyMorning> {
   const run: SupplyMorning = { organizations: 0, told: 0, failed: 0 }
-  const holders = (await prisma.$queryRaw`SELECT DISTINCT "organizationId" AS "id" FROM "wh_balances" WHERE "quantity" <> 0`) as { id: string }[]
-  if (!holders.length) return run
-  const organizations: Org[] = await prisma.organization.findMany({ where: { id: { in: holders.map((one) => one.id) }, isActive: true }, select: { id: true, settings: true, plan: true, addons: true, features: true, modules: true } })
+  // The tables of the books answer one company at a time, by its own name (even past the policy): who has goods is asked inside.
+  const organizations: Org[] = await prisma.organization.findMany({ where: { isActive: true }, select: { id: true, settings: true, plan: true, addons: true, features: true, modules: true } })
   for (const org of organizations) {
     if (!orgFieldsHaveModule(org, "warehouse")) continue
     try {
       await runWithTenant(org.id, async () => {
         const hour = Number((await organizationClock(org.id))(now).slice(11, 13))
         if (hour < SUPPLY_NOTICE_HOURS.from || hour >= SUPPLY_NOTICE_HOURS.to) return
+        if (!(await prisma.whBalance.findFirst({ where: { organizationId: org.id, quantity: { not: 0 } }, select: { itemId: true } }))) return
         rememberRoleAccess(org.id, org.settings)
         run.organizations += 1
         run.told += await tellSupply(org.id)
