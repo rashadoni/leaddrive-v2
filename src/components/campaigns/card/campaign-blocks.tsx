@@ -20,7 +20,7 @@ export function Row({ label, children, testId, hint }: { label: ReactNode; child
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5" data-testid={testId}>
       <span className="flex min-w-0 items-center gap-1 text-muted-foreground">{label}{hint && <InfoHint text={hint} size={13} />}</span>
-      <span className="min-w-0 text-right font-semibold tabular-nums [overflow-wrap:anywhere]">{children}</span>
+      <span className="max-w-[70%] shrink-0 text-right font-semibold tabular-nums [overflow-wrap:anywhere]">{children}</span>
     </div>
   )
 }
