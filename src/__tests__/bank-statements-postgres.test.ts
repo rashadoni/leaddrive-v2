@@ -24,6 +24,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.FINANCE_OPEN_ITEMS_TEST_DATABASE_URL
 if (!adminUrl && process.env.FINANCE_OPEN_ITEMS_DB_GATE === "required") {
@@ -59,6 +60,8 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const ORG = "org-bank"
 const OTHER = "org-bank-other"
+/** One transfer for several invoices is tried in a company of its own: the sums above are counted to the coin. */
+const MANY = "org-bank-many"
 const OURS = "AZ21NABZ00000000137010001944"
 const THEIRS = "AZ77AIIB33070019440100111111"
 const RLS_TABLES = ["invoices", "invoice_payments", "bills", "bill_payments", "payment_orders", "payment_registry_entries", "companies", "audit_logs", "bank_accounts"]
@@ -143,9 +146,11 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // As production has it before the migration: no statement tables, no column for the columns.
     // «ƏDV» payments point at a statement line (a later migration): out of the way before the table is made anew.
-    sql(scratch!.adminDb, `DROP TABLE "vat_payments"; DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; DROP TABLE "expense_answers"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
+    sql(scratch!.adminDb, `DROP TABLE "vat_payments"; DROP TABLE "bank_line_parts"; DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; DROP TABLE "expense_answers"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270221090000_bank_statements/migration.sql"), "utf8"))
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270409090000_expense_answers/migration.sql"), "utf8"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270412113000_bank_line_parts/migration.sql"), "utf8"))
+    sql(scratch!.adminDb, organizationForeignKeys())
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}";
       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
@@ -165,7 +170,7 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     file = await import("@/app/api/finance/bank/statements/[id]/export/route")
     money = await import("@/app/api/finance/money/route")
     await inOrg(async () => {
-      for (const id of [ORG, OTHER]) {
+      for (const id of [ORG, OTHER, MANY]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: false, finance: true }, settings: { invoice: { defaultCurrency: "AZN" } } } })
       }
       account = (await prisma.bankAccount.create({ data: { organizationId: ORG, accountName: "Əsas hesab", bankName: "Bank", accountNumber: OURS, currency: "AZN", isDefault: true } })).id
@@ -427,6 +432,210 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
       as("admin", OTHER)
       expect((await get()).status).toBe(404)
       expect(states((await read(money.GET(req("/api/finance/money?period=2026-12")))).data)).toEqual({})
+    })
+  })
+
+  describe("one transfer for several invoices", () => {
+    const IBAN = "AZ21NABZ00000000137010005555"
+    let own = ""
+    let advance!: typeof import("@/app/api/v1/invoices/[id]/advance/route")
+    let billAdvance!: typeof import("@/app/api/finance/payables/[id]/advance/route")
+    let invoices!: typeof import("@/app/api/v1/invoices/[id]/route")
+    let pay!: typeof import("@/app/api/finance/pay/[id]/route")
+    const divided = (line: Json, rest: string | null = null, on: string[] = line.split.on) => {
+      const { shares } = parts.divide(line.amount, line.split.docs.filter((one: Json) => on.includes(`${one.kind}:${one.id}`)))
+      return { kind: "split", parts: shares.map((share) => ({ kind: share.key.split(":")[0], id: share.key.split(":")[1], amount: share.amount })), rest }
+    }
+    let parts!: typeof import("@/lib/finance/bank-statement/split")
+    const owed = async (...ids: string[]) => {
+      const rows: Json[] = await inOrg(() => prisma.invoice.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, balanceDue: true }, orderBy: { id: "asc" } }))
+      return rows.map((row) => [row.id, row.status, Number(row.balanceDue)])
+    }
+    const partsOf = async (lineId: string) => {
+      const rows: Json[] = await inOrg(() => prisma.bankLinePart.findMany({ where: { lineId }, orderBy: [{ amount: "desc" }, { id: "asc" }] }))
+      return rows.map((row) => [row.kind, row.category, Number(row.amount)])
+    }
+    const takeOwnBack = (id: string) => read(ownUndo.POST(req(`/api/finance/bank/lines/${id}/undo`, "POST"), p({ id })))
+    const useAdvance = (id: string) => read(advance.POST(req(`/api/v1/invoices/${id}/advance`, "POST"), p({ id })))
+    const december = async () => (await read(money.GET(req("/api/finance/money?period=2026-12&currency=AZN&limit=100")))).data
+
+    beforeAll(async () => {
+      parts = await import("@/lib/finance/bank-statement/split")
+      advance = await import("@/app/api/v1/invoices/[id]/advance/route")
+      billAdvance = await import("@/app/api/finance/payables/[id]/advance/route")
+      invoices = await import("@/app/api/v1/invoices/[id]/route")
+      pay = await import("@/app/api/finance/pay/[id]/route")
+      const invoice = (id: string, companyId: string, sum: number, dueDate: string, status = "sent") => ({ id, organizationId: MANY, invoiceNumber: id.toUpperCase(), title: "Mebel", status, totalAmount: sum, balanceDue: sum, currency: "AZN", companyId, issueDate: new Date("2026-11-01"), dueDate: new Date(dueDate) })
+      const bill = (id: string, sum: number) => ({ id, organizationId: MANY, billNumber: id.toUpperCase(), vendorName: "Kağız Anbarı MMC", vendorId: "m-kagiz", title: "Kağız", status: "pending", totalAmount: sum, balanceDue: sum, currency: "AZN", issueDate: new Date("2026-11-25"), dueDate: new Date("2026-12-20") })
+      await inOrg(async () => {
+        own = (await prisma.bankAccount.create({ data: { organizationId: MANY, accountName: "Əsas hesab", bankName: "Bank", accountNumber: IBAN, currency: "AZN", isDefault: true } })).id
+        await prisma.company.createMany({ data: [
+          { id: "m-mebel", organizationId: MANY, name: "«Nümunə Mebel» MMC", voen: "2234567890" }, { id: "m-dost", organizationId: MANY, name: "Dost Ofis MMC", voen: "3334567890" }, { id: "m-kagiz", organizationId: MANY, name: "Kağız Anbarı MMC", category: "supplier" },
+        ] })
+        await prisma.invoice.createMany({ data: [
+          invoice("hf-2026-101", "m-mebel", 300, "2026-11-10"), invoice("hf-2026-102", "m-mebel", 500, "2026-11-20"), invoice("hf-2026-103", "m-mebel", 400, "2026-12-10"),
+          invoice("hf-2026-104", "m-mebel", 100, "2027-01-10", "draft"), invoice("hf-2026-109", "m-dost", 120, "2026-12-10"),
+        ] })
+        await prisma.bill.createMany({ data: [bill("ka-1", 200), bill("ka-2", 150), bill("ka-3", 90)] })
+      })
+    }, 60_000)
+    beforeEach(() => as("manager", MANY))
+
+    it("proposes the invoices the bank names, and is never sure of it by itself", async () => {
+      expect((await upload(own, "many.sta", mt940("1000,00", [
+        ["261205", "C", "800,00", "M1", "/NAME/Nümunə Mebel MMC/REMI/HF-2026-101, HF-2026-102 VÖEN 2234567890"],
+        ["261212", "C", "550,00", "M2", "/NAME/Nümunə Mebel MMC/REMI/Mebel üçün VÖEN 2234567890"],
+        ["261213", "D", "350,00", "M3", "/NAME/Kağız Anbarı MMC/REMI/Kağız dekabr"],
+        ["261214", "D", "500,00", "M4", "/NAME/Kağız Anbarı MMC/REMI/Kağız qabaqcadan"],
+      ], "1500,00", IBAN))).status).toBe(201)
+      const both = await lineWith("HF-2026-101")
+      expect(both).toMatchObject({ sure: false, amount: 800, written: 0, split: { why: "numbers", on: ["invoice:hf-2026-101", "invoice:hf-2026-102"] } })
+      // Everything else this customer owes is under them, nobody else's.
+      expect(both.split.docs.map((one: Json) => one.number)).toEqual(["HF-2026-101", "HF-2026-102", "HF-2026-103"])
+      expect((await lineWith("Kağız dekabr")).split).toMatchObject({ why: "exact", on: ["bill:ka-1", "bill:ka-2"] })
+      expect((await read(sure.POST(req("/api/finance/bank/lines/sure", "POST", { lineIds: [both.id] })))).data.done).toBe(0)
+      // By hand: everything open in this currency, his own first.
+      const all = await read(choices.GET(req(`/api/finance/bank/lines/${both.id}/choices?many=1`), p({ id: both.id })))
+      expect(all.data.map((one: Json) => [one.number, one.own])).toEqual([["HF-2026-101", true], ["HF-2026-102", true], ["HF-2026-103", true], ["HF-2026-109", false]])
+    })
+
+    it("refuses what the person did not see, a rest without a name, and a stranger", async () => {
+      const both = await lineWith("HF-2026-101")
+      const said = divided(both)
+      expect(await decide(both.id, { ...said, parts: [said.parts[0], { ...said.parts[1], amount: 499 }] })).toMatchObject({ status: 409, code: "SPLIT_MOVED" })
+      expect(await decide(both.id, { ...said, parts: [said.parts[0]] })).toMatchObject({ status: 409, code: "REST_UNSAID" })
+      expect(await decide(both.id, { ...said, parts: [said.parts[0]], rest: "expense" })).toMatchObject({ status: 409, code: "REST_UNSAID" })
+      expect((await decide(both.id, { ...said, parts: [said.parts[0], said.parts[0]] })).status).toBe(400)
+      expect(await decide(both.id, { ...said, parts: [...said.parts, { kind: "invoice", id: "inv-13", amount: 1 }] })).toMatchObject({ status: 409, code: "TARGET_GONE" })
+      as("viewer", MANY)
+      expect((await decide(both.id, said)).status).toBe(403)
+      as("admin")
+      expect((await decide(both.id, said)).status).toBe(404)
+      expect(await owed("hf-2026-101", "hf-2026-102")).toEqual([["hf-2026-101", "sent", 300], ["hf-2026-102", "sent", 500]])
+    })
+
+    it("two people at once divide it once; every invoice gets its own payment on the bank's day", async () => {
+      const both = await lineWith("HF-2026-101")
+      const answers = await Promise.all([decide(both.id, divided(both)), decide(both.id, divided(both))])
+      expect(answers.map((one) => one.status).sort()).toEqual([200, 409])
+      expect(await owed("hf-2026-101", "hf-2026-102")).toEqual([["hf-2026-101", "paid", 0], ["hf-2026-102", "paid", 0]])
+      const payments: Json[] = await inOrg(() => prisma.invoicePayment.findMany({ where: { organizationId: MANY }, select: { paymentDate: true, amount: true }, orderBy: { amount: "asc" } }))
+      expect(payments.map((one) => [Number(one.amount), one.paymentDate.toISOString().slice(0, 10)])).toEqual([[300, "2026-12-05"], [500, "2026-12-05"]])
+      expect((await lineWith("HF-2026-101", "done"))).toMatchObject({ outcome: "split", decidedWith: "HF-2026-101, HF-2026-102" })
+      // The bank had one movement: the list has one row, the sums count it once.
+      const list = await december()
+      expect(list.figures).toMatchObject({ came: 800 + 550, went: 350 + 500 })
+      const row = list.rows.filter((one: Json) => one.parts)
+      expect(row).toHaveLength(1)
+      expect(row[0]).toMatchObject({ amount: 800, state: "bank", undo: { kind: "line", id: both.id } })
+      expect(row[0].parts.map((one: Json) => [one.number, one.amount, one.href]).sort()).toEqual([["HF-2026-101", 300, "/invoices/hf-2026-101"], ["HF-2026-102", 500, "/invoices/hf-2026-102"]])
+    })
+
+    it("money over the invoices waits as an advance, and pays the next invoice by one press", async () => {
+      const line = await lineWith("Mebel üçün")
+      expect(line.split).toMatchObject({ why: "over", on: ["invoice:hf-2026-103"] })
+      expect((await decide(line.id, divided(line, "advance"))).status).toBe(200)
+      expect(await partsOf(line.id)).toEqual([["invoice_payment", null, 400], ["other", "advance", 150]])
+      expect((await december()).figures.came).toBe(1350)
+      // The draft only says so; nothing is paid on what was not sent.
+      const card = async () => (await read(invoices.GET(req("/api/v1/invoices/hf-2026-104"), p({ id: "hf-2026-104" })))).data
+      expect((await card()).advance).toMatchObject({ total: 150, currency: "AZN", parts: [{ amount: 150, on: "2026-12-12" }] })
+      expect(await useAdvance("hf-2026-104")).toMatchObject({ status: 409, code: "TARGET_GONE" })
+      // Another customer does not see it.
+      expect((await read(invoices.GET(req("/api/v1/invoices/hf-2026-109"), p({ id: "hf-2026-109" })))).data.advance).toBeNull()
+      expect((await useAdvance("hf-2026-109")).status).toBe(409)
+      await inOrg(() => prisma.invoice.update({ where: { id: "hf-2026-104" }, data: { status: "sent" } }))
+      as("viewer", MANY)
+      expect((await useAdvance("hf-2026-104")).status).toBe(403)
+      as("manager", MANY)
+      const answers = await Promise.all([useAdvance("hf-2026-104"), useAdvance("hf-2026-104")])
+      expect(answers.map((one) => one.status).sort()).toEqual([200, 409])
+      expect(answers.find((one) => one.status === 200)!.data).toEqual({ used: 100, currency: "AZN" })
+      expect(await owed("hf-2026-104")).toEqual([["hf-2026-104", "paid", 0]])
+      expect(await partsOf(line.id)).toEqual([["invoice_payment", null, 400], ["invoice_payment", null, 100], ["other", "advance", 50]])
+      const registry: Json[] = await inOrg(() => prisma.paymentRegistryEntry.findMany({ where: { organizationId: MANY, sourceType: "bank_line" }, select: { amount: true, category: true, counterpartyId: true } }))
+      expect(registry).toEqual([{ amount: 50, category: "bank:advance", counterpartyId: "m-mebel" }])
+      // Nothing new came: the money is what it was.
+      expect((await december()).figures.came).toBe(1350)
+    })
+
+    it("whoever divided it takes all of it back at once, the advance used since then as well", async () => {
+      const line = await lineWith("Mebel üçün", "done")
+      expect((await takeOwnBack(line.id)).status).toBe(200)
+      expect(await owed("hf-2026-103", "hf-2026-104")).toEqual([["hf-2026-103", "sent", 400], ["hf-2026-104", "sent", 100]])
+      expect(await partsOf(line.id)).toEqual([])
+      expect(await inOrg(() => prisma.paymentRegistryEntry.count({ where: { organizationId: MANY, sourceType: "bank_line" } }))).toBe(0)
+      expect(await lineWith("Mebel üçün")).toMatchObject({ status: "new", amount: 550, written: 0 })
+    })
+
+    it("a payment of one invoice taken off elsewhere leaves only its sum to be asked about", async () => {
+      const both = await lineWith("HF-2026-101", "done")
+      const payment: { id: string } = await inOrg(() => prisma.invoicePayment.findFirstOrThrow({ where: { invoiceId: "hf-2026-102" }, select: { id: true } }))
+      as("admin", MANY)
+      expect((await read(invoicePayment.DELETE(req(`/api/v1/invoices/hf-2026-102/payments/${payment.id}`, "DELETE"), p({ id: "hf-2026-102", paymentId: payment.id })))).status).toBe(200)
+      as("manager", MANY)
+      const rest = await lineWith("HF-2026-101")
+      expect(rest).toMatchObject({ id: both.id, status: "new", amount: 500, written: 300, sure: false })
+      expect((await december()).figures.came).toBe(1350)
+      expect(await decide(rest.id, { kind: "invoice", id: "hf-2026-102" })).toMatchObject({ status: 409, code: "PARTLY_ANSWERED" })
+      expect(await decide(rest.id, { kind: "other", category: "income" })).toMatchObject({ status: 409, code: "PARTLY_ANSWERED" })
+      expect((await decide(rest.id, { kind: "split", parts: [{ kind: "invoice", id: "hf-2026-102", amount: 500 }], rest: null })).status).toBe(200)
+      expect(await partsOf(both.id)).toEqual([["invoice_payment", null, 500], ["invoice_payment", null, 300]])
+    })
+
+    it("a payment written by hand before is tied, not written twice, and stays when the line is taken back", async () => {
+      const hand: { id: string } = await inOrg(async () => {
+        await prisma.invoice.update({ where: { id: "hf-2026-104" }, data: { status: "paid", paidAmount: 100, balanceDue: 0 } })
+        return prisma.invoicePayment.create({ data: { organizationId: MANY, invoiceId: "hf-2026-104", amount: 100, currency: "AZN", paymentMethod: "bank_transfer", paymentDate: new Date("2026-12-11") } })
+      })
+      const line = await lineWith("Mebel üçün")
+      expect(line.split.docs.map((one: Json) => one.kind)).toEqual(["invoice", "invoicePayment"])
+      expect((await decide(line.id, divided(line, "surplus", [`invoicePayment:${hand.id}`, "invoice:hf-2026-103"]))).status).toBe(200)
+      expect(await partsOf(line.id)).toEqual([["invoice_payment", null, 400], ["linked_invoice_payment", null, 100], ["other", "surplus", 50]])
+      expect((await december()).figures.came).toBe(1350)
+      expect((await takeOwnBack(line.id)).status).toBe(200)
+      expect(await inOrg(() => prisma.invoicePayment.count({ where: { id: hand.id } }))).toBe(1)
+      expect(await owed("hf-2026-103", "hf-2026-104")).toEqual([["hf-2026-103", "sent", 400], ["hf-2026-104", "paid", 0]])
+    })
+
+    it("one transfer pays two bills; what was sent ahead waits with the supplier and pays the next one", async () => {
+      const two = await lineWith("Kağız dekabr")
+      expect((await decide(two.id, divided(two))).status).toBe(200)
+      const ahead = await lineWith("qabaqcadan")
+      expect(ahead.split).toMatchObject({ why: "over", on: ["bill:ka-3"] })
+      expect((await decide(ahead.id, divided(ahead, "advance"))).status).toBe(200)
+      const bills: Json[] = await inOrg(() => prisma.bill.findMany({ where: { organizationId: MANY }, select: { status: true }, orderBy: { id: "asc" } }))
+      expect(bills.map((one) => one.status)).toEqual(["paid", "paid", "paid"])
+      await inOrg(() => prisma.bill.create({ data: { id: "ka-4", organizationId: MANY, billNumber: "KA-4", vendorName: "Kağız Anbarı MMC", vendorId: "m-kagiz", title: "Kağız", status: "pending", totalAmount: 1000, balanceDue: 1000, currency: "AZN", issueDate: new Date("2026-12-15"), dueDate: new Date("2027-01-15") } }))
+      const card = async () => (await read(pay.GET(req("/api/finance/pay/bill-ka-4"), p({ id: "bill-ka-4" })))).data
+      expect((await card()).advance).toMatchObject({ total: 410, parts: [{ on: "2026-12-14" }] })
+      expect((await read(billAdvance.POST(req("/api/finance/payables/ka-4/advance", "POST"), p({ id: "ka-4" })))).data).toEqual({ used: 410, currency: "AZN" })
+      const after = await card()
+      expect(after).toMatchObject({ advance: null, row: { balance: 590 }, payments: [{ amount: 410, confirmed: { at: "2026-12-14", account: "Əsas hesab" } }] })
+      expect((await december()).figures.went).toBe(850)
+      // The balance of the account is the bank's own: a part of its line is not taken off it once more.
+      const { loadAccountsNow } = await import("@/lib/finance/accounts-now")
+      expect(await rls.runWithTenant(MANY, () => loadAccountsNow(MANY))).toMatchObject([{ amount: 1500, closing: 1500 }])
+    })
+
+    it("the database keeps the parts within the line, says what each of them is, and shows them to nobody else", async () => {
+      const line = await lineWith("Mebel üçün")
+      const put = (data: Json) => inOrg(() => prisma.bankLinePart.create({ data: { organizationId: MANY, lineId: line.id, ...data } as never }))
+      await expect(put({ kind: "other", category: "advance", amount: 10 })).rejects.toThrow()
+      const entry: { id: string } = await inOrg(() => prisma.paymentRegistryEntry.create({ data: { organizationId: MANY, direction: "incoming", amount: 551, currency: "AZN", counterpartyName: "X", sourceType: "bank_line", sourceId: line.id, paymentDate: new Date("2026-12-12") } }))
+      await expect(put({ kind: "other", category: "advance", registryEntryId: entry.id, amount: 551 })).rejects.toThrow(/BANK_LINE_PARTS_OVER_LINE/)
+      await expect(put({ kind: "other", category: "lunch", registryEntryId: entry.id, amount: 5 })).rejects.toThrow()
+      await inOrg(() => prisma.paymentRegistryEntry.delete({ where: { id: entry.id } }))
+      expect(await rls.runWithTenant(OTHER, () => prisma.bankLinePart.count())).toBe(0)
+      const divided: Json = await inOrg(() => prisma.bankLinePart.findFirstOrThrow({ where: { organizationId: MANY }, select: { line: { select: { statementId: true } } } }))
+      as("admin", MANY)
+      expect(await read(statement.DELETE(req(`/api/finance/bank/statements/${divided.line.statementId}`, "DELETE"), p({ id: divided.line.statementId })))).toMatchObject({ status: 409, code: "STATEMENT_DECIDED" })
+    })
+
+    it("goes with its organization", async () => {
+      sql(scratch!.adminDb, `SELECT set_config('app.rls_bypass', 'on', false); DELETE FROM "organizations" WHERE "id" = '${MANY}';`)
+      expect(await inOrg(() => prisma.bankLinePart.count({ where: { organizationId: MANY } }))).toBe(0)
+      expect(await inOrg(() => prisma.bankStatementLine.count({ where: { organizationId: MANY } }))).toBe(0)
     })
   })
 

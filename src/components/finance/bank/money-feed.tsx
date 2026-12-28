@@ -126,7 +126,8 @@ function Row({ row, first, account, open, canWrite, canDelete, onOpen, onAnswer 
   const kind = words.category(row.category, side)
   // The bank names nobody for its own fee: the row is called by what it is.
   const name = row.who ?? (row.category && row.state !== "new" ? kind : t("ask.nobody"))
-  const what = row.what ?? row.doc?.number ?? (row.who ? kind : "")
+  const documents = row.parts?.filter((part) => part.number) ?? []
+  const what = documents.length > 0 ? t("split.row", { count: documents.length, numbers: documents.map((part) => part.number).join(", ") }) : row.what ?? row.doc?.number ?? (row.who ? kind : "")
   return (
     <Fragment>
       <div className={rowClass(first)} data-testid="money-row" data-key={row.key} data-state={row.state}>
@@ -161,11 +162,24 @@ function Details({ row, account, kind, canDelete, onDone }: { row: MoneyRow; acc
   return (
     <div className="mx-1 mb-2 grid gap-4 rounded-2xl bg-[#f7f5f3] p-4 @[760px]:ml-[74px] @[760px]:mr-3.5 dark:bg-white/[0.06]" data-testid="money-details">
       <dl className="grid grid-cols-2 gap-x-5 gap-y-3 @[1010px]:grid-cols-4">
-        {fact(t("money.what"), kind)}
-        {fact(t("money.doc"), row.doc?.number ?? t("money.noDoc"))}
+        {!row.parts && fact(t("money.what"), kind)}
+        {!row.parts && fact(t("money.doc"), row.doc?.number ?? t("money.noDoc"))}
         {fact(t("money.account"), account ?? t("money.noAccount"))}
         {row.state !== "new" && row.state !== "nodate" && fact(t(byBank ? "money.confirmedBy" : "money.by"), row.doc?.kind === "books" ? books("name") : row.by ?? t("money.nobody"))}
       </dl>
+      {row.parts && (
+        <div className="grid gap-1" data-testid="money-parts">
+          <span className="text-[13.5px] text-muted-foreground">{t("split.divided")}</span>
+          <ul className="max-w-[640px]">
+            {row.parts.map((part) => (
+              <li key={part.key} className="flex items-baseline justify-between gap-4 border-t py-2 first:border-t-0">
+                {part.href ? <Link href={part.href} className="min-w-0 font-semibold underline decoration-foreground/30 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-current">{part.number}</Link> : <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{words.category(part.category, row.amount < 0 ? "out" : "in")}</span>}
+                <b className="whitespace-nowrap font-bold tabular-nums">{words.money(Math.abs(part.amount), row.currency)}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {row.what && <p className="text-[14.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{row.what}</p>}
       <div className="flex flex-wrap items-center gap-2.5">
         {asking ? <>

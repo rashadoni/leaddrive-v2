@@ -33,6 +33,13 @@ const REVERSED = Prisma.sql`EXISTS (SELECT 1 FROM "erp_documents" r WHERE r."org
 /** A payment of the books stands on this line of a statement: posted or still a draft, it is taken (ERP cards 034a, 040a). */
 const TAKEN = Prisma.sql`EXISTS (SELECT 1 FROM "erp_documents" d WHERE d."organizationId" = l."organizationId" AND d."state" <> 'marked' AND (d."statementLineId" = l."id" OR d."depositLineId" = l."id"))`
 
+/** Those of the invoices a posted sale keeps in the books: their money is taken there (`invoiceInBooks`, for a list). */
+export async function invoicesInBooks(orgId: string, ids: readonly string[]): Promise<ReadonlySet<string>> {
+  if (ids.length === 0 || !(await kept(orgId))) return new Set()
+  const rows = (await prisma.$queryRaw`SELECT DISTINCT d."invoiceId" AS "id" FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."kind" = 'sale' AND d."state" = 'posted' AND d."invoiceId" IN (${Prisma.join([...ids])})`) as { id: string }[]
+  return new Set(rows.map((row) => row.id))
+}
+
 // ─── The bank's statement ────────────────────────────────────────────────────
 
 /**

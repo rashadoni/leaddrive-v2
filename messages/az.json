@@ -12431,14 +12431,17 @@
         "TARGET_GONE": "Bu hesab artıq ödənilib, silinib və ya dəyişib. Səhifəni yeniləyin.",
         "SUM_DIFFERS": "Məbləğ çıxarışdakı məbləğlə üst-üstə düşmür.",
         "ALREADY_LINKED": "Bu ödəniş artıq çıxarışın başqa sətri ilə bağlıdır.",
-        "SUM_TOO_BIG": "Çıxarışdakı məbləğ bu hesab üzrə ödənilməli qalıqdan çoxdur. Bir ödənişlə bir neçə hesab ödənibsə, ödənişləri hesablarda əl ilə qeyd edin.",
+        "SUM_TOO_BIG": "Çıxarışdakı məbləğ bu hesab üzrə qalıqdan çoxdur. «Bir neçə hesab» seçin və pulu bölün.",
         "STATEMENT_DECIDED": "Bu çıxarışın bəzi sətirlərinə artıq baxılıb. Əvvəlcə onları ləğv edin.",
         "STATEMENT_NOT_FOUND": "Bu çıxarış artıq yoxdur.",
         "other": "Alınmadı. Yenidən cəhd edin.",
         "INVOICE_IN_BOOKS": "Bu hesabın pulu «Mühasibat»da qəbul edilir: orada «Bank» səhifəsini açın.",
         "LINE_IN_BOOKS": "Bu hesabın çıxarışı «Mühasibat»da yoxlanılır: cavabı orada yazın.",
         "BILL_IN_BOOKS": "Bu hesab uçota qəbul edilib: ödənişi «Mühasibat»da yazın.",
-        "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin."
+        "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin.",
+        "PARTLY_ANSWERED": "Bu köçürmənin bir hissəsi artıq hesablara yazılıb. Yalnız qalan pulu bölün.",
+        "SPLIT_MOVED": "Hesablardan biri bu arada dəyişib və ya ödənilib. Bölgünü yenidən yoxlayın.",
+        "REST_UNSAID": "Artıq qalan pulun nə olduğunu seçin."
       }
     },
     "eqaime": {
@@ -58775,7 +58778,9 @@
       "transfer": "Öz hesabımıza köçürmə",
       "refund": "Geri qaytarılan pul",
       "income": "Başqa gəlir",
-      "expense": "Başqa xərc"
+      "expense": "Başqa xərc",
+      "advance": "Avans",
+      "surplus": "Artıq pul, qaytarılacaq"
     },
     "money": {
       "whole": "Bütün {year}",
@@ -58828,6 +58833,85 @@
       "nodateSub": "Hesab «ödənilib» deyir, ödəniş yazılmayıb",
       "skipped": "Nəzərə alınmır",
       "own": "Öz hesabınız arasında, sayılmır"
+    },
+    "advance": {
+      "has": "Bu müştərinin {sum} avansı var",
+      "weHave": "Bu təchizatçıda {sum} avansınız var",
+      "came": "{day} tarixində bankdan gəlib, heç bir hesaba yazılmayıb.",
+      "went": "{day} tarixində göndərilib, heç bir hesaba yazılmayıb.",
+      "several": "{count} köçürmədən yığılıb, heç bir hesaba yazılmayıb.",
+      "draft": "Bu hesab göndəriləndən sonra onu avansdan ödəmək olar.",
+      "owedAfter": "Avansdan sonra {left} borc qalacaq.",
+      "stays": "Avansdan {left} qalacaq.",
+      "closes": "Hesab tam bağlanacaq.",
+      "use": "Avansdan {sum} yaz",
+      "used": "Avansdan {sum} yazıldı"
+    },
+    "split": {
+      "many": "Bir neçə hesab",
+      "title": "Bu pul {count} hesabın ödənişidir?",
+      "titleOne": "Bu pul bir hesabın ödənişidir?",
+      "titleIn": "Hansı hesabların ödənişidir?",
+      "titleOut": "Təchizatçının hansı hesablarıdır?",
+      "titleRest": "Qalan {sum} nədir?",
+      "why": {
+        "numbers": "Bank bu nömrələri təyinatda yazıb.",
+        "exact": "Qarşı tərəf eynidir və məhz bu hesabların cəmi köçürməyə bərabərdir.",
+        "oldest": "Bank nömrə yazmayıb. CRM ən köhnə borcdan başlayıb, siz dəyişə bilərsiniz.",
+        "over": "Qarşı tərəf eynidir. Açıq hesabların hamısı bağlanır, pulun bir hissəsi artıq qalır.",
+        "hand": "Hesabları özünüz seçirsiniz. Pul əvvəl vaxtı daha tez çatana yazılır."
+      },
+      "written": "Bu köçürmənin {sum} hissəsi artıq yazılıb. Bölünməyib: {left}.",
+      "bar": "Pulun bölünməsi",
+      "came": "Bankdan gəlib",
+      "went": "Bankdan çıxıb",
+      "all": "Hamısı bölünüb",
+      "unshared": "Hələ bölünməyib",
+      "open": "Açıq hesablar",
+      "late": "{days} gün gecikib",
+      "due": "Son gün {day}",
+      "noDue": "Son günü yoxdur",
+      "recorded": "Əllə yazılmış ödəniş, {day}",
+      "whole": "Tam bağlanır",
+      "part": "{sum} yazılır, {left} borc qalır",
+      "spent": "Pul bitib. Bu hesabı bağlamaq üçün əvvəl başqasının işarəsini götürün.",
+      "notWhole": "Əllə yazılmış ödəniş pulun qalanından çoxdur. Əvvəl başqa hesabın işarəsini götürün.",
+      "dropped": "{numbers} üçün pul qalmadı, işarəsi götürüldü.",
+      "addIn": "Başqa müştərinin hesabını əlavə et",
+      "addOut": "Başqa təchizatçının hesabını əlavə et",
+      "addWhich": "Hansı hesabı əlavə edirsiniz?",
+      "find": "Nömrə, ad və ya məbləğ",
+      "none": "Bu valyutada açıq hesab tapılmadı.",
+      "more": "Daha {count} hesab göstər",
+      "restTitle": "{sum} artıq qalır. Bu nədir?",
+      "restFirst": "Əvvəl bunu seçin, sonra yazılacaq.",
+      "restIn": {
+        "advance": "Avansdır, növbəti hesabı gözləsin",
+        "income": "Başqa gəlirdir",
+        "surplus": "Səhv göndərilib, qaytaracağıq"
+      },
+      "restOut": {
+        "advance": "Avansdır, təchizatçıda qalsın",
+        "expense": "Başqa xərcdir",
+        "surplus": "Artıq göndərmişik, geri istəyəcəyik"
+      },
+      "save": "Hə, {count} hesaba yaz",
+      "saveOne": "Hə, bu hesaba yaz",
+      "saveRest": "Hə, belə yaz",
+      "tick": "Ən azı bir hesabı işarələyin və ya başqa cavab seçin.",
+      "done": "Yazıldı: {count} hesab",
+      "doneRest": "Yazıldı",
+      "payDay": "Ödəniş günü {day}",
+      "paid": "Ödənilib",
+      "still": "Borc qalıb {left}",
+      "advanceIn": "Bu müştərinin növbəti hesabında CRM avansı özü təklif edəcək.",
+      "advanceOut": "Bu təchizatçının növbəti hesabında CRM avansı özü təklif edəcək.",
+      "nextQuestion": "Növbəti sual",
+      "finish": "Bağla",
+      "undoAll": "Səhvdir, hamısını geri al",
+      "undone": "Hamısı geri alındı, sual yenidən gözləyir",
+      "row": "{count} hesab: {numbers}",
+      "divided": "Nəyə bölünüb"
     }
   },
   "bankExpenses": {

@@ -8,6 +8,7 @@
  */
 import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ru from "../../messages/ru.json"
 
@@ -86,7 +87,8 @@ afterEach(async () => {
 })
 
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) }) }
-const show = async (screen: ComponentType) => { await act(async () => { root.render(createElement(screen)) }); await settle() }
+const show = async (screen: ComponentType) => { await act(async () => { root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(screen))) }); await settle() }
+const remount = async (screen: ComponentType) => { await act(async () => { root.unmount() }); root = createRoot(container); await show(screen) }
 const all = () => [...document.body.querySelectorAll<HTMLButtonElement>("button")]
 const button = (text: string) => all().filter((one) => one.textContent?.trim() === text).at(-1)
 const byId = (id: string) => document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
@@ -179,6 +181,25 @@ describe("the invoice's card", () => {
     expect(byId("payments-add")).toBeNull()
     await menu()
     expect(byId("invoice-cancel")).toBeNull()
+  })
+
+  it("the customer's advance pays the invoice by one press, once it is sent and only by who may", async () => {
+    const strip = () => byId("advance-strip")?.textContent?.replace(/\s+/g, " ")
+    invoice = invoiceOf({ status: "draft", sentAt: null, advance: { total: 150, currency: "AZN", parts: [{ id: "p-1", amount: 150, on: "2026-12-12" }] } })
+    answer = (method, path) => (method === "POST" && path === "/api/v1/invoices/inv-1/advance" ? { status: 200, body: { success: true, data: { used: 150, currency: "AZN" } } } : null)
+    await show(InvoicePage)
+    expect(strip()).toBe("У этого клиента есть аванс 150,00 ₼Пришёл на счёт 12 декабря, ни на один счёт не записан. Когда счёт будет отправлен, его можно оплатить авансом.")
+    expect(byId("advance-use")).toBeNull()
+    invoice = invoiceOf({ advance: invoice.advance })
+    await remount(InvoicePage)
+    expect(strip()).toContain("После аванса останется долг 876,00 ₼.")
+    await press(byId("advance-use"))
+    expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/advance", body: null }])
+    expect(said.map((one) => one.replace(/\s+/g, " "))).toEqual(["Из аванса записано 150,00 ₼"])
+    session.data.user.role = "viewer"
+    await remount(InvoicePage)
+    expect(strip()).toContain("150,00 ₼")
+    expect(byId("advance-use")).toBeNull()
   })
 
   it("a payment is taken off only by who may, after a question", async () => {

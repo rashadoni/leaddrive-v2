@@ -106,6 +106,29 @@ describe("files", () => {
       .toEqual([["2026-12-02", "in", "1500", "Nümunə MMC", "1234567890", "77"], ["2026-12-03", "out", "2.5", null, null, null]])
   })
 
+  it("knows whose statement it is however the bank writes the account: without a colon, in groups of four, inside a sentence", async () => {
+    const spaced = ours.replace(/(.{4})/g, "$1 ").trim()
+    for (const above of [`Hesab;${ours}`, `Hesab ${ours};AZN`, `Hesab;${spaced};Valyuta;AZN`, `Müştərinin hesabı № ${spaced} üzrə çıxarış`, `IBAN;${ours.toLowerCase()}`]) {
+      const read = await readStatementFile({ fileName: "x.csv", bytes: Buffer.from(`${above}\nTarix;Təyinat;Mədaxil;Məxaric\n02.12.2026;Satış;100,00;\n`) })
+      if (read.kind !== "read") throw new Error("not read")
+      expect([above, read.statement.account]).toEqual([above, ours])
+    }
+    // A longer number that only begins like an account is none.
+    const other = await readStatementFile({ fileName: "x.csv", bytes: Buffer.from(`Müqavilə;${ours}77\nTarix;Təyinat;Mədaxil;Məxaric\n02.12.2026;Satış;100,00;\n`) })
+    expect(other.kind === "read" && other.statement.account).toBeNull()
+  })
+
+  it("a title above the table does not hide how its cells are divided", async () => {
+    const rows = (by: string) => ["Tarix", "Təyinat", "Mədaxil", "Məxaric"].join(by) + "\n" + ["02.12.2026", "Satış", "100.00", ""].join(by) + "\n"
+    for (const [title, by] of [["Hesabdan çıxarış", ";"], ["Nümunə Bank ASC, Bakı, Nizami 1", ";"], ["Hesabdan çıxarış", ","], ["Çıxarış", "\t"]]) {
+      const read = await readStatementFile({ fileName: "x.csv", bytes: Buffer.from(`${title}\n${rows(by)}`) })
+      expect([title, by, read.kind === "read" && read.statement.lines.map((line) => [line.bookedAt, line.amount, line.purpose])]).toEqual([title, by, [["2026-12-02", "100", "Satış"]]])
+    }
+    // Columns it does not know are still asked about — by their own names, not in one cell.
+    const asked = await readStatementFile({ fileName: "x.csv", bytes: Buffer.from("Çıxarış\nGün;Açıqlama;Pul\n02.12.2026;Satış;1 500,00\n03.12.2026;Kira;-300,00\n") })
+    expect(asked).toMatchObject({ kind: "columns", shape: { sample: expect.arrayContaining([["02.12.2026", "Satış", "1 500,00"]]) } })
+  })
+
   it("reads the balances as the bank writes them with their ending: «Açılış qalığı», «Bağlanış qalığı», «Sona qalıq»", async () => {
     for (const [opening, closing] of [["Açılış qalığı", "Bağlanış qalığı"], ["Əvvələ qalıq", "Sona qalıq"]]) {
       const book = new ExcelJS.Workbook()
