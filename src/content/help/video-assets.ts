@@ -820,8 +820,10 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
   return HELP_VIDEO_AVAILABILITY[entry.slug]?.includes(locale) ?? false
 }
 
+/** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
+const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring"]
 function isHelpVideoPathBlocked(pathname: string) {
-  return HELP_VIDEO_ENTRIES.some(
+  return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
       isHelpVideoBlockedByVoiceover(entry.slug) &&
       entry.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`))

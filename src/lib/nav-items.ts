@@ -45,6 +45,7 @@ import {
   FileCheck2,
   Undo2,
   ReceiptText,
+  UserRoundSearch,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -126,6 +127,8 @@ export interface NavItem {
    * `accessibleNavItems` (menus) applies it. Unknown = shown.
    */
   orgSetting?: NavOrgSettingKey
+  /** A second switch, for a page a company may close inside a section it uses. */
+  alsoSetting?: NavOrgSettingKey
   /** An administrator sees the item even with `orgSetting` off: it holds that switch. */
   orgSettingAdminBypass?: true
   /**
@@ -150,7 +153,7 @@ export interface NavItem {
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
-export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled"] as const
+export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled", "attendanceHiringEnabled"] as const
 export type NavOrgSettingKey = (typeof NAV_ORG_SETTING_KEYS)[number]
 
 /** Attendance and planograms require explicit opt-in, including while loading. */
@@ -632,6 +635,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Positions, the staff list, salaries and job descriptions (owner, 2026-12-23, docs/module-plans/hr-pay-and-orders.md, step 1).
   { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Whom the company looks for and who has applied (owner, 2026-12-28, docs/mockups/personnel-hiring).
+  { tenantCapability: "personnel", href: "/mtm/attendance/hiring", icon: UserRoundSearch, tKey: "personnelHiring", group: "Personnel", orgSetting: "attendanceEnabled", alsoSetting: "attendanceHiringEnabled" },
   // A month of pay: questions, the figures, the bank's list, payslips (owner, 2026-12-25, step 3 of the same plan).
   { tenantCapability: "personnel", href: "/mtm/attendance/payroll", icon: Banknote, tKey: "personnelPayroll", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
@@ -878,7 +883,7 @@ export function isNavItemEnabled(
 /** Attendance stays hidden until opt-in is known; legacy menu behavior is retained. */
 export function isNavItemOrgSettingEnabled(org: OrgNavContext, item: NavItem): boolean {
   if (item.orgSettingAdminBypass && (org.role === "admin" || org.role === "superadmin")) return true
-  return !item.orgSetting || isNavOrgSettingOn(item.orgSetting, org.orgSettings?.[item.orgSetting])
+  return [item.orgSetting, item.alsoSetting].every((key) => !key || isNavOrgSettingOn(key, org.orgSettings?.[key]))
 }
 
 /** What the profile of «Склад» and «Бухгалтерия» says of reading a scope: null — it has no say, and the role decides. The notices ask the same as the menu. */

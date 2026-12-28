@@ -46,10 +46,10 @@ const destinations = {
   review: ['review', ''], 'location-settings': ['settings?tab=location', 'settings'], recordings: ['recordings', null],
   'day-kinds': ['settings?tab=day-kinds', 'settings'], 'request-limits': ['settings?tab=requests', 'settings'], 'hr-access': ['settings?tab=access', 'settings'],
 }
-const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/payroll', '/mtm/attendance/documents', '/mtm/attendance/property', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/analytics', '/mtm/attendance/reports', '/mtm/attendance/company', '/mtm/attendance/settings']
+const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/hiring', '/mtm/attendance/payroll', '/mtm/attendance/documents', '/mtm/attendance/property', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/analytics', '/mtm/attendance/reports', '/mtm/attendance/company', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
-caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order', 'browser-certificate-and-property', 'browser-payroll-month')
+caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-vacancy-and-candidate', 'browser-leaving-order', 'browser-certificate-and-property', 'browser-payroll-month')
 const manifest = {
   version: 1, status: 'RUNNING', headSha: head, workflowSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
@@ -1036,9 +1036,9 @@ try {
     await page.getByTestId('attendance-settings-hub').waitFor({ timeout: 120000 })
     // An administrator sees thirteen cards: reminders, request approval and the
     // checks of marks came from MTM → Settings → Company (owner, 2026-10-18, #882);
-    // kinds of breaks were added on 2026-11-04.
+    // kinds of breaks were added on 2026-11-04, vacancies on 2026-12-28.
     assert.deepEqual(await page.locator('[data-testid^="attendance-settings-card-"]').evaluateAll(cards => cards.map(card => card.dataset.testid.replace('attendance-settings-card-', ''))),
-      ['hours', 'holidays', 'shifts', 'day-kinds', 'breaks', 'reminders', 'requests', 'approval', 'qr', 'location', 'checks', 'access'])
+      ['hours', 'holidays', 'shifts', 'day-kinds', 'breaks', 'reminders', 'requests', 'approval', 'qr', 'location', 'checks', 'hiring', 'access'])
     // The organization switch sits on top of Personnel → Settings (moved from MTM settings).
     await page.getByTestId('attendance-feature-on').waitFor({ timeout: 120000 })
     await page.getByTestId('attendance-settings-card-hours').click()
@@ -1157,6 +1157,27 @@ try {
     await clickResponse(page.getByTestId('change-ask-yes'), `${apiRoot}/employees/${card.id}/changes/${change.id}`)
     await poll(async () => (await page.getByTestId('pay-now-salary').innerText()).includes('950.50'), 'The raise on the card')
     const now = await terms(); assert.equal(now.current.pay.cents, 95050); assert.equal(now.changes[0].state, 'active')
+  })
+  // Hiring (2026-12-28): a vacancy in five questions, a candidate written in, a meeting, an offer, and the vacancy closed.
+  await run('browser-vacancy-and-candidate', 'browser-action+database-backed-http', async () => {
+    const hiring = `${apiRoot}/hiring`
+    await page.goto('/mtm/attendance/hiring'); await page.getByTestId('hiring-empty').waitFor(); await page.getByTestId('hiring-new').click()
+    await page.locator('[data-testid="hiring-position"]', { hasText: 'Fixture clerk' }).click(); await page.getByTestId('hiring-form-next').click()
+    await page.getByTestId('hiring-count-2').click(); await page.getByTestId('hiring-form-next').click()
+    await page.getByTestId('hiring-pay-show').click(); await page.getByTestId('hiring-pay-from').fill('900'); await page.getByTestId('hiring-pay-to').fill('1200'); await page.getByTestId('hiring-form-next').click()
+    await page.getByTestId('hiring-want-russian').click(); await page.getByTestId('hiring-form-next').click()
+    await page.getByTestId('hiring-lead-nobody').click(); await clickResponse(page.getByTestId('hiring-form-next'), hiring)
+    await page.getByTestId('hiring-board-empty').waitFor(); const [vacancy] = (await api('admin', '/hiring')).vacancies
+    assert.deepEqual([vacancy.title, vacancy.headcount, vacancy.pay.fromCents, vacancy.wants], ['Fixture clerk', 2, 90000, ['ready:russian']])
+    await page.getByTestId('hiring-add').click(); await page.getByTestId('candidate-name').fill('Fixture Candidate'); await page.getByTestId('candidate-phone').fill('500000177'); await page.getByTestId('candidate-source-insta').click()
+    await clickResponse(page.getByTestId('candidate-save'), `${hiring}/vacancies/${vacancy.id}/candidates`)
+    await page.getByTestId('hiring-invite').click(); const [candidate] = (await api('admin', `/hiring/vacancies/${vacancy.id}`)).candidates
+    await clickResponse(page.getByTestId('hiring-slot').first(), `${hiring}/candidates/${candidate.id}`)
+    await page.getByTestId('hiring-invitation').waitFor(); await clickResponse(page.getByTestId('hiring-offer'), `${hiring}/candidates/${candidate.id}`)
+    await page.getByTestId('hiring-take-on').waitFor(); assert.equal((await api('admin', `/hiring/candidates/${candidate.id}`)).stage, 'offer')
+    await page.goto(`/mtm/attendance/hiring?vacancy=${vacancy.id}`); assert.equal(await page.getByTestId('hiring-column-offer').getAttribute('data-count'), '1')
+    await page.getByTestId('hiring-close').click(); await clickResponse(page.getByTestId('hiring-close-yes'), `${hiring}/vacancies/${vacancy.id}`)
+    await page.getByTestId('hiring-reopen').waitFor(); assert.ok((await api('admin', '/hiring')).closed.some(one => one.id === vacancy.id))
   })
   // Leaving (2026-12-24): the order, the three papers, the handover list, and the sign-in closed on the last day.
   await run('browser-leaving-order', 'browser-action+database-backed-http', async () => {

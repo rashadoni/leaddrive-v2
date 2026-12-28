@@ -141,7 +141,7 @@ describe("attendance API and server page guards", () => {
       caller(role, actor)
       const response = await readAttendance(new NextRequest("http://localhost:3000/api/v1/mtm/attendance"))
       expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({ success: true, data: { canManageRules } })
+      expect(await response.json()).toEqual({ success: true, data: { canManageRules, hiring: true } })
     },
   )
 
@@ -161,7 +161,7 @@ describe("attendance API and server page guards", () => {
     expect(await getMtmAttendanceAccess(ORG, USER, "viewer")).toMatchObject({ enabled: true, actor: { role: "MANAGER", scopedAgentIds: null }, allEmployeesGrant: true })
     expect(resolveMtmRouteActor).not.toHaveBeenCalled()
     const response = await readAttendance(new NextRequest("http://localhost/api/v1/mtm/attendance"))
-    expect(await response.json()).toEqual({ success: true, data: { canManageRules: false } })
+    expect(await response.json()).toEqual({ success: true, data: { canManageRules: false, hiring: true } })
   })
 
   it("keeps a hidden module closed in the page before loading private attendance", async () => {

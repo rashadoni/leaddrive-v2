@@ -53,7 +53,7 @@ export function useChangeRefusal() {
   }, [d, t])
 }
 
-export async function askJson(url: string, method = "GET", body?: unknown): Promise<{ ok: true; data: never } | { ok: false; body: { code?: string; problem?: string; detail?: { agentIds?: string[] } } | null }> {
+export async function askJson(url: string, method = "GET", body?: unknown): Promise<{ ok: true; data: never } | { ok: false; body: { code?: string; problem?: string; detail?: { agentIds?: string[]; candidateId?: string } } | null }> {
   try {
     const response = await fetch(url, { method, cache: "no-store", ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) })
     const answer = await response.json().catch(() => null)
