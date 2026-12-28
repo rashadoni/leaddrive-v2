@@ -17,6 +17,7 @@ import { REVIEWER_ROLE, reviewerPageClosed } from "@/lib/reviewer-access"
 import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { profileAnswer } from "@/lib/erp/access"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
+import { MerchIcon } from "@/components/mtm/merch/merch-icon"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
   FolderOpen, Laptop, Megaphone,
@@ -148,15 +149,17 @@ export interface NavItem {
    * writes its contract protocols from that catalog, so it keeps the page where it was.
    */
   homeFallback?: { module: ModuleId; group: string }
+  /** The page joins two modules: without the other one the menus do not show it, and its address still opens. */
+  alsoModule?: ModuleId
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
-export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled", "attendanceHiringEnabled"] as const
+export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled", "merchandisingEnabled", "attendanceHiringEnabled"] as const
 export type NavOrgSettingKey = (typeof NAV_ORG_SETTING_KEYS)[number]
 
-/** Attendance and planograms require explicit opt-in, including while loading. */
+/** Attendance, planograms and merchandising require explicit opt-in, including while loading. */
 export function isNavOrgSettingOn(key: NavOrgSettingKey, value: boolean | undefined): boolean {
-  return key === "attendanceEnabled" || key === "planogramsEnabled" ? value === true : value !== false
+  return key === "attendanceEnabled" || key === "planogramsEnabled" || key === "merchandisingEnabled" ? value === true : value !== false
 }
 
 export type SupportNavSection = "work" | "team" | "rules"
@@ -480,6 +483,8 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/sales", icon: PackageMinus, tKey: "warehouseSales", group: "Warehouse", permissionScope: "warehouse" },
   // «Возврат товаров от покупателя», «Возврат товаров поставщику», «Корректировка поступления» (ERP card 040): one page for the three.
   { module: "warehouse", href: "/warehouse/returns", icon: Undo2, tKey: "warehouseReturns", group: "Warehouse", permissionScope: "warehouse" },
+  // «Отчёт производства за смену» (ERP card 047a): the warehouse's side of «Производство», in the menu of a company that has both.
+  { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
   { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/transfers", icon: ArrowRightLeft, tKey: "warehouseTransfers", group: "Warehouse", permissionScope: "warehouse" },
@@ -604,6 +609,7 @@ export const navItems: NavItem[] = [
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/visits", icon: CheckSquare, tKey: "mtmVisits", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/planograms", icon: PlanogramIcon, tKey: "mtmPlanograms", group: "Route & Field", mtmSection: "daily", orgSetting: "planogramsEnabled" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/merchandising", icon: MerchIcon, tKey: "mtmMerch", group: "Route & Field", mtmSection: "daily", orgSetting: "merchandisingEnabled" },
   { module: "mtm", href: "/mtm/promotions", icon: FileBadge, tKey: "mtmPromotions", group: "Route & Field", mtmSection: "daily", orgSetting: "pharmacyPromotionsEnabled" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/customers", icon: Building2, tKey: "mtmCustomers", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/contacts", icon: Users, tKey: "mtmContacts", group: "Route & Field", mtmSection: "reference", orgSetting: "fieldContactsEnabled" },
@@ -925,6 +931,7 @@ export function accessibleNavItems(org: OrgNavContext): NavItem[] {
     isNavItemEnabled(org, item, { ignoreModuleGate: showAll })
     && isNavItemRoleAllowed(org, item)
     && isNavItemOrgSettingEnabled(org, item)
+    && (!item.alsoModule || showAll || hasModule(org, item.alsoModule))
   ).map((item) => navItemAtHome(org, item, showAll))
 }
 

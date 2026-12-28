@@ -128,7 +128,10 @@ export function buildHomeQuality(
   const quality: HomeQuality = { visits: visits.length, atPlace: 0, awayFromPlace: 0, placeUnknown: 0, withPhoto: 0, tooLong: 0, tooShort: 0, longMinutes, shortMinutes }
   for (const visit of visits) {
     const verdict = visitPlaceSummary(visit, options.organizationRadius).verdict
-    if (verdict === "at_point") quality.atPlace += 1
+    // A check-in at the client proves the visit even when the phone sent no position at check-out: on Zeytun's
+    // week that was 24 of 46 visits, all counted «cannot be checked», and «at the client» read 20 of 46 (audit
+    // 2026-12-28). The field reports read the same rule.
+    if (verdict === "at_point" || verdict === "checkout_gps_missing") quality.atPlace += 1
     else if (verdict === "outside") quality.awayFromPlace += 1
     else quality.placeUnknown += 1
     if (visit.photoCount > 0) quality.withPhoto += 1

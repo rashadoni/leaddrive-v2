@@ -22,8 +22,15 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
 export const RETURN_KINDS = ["customer_return", "supplier_return", "receipt_correction"] as const
 export type ReturnKind = (typeof RETURN_KINDS)[number]
 export const isReturnKind = (kind: string): kind is ReturnKind => (RETURN_KINDS as readonly string[]).includes(kind)
+/**
+ * «Отчёт производства за смену» (card 047a, rules B-491–B-499b): one document takes the materials off the warehouse and brings what the workshop made
+ * of them. It has three tables of lines and a composition behind them — `lib/erp/production.ts`.
+ */
+export const PRODUCTION_KIND = "production"
+export type ProductionKind = typeof PRODUCTION_KIND
+export const PRODUCTION_PAGE = "/warehouse/production"
 /** Everything the warehouse sees among its documents. */
-export type StockKind = DocumentKind | ReturnKind
+export type StockKind = DocumentKind | ReturnKind | ProductionKind
 /** The kinds that live in «Склад»: their routes ask the warehouse's right. */
 export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = DOCUMENT_KINDS
 export const isWarehouseKind = (kind: string): kind is DocumentKind => (WAREHOUSE_DOCUMENT_KINDS as readonly string[]).includes(kind)
@@ -51,7 +58,7 @@ export const LINE_FORM: Record<DocumentKind, LineForm> = {
   receipt: "vat", sale: "vat", transfer: "quantity", surplus: "price", writeoff: "quantity", requisition: "quantity", opening: "cost", stocktaking: "count",
 }
 /** The kinds whose lines have sums. */
-export const hasSums = (kind: StockKind): boolean => isReturnKind(kind) || (LINE_FORM[kind] !== "quantity" && LINE_FORM[kind] !== "count")
+export const hasSums = (kind: StockKind): boolean => kind === PRODUCTION_KIND || isReturnKind(kind) || (LINE_FORM[kind] !== "quantity" && LINE_FORM[kind] !== "count")
 /** Where a document of each kind is opened. */
 export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
   receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers",
@@ -92,7 +99,7 @@ const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RE
 type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
 export type BookKind = StockKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, customer_return: `${RETURNS_PAGE}/customer_return`, supplier_return: `${RETURNS_PAGE}/supplier_return`, receipt_correction: `${RETURNS_PAGE}/receipt_correction`,
+  ...DOCUMENT_PAGES, production: PRODUCTION_PAGE, customer_return: `${RETURNS_PAGE}/customer_return`, supplier_return: `${RETURNS_PAGE}/supplier_return`, receipt_correction: `${RETURNS_PAGE}/receipt_correction`,
   operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", vat_writeoff: "/accounting/vat/writeoff", opening_balance: `${OPENING_PAGE}/document`, settlement: `${OPENING_PAGE}/document`, month_operation: `${MONTH_CLOSE_PAGE}/operation`, bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */

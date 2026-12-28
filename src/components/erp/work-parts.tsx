@@ -18,7 +18,7 @@ import { Hint } from "@/components/hint"
 export const KIND_PICTURE: Record<BookKind, string> = {
   receipt: "receive", sale: "sale", transfer: "transfer", surplus: "surplus", writeoff: "writeoff", requisition: "own", opening: "opening", stocktaking: "count", operation: "reversal", advance_invoice: "vat",
   bank_in: "accounting/in", bank_out: "accounting/pay", cash_in: "accounting/cash", cash_out: "accounting/cash", debt_adjustment: "accounting/swap", reconciliation: "documents/signed", vat_offset: "accounting/tax",
-  customer_return: "receive", supplier_return: "transfer", receipt_correction: "cost", vat_writeoff: "writeoff", opening_balance: "opening", settlement: "draft", month_operation: "count",
+  customer_return: "receive", supplier_return: "transfer", receipt_correction: "cost", vat_writeoff: "writeoff", opening_balance: "opening", settlement: "draft", month_operation: "count", production: "production",
 }
 const PICTURE = { sm: ["size-10 rounded-xl", 28], md: ["size-13 rounded-2xl", 36], lg: ["size-16 rounded-[1.15rem]", 46] } as const
 

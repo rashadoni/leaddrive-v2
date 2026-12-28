@@ -674,6 +674,7 @@
     "pharmacyPhoneOrders": "AI operatorun zəngdə və yazışmada qəbul etdikləri",
     "mtmTasks": "Agentə verilən işlər",
     "mtmPlanograms": "Mallar rəfdə necə düzülüb",
+    "mtmMerch": "Apteklərdə stok, stendlər və vinillər",
     "mtmCustomers": "Klinikalar, apteklər, mağazalar",
     "mtmContacts": "Həkimlər, əczaçılar, alıcılar",
     "mtmRequests": "Agentlərin göndərdiyi sorğular",
@@ -818,7 +819,8 @@
     "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
     "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
     "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
-    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı"
+    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı",
+    "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1273,6 +1275,7 @@
     "pharmacyPhoneOrders": "Sifarişlər",
     "mtmTasks": "Tapşırıqlar",
     "mtmPlanograms": "Planoqram",
+    "mtmMerch": "Merçendayzinq",
     "planogramsBadge": "{count} foto yoxlama gözləyir",
     "mtmCustomers": "Müəssisələr",
     "mtmContacts": "Müştərilər",
@@ -1493,7 +1496,8 @@
     "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
     "accountingMonthOpen": "Bağlı ayı aç",
     "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
-    "accountingExpressCheck": "Ekspress-yoxlama"
+    "accountingExpressCheck": "Ekspress-yoxlama",
+    "warehouseProduction": "İstehsaldan anbara"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -14634,6 +14638,8 @@
     "perm_visitPhotos_hint": "Yalnız öz vizitlərində.",
     "perm_planogramOwnShelf": "Ziyarətdə rəfi planoqramla yoxlamaq",
     "perm_planogramOwnShelf_hint": "«Planoqram» bölməsi açıq olanda və yalnız öz mağazalarında.",
+    "perm_merchCheck": "Aptekdə stoku, stendləri və vinilləri yoxlamaq",
+    "perm_merchCheck_hint": "«Merçendayzinq» bölməsi açıq olanda və yalnız öz apteklərində.",
     "perm_presentations": "Müştəriyə təqdimat göstərmək",
     "perm_presentations_hint": "Göstəriş vizitə yazılır.",
     "perm_brandPotential": "Müştərinin brendlər üzrə potensialını yazmaq",
@@ -20008,6 +20014,9 @@
     "achievements": "Nailiyyətlər",
     "selectAgent": "Nailiyyətləri görmək üçün agent seçin",
     "top3Weekly": "Həftəlik Top 3",
+    "top3Monthly": "Bu ayın Top 3",
+    "top3All": "Bütün dövrün Top 3",
+    "scoreFormula": "Bal: vizit — 10, bitmiş tapşırıq — 15, təsdiqlənmiş foto — 5, bitmiş marşrut — 20.",
     "ach_speed_master_label": "Sürət ustası",
     "ach_speed_master_desc": "Bütün marşrutları vaxtında tamamla",
     "ach_photo_champion_label": "Foto çempionu",
@@ -20071,6 +20080,7 @@
         "stateAtCustomer": "Hazırda müştəridə vizit açıqdır.",
         "stateHeading": "Marşrutun növbəti nöqtəsinə gedir: bu gün artıq vizit olub və ya telefon koordinat göndərib.",
         "statePlanDone": "Bu günkü marşrutun bütün nöqtələrinə baş çəkilib.",
+        "stateDayOver": "Bu günkü iş gününü bağlayıb — özü və ya şirkətin saatı ilə. Marşrutun qalan nöqtələrinə yolda sayılmır.",
         "stateNotStarted": "Bu gün üçün marşrut var, amma hələ başlamayıb: nə vizit, nə də telefondan koordinat.",
         "stateUnplanned": "Bu gün vizitlər olub, amma bu gün üçün marşrut yoxdur.",
         "stateLastVisit": "İndi nə vizitdədir, nə də nöqtəyə yoldadır; yanında — bu günkü son viziti.",
@@ -20134,7 +20144,7 @@
       "rowCustomerCreateRequests": "{count, plural, one {Yeni müəssisə sorğusu} other {# yeni müəssisə sorğusu}}",
       "rowRouteChangeRequests": "{count, plural, one {Marşrut dəyişikliyi sorğusu} other {# marşrut dəyişikliyi sorğusu}}",
       "rowRoutesAwaitingPublish": "{count, plural, one {Marşrut dərc olunmayıb} other {# marşrut dərc olunmayıb}}",
-      "rowOlderAlerts": "{count, plural, one {# xəbərdarlıq həll olunmayıb} other {# xəbərdarlıq həll olunmayıb}}",
+      "rowOlderAlerts": "{count, plural, one {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb} other {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb}}",
       "rowPhotosPendingReview": "{count, plural, one {# foto yoxlanılmayıb} other {# foto yoxlanılmayıb}}",
       "rowNoRouteTomorrow": "Sabah üçün marşrut yoxdur",
       "rowNoRouteDate": "{date} üçün marşrut yoxdur",
@@ -20163,6 +20173,7 @@
       "stateAtCustomer": "vizitdə",
       "stateHeading": "yolda",
       "statePlanDone": "plan bitib",
+      "stateDayOver": "günü bitirib",
       "stateNotStarted": "başlamayıb",
       "stateUnplanned": "plansız vizit",
       "stateLastVisit": "vizitdə olub",
@@ -20171,6 +20182,7 @@
       "detailHeading": "→ {customer}, {time}",
       "detailHeadingNoTime": "→ {customer}",
       "detailLastVisit": "{customer}, {time}-dək",
+      "detailDayOver": "Gün bitib · {time}",
       "legendFull": "plan tam",
       "legendPartial": "qismən",
       "legendMissed": "vizit yoxdur",
@@ -20190,7 +20202,7 @@
       "cellOff": "{date}: istirahət günü",
       "setupTitle": "{count, plural, one {Rəqəmlər tam olsun deyə # addım qalıb:} other {Rəqəmlər tam olsun deyə # addım qalıb:}}",
       "setupCustomersWithoutPin": "{count, plural, one {# müəssisəyə xəritədə nöqtə qoyun} other {# müəssisəyə xəritədə nöqtə qoyun}}",
-      "setupContactsUnclassified": "{count, plural, one {# müştəriyə sinif verin} other {# müştəriyə sinif verin}}",
+      "setupContactsUnclassified": "{count, plural, one {Hamısı bir sinifdədir: # müştərini siniflərə bölün} other {Hamısı bir sinifdədir: # müştərini siniflərə bölün}}",
       "setupNoVisitNorms": "Vizit normasını qurun",
       "baseTitle": "Müştəri bazası · {month}",
       "baseTitleCustomers": "Müəssisələr · {month}",
@@ -20621,7 +20633,7 @@
     "cardPlanDetail": "{planned} nöqtədən {done} yerinə yetirilib",
     "cardVisits": "Vizitlər",
     "cardVisitsDetail": "dövr ərzində keçirilib",
-    "cardGps": "GPS qeydi ilə",
+    "cardGps": "Koordinatı var",
     "cardGpsDetail": "{visits} vizitdən {withGps} vizitdə giriş və çıxış koordinatları var",
     "tableTitle": "Agentlər üzrə — əvvəlcə geridə qalanlar",
     "colAgent": "Agent",
@@ -22576,6 +22588,7 @@
         "fieldContacts": "Müştərilər bölməsi",
         "promotions": "Aptek promoları",
         "planograms": "Planoqram",
+        "merchandising": "Merçendayzinq",
         "visitPolicies": "Ziyarət qaydalarını tətbiq et",
         "brandPotential": "Brend potensialı hər agentə ayrıca",
         "excelImports": "Excel-dən yükləmə",
@@ -22612,11 +22625,12 @@
         "fieldContacts": "Həkim, əczaçı və b. bölməsi menyuda və agent tətbiqində.",
         "promotions": "Apteklər üçün promo bölməsi.",
         "planograms": "Agent ziyarətdə rəfi yoxlayır. Kimə açıq — agentin kartında.",
+        "merchandising": "Agent aptekdə stoku, stendləri və vinilləri yoxlayır.",
         "visitPolicies": "«Agent ziyarətdə nə edir»dəki «Məcburi» işarələri işləsin?",
         "brandPotential": "Həkimin brend potensialını hər agent özü yazır, bir rəqəm yox.",
         "excelImports": "Hüququ olan əməkdaş Excel faylını yoxlayıb yükləyir.",
         "gpsHistory": "Yol və dayanacaqlar GPS nöqtələrindən necə sayılır. Adətən dəyişmək lazım deyil.",
-        "implementer": "Hazır ayar faylları. Quraşdırma zamanı LeadDrive mütəxəssisi üçün."
+        "implementer": "Vizit normaları, lüğətlər, KPI — hazır ayar faylları. Quraşdırma zamanı LeadDrive mütəxəssisi üçün."
       },
       "s": {
         "visitSteps": "Yoxdur · Var · Məcburi",
@@ -22662,6 +22676,7 @@
         "fieldContacts": "{on, select, true {bölmə menyuda və agent tətbiqində görünür.} other {bölmə gizlədilib, məlumat silinmir.}}",
         "promotions": "{on, select, true {promo bölməsi görünür.} other {gizlədilib, məlumat silinmir.}}",
         "planograms": "{on, select, true {menyuda «Planoqram» var, agent ziyarətdə rəfi yoxlayır.} other {gizlədilib, məlumat silinmir.}}",
+        "merchandising": "{on, select, true {menyuda «Merçendayzinq» var, agent aptekdə yoxlayır.} other {gizlədilib, məlumat silinmir.}}",
         "visitPolicies": "{on, select, true {«Məcburi» işarəli addımsız agent ziyarəti bitirə bilmir.} other {heç bir addım məcburi deyil — agent istədiyi vaxt bitirir.}}",
         "brandPotential": "{on, select, true {eyni həkimə hər agent öz potensial rəqəmini qoyur.} other {həkimə bir potensial rəqəmi var, hamı onu görür.}}",
         "excelImports": "{on, select, true {hüququ olan əməkdaş Excel faylı yükləyə bilər.} other {Excel-dən yükləmə bağlıdır.}}",
@@ -22925,6 +22940,8 @@
     "hintPharmacyPromotions": "Söndürüldükdə menyudan və agent tətbiqindən gizlədilir; məlumatlar silinmir.",
     "lblPlanograms": "Planoqram",
     "hintPlanograms": "Yandırıldıqda menyuda «Planoqram» görünür, agent isə ziyarətdə rəfi yoxlayır. Kimə açıq olduğu agentin kartında seçilir. Söndürüldükdə gizlədilir, məlumatlar silinmir.",
+    "lblMerchandising": "Merçendayzinq",
+    "hintMerchandising": "Yandırıldıqda menyuda «Merçendayzinq» görünür, agentlərin ziyarətində isə eyni adlı düymə çıxır. Nəyin yoxlanıldığı bölmənin öz parametrlərində seçilir. Söndürüldükdə gizlədilir, məlumat silinmir.",
     "groupLiveMap": "Agentlərin xəritəsi",
     "groupRoutePlanning": "Marşrutun qurulması",
     "groupAttendanceRisk": "İş günü qeydlərinin yoxlanması",
@@ -24841,7 +24858,7 @@
   },
   "mtmReports": {
     "reason": {
-      "NO_GPS": "koordinat yoxdur",
+      "NO_GPS": "yeri yoxlanmır (nöqtə və ya GPS yoxdur)",
       "FAR": "müştəridən uzaqda",
       "SHORT": "çox qısa",
       "LONG": "çox uzun — bitirilməyib"
@@ -24992,6 +25009,7 @@
         "avgHint": "Bitmiş vizitlər; 3 saatdan uzunlar (bitirməyi unudub) sayılmır.",
         "inZone": "Zonada başlanıb",
         "inZoneHint": "Koordinatı və müştəri nöqtəsi olan vizitlərdən neçəsi müştərinin zonasında başlanıb.",
+        "inZoneOf": "{inZone} / {measured} ölçülən vizit · {unknown} ölçülməyib",
         "joint": "Birgə vizit",
         "jointHint": "Agent vizitə başlayanda «rəhbərlə birlikdə» deyib."
       },
@@ -25122,7 +25140,7 @@
       "clientsShown": "Müştərilər",
       "productsShown": "Məhsullar",
       "shows": "Göstərilib",
-      "noGpsVisits": "Koordinatsız",
+      "noGpsVisits": "Yerini yoxlamaq olmur",
       "farVisits": "Uzaqda",
       "shortVisits": "Çox qısa",
       "longVisits": "Çox uzun",
@@ -39732,6 +39750,155 @@
     "autoWhy": {"TOO_TALL": "rəf alçaqdır", "TOO_DEEP": "rəf dayazdır", "NO_ROOM": "yer qalmadı"},
     "count": {"rival": "Rəqiblərin feysinqləri", "extraOwn": "Bizim planda olmayan feysinqlər"}
   },
+  "mtmMerch": {
+    "title": "Merçendayzinq",
+    "about": "Agentlərin apteklərdə gördüyü: məhsulların qalığı, verdiyiniz stendlər və vinillər.",
+    "tabs": {
+      "stock": "Stok",
+      "stands": "Stendlər",
+      "vinyl": "Vinillər",
+      "settings": "Parametrlər"
+    },
+    "level": {
+      "off": "Yoxdur",
+      "ask": "Var",
+      "required": "Məcburi"
+    },
+    "tile": {
+      "out": "{count, plural, other {məhsul haradasa bitib}}",
+      "products": "məhsul siyahıda",
+      "standProblems": "stend yoxdur və ya xarabdır",
+      "stands": "stend verilib",
+      "vinyls": "vinil",
+      "vinylReplace": "vinil, {count} dəyişməli"
+    },
+    "all": "Hamısı",
+    "searchStore": "Aptekin adı və ya ünvanı",
+    "notChecked": "yoxlanmayıb",
+    "nothingFound": "Heç nə tapılmadı.",
+    "more": "Daha {count} göstər",
+    "openPhoto": "Şəkli böyük aç",
+    "photoOnWay": "Şəkil yoldadır",
+    "remove": "Sil",
+    "cancel": "Ləğv et",
+    "save": "Yadda saxla",
+    "loadFailed": "Bölmə açılmadı.",
+    "retry": "Yenidən yoxla",
+    "start": {
+      "title": "Əvvəl məhsulları seçin",
+      "text": "Agent aptekdə hansı məhsulların qalığını yazacaq? Onları bir dəfə seçirsiniz, siyahı agentlərin telefonunda özü görünür.",
+      "button": "Məhsulları seç",
+      "askAdmin": "Məhsulları administrator seçir."
+    },
+    "stock": {
+      "title": "Apteklərdə qalıq",
+      "note": "Son ziyarətdə yazılan say və əvvəlki ziyarətdən fərqi.",
+      "show": "Göstər",
+      "onlyOut": "Bitənlər",
+      "runOut": "Bitib:",
+      "runOutIn": "{name} ({count} aptekdə)",
+      "none": "Yox",
+      "first": "ilk dəfə",
+      "same": "eyni",
+      "empty": "Agentlər hələ stok yazmayıb. Aptekdəki ziyarətdə «Merçendayzinq» düyməsini basırlar."
+    },
+    "stand": {
+      "title": "Verilmiş stendlər",
+      "note": "Stend verəndə onu burada yazın: agent növbəti ziyarətdə yoxlayacaq.",
+      "give": "Aptekə stend ver",
+      "OK": "Yerindədir",
+      "BROKEN": "Xarabdır",
+      "MISSING": "Yoxdur",
+      "NONE": "Yoxlanmayıb",
+      "givenOn": "Verilib: {date}",
+      "takeBack": "Geri götürüldü",
+      "takeBackTitle": "Stend geri götürülüb?",
+      "takeBackText": "«{name}», {store}. Agent bu stendi daha yoxlamayacaq.",
+      "photoOf": "{store}: {name}",
+      "empty": "Hələ stend yazılmayıb.",
+      "given": "{count, plural, one {Stend yazıldı} other {# stend yazıldı}}",
+      "which": "Hansı stend",
+      "whichExample": "Məsələn: Döşəmə stendi",
+      "when": "Nə vaxt verilib",
+      "toWhom": "Hansı apteklərə",
+      "typeMore": "Siyahı uzundur, aptekin adını yazın.",
+      "giveTo": "{count, plural, =0 {Ver} other {# aptekə ver}}",
+      "needName": "Stendin adını yazın.",
+      "needDay": "Tarixi seçin.",
+      "needStore": "Ən azı bir aptek seçin."
+    },
+    "vinyl": {
+      "title": "Vinillər",
+      "note": "Son ziyarətdə neçə vinil olub, vəziyyəti və agentin şərhi.",
+      "GOOD": "Yaxşı",
+      "WORN": "Köhnəlib",
+      "REPLACE": "Dəyişmək lazımdır",
+      "count": "{count, plural, =0 {Vinil yoxdur} other {# vinil}}",
+      "inStores": "vinil, {count} aptekdə",
+      "photoOf": "{name}: vinil",
+      "empty": "Agentlər hələ vinil yazmayıb."
+    },
+    "col": {
+      "store": "Aptek",
+      "address": "Ünvan",
+      "brand": "Brend",
+      "product": "Məhsul",
+      "category": "Kateqoriya",
+      "quantity": "Say",
+      "previous": "Əvvəlki say",
+      "agent": "Agent",
+      "checked": "Yoxlanıb",
+      "stand": "Stend",
+      "given": "Verilib",
+      "state": "Vəziyyət",
+      "vinyls": "Vinil sayı",
+      "condition": "Vəziyyət",
+      "comment": "Şərh"
+    },
+    "set": {
+      "levels": "Ziyarətdə nə yoxlanılır?",
+      "levelsNote": "«Məcburi» olanı yoxlamadan agent ziyarəti bitirə bilmir.",
+      "what": {
+        "stock": "Agent brendi seçir və hər məhsulun qalığını yazır",
+        "stands": "Verilmiş stend yerindədirmi, şəkli ilə",
+        "vinyl": "Vinillərin sayı, vəziyyəti, şəkli və şərh"
+      },
+      "products": "Yoxlanılan məhsullar",
+      "productsNote": "Agent stoku yalnız bu məhsullar üzrə yazır.",
+      "add": "Məhsul əlavə et",
+      "change": "Dəyiş",
+      "changeTitle": "Məhsulu dəyiş",
+      "noCategory": "Kateqoriya yazılmayıb",
+      "noProducts": "Hələ məhsul seçilməyib.",
+      "added": "{count, plural, one {Məhsul əlavə olundu} other {# məhsul əlavə olundu}}",
+      "search1c": "1C-də axtarın",
+      "searchProducts": "«Məhsullar və xidmətlər»də axtarın",
+      "searchExample": "Məhsulun adı",
+      "already": "siyahıdadır",
+      "byHand": "Kataloqda tapılmadı. «{name}» adı ilə əlavə etmək olar.",
+      "categoryExample": "Məsələn: Vitaminlər",
+      "brandHint": "Seçdiyiniz məhsulların hamısına eyni brend yazılır.",
+      "needProduct": "Məhsul seçin.",
+      "needBrand": "Brendi yazın.",
+      "needNameBrand": "Ad və brend boş ola bilməz.",
+      "addCount": "{count, plural, =0 {Əlavə et} other {# məhsul əlavə et}}"
+    },
+    "refusals": {
+      "MTM_MERCH_CATALOG_UNAVAILABLE": "1C kataloqu hazırda açılmır. Bir az sonra yoxlayın.",
+      "MTM_MERCH_TOO_MANY_PRODUCTS": "Siyahıda 500-dən çox məhsul ola bilməz.",
+      "MTM_MERCH_STORE_GONE": "Aptek tapılmadı və ya sizin komandanızda deyil.",
+      "MTM_MERCH_PRODUCT_GONE": "Məhsul artıq siyahıda yoxdur.",
+      "MTM_MERCH_STAND_GONE": "Bu stend artıq siyahıda yoxdur.",
+      "MTM_MERCH_WHOLE_FIELD_REQUIRED": "Məhsulları yalnız administrator dəyişir.",
+      "other": "Alınmadı. Yenidən yoxlayın."
+    }
+  },
+  "mtmMerchDisabled": {
+    "title": "Merçendayzinq söndürülüb",
+    "body": "Agentlərin aptekdə stoku, stendləri və vinilləri yoxladığı bölmədir. Parametrlərdə yandırın.",
+    "openSettings": "Parametrlərdə yandır",
+    "askAdmin": "Yandırmaq üçün administratora müraciət edin."
+  },
   "mtmPlanogramsDisabled": {
     "title": "Planoqram söndürülüb",
     "body": "Mağazada rəfin necə düzülməli olduğunu agentlərə göstərən bölmədir. Parametrlərdə yandırın.",
@@ -43599,7 +43766,9 @@
       "startReady": "Bütün materiallar var",
       "startWaiting": "{count} material hələ təchizatdadır, amma başlamaq olar",
       "startButton": "İşə başla",
-      "assignFirst": "Mərhələni kim edəcəyini seçin"
+      "assignFirst": "Mərhələni kim edəcəyini seçin",
+      "toWarehouse": "Hazırdır, anbara verin",
+      "toWarehouseHint": "Materiallar silinəcək, {left} anbara girəcək. Müştəriyə satış sonra yazılır."
     },
     "stages": {
       "start": "Başla",
@@ -43626,7 +43795,9 @@
       "withWaste": "itki ilə {amount}",
       "none": "Bu məhsulun tərkibində material yazılmayıb",
       "hintAsk": "Çatmayanlar bir sorğu ilə «Təchizat» bölməsinə gedir.",
-      "hintHand": "Anbar qalıqlarını CRM hələ saymır: «Var» qeydini usta qoyur."
+      "hintHand": "Anbar qalıqlarını CRM hələ saymır: «Var» qeydini usta qoyur.",
+      "needed": "lazım {amount}",
+      "hintStock": "Qalıqlar «{warehouse}» anbarındandır. Narıncı hissə gedəcək miqdardır, qırmızı zolaq materialın çatmadığını göstərir."
     },
     "cost": {
       "profit": "Plan üzrə mənfəət",
@@ -43822,6 +43993,21 @@
       "FILE_TOO_BIG": "Fayl 10 MB-dan böyükdür",
       "FILE_TYPE": "JPG, PNG, WebP və ya PDF seçin",
       "TOO_MANY": "Bir dəqiqə gözləyin və təkrar edin"
+    },
+    "warehouse": {
+      "hand": "Anbara ver",
+      "handEarly": "Hazır olanı anbara ver",
+      "openDraft": "Qaralamanı aç",
+      "handed": "Anbara verilib",
+      "onStock": "anbarda",
+      "unnamed": "anbarda hansı maldır? Qəbul edəndə seçəcəksiniz",
+      "piece": "1 {unit} neçəyə başa gəlir?",
+      "pieceUnit": "ədəd",
+      "materials": "Material, anbar qiyməti ilə",
+      "work": "İş, {time}",
+      "plan": "Plan üzrə",
+      "onlyMaterials": "Yalnız material",
+      "price": "Satış qiyməti {sum}"
     }
   },
   "erpWork": {
@@ -44697,6 +44883,21 @@
           "text": "Onda yeni tapılan haqqında baş mühasib səhər özü biləcək."
         },
         "trouble": "Düzəltdiniz, amma yer qalıb? «Yoxla» düyməsini yenidən basın: ekranda əvvəlki yoxlamanın nəticəsidir."
+      },
+      "production": {
+        "one": {
+          "name": "Hazır sifarişi seçin",
+          "text": "Hazır olanlar birinci durur. Sifariş yoxdursa, «Sifarişsiz buraxılış» ilə başlayın."
+        },
+        "two": {
+          "name": "Neçəsi hazırdır?",
+          "text": "Materiallar tərkibdən özü dolur. Sex çox və ya az işlədibsə, yalnız o sətri düzəldin."
+        },
+        "three": {
+          "name": "Anbara qəbul et",
+          "text": "Material silinir, hazır mal plan qiyməti ilə anbara girir. Maaş və işıq ay bağlananda əlavə olunur."
+        },
+        "trouble": "Səhv etdiniz? Buraxılışı açın və «Düzəlt» basın: material anbara qayıdacaq və hər şey yenidən yazılacaq."
       }
     },
     "start": {
@@ -44748,7 +44949,8 @@
       "stocktaking": "{place}: {count} mal sayıldı",
       "customer_return": "{party} qaytarıb: {count, plural, one {# mal} other {# mal}}",
       "supplier_return": "{party} üçün qaytarılıb: {count, plural, one {# mal} other {# mal}}",
-      "receipt_correction": "{party}: qiymət dəyişib"
+      "receipt_correction": "{party}: qiymət dəyişib",
+      "production": "Sexdən anbara: {count, plural, one {# mal} other {# mal}}"
     },
     "kinds": {
       "receipt": {
@@ -44963,7 +45165,8 @@
         "operation": "Ləğv olundu: {party}",
         "customer_return": "Qaytarılıb: {party}",
         "supplier_return": "Təchizatçıya qaytarılıb: {party}",
-        "receipt_correction": "Qiymət dəyişib: {party}"
+        "receipt_correction": "Qiymət dəyişib: {party}",
+        "production": "Sexdə"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -44977,7 +45180,8 @@
         "operation": "Ləğv olundu",
         "customer_return": "Qaytarılıb",
         "supplier_return": "Təchizatçıya qaytarılıb",
-        "receipt_correction": "Qiymət dəyişib"
+        "receipt_correction": "Qiymət dəyişib",
+        "production": "Sexdə"
       }
     },
     "steps": {
@@ -45257,6 +45461,10 @@
         "reversal": {
           "name": "Qaytarma",
           "text": "Mal qayıdıb və ya qiymət dəyişib"
+        },
+        "production": {
+          "name": "Sexdən qəbul et",
+          "text": "Hazır mal, gedən material"
         }
       }
     },
@@ -45996,7 +46204,8 @@
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "başlanğıc qalıqlar",
         "settlement": "köhnə borc",
-        "month_operation": "reqlament əməliyyatı"
+        "month_operation": "reqlament əməliyyatı",
+        "production": "sexdən buraxılış"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46259,7 +46468,8 @@
         "stocktaking": "{count, plural, one {# sayım} other {# sayım}}",
         "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
         "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
-        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}"
+        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}",
+        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}"
       }
     },
     "openingSums": {
@@ -46317,7 +46527,8 @@
         "vat_writeoff": "ƏDV-nin silinməsi uçota nə yazdı?",
         "opening_balance": "Başlanğıc qalıqlar uçota nə yazdı?",
         "settlement": "Bu qaimə uçota nə yazdı?",
-        "month_operation": "Bu əməliyyat uçota nə yazdı?"
+        "month_operation": "Bu əməliyyat uçota nə yazdı?",
+        "production": "Bu buraxılış uçota nə yazdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -46343,7 +46554,8 @@
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "Başlanğıc qalıqlar",
         "settlement": "Uçotdan əvvəlki qaimə",
-        "month_operation": "Reqlament əməliyyatı"
+        "month_operation": "Reqlament əməliyyatı",
+        "production": "Buraxılış"
       },
       "groups": {
         "sale_revenue": {
@@ -46610,6 +46822,21 @@
           "name": "Büdcəyə artıq ödəniş",
           "short": "artıq ödəniş",
           "means": "növbəti ayı azaldacaq"
+        },
+        "production_output": {
+          "name": "Hazır mal anbara girdi",
+          "short": "hazır mal",
+          "means": "plan qiyməti ilə, ay bağlananda həqiqi dəyərə gətiriləcək"
+        },
+        "production_material": {
+          "name": "Material sexə getdi",
+          "short": "material",
+          "means": "material anbardan çıxdı, istehsalın xərcidir"
+        },
+        "production_waste": {
+          "name": "Tullantı anbara qayıtdı",
+          "short": "tullantı",
+          "means": "istehsalın xərci bu qədər azaldı"
         }
       },
       "budget": {
@@ -46645,7 +46872,9 @@
         "taxes": "Vergilər",
         "vatDeposit": "ƏDV depozit hesabı",
         "claims": "Təchizatçıya iddia",
-        "vatCost": "ƏDV maya dəyərində"
+        "vatCost": "ƏDV maya dəyərində",
+        "product": "Anbardakı hazır mal",
+        "making": "Sexin xərcləri"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -46724,7 +46953,10 @@
         "opening_splitVat": "Bölmə üzrə qalıqlar: Alınmış avanslar üzrə ƏDV",
         "opening_money": "Bölmə üzrə qalıqlar: Pul vəsaitləri",
         "opening_budget": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
-        "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar"
+        "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
+        "production_output": "Məhsulun buraxılışı",
+        "production_material": "Materialların istehsalata silinməsi",
+        "production_waste": "Qayıdan tullantıların mədaxili"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47059,7 +47291,8 @@
         "vat_writeoff": "ƏDV silinməsi ləğv olunub",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub",
-        "month_operation": "Reqlament əməliyyatı ləğv olunub"
+        "month_operation": "Reqlament əməliyyatı ləğv olunub",
+        "production": "Buraxılış ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -47082,7 +47315,8 @@
         "vat_writeoff": "ƏDV silinməsi ləğv olunub: {party}",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub: {party}",
-        "month_operation": "Reqlament əməliyyatı ləğv olunub"
+        "month_operation": "Reqlament əməliyyatı ləğv olunub",
+        "production": "Buraxılış ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47385,7 +47619,8 @@
         "vat_writeoff": "ƏDV xərcə silinib",
         "opening_balance": "başlanğıc qalıqlar yazılıb",
         "settlement": "uçotdan əvvəlki qaimə",
-        "month_operation": "Ay bağlanıb"
+        "month_operation": "Ay bağlanıb",
+        "production": "sexdən hazır mal gəlib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -50681,6 +50916,232 @@
       },
       "questions": "Uçota {count} sual",
       "toAsk": "Nə yoxlanılacaq"
+    },
+    "production": {
+      "title": "İstehsaldan anbara",
+      "titleText": "Sex hazırladı: xammalı silin, hazır malı qəbul edin",
+      "back": "Anbar",
+      "place": "Anbar:",
+      "withoutOrder": "Sifarişsiz buraxılış",
+      "orders": {
+        "title": "Sexin sifarişləri",
+        "all": "Hamısını göstər ({count})",
+        "none": "Sexdə açıq sifariş yoxdur. Hazır malı «Sifarişsiz buraxılış» ilə də qəbul etmək olar.",
+        "forStock": "anbar üçün",
+        "part": "{ordered} sifarişdən {handed} artıq anbardadır",
+        "need": "lazım {needed} · var {stock}",
+        "unnamed": "anbarda hansı maldır?",
+        "more": "və daha {count} material",
+        "ready": "Hazırdır",
+        "planned": "Hələ başlanmayıb",
+        "stage": "{name} · mərhələ {place}/{of}",
+        "short": "{count, plural, one {# material çatmır} other {# material çatmır}}",
+        "late": "{day} hazır olmalı idi",
+        "accept": "Anbara qəbul et",
+        "acceptEarly": "Hazır olanı qəbul et",
+        "seeShort": "Nə çatmır?"
+      },
+      "month": {
+        "made": "bu ay sexdən anbara gəlib",
+        "releases": "{count, plural, one {# buraxılış} other {# buraxılış}}",
+        "spent": "bu mallara gedən material",
+        "open": "Plan qiyməti",
+        "openText": "maaş və işıq ay bağlananda əlavə olunur"
+      },
+      "last": {
+        "title": "Son buraxılışlar",
+        "order": "{number} sifarişi",
+        "noOrder": "sifarişsiz",
+        "and": "və daha {count}",
+        "empty": "Boş buraxılış",
+        "materials": "material"
+      },
+      "choose": {
+        "text": "Sex nə düzəldib? Tərkibi varsa, materiallar özü dolacaq.",
+        "find": "Məhsulun adını yazın",
+        "composed": "tərkibi var"
+      },
+      "find": {
+        "none": "Belə mal tapılmadı.",
+        "close": "Bağla",
+        "make": "Yarat",
+        "makeText": "Bu adda mal yoxdur: indi yaradaq?",
+        "unit": "Ölçü"
+      },
+      "make": {
+        "title": "Nə hazır oldu?",
+        "titleOf": "Buraxılış № {number}, {day}",
+        "order": "{number} sifarişi",
+        "noOrder": "Sifarişsiz buraxılış",
+        "orderText": "Sifarişdə {ordered}. Az hazırdırsa, az yazın: qalanını sonra qəbul edərsiniz.",
+        "leftText": "{ordered} sifarişdən {left} qalıb. Az hazırdırsa, az yazın.",
+        "freeText": "Neçəsi hazırdır? Materiallar bu saya görə dolur.",
+        "howMany": "Neçəsi hazırdır",
+        "another": "Başqa məhsuldur",
+        "whatIsIt": "«{name}» anbarda hansı məhsuldur?",
+        "find": "Məhsulu tapın və ya yenisini yazın",
+        "overTitle": "Sifarişdə {left} qalıb, siz {now} yazmısınız",
+        "overText": "Artıq düzəldilibsə, təsdiq edin.",
+        "overYes": "Bəli, artıq düzəldilib",
+        "accept": "Anbara qəbul et",
+        "again": "Yenidən keçir",
+        "draft": "Qaralama saxla",
+        "stop": "Dəyişmə"
+      },
+      "when": {
+        "change": "Dəyiş",
+        "day": "Tarix",
+        "warehouse": "Anbar",
+        "organization": "Təşkilat",
+        "choose": "Seçin",
+        "noWarehouse": "Anbarı seçin: material oradan çıxır, hazır mal ora girir.",
+        "noOrganization": "Təşkilatı seçin."
+      },
+      "materials": {
+        "title": "Nə qədər material getdi?",
+        "filled": "Tərkibdən özü doldu, fərqi düzəldin",
+        "empty": "Gedən materialları əlavə edin",
+        "noComposition": "Bu məhsulun tərkibi hələ yazılmayıb: materialları özünüz əlavə edin.",
+        "writeComposition": "Tərkibi yaz",
+        "another": "Başqa material",
+        "waste": "Anbara qayıdan tullantı",
+        "wasteTitle": "Anbara qayıdan tullantı",
+        "wasteText": "anbara qayıdır, xərci azaldır",
+        "wastePrice": "Qiymət, ₼",
+        "findMaterial": "Hansı material da getdi?",
+        "findWaste": "Nə qayıdır?",
+        "findName": "«{name}» anbarda hansı maldır?",
+        "findInstead": "«{name}» əvəzinə nə işlədilib?",
+        "norm": "tərkibə görə {quantity}",
+        "own": "tərkibdə yoxdur",
+        "instead": "«{name}» əvəzinə",
+        "onStock": "anbarda",
+        "name": "Malı seç",
+        "replace": "Başqası ilə əvəz et",
+        "remove": "Sil",
+        "went": "Nə qədər getdi",
+        "came": "Nə qədər qayıtdı",
+        "lacks": "{quantity} çatmır",
+        "lacksText": "Bu qədər silmək olmaz: anbar sıfırdan aşağı düşər",
+        "more": "normadan {quantity} çox",
+        "less": "normadan {quantity} az",
+        "moreText": "Artıq gedən də məhsulun dəyərinə düşəcək",
+        "lessText": "Məhsul bir az ucuz başa gələcək",
+        "asNorm": "Norma ilə yaz"
+      },
+      "short": {
+        "title": "Material çatmır. Nə edək?",
+        "lacks": "{name}: {quantity}",
+        "part": "{count} qəbul et",
+        "partText": "Material tam bu qədərə çatır.",
+        "partOrder": "Material tam bu qədərə çatır. Qalanı sifarişdə gözləyir.",
+        "bring": "«{name}» anbarından gətir",
+        "bringText": "Orada var: {list}. Bu buraxılış qaralama qalır, yerdəyişmə sənədi hazır açılır.",
+        "ask": "Təchizata yaz",
+        "askText": "Sorğu yaranır: {list}. Buraxılış gözləyir.",
+        "askedName": "Sorğu {number} yazıldı",
+        "askedText": "Təchizat görür. Açmaq üçün basın.",
+        "wait": "Bir saniyə…",
+        "where": "Harada var?",
+        "coming": "Yolda, {day}",
+        "comingSoon": "Sifariş edilib, tarix yoxdur",
+        "swap": "Sex başqa material işlədib",
+        "swapText": "Bu material əvəzinə nə götürüldüyünü seçin: məhsulun tərkibi dəyişmir."
+      },
+      "changes": {
+        "title": "Anbarda nə dəyişəcək?",
+        "done": "Anbarda nə dəyişdi?",
+        "nothing": "Say və materialları yazın: burada anbarın əvvəli və sonrası görünəcək.",
+        "materials": "Material cəmi",
+        "perPiece": "Bir ədədin materialı"
+      },
+      "plan": {
+        "title": "Anbara {price} ilə girir",
+        "ask": "Biri neçəyə girsin?",
+        "text": "Bu, plan qiymətidir. Ay bağlananda maaş və işıq da bölünür, qiymət həqiqi dəyərə gətirilir.",
+        "price": "Birinin plan qiyməti, ₼",
+        "last": "Son buraxılışın qiyməti.",
+        "composition": "Tərkibdən sayılıb: material və iş.",
+        "own": "Bu qiyməti siz yazmısınız.",
+        "change": "Dəyiş",
+        "whole": "Cəmi"
+      },
+      "done": {
+        "title": "{name}: {quantity} anbardadır",
+        "draft": "{name}: {quantity}, qaralama",
+        "number": "Buraxılış № {number}",
+        "rest": "Sifarişdə daha {left} qalıb: hazır olanda qəbul edərsiniz.",
+        "materials": "Nə getdi?",
+        "noMaterials": "Material yazılmayıb.",
+        "asNorm": "tərkibə görə",
+        "later": "Maaş, işıq və avadanlıq ay bağlananda əlavə olunur, onda qiymət həqiqi dəyərə gətirilir.",
+        "entries": "Uçota nə yazıldı?",
+        "wrong": "Səhv yazmısınız?",
+        "wrongText": "Sayı düzəldib yenidən keçirin: material anbara qayıdır, hazır mal çıxır və hər şey yenidən yazılır.",
+        "edit": "Düzəlt",
+        "more": "Daha çox"
+      },
+      "next": {
+        "title": "İndi nə edək?",
+        "sell": "Müştəriyə sat",
+        "sellTo": "{name}: {list}. Satış qaralaması açılır.",
+        "sellText": "{list}. Satış qaralaması açılır.",
+        "send": "Mağazaya göndər",
+        "sendText": "{list}. Yerdəyişmə qaralaması açılır.",
+        "again": "Növbəti buraxılış",
+        "againText": "Sexin digər sifarişləri",
+        "wait": "Bir saniyə…"
+      },
+      "problems": {
+        "products": "Nə hazır olduğunu yazın: məhsulsuz buraxılış keçirilmir.",
+        "product": "Məhsulu seçin.",
+        "material": "Bu materialın anbarda hansı mal olduğunu seçin və ya sayını 0 yazın.",
+        "quantity": "Sayı rəqəmlə yazın.",
+        "amount": "Məbləği yazın.",
+        "plan": "Plan qiymətini yazın: onsuz hazır mal anbara girmir.",
+        "item": "Malı seçin",
+        "itemId": "Malı seçin",
+        "tooBig": "Bu rəqəm çox böyükdür",
+        "short": "{name}: qalıq {stock}, çatmır {missing}."
+      },
+      "sheet": {
+        "creating": "Növbə üzrə istehsalat hesabatı (yeni)",
+        "date": "Tarix",
+        "number": "Nömrə",
+        "warehouse": "Anbar",
+        "organization": "Təşkilat",
+        "comment": "Şərh",
+        "order": "Sifariş",
+        "spent": "Material, ₼",
+        "nothing": "Hələ sənəd yoxdur.",
+        "most": "Son {count} sənəd göstərilir.",
+        "costAccount": "Xərclər hesabı",
+        "tabs": {
+          "product": "Məhsul",
+          "waste": "Qayıdan tullantılar",
+          "material": "Materiallar"
+        },
+        "fill": "Doldurmaq",
+        "product": "Məhsul",
+        "item": "Nomenklatura",
+        "quantity": "Miqdar",
+        "price": "Planlaşdırılmış qiymət",
+        "amount": "Planlaşdırılmış məbləğ",
+        "wastePrice": "Qiymət",
+        "wasteAmount": "Məbləğ",
+        "account": "Uçot hesabı",
+        "costItem": "Xərclər maddəsi",
+        "made": "Məhsul",
+        "auto": "'<'Avto'>'",
+        "group": "Nomenklatura qrupu",
+        "spec": "Spesifikasiya",
+        "version": "versiya {version}",
+        "norm": "Tərkibə görə",
+        "stock": "Qalıq",
+        "noLines": "Sətir yoxdur.",
+        "whole": "Cəmi",
+        "over": "Sifarişdən çoxdur (qalıb {left}), artıq düzəldilib"
+      }
     }
   },
   "erpSettings": {
@@ -54587,7 +55048,8 @@
     "kinds": {
       "goods": "Mallar",
       "materials": "Materiallar",
-      "services": "Xidmətlər"
+      "services": "Xidmətlər",
+      "product": "Məhsul"
     },
     "kindUsed": "İstifadə olunur",
     "kindNotUsed": "ilk versiyada istifadə olunmur",
@@ -54843,7 +55305,12 @@
       "RETURN_SOURCE_NOT_POSTED": "Qaimə keçirilməyib. Əvvəlcə onu keçirin.",
       "RETURN_BEFORE_SOURCE": "Qaytarma qaimədən əvvəl ola bilməz. Tarixi dəyişin.",
       "RETURN_TOO_MUCH": "Qaimədə bu qədər mal qalmayıb. Sayı yoxlayın.",
-      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın."
+      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın.",
+      "PRODUCTION_EMPTY": "Nə hazır olduğunu yazın: məhsulsuz buraxılış keçirilmir.",
+      "PLAN_SUM_REQUIRED": "Məhsulun plan qiymətini yazın: onsuz buraxılış keçirilmir. Qiymətləri görmürsünüzsə, mühasibdən xahiş edin.",
+      "ORDER_OVER": "Bu, sifarişdə qalandan çoxdur. Artıq düzəldilibsə, təsdiq edin.",
+      "PRODUCTION_ORDER_NOT_FOUND": "Sexin bu sifarişi tapılmadı və ya ləğv olunub.",
+      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil."
     }
   },
   "erpReports": {
@@ -54992,7 +55459,8 @@
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Hesablaşma sənədi",
-      "month_operation": "Reqlament əməliyyatı"
+      "month_operation": "Reqlament əməliyyatı",
+      "production": "Növbə üzrə istehsalat hesabatı"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -55078,7 +55546,10 @@
       "opening_splitVat": "Bölmə üzrə qalıqlar: Alınmış avanslar üzrə ƏDV",
       "opening_money": "Bölmə üzrə qalıqlar: Pul vəsaitləri",
       "opening_budget": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
-      "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar"
+      "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
+      "production_output": "Məhsulun buraxılışı",
+      "production_material": "Materialların istehsalata silinməsi",
+      "production_waste": "Qayıdan tullantıların mədaxili"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -55400,7 +55871,8 @@
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Kontragentlə hesablaşma sənədi",
-      "month_operation": "Reqlament əməliyyatı"
+      "month_operation": "Reqlament əməliyyatı",
+      "production": "Növbə üzrə istehsalat hesabatı"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

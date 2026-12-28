@@ -62,6 +62,8 @@ export const GUIDES = {
   vatMonth: ["receive", "vat", "accounting/tax"],
   // Card 040: goods that came back, goods that went back, another price.
   returns: ["reversal", "count", "accounting/refund"],
+  // Card 047a: what the workshop made, what went into it.
+  production: ["production", "count", "receive"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],

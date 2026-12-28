@@ -6,7 +6,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import AccountingPage from "@/app/(dashboard)/accounting/page"
 import WarehousePage from "@/app/(dashboard)/warehouse/page"
-import { WAREHOUSE_DIRECTORIES, WAREHOUSE_MORE, WAREHOUSE_WALL } from "@/components/erp/warehouse-panel"
+import { WAREHOUSE_DIRECTORIES, WAREHOUSE_MAKING, WAREHOUSE_MORE, WAREHOUSE_WALL } from "@/components/erp/warehouse-panel"
 import { navItems } from "@/lib/nav-items"
 
 /** ERP cards 007, 019: a switched-on module opens on a page that says what it is. What the panel counts — erp-steps-ui.test.ts. */
@@ -46,7 +46,8 @@ it.each(["az", "ru", "en"])("both sections open under the name the menu gives th
 })
 
 it("every screen of the warehouse the menu knows is on its panel, once, and every tile has its drawing", () => {
-  const tiles = [...WAREHOUSE_WALL, ...WAREHOUSE_MORE]
+  // «Из цеха на склад» stands there for a company that produces (card 047a), as in its menu.
+  const tiles = [...WAREHOUSE_WALL, ...WAREHOUSE_MORE, WAREHOUSE_MAKING]
   const onPanel = [...tiles.map(([, href]) => href), ...WAREHOUSE_DIRECTORIES.map(([, href]) => href)]
   expect([...onPanel].sort()).toEqual(navItems.filter((item) => item.group === "Warehouse" && item.href !== "/warehouse").map((item) => item.href).sort())
   for (const [tile] of tiles) expect(readFileSync(`public/icons/warehouse/${tile}.svg`, "utf8")).toContain("<svg")

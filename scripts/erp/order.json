@@ -1171,6 +1171,75 @@
    "steps": 9
   },
   {
+   "number": "047c",
+   "slice": 5,
+   "slug": "stock-to-order",
+   "title": "Что скоро закончится: запас товара и заявка в закупки",
+   "kind": "work",
+   "after": [
+    "047b"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-601",
+    "u2-B-602",
+    "u2-B-603",
+    "u2-B-604",
+    "u2-B-605",
+    "u2-B-606",
+    "u2-B-607",
+    "u2-B-608",
+    "u2-B-609",
+    "u2-B-610"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047d",
+   "slice": 5,
+   "slug": "wages-into-books",
+   "title": "Зарплата из «Кадров» в учёт",
+   "kind": "work",
+   "after": [
+    "047c"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-11.1",
+    "u4-D-11.2",
+    "u4-D-11.3",
+    "u4-D-11.4",
+    "u4-D-11.5",
+    "u4-D-11.6",
+    "u4-D-11.7",
+    "u4-D-11.8",
+    "u4-D-11.9"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047e",
+   "slice": 5,
+   "slug": "barcodes-and-labels",
+   "title": "Штрихкоды и этикетки",
+   "kind": "work",
+   "after": [
+    "047d"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-611",
+    "u2-B-612",
+    "u2-B-613",
+    "u2-B-614",
+    "u2-B-615",
+    "u2-B-616",
+    "u2-B-617",
+    "u2-B-618"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1203,7 +1272,10 @@
    "kind": "gate",
    "after": [
     "047b",
-    "048"
+    "048",
+    "047c",
+    "047d",
+    "047e"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1221,7 +1293,10 @@
    "after": [
     "048a",
     "047a",
-    "047b"
+    "047b",
+    "047c",
+    "047d",
+    "047e"
    ],
    "parallel_ok": false,
    "rules": [],

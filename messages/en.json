@@ -674,6 +674,7 @@
     "pharmacyPhoneOrders": "What the AI operator took by call and chat",
     "mtmTasks": "What agents were asked to do",
     "mtmPlanograms": "How goods stand on the shelf",
+    "mtmMerch": "Stock, stands and vinyls in pharmacies",
     "mtmCustomers": "Clinics, pharmacies, shops",
     "mtmContacts": "Doctors, pharmacists, buyers",
     "mtmRequests": "What agents sent in",
@@ -818,7 +819,8 @@
     "accountingChangeBan": "Up to which day documents do not change",
     "accountingMonthOpen": "Move the ban date back and open the month for changes",
     "accountingMonthCompare": "Do the balances of the month agree with the previous program",
-    "accountingExpressCheck": "Is everything in order in the books of a month"
+    "accountingExpressCheck": "Is everything in order in the books of a month",
+    "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1273,6 +1275,7 @@
     "pharmacyPhoneOrders": "Orders",
     "mtmTasks": "Field Tasks",
     "mtmPlanograms": "Planogram",
+    "mtmMerch": "Merchandising",
     "planogramsBadge": "{count, plural, one {# photo waits for a check} other {# photos wait for a check}}",
     "mtmCustomers": "Institutions",
     "mtmContacts": "Clients",
@@ -1493,7 +1496,8 @@
     "accountingChangeBan": "Change ban dates",
     "accountingMonthOpen": "Open a closed month",
     "accountingMonthCompare": "Comparison with the previous program",
-    "accountingExpressCheck": "Express check"
+    "accountingExpressCheck": "Express check",
+    "warehouseProduction": "From the workshop"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -14638,6 +14642,8 @@
     "perm_visitPhotos_hint": "Only in their own visits.",
     "perm_planogramOwnShelf": "Check the shelf against the planogram during a visit",
     "perm_planogramOwnShelf_hint": "While the Planogram section is on, and only in their own stores.",
+    "perm_merchCheck": "Check stock, stands and vinyls in a pharmacy",
+    "perm_merchCheck_hint": "While the Merchandising section is on, and only in their own pharmacies.",
     "perm_presentations": "Show presentations to a client",
     "perm_presentations_hint": "The showing is recorded in the visit.",
     "perm_brandPotential": "Record a client's potential by brand",
@@ -20012,6 +20018,9 @@
     "achievements": "Achievements",
     "selectAgent": "Select an agent to view achievements",
     "top3Weekly": "Top 3 Weekly Score",
+    "top3Monthly": "Top 3 of the month",
+    "top3All": "Top 3 of all time",
+    "scoreFormula": "Points: a visit 10, a completed task 15, an approved photo 5, a completed route 20.",
     "ach_speed_master_label": "Speed Master",
     "ach_speed_master_desc": "Complete all routes on time",
     "ach_photo_champion_label": "Photo Champion",
@@ -20075,6 +20084,7 @@
         "stateAtCustomer": "A visit at a client is open now.",
         "stateHeading": "On the way to the next route stop: there has been a visit today or the phone has sent positions.",
         "statePlanDone": "Every stop of today's route has been visited.",
+        "stateDayOver": "Closed today's working day — by hand or at the company's hour. Not counted as on the way to the route's remaining stops.",
         "stateNotStarted": "There is a route for today but it has not started: no visit and no positions from the phone.",
         "stateUnplanned": "There were visits today, but there is no route for today.",
         "stateLastVisit": "Not at a visit and not on the way to a stop now; beside it is their last visit today.",
@@ -20138,7 +20148,7 @@
       "rowCustomerCreateRequests": "{count, plural, one {New institution request} other {# new institution requests}}",
       "rowRouteChangeRequests": "{count, plural, one {Route change request} other {# route change requests}}",
       "rowRoutesAwaitingPublish": "{count, plural, one {Route not published} other {# routes not published}}",
-      "rowOlderAlerts": "{count, plural, one {# alert unresolved} other {# alerts unresolved}}",
+      "rowOlderAlerts": "{count, plural, one {# alert from past days unresolved} other {# alerts from past days unresolved}}",
       "rowPhotosPendingReview": "{count, plural, one {# photo not reviewed} other {# photos not reviewed}}",
       "rowNoRouteTomorrow": "No route for tomorrow",
       "rowNoRouteDate": "No route for {date}",
@@ -20167,6 +20177,7 @@
       "stateAtCustomer": "on a visit",
       "stateHeading": "on the way",
       "statePlanDone": "plan done",
+      "stateDayOver": "day closed",
       "stateNotStarted": "not started",
       "stateUnplanned": "unplanned visits",
       "stateLastVisit": "visited",
@@ -20175,6 +20186,7 @@
       "detailHeading": "→ {customer}, {time}",
       "detailHeadingNoTime": "→ {customer}",
       "detailLastVisit": "{customer}, until {time}",
+      "detailDayOver": "Day closed at {time}",
       "legendFull": "plan done",
       "legendPartial": "partly",
       "legendMissed": "no visits",
@@ -20194,7 +20206,7 @@
       "cellOff": "{date}: day off",
       "setupTitle": "{count, plural, one {# step left for the figures to be complete:} other {# steps left for the figures to be complete:}}",
       "setupCustomersWithoutPin": "{count, plural, one {Put # institution on the map} other {Put # institutions on the map}}",
-      "setupContactsUnclassified": "{count, plural, one {Give a class to # client} other {Give a class to # clients}}",
+      "setupContactsUnclassified": "{count, plural, one {All in one class: split # client into classes} other {All in one class: split # clients into classes}}",
       "setupNoVisitNorms": "Set visit norms",
       "baseTitle": "Client base · {month}",
       "baseTitleCustomers": "Institutions · {month}",
@@ -20625,7 +20637,7 @@
     "cardPlanDetail": "{done} of {planned} stops done",
     "cardVisits": "Visits",
     "cardVisitsDetail": "made in the period",
-    "cardGps": "With GPS",
+    "cardGps": "With positions",
     "cardGpsDetail": "{withGps} of {visits} visits have check-in and check-out coordinates",
     "tableTitle": "By agent — who is behind first",
     "colAgent": "Agent",
@@ -22580,6 +22592,7 @@
         "fieldContacts": "Clients section",
         "promotions": "Pharmacy promotions",
         "planograms": "Planogram",
+        "merchandising": "Merchandising",
         "visitPolicies": "Apply visit rules",
         "brandPotential": "Brand potential — each agent's own",
         "excelImports": "Upload from Excel",
@@ -22616,11 +22629,12 @@
         "fieldContacts": "The doctors, pharmacists etc. section in the menu and the agent app.",
         "promotions": "The promotions section for pharmacies.",
         "planograms": "The agent checks the shelf on a visit. Who has it — in the agent's card.",
+        "merchandising": "The agent checks stock, stands and vinyls in a pharmacy.",
         "visitPolicies": "Do the «Required» marks in «What an agent does on a visit» apply?",
         "brandPotential": "Each agent writes a doctor's brand potential, not one figure.",
         "excelImports": "An employee with the right checks and uploads an Excel file.",
         "gpsHistory": "How the way and stops are counted from GPS points. Usually left alone.",
-        "implementer": "Ready-made settings files. For a LeadDrive specialist at rollout."
+        "implementer": "Visit norms, dictionaries, KPIs — ready-made settings files. For a LeadDrive specialist at rollout."
       },
       "s": {
         "visitSteps": "Off · On · Required",
@@ -22666,6 +22680,7 @@
         "fieldContacts": "{on, select, true {the section is in the menu and the agent app.} other {the section is hidden; no data is deleted.}}",
         "promotions": "{on, select, true {the promotions section is shown.} other {hidden; no data is deleted.}}",
         "planograms": "{on, select, true {«Planogram» is in the menu; the agent checks the shelf on a visit.} other {hidden; no data is deleted.}}",
+        "merchandising": "{on, select, true {«Merchandising» is in the menu; the agent checks the pharmacy.} other {hidden, nothing is deleted.}}",
         "visitPolicies": "{on, select, true {an agent cannot end a visit without the «Required» steps.} other {no step is required — the agent ends the visit any time.}}",
         "brandPotential": "{on, select, true {each agent gives the same doctor their own figure.} other {a doctor has one potential figure that everyone sees.}}",
         "excelImports": "{on, select, true {an employee with the right can upload an Excel file.} other {uploading from Excel is closed.}}",
@@ -22929,6 +22944,8 @@
     "hintPharmacyPromotions": "When off, hidden from the menu and the agent app; no data is deleted.",
     "lblPlanograms": "Planogram",
     "hintPlanograms": "When on, “Planogram” is in the menu and the agent checks the shelf during a visit. Who has it is chosen on the agent's card. When off it is hidden; nothing is deleted.",
+    "lblMerchandising": "Merchandising",
+    "hintMerchandising": "When on, “Merchandising” is in the menu and a button of the same name is in the agent's visit. What is checked is chosen in the section's own settings. Turning it off only hides it; nothing is deleted.",
     "groupLiveMap": "Agent map",
     "groupRoutePlanning": "Building routes",
     "groupAttendanceRisk": "Attendance mark checks",
@@ -24845,7 +24862,7 @@
   },
   "mtmReports": {
     "reason": {
-      "NO_GPS": "no position",
+      "NO_GPS": "place cannot be checked (no pin or GPS)",
       "FAR": "far from the client",
       "SHORT": "too short",
       "LONG": "too long — not finished"
@@ -24996,6 +25013,7 @@
         "avgHint": "Finished visits; longer than 3 hours (left open) are not counted.",
         "inZone": "Started in the zone",
         "inZoneHint": "Of the visits with a position and a client pin, how many started in the client's zone.",
+        "inZoneOf": "{inZone} of {measured} measured · {unknown} not measured",
         "joint": "Joint visits",
         "jointHint": "At check-in the agent answered «together with my manager»."
       },
@@ -25126,7 +25144,7 @@
       "clientsShown": "Clients",
       "productsShown": "Products",
       "shows": "Shows",
-      "noGpsVisits": "No position",
+      "noGpsVisits": "Place cannot be checked",
       "farVisits": "Far away",
       "shortVisits": "Too short",
       "longVisits": "Too long",
@@ -39736,6 +39754,155 @@
     "autoWhy": {"TOO_TALL": "the shelves are too low", "TOO_DEEP": "the shelf is too shallow", "NO_ROOM": "no room left"},
     "count": {"rival": "Competitor facings", "extraOwn": "Our facings outside the plan"}
   },
+  "mtmMerch": {
+    "title": "Merchandising",
+    "about": "What agents see in pharmacies: how much stock is left, your stands and vinyls.",
+    "tabs": {
+      "stock": "Stock",
+      "stands": "Stands",
+      "vinyl": "Vinyls",
+      "settings": "Settings"
+    },
+    "level": {
+      "off": "Off",
+      "ask": "On",
+      "required": "Required"
+    },
+    "tile": {
+      "out": "{count, plural, one {product ran out somewhere} other {products ran out somewhere}}",
+      "products": "{count, plural, one {product on the list} other {products on the list}}",
+      "standProblems": "{count, plural, one {stand missing or broken} other {stands missing or broken}}",
+      "stands": "{count, plural, one {stand given} other {stands given}}",
+      "vinyls": "{count, plural, one {vinyl} other {vinyls}}",
+      "vinylReplace": "vinyls, {count} to replace"
+    },
+    "all": "All",
+    "searchStore": "Pharmacy name or address",
+    "notChecked": "not checked",
+    "nothingFound": "Nothing found.",
+    "more": "Show {count} more",
+    "openPhoto": "Open the whole photo",
+    "photoOnWay": "Photo on its way",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "save": "Save",
+    "loadFailed": "The section did not open.",
+    "retry": "Try again",
+    "start": {
+      "title": "Choose the products first",
+      "text": "Which products will agents count in a pharmacy? Choose them once and the list appears on the agents' phones.",
+      "button": "Choose products",
+      "askAdmin": "An administrator chooses the products."
+    },
+    "stock": {
+      "title": "Stock in pharmacies",
+      "note": "The number from the last visit and the change since the one before.",
+      "show": "Show",
+      "onlyOut": "Ran out",
+      "runOut": "Ran out:",
+      "runOutIn": "{name} ({count, plural, one {# pharmacy} other {# pharmacies}})",
+      "none": "None",
+      "first": "first time",
+      "same": "same",
+      "empty": "Agents have not counted any stock yet. On a visit to a pharmacy they press “Merchandising”."
+    },
+    "stand": {
+      "title": "Stands given",
+      "note": "Write a stand down when you give it: the agent checks it on the next visit.",
+      "give": "Give a stand",
+      "OK": "In place",
+      "BROKEN": "Broken",
+      "MISSING": "Missing",
+      "NONE": "Not checked",
+      "givenOn": "Given: {date}",
+      "takeBack": "Taken back",
+      "takeBackTitle": "Was the stand taken back?",
+      "takeBackText": "“{name}”, {store}. Agents will not be asked about it any more.",
+      "photoOf": "{store}: {name}",
+      "empty": "No stands yet.",
+      "given": "{count, plural, one {Stand saved} other {# stands saved}}",
+      "which": "Which stand",
+      "whichExample": "For example: floor stand",
+      "when": "Given on",
+      "toWhom": "To which pharmacies",
+      "typeMore": "The list is long, type the pharmacy's name.",
+      "giveTo": "{count, plural, =0 {Give} one {Give to # pharmacy} other {Give to # pharmacies}}",
+      "needName": "Write the stand's name.",
+      "needDay": "Choose the date.",
+      "needStore": "Choose at least one pharmacy."
+    },
+    "vinyl": {
+      "title": "Vinyls",
+      "note": "How many vinyls the last visit found, their condition and the agent's comment.",
+      "GOOD": "Good",
+      "WORN": "Worn",
+      "REPLACE": "To replace",
+      "count": "{count, plural, =0 {No vinyls} one {# vinyl} other {# vinyls}}",
+      "inStores": "vinyls in {count, plural, one {# pharmacy} other {# pharmacies}}",
+      "photoOf": "{name}: vinyl",
+      "empty": "Agents have not recorded any vinyls yet."
+    },
+    "col": {
+      "store": "Pharmacy",
+      "address": "Address",
+      "brand": "Brand",
+      "product": "Product",
+      "category": "Category",
+      "quantity": "Quantity",
+      "previous": "Before",
+      "agent": "Agent",
+      "checked": "Checked",
+      "stand": "Stand",
+      "given": "Given",
+      "state": "State",
+      "vinyls": "Vinyls",
+      "condition": "Condition",
+      "comment": "Comment"
+    },
+    "set": {
+      "levels": "What is checked on a visit?",
+      "levelsNote": "An agent cannot finish a visit without a check marked “Required”.",
+      "what": {
+        "stock": "The agent picks a brand and writes how much of each product is left",
+        "stands": "Whether a stand you gave is in place, with a photo",
+        "vinyl": "The number of vinyls, their condition, a photo and a comment"
+      },
+      "products": "Products to count",
+      "productsNote": "Agents count only these products.",
+      "add": "Add products",
+      "change": "Change",
+      "changeTitle": "Change the product",
+      "noCategory": "No category",
+      "noProducts": "No products chosen yet.",
+      "added": "{count, plural, one {Product added} other {# products added}}",
+      "search1c": "Find in 1C",
+      "searchProducts": "Find in “Products and services”",
+      "searchExample": "Product name",
+      "already": "on the list",
+      "byHand": "Not in the catalog. It can be added as “{name}”.",
+      "categoryExample": "For example: vitamins",
+      "brandHint": "All the products you pick get the same brand.",
+      "needProduct": "Choose a product.",
+      "needBrand": "Write the brand.",
+      "needNameBrand": "The name and the brand cannot be empty.",
+      "addCount": "{count, plural, =0 {Add} one {Add # product} other {Add # products}}"
+    },
+    "refusals": {
+      "MTM_MERCH_CATALOG_UNAVAILABLE": "The 1C catalog is not available now. Try again a little later.",
+      "MTM_MERCH_TOO_MANY_PRODUCTS": "The list cannot hold more than 500 products.",
+      "MTM_MERCH_STORE_GONE": "The pharmacy was not found or is not in your team.",
+      "MTM_MERCH_PRODUCT_GONE": "This product is no longer on the list.",
+      "MTM_MERCH_STAND_GONE": "This stand is no longer on the list.",
+      "MTM_MERCH_WHOLE_FIELD_REQUIRED": "Only an administrator changes the products.",
+      "other": "It did not work. Try again."
+    }
+  },
+  "mtmMerchDisabled": {
+    "title": "Merchandising is off",
+    "body": "The section shows what agents checked in a pharmacy: stock, stands and vinyls. Turn it on in the settings.",
+    "openSettings": "Turn on in settings",
+    "askAdmin": "Ask an administrator to turn it on."
+  },
   "mtmPlanogramsDisabled": {
     "title": "Planogram is turned off",
     "body": "This section shows agents how a store shelf should stand. Turn it on in settings.",
@@ -43603,7 +43770,9 @@
       "startReady": "All materials are here",
       "startWaiting": "{count, plural, one {# material is still with purchasing, but work can begin} other {# materials are still with purchasing, but work can begin}}",
       "startButton": "Start",
-      "assignFirst": "Choose who does this stage"
+      "assignFirst": "Choose who does this stage",
+      "toWarehouse": "Ready, hand it over to the warehouse",
+      "toWarehouseHint": "The materials will be written off and {left} will come into stock. The sale to the customer is made afterwards."
     },
     "stages": {
       "start": "Start",
@@ -43630,7 +43799,9 @@
       "withWaste": "with waste {amount}",
       "none": "This product has no materials written down",
       "hintAsk": "What is missing goes to «Procurement» as one request.",
-      "hintHand": "CRM does not count stock yet: the foreman marks «Here»."
+      "hintHand": "CRM does not count stock yet: the foreman marks «Here».",
+      "needed": "needs {amount}",
+      "hintStock": "Stock of the warehouse “{warehouse}”. Orange is how much will go; a red bar means the material is short."
     },
     "cost": {
       "profit": "Planned profit",
@@ -43826,6 +43997,21 @@
       "FILE_TOO_BIG": "The file is over 10 MB",
       "FILE_TYPE": "Choose a JPG, PNG, WebP or PDF",
       "TOO_MANY": "Wait a minute and try again"
+    },
+    "warehouse": {
+      "hand": "Hand over to the warehouse",
+      "handEarly": "Hand over what is ready",
+      "openDraft": "Open the draft",
+      "handed": "Handed over to the warehouse",
+      "onStock": "in stock",
+      "unnamed": "which item in stock is it? You will choose when receiving",
+      "piece": "What does 1 {unit} come to?",
+      "pieceUnit": "pc",
+      "materials": "Materials at the warehouse price",
+      "work": "Work, {time}",
+      "plan": "By the plan",
+      "onlyMaterials": "Materials only",
+      "price": "Selling price {sum}"
     }
   },
   "erpWork": {
@@ -44701,6 +44887,21 @@
           "text": "Then the chief accountant hears of what is new in the morning."
         },
         "trouble": "You put it right and the place is still there? Press “Check” again: the screen shows what the last check found."
+      },
+      "production": {
+        "one": {
+          "name": "Choose an order that is ready",
+          "text": "The ready ones stand first. If there is no order, begin with «Output without an order»."
+        },
+        "two": {
+          "name": "How many are ready?",
+          "text": "The materials fill in by the composition. If the workshop used more or less, correct only that line."
+        },
+        "three": {
+          "name": "Receive on the warehouse",
+          "text": "The materials are written off and what is ready comes in at the planned price. Wages and power are added when the month is closed."
+        },
+        "trouble": "Made a mistake? Open the output and press «Correct»: the materials go back and everything is written anew."
       }
     },
     "start": {
@@ -44752,7 +44953,8 @@
       "stocktaking": "{place}: {count, plural, one {# item} other {# items}} counted",
       "customer_return": "{party} brought back {count, plural, one {# item} other {# items}}",
       "supplier_return": "{count, plural, one {# item} other {# items}} returned to {party}",
-      "receipt_correction": "{party}: the price changed"
+      "receipt_correction": "{party}: the price changed",
+      "production": "From the workshop: {count, plural, one {# item} other {# items}}"
     },
     "kinds": {
       "receipt": {
@@ -44967,7 +45169,8 @@
         "operation": "Reversed: {party}",
         "customer_return": "Brought back: {party}",
         "supplier_return": "Returned to {party}",
-        "receipt_correction": "Price changed: {party}"
+        "receipt_correction": "Price changed: {party}",
+        "production": "In the workshop"
       },
       "movesPlain": {
         "receipt": "Came",
@@ -44981,7 +45184,8 @@
         "operation": "Reversed",
         "customer_return": "Brought back",
         "supplier_return": "Returned to the supplier",
-        "receipt_correction": "Price changed"
+        "receipt_correction": "Price changed",
+        "production": "In the workshop"
       }
     },
     "steps": {
@@ -45261,6 +45465,10 @@
         "reversal": {
           "name": "Returns",
           "text": "Goods came back or the price changed"
+        },
+        "production": {
+          "name": "Receive from the workshop",
+          "text": "What is ready, what was used"
         }
       }
     },
@@ -46000,7 +46208,8 @@
         "vat_writeoff": "VAT write-off",
         "opening_balance": "opening balances",
         "settlement": "an old debt",
-        "month_operation": "closing operation"
+        "month_operation": "closing operation",
+        "production": "output of the workshop"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46263,7 +46472,8 @@
         "stocktaking": "{count, plural, one {# stocktaking} other {# stocktakings}}",
         "customer_return": "{count, plural, one {# return from a buyer} other {# returns from buyers}}",
         "supplier_return": "{count, plural, one {# return to a supplier} other {# returns to suppliers}}",
-        "receipt_correction": "{count, plural, one {# price change} other {# price changes}}"
+        "receipt_correction": "{count, plural, one {# price change} other {# price changes}}",
+        "production": "{count, plural, one {# output} other {# outputs}}"
       }
     },
     "openingSums": {
@@ -46321,7 +46531,8 @@
         "vat_writeoff": "What did the VAT write-off write to the books?",
         "opening_balance": "What did the opening balances write into the books?",
         "settlement": "What did this invoice write into the books?",
-        "month_operation": "What did this operation write to the books?"
+        "month_operation": "What did this operation write to the books?",
+        "production": "What did this output write into the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46347,7 +46558,8 @@
         "vat_writeoff": "VAT write-off",
         "opening_balance": "Opening balances",
         "settlement": "An invoice before the books began",
-        "month_operation": "Closing operation"
+        "month_operation": "Closing operation",
+        "production": "Output"
       },
       "groups": {
         "sale_revenue": {
@@ -46614,6 +46826,21 @@
           "name": "Overpaid to the budget",
           "short": "overpayment",
           "means": "makes the next month smaller"
+        },
+        "production_output": {
+          "name": "What is ready came to the warehouse",
+          "short": "ready goods",
+          "means": "at the planned price; it becomes the real one when the month is closed"
+        },
+        "production_material": {
+          "name": "Materials went to the workshop",
+          "short": "materials",
+          "means": "the material left the warehouse, it is a cost of production"
+        },
+        "production_waste": {
+          "name": "Offcuts came back",
+          "short": "offcuts",
+          "means": "the cost of production is lower by this much"
         }
       },
       "budget": {
@@ -46649,7 +46876,9 @@
         "taxes": "Taxes",
         "vatDeposit": "VAT deposit account",
         "claims": "Claim on a supplier",
-        "vatCost": "VAT in the cost"
+        "vatCost": "VAT in the cost",
+        "product": "Finished goods on the warehouse",
+        "making": "Costs of the workshop"
       },
       "roles": {
         "stock": "account of the goods",
@@ -46728,7 +46957,10 @@
         "opening_splitVat": "Balances of the section: VAT on advances received",
         "opening_money": "Balances of the section: Money",
         "opening_budget": "Balances of the section: VAT settlements with the budget",
-        "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
+        "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
+        "production_output": "Output of products",
+        "production_material": "Materials written off to production",
+        "production_waste": "Returned offcuts taken in"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47063,7 +47295,8 @@
         "vat_writeoff": "VAT write-off taken back",
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back",
-        "month_operation": "Closing operation taken back"
+        "month_operation": "Closing operation taken back",
+        "production": "Output reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -47086,7 +47319,8 @@
         "vat_writeoff": "VAT write-off taken back: {party}",
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back: {party}",
-        "month_operation": "Closing operation taken back"
+        "month_operation": "Closing operation taken back",
+        "production": "Output reversed"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47389,7 +47623,8 @@
         "vat_writeoff": "VAT was written off to expenses",
         "opening_balance": "opening balances entered",
         "settlement": "an invoice before the books began",
-        "month_operation": "The month was closed"
+        "month_operation": "The month was closed",
+        "production": "finished goods came from the workshop"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -50685,6 +50920,232 @@
       },
       "questions": "{count, plural, one {# question} other {# questions}} to the books",
       "toAsk": "What will be checked"
+    },
+    "production": {
+      "title": "From the workshop to the warehouse",
+      "titleText": "The workshop has finished: write off the materials and receive what is ready",
+      "back": "Warehouse",
+      "place": "Warehouse:",
+      "withoutOrder": "Output without an order",
+      "orders": {
+        "title": "Orders of the workshop",
+        "all": "Show all ({count})",
+        "none": "The workshop has no open orders. What is ready can also be received with «Output without an order».",
+        "forStock": "for stock",
+        "part": "{handed} of {ordered} are on the warehouse already",
+        "need": "needs {needed} · there is {stock}",
+        "unnamed": "which item is it on the warehouse?",
+        "more": "and {count, plural, one {# more material} other {# more materials}}",
+        "ready": "Ready",
+        "planned": "Not started yet",
+        "stage": "{name} · stage {place} of {of}",
+        "short": "{count, plural, one {# material is short} other {# materials are short}}",
+        "late": "was due {day}",
+        "accept": "Receive on the warehouse",
+        "acceptEarly": "Receive what is ready",
+        "seeShort": "What is short?"
+      },
+      "month": {
+        "made": "came from the workshop this month",
+        "releases": "{count, plural, one {# output} other {# outputs}}",
+        "spent": "of materials went into them",
+        "open": "Planned price",
+        "openText": "wages and power are added when the month is closed"
+      },
+      "last": {
+        "title": "Latest outputs",
+        "order": "order {number}",
+        "noOrder": "without an order",
+        "and": "and {count} more",
+        "empty": "Empty output",
+        "materials": "materials"
+      },
+      "choose": {
+        "text": "What did the workshop make? If the product has a composition, the materials fill in by themselves.",
+        "find": "Type the name of the product",
+        "composed": "has a composition"
+      },
+      "find": {
+        "none": "No such item was found.",
+        "close": "Close",
+        "make": "Create",
+        "makeText": "There is no item with this name. Create it now?",
+        "unit": "Unit"
+      },
+      "make": {
+        "title": "What is ready?",
+        "titleOf": "Output No. {number}, {day}",
+        "order": "Order {number}",
+        "noOrder": "Output without an order",
+        "orderText": "The order is for {ordered}. If fewer are ready, write fewer and receive the rest later.",
+        "leftText": "{left} of {ordered} are left in the order. If fewer are ready, write fewer.",
+        "freeText": "How many are ready? The materials fill in for this number.",
+        "howMany": "How many are ready",
+        "another": "It is another product",
+        "whatIsIt": "«{name}»: which item is it on the warehouse?",
+        "find": "Find the product or write a new one",
+        "overTitle": "{left} are left in the order, you wrote {now}",
+        "overText": "If more were made, confirm it.",
+        "overYes": "Yes, more were made",
+        "accept": "Receive on the warehouse",
+        "again": "Post again",
+        "draft": "Keep as a draft",
+        "stop": "Do not change"
+      },
+      "when": {
+        "change": "Change",
+        "day": "Date",
+        "warehouse": "Warehouse",
+        "organization": "Organization",
+        "choose": "Choose",
+        "noWarehouse": "Choose the warehouse: the materials leave it and what is ready comes to it.",
+        "noOrganization": "Choose the organization."
+      },
+      "materials": {
+        "title": "How much material was used?",
+        "filled": "Filled in by the composition, correct what differs",
+        "empty": "Add the materials that were used",
+        "noComposition": "This product has no composition yet: add the materials yourself.",
+        "writeComposition": "Write the composition",
+        "another": "Another material",
+        "waste": "Offcuts back to the warehouse",
+        "wasteTitle": "Offcuts back to the warehouse",
+        "wasteText": "comes back to the warehouse, lowers the cost",
+        "wastePrice": "Price, ₼",
+        "findMaterial": "Which other material was used?",
+        "findWaste": "What came back?",
+        "findName": "«{name}»: which item is it on the warehouse?",
+        "findInstead": "What was used instead of «{name}»?",
+        "norm": "{quantity} by the composition",
+        "own": "not in the composition",
+        "instead": "instead of «{name}»",
+        "onStock": "on the warehouse",
+        "name": "Choose the item",
+        "replace": "Replace with another",
+        "remove": "Remove",
+        "went": "How much was used",
+        "came": "How much came back",
+        "lacks": "{quantity} short",
+        "lacksText": "This much cannot be written off: the stock would go below zero",
+        "more": "{quantity} over the norm",
+        "less": "{quantity} under the norm",
+        "moreText": "What went over is part of the product's cost too",
+        "lessText": "The product will cost a little less",
+        "asNorm": "Write the norm"
+      },
+      "short": {
+        "title": "Materials are short. What shall we do?",
+        "lacks": "{name}: {quantity}",
+        "part": "Receive {count}",
+        "partText": "The materials are enough for exactly this many.",
+        "partOrder": "The materials are enough for exactly this many. The rest waits in the order.",
+        "bring": "Bring from {name}",
+        "bringText": "There is: {list}. This output stays a draft and the transfer opens filled in.",
+        "ask": "Ask purchasing",
+        "askText": "A request is created: {list}. The output waits.",
+        "askedName": "Request {number} is created",
+        "askedText": "Purchasing sees it. Press to open.",
+        "wait": "One second…",
+        "where": "Where is it?",
+        "coming": "On the way, {day}",
+        "comingSoon": "Ordered, no date yet",
+        "swap": "The workshop used another material",
+        "swapText": "Choose what was taken instead: the composition of the product stays the same."
+      },
+      "changes": {
+        "title": "What will change on the warehouse?",
+        "done": "What changed on the warehouse?",
+        "nothing": "Write the number and the materials: you will see here what was and what will be.",
+        "materials": "Materials in all",
+        "perPiece": "Materials for one piece"
+      },
+      "plan": {
+        "title": "Comes to the warehouse at {price}",
+        "ask": "At what price should one piece come in?",
+        "text": "This is the planned price. When the month is closed, wages and power are shared out and the price becomes the real one.",
+        "price": "Planned price of one piece, ₼",
+        "last": "The price of the last output.",
+        "composition": "Counted by the composition: materials and work.",
+        "own": "You wrote this price.",
+        "change": "Change",
+        "whole": "In all"
+      },
+      "done": {
+        "title": "{name}: {quantity} on the warehouse",
+        "draft": "{name}: {quantity}, a draft",
+        "number": "Output No. {number}",
+        "rest": "{left} more are left in the order: receive them when they are ready.",
+        "materials": "What was used?",
+        "noMaterials": "No materials are written.",
+        "asNorm": "by the composition",
+        "later": "Wages, power and equipment are added when the month is closed; then the price becomes the real one.",
+        "entries": "What was written into the books?",
+        "wrong": "Made a mistake?",
+        "wrongText": "Correct the number and post it again: the materials go back, what was made leaves, and everything is written anew.",
+        "edit": "Correct",
+        "more": "More"
+      },
+      "next": {
+        "title": "What next?",
+        "sell": "Sell to the customer",
+        "sellTo": "{name}: {list}. A draft sale opens.",
+        "sellText": "{list}. A draft sale opens.",
+        "send": "Send to a shop",
+        "sendText": "{list}. A draft transfer opens.",
+        "again": "Next output",
+        "againText": "Other orders of the workshop",
+        "wait": "One second…"
+      },
+      "problems": {
+        "products": "Write what is ready: an output without a product is not posted.",
+        "product": "Choose the product.",
+        "material": "Choose which item this is on the warehouse, or write 0.",
+        "quantity": "Write the number in digits.",
+        "amount": "Write the sum.",
+        "plan": "Write the planned price: without it nothing comes to the warehouse.",
+        "item": "Choose the item",
+        "itemId": "Choose the item",
+        "tooBig": "This number is too large",
+        "short": "{name}: {stock} in stock, {missing} short."
+      },
+      "sheet": {
+        "creating": "Shift production report (new)",
+        "date": "Date",
+        "number": "Number",
+        "warehouse": "Warehouse",
+        "organization": "Organization",
+        "comment": "Comment",
+        "order": "Order",
+        "spent": "Materials, ₼",
+        "nothing": "No documents yet.",
+        "most": "The latest {count} documents are shown.",
+        "costAccount": "Cost account",
+        "tabs": {
+          "product": "Products",
+          "waste": "Returned offcuts",
+          "material": "Materials"
+        },
+        "fill": "Fill in",
+        "product": "Product",
+        "item": "Item",
+        "quantity": "Quantity",
+        "price": "Planned price",
+        "amount": "Planned sum",
+        "wastePrice": "Price",
+        "wasteAmount": "Sum",
+        "account": "Account",
+        "costItem": "Cost item",
+        "made": "Product",
+        "auto": "'<'Auto'>'",
+        "group": "Item group",
+        "spec": "Specification",
+        "version": "version {version}",
+        "norm": "By the composition",
+        "stock": "In stock",
+        "noLines": "No lines.",
+        "whole": "Total",
+        "over": "More than ordered ({left} left), more were made"
+      }
     }
   },
   "erpSettings": {
@@ -54591,7 +55052,8 @@
     "kinds": {
       "goods": "Goods",
       "materials": "Materials",
-      "services": "Services"
+      "services": "Services",
+      "product": "Products"
     },
     "kindUsed": "Used",
     "kindNotUsed": "not used in the first version",
@@ -54847,7 +55309,12 @@
       "RETURN_SOURCE_NOT_POSTED": "The invoice is not posted. Post it first.",
       "RETURN_BEFORE_SOURCE": "A return cannot be before its invoice. Change the date.",
       "RETURN_TOO_MUCH": "The invoice does not have that much left. Check the quantity.",
-      "RETURN_LINE": "There is a mistake in a line. Check the number."
+      "RETURN_LINE": "There is a mistake in a line. Check the number.",
+      "PRODUCTION_EMPTY": "Write what is ready: an output without a product is not posted.",
+      "PLAN_SUM_REQUIRED": "Write the planned price of the product: without it the output is not posted. If you do not see prices, ask the accountant.",
+      "ORDER_OVER": "This is more than is left in the order. If more were made, confirm it.",
+      "PRODUCTION_ORDER_NOT_FOUND": "This order of the workshop was not found or is cancelled.",
+      "PROCUREMENT_OFF": "«Purchasing» is not open to you."
     }
   },
   "erpReports": {
@@ -54996,7 +55463,8 @@
       "vat_writeoff": "VAT write-off",
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
-      "month_operation": "Closing operation"
+      "month_operation": "Closing operation",
+      "production": "Shift production report"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -55082,7 +55550,10 @@
       "opening_splitVat": "Balances of the section: VAT on advances received",
       "opening_money": "Balances of the section: Money",
       "opening_budget": "Balances of the section: VAT settlements with the budget",
-      "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
+      "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
+      "production_output": "Output of products",
+      "production_material": "Materials written off to production",
+      "production_waste": "Returned offcuts taken in"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -55404,7 +55875,8 @@
       "vat_writeoff": "VAT write-off",
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
-      "month_operation": "Closing operation"
+      "month_operation": "Closing operation",
+      "production": "Shift production report"
     },
     "operations": {
       "goods": "Goods (invoice)",

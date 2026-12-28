@@ -594,8 +594,9 @@ describe("notifyAgent: production call sites", () => {
         { customer: { latitude: 40.5, longitude: 49.9, name: "B" } },
       ],
     } as any)
-    // A recent alert exists — throttle should suppress both alert + notification
-    vi.mocked(prisma.mtmAlert.findFirst).mockResolvedValue({ id: "al-recent" } as any)
+    // This route's alert was seen off the route a minute ago: the same stretch — it is extended, nothing new, no push.
+    vi.mocked(prisma.mtmAlert.findFirst).mockResolvedValue({ id: "al-recent", createdAt: new Date(Date.now() - 40 * 60_000), metadata: { routeId: "r1", deviationMeters: 700, lastSeenAt: new Date(Date.now() - 60_000).toISOString() } } as any)
+    vi.mocked(prisma.mtmAlert.updateMany).mockResolvedValue({ count: 1 } as any)
 
     await MobileLocationPost(
       jsonReq("/api/v1/mtm/mobile/location", "POST", { latitude: 40.6, longitude: 50.0 })
@@ -608,5 +609,34 @@ describe("notifyAgent: production call sites", () => {
     expect(prisma.mtmAlert.findFirst).toHaveBeenCalledTimes(1)
     expect(notifyAgent).not.toHaveBeenCalled()
     expect(prisma.mtmAlert.create).not.toHaveBeenCalled()
+    const extended = vi.mocked(prisma.mtmAlert.updateMany).mock.calls[0]?.[0] as any
+    expect(extended.where).toMatchObject({ id: "al-recent", isResolved: false })
+    expect(extended.data.metadata).toMatchObject({ timesSeen: 2, maxDeviationMeters: 800 })
+  })
+
+  // Audit 2026-12-28: 44 «off the route» alerts in a day for one agent, a push every 10 minutes.
+  it("opens a new alert only for a new stretch off the route (mobile/location)", async () => {
+    vi.mocked(resolveMobileAuth).mockReturnValue(MOBILE_AUTH as any)
+    vi.mocked(prisma.mtmAgentLocation.create).mockResolvedValue({} as any)
+    vi.mocked(prisma.mtmAgent.updateMany).mockResolvedValue({ count: 1 } as any)
+    vi.mocked(prisma.mtmRoute.findFirst).mockResolvedValue({
+      id: "r1",
+      points: [
+        { customer: { latitude: 40.4, longitude: 49.8, name: "A" } },
+        { customer: { latitude: 40.5, longitude: 49.9, name: "B" } },
+      ],
+    } as any)
+    // The last time this route's alert saw him off the route was half an hour ago: he came back, now left again.
+    vi.mocked(prisma.mtmAlert.findFirst).mockResolvedValue({ id: "al-old", createdAt: new Date(Date.now() - 90 * 60_000), metadata: { routeId: "r1", lastSeenAt: new Date(Date.now() - 30 * 60_000).toISOString() } } as any)
+    vi.mocked(prisma.mtmAlert.create).mockResolvedValue({} as any)
+
+    await MobileLocationPost(
+      jsonReq("/api/v1/mtm/mobile/location", "POST", { latitude: 40.6, longitude: 50.0 })
+    )
+
+    const asked = vi.mocked(prisma.mtmAlert.findFirst).mock.calls[0]?.[0] as any
+    expect(asked.where).toMatchObject({ type: "OUT_OF_ZONE", isResolved: false, metadata: { path: ["routeId"], equals: "r1" } })
+    expect(prisma.mtmAlert.create).toHaveBeenCalledTimes(1)
+    expect(notifyAgent).toHaveBeenCalledTimes(1)
   })
 })
