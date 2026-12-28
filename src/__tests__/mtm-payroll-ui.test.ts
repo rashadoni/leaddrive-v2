@@ -130,6 +130,30 @@ describe("«Əmək haqqı»: a month of pay", () => {
     await click(container.querySelector('[data-person="gunel"] button')); expect(byTest("payroll-line-sick")!.textContent).toContain("207,12"); noRawWords()
   })
 
+  it("says both sums of a leave and pays the larger, and lets the accountant put the contract's pay right", async () => {
+    const leave = { spans: [{ from: "2026-12-01", to: "2026-12-21" }], days: 21, whole: 21, monthly: 100_000, parts: [{ from: "2026-12-01", days: 21, workDays: 15, last: 100_000 }] }
+    people = [person("gunel", "Günel Həsənova", { monthDays: 20, workedDays: 5, leave })]
+    await render()
+    const says = () => asked().replace(/\s/g, " ")
+    expect(says()).toContain("21 gün, 750,00 ₼"); expect(byTest("payroll-leave-compared")!.textContent!.replace(/\s/g, " ")).toBe("Orta maaşla 690,79 ₼, müqavilədəki maaşla 750,00 ₼ çıxır: böyük olan ödənilir.")
+    expect(byTest("payroll-field-last")).toBeNull()
+    await click([...byTest("payroll-question")!.querySelectorAll("button")].find((one) => one.textContent === t("question.leave.change")))
+    await type('[data-testid="payroll-field-last"]', "1 100"); expect(says()).toContain("825,00 ₼")
+    await click(byTest("payroll-answer-no"))
+    expect(sent("answers")).toEqual([{ month: "2026-12", kind: "leave", ids: ["gunel"], answer: { of: 21, monthly: "1000", last: "1 100", given: null } }])
+    await click(container.querySelector('[data-person="gunel"] button'))
+    expect(byTest("payroll-line-leave")!.textContent!.replace(/\s/g, " ")).toContain("21 gün. Orta aylıq 1 000,00 ₼ : 30,4 × 21 = 690,79 ₼ Maaşla: 1 100,00 ₼ : 20 iş günü × 15 = 825,00 ₼ Məzuniyyət pulu maaşdan az olmur, fərq 134,21 ₼"); noRawWords()
+  })
+
+  it("asks for the leave as a sum where the month has no working day to compare by", async () => {
+    people = [person("gunel", "Günel Həsənova", { monthDays: 0, workedDays: 0, norm: 0, leave: { spans: [{ from: "2026-12-01", to: "2026-12-21" }], days: 21, whole: 21, monthly: 100_000, parts: [{ from: "2026-12-01", days: 21, workDays: 0, last: 100_000 }] } })]
+    await render()
+    expect(asked()).toContain(t("question.leave.noNorm")); expect(byTest("payroll-field-monthly")).toBeNull()
+    await click(byTest("payroll-answer-no")); expect(byTest("field-problem"), "nothing is taken for the sum").toBeTruthy(); expect(byTest("payroll-approve")).toBeNull()
+    await type('[data-testid="payroll-field-cents"]', "750"); await click(byTest("payroll-answer-no"))
+    expect(sent("answers").at(-1)).toMatchObject({ kind: "leave", answer: { of: 21, cents: "750", given: null } }); expect(byTest("payroll-approve")).toBeTruthy(); noRawWords()
+  })
+
   it("answers the same for everybody at once, and puts a question off without losing it", async () => {
     people = ["Aynur Məmmədova", "Kamran Hüseynov", "Lalə Rzayeva"].map((name, index) => person(`p${index}`, name, { absent: ["2026-12-03", "2026-12-04"], workedDays: 20 }))
     await render()

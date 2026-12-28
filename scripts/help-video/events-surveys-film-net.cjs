@@ -11,6 +11,7 @@
  */
 const fs = require("node:fs")
 const path = require("node:path")
+const { createHmac } = require("node:crypto")
 
 const DIR = process.env.FILM_DIR
 const LOCAL = ["localhost", "127.0.0.1", "::1", "[::1]"]
@@ -18,6 +19,7 @@ if (DIR && process.env.DATABASE_URL) {
   if (!LOCAL.includes(new URL(process.env.DATABASE_URL).hostname)) throw new Error("the film's stand-ins work only with a database on this computer")
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
   const real = globalThis.fetch
+  let messages = 0
   globalThis.fetch = async (input, init) => {
     const url = String(typeof input === "string" ? input : input.url ?? input)
     if (url === "https://api.resend.com/emails") {
@@ -30,6 +32,31 @@ if (DIR && process.env.DATABASE_URL) {
     }
     // A WhatsApp message — an answer written from a client's card (person-cards-film-seed.ts), a link to sign and its
     // code (personnel-film-seed.mjs) — is «taken», goes nowhere and is kept in <FILM_DIR>/whatsapp.jsonl.
+    if (url.startsWith("https://graph.facebook.com/") && url.includes("/message_templates")) {
+      // The texts «Meta» holds (finance-more-film-seed.mjs approves them when the film's month has passed).
+      const file = path.join(DIR, "meta-texts.json"), held = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []
+      if (typeof init?.body !== "string") return json({ data: held })
+      const { name, language } = JSON.parse(init.body)
+      held.push({ id: String(900 + held.length), name, language, status: "PENDING", category: "UTILITY" })
+      fs.mkdirSync(DIR, { recursive: true })
+      fs.writeFileSync(file, JSON.stringify(held))
+      return json(held.at(-1))
+    }
+    // A reminder of an invoice «arrives» and is read: Meta says so to the stand's own webhook, signed as Meta signs.
+    if (/graph\.facebook\.com\/.+\/messages$/.test(url) && String(init?.body).includes("ld_invoice_reminder") && process.env.WHATSAPP_APP_SECRET) {
+      const sent = JSON.parse(String(init.body)), id = `wamid.film.${Date.now()}.${++messages}`, first = messages === 1
+      const tell = (status) => {
+        const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "film", changes: [{ field: "messages", value: {
+          messaging_product: "whatsapp", metadata: { phone_number_id: url.split("/").at(-2), display_phone_number: "" },
+          statuses: [{ id, status, timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: sent.to, biz_opaque_callback_data: sent.biz_opaque_callback_data }],
+        } }] }] })
+        const signature = "sha256=" + createHmac("sha256", process.env.WHATSAPP_APP_SECRET).update(body).digest("hex")
+        real(`http://127.0.0.1:${process.env.PORT}/api/v1/webhooks/whatsapp`, { method: "POST", body, headers: { "content-type": "application/json", "x-hub-signature-256": signature } }).catch(() => {})
+      }
+      setTimeout(() => tell("delivered"), 1800)
+      if (first) setTimeout(() => tell("read"), 4200)
+      return json({ messaging_product: "whatsapp", messages: [{ id }] })
+    }
     if (url.startsWith("https://graph.facebook.com/")) {
       if (typeof init?.body === "string") { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(path.join(DIR, "whatsapp.jsonl"), init.body + "\n") }
       return json({ messaging_product: "whatsapp", id: `film-media-${Date.now()}`, messages: [{ id: `wamid.film.${Date.now()}` }], success: true })

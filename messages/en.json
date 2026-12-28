@@ -56033,13 +56033,19 @@
       },
       "leave": {
         "title": "{name}: leave {days}. Was it paid before it began?",
-        "about": "{count, plural, one {# day at {monthly} a month on average. If it was paid, that sum comes off this payment.} other {# days at {monthly} a month on average. If it was paid, that sum comes off this payment.}}",
+        "about": "{count, plural, one {# day, {sum}. If it was paid, that sum comes off this payment.} other {# days, {sum}. If it was paid, that sum comes off this payment.}}",
+        "compared": "The average gives {average}, the salary in the contract gives {floor}: the larger is paid.",
         "unknown": "The average of the last 12 months is not in the program, write it.",
+        "unknownLast": "The salary for the day the leave began is not in the program, write it.",
+        "noNorm": "No working day is written for this month, so the leave cannot be compared with the salary. Write the schedule, or write the sum yourself.",
         "before": "Yes, paid before",
         "with": "No, pay it with the salary",
-        "change": "Change the average",
+        "change": "Change the figures",
         "monthly": "Average a month",
         "monthlyHint": "The 12 full months before the leave",
+        "last": "Monthly pay by the contract",
+        "lastHint": "On the day the leave began: the salary, a lasting addition and a lasting bonus. A bonus given once is not in it",
+        "cents": "Leave pay before taxes",
         "given": "How much was paid",
         "givenHint": "After taxes it comes to {sum}"
       },
@@ -56417,6 +56423,10 @@
       "salary": "{monthly} : {of} working days × {worked}",
       "salaryChanged": "The salary changed in the month, {monthly} on average : {of} working days × {worked}",
       "leave": "{count, plural, one {# day. Average month {monthly} : 30.4 × #} other {# days. Average month {monthly} : 30.4 × #}}",
+      "leaveSalary": "By the salary: {monthly} : {of} working days × {worked} = {sum}",
+      "leaveSalarySum": "{count, plural, one {By the salary: # working day = {sum}} other {By the salary: # working days = {sum}}}",
+      "leaveTopUp": "Leave pay is not less than the salary, {sum} added",
+      "leaveMore": "The larger is paid",
       "trip": "{count, plural, one {# working day. Two months {earned} : {of} working days × #} other {# working days. Two months {earned} : {of} working days × #}}",
       "sick": "{count, plural, one {# day at {daily}} other {# days at {daily} a day}}",
       "overtime": "{hours}, doubled. The month is {norm}",
@@ -56450,7 +56460,9 @@
       "salary": "Monthly salary",
       "worked": "Days worked",
       "of": "Working days",
-      "hint": "Leave and illness are paid apart. If they are not paid yet, add them in “Other payments and deductions”."
+      "hint": "Leave and illness are paid apart. If they are not paid yet, add them in “Other payments and deductions”.",
+      "taken": "{count, plural, one {# day of leave this month: {sum}. If this money was paid already, do nothing.} other {# days of leave this month: {sum}. If this money was paid already, do nothing.}}",
+      "takenAdd": "Not paid yet, add it"
     },
     "leave": {
       "title": "Unused leave",

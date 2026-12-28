@@ -3,7 +3,7 @@
  *
  *   node scripts/help-video/film-plan.mjs "<lessons>" "<languages>"   → {"include":[{name, lang, clock, lessons}]}
  *   node scripts/help-video/film-plan.mjs --seed <lesson>             → the word personnel-film-seed.mjs takes, or nothing
- *   node scripts/help-video/film-plan.mjs --more <lesson>             → «finance» or «warehouse» when owner-money-film-seed.mjs is needed
+ *   node scripts/help-video/film-plan.mjs --more <lesson>             → what the film needs beyond its section's example, or nothing
  *   node scripts/help-video/film-plan.mjs --stage <lesson>            → the state of the example the film begins from
  *
  * One machine films one language and at most five lessons, so a run of every lesson takes as long as its longest part and
@@ -18,6 +18,12 @@ export const OWNER_MONEY = ["finance-forecast", "finance-what-if", "finance-lett
 
 /** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books. */
 export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : "personnel")
+
+/**
+ * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
+ * finance-more-film-seed.mjs. Films that need different things are filmed on different machines of one run.
+ */
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
@@ -35,7 +41,12 @@ export function filmPlan(lessons, languages) {
   if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
   if (new Set(all.map((one) => OWNER_MONEY.includes(one))).size > 1) throw new Error("the films about the owner's money are filmed in a run of their own")
   if (section === "warehouse") parts.push({ name: "warehouse", clock: "", lessons: all })
-  else if (section === "finance" || section === "accounting") for (let i = 0; i < all.length; i += PER_MACHINE) parts.push({ name: `${section}-${i / PER_MACHINE + 1}`, clock: MIDDAY, lessons: all.slice(i, i + PER_MACHINE) })
+  else if (section === "finance" || section === "accounting") {
+    for (const more of new Set(all.map((one) => MORE[one]))) {
+      const same = all.filter((one) => MORE[one] === more)
+      for (let i = 0; i < same.length; i += PER_MACHINE) parts.push({ name: `${section}-${parts.length + 1}`, clock: MIDDAY, lessons: same.slice(i, i + PER_MACHINE) })
+    }
+  }
   else {
     const mornings = all.filter((one) => one in MORNING), evenings = all.filter((one) => EVENING.includes(one)), days = all.filter((one) => !(one in MORNING) && !EVENING.includes(one))
     if (mornings.length) parts.push({ name: "morning", clock: BEFORE_NINE, lessons: mornings })
@@ -48,5 +59,5 @@ export function filmPlan(lessons, languages) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [first, second] = process.argv.slice(2)
   if (!second) throw new Error('usage: film-plan.mjs "<lessons>" "<languages>" | --seed <lesson> | --more <lesson> | --stage <lesson>')
-  console.log(first === "--seed" ? SEEDS[second] ?? "" : first === "--stage" ? stageOf(second) : first === "--more" ? (OWNER_MONEY.includes(second) ? sectionOf(second) : "") : JSON.stringify(filmPlan(first, second)))
+  console.log(first === "--seed" ? SEEDS[second] ?? "" : first === "--stage" ? stageOf(second) : first === "--more" ? MORE[second] ?? "" : JSON.stringify(filmPlan(first, second)))
 }
