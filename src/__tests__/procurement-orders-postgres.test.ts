@@ -289,6 +289,15 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     expect(order.expectedDeliveryAt).not.toBeNull()
     expect((await bypass(() => prisma.purchaseRequest.findUniqueOrThrow({ where: { id: requestId } }))).status).toBe("ordered")
     expect((await bypass(() => prisma.supplierQuote.findUniqueOrThrow({ where: { id: cheapQuote } }))).status).toBe("selected")
+    // The card names people and knows which quote the order came from; the salesperson sees that much too, without a price.
+    await bypass(() => prisma.purchaseRequest.update({ where: { id: requestId }, data: { assignedToId: `procurement-${BUYER}` } }))
+    as("sales")
+    const card = await json(await requestOne.GET(request(`${API}/requests/${requestId}`, "GET"), ctx(requestId)))
+    expect(card.body.data).toMatchObject({ requestedBy: "sales", assignedTo: "procurement" })
+    expect(card.body.data.orders).toMatchObject([{ id: orderId, quoteId: cheapQuote, totalAmount: null }])
+    // A person of another organization is not named.
+    await bypass(() => prisma.purchaseRequest.update({ where: { id: requestId }, data: { assignedToId: `procurement-${PLAIN}` } }))
+    expect((await json(await requestOne.GET(request(`${API}/requests/${requestId}`, "GET"), ctx(requestId)))).body.data.assignedTo).toBeNull()
   })
 
   it("an order of 1800 needs a manager and then finance; its author decides nothing", async () => {
