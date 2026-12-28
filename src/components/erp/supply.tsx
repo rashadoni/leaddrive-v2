@@ -197,6 +197,7 @@ function Item({ item, answer, length, organization, taken, onTake }: { item: Sup
         <div className="max-sm:col-span-full"><Days item={item} today={answer.today} length={length} />
           <p className="flex flex-wrap gap-x-3.5 gap-y-0.5 text-sm text-muted-foreground">
             <span>{t.rich("held", { quantity: withUnit(item.held, item.unit), b: (text) => <b className="text-foreground">{text}</b> })}</span>
+            {Number(item.promised) > 0 && <Link href="/warehouse/reserved" className={cn("font-semibold hover:underline", GO)} data-testid={`supply-promised-${item.id}`}>{t("promised", { quantity: withUnit(item.promised, item.unit) })}</Link>}
             {item.daily !== "0.000" && <span>{t.rich("daily", { quantity: formatFigure(item.daily, 1).replace(/[,.]0$/, ""), b: (text) => <b className="text-foreground">{text}</b> })}</span>}
             {item.group === "now" && <b className={item.empty ? "text-red-700 dark:text-red-300" : "text-foreground"} data-testid="supply-word">{item.empty ? t("empty", { days: item.empty }) : item.own ? t("belowOwn") : t("today")}</b>}
             {item.group === "soon" && <span data-testid="supply-word">{t("left", { days: item.left })}</span>}

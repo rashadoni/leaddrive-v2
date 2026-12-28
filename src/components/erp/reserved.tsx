@@ -108,7 +108,7 @@ function Kept({ row, data, onChanged }: { row: Reserved; data: ReservedAnswer; o
   const soon = daysLeft(data.today, row.until) <= 1
   const run = async (press: () => Promise<unknown>, said: string) => {
     setBusy(true)
-    try { await press(); toast.success(said); onChanged() } catch (error) { setFailed(problemText(error)) } finally { setBusy(false) }
+    try { await press(); toast.success(said); setAsking(false); setFailed(""); onChanged() } catch (error) { setFailed(problemText(error)) } finally { setBusy(false) }
   }
   return (
     <section className={cn(BLOCK, "@container flex flex-col gap-3.5")} data-testid={`kept-${row.id}`}>

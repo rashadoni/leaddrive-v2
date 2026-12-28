@@ -51515,7 +51515,8 @@
         "saved": "Yadda saxlanılıb",
         "held": "indi var",
         "orderAt": "sifariş vaxtı",
-        "fillTo": "bura qədər alırıq"
+        "fillTo": "bura qədər alırıq",
+        "promised": "Anbarda {held} var, onlardan {quantity} müştərilərə saxlanılıb: onları saymırıq."
       },
       "problems": {
         "days": "Günləri yazın, ən çoxu {max}",
@@ -51540,7 +51541,8 @@
           "supplier": "Təminat mənbəyi",
           "group": "Vəziyyət"
         }
-      }
+      },
+      "promised": "onlardan {quantity} müştərilərə saxlanılıb"
     },
     "wages": {
       "name": "Əmək haqqı",

@@ -51519,7 +51519,8 @@
         "saved": "Saved",
         "held": "there now",
         "orderAt": "time to order",
-        "fillTo": "bought up to"
+        "fillTo": "bought up to",
+        "promised": "{held} in stock, {quantity} of them kept for customers: those are not counted."
       },
       "problems": {
         "days": "Write the days, no more than {max}",
@@ -51544,7 +51545,8 @@
           "supplier": "Source",
           "group": "State"
         }
-      }
+      },
+      "promised": "{quantity} of them kept for customers"
     },
     "wages": {
       "name": "Wages",

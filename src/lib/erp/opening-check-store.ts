@@ -189,6 +189,8 @@ async function eraseIn(tx: Tx, orgId: string, userId: string, legalEntityId: str
     await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "marked" } })
     effects.push(...(await syncInvoicePayment(tx, orgId, userId, id)))
   }
+  // Goods of the trial were promised to customers (card 047f): the promises go with them.
+  await tx.erpReservation.deleteMany({ where: { organizationId: orgId, legalEntityId } })
   const [row] = (await tx.$queryRaw`SELECT erp_erase_trial(${legalEntityId}, ${keepOpening}) AS "erased"`) as { erased: number }[]
   return { erased: Number(row.erased), effects }
 }

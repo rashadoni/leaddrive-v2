@@ -331,4 +331,16 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const answers = await Promise.all([cafe, market].map((who) => sell(who, [[box.id, "3"]])))
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
   })
+
+  it("u2-B-626: the trial is erased with its promises: a company that begins to work has nothing kept from the days of learning", async () => {
+    const { eraseTrial } = await import("@/lib/erp/opening-check-store")
+    const kept = async () => (await list()).counts.all
+    const before = await kept()
+    expect(before > 0).toBe(true)
+    // The number a person saw is the number that goes: asked with a wrong one, nothing is erased — the promises neither.
+    const refusal = await rls.runWithTenant(ORG, () => eraseTrial(ORG, `admin-${ORG}`, "firm", { keepOpening: false, seen: -1 })).catch((error: { code: string; more: { count: number } }) => error) as { code: string; more: { count: number } }
+    expect([refusal.code, await kept()]).toEqual(["TRIAL_CHANGED", before])
+    await rls.runWithTenant(ORG, () => eraseTrial(ORG, `admin-${ORG}`, "firm", { keepOpening: false, seen: refusal.more.count }))
+    expect([await kept(), await rls.runWithTenant(ORG, () => prisma.erpDocument.count({ where: { organizationId: ORG } }))]).toEqual([0, 0])
+  })
 })
