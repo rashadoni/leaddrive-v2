@@ -291,8 +291,9 @@ işləyir?»). Взять их прямо нельзя: новая связь п
 
 ## Мёртвый код
 
-- Без единого вызова: `payment-orders/{next-number,check-deadlines,numbering-gaps}`; хуки `useBillPayments`,
-  `usePaymentOrdersStats`; окна правки внутри списка и карточки счёта.
+- *Убрано 28.12.2026:* `payment-orders/{next-number,check-deadlines,numbering-gaps}` и типы прежних экранов; хуки и окна правки ушли вместе с
+  самими экранами. Остались без экрана, но нужны: `dashboard`, `receivables`, `payables`, `payables/stats`, `payment-orders/stats`, `registry` и `funds`
+  читает «MCP Connect», `funds/balance-source` — пилот ленты событий.
 - Таблицы бюджета, которые приложение не читает и не пишет: `BudgetPlan`, `BudgetLine`, `BudgetActual`, `BudgetSection`,
   `BudgetCostType`, `BudgetForecastEntry`, `BudgetDirectionTemplate`, `BudgetDepartmentOwner`, `BudgetApprovalComment`,
   `BudgetChangeLog`, `ExpenseForecast`, `CashFlowEntry`, `CashFlowAlert`, `CurrencyRateHistory`, `ForecastAccuracyReport`,

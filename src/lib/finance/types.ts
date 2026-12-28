@@ -139,10 +139,6 @@ export interface BillInput {
   status?: "draft" | "pending"
 }
 
-export interface UpdateBillInput extends Partial<Omit<BillInput, "status">> {
-  status?: string
-}
-
 // Receivables types
 export interface ReceivablesData {
   currency: string
@@ -192,21 +188,6 @@ export interface PaymentOrder {
   updatedAt: string
 }
 
-export interface CreatePaymentOrderInput {
-  counterpartyName: string
-  amount: number
-  purpose: string
-  counterpartyId?: string
-  billId?: string
-  bankAccountId?: string
-  currency?: string
-  paymentMethod?: string
-  bankDetails?: string
-}
-
-/** null empties the field: a bill or an account untied from the order. */
-export type UpdatePaymentOrderInput = Partial<Omit<CreatePaymentOrderInput, "billId" | "bankAccountId" | "bankDetails">> & { billId?: string | null; bankAccountId?: string | null; bankDetails?: string | null }
-
 // Bank Account types
 export interface BankAccount {
   id: string
@@ -230,15 +211,6 @@ export interface CreateBankAccountInput {
   currency?: string
   isDefault?: boolean
   isActive?: boolean
-}
-
-export interface PaymentOrdersStats {
-  totalDraft: number
-  totalPending: number
-  totalApproved: number
-  totalExecuted: number
-  /** Money on its way (waiting for approval or approved) and already paid, each currency on its own. */
-  byCurrency: Array<{ currency: string; toPay: number; executed: number }>
 }
 
 // ─── Bank statements (lib/finance/bank-statement) ─────────────────────────────
