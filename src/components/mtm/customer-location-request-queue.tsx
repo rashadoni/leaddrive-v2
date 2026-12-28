@@ -49,6 +49,8 @@ interface CustomerLocationRequestQueueProps {
   active: boolean
   orgId?: string
   onChanged: () => void
+  /** One request alone, without the queue's header — «Sorğular» shows it beside its list. */
+  only?: string
 }
 
 /**
@@ -63,7 +65,7 @@ interface CustomerLocationRequestQueueProps {
  * A pin that somebody moved after the agent asked cannot be accepted (the
  * server refuses it): the card says so and leaves «Оставить как было».
  */
-export function MtmCustomerLocationRequestQueue({ active, orgId, onChanged }: CustomerLocationRequestQueueProps) {
+export function MtmCustomerLocationRequestQueue({ active, orgId, onChanged, only }: CustomerLocationRequestQueueProps) {
   // Named `t` so that the catalog gate (lib-i18n-keys.test.ts) follows every key below.
   const t = useTranslations("mtmRoutesPage")
   const locale = useLocale()
@@ -148,8 +150,8 @@ export function MtmCustomerLocationRequestQueue({ active, orgId, onChanged }: Cu
   if (!loading && requests.length === 0) return null
 
   return (
-    <section id="mtm-customer-location-queue" className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="customer-location-heading" data-testid="mtm-customer-location-queue">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-4 sm:px-5">
+    <section id="mtm-customer-location-queue" className={only ? "bg-card" : "overflow-hidden rounded-xl border border-border bg-card"} aria-labelledby="customer-location-heading" data-testid="mtm-customer-location-queue">
+      <header className={only ? "sr-only" : "flex flex-wrap items-center gap-2 border-b border-border px-4 py-4 sm:px-5"}>
         <h2 id="customer-location-heading" className="flex items-center gap-2 text-base font-semibold">
           <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
           {t("locationQueueTitle")}
@@ -164,7 +166,7 @@ export function MtmCustomerLocationRequestQueue({ active, orgId, onChanged }: Cu
       ) : null}
 
       <div className="divide-y divide-border">
-        {requests.map((request) => {
+        {(only ? requests.filter((item) => item.id === only) : requests).map((request) => {
           const deciding = busy?.id === request.id ? busy.decision : null
           const remote = request.origin === "REMOTE"
           const confirmed = remote && !!request.confirmation

@@ -50,7 +50,12 @@ function language(value: string): keyof typeof COPY {
  * bax», see src/lib/mtm/contact-create-request-link.ts), so the cards stand
  * open from the start instead of behind «Nəzərdən keçir».
  */
-export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArrival?: boolean } = {}) {
+export function ContactCreateRequestQueue({ openOnArrival = false, only, onDecided }: {
+  openOnArrival?: boolean
+  /** One request alone, without the banner — «Sorğular» shows it beside its list (owner 2026-12-28). */
+  only?: string
+  onDecided?: () => void
+} = {}) {
   const copy = COPY[language(useLocale())]
   const [rows, setRows] = useState<RequestRow[]>([])
   const [comments, setComments] = useState<Record<string, string>>({})
@@ -113,11 +118,72 @@ export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArr
       }
       toast.success(decision === "REJECTED" ? copy.rejected : choice.existingContactId ? copy.linked : copy.approved)
       setRows((current) => current.filter((row) => row.id !== id))
+      onDecided?.()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : copy.failed)
     } finally {
       setBusy(null)
     }
+  }
+
+  const card = (row: RequestRow) => {
+    const matches = Array.isArray(row.matches) ? row.matches : []
+    const inBase = matches.some((match) => match.exact)
+    return (
+      <article key={row.id} data-testid={`mtm-contact-request-${row.id}`} className="rounded-lg border border-border p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div><h3 className="font-semibold">{row.displayName}</h3><p className="text-sm text-muted-foreground">{[row.specialtyName, row.phone].filter(Boolean).join(" · ") || "—"}</p></div>
+          <Badge variant="outline">{copy.from}: {row.requestedByAgent.name}</Badge>
+        </div>
+        <div className="mt-3 rounded-md bg-muted/40 p-3 text-sm"><div className="font-medium">{row.clinicName}</div>{row.address ? <div className="text-muted-foreground">{row.address}</div> : null}{row.notes ? <div className="mt-2 text-muted-foreground">{row.notes}</div> : null}</div>
+        {matches.length ? (
+          <div data-testid="mtm-contact-request-matches" className="mt-3 rounded-md border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">
+            <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{inBase ? copy.inBase : copy.similar}</div>
+            {inBase ? <p className="mt-1 text-muted-foreground">{copy.inBaseHint}</p> : null}
+            <ul className="mt-2 space-y-2">
+              {matches.map((match) => (
+                <li key={match.id} className="rounded-md bg-muted/40 p-2">
+                  <div className="font-medium">{match.displayName}{match.specialtyName ? <span className="font-normal text-muted-foreground"> · {match.specialtyName}</span> : null}{match.phone ? <span className="font-normal text-muted-foreground"> · {match.phone}</span> : null}</div>
+                  {match.clinics?.length ? <div className="text-muted-foreground">{copy.worksAt}: {match.clinics.join(", ")}</div> : null}
+                  <div className="text-muted-foreground">{copy.hasAgents}: {match.agents?.length ? match.agents.join(", ") : copy.noAgent}</div>
+                  <Button type="button" size="sm" variant="outline" className="mt-2" data-testid="mtm-contact-request-link" onClick={() => void decide(row.id, "APPROVED", { existingContactId: match.id })} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.sameOne}</Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <Textarea className="mt-3" rows={2} placeholder={copy.comment} value={comments[row.id] || ""} onChange={(event) => setComments((current) => ({ ...current, [row.id]: event.target.value }))} />
+        {inBase && askingPatronymic[row.id] ? (
+          <div data-testid="mtm-contact-request-patronymic" className="mt-3 rounded-md border border-border p-3 text-sm">
+            <label className="font-medium" htmlFor={`patronymic-${row.id}`}>{copy.middleName}</label>
+            <p className="mt-1 text-muted-foreground">{copy.middleNameHint}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input
+                id={`patronymic-${row.id}`}
+                data-testid="mtm-contact-request-patronymic-input"
+                className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                value={patronymics[row.id] || ""}
+                autoFocus
+                maxLength={80}
+                onChange={(event) => setPatronymics((current) => ({ ...current, [row.id]: event.target.value }))}
+              />
+              <Button type="button" data-testid="mtm-contact-request-create" disabled={busy === row.id || !(patronymics[row.id] || "").trim()} onClick={() => void decide(row.id, "APPROVED", { newDoctor: true, middleName: (patronymics[row.id] || "").trim() })}><UserPlus className="mr-1 h-4 w-4" />{copy.create}</Button>
+            </div>
+          </div>
+        ) : null}
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => void decide(row.id, "REJECTED")} disabled={busy === row.id}><X className="mr-1 h-4 w-4" />{copy.reject}</Button>
+          {inBase
+            ? askingPatronymic[row.id] ? null : <Button type="button" variant="outline" data-testid="mtm-contact-request-new-doctor" onClick={() => setAskingPatronymic((current) => ({ ...current, [row.id]: true }))} disabled={busy === row.id}><UserPlus className="mr-1 h-4 w-4" />{copy.otherOne}</Button>
+            : <Button type="button" onClick={() => void decide(row.id, "APPROVED")} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.approve}</Button>}
+        </div>
+      </article>
+    )
+  }
+
+  if (only) {
+    const row = rows.find((item) => item.id === only)
+    return row ? <div data-testid="mtm-contact-create-request-only">{card(row)}</div> : null
   }
 
   // Owner 2026-09-27 («слишком много места занимает»): an empty queue was a
@@ -156,60 +222,7 @@ export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArr
           </div>
           {rows.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{copy.empty}</p> : (
             <div className="grid gap-3 p-4 lg:grid-cols-2 sm:p-5">
-              {rows.map((row) => {
-                const matches = Array.isArray(row.matches) ? row.matches : []
-                const inBase = matches.some((match) => match.exact)
-                return (
-                  <article key={row.id} data-testid={`mtm-contact-request-${row.id}`} className="rounded-lg border border-border p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div><h3 className="font-semibold">{row.displayName}</h3><p className="text-sm text-muted-foreground">{[row.specialtyName, row.phone].filter(Boolean).join(" · ") || "—"}</p></div>
-                      <Badge variant="outline">{copy.from}: {row.requestedByAgent.name}</Badge>
-                    </div>
-                    <div className="mt-3 rounded-md bg-muted/40 p-3 text-sm"><div className="font-medium">{row.clinicName}</div>{row.address ? <div className="text-muted-foreground">{row.address}</div> : null}{row.notes ? <div className="mt-2 text-muted-foreground">{row.notes}</div> : null}</div>
-                    {matches.length ? (
-                      <div data-testid="mtm-contact-request-matches" className="mt-3 rounded-md border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">
-                        <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{inBase ? copy.inBase : copy.similar}</div>
-                        {inBase ? <p className="mt-1 text-muted-foreground">{copy.inBaseHint}</p> : null}
-                        <ul className="mt-2 space-y-2">
-                          {matches.map((match) => (
-                            <li key={match.id} className="rounded-md bg-muted/40 p-2">
-                              <div className="font-medium">{match.displayName}{match.specialtyName ? <span className="font-normal text-muted-foreground"> · {match.specialtyName}</span> : null}{match.phone ? <span className="font-normal text-muted-foreground"> · {match.phone}</span> : null}</div>
-                              {match.clinics?.length ? <div className="text-muted-foreground">{copy.worksAt}: {match.clinics.join(", ")}</div> : null}
-                              <div className="text-muted-foreground">{copy.hasAgents}: {match.agents?.length ? match.agents.join(", ") : copy.noAgent}</div>
-                              <Button type="button" size="sm" variant="outline" className="mt-2" data-testid="mtm-contact-request-link" onClick={() => void decide(row.id, "APPROVED", { existingContactId: match.id })} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.sameOne}</Button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    <Textarea className="mt-3" rows={2} placeholder={copy.comment} value={comments[row.id] || ""} onChange={(event) => setComments((current) => ({ ...current, [row.id]: event.target.value }))} />
-                    {inBase && askingPatronymic[row.id] ? (
-                      <div data-testid="mtm-contact-request-patronymic" className="mt-3 rounded-md border border-border p-3 text-sm">
-                        <label className="font-medium" htmlFor={`patronymic-${row.id}`}>{copy.middleName}</label>
-                        <p className="mt-1 text-muted-foreground">{copy.middleNameHint}</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <input
-                            id={`patronymic-${row.id}`}
-                            data-testid="mtm-contact-request-patronymic-input"
-                            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-                            value={patronymics[row.id] || ""}
-                            autoFocus
-                            maxLength={80}
-                            onChange={(event) => setPatronymics((current) => ({ ...current, [row.id]: event.target.value }))}
-                          />
-                          <Button type="button" data-testid="mtm-contact-request-create" disabled={busy === row.id || !(patronymics[row.id] || "").trim()} onClick={() => void decide(row.id, "APPROVED", { newDoctor: true, middleName: (patronymics[row.id] || "").trim() })}><UserPlus className="mr-1 h-4 w-4" />{copy.create}</Button>
-                        </div>
-                      </div>
-                    ) : null}
-                    <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      <Button type="button" variant="outline" onClick={() => void decide(row.id, "REJECTED")} disabled={busy === row.id}><X className="mr-1 h-4 w-4" />{copy.reject}</Button>
-                      {inBase
-                        ? askingPatronymic[row.id] ? null : <Button type="button" variant="outline" data-testid="mtm-contact-request-new-doctor" onClick={() => setAskingPatronymic((current) => ({ ...current, [row.id]: true }))} disabled={busy === row.id}><UserPlus className="mr-1 h-4 w-4" />{copy.otherOne}</Button>
-                        : <Button type="button" onClick={() => void decide(row.id, "APPROVED")} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.approve}</Button>}
-                    </div>
-                  </article>
-                )
-              })}
+              {rows.map(card)}
             </div>
           )}
         </div>

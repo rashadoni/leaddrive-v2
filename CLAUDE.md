@@ -5454,6 +5454,27 @@ zəngdən sonra», «Yazma və təhlil»; у плитки — рисунок (`v
 - Стерегут `lib-mtm-zone-land.test.ts` (настоящие ответы Nominatim в `fixtures/nominatim-*.json`: доля зоны в море
   < 1 %), `lib-mtm-zone-shape-edit.test.ts`, `api-mtm-zone-boundaries.test.ts`, `mtm-live-map-zone-reshape-ui.test.ts`.
 
+## MTM: «Sorğular», агенты в карточке врача, клиенты в цифрах — `src/lib/mtm/agent-requests.ts` (2026-12-28)
+
+Владелец: запросы агентов «отдельным меню… полноценно… искать по агентам, по запросам», в карточке врача «сразу видел, который
+агент привязан, и вручную отвязывать и привязывать», а в «Müştərilər» — «сколько их» по фильтрам; макет `docs/mockups/mtm-requests` — «Давай».
+
+- **«Sorğular» (`/mtm/requests`) — шесть видов запросов одним списком** (`loadAgentRequests`): новый врач, место работы и данные врача,
+  новое место, место на карте, часы, изменение маршрута. Только читает: каждый вид решает его прежний маршрут и прежняя карточка
+  (`only` у пяти очередей — та же карточка, без шапки). Место работы врача на вебе раньше не решалось вовсе —
+  `ContactChangeRequestCard` (маршрут `contact-change-requests/[id]/decision`). **Новый вид запроса агента — в `AGENT_REQUEST_KINDS`, в
+  `loadAgentRequests`, `countWaitingAgentRequests` и `Decide` страницы.** Видят те, кто решает (`canManageFieldMasterData`), в своей линии
+  (`scopedAgentIds`); число у пункта меню — `/api/v1/mtm/requests/count`.
+- **«Agentlər» в карточке врача** (`contact-agents-block.tsx`): добавить — PUT `field-assignments` с `keepOthers`, отвязать — PATCH с
+  `effectiveTo` = сегодня компании (`asOf` карточки), «Əsas et» — PUT с `PRIMARY` (он заканчивает прежнего основного) и сразу прежнего обратно
+  рядом. Каждое нажатие — «Geri al» во всплывающем сообщении.
+- **«Müştərilər rəqəmlərlə»** — `?breakdown=1` того же маршрута списка, под теми же фильтрами (`readContactBreakdown`): специальность,
+  агент, район; нажатая строка ставит фильтр. Район — самое точное место текущей работы, иначе адрес клиента (`contactArea`); больше
+  `AREA_READ_LIMIT` клиентов — районы не считаются, экран это говорит.
+- **«Sorğularım» агента** — `GET /api/v1/mtm/mobile/my-requests` (`loadOwnAgentRequests`, только его запросы, маршрут — только отправленный им).
+- Не сделано: расстояние и карта у запроса места работы на вебе (только было → стало).
+- Стерегут `lib-mtm-agent-requests.test.ts`, `mtm-agent-requests-ui.test.ts`.
+
 ## MTM: заявка на врача, который уже есть в базе — `src/lib/mtm/contact-create-request.ts` (2026-12-24)
 
 Владелец по снимку: «Təsdiq et» на «Aysel Misal» ответил английским «A matching contact already exists», и одобрить

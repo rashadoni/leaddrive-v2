@@ -1,6 +1,7 @@
 "use client"
 
 import type { AreaFacets } from "@/lib/mtm/az-areas"
+import { ContactBreakdownPanel } from "@/components/mtm/contact-breakdown-panel"
 import { Hint, HintValue } from "@/components/hint"
 import {
   useCallback,
@@ -501,6 +502,8 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
   }, [filters, scopeAgentId, scopeView])
   const query = useMemo(() => scopedQuery(page, limit), [scopedQuery, page, limit])
   const queryString = query.toString()
+  // The numbers over the list move with the filters, not with the page.
+  const breakdownQuery = useMemo(() => contactQuery(filters, 1, 1).toString(), [filters])
   const routeAwareQueryString = useMemo(
     () => appendMtmRouteAssignmentHandoff(new URLSearchParams(queryString), routeAssignmentHandoff).toString(),
     [queryString, routeAssignmentHandoff],
@@ -1033,6 +1036,15 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
             <MtmQuickChips label={t("category")} chips={classChips} value={filters.category} onChange={(value) => updateFilter("category", value === filters.category ? "" : value)}
               renderChip={(chip, element) => chip.value ? <Hint text={t("hint.quickCategory", { category: chip.value })}>{element}</Hint> : element} />
           </div>
+        )}
+        {scoped ? null : (
+          <ContactBreakdownPanel
+            query={breakdownQuery}
+            chosen={{ specialties: filters.specialties, agentId: filters.ownerAgentId, area: filters.area }}
+            onSpecialty={(value) => updateSpecialties(filters.specialties.some((item) => item.toLocaleLowerCase("tr") === value.toLocaleLowerCase("tr")) ? [] : [value])}
+            onAgent={(value) => updateFilter("ownerAgentId", filters.ownerAgentId === value ? "" : value)}
+            onArea={(value) => updateFilter("area", filters.area === value ? "" : value)}
+          />
         )}
         {scoped || advancedOpen ? (
           <MtmFilterGrid>
