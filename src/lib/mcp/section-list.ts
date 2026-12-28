@@ -339,6 +339,8 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["warehouse/returns/[kind]/[id]", "One return or correction; id is kind/id, e.g. customer_return/abc", () => import("@/app/api/v1/warehouse/returns/[kind]/[id]/route")],
     ["warehouse/production", "Output of the workshop: orders that wait to be received, what is short for them, the month, the latest reports; list=1 — every report, order — those of one order", () => import("@/app/api/v1/warehouse/production/route"), { filters: "list order warehouse organization" }],
     ["warehouse/production/[id]", "One report of production: what was made, what went into it, what it cost", () => import("@/app/api/v1/warehouse/production/[id]/route")],
+    ["warehouse/supply", "What runs out soon: how much leaves in a day, how many days it lasts, how long new goods travel, how much to order; group is now, soon, coming or enough", () => import("@/app/api/v1/warehouse/supply/route"), { filters: "group search skip organization" }],
+    ["warehouse/supply/[itemId]", "How one item leaves week by week, how long it travels and how much of it is kept", () => import("@/app/api/v1/warehouse/supply/[itemId]/route"), { filters: "organization" }],
     ["warehouse/invoices", "Invoices to customers", () => import("@/app/api/v1/warehouse/invoices/route"), { filters: "search counterparty" }],
     ["warehouse/invoices/[id]", "One invoice", () => import("@/app/api/v1/warehouse/invoices/[id]/route"), { filters: "fill" }],
     ["warehouse/counterparties", "Customers and suppliers", () => import("@/app/api/v1/warehouse/counterparties/route"), { filters: "folderId search" }],

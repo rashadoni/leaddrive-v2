@@ -39,7 +39,7 @@ const of = (legalEntityId: string | undefined, table: "m" | "b") => (legalEntity
 
 export interface Coming { quantity: string; /** The request or the order it is in. */ number: string; id: string; kind: "request" | "order"; day: string | null; /** Purchasing took it in, and no receipt of the warehouse says so. */ arrived: boolean }
 export interface SupplyItem extends Supply {
-  id: string; name: string; unit: string; held: string; leadDays: number; /** Where the days come from: a person, the last orders, or nobody. */ leadFrom: "card" | "orders" | "none"
+  id: string; name: string; unit: string; held: string; /** What «leaves in a day» is counted by: so much in so many days. */ used: string; usedDays: number; leadDays: number; /** Where the days come from: a person, the last orders, or nobody. */ leadFrom: "card" | "orders" | "none"
   keepDays: number; pack: string; own: boolean; supplier: string; supplierId: string; /** "" — not known, or not for this person. */ price: string; coming: Coming[]
 }
 export interface SupplyShelf { items: SupplyItem[]; more: boolean; counts: Record<SupplyGroup, number>; today: string }
@@ -115,13 +115,13 @@ export async function readSupply(orgId: string, asked: { legalEntityId?: string;
       const rule = said.get(one.id), mine = card.get(one.id), road = usualDays(roads.get(one.id) ?? []), on = coming.get(one.id) ?? []
       const leadDays = mine?.leadTimeDays ?? road ?? LEAD_DAYS, keepDays = rule?.keepDays ?? KEEP_DAYS, packSize = rule?.packSize != null ? quantity(rule.packSize) : pack.get(one.id) ?? "0.000"
       const own = rule?.least != null && rule.most != null ? { least: quantity(rule.least), most: quantity(rule.most) } : null
-      const stands = quantity(held.get(one.id) ?? "0")
+      const stands = quantity(held.get(one.id) ?? "0"), used = quantity(went.get(one.id)?.used ?? "0"), usedDays = went.get(one.id)?.days ?? USED_DAYS
       const counted = supplyOf({
-        held: stands, used: quantity(went.get(one.id)?.used ?? "0"), days: went.get(one.id)?.days ?? USED_DAYS,
+        held: stands, used, days: usedDays,
         coming: on.reduce((sum, part) => fromUnits(toUnits(sum, SCALE.quantity) + toUnits(part.quantity, SCALE.quantity), SCALE.quantity), "0.000"), leadDays, keepDays, own, pack: packSize,
       })
       return counted ? [{
-        ...counted, id: one.id, name: one.name, unit: one.unit ?? "", held: stands, leadDays, leadFrom: mine?.leadTimeDays != null ? "card" : road !== null ? "orders" : "none", keepDays, pack: packSize, own: own !== null,
+        ...counted, id: one.id, name: one.name, unit: one.unit ?? "", held: stands, used, usedDays, leadDays, leadFrom: mine?.leadTimeDays != null ? "card" : road !== null ? "orders" : "none", keepDays, pack: packSize, own: own !== null,
         supplier: mine?.defaultSupplier?.name ?? last.get(one.id)?.name ?? "", supplierId: mine?.defaultSupplierId ?? last.get(one.id)?.counterpartyId ?? "", price: prices.get(one.id) ?? "", coming: on,
       }] : []
     }),

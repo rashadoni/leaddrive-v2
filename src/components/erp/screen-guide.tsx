@@ -64,6 +64,8 @@ export const GUIDES = {
   returns: ["reversal", "count", "accounting/refund"],
   // Card 047a: what the workshop made, what went into it.
   production: ["production", "count", "receive"],
+  // Card 047c: what runs out soon, how much to order, the request.
+  supply: ["low", "count", "documents"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],

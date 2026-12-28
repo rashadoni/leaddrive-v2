@@ -819,7 +819,8 @@
     "accountingMonthCompare": "Do the balances of the month agree with the previous program",
     "accountingExpressCheck": "Is everything in order in the books of a month",
     "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse",
-    "accountingMonthOutput": "See what each product of the month came to"
+    "accountingMonthOutput": "See what each product of the month came to",
+    "warehouseSupply": "What has to be ordered and how much, a request to purchasing"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1495,7 +1496,8 @@
     "accountingMonthCompare": "Comparison with the previous program",
     "accountingExpressCheck": "Express check",
     "warehouseProduction": "From the workshop",
-    "accountingMonthOutput": "Cost of what the workshop made"
+    "accountingMonthOutput": "Cost of what the workshop made",
+    "warehouseSupply": "What is running out?"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44588,6 +44590,21 @@
           "text": "Then the real price goes to the books. Until then the products stand in stock at the planned one."
         },
         "trouble": "Entered a cost by mistake? Press it in the list and mark the entry for deletion, the prices will be counted again."
+      },
+      "supply": {
+        "one": {
+          "name": "Look at the line",
+          "text": "It shows how many days the goods last. The lorry stands at the day new goods come. Red stripes are the days of an empty shelf."
+        },
+        "two": {
+          "name": "How much to order?",
+          "text": "The program offers it: for the road and a month ahead, in whole packs. The quantity may be changed."
+        },
+        "three": {
+          "name": "Send to purchasing",
+          "text": "One request goes. Purchasing makes the order, and the goods move to «On its way»."
+        },
+        "trouble": "Not what you expected? Open the item: there you choose for how many days to keep stock, how long it travels and how many are in a pack."
       }
     },
     "start": {
@@ -45067,7 +45084,10 @@
         "allDrafts": "All drafts · {count}",
         "incoming": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}",
         "incomingText": "The invoice is loaded: compare the goods, no typing",
-        "receive": "Receive"
+        "receive": "Receive",
+        "supply": "{count, plural, one {# item has to be ordered} other {# items have to be ordered}}",
+        "supplyText": "Or it runs out before the new one comes",
+        "supplyLook": "Look"
       },
       "week": {
         "title": "The week's movement",
@@ -45155,6 +45175,10 @@
         "production": {
           "name": "Receive from the workshop",
           "text": "What is ready, what was used"
+        },
+        "low": {
+          "name": "What is running out?",
+          "text": "A request to purchasing in time"
         }
       }
     },
@@ -50989,6 +51013,145 @@
       "changed": "The costs changed after the closing",
       "changedText": "Close the month again and the real price will be updated.",
       "closeAgain": "Close {whom} again"
+    },
+    "supply": {
+      "name": "What is running out?",
+      "back": "Warehouse",
+      "title": "{count, plural, =0 {Nothing has to be ordered today} one {# item has to be ordered today} other {# items have to be ordered today}}",
+      "about": "The program looks at how goods leave and how many days they travel",
+      "more": "Show more",
+      "groups": {
+        "now": {
+          "name": "Order today",
+          "text": "or the shelf will be empty",
+          "none": "Nothing has to be ordered today."
+        },
+        "soon": {
+          "name": "This week",
+          "text": "there is time, keep it in mind",
+          "none": "Nothing to order this week."
+        },
+        "coming": {
+          "name": "On its way",
+          "text": "not offered twice",
+          "none": "Nothing is on its way now."
+        },
+        "enough": {
+          "name": "Enough",
+          "text": "no need to look",
+          "none": "No items with a large stock yet."
+        }
+      },
+      "line": "Lasts {lasts} days.{known, select, yes { New goods come in {arrives} days.} other {}}",
+      "held": "Left <b>{quantity}</b>",
+      "daily": "leaves in a day <b>{quantity}</b>",
+      "empty": "{days, plural, one {the shelf stands empty for # day} other {the shelf stands empty for # days}}",
+      "today": "has to be ordered today",
+      "belowOwn": "below your minimum",
+      "left": "{days, plural, =0 {has to be ordered tomorrow} one {# day left} other {# days left}}",
+      "arrived": "{number}: purchasing took it in, post the receipt",
+      "asked": "{quantity} with purchasing, request {number}",
+      "ordered": "{quantity} on its way, order {number}",
+      "comes": "{quantity} on its way, comes {day}",
+      "take": "Add to the request: {name}",
+      "less": "Less",
+      "moreOf": "More",
+      "howMany": "How much to order: {name}",
+      "packs": "{packs} packs × {size}",
+      "request": {
+        "title": "Refill the warehouse",
+        "name": "Request to purchasing",
+        "list": "List for the supplier",
+        "nothing": "Tick items in the list.",
+        "noSupplier": "No supplier named",
+        "sum": "By the last prices",
+        "sumSome": "By the last prices, some items have none",
+        "send": "Send to purchasing",
+        "mayNot": "The request is sent by a person who has purchasing.",
+        "copy": "Copy the list",
+        "copied": "Copied"
+      },
+      "sent": {
+        "title": "The request is sent",
+        "text": "{number}, {count, plural, one {# item} other {# items}}. Purchasing has been notified.",
+        "open": "Open the request",
+        "once": "While the goods are on their way, they are not offered again.",
+        "steps": {
+          "request": {
+            "name": "Request",
+            "text": "today"
+          },
+          "order": {
+            "name": "Order",
+            "text": "purchasing prepares it"
+          },
+          "road": {
+            "name": "On its way",
+            "text": "the warehouse waits"
+          },
+          "there": {
+            "name": "On the warehouse",
+            "text": "you post the receipt"
+          }
+        }
+      },
+      "card": {
+        "price": "last price {price}",
+        "pack": "{size} in a pack",
+        "unknown": "The supplier and the price are not known yet",
+        "story": "Story of the item",
+        "leaves": "{quantity} leaves in a day",
+        "still": "The item does not leave yet",
+        "weeks": "The last 12 weeks. Counted by the last four",
+        "keep": "For how many days to keep stock?",
+        "keepFor": {
+          "14": "2 weeks",
+          "30": "A month",
+          "45": "1.5 months",
+          "60": "2 months"
+        },
+        "keepOther": "Or your own number:",
+        "days": "days",
+        "road": "{days, plural, =0 {The goods come the same day} one {The goods travel # day} other {The goods travel # days}}",
+        "roadBy": "So long the last orders travelled. You may write your own",
+        "roadNobody": "This item was not ordered through «Purchasing» yet, a week is taken. Write how it is with you",
+        "roadOwn": "Travels",
+        "packOwn": "In a pack",
+        "tell": "We will tell you when {quantity} is left",
+        "tellNothing": "Write how much to keep",
+        "own": "I will write how much to keep",
+        "least": "Order at",
+        "most": "Buy up to",
+        "save": "Save",
+        "saved": "Saved",
+        "held": "there now",
+        "orderAt": "time to order",
+        "fillTo": "bought up to"
+      },
+      "problems": {
+        "days": "Write the days, no more than {max}",
+        "quantity": "Write the quantity",
+        "below": "Not less than «Order at»"
+      },
+      "sheet": {
+        "title": "Stock maintenance settings",
+        "none": "No goods have left the warehouse yet.",
+        "more": "Show more",
+        "heads": {
+          "item": "Item",
+          "held": "In stock",
+          "coming": "On its way",
+          "daily": "Leaves in a day",
+          "lasts": "Lasts, days",
+          "lead": "Delivery time, days",
+          "keep": "Period covered, days",
+          "least": "Minimum stock",
+          "most": "Maximum stock",
+          "order": "To order",
+          "supplier": "Source",
+          "group": "State"
+        }
+      }
     }
   },
   "erpSettings": {
@@ -55160,7 +55323,8 @@
       "PLAN_SUM_REQUIRED": "Write the planned price of the product: without it the output is not posted. If you do not see prices, ask the accountant.",
       "ORDER_OVER": "This is more than is left in the order. If more were made, confirm it.",
       "PRODUCTION_ORDER_NOT_FOUND": "This order of the workshop was not found or is cancelled.",
-      "PROCUREMENT_OFF": "«Purchasing» is not open to you."
+      "PROCUREMENT_OFF": "«Purchasing» is not open to you.",
+      "SUPPLY_RULES": "Check the figures: something is not right"
     }
   },
   "erpReports": {
