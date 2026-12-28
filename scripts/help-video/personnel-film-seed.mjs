@@ -17,6 +17,7 @@
  *
  * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
  * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
+ * FILM_LANGUAGE=ru|en — the HR person reads the notices in the language of the film (default az).
  * FILM_DIR: the folder events-surveys-film-net.cjs (loaded into the stand) keeps the messages in — the links to sign and
  * their codes, which would have gone to WhatsApp: the papers already signed in the film were signed with them.
  */
@@ -29,6 +30,9 @@ import sharp from "sharp"
 import { makeScriptPrisma } from "../_rls.mjs"
 
 const BASE = process.env.NEXTAUTH_URL, PASSWORD = process.env.FILM_SEED_PASSWORD, TZ = process.env.FILM_TZ || "Asia/Baku"
+// The language of the film: a notice that comes up over a Russian screen is a Russian one. Everybody else is Azerbaijani.
+const LANG = process.env.FILM_LANGUAGE || "az"
+if (!["az", "ru", "en"].includes(LANG)) throw new Error("FILM_LANGUAGE: az, ru or en")
 for (const url of [process.env.DATABASE_URL, BASE]) if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Only a stand on this computer")
 if (!PASSWORD || PASSWORD.length < 10) throw new Error("FILM_SEED_PASSWORD")
 const SENT = process.env.FILM_DIR && join(process.env.FILM_DIR, "whatsapp.jsonl")
@@ -93,7 +97,7 @@ const hash = await bcrypt.hash(PASSWORD, 10)
 await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
   JSON.stringify({ language: "az", timezone: TZ, invoice: MODE === "start" ? { defaultCurrency: "AZN" } : { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
-await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
+await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, $5, true, now())`, admin, ORG, LOGIN, hash, LANG)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))

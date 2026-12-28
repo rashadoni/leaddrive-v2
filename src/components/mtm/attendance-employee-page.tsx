@@ -22,7 +22,7 @@ import { EmployeePayPanel } from "@/components/mtm/attendance-employee-pay"
 import { jumpToProblem } from "@/components/contracts/field-problem"
 import { leaveNumber } from "@/components/mtm/leave/leave-format"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
-import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
+import { formatAttendanceMinutes } from "@/lib/mtm/attendance-presentation"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { ATTENDANCE_EMPLOYEE_POSITION_MAX, ATTENDANCE_WORK_PHONE_MAX, AttendanceEmploymentInputSchema, AttendanceParticipationInputSchema, type AttendanceEmployeeDetail } from "@/lib/mtm/attendance-employee-contract"
 
@@ -186,7 +186,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const [today, todayTone]: [string, HomeTone] = !employee.included ? [p("todayExcluded"), "zinc"] : !mark ? [p("todayNone"), "zinc"] : mark.status === "PAUSED" ? [p("todayPaused"), "amber"]
     : mark.status === "COMPLETED" ? [p("todayLeft", { time: time(mark.completedAt) }), "blue"] : [p("todayAt", { time: time(mark.startedAt) }), "green"]
   const month = detail.month
-  const tiles = month ? [[p("monthWorked"), p("monthWorkedValue", { days: month.workedDays, hours: formatAttendanceDuration(month.workedSeconds) })], [p("monthLate"), String(month.lateCount)],
+  const tiles = month ? [[p("monthWorked"), p("monthWorkedValue", { days: month.workedDays, hours: formatAttendanceMinutes(month.workedSeconds) })], [p("monthLate"), String(month.lateCount)],
     [p("monthAbsent"), String(month.absentCount)], [p("monthLeave"), p("monthLeaveValue", { leave: month.leaveDays, sick: month.sickDays })]] : []
 
   const manager = detail.managers.find(item => item.id === employee.managerId)?.name ?? null, unit = [employee.departmentName, employee.teamName].filter(Boolean).join(", ")

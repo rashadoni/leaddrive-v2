@@ -63,9 +63,11 @@ permissions:
   contents: read
   actions: read
 
+# Sessions film different sections from main at the same time: a new run waits for the one that is filming and never stops
+# it (2026-12-28: one session's start threw away another's). One place waits — a third run takes it from the second.
 concurrency:
   group: record-personnel-lessons-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   LESSONS: ${{ inputs.lessons }}
@@ -335,6 +337,8 @@ jobs:
           if [ "$SECTION" != personnel ]; then
             # Their films press real buttons, so the books go back to what the example made before every one of them.
             if [ "$SECTION" = warehouse ]; then node scripts/help-video/warehouse-film-seed.mjs "$SITE" month; else node scripts/help-video/finance-film-seed.mjs "$SITE"; fi
+            more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
+            [ -z "$more" ] || node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more"
             server="${DATABASE_URL%/*}/postgres"
             copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('film', 'film_ready') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
             copy film film_ready
@@ -364,7 +368,9 @@ jobs:
         run: tail -60 "$RUNNER_TEMP/site.log" || true
       - name: Check the films and print what they show
         run: bash scripts/help-video/review-films.sh films ${{ env.REHEARSAL && '--silent' || '' }}
+      # A take with a hole is not published (the run is red), but it is looked at: where the hole is, its frames do not say.
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: part-${{ matrix.name }}
           path: |
