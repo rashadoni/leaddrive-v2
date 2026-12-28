@@ -1,0 +1,15 @@
+{
+ "key": "044",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/044-month-close-form-and-cost-adjustment",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/044-month-close-form-and-cost-adjustment"
+   }
+  ]
+ }
+}
