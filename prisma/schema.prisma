@@ -7386,6 +7386,9 @@ model MtmAgent {
   presentationSessions                 MtmPresentationSession[]
   planogramChecks                      MtmPlanogramCheck[]
   planogramReports                     MtmPlanogramReport[]
+  merchStock                           MtmMerchStockCount[]
+  merchStandChecks                     MtmMerchStandCheck[]
+  merchVinylChecks                     MtmMerchVinylCheck[]
 
   onboarding MtmOnboarding?
 
@@ -7501,6 +7504,9 @@ model MtmOnboarding {
 
 // MTM Customer — field customers (stores, pharmacies, outlets)
 model MtmCustomer {
+  merchStands      MtmMerchStand[]
+  merchStock       MtmMerchStockCount[]
+  merchVinylChecks MtmMerchVinylCheck[]
   pharmacyOrders PharmacyPhoneOrder[]
   id                     String                @id @default(cuid())
   organizationId         String
@@ -8757,6 +8763,9 @@ model MtmVisit {
   presentationSessions        MtmPresentationSession[]
   planogramChecks             MtmPlanogramCheck[]
   planogramReports            MtmPlanogramReport[]
+  merchStock                  MtmMerchStockCount[]
+  merchStandChecks            MtmMerchStandCheck[]
+  merchVinylCheck             MtmMerchVinylCheck?
 
   @@index([organizationId, locationRequestId])
   @@unique([organizationId, id])
@@ -10082,6 +10091,116 @@ model MtmPlanogramReport {
   @@unique([visitId, planogramId])
   @@index([organizationId, planogramId])
   @@map("mtm_planogram_reports")
+}
+
+/// «Merçendayzinq» (docs/module-plans/merchandising.md): a product whose stock an
+/// agent counts in a pharmacy. Picked by the office out of 1C or «Products».
+model MtmMerchProduct {
+  id              String    @id @default(cuid())
+  organizationId  String
+  /// Which catalog it came from, and its id there. Null = typed by hand.
+  source          String?
+  externalId      String?
+  itemCode        String?
+  name            String
+  brand           String
+  category        String?
+  archivedAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  counts MtmMerchStockCount[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_merch_products")
+}
+
+/// How many of one product stood in the pharmacy on one visit. No row = not checked.
+model MtmMerchStockCount {
+  id             String          @id @default(cuid())
+  organizationId String
+  productId      String
+  product        MtmMerchProduct @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade)
+  visitId        String
+  visit          MtmVisit        @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       MtmCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  quantity       Int
+  /// By the phone: an answer that waited for coverage must not undo a later one.
+  madeAt         DateTime
+  createdAt      DateTime        @default(now())
+
+  @@unique([visitId, productId])
+  @@index([organizationId, customerId, productId, madeAt])
+  @@map("mtm_merch_stock_counts")
+}
+
+/// A stand the company put into a pharmacy.
+model MtmMerchStand {
+  id              String      @id @default(cuid())
+  organizationId  String
+  customerId      String
+  customer        MtmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name            String
+  givenOn         DateTime    @db.Date
+  /// Taken back: the agent is no longer asked about it, its history stays.
+  takenBackAt     DateTime?
+  createdByUserId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  checks MtmMerchStandCheck[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, customerId, takenBackAt])
+  @@map("mtm_merch_stands")
+}
+
+model MtmMerchStandCheck {
+  id             String        @id @default(cuid())
+  organizationId String
+  standId        String
+  stand          MtmMerchStand @relation(fields: [organizationId, standId], references: [organizationId, id], onDelete: Cascade)
+  visitId        String
+  visit          MtmVisit      @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  /// OK | BROKEN | MISSING (CHECK in the migration)
+  state          String
+  /// The phone's own id of the photo: the picture may arrive after the answer.
+  clientPhotoId  String?
+  madeAt         DateTime
+  createdAt      DateTime      @default(now())
+
+  @@unique([visitId, standId])
+  @@index([organizationId, standId, madeAt])
+  @@map("mtm_merch_stand_checks")
+}
+
+model MtmMerchVinylCheck {
+  id             String      @id @default(cuid())
+  organizationId String
+  visitId        String      @unique
+  visit          MtmVisit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       MtmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  quantity       Int
+  /// GOOD | WORN | REPLACE; null = there are none to judge.
+  condition      String?
+  comment        String?
+  clientPhotoId  String?
+  madeAt         DateTime
+  createdAt      DateTime    @default(now())
+
+  @@index([organizationId, customerId, madeAt])
+  @@map("mtm_merch_vinyl_checks")
 }
 
 model MtmMessage {

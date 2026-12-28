@@ -113,7 +113,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   field: [
     { id: "today", work: ["mtmDashboard", "mtmMap", "mtmRoutes", "mtmCalendar", "mtmVisits", "mtmTasks"] },
-    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmRequests", "mtmProducts", "mtmPromotions", "mtmPlanograms"] },
+    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmRequests", "mtmProducts", "mtmPromotions", "mtmPlanograms", "mtmMerch"] },
     { id: "team", work: ["mtmAgents", "mtmOperations", "mtmAlerts", "mtmPhotos"], setup: ["mtmAccess", "mtmSettings"] },
     { id: "results", work: ["mtmAnalytics", "mtmReports", "mtmLeaderboard", "mtmActivity"] },
   ],
