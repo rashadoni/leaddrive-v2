@@ -394,7 +394,7 @@ export default {
         voice: v("Bir də «Pul hara getdi?»: dövrün əvvəlində nə qədər idi, haradan gəldi, hara getdi. Maddəyə basanda onun bütün ödənişləri açılır.",
           "И ещё «Куда ушли деньги?»: сколько было вначале, откуда пришло и куда ушло. Нажмёте на статью — откроются все её платежи.",
           "And one more: Where did the money go? How much there was at the start, where it came from and where it went. Press an item and all its payments open."),
-        do: async (p, l, h) => { await open(p, "/accounting/reports/money"); await waitFor(p, tid("money-line")); await press(p, h, tid("period-before")); await h.holdUntil(0.44); await show(p, h, tid("money-line")); await h.holdUntil(0.7); await press(p, h, "[data-testid^='money-in-supplied'] >> nth=0"); await h.holdUntil(0.96); },
+        do: async (p, l, h) => { await open(p, "/accounting/reports/money"); await waitFor(p, tid("money-line")); await press(p, h, tid("period-before")); await h.holdUntil(0.44); await show(p, h, tid("money-line")); await h.holdUntil(0.62); await press(p, h, "[data-testid^='money-in-supplied'] >> nth=0"); await waitFor(p, tid("money-article"), 5000); await show(p, h, tid("money-article")); await h.holdUntil(0.96); },
       },
       {
         voice: v("Səhifənin sonunda proqram özünü yoxlayır: debet kreditlə, anbar uçotla düz gəlirmi? Yaşıldırsa, rəqəmlərə inanmaq olar.",
