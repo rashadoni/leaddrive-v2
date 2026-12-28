@@ -128,6 +128,11 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   envelopeShortNotice: [5, 0].map((days) => [notices.envelopeShortNotice({ name: "Nur", lack: 900, currency: "AZN", days }), ["Nur", "900 AZN", days ? "5" : ""]]),
   expressFoundNotice: [[notices.expressFoundNotice({ organization: "Nur", month: "2026-11", count: 3 }), ["Nur", "2026", "3"]]],
   supplyOrderNotice: [[notices.supplyOrderNotice({ count: 1, names: ["Kofe"] }), ["1", "Kofe"]], [notices.supplyOrderNotice({ count: 5, names: ["Kofe", "Nar", "Fincan", "Limon", "Banan"] }), ["5", "Kofe", "Nar", "Fincan", "2"]]],
+  reserveEndsNotice: [
+    [notices.reserveEndsNotice({ customers: ["Nur"], last: "today" }), ["Nur"]],
+    [notices.reserveEndsNotice({ customers: ["Nur", "Alfa", "Beta", "Delta", "Omega"], last: "tomorrow" }), ["Nur", "Alfa", "Beta", "2"]],
+  ],
+  reserveReleasedNotice: [[notices.reserveReleasedNotice({ who: "Kamran", customer: "Nur" }), ["Kamran", "Nur"]]],
   expressMissedNotice: [[notices.expressMissedNotice({ organization: "Nur", last: "2026-11-26" }), ["Nur", "26"]], [notices.expressMissedNotice({ organization: "Nur", last: null }), ["Nur"]]],
   socialWeeklyReportNotice: [[notices.socialWeeklyReportNotice({ period: "14.12 – 20.12.2026", total: 61, bad: 9 }), ["14.12 – 20.12.2026", "61", "9"]]],
   socialComplaintNotice: [
