@@ -3,6 +3,7 @@ import {
   formatHelpVideoTitle,
   getHelpVideoAsset,
   getHelpVideoDurationSeconds,
+  getHelpVideoForHelp,
   getHelpVideoForPath,
   getHelpVideoForSlug,
   getHelpVideoPlaylist,
@@ -385,6 +386,24 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(getHelpVideoDurationSeconds(getHelpVideoForSlug("inbox-ai-agent", "az")!, "az")).toBeGreaterThan(60)
   })
 
+  it("MCP Connect: alone on its settings page, last in the dashboard's list; an English screen offers no other language", () => {
+    for (const locale of ["az", "ru"] as const) {
+      const film = getHelpVideoForPath("/settings/mcp-connect", locale)!
+      expect(film.slug).toBe("mcp-connect-company")
+      expect(getHelpVideoDurationSeconds(film, locale)).toBeGreaterThan(180)
+      expect(getHelpVideoPlaylist(film, locale, film).map((one) => one.slug)).toEqual(["mcp-connect-company"])
+      expect(getHelpVideoPlaylist(getHelpVideoForHelp("crm-dashboard", locale)!, locale, null).map((one) => one.slug)).toEqual(["all-modules", "davinci", "mcp-connect-company"])
+    }
+    expect(getHelpVideoForPath("/settings/mcp-connect", "en")).toBeNull()
+    expect(getHelpVideoPlaylist(getHelpVideoForHelp("crm-dashboard", "en")!, "en", null).map((one) => one.slug)).toEqual(["all-modules", "davinci"])
+  })
+
+  it("help opens the screen's own film where there is one, and nothing where neither it nor its list is recorded", () => {
+    expect(getHelpVideoForHelp("contract-detail", "az")?.slug).toBe("contract-detail")
+    expect(getHelpVideoForHelp("campaign-roi", "en")).toBeNull()
+    expect(getHelpVideoForHelp("no-such-screen", "az")).toBeNull()
+  })
+
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -448,10 +467,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-finance-many",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-mcp-connect",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261228-finance-many",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261228-mcp-connect",
     )
   })
 

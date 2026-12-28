@@ -24,14 +24,16 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-finance-many"
+const HELP_VIDEO_ASSET_VERSION = "20261228-mcp-connect"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
   // «Bütün modullar» opens from the header on every screen, so its film lives in the dashboard's list (2026-12-20).
-  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules", "davinci"] },
+  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules", "davinci", "mcp-connect-company"] },
   { slug: "all-modules", routes: [] },
   { slug: "davinci", routes: [], helpSlugs: ["ai-assistant"] },
+  // A company at work through its own Claude: on the page where it is connected, and in the dashboard's list; `more: []` — on its own page it plays alone (2026-12-27).
+  { slug: "mcp-connect-company", routes: ["/settings/mcp-connect"], more: [] },
   { slug: "deals", routes: ["/deals"] },
   // «Müzakirə» is a panel of the deal and contract cards, not a screen: its film plays from both lists (2026-12-20).
   { slug: "deal-detail", routes: ["/deals/*"], more: ["record-discussion"] },
@@ -624,6 +626,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "signatures-everyone": "Templates & a Copy for Everyone",
   "all-modules": "All Modules",
   davinci: "Da Vinci",
+  "mcp-connect-company": "MCP Connect: The Company Through Claude",
   "record-discussion": "Discussion on a Card",
   "personnel-start": "Personnel · Where to Start",
   "personnel-time": "Personnel · Time on the Employee's Phone",
@@ -753,6 +756,21 @@ export function getHelpVideoForSlug(
 }
 
 /**
+ * What «Video» in a screen's help opens: the screen's own film, else the first recorded one of its list. The dashboard
+ * has no film of its own, and until 2026-12-27 its list could not be opened from anywhere.
+ */
+export function getHelpVideoForHelp(slug: HelpSlug | string, locale: HelpVideoLocale): HelpVideoEntry | null {
+  const own = getHelpVideoForSlug(slug, locale)
+  if (own) return own
+  const screen = HELP_VIDEO_ENTRIES.find((entry) => entry.slug === slug || entry.helpSlugs?.includes(slug as HelpSlug))
+  for (const film of screen?.more ?? []) {
+    const entry = getHelpVideoForSlug(film, locale)
+    if (entry) return entry
+  }
+  return null
+}
+
+/**
  * The films of the screen a film belongs to, in order — the screen's own film, then its `more` — of those recorded in
  * this language. A film that is no screen's and has no list is a list of one.
  */
@@ -869,6 +887,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   requests: { az: "Sorğular", ru: "Заявки" },
   "all-modules": { az: "Bütün modullar", ru: "Все модули" },
   davinci: { az: "Da Vinci", ru: "Da Vinci" },
+  "mcp-connect-company": { az: "MCP Connect: Claude ilə şirkət işi", ru: "MCP Connect: работа компании через Claude" },
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
   "voip-insights": { az: "Söhbət analitikası", ru: "AI-аналитика звонков" },
   "inbox-ai-agent": { az: "AI agent: qiymət sualları", ru: "AI agent: вопросы о цене" },
