@@ -218,6 +218,30 @@ describe.skipIf(!scratch)("«ƏDV» on a real Postgres under row-level security"
     expect((await read("2026-09")).month!.questions.map((q) => q.kind)).toEqual(["special"])
   })
 
+  it("a line of the bank that is a payment already written down is that payment: no second receipt and no question", async () => {
+    const line = (id: string, over: Record<string, unknown>) => bypass(() => app.bankStatementLine.create({ data: {
+      id, organizationId: ORG, bankAccountId: "acc", statementId: "st", lineKey: id, direction: "in", bookedAt: new Date("2026-09-17T00:00:00.000Z"), amount: 2950, currency: "AZN", ...over,
+    } }))
+    const seen = async () => {
+      const month = (await read("2026-09")).month!
+      return { received: month.lines["301"].received, asked: month.questions.filter((q) => q.kind === "receipt").map((q) => q.id), lines: month.receipts.filter((r) => r.source === "bank").map((r) => r.id) }
+    }
+    const before = await seen()
+    // Somebody else's money of the same sum in the same week: the sum alone hides nothing, a person is asked.
+    await line("in-3", { counterpartyName: "Başqa MMC", counterpartyTaxId: "1300000077", purpose: "Xidmət haqqı" })
+    expect((await seen()).asked).toEqual(["bank:in-3"])
+    await bypass(() => app.bankStatementLine.delete({ where: { id: "in-3" } }))
+    // The bank names the customer and the invoice: this is the payment of 15 September, and it came without VAT.
+    await line("in-2", { counterpartyName: "Müştəri MMC", counterpartyTaxId: CUSTOMER, purpose: "INV-1 üzrə ödəniş" })
+    const same = await seen()
+    expect(same).toEqual({ received: before.received + 45000, asked: [], lines: before.lines })
+    // Confirmed in «Bank», it changes nothing more.
+    await bypass(() => app.bankStatementLine.update({ where: { id: "in-2" }, data: { status: "done", outcome: "linked_invoice_payment", invoicePaymentId: "ip-1" } }))
+    expect(await seen()).toEqual(same)
+    await bypass(() => app.bankStatementLine.delete({ where: { id: "in-2" } }))
+    expect(await seen()).toEqual(before)
+  })
+
   it("is marked as sent once, in order, and only when ready", async () => {
     expect(await codeOf(await mark("2026-09"))).toEqual([409, "MONTH_NOT_READY"])
     await answer({ on: "special", month: "2026-10", answer: [] })
