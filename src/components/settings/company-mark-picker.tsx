@@ -21,9 +21,9 @@ const CHECKERBOARD = { background: "repeating-conic-gradient(#e5e7eb 0% 25%, #ff
 
 /**
  * A photo or a scan of a stamp or a signature as the PNG that goes on the papers: no larger than it needs to be,
- * and with the white paper taken off — near-white turns transparent, grey fades out.
+ * and with the white paper taken off — near-white turns transparent, grey fades out. `cut: false` — a logo: its white is its own.
  */
-export function markPicture(file: File): Promise<string> {
+export function markPicture(file: File, cut = true): Promise<string> {
   return new Promise((resolve, reject) => {
     const source = URL.createObjectURL(file)
     const img = new Image()
@@ -36,6 +36,7 @@ export function markPicture(file: File): Promise<string> {
       const ctx = canvas.getContext("2d")
       if (!ctx) return reject(new Error("no canvas"))
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      if (!cut) return resolve(canvas.toDataURL("image/png"))
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
       const data = imageData.data
       for (let i = 0; i < data.length; i += 4) {

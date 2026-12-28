@@ -88,7 +88,7 @@ export function InvoiceSheet({ invoice, seller, small, place, pictures, payable 
           </span>
         ), !place || !!(seller?.name && seller.voen))}
         <div className="min-w-0 @[420px]:text-right">
-          <h2 className={cn("text-[21px] font-bold leading-tight tracking-tight text-[var(--sheet)]", place && "px-2.5")}>{w.invoice}</h2>
+          <h2 className={cn("text-[21px] font-bold leading-tight tracking-tight text-[var(--sheet)]", place && "mb-1.5 px-2.5")}>{w.invoice}</h2>
           {at("number", <><b className="block font-semibold [overflow-wrap:anywhere]">{invoice.number}</b><span className={cn("block text-[13px]", MUTED)}>{day(invoice.issueDate)}</span></>, true)}
         </div>
       </header>

@@ -65,6 +65,7 @@ export function RequisitesFromFileSheet({
   fields,
   current,
   onTake,
+  endpoint = "/api/v1/contracts/requisites/read",
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -78,6 +79,8 @@ export function RequisitesFromFileSheet({
   current: Partial<Record<ReadField, string | null>>
   /** The ticked values go into the host's form. */
   onTake: (values: ReadValues) => void
+  /** Who reads the file: the contracts module, or the settings of «Finance» for a company without it. */
+  endpoint?: string
 }) {
   const t = useTranslations("requisitesFile") as unknown as Translate
   const tc = useTranslations("common") as unknown as Translate
@@ -96,7 +99,7 @@ export function RequisitesFromFileSheet({
     body.set("whose", whose)
     const voen = (current.voen ?? "").replace(/\D/g, "")
     if (voen.length === 10) body.set("voen", voen)
-    const res = await fetch("/api/v1/contracts/requisites/read", { method: "POST", body }).catch(() => null)
+    const res = await fetch(endpoint, { method: "POST", body }).catch(() => null)
     const json = res ? await res.json().catch(() => null) : null
     if (!res?.ok || !json?.success) {
       const code = json?.code as string | undefined
