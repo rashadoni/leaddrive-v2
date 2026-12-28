@@ -629,12 +629,13 @@ export default {
         do: async (p, l, h) => { await show(p, h, `${ENVELOPE("Maaş")} ${tid("envelope-state")}`); await h.holdUntil(0.56); await top(p); await h.sleep(500); await h.moveTo([tid("funds-add")]); await h.holdUntil(0.8); await press(p, h, tid("funds-add")); await h.holdUntil(0.96); },
       },
       {
-        voice: v("Yeni zərf yaradaq. Nəyə pul ayırdığımızı seçirik: böyük alış. Sonra adını, məbləği və pulun lazım olduğu günü yazırıq.",
-          "Создадим новый конверт. Выбираем, на что откладываем: крупная покупка. Потом пишем название, сумму и день, к которому нужны деньги.",
-          "Let us create a new envelope. We choose what it is for: a big purchase. Then we write its name, the sum, and the day the money is needed by."),
+        voice: v("Yeni zərf yaradaq. Aşağıda nəyə pul ayırdığımızı seçirik: böyük alış. Sonra adını, məbləği və pulun lazım olduğu günü yazırıq.",
+          "Создадим новый конверт. Ниже выбираем, на что откладываем: крупная покупка. Потом пишем название, сумму и день, к которому нужны деньги.",
+          "Let us create a new envelope. Below we choose what it is for: a big purchase. Then we write its name, the sum, and the day the money is needed by."),
         do: async (p, l, h) => {
-          await press(p, h, tid("funds-new")); await waitFor(p, tid("envelope-form"), 15000); await h.holdUntil(0.34); await press(p, h, tid("form-kind-purchase"));
-          await h.holdUntil(0.5); await p.locator(tid("form-name")).first().fill("", { timeout: 4000 }).catch(() => missing("form-name")); await type(p, h, tid("form-name"), "Yeni kamera", 0.66);
+          // Not «Yeni zərf» at the top: the message of the scene before lies over it for some seconds.
+          await show(p, h, tid("kind-purchase")); await h.holdUntil(0.3); await press(p, h, tid("kind-purchase")); await waitFor(p, tid("envelope-form"), 15000); await h.holdUntil(0.46);
+          await p.locator(tid("form-name")).first().fill("", { timeout: 4000 }).catch(() => missing("form-name")); await type(p, h, tid("form-name"), "Yeni kamera", 0.66);
           await type(p, h, tid("form-goal"), "3000", 0.8); await show(p, h, tid("form-due")); await p.locator(tid("form-due")).first().fill(dayAfter(60), { timeout: 4000 }).catch(() => missing("form-due")); await h.holdUntil(0.96);
         },
       },
