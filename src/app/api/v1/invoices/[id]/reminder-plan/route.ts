@@ -56,11 +56,10 @@ export const POST = withRlsAuth("invoices", "write", async (req, { orgId }, { pa
   if (said.act === "skip" && before.again && own.dueOn && daysBetween(own.dueOn, before.again) === said.day) plan = { ...before, again: undefined }
   else if (said.act === "skip") plan = { ...before, skip: [...new Set([...(before.skip ?? []), said.day])] }
   else if (said.act === "unskip") plan = { ...before, skip: before.skip?.filter((day) => day !== said.day) }
-  else if (said.act === "stop") plan = { on: false, days: before.days, since: now.toISOString() }
-  else {
+  else if (said.act === "again") {
     const org: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
     plan = { ...before, on: true, again: addDays(organizationToday(org?.settings, now).today.toISOString().slice(0, 10), said.in), since: now.toISOString() }
-  }
+  } else plan = { on: false, days: before.days, since: now.toISOString() }
   await keep(orgId, id, plan)
   return NextResponse.json({ success: true, data: plan })
 })

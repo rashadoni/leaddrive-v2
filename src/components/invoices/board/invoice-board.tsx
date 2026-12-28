@@ -101,13 +101,13 @@ export function InvoiceBoard() {
   return (
     <div className="grid gap-4 @container" data-testid="invoice-board">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[860px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
+        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
         {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
           <Button variant={view === "figures" ? "selected" : "ghost"} className="h-11 !rounded-xl text-[15px] max-[640px]:hidden" aria-pressed={view === "figures"} onClick={() => pick({ view: view === "figures" ? null : "figures" })}><BarChart3 aria-hidden />{t("view.figures")}</Button>
           <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <Link href="/invoices/whatsapp" data-testid="board-whatsapp"><img src="/icons/documents/whatsapp.svg" alt="" className="h-5 w-5" />{t("whatsapp")}</Link>
+            <Link href="/invoices/whatsapp" title={t("whatsapp")} aria-label={t("whatsapp")} data-testid="board-whatsapp"><img src="/icons/documents/whatsapp.svg" alt="" className="h-5 w-5" /><span className="min-[641px]:@max-[1240px]:hidden">{t("whatsapp")}</span><span className="hidden min-[641px]:@max-[1240px]:inline">WhatsApp</span></Link>
           </Button>
           {canExport && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:hidden"><a href={file} data-testid="board-file"><Download aria-hidden />Excel</a></Button>}
           {canWrite && <Button asChild data-crm-accent="" className="h-11 !rounded-xl px-5 text-[15px] max-[480px]:flex-1" data-tour-id="invoices-new"><Link href="/invoices/create"><Plus aria-hidden />{t("new")}</Link></Button>}
