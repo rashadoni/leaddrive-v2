@@ -615,7 +615,7 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
       expect((await december()).figures.went).toBe(850)
       // The balance of the account is the bank's own: a part of its line is not taken off it once more.
       const { loadAccountsNow } = await import("@/lib/finance/accounts-now")
-      expect(await rls.runWithTenant(MANY, () => loadAccountsNow(MANY))).toMatchObject([{ balance: 1500 }])
+      expect(await rls.runWithTenant(MANY, () => loadAccountsNow(MANY))).toMatchObject([{ amount: 1500, closing: 1500 }])
     })
 
     it("the database keeps the parts within the line, says what each of them is, and shows them to nobody else", async () => {
