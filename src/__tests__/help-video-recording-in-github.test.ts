@@ -268,6 +268,20 @@ describe("who films what", () => {
     expect(() => filmPlan("personnel-today personnel-today", "az")).toThrow("twice")
   })
 
+  // The recorder opens an address only when it differs from the last one it opened itself: a scene that clicked its way
+  // elsewhere and names that address again stays where it is (2026-12-28: «raise the prices» was told over another page).
+  it("never asks a finance film to open the address it opened last", async () => {
+    const films = (await import("../../video/scenarios/finance.mjs")).default as Record<string, { route: string; scenes: { route?: unknown }[] }>
+    for (const [name, film] of Object.entries(films)) {
+      let open: unknown = film.scenes[0]?.route ?? film.route
+      film.scenes.slice(1).forEach((scene, index) => {
+        if (scene.route === undefined) return
+        expect(scene.route, `${name}, scene ${index + 2}`).not.toBe(open)
+        open = scene.route
+      })
+    }
+  })
+
   // «Maliyyə» (2026-12-27): its company lives by the day the films are set on, so its machines are given the hour too.
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
@@ -284,6 +298,22 @@ describe("who films what", () => {
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
     expect(workflow).toContain("node scripts/help-video/finance-film-seed.mjs")
     expect(workflow).toContain("env.SECTION == 'finance' && 'numune-reklam'")
+  })
+
+  // «Merçendayzinq» (2026-12-28): half of it is on the agent's phone, and that is the other application of the repository.
+  it("films merchandising with its own company and Route Field on the phone", async () => {
+    const { default: all } = await import("../../video/scenarios/merchandising.mjs")
+    expect(Object.keys(all)).toEqual(["mtm-merchandising"])
+    expect(filmPlan("mtm-merchandising", "az,ru").include).toEqual(["az", "ru"].map((lang) => ({ name: `${lang}-day-1`, lang, clock: "14:20", lessons: "mtm-merchandising" })))
+    expect(() => filmPlan("mtm-merchandising personnel-today", "az")).toThrow("two sections")
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    for (const words of ["node scripts/help-video/merch-film-seed.mjs", "env.SECTION == 'merch' && 'numune-techizat'", "FILM_PHONE=field", '"$packages" time-phone $which']) expect(workflow).toContain(words)
+    // The film presses a button by the words on it: those of the office are read from its own dictionary.
+    const film = readFileSync("video/scenarios/merchandising.mjs", "utf8")
+    for (const lang of ["az", "ru", "en"]) {
+      const { mtmMerch: t } = JSON.parse(readFileSync(`messages/${lang}.json`, "utf8"))
+      for (const words of [t.title, t.tabs.settings, t.set.add, t.stand.give, t.stand.BROKEN, t.stock.onlyOut]) expect(film, `${lang}: ${words}`).toContain(`"${words}"`)
+    }
   })
 
   // «Mühasibat uçotu» (2026-12-28): the first balances are entered on books that have nothing, every other film finds three months of them.

@@ -44,6 +44,85 @@
     "date": "2026-12-28",
     "what": "step",
     "step": 7
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-511"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-511a"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-512"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-513"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-514"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-515"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-516"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-517"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-518"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-5.16"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-5.17"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-5.18"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-28",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "close",
+    "branch": "erp/047b-output-cost-at-month-close"
    }
   ],
   "steps_done": [
@@ -53,7 +132,48 @@
    4,
    5,
    6,
-   7
-  ]
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-28",
+   "branch": "erp/047b-output-cost-at-month-close",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u2-B-511",
+    "u2-B-511a",
+    "u2-B-512",
+    "u2-B-513",
+    "u2-B-514",
+    "u2-B-515",
+    "u2-B-516",
+    "u2-B-517",
+    "u2-B-518",
+    "u4-D-5.16",
+    "u4-D-5.17",
+    "u4-D-5.18"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-28",
+   "branch": "erp/047b-output-cost-at-month-close"
+  }
  }
 }
