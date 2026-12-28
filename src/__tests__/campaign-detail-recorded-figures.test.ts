@@ -11,7 +11,7 @@
  * The page is rendered for real; only its data source and the heavy child
  * widgets are replaced.
  */
-import { act, createElement, type ReactNode } from "react"
+import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -34,10 +34,6 @@ vi.mock("@/components/ai/advisor-record-widget", () => ({ AdvisorRecordWidget: (
 vi.mock("@/components/info-hint", () => ({
   InfoHint: ({ text }: { text: string }) => createElement("span", { "data-hint": text }),
 }))
-vi.mock("@/components/ui/tabs", () => {
-  const pass = ({ children }: { children?: ReactNode }) => createElement("div", null, children)
-  return { Tabs: pass, TabsList: pass, TabsTrigger: pass, TabsContent: pass }
-})
 
 import CampaignDetailPage from "@/app/(dashboard)/campaigns/[id]/page"
 
@@ -99,15 +95,6 @@ const text = (testId: string) => {
   return el!.textContent ?? ""
 }
 
-/** The value printed on the stat card labelled `label`. */
-const statCard = (label: string) => {
-  const card = Array.from(container.querySelectorAll("div.rounded-xl")).find(
-    (el) => el.querySelector("span.text-xs")?.textContent === label,
-  )
-  expect(card, label).toBeDefined()
-  return card!.querySelector("span.text-2xl")?.textContent ?? ""
-}
-
 beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -123,10 +110,10 @@ afterEach(() => {
 describe("campaign page — figures the channel does not record", () => {
   it("prints «—», not 0%, for an SMS campaign's opens, clicks and bounces", async () => {
     await renderPage(REAL_SMS)
-    expect(statCard("openRate")).toBe("—")
-    expect(statCard("clickRate")).toBe("—")
-    expect(statCard("opens")).toBe("—")
-    expect(statCard("clicks")).toBe("—")
+    expect(text("campaign-rate-open")).toBe("—")
+    expect(text("campaign-rate-click")).toBe("—")
+    expect(text("campaign-kpi-opens")).toBe("—")
+    expect(text("campaign-kpi-clicks")).toBe("—")
     for (const rate of ["open", "click", "bounce"]) {
       expect(text(`campaign-rate-${rate}`), rate).toContain("—")
       expect(text(`campaign-rate-${rate}`), rate).not.toContain("%")
@@ -140,16 +127,16 @@ describe("campaign page — figures the channel does not record", () => {
 
   it("shows the clicks an SMS record does carry, and still no open rate", async () => {
     await renderPage({ ...REAL_SMS, totalClicked: 96, totalBounced: 23 })
-    expect(statCard("clicks")).toBe("96")
-    expect(statCard("clickRate")).toBe("4%")
-    expect(statCard("openRate")).toBe("—")
+    expect(text("campaign-kpi-clicks")).toBe("96")
+    expect(text("campaign-rate-click")).toBe("4%")
+    expect(text("campaign-rate-open")).toBe("—")
     expect(text("campaign-rate-bounce")).toContain("1%")
   })
 
   it("prints no rate at all before anything is sent", async () => {
     await renderPage({ ...EMAIL, status: "draft", totalSent: 0, totalOpened: 0, totalClicked: 0, totalBounced: 0, totalUnsubscribed: 0, sentAt: null })
-    for (const rate of ["open", "click", "bounce"]) expect(text(`campaign-rate-${rate}`), rate).toContain("—")
-    expect(text("campaign-kpi-bounces")).toBe("—")
+    // A draft has no results at all: the block comes with the first send.
+    expect(container.querySelector('[data-testid^="campaign-rate-"], [data-testid^="campaign-kpi-"]')).toBeNull()
     expect(container.textContent).not.toContain("detailEngagementEmailOnly")
   })
 })
@@ -162,8 +149,8 @@ describe("campaign page — an email campaign's records", () => {
     expect(text("campaign-kpi-bounces")).toBe("12")
     expect(text("campaign-kpi-unsubscribes")).toBe("3")
     expect(text("campaign-kpi-spam")).toBe("0")
-    expect(statCard("openRate")).toBe("25%")
-    expect(statCard("clickRate")).toBe("3%")
+    expect(text("campaign-rate-open")).toBe("25%")
+    expect(text("campaign-rate-click")).toBe("3%")
     expect(text("campaign-rate-bounce")).toContain("1%")
     expect(container.textContent).not.toContain("detailEngagementEmailOnly")
   })
@@ -220,7 +207,7 @@ describe("campaign page — what the campaign cost", () => {
     for (const english of ["Bounces", "Unsubscribes", "Delivery Rates", "Financial"]) {
       expect(container.textContent, english).not.toMatch(new RegExp(`(^|[^A-Za-z])${english}`))
     }
-    for (const key of ["detailBounces", "detailUnsubscribes", "detailSpam", "detailDeliveryRates", "detailMoney"]) {
+    for (const key of ["detailBounces", "detailUnsubscribes", "detailSpam", "card.results", "detailMoney"]) {
       expect(container.textContent, key).toContain(key)
     }
   })

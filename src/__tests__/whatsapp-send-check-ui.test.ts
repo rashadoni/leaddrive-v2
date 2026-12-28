@@ -6,9 +6,8 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import az from "../../messages/az.json"
 import { WhatsAppSendCheck } from "@/components/campaigns/whatsapp-send-check"
-import { WhatsAppCampaignPace } from "@/components/campaigns/whatsapp-campaign-pace"
 
-/** The window before a WhatsApp campaign goes, and the card of a stopped one: real React, the real Azerbaijani words. */
+/** The window before a WhatsApp campaign goes: real React, the real Azerbaijani words. A stopped one — campaign-card-ui.test.tsx. */
 let container: HTMLDivElement
 let root: Root
 let sent: { url: string; body: unknown }[] = []
@@ -73,17 +72,5 @@ describe("the check before a WhatsApp send", () => {
     await open()
     expect(document.querySelector("[data-testid=wa-check-quality]")!.getAttribute("data-state")).toBe("bad")
     expect(button("Göndər")).toBeUndefined()
-  })
-})
-
-describe("a stopped campaign", () => {
-  it("says why, how many wait, and goes on when asked", async () => {
-    let changed = 0
-    await show(createElement(WhatsAppCampaignPace, { campaignId: "c1", status: "paused", pace: { perDay: 200, reason: "quality_dropped", nextAt: null }, waiting: 600, onChanged: () => { changed++ } }))
-    expect(words()).toContain("Meta nömrənin keyfiyyətini aşağı saldı")
-    expect(words()).toContain("600 nəfər gözləyir")
-    await press(button("Davam etdir")!)
-    expect(sent[0].url).toBe("/api/v1/campaigns/c1/whatsapp-resume")
-    expect(changed).toBe(1)
   })
 })
