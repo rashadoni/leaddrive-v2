@@ -5,6 +5,7 @@ import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/a
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
+import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -41,11 +42,11 @@ import { discussionNoticeUrl } from "@/lib/discussions/model"
  * entityType is null (system/global) OR maps to a module the user may access.
  * Fail-CLOSED: any ctx error → only null-entityType rows.
  */
-async function computeEntityTypeFilter(orgId: string, role: Role, hiddenModules: readonly string[] = []) {
+async function computeEntityTypeFilter(orgId: string, role: Role, hiddenModules: readonly string[] = [], erpProfile?: string) {
   let allowed: string[] = []
   try {
     const orgCtx = await getOrgModuleContext(orgId)
-    const ctx = { role, ...orgCtx }
+    const ctx = { role, erpProfile, ...orgCtx }
     // A module an admin hid from this person brings them no notices either (2026-11-20).
     allowed = Object.keys(ENTITY_TO_MODULE).filter((et) => canNotifyEntityType(ctx, et) && !entityTypeHiddenFromUser(et, hiddenModules))
     const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY]
@@ -118,6 +119,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
   if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
+  if (notification.entityType === EXPRESS_NOTICE_ENTITY) return expressNoticeUrl(notification.entityId)
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
   const finance = financeNoticePath(notification.entityType, notification.entityId)
@@ -195,7 +197,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
     // unknown entityTypes fail closed; entityType IS NULL (system/global) always
     // visible. Same filter on the list + both counts so they stay consistent.
     const recipientFilter = { OR: [{ userId }, { userId: "" }] }
-    const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules))
+    const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules), session?.erpProfile)
     const reminderFilter = await attendanceReminderWebFilter(orgId, userId)
 
     // Optional entityType scope — lets a caller (e.g. the sidebar Inbox badge) narrow the unread count
@@ -257,7 +259,7 @@ export const PATCH = withRls(async (req, { orgId, session }) => {
   // user can't mark inaccessible-section notifications read (mark state must match
   // what the read-gate shows). + recipient scope (FIX C: IDOR).
   const recipientFilter = { OR: [{ userId }, { userId: "" }] }
-  const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules))
+  const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules), session?.erpProfile)
   const reminderFilter = await attendanceReminderWebFilter(orgId, userId)
 
   try {

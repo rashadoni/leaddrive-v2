@@ -810,7 +810,9 @@
     "accountingMonthMoney": "Compare the statement balance with the books",
     "accountingBooksCheck": "Compare goods, money and debts with the accounts",
     "accountingChangeBan": "Up to which day documents do not change",
-    "accountingMonthOpen": "Move the ban date back and open the month for changes"
+    "accountingMonthOpen": "Move the ban date back and open the month for changes",
+    "accountingMonthCompare": "Do the balances of the month agree with the previous program",
+    "accountingExpressCheck": "Is everything in order in the books of a month"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1485,7 +1487,9 @@
     "accountingMonthMoney": "Bank and cash of a month",
     "accountingBooksCheck": "Do the books agree",
     "accountingChangeBan": "Change ban dates",
-    "accountingMonthOpen": "Open a closed month"
+    "accountingMonthOpen": "Open a closed month",
+    "accountingMonthCompare": "Comparison with the previous program",
+    "accountingExpressCheck": "Express check"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -35615,7 +35619,8 @@
       "Public Sector": "Public Sector",
       "Media Cloud": "Media Cloud",
       "Energy & Utilities": "Energy & Utilities",
-      "Settings": "Settings"
+      "Settings": "Settings",
+      "Accounting": "Accounting"
     },
     "groupDesc": {
       "CRM": "Tasks, deals, leads, contacts, companies",
@@ -35740,7 +35745,9 @@
       "mtm_attendanceDeadline_near": "Personnel: a deadline is near",
       "cash_forecast_weekly": "The week's money letter is ready",
       "bill_consent_asked": "A payment waits for consent",
-      "bill_consent_answered": "A payment agreed to or refused"
+      "bill_consent_answered": "A payment agreed to or refused",
+      "erp_express_check_found": "The check of the books found something new",
+      "erp_express_check_missed": "The night check of the books did not run"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -44631,6 +44638,36 @@
           "text": "Enter a missed document on its own day. Then close this month and the later ones and set the ban again."
         },
         "trouble": "Opened by mistake? If nothing was changed, close the month and set the ban again: the figures stay as they were."
+      },
+      "monthCompare": {
+        "one": {
+          "name": "Enter the figures of the previous program",
+          "text": "The closing balances are needed. Enter them by hand or load the trial balance from Excel."
+        },
+        "two": {
+          "name": "Find the difference",
+          "text": "The orange rows do not agree. If the reason is services or imports not kept here, enter their sum apart."
+        },
+        "three": {
+          "name": "Sign",
+          "text": "The chief accountant signs the month and then bans the changes."
+        },
+        "trouble": "A document changed after the signature? It comes off by itself: check the figures and sign again."
+      },
+      "express": {
+        "one": {
+          "name": "Press “Check”",
+          "text": "The program looks at the settings, the accounts, the documents and the reconciliations of the month by itself."
+        },
+        "two": {
+          "name": "Open each place",
+          "text": "The red ones first, then the orange. The button leads to where it is put right."
+        },
+        "three": {
+          "name": "Switch the night check on",
+          "text": "Then the chief accountant hears of what is new in the morning."
+        },
+        "trouble": "You put it right and the place is still there? Press “Check” again: the screen shows what the last check found."
       }
     },
     "start": {
@@ -47398,6 +47435,10 @@
         "cashBook": {
           "name": "Cash book",
           "text": "A sheet for every day: what came, what went, what is left."
+        },
+        "express": {
+          "name": "Is everything in order?",
+          "text": "Eighteen questions to the books of a month, and a button to each mistake."
         }
       },
       "mine": "My reports",
@@ -50191,7 +50232,11 @@
         "books": "{month}: goods, money or debts do not agree with the accounts."
       },
       "who": "Who may change it?",
-      "open": "Open {whom} again"
+      "open": "Open {whom} again",
+      "compared": "{month} is compared with the previous program",
+      "comparedText": "Signed by the chief accountant",
+      "notCompared": "{month} is not compared with the previous program",
+      "compare": "Compare first"
     },
     "monthOpen": {
       "back": "Month close",
@@ -50240,6 +50285,373 @@
         "save": "Save the number"
       },
       "whyFirst": "Write the reason first."
+    },
+    "monthCompare": {
+      "back": "Month close",
+      "title": "Does {month} agree?",
+      "text": "The figures here beside the previous program",
+      "noOrganization": "First add an organization in “Companies”.",
+      "month": "Month",
+      "organization": "Organization",
+      "saving": "saving",
+      "saved": "saved",
+      "load": "Load the trial balance",
+      "old": "In the previous program",
+      "here": "Here",
+      "difference": "Difference",
+      "account": "account {code}",
+      "restAgree": "{count, plural, one {# more account has no difference} other {# more accounts have no difference}}",
+      "restEmpty": "{count, plural, one {# more account is empty} other {# more accounts are empty}}",
+      "show": "Show",
+      "hide": "Hide",
+      "things": {
+        "goods": "Goods in stock",
+        "cash": "Cash desk",
+        "bank": "Settlement account",
+        "deposit": "VAT deposit account",
+        "customers": "Customers owe us",
+        "inputVat": "VAT not offset yet",
+        "splitVat": "VAT of advances",
+        "advanceOut": "Advances to suppliers",
+        "suppliers": "We owe suppliers",
+        "advanceIn": "Advances from customers",
+        "budget": "VAT owed to the budget"
+      },
+      "states": {
+        "unsaid": "no figure",
+        "agreed": "agrees",
+        "tolerance": "within tolerance",
+        "manual": "entries by hand",
+        "less": "less here",
+        "more": "more here",
+        "turnover": "another turnover",
+        "notNumber": "not a number"
+      },
+      "file": {
+        "read": "{count, plural, one {# account read from the file} other {# accounts read from the file}}",
+        "unknown": "These are your own accounts. Which account should each be compared with?",
+        "pick": "Choose an account",
+        "ours": "Which account is {account}?"
+      },
+      "where": {
+        "title": "Where does the difference come from?",
+        "agree": "Everything agrees",
+        "nothing": "The accounts are empty this month",
+        "unsaid": "{count, plural, one {# account has no figure of the previous program} other {# accounts have no figures of the previous program}}",
+        "unsaidText": "Enter the closing balances in the fields or load the trial balance.",
+        "outside": "Bought services, a fixed asset or imports? If they are not kept here, enter the sum apart.",
+        "outsideSum": "The sum of what is not kept here",
+        "write": "Enter the sum",
+        "manual": "The difference comes from entries made by hand. It is not a mistake.",
+        "card": "Open the account card",
+        "hints": {
+          "goods": "Check receipts and write-offs document by document in the account card.",
+          "cash": "Compare the cash documents day by day.",
+          "bank": "Compare with the bank statement: which payment is missing?",
+          "deposit": "Compare with the deposit account statement.",
+          "customers": "Check sales and customer payments in the account card.",
+          "splitVat": "Check how the advances are closed by invoices.",
+          "advanceOut": "Which invoice should have closed the advance?",
+          "advanceIn": "Which sale should have closed the advance?",
+          "suppliers": "Check invoices and payments.",
+          "inputVat": "Check the VAT of the invoices.",
+          "budget": "Check the VAT of the month."
+        }
+      },
+      "filing": {
+        "title": "VAT return",
+        "text": "If it is filed, enter the day and the sum: if the month is opened later, you will be warned.",
+        "filed": "Filed: {sum}",
+        "none": "Not marked as filed.",
+        "day": "Filed on",
+        "sum": "Sum",
+        "save": "Mark as filed",
+        "edit": "Change",
+        "off": "Take the mark off"
+      },
+      "tolerance": {
+        "title": "Tolerance for goods",
+        "holds": "A difference up to {sum} does not count. Set on {day}.",
+        "none": "None for this month. It is set beforehand: entered now, it holds from the next month.",
+        "later": "From the next month: {sum}.",
+        "edit": "Set the tolerance",
+        "sum": "Up to how many manats",
+        "save": "Save"
+      },
+      "sign": {
+        "title": "Sign the month",
+        "text": "The first month is kept beside the previous program. If it agrees, goods, money, debts and VAT are kept here from now on.",
+        "run": "{month} is compared",
+        "signed": "{month} is compared",
+        "signedText": "If a figure changes, the signature comes off by itself.",
+        "why": "There is a difference. Why are you signing?",
+        "void": "{name} signed, then the figures changed. Check again.",
+        "chief": "The month is signed by the chief accountant."
+      },
+      "table": {
+        "account": "Account",
+        "figure": "Figure",
+        "opening": "Opening balance",
+        "debit": "Debit turnover",
+        "credit": "Credit turnover",
+        "closing": "Closing balance",
+        "here": "Here",
+        "manual": "of them entries made by hand",
+        "outside": "Not kept here, by the previous program",
+        "said": "In the previous program",
+        "difference": "Difference"
+      }
+    },
+    "express": {
+      "title": "Is everything in order in the books?",
+      "back": "Reports",
+      "text": "Express check: {count, plural, one {# question} other {# questions}} to your books",
+      "month": "Month",
+      "organization": "Organization",
+      "noOrganization": "Add an organization in “Companies” first.",
+      "run": "Check",
+      "running": "Checking…",
+      "readOnly": "An accountant starts the check.",
+      "when": "Checked {moment}",
+      "whenNight": "Checked {moment}, at night",
+      "whenBy": "Checked {moment}, {name}",
+      "old": "more than a day ago",
+      "never": "{month} has not been checked yet",
+      "neverText": "Press “Check”: it takes a few seconds.",
+      "neverRead": "When an accountant runs the check, what it found will be seen here.",
+      "look": "{count, plural, =1 {Look at one place} =2 {Look at two places} =3 {Look at three places} =4 {Look at four places} one {Look at # place} other {Look at # places}}",
+      "allFine": "Everything is in order",
+      "inOrder": "{count, plural, one {# check is in order} other {# checks are in order}}",
+      "show": "Show",
+      "hide": "Hide",
+      "open": "Open",
+      "rest": "and {count} more",
+      "document": "{kind} no. {number}, {day}",
+      "invoice": "Invoice to a customer",
+      "asked": "What was checked",
+      "of": "{fine} of {all}",
+      "choose": "Choose what to check",
+      "chosen": "Done",
+      "chooseText": "Checks without a tick are not asked, neither by the button nor at night.",
+      "shelves": {
+        "policy": {
+          "name": "Accounting policy",
+          "text": "rules of the books and signatures"
+        },
+        "state": {
+          "name": "State of the books",
+          "text": "accounts, balances, entries"
+        },
+        "own": {
+          "name": "Documents and reconciliations",
+          "text": "invoices, statement, VAT"
+        },
+        "later": {
+          "name": "Cash desk and VAT books",
+          "text": "no checks yet"
+        }
+      },
+      "night": {
+        "name": "Check every night",
+        "text": "It finds what is new and writes to the chief accountant",
+        "on": "On. The chief accountant changes it",
+        "off": "Off. The chief accountant switches it on",
+        "missed": "The check did not run last night. Press “Check” yourself."
+      },
+      "checks": {
+        "policy": {
+          "name": "The accounting policy is written",
+          "fine": "",
+          "found": "{note, select, account {No VAT account is chosen} other {There is no accounting policy}}",
+          "text": "{note, select, account {The policy takes VAT out of the revenue, and its account is empty} other {None is written for this month}}",
+          "do": "Open",
+          "about": "Whether the organization has an accounting policy for this month with a VAT account chosen in it."
+        },
+        "policyStable": {
+          "name": "The policy did not change within the year",
+          "fine": "",
+          "found": "The accounting policy changed within the year",
+          "text": "The new one works from {day}. Figures before that day and after it are counted differently",
+          "do": "Open",
+          "about": "The rules of the books are written for a whole year. A change in the middle of it is seen here."
+        },
+        "policyVat": {
+          "name": "VAT rates in sales are right",
+          "fine": "",
+          "found": "{note, select, exempt {{count, plural, one {# sale with VAT} other {# sales with VAT}}} other {{count, plural, one {# sale without VAT} other {# sales without VAT}}}}",
+          "text": "{note, select, exempt {The settings say the organization is exempt from VAT} other {The organization pays VAT. Check the rate in these documents}}",
+          "do": "Show",
+          "about": "Whether the rates in sales agree with the organization paying VAT or not."
+        },
+        "signers": {
+          "name": "Signatories are named",
+          "fine": "",
+          "found": "{count, plural, =1 {Not named: {who}} other {Not named: {who}}}",
+          "text": "{count, plural, =1 {The name} other {Their names}} will be missing in the cash book and on printed documents",
+          "do": "Fill in",
+          "about": "Whether the director and the chief accountant are named, and the cashier when there was cash.",
+          "roles": {
+            "director": "director",
+            "chief_accountant": "chief accountant",
+            "cashier": "cashier"
+          }
+        },
+        "chart": {
+          "name": "The chart of accounts is complete",
+          "fine": "{count, plural, =0 {} other {Accounts of your own: #}}",
+          "found": "{count, plural, one {# account is missing in the chart} other {# accounts are missing in the chart}}",
+          "text": "{names}",
+          "do": "Open",
+          "about": "Whether every account the program comes with is there. Your own subaccounts are no trouble."
+        },
+        "opening": {
+          "name": "Opening balances are entered",
+          "fine": "{note, select, none {The books began without balances} other {}}",
+          "found": "{note, select, draft {Opening balances are not posted} other {Opening balances are not reconciled}}",
+          "text": "{note, select, draft {{count, plural, one {# document is still a draft} other {# documents are still drafts}}} other {The chief accountant has not signed them beside the previous program yet}}",
+          "do": "Open",
+          "about": "Whether the documents with the opening balances are posted and signed by the chief accountant."
+        },
+        "toClose": {
+          "name": "Expense accounts are closed",
+          "fine": "",
+          "found": "Expense accounts are not closed: {sum}",
+          "text": "{names}. Enter the closing by hand; the previous program gives the entry",
+          "do": "Open",
+          "about": "Accounts 711, 712 and 721 are closed at the end of a month. For now the previous program counts it, and its entry is written here by hand."
+        },
+        "sides": {
+          "name": "Balances stand on their own side",
+          "fine": "",
+          "found": "{note, select, supplier {A debt to a supplier is below zero} customer {A customer's debt is below zero} account {Account {number} is below zero} other {{count, plural, one {# balance is below zero} other {# balances are below zero}}}}",
+          "text": "{note, select, supplier {{place}, {placeSum}: it looks overpaid} customer {{place}, {placeSum}: it looks overpaid} account {{place}, {placeSum}} other {{names}{more, plural, =0 {} other { and # more}}}}",
+          "do": "Open the account",
+          "about": "Money, goods and debts are never less than nothing. Below zero means a mistake or an overpayment."
+        },
+        "pairs": {
+          "name": "Entries by hand are usual",
+          "fine": "",
+          "found": "{count, plural, one {# unusual entry by hand} other {# unusual entries by hand}}",
+          "text": "{names}{more, plural, =0 {} other { and # more}}: accounts are not usually tied this way",
+          "do": "Show",
+          "about": "Looks only at entries made by hand: whether one account stands on both sides, or an income or an expense was reduced past the result of the year."
+        },
+        "drafts": {
+          "name": "All documents are posted",
+          "fine": "",
+          "found": "{count, plural, one {# document is not posted} other {# documents are not posted}}",
+          "text": "Their goods and money are not in the books",
+          "do": "Open",
+          "about": "Drafts are not in the books. They have to be posted or deleted."
+        },
+        "negative": {
+          "name": "No goods below zero",
+          "fine": "",
+          "found": "{count, plural, one {# item went below zero} other {# items went below zero}}",
+          "text": "{names}{more, plural, =0 {} other { and # more}}: more left than there was",
+          "do": "Show",
+          "about": "Whether the balance of some item was below zero even for one day."
+        },
+        "eqaime": {
+          "name": "Invoices have e-qaimə numbers",
+          "fine": "",
+          "found": "{count, plural, one {# invoice without an e-qaimə} other {# invoices without an e-qaimə}}",
+          "text": "{late, select, yes {The deadline was {day}} other {The deadline is {day}}}",
+          "do": "Fill in",
+          "about": "A sale and a return are entered on the portal in time. Those without a number stand here."
+        },
+        "money": {
+          "name": "Bank and cash agree with the statement",
+          "fine": "",
+          "found": "{note, select, unsaid {Bank and cash are not compared} many {{count, plural, one {# account differs from the statement} other {# accounts differ from the statement}}} other {The bank differs from the statement}}",
+          "text": "{note, select, unsaid {Enter the balance of the bank's statement} less {Here it is {sum} less} more {Here it is {sum} more} other {Open it and look at the difference}}",
+          "do": "Compare",
+          "about": "The balance at the end of the month has to be the same here and in the bank's statement."
+        },
+        "accounts": {
+          "name": "Documents have their accounts",
+          "fine": "",
+          "found": "{count, plural, one {# document without an account} other {# documents without an account}}",
+          "text": "Until the account is named the document is not in the entries",
+          "do": "Name the account",
+          "about": "Which documents the program found no account for."
+        },
+        "books": {
+          "name": "Goods, money and debts agree with the entries",
+          "fine": "",
+          "found": "{count, plural, one {# balance does not agree} other {# balances do not agree}}",
+          "text": "{names}{more, plural, =0 {} other { and # more}}: one sum in its section, another on the account",
+          "do": "Look",
+          "about": "Whether the balances of goods, money and debts are the same in their sections and on the accounts."
+        },
+        "vat": {
+          "name": "The month's VAT is offset",
+          "fine": "{note, select, none {There is nothing to offset} other {}}",
+          "found": "VAT waits to be offset: {sum}",
+          "text": "That much less is paid to the budget for the month",
+          "do": "Offset",
+          "about": "Whether the VAT already paid to suppliers was taken."
+        },
+        "returns": {
+          "name": "Returns are confirmed",
+          "fine": "{note, select, none {There were no returns} other {}}",
+          "found": "{count, plural, one {# return is not confirmed} other {# returns are not confirmed}}",
+          "text": "They have to be confirmed on the portal by {day}, or they are cancelled",
+          "do": "Show",
+          "about": "Whether the other side confirmed the returns and the corrections on the portal."
+        },
+        "invoices": {
+          "name": "Paid invoices agree with the debts",
+          "fine": "{note, select, none {There were no sales by invoices to customers} other {}}",
+          "found": "{count, plural, =1 {Payment of invoice {number} does not agree} one {# invoice: the payment does not agree} other {# invoices: the payment does not agree}}",
+          "text": "{note, select, crm {“Finance” has {sum} more paid than the books} books {The books have {sum} more paid than “Finance”} other {{names}{more, plural, =0 {} other { and # more}}: a difference of {sum}}}",
+          "do": "Open",
+          "about": "How much the customer paid of an invoice and how much of the debt of its sale is closed. The sums have to be the same."
+        }
+      },
+      "sheet": {
+        "title": "Express check of the books",
+        "period": "Period",
+        "run": "Run the check",
+        "showSettings": "Show settings",
+        "hideSettings": "Hide settings",
+        "list": "Possible checks",
+        "subject": "What is checked",
+        "notAsked": "Not checked",
+        "noErrors": "No errors found",
+        "errors": "Errors found: {count}",
+        "empty": "There are no checks in this group yet.",
+        "groups": {
+          "policy": "Provisions of the accounting policy",
+          "state": "State of the accounting",
+          "cash": "Cash operations",
+          "salesBook": "The VAT sales book",
+          "purchaseBook": "The VAT purchase book",
+          "own": "Checks of {brand}"
+        },
+        "names": {
+          "policy": "There is an accounting policy",
+          "policyStable": "The accounting policy is unchanged within the year",
+          "policyVat": "Operations without VAT or at 0% agree with the accounting policy",
+          "signers": "The responsible persons are named",
+          "chart": "The working chart of accounts agrees with the recommended one",
+          "opening": "Opening balances are entered in full before the books begin",
+          "toClose": "No balances on accounts to be closed at the end of the period",
+          "sides": "Debit and credit balances agree with the kind of the account (active or passive)",
+          "pairs": "Accounts in entries correspond correctly",
+          "drafts": "Documents not posted",
+          "negative": "Goods below zero",
+          "eqaime": "E-qaimə to be issued",
+          "money": "Balance of the statement at the end of the month",
+          "accounts": "Accounts are not set",
+          "books": "Reconciliation of operational and accounting data",
+          "vat": "VAT offset",
+          "returns": "Returns not confirmed on the portal",
+          "invoices": "Payments of customer invoices agree with the settlements of their sales"
+        }
+      },
+      "questions": "{count, plural, one {# question} other {# questions}} to the books",
+      "toAsk": "What will be checked"
     }
   },
   "erpSettings": {
@@ -50764,7 +51176,8 @@
       "PERIOD_CLOSED": "This day is closed for changes. The chief accountant moves the ban date.",
       "PERIOD_CLOSED_UNTIL": "Changes up to {day} are banned. The chief accountant moves the ban date.",
       "BAN_LAST_DAY": "The general date has to be the last day of a month.",
-      "MONTH_NOT_DONE": "The month is not closed yet."
+      "MONTH_NOT_DONE": "The month is not closed yet.",
+      "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again."
     }
   },
   "dealFiles": {
@@ -54439,7 +54852,8 @@
       "money": "Cash balances and cash flow",
       "unpaid": "Invoices not paid by customers",
       "cashBook": "Cash book",
-      "books": "Operational data beside the accounts"
+      "books": "Operational data beside the accounts",
+      "express": "Express check of the books"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",
@@ -54454,7 +54868,8 @@
       "journal": "Journal of entries",
       "movement": "Movement of goods, {period}",
       "check": "Stock against cost check as of {period}",
-      "books": "Operational data beside the accounts, {period}"
+      "books": "Operational data beside the accounts, {period}",
+      "compare": "Comparison with the previous program, {period}"
     },
     "chosen": {
       "organization": "Organization: {name}",
@@ -54831,6 +55246,19 @@
       "notReflected": "Not every document is reflected in the books, so the figures may be out of date.",
       "setAccounts": "Set the accounts",
       "cash": "Cash desk"
+    },
+    "compare": {
+      "account": "Account",
+      "figure": "Figure",
+      "opening": "Opening balance",
+      "debit": "Debit turnover",
+      "credit": "Credit turnover",
+      "closing": "Closing balance",
+      "here": "Here",
+      "manual": "of them entries made by hand",
+      "outside": "Not kept here, by the previous program",
+      "said": "In the previous program",
+      "difference": "Difference"
     }
   },
   "erpDocuments": {

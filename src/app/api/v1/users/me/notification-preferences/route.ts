@@ -72,7 +72,7 @@ export const GET = withRlsSessionAuth(async (req, session) => {
 
   try {
     const orgCtx = await getOrgModuleContext(orgId)
-    const ctx = { role: role as Role, ...orgCtx }
+    const ctx = { role: role as Role, erpProfile: session.erpProfile, ...orgCtx }
     const attendanceEnabled = await attendanceNotificationsEnabled(orgId)
 
     const pref = await prisma.userPreference.findUnique({ where: { userId } })
@@ -147,7 +147,7 @@ export const PUT = withRlsSessionAuth(async (req, session) => {
 
   try {
     const orgCtx = await getOrgModuleContext(orgId)
-    const ctx = { role: role as Role, ...orgCtx }
+    const ctx = { role: role as Role, erpProfile: session.erpProfile, ...orgCtx }
     const attendanceEnabled = await attendanceNotificationsEnabled(orgId)
 
     if (!canNotifySection(ctx, section)) {

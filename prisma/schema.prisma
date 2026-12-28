@@ -27779,6 +27779,105 @@ model ErpVatFiling {
   @@map("erp_vat_filings")
 }
 
+/// What the previous program says of an account for a month (ERP card 048): `line` "said" — its own figures, "outside" — of what is not kept here. Opening and closing: the debit less the credit.
+model ErpMonthFigure {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  account        String
+  line           String
+  opening        Decimal? @db.Decimal(18, 2)
+  debit          Decimal? @db.Decimal(18, 2)
+  credit         Decimal? @db.Decimal(18, 2)
+  closing        Decimal? @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, account, line])
+  @@map("erp_month_figures")
+}
+
+/// The tolerance of the goods in the comparison (ERP card 048, rule D-8.5); only added to.
+model ErpGoodsTolerance {
+  organizationId String
+  legalEntityId  String
+  id             String   @default(cuid())
+  amount         Decimal  @db.Decimal(18, 2)
+  setOn          DateTime @db.Date
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, createdAt], map: "erp_goods_tolerances_entity_idx")
+  @@map("erp_goods_tolerances")
+}
+
+/// An account of the client's own in the previous program and ours it is compared with (ERP card 048, rule A-38).
+model ErpClientAccount {
+  organizationId String
+  legalEntityId  String
+  theirs         String
+  ours           String
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, theirs])
+  @@map("erp_client_accounts")
+}
+
+/// «Месяц сверен» (ERP card 048, rule D-8.7); only added to, the last one of a month is what stands.
+model ErpMonthSignature {
+  organizationId String
+  legalEntityId  String
+  id             String   @default(cuid())
+  month          DateTime @db.Date
+  fingerprint    String
+  compared       Int      @default(0)
+  differences    Int      @default(0)
+  reason         String   @default("")
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, month, createdAt], map: "erp_month_signatures_month_idx")
+  @@map("erp_month_signatures")
+}
+
+/// A run of «Экспресс-проверка» (ERP card 048, rules D-7.12–D-7.15): `results` — ExpressResult[] of lib/erp/express-check.ts; by the button or at night. Old runs of a month go.
+model ErpExpressRun {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  month          DateTime @db.Date
+  night          Boolean  @default(false)
+  /// The checks that were not asked.
+  skipped        String[] @default([])
+  results        Json
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, month, createdAt(sort: Desc)], map: "erp_express_runs_month_idx")
+  @@map("erp_express_runs")
+}
+
+/// Which checks a company does not want, and whether they are asked every night (rule D-7.14).
+model ErpExpressSetting {
+  organizationId String    @id
+  skipped        String[]  @default([])
+  nightly        Boolean   @default(false)
+  nightlySince   DateTime?
+  updatedById    String    @default("")
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@map("erp_express_settings")
+}
+
 /// «Дата запрета изменения» (ERP card 046): section "" — every document, "operations", "accounting"; scope "all", "others" — everyone but whoever closes the months, "user".
 model ErpChangeBan {
   organizationId String

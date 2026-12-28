@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, LockKeyhole } from "lucide-react"
 import { Refused, Waiting } from "@/components/erp/ledger-parts"
+import { compareAddress } from "@/components/erp/month-compare-state"
 import { openAddress } from "@/components/erp/month-open"
 import { GO } from "@/components/erp/payment-parts"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
@@ -41,7 +42,7 @@ export function useBanProblem(now: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words follow the language and the day alone
   }, [t, problemText, now])
 }
-const write = (legalEntityId: string, asked: Asked) => erpRequest("/ban", { method: "PUT", body: { legalEntityId, userId: "", reason: "", ...asked } })
+const write = (legalEntityId: string, asked: Asked) => erpRequest<{ unsigned: string | null }>("/ban", { method: "PUT", body: { legalEntityId, userId: "", reason: "", ...asked } })
 
 /** The third step of a closed month: who may still change what is up to its last day. */
 export function BanStep({ month, now, mayClose, onDone }: { month: MonthClose; now: string; mayClose: boolean; onDone: () => Promise<void> }) {
@@ -59,6 +60,13 @@ export function BanStep({ month, now, mayClose, onDone }: { month: MonthClose; n
     try { await write(month.legalEntityId, { ...BAN_OF_CHOICE[to], until }); await onDone() } catch (error) { setFailed(problem(error)) } finally { setBusy(false) }
   }
   const dates = <Link href={`${BAN_PAGE}?${new URLSearchParams({ [ORGANIZATION_PARAM]: month.legalEntityId })}`} className={cn("inline-flex min-h-8 items-center text-sm font-semibold hover:underline", GO)} data-testid="ban-dates">{t("dates")}</Link>
+  // A month nobody compared is closed all the same, with a warning (card 048, rule D-8.7).
+  const compared = month.compared !== null && (
+    <Link href={compareAddress(month.legalEntityId, month.month)} data-testid="ban-compared" data-state={month.compared ? "signed" : "waits"}
+      className={cn("mt-4 flex items-center gap-3.5 rounded-2xl p-3.5 leading-snug hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", month.compared ? "bg-emerald-600/10" : "bg-primary/10")}>
+      <Picture name="turnover" size="sm" /><span className="min-w-0"><b className="block">{t(month.compared ? "compared" : "notCompared", named)}</b><span className={cn("block text-sm", month.compared ? "text-muted-foreground" : cn("font-semibold", GO))}>{t(month.compared ? "comparedText" : "compare")}</span></span>
+    </Link>
+  )
   if (month.ban) {
     const { choice: held, setByName, setAt } = month.ban
     return (
@@ -67,6 +75,7 @@ export function BanStep({ month, now, mayClose, onDone }: { month: MonthClose; n
           <div className="min-w-0"><h2 className="text-xl font-extrabold leading-tight" data-testid="ban-title">{t("held", named)}</h2>{setByName && <p className="text-sm text-muted-foreground"><b className="font-semibold text-foreground">{setByName}</b>, {moment(setAt)}</p>}</div></div>
         <p className="mb-2 mt-4 font-semibold">{t("who")}</p>
         <div className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5"><Picture name={PICTURE[held]} size="sm" /><span className="min-w-0"><b className="block leading-snug">{t(`choices.${held}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`choices.${held}.text`)}</span></span></div>
+        {compared}
         {failed && <p className="mt-3 text-destructive" role="alert" data-testid="ban-failed">{failed}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">{dates}{held !== "chief" && mayClose && <Button asChild variant="outline" className="min-h-11 bg-card px-6 font-semibold max-sm:w-full"><Link href={openAddress(month.legalEntityId, month.month)} data-testid="ban-open">{t("open", { whom: word(month.month, "whom"), whomFirst: word(month.month, "whom", true) })}</Link></Button>}{held !== "nobody" && mayClose && <Button disabled={busy} onClick={() => void set("nobody")} className="min-h-11 px-6 font-semibold max-sm:w-full" data-testid="ban-everyone">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {t("everyone")}</Button>}</div>
       </Block>
@@ -85,6 +94,7 @@ export function BanStep({ month, now, mayClose, onDone }: { month: MonthClose; n
           </button>
         ))}
       </div>
+      {compared}
       {failed && <p className="mt-3 text-destructive" role="alert" data-testid="ban-failed">{failed}</p>}
       <Button disabled={busy} onClick={() => void set(choice)} className="mt-4 h-auto min-h-12 w-full whitespace-normal py-2.5 text-base font-semibold leading-snug" data-testid="ban-set">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {t("set", named)}</Button>
       <p className="mt-3 text-center">{dates}</p>
@@ -111,9 +121,11 @@ export function ChangeBanPage() {
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [failed, setFailed] = useState("")
   const [added, setAdded] = useState<string[]>([])
+  const [unsigned, setUnsigned] = useState<string | null>(null)
   const load = useCallback(() => erpRequest<Answer>(`/ban${organization ? `?${new URLSearchParams({ [ORGANIZATION_PARAM]: organization })}` : ""}`).then((next) => { setAnswer(next); setFailed("") }, (error) => setFailed(problemText(error))), [organization, problemText])
   useEffect(() => { void load() }, [load])
   const { day, moment } = useDays(answer?.now.slice(0, 10), true)
+  const word = useMonthWords(answer?.now ?? "")
   const frame = (inside: ReactNode) => <SettingsPage title={t("title")} description={t("subtitle")} actions={<GuideButton guide={guide} />}><GuidePanel guide={guide} />{failed && <Refused text={failed} />}{inside}</SettingsPage>
   if (!answer) return frame(!failed && <Waiting />)
   if (!answer.legalEntityId) return frame(<Block><p className="text-muted-foreground" data-testid="ban-no-organization">{t("noOrganization")}</p></Block>)
@@ -121,7 +133,7 @@ export function ChangeBanPage() {
   const kept = (section: BanSection, scope: BanScope, userId = "") => bans.find((one) => one.section === section && one.scope === scope && one.userId === userId) ?? null
   const field = (section: BanSection, scope: BanScope, name: string, text: string, userId = "") => {
     const ban = kept(section, scope, userId)
-    return <BanField key={`${legalEntityId}|${section}|${scope}|${userId}|${ban?.until ?? ""}`} legalEntityId={legalEntityId} now={answer.now} ban={ban} asked={{ section, scope, userId }} name={name} text={text} mayWrite={mayWrite} onDone={load} testId={userId || section || scope} />
+    return <BanField key={`${legalEntityId}|${section}|${scope}|${userId}|${ban?.until ?? ""}`} legalEntityId={legalEntityId} now={answer.now} ban={ban} asked={{ section, scope, userId }} name={name} text={text} mayWrite={mayWrite} onDone={load} onUnsigned={setUnsigned} testId={userId || section || scope} />
   }
   const persons = [...bans.flatMap((one) => (one.scope === "user" && one.section === "" ? [{ id: one.userId, name: one.userName }] : [])), ...people.filter((one) => added.includes(one.id) && !kept("", "user", one.id))]
   const others = people.filter((one) => !persons.some((person) => person.id === one.id))
@@ -129,6 +141,7 @@ export function ChangeBanPage() {
   return frame(
     <div className="@container space-y-4" data-testid="change-ban">
       {answer.legalEntities.length > 1 && <select value={legalEntityId} aria-label={t("organization")} onChange={(event) => { setAdded([]); setOrganization(event.target.value) }} className="h-10 max-w-full rounded-lg border border-input bg-card px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="ban-organization">{answer.legalEntities.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}</select>}
+      {unsigned && <p className="rounded-2xl bg-primary/10 px-4 py-3 leading-snug" role="status" data-testid="ban-unsigned"><b>{t("notCompared", { month: word(unsigned, "name", true) })}</b> <Link href={compareAddress(legalEntityId, unsigned)} className={cn("font-semibold hover:underline", GO)}>{t("compare")}</Link></p>}
       <div className="grid items-start gap-4 @[64rem]:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-4">
           <Block title={t("forAll")} testId="ban-all"><ul className="grid gap-2.5">{field("", "all", t("sections.all.name"), t("sections.all.text"))}{field("operations", "all", t("sections.operations.name"), t("sections.operations.text"))}{field("accounting", "all", t("sections.accounting.name"), t("sections.accounting.text"))}</ul></Block>
@@ -154,8 +167,8 @@ export function ChangeBanPage() {
 }
 
 /** One date: whose it is, up to which day, and — moved back — why (rule D-6.10). */
-function BanField({ legalEntityId, now, ban, asked, name, text, mayWrite, onDone, testId }: {
-  legalEntityId: string; now: string; ban: BanRow | null; asked: { section: BanSection; scope: BanScope; userId: string }; name: string; text: string; mayWrite: boolean; onDone: () => Promise<void>; testId: string
+function BanField({ legalEntityId, now, ban, asked, name, text, mayWrite, onDone, onUnsigned, testId }: {
+  legalEntityId: string; now: string; ban: BanRow | null; asked: { section: BanSection; scope: BanScope; userId: string }; name: string; text: string; mayWrite: boolean; onDone: () => Promise<void>; /** The month was taken without a signed comparison. */ onUnsigned: (month: string) => void; testId: string
 }) {
   const t = useTranslations("erpWork.changeBan")
   const problem = useBanProblem(now)
@@ -169,7 +182,7 @@ function BanField({ legalEntityId, now, ban, asked, name, text, mayWrite, onDone
     event.preventDefault()
     if (busy || !changed) return
     setBusy(true); setFailed("")
-    try { await write(legalEntityId, { ...asked, until: until || null, reason }); await onDone() } catch (error) { setFailed(problem(error)); setBusy(false) }
+    try { const { unsigned } = await write(legalEntityId, { ...asked, until: until || null, reason }); if (unsigned) onUnsigned(unsigned); await onDone() } catch (error) { setFailed(problem(error)); setBusy(false) }
   }
   return (
     <li className={cn("rounded-2xl p-3.5", changed ? "bg-primary/8" : "bg-muted/60")} data-testid={`ban-row-${testId}`}>

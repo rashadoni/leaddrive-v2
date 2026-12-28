@@ -120,6 +120,9 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   "call_quality.weekly_report",
   // Monday's letter about the money ahead, switched on for these very people (src/lib/finance/forecast/letter-run.ts).
   "cash_forecast.weekly",
+  // The night's check of the books found something, or did not come: switched on by the chief accountant for himself (src/lib/erp/express-check-night.ts).
+  "erp_express_check.found",
+  "erp_express_check.missed",
   // The same of social monitoring (src/lib/social/report/mail.ts).
   "social.weekly_report",
   // «Narazı yazı çıxanda kimə deyək»: these very people were named to be told (src/lib/social/complaints.ts).

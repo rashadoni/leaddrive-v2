@@ -83,6 +83,9 @@ export const GUIDES = {
   changeBan: ["count", "accounting/term", "eqaime"],
   // Card 047: a closed month opened again.
   monthOpen: ["reversal", "draft", "count"],
+  // Card 048: the month beside the previous program.
+  monthCompare: ["turnover", "party", "accounting/term"],
+  express: ["count", "draft", "accounting/term"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */
