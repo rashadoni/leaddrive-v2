@@ -54,7 +54,7 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
         <div className="min-w-0"><Label>{s("state")}</Label><p className="mt-1.5 flex min-h-10 items-center gap-2 font-semibold" data-testid="sheet-state" data-state={month.state}><Dot state={month.state} /> {s(`states.${month.state}`)}</p></div>
       </section>
       {month.recountFrom && <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold leading-snug" data-testid="sheet-recount">{s("recount", { month: monthName(month.recountFrom) })}</p>}
-      {(work.progress || month.run) && <div className="rounded-xl border bg-card px-4 py-3 text-sm" role="status" data-testid="sheet-progress">{t("progress", work.progress ?? month.run!)}{!work.busy && month.run ? ` · ${month.run.authorName}` : ""}<Bar {...(work.progress ?? month.run!)} /></div>}
+      {(work.progress || month.run) && <div className="rounded-xl border bg-card px-4 py-3 text-sm" role="status" data-testid="sheet-progress">{t("progress", { done: (work.progress ?? month.run!).done, total: (work.progress ?? month.run!).total })}{!work.busy && month.run ? ` · ${month.run.authorName}` : ""}<Bar {...(work.progress ?? month.run!)} /></div>}
       {month.checks && <ChecksSheet checks={month.checks} month={month} now={answer.now} />}
       <section className="rounded-xl border bg-card">
         <ol className="divide-y" data-testid="sheet-operations">

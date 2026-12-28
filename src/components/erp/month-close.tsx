@@ -120,7 +120,7 @@ function Now({ work, answer, month, named }: { work: MonthWork; answer: MonthAns
   const run = work.busy ? null : month.run
   if (work.busy) return (
     <Block testId="month-now"><h2 className="flex items-center gap-2.5 text-xl font-extrabold leading-tight" role="status"><Loader2 className="size-5 shrink-0 animate-spin text-primary" aria-hidden /> {t("closing", named)}</h2>
-      {progress && progress.total > 0 ? <><Bar {...progress} /><p className="mt-2 text-sm tabular-nums text-muted-foreground" data-testid="month-progress">{progress.month && progress.month !== month.month ? t("progressOf", { ...progress, month: word(progress.month, "name", true) }) : t("progress", progress)}</p></> : <p className="mt-1.5 text-sm text-muted-foreground">{t("closingText")}</p>}</Block>
+      {progress && progress.total > 0 ? <><Bar {...progress} /><p className="mt-2 text-sm tabular-nums text-muted-foreground" data-testid="month-progress">{progress.month && progress.month !== month.month ? t("progressOf", { ...progress, month: word(progress.month, "name", true) }) : t("progress", { done: progress.done, total: progress.total })}</p></> : <p className="mt-1.5 text-sm text-muted-foreground">{t("closingText")}</p>}</Block>
   )
   if (run && !run.mine) return (
     <Block testId="month-now"><h2 className="text-xl font-extrabold leading-tight">{t("busy", { name: run.authorName })}</h2><Bar done={run.done} total={run.total} /><p className="mt-2 text-sm tabular-nums text-muted-foreground">{t("progress", { done: run.done, total: run.total })}</p>
