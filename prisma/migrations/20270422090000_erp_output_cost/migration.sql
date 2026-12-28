@@ -50,7 +50,7 @@ CREATE OR REPLACE FUNCTION public.erp_posting_value_check()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
 DECLARE
   v_kind TEXT;
   v_in numeric; v_out numeric; v_goods numeric; v_cost numeric; v_moved numeric; v_facts bigint; v_all bigint;
@@ -88,7 +88,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$function$;
+$$;
 
 -- 5. The trial goes with what was in work.
 CREATE OR REPLACE FUNCTION public.erp_erase_trial(entity text, keep_opening boolean)
@@ -96,7 +96,7 @@ CREATE OR REPLACE FUNCTION public.erp_erase_trial(entity text, keep_opening bool
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
 DECLARE
   org TEXT := public.erp_require_org();
   now_state TEXT;
@@ -170,4 +170,4 @@ BEGIN
   PERFORM set_config('app.erp_trial_reset', '', true);
   RETURN made;
 END;
-$function$;
+$$;
