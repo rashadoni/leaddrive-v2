@@ -16,8 +16,8 @@
  */
 import { medicalOf, part, socialOf, unemploymentOf, type SettlementRates } from "@/lib/mtm/final-settlement"
 import {
-  alimonyOf, employerCost, HELD_LIMITS, leavePay, NIGHT_RATES, nightPay, offdayPay, overtimePay, payrollRates, payrollTax, sickPay, tripPay,
-  type EmployerCost, type NightRate, type Relief, type SickRefusal,
+  alimonyOf, employerCost, HELD_LIMITS, LEAVE_FLOOR_FROM, leaveDue, NIGHT_RATES, nightPay, offdayPay, overtimePay, payrollRates, payrollTax, sickPay, tripPay,
+  type EmployerCost, type LeaveDue, type LeavePart, type NightRate, type Relief, type SickRefusal,
 } from "@/lib/mtm/payroll-rules"
 import { readPay } from "@/lib/mtm/positions"
 
@@ -85,8 +85,11 @@ export interface PayrollFacts {
   /** The person has marked nothing the whole month: nobody marks here, or marks elsewhere. */
   noMarks: boolean
   unpaidDays: number
-  /** `monthly` — the average of the full months before the leave, by the salaries and bonuses on file. */
-  leave: { spans: PaySpan[]; days: number; whole: number; monthly: number | null } | null
+  /**
+   * `monthly` — the average of the full months before the leave, by the salaries and bonuses on file. `parts` — each leave of
+   * the month with what the salary of its first day is compared by; months frozen before 2026-12-28 were kept without them.
+   */
+  leave: { spans: PaySpan[]; days: number; whole: number; monthly: number | null; parts?: LeavePart[] } | null
   /** One illness, or several: `companyDays` are the first fourteen of each that fall in this month. */
   sick: { spans: PaySpan[]; start: string; days: number; companyDays: number; /** Earned in the four quarters, when the CRM knows them all. */ earned: number | null; quarterDays: number; quarters: PaySpan; /** Of them, days of earlier illness. */ excluded: number; /** Six months of the record are certain: the person has worked here longer. */ record: boolean } | null
   /** Paid absence of another kind: studies, a public duty, a medical examination. */
@@ -116,11 +119,16 @@ export type Withheld = (typeof WITHHELD)[number]
 /** `rule` — counted; `none` — not paid; `hand` — the sum somebody wrote. */
 export type Priced = { of: number; by: "rule" | "none" } | { of: number; by: "hand"; cents: number }
 export interface Adjustment { /** The approved month that was counted again. */ month: string; gross: number; incomeTax: number; social: number; unemployment: number; medical: number; net: number; /** The company's own part of the insurance of that month. */ employer: EmployerCost }
+/**
+ * `given` — paid before the leave began; null — with the salary. `last` — the monthly pay of the contract when the leave
+ * began, where it is not the salary on file: lasting additions and bonuses belong to it, a bonus given once does not.
+ * `cents` — the leave of the month written as a sum, where there is nothing to compare by.
+ */
+export type LeaveAnswer = { of: number; given: number | null } & ({ monthly: number; last?: number } | { cents: number })
 /** `of` — the days, or the minutes, the answer was given for. */
 export interface PayrollAnswers {
   absent?: { of: number; paid: boolean }
-  /** `given` — paid before the leave began; null — with the salary. */
-  leave?: { of: number; monthly: number; given: number | null }
+  leave?: LeaveAnswer
   /** `none` — no paper yet, or less than six months of the record. */
   sick?: Priced & { earned?: number; excluded?: number }
   other?: { of: number; cents: number }
@@ -154,7 +162,9 @@ const asked = {
 export type AskedKind = keyof typeof asked
 /** How much there is to answer about; 0 — nothing to ask. */
 export const askedOf = (kind: AskedKind, facts: PayrollFacts): number => asked[kind](facts)
-const holds = (kind: AskedKind, facts: PayrollFacts, answers: PayrollAnswers) => askedOf(kind, facts) > 0 && answers[kind]?.of === askedOf(kind, facts)
+const holds = (kind: AskedKind, facts: PayrollFacts, answers: PayrollAnswers) => askedOf(kind, facts) > 0 && answers[kind]?.of === askedOf(kind, facts) && (kind !== "leave" || leaveOf(facts, answers.leave!) !== null)
+/** An answer about leave holds only while it gives a sum: a schedule or a salary taken away afterwards is asked about again. */
+const leaveOf = (facts: PayrollFacts, answer: LeaveAnswer): LeaveDue | null => ("cents" in answer ? { cents: answer.cents, average: answer.cents, floor: null } : leaveByRule(facts, answer.monthly, answer.last))
 
 /** What a person's month still waits for, in the order it is asked. The trip is not asked: it is counted and may be changed. */
 export function questionsOf(facts: PayrollFacts, answers: PayrollAnswers, own: boolean): PayrollQuestion[] {
@@ -173,7 +183,7 @@ export function questionsOf(facts: PayrollFacts, answers: PayrollAnswers, own: b
 export function commonAnswer(kind: QuestionKind, facts: PayrollFacts): Partial<PayrollAnswers> | null {
   switch (kind) {
     case "absent": return { absent: { of: facts.absent.length, paid: false } }
-    case "leave": return facts.leave && facts.leave.monthly !== null ? { leave: { of: facts.leave.days, monthly: facts.leave.monthly, given: null } } : null
+    case "leave": return facts.leave && facts.leave.monthly !== null && leaveByRule(facts, facts.leave.monthly) ? { leave: { of: facts.leave.days, monthly: facts.leave.monthly, given: null } } : null
     case "sick": return facts.sick ? { sick: { of: facts.sick.days, by: "none" } } : null
     case "overtime": return { overtime: { of: facts.overtime.minutes, by: "none" } }
     case "offday": return { offday: { of: facts.offday.minutes, by: "rule" } }
@@ -187,6 +197,24 @@ export function commonAnswer(kind: QuestionKind, facts: PayrollFacts): Partial<P
 /** The company's days of illness by the rule, from what was earned; a refusal says why the sum has to be written. */
 export const sickByRule = (facts: PayrollFacts, earned: number, excluded: number): { cents: number; daily: number } | { refused: SickRefusal } | null =>
   (facts.sick && facts.salary !== null ? sickPay({ start: facts.sick.start, month: facts.month, salary: facts.salary, earned, quarterDays: facts.sick.quarterDays, excluded, companyDays: facts.sick.companyDays, monthDays: facts.sick.days }) : null)
+/** The leaves of the month the rule reaches. */
+const compared = (facts: PayrollFacts) => (facts.leave?.parts ?? []).filter((one) => one.from >= LEAVE_FLOOR_FROM)
+/** The contract's monthly pay the month's leaves are compared by; null — not written, or not one and the same for all of them. */
+export function leaveLast(facts: PayrollFacts): number | null {
+  const known = [...new Set(compared(facts).filter((one) => one.workDays > 0).map((one) => one.last))]
+  return known.length === 1 ? known[0] : null
+}
+/** What the comparison lacks: the month has no working day on the schedule, or no salary is written for the day a leave began. */
+export function leaveLacks(facts: PayrollFacts): "norm" | "last" | null {
+  const parts = compared(facts)
+  return !parts.length ? null : facts.monthDays <= 0 ? "norm" : parts.some((one) => one.workDays > 0 && one.last === null) ? "last" : null
+}
+/** The leave of this month; `last` — the contract's monthly pay as somebody wrote it. Null — see `leaveLacks`. */
+export function leaveByRule(facts: PayrollFacts, monthly: number, last?: number): LeaveDue | null {
+  if (!facts.leave) return null
+  const parts = facts.leave.parts ?? [{ from: "", days: facts.leave.days, workDays: 0, last: null }]
+  return leaveDue(monthly, last === undefined ? parts : parts.map((one) => ({ ...one, last })), facts.monthDays)
+}
 export const overtimeByRule = (facts: PayrollFacts) => (facts.salary === null ? null : overtimePay(facts.salary, facts.overtime.minutes, facts.norm))
 export const offdayByRule = (facts: PayrollFacts) => (facts.salary === null ? null : offdayPay(facts.salary, facts.offday.minutes, facts.workedMinutes, facts.ownNorm, facts.norm))
 export const nightByRule = (facts: PayrollFacts, rate: NightRate) => (facts.salary === null ? null : nightPay(facts.salary, facts.night.minutes, rate, facts.norm))
@@ -222,11 +250,18 @@ export function readPayrollAnswer(question: PayrollQuestion, raw: unknown, facts
   if (!of || r.of !== of) return fail(`${kind}:stale`)
   if (kind === "absent") return typeof r.paid === "boolean" ? { ok: true, value: { absent: { of, paid: r.paid } } } : fail("absent:required")
   if (kind === "leave") {
+    const before = r.given === null || r.given === undefined ? { ok: true as const, value: null } : money(r.given, "given"), lacks = leaveLacks(facts)
+    if (lacks === "norm") {
+      const cents = money(r.cents, "cents")
+      return !cents.ok ? cents : before.ok ? { ok: true, value: { leave: { of, cents: cents.value, given: before.value } } } : before
+    }
     const monthly = money(r.monthly, "monthly")
     if (!monthly.ok) return monthly
-    if (r.given === null || r.given === undefined) return { ok: true, value: { leave: { of, monthly: monthly.value, given: null } } }
-    const given = money(r.given, "given")
-    return given.ok ? { ok: true, value: { leave: { of, monthly: monthly.value, given: given.value } } } : given
+    const typed = lacks !== "last" && (r.last === undefined || r.last === null || r.last === "") ? null : money(r.last, "last")
+    if (typed && !typed.ok) return typed
+    if (!before.ok) return before
+    // The salary on file is not kept beside the answer: put right later, it is put right here as well.
+    return { ok: true, value: { leave: { of, monthly: monthly.value, ...(typed && typed.value !== leaveLast(facts) ? { last: typed.value } : {}), given: before.value } } }
   }
   if (kind === "other") {
     const cents = money(r.cents, "cents", true)
@@ -288,7 +323,8 @@ export function readPayrollLines(raw: unknown, facts: PayrollFacts, own: boolean
 /** How a line came out, in numbers: each language says it in its own words. */
 export type PayrollHow =
   | { kind: "salary"; monthly: number; worked: number; of: number; changed: boolean }
-  | { kind: "leave"; monthly: number; days: number }
+  // Two kinds of one line: the average was paid, or the salary for the same working days, being more. An app that knows only the first says the sum of the second without the first one's formula.
+  | { kind: "leave" | "leaveFloor"; monthly: number; days: number; compared?: { average: number; floor: number; /** Null — not one for all the leaves of the month. */ last: number | null; workDays: number; of: number } }
   | { kind: "trip"; earned: number; workDays: number; days: number }
   | { kind: "sick"; daily: number; days: number }
   | { kind: "overtime"; minutes: number; norm: number }
@@ -344,7 +380,12 @@ export function calculatePayroll(facts: PayrollFacts, answers: PayrollAnswers, r
   if (facts.addition && monthDays > 0) put("paid", "addition", part(facts.addition, worked, monthDays), { kind: "salary", monthly: facts.addition, worked, of: monthDays, changed: false })
   if (trip) { if (holds("trip", facts, answers)) put("paid", "trip", answers.trip!.cents, null, { hand: true }); else put("paid", "trip", tripPay(trip.earned!, trip.workDays, trip.days), { kind: "trip", earned: trip.earned!, workDays: trip.workDays, days: trip.days }) }
   const leave = holds("leave", facts, answers) ? answers.leave! : null
-  if (leave) put("paid", "leave", leavePay(leave.monthly, facts.leave!.days), { kind: "leave", monthly: leave.monthly, days: facts.leave!.days })
+  if (leave) {
+    const due = leaveOf(facts, leave)!
+    if ("cents" in leave) put("paid", "leave", due.cents, null, { hand: true })
+    else put("paid", "leave", due.cents, { kind: due.cents > due.average ? "leaveFloor" : "leave", monthly: leave.monthly, days: facts.leave!.days,
+      ...(due.floor === null ? {} : { compared: { average: due.average, floor: due.floor, last: leave.last ?? leaveLast(facts), workDays: compared(facts).reduce((sum, one) => sum + one.workDays, 0), of: monthDays } }) })
+  }
   // The pay for illness carries the income tax and no insurance (answer 3).
   priced("sick", () => { const own = answers.sick!, counted = sickByRule(facts, own.earned ?? 0, own.excluded ?? 0); return counted && !("refused" in counted) ? { cents: counted.cents, how: { kind: "sick", daily: counted.daily, days: facts.sick!.companyDays } } : null }, "income")
   if (holds("other", facts, answers) && answers.other!.cents) put("paid", "other", answers.other!.cents, null, { hand: true })
@@ -387,9 +428,9 @@ export function calculatePayroll(facts: PayrollFacts, answers: PayrollAnswers, r
 const reliefTotal = (income: number, facts: PayrollFacts, rates: SettlementRates) => (facts.mainJob ? (facts.relief.status ?? 0) * 100 + (facts.relief.dependents ? 5000 : 0) + (income <= rates.exemptUpTo ? rates.exempt : 0) : 0)
 
 /** What the leave alone leaves in the hand: the sum paid before it began, when nobody has written it. */
-export function leaveInHand(facts: PayrollFacts, answers: PayrollAnswers, rates: SettlementRates | null, monthly: number): number | null {
+export function leaveInHand(facts: PayrollFacts, answers: PayrollAnswers, rates: SettlementRates | null, by: { monthly: number; last?: number } | { cents: number }): number | null {
   if (!rates || !facts.leave) return null
-  const rest: PayrollAnswers = { ...answers, hand: undefined, leave: undefined }, before = calculatePayroll(facts, rest, rates), after = calculatePayroll(facts, { ...rest, leave: { of: facts.leave.days, monthly, given: null } }, rates)
+  const rest: PayrollAnswers = { ...answers, hand: undefined, leave: undefined }, before = calculatePayroll(facts, rest, rates), after = calculatePayroll(facts, { ...rest, leave: { of: facts.leave.days, ...by, given: null } }, rates)
   return Math.max(0, after.gross - after.withheld - (before.gross - before.withheld))
 }
 

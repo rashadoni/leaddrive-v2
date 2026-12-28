@@ -134,11 +134,12 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
   }
 
   // ── What the CRM took ──────────────────────────────────────────────────────────────────────────────────────
-  const { away, ahead } = page.last, days = (count: number) => t("days", { count, text: num(count) })
+  const { away, ahead, taken } = page.last, days = (count: number) => t("days", { count, text: num(count) })
   const missed = (["leave", "sick", "absent"] as const).filter((one) => away[one] > 0).map((one) => t(`month.${one}`, { count: away[one] }))
   const monthPart = <Part key="month" picture="salary" title={t("month.title", { month: when.month(page.last.month) })} open={isOpen("month")} onToggle={() => toggle("month")} testId="settlement-month" says={<>
     <p>{input.salary !== null && input.monthDays !== null && input.workedDays !== null ? t("month.says", { worked: num(input.workedDays), of: num(input.monthDays), salary: money(input.salary) }) : t("month.unknown")}</p>
-    {missed.length ? quiet(t("month.missed", { list: missed.join(", ") })) : null}{ahead ? quiet(t("month.ahead", { count: ahead })) : null}</>}>
+    {missed.length ? quiet(t("month.missed", { list: missed.join(", ") })) : null}{ahead ? quiet(t("month.ahead", { count: ahead })) : null}
+    {taken && !draft.extra.some((one) => one.name === taken.name) ? <div className="space-y-2 pt-2" data-testid="settlement-taken"><p>{t("month.taken", { count: taken.days, sum: money(taken.cents) })}</p><Button type="button" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal rounded-full" disabled={busy || draft.extra.length >= SETTLEMENT_ROWS_MAX} data-testid="settlement-taken-add" onClick={() => set({ extra: [...draft.extra, { name: taken.name, cents: payField(taken.cents), taxed: true }] })}><Plus className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" />{t("month.takenAdd")}</Button></div> : null}</>}>
     <div className="grid items-start gap-4 sm:grid-cols-3">{field("salary", t("month.salary"), draft.salary, (salary) => set({ salary }), { suffix: symbol })}{field("workedDays", t("month.worked"), draft.workedDays, (workedDays) => set({ workedDays }))}{field("monthDays", t("month.of"), draft.monthDays, (monthDays) => set({ monthDays }))}</div>
     {quiet(t("month.hint"))}</Part>
 

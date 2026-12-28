@@ -22,12 +22,17 @@ const percent = (value: number) => String(value).replace(".", ",")
 const inWords = (month: string) => `${payMonthName(month, "az").toLocaleLowerCase("az")} ${month.slice(0, 4)}`
 export function paperLine(line: PayrollLine): { label: string; how: string } {
   const key = line.key.split(".")[0], label = line.key.startsWith("adjust.") ? `Düzəliş: ${inWords(line.key.slice(7))}` : line.name ?? LINES[key] ?? key
-  return { label, how: line.how ? howText(line.how) : line.hand && !line.name ? "Mühasib yazıb" : "" }
+  return { label, how: line.how ? howText(line, line.how) : line.hand && !line.name ? "Mühasib yazıb" : "" }
 }
-function howText(how: PayrollHow): string {
+function howText(line: Pick<PayrollLine, "cents">, how: PayrollHow): string {
   switch (how.kind) {
     case "salary": return how.worked === how.of ? `Bütün ${how.of} iş günü işlənib` : `${payText(how.monthly)} : ${how.of} iş günü × ${how.worked} işlənmiş gün`
-    case "leave": return `Orta aylıq ${payText(how.monthly)} : 30,4 × ${how.days} gün`
+    case "leave": case "leaveFloor": {
+      const mean = `Orta aylıq ${payText(how.monthly)} : 30,4 × ${how.days} gün`, by = how.compared
+      if (!by) return mean
+      const own = `${by.last === null ? `Maaşla ${by.workDays} iş günü` : `Maaş ${payText(by.last)} : ${by.of} iş günü × ${by.workDays} gün`} = ${payText(by.floor)}`
+      return `${mean} = ${payText(by.average)}\n${own}\n${how.kind === "leaveFloor" ? `Maaşdan az ödənilmir, fərq ${payText(line.cents - by.average)}` : "Böyük olan ödənilir"}`
+    }
     case "trip": return `İki ayın qazancı ${payText(how.earned)} : ${how.workDays} iş günü × ${how.days} gün`
     case "sick": return `Bir gün ${payText(how.daily)} × ${how.days} gün, şirkətin hesabına`
     case "overtime": return `${hours(how.minutes)}, saatlıq tarifin 2 misli. Ayın norması ${hours(how.norm)}`
