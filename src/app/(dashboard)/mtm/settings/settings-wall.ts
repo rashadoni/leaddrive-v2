@@ -66,6 +66,7 @@ export const WALL_TILES: WallTile[] = [
   { id: "fieldContacts", category: "clients", icon: "clients", keys: ["fieldContactsEnabled"] },
   { id: "promotions", category: "clients", icon: "promo", keys: ["pharmacyPromotionsEnabled"] },
   { id: "planograms", category: "clients", icon: "shelf", keys: ["planogramsEnabled"] },
+  { id: "merchandising", category: "clients", icon: "stand", keys: ["merchandisingEnabled"] },
 
   { id: "visitPolicies", category: "extra", icon: "rules", keys: ["visitPoliciesEnabled"] },
   { id: "brandPotential", category: "extra", icon: "brand", keys: ["brandPotentialPerAgentEnabled"] },

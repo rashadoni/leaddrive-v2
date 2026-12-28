@@ -415,6 +415,7 @@ export default function MtmSettingsPage() {
         { key: "fieldContactsEnabled", labelKey: "lblFieldContacts", hintKey: "hintFieldContacts", type: "boolean", adminOnly: true },
         { key: "pharmacyPromotionsEnabled", labelKey: "lblPharmacyPromotions", hintKey: "hintPharmacyPromotions", type: "boolean", adminOnly: true },
         { key: "planogramsEnabled", labelKey: "lblPlanograms", hintKey: "hintPlanograms", type: "boolean", adminOnly: true },
+        { key: "merchandisingEnabled", labelKey: "lblMerchandising", hintKey: "hintMerchandising", type: "boolean", adminOnly: true },
       ],
     },
     {
@@ -833,7 +834,7 @@ export default function MtmSettingsPage() {
       case "gpsHistory": return { text: ts.rich("wall.n.gpsHistory", { ...bold, minutes: num("historyStopMinimumMinutes") }) }
       case "outsideZone": case "watermark": case "shareLink": case "routeAssignments": case "routeTravel": case "routeNavigation":
       case "workCalendar": case "selfTasks": case "selfRecurring": case "teamSchedule": case "fieldContacts": case "promotions":
-      case "planograms": case "visitPolicies": case "brandPotential": case "excelImports":
+      case "planograms": case "merchandising": case "visitPolicies": case "brandPotential": case "excelImports":
         return { text: ts.rich(`wall.n.${tile.id}`, { ...bold, ...on }) }
     }
     return null

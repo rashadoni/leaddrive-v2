@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { useMtmFeature } from "@/hooks/use-mtm-org-settings"
+import { MerchIcon } from "@/components/mtm/merch/merch-icon"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import type { NavOrgSettingKey } from "@/lib/nav-items"
 
@@ -18,6 +19,7 @@ const FEATURES = {
   fieldContactsEnabled: { namespace: "mtmFieldContactsDisabled", icon: UsersRound, testId: "field-contacts" },
   pharmacyPromotionsEnabled: { namespace: "mtmPharmacyPromotionsDisabled", icon: Megaphone, testId: "pharmacy-promotions" },
   planogramsEnabled: { namespace: "mtmPlanogramsDisabled", icon: PlanogramIcon, testId: "planograms" },
+  merchandisingEnabled: { namespace: "mtmMerchDisabled", icon: MerchIcon, testId: "merchandising" },
 } as const satisfies Record<Exclude<NavOrgSettingKey, "attendanceEnabled" | "attendanceHiringEnabled">, { namespace: string; icon: LucideIcon; testId: string }>
 
 /**
