@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, Plus, RotateCcw, Search } from "
 import { fieldClass } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { cents } from "@/lib/finance/open-items"
 import { useBankLineDocuments } from "@/lib/finance/hooks"
 import { divide, docKey, restWords, type PartKind, type RestWord, type Share } from "@/lib/finance/bank-statement/split"
 import { foldText } from "@/lib/finance/money/money"
@@ -107,15 +108,17 @@ export function SplitAsk({ line, canWrite, busy, problem, onSave, onBack }: {
 
       <div className="grid gap-2.5 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3.5 dark:border-orange-500/40 dark:bg-orange-500/15" aria-live="polite" data-testid="split-bar">
         <div className="flex h-[30px] gap-[3px] overflow-hidden rounded-[11px]" role="img" aria-label={t("split.bar")}>
+          {/* What was written before is a part of the same money. */}
+          {!!line.written && <span className="min-w-1 rounded-md bg-stone-400 dark:bg-stone-500" style={{ flex: `${line.written} 1 0` }} />}
           {shares.filter((share) => share.amount > 0).map((share, index) => (
-            <span key={share.key} className="grid min-w-1 place-items-center overflow-hidden whitespace-nowrap rounded-md text-[13px] font-bold text-white transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none" style={{ flex: `${share.amount} 1 0`, background: share.left > 0 ? IN_PART : WHOLE[index % WHOLE.length] }}>
-              {share.amount / line.amount > 0.16 ? docs.find((doc) => docKey(doc) === share.key)?.number : ""}
+            <span key={share.key} className="grid min-w-1 place-items-center overflow-hidden whitespace-nowrap rounded-md @container text-[13px] font-bold text-white transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none" style={{ flex: `${share.amount} 1 0`, background: share.left > 0 ? IN_PART : WHOLE[index % WHOLE.length] }}>
+              <span className="hidden max-w-full truncate px-2 @[104px]:block">{docs.find((doc) => docKey(doc) === share.key)?.number}</span>
             </span>
           ))}
-          {left > 0 && <span className="grid min-w-1 place-items-center overflow-hidden whitespace-nowrap rounded-md text-[13px] font-bold text-orange-950 transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none dark:text-orange-100" style={{ ...REST_LOOK, flex: `${left} 1 0` }}>{left / line.amount > 0.18 ? money(left, line.currency) : ""}</span>}
+          {left > 0 && <span className="grid min-w-1 place-items-center overflow-hidden whitespace-nowrap rounded-md @container text-[13px] font-bold text-orange-950 transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none dark:text-orange-100" style={{ ...REST_LOOK, flex: `${left} 1 0` }}><span className="hidden px-2 @[84px]:block">{money(left, line.currency)}</span></span>}
         </div>
         <p className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 text-[15px] font-medium">
-          <span>{t(plus ? "split.came" : "split.went")}: <b className="whitespace-nowrap font-bold tabular-nums">{money(line.amount, line.currency)}</b></span>
+          <span>{t(plus ? "split.came" : "split.went")}: <b className="whitespace-nowrap font-bold tabular-nums">{money(cents(line.amount + (line.written ?? 0)), line.currency)}</b></span>
           {left > 0 ? <span data-testid="split-left">{t("split.unshared")}: <b className={cn("whitespace-nowrap font-bold tabular-nums", MONEY_TONE.wait)}>{money(left, line.currency)}</b></span> : <b className={MONEY_TONE.good} data-testid="split-all">{t("split.all")}</b>}
         </p>
       </div>
@@ -128,7 +131,8 @@ export function SplitAsk({ line, canWrite, busy, problem, onSave, onBack }: {
           return (
             <li key={key}>
               <label data-testid="split-doc" data-key={key} className={cn("grid cursor-pointer grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-px rounded-2xl border px-3.5 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring", share ? "border-orange-200 bg-orange-50/50 dark:border-orange-500/40 dark:bg-orange-500/10" : "hover:border-foreground/30 hover:bg-muted/40")}>
-                <Checkbox checked={!!share} disabled={!canWrite || busy} onCheckedChange={() => tick(doc)} aria-label={`${words.candidate(doc)}, ${money(doc.amount, doc.currency)}`} className="row-span-3 h-6 w-6 rounded-lg @[620px]:row-span-2" />
+                {/* The kit's checkbox stands in a box of its own: the place in the grid is given to a box around it. */}
+                <span className="row-span-3 grid place-items-center @[620px]:row-span-2 [&>span]:h-6 [&>span]:w-6"><Checkbox checked={!!share} disabled={!canWrite || busy} onCheckedChange={() => tick(doc)} aria-label={`${words.candidate(doc)}, ${money(doc.amount, doc.currency)}`} className="h-6 w-6 rounded-lg" /></span>
                 <b className="text-[15.5px] font-semibold leading-snug [overflow-wrap:anywhere]">{doc.number ?? ""}{doc.about ? `${doc.number ? ", " : ""}${doc.about}` : ""}{doc.own === false && doc.party ? ` (${doc.party})` : ""}</b>
                 <b className="whitespace-nowrap text-right text-base font-bold tabular-nums tracking-tight">{money(doc.amount, doc.currency)}</b>
                 <small className={cn("col-span-2 text-[13.5px] leading-snug @[620px]:col-span-1", !isRecorded(doc) && days > 0 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground")}>

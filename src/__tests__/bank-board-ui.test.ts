@@ -320,6 +320,9 @@ describe("the questions", () => {
       answers["GET /api/finance/bank/lines/m1/choices"] = [owed("102", 500, null, { own: true })]
       await open(line("m1", { amount: 500, written: 300, suggestions: [{ kind: "invoice", id: "102", score: 90, reasons: ["amount"], candidate: owed("102", 500, null) }] }))
       expect(text("split-written")).toBe("Bu köçürmənin 300,00 ₼ hissəsi artıq yazılıb. Bölünməyib: 500,00 ₼.")
+      // The bank's own words stay whole: eight hundred came.
+      expect(text("bank-slip")).toContain("+800,00 ₼")
+      expect(text("split-bar")).toContain("Bankdan gəlib: 800,00 ₼")
       expect(ticked()).toEqual(["invoice:102"])
       expect(find("answer-document")).toBeNull()
       await press(find("split-save"))

@@ -108,7 +108,7 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
     <>
       <section className={cn(PANEL, "grid grid-cols-[minmax(0,1fr)] gap-3.5 p-3 pb-5 @[760px]:p-4 @[760px]:pb-6")} data-testid="question" data-line={line.id}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-[17px] bg-[#f7f5f3] px-4 py-3.5 @[861px]:grid-cols-[auto_repeat(3,minmax(0,1fr))] @[861px]:gap-x-8 @[861px]:px-5 dark:bg-white/[0.06]" data-testid="bank-slip">
-          <div className="col-span-2 @[861px]:col-span-1"><small className="block text-[13.5px] text-muted-foreground">{t("ask.slip", { day: day(line.bookedAt) })}</small><strong className={cn("block whitespace-nowrap text-[28px] font-bold leading-tight tracking-tight tabular-nums @[760px]:text-[30px]", plus && MONEY_TONE.good)}>{signed(plus ? line.amount : -line.amount, line.currency)}</strong></div>
+          <div className="col-span-2 @[861px]:col-span-1"><small className="block text-[13.5px] text-muted-foreground">{t("ask.slip", { day: day(line.bookedAt) })}</small><strong className={cn("block whitespace-nowrap text-[28px] font-bold leading-tight tracking-tight tabular-nums @[760px]:text-[30px]", plus && MONEY_TONE.good)}>{signed((plus ? 1 : -1) * cents(line.amount + (line.written ?? 0)), line.currency)}</strong></div>
           {cell(t(plus ? "ask.from" : "ask.to"), line.counterpartyName || t("ask.nobody"))}
           {cell(t("ask.purpose"), line.purpose || t("ask.noPurpose"))}
           {cell(t("ask.account"), accountName(line.bankAccountId), true)}
