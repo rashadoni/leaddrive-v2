@@ -20,6 +20,16 @@ Current routing, enforced by `scripts/ci/check-github-runner-policy.mjs`:
 favour of the pinned `ubuntu-24.04`. The repository has no Swift/Xcode target as
 of this date, so no Mac runner is registered.
 
+### Closing the code: decided, waiting for the first client (owner, 2026-12-27)
+
+The repository is public because that is what makes the runners free. The owner wants it private («Закрываем, свой
+сервер»), then put it off: «может закажем когда появится клиент?». Measured for that day: 8,300 runner minutes on
+2026-12-23 and 14,050 on 2026-12-25, six to ten jobs at once on average and 28 at the peak; nine tenths of it is the
+tests themselves. On GitHub's machines a private repository would cost about $1,500–2,500 a month. The plan is one
+rented machine with cores of its own (Contabo dedicated, Ryzen 9 7900, 128 GB; second choice netcup RS 8000; the owner
+does not want Hetzner), paid monthly and measured first, GitHub Pro for branch protection and environments, and
+`leaddrive-mtm` staying public while phones download releases from it. Until then `LICENSE.md` says all rights reserved.
+
 The billing history below is why the macOS ban is absolute: it is what the old
 arrangement actually cost.
 

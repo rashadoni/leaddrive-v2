@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PANEL } from "@/components/invoices/board/kit"
 import { cn } from "@/lib/utils"
 import { LETTER_WORDS, type ClientLocale, type QuoteSendChannel } from "@/lib/cpq/client-quote"
 
@@ -169,7 +170,7 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
   const person = form?.person?.name ?? null
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5" data-testid="quote-send-panel" aria-labelledby="quote-send-title">
+    <section className={cn(PANEL, "p-4 sm:p-5")} data-testid="quote-send-panel" aria-labelledby="quote-send-title">
       <div className="mb-4">
         <h2 id="quote-send-title" className="text-base font-semibold">{t("title")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("lead")}</p>

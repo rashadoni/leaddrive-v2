@@ -32,6 +32,7 @@ export function PanelWall({ data }: { data: FinancePanel }) {
     ] },
     { id: "money", tiles: [
       { id: "bank", icon: "/icons/accounting/bank.svg", href: "/finance/bank", note: tiles.bank.accounts ? t(tiles.bank.desk ? "accountsDesk" : "accounts", { count: tiles.bank.accounts }) : t("addAccount") },
+      { id: "forecast", icon: "/icons/accounting/term.svg", href: "/finance/forecast", note: t("forecastText") },
       { id: "funds", icon: "/icons/accounting/cash.svg", href: "/finance?tab=funds", note: tiles.funds.count ? t("fundsHave", { count: tiles.funds.count, sum: tiles.funds.sums.map((one) => sumText(one.amount, one.currency, locale)).join(" + ") }) : t("notYet") },
     ] },
     { id: "tax", tiles: [

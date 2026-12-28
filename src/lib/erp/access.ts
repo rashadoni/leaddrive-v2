@@ -71,13 +71,16 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
-  // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing. So is «Взаимозачет НДС» of a month (card 039).
-  [/^\/api\/v1\/accounting\/(operations|reports|adjustments|reconciliations|vat)(\/|$)/, "operations"],
+  // «Остатки сверены», the word about the old VAT, the trial erased and the work begun are the chief accountant's (card 042a, rules A-03, A-76, I-09).
+  [/^\/api\/v1\/accounting\/opening\/(sign|vat-decision|trial)(\/|$)/, "settings"],
+  // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing. So are «Взаимозачет НДС» of a month (card 039) and the opening balances (card 042).
+  [/^\/api\/v1\/accounting\/(operations|reports|adjustments|reconciliations|vat|opening)(\/|$)/, "operations"],
   // Our bank accounts, the articles of the cash flow and the payments are for who pays (cards 031, 032); how long a debt may wait — for who keeps the settings.
   [/^\/api\/v1\/accounting\/(bank-accounts|cash-flow-items|payments|statements|advance-invoices)(\/|$)/, "money"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
-  [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost)(\/|$)/, "settings"],
+  // «Закрытие месяца» is the chief accountant's (card 044, rule D-5.6).
+  [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month)(\/|$)/, "settings"],
 ]
 export const switchOfPath = (pathname: string): ErpSwitch | null => NEEDS.find(([address]) => address.test(pathname))?.[1] ?? null
 

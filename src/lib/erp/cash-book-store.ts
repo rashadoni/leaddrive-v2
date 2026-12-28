@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { cashBookDays, type CashBook, type CashBookRow } from "@/lib/erp/cash-book"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import type { BookKind } from "@/lib/erp/documents"
+import { OPENING_BALANCE_KIND, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal, readPrintSigners } from "@/lib/erp/legal-entity-store"
 import { sheetNumber } from "@/lib/erp/operations"
 
@@ -29,8 +29,8 @@ export async function readCashBook(orgId: string, asked: { from: string; to: str
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
   const [before, found, signers] = [
     (await prisma.$queryRaw`
-      SELECT COALESCE(SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END), 0)::text AS "amount" FROM "erp_cash_entries"
-       WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${entity.id} AND "bankAccountId" = '' AND "date" < ${from}::date`) as { amount: string }[],
+      SELECT COALESCE(SUM(CASE c."direction" WHEN 'in' THEN c."amount" ELSE -c."amount" END), 0)::text AS "amount" FROM "erp_cash_entries" c JOIN "erp_documents" d ON d."organizationId" = c."organizationId" AND d."id" = c."documentId"
+       WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${entity.id} AND c."bankAccountId" = '' AND (c."date" < ${from}::date OR d."kind" = ${OPENING_BALANCE_KIND} AND c."date" < ${to}::date + 1)`) as { amount: string }[],
     (await prisma.$queryRaw`
       SELECT c."documentId", to_char(c."date", 'YYYY-MM-DD') AS "day", c."direction" AS "way", SUM(c."amount")::text AS "amount", d."kind", d."number", o."id" IS NOT NULL AS "reversal",
              COALESCE(p."name", '') AS "party", COALESCE(o."orderWords", d."orderWords") AS "words", COALESCE(b."bankName", '') AS "bankName", COALESCE(b."accountNumber", '') AS "accountNumber", COALESCE(i."key", '') AS "itemKey"
@@ -40,7 +40,7 @@ export async function readCashBook(orgId: string, asked: { from: string; to: str
         LEFT JOIN "companies" p ON p."organizationId" = d."organizationId" AND p."id" = COALESCE(d."counterpartyId", o."counterpartyId")
         LEFT JOIN "bank_accounts" b ON b."organizationId" = d."organizationId" AND b."id" = COALESCE(o."otherBankAccountId", d."otherBankAccountId")
         LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = COALESCE(o."cashFlowItemId", d."cashFlowItemId")
-       WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${entity.id} AND c."bankAccountId" = '' AND c."date" >= ${from}::date AND c."date" < ${to}::date + 1
+       WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${entity.id} AND c."bankAccountId" = '' AND d."kind" <> ${OPENING_BALANCE_KIND} AND c."date" >= ${from}::date AND c."date" < ${to}::date + 1
        GROUP BY c."documentId", c."date", c."direction", d."kind", d."number", d."date", o."id", p."name", o."orderWords", d."orderWords", b."bankName", b."accountNumber", i."key"
       HAVING SUM(c."amount") <> 0 ORDER BY c."date", d."number"`) as Row[],
     await readPrintSigners(orgId, entity.id, to),

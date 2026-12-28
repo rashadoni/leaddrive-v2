@@ -13,7 +13,6 @@ import {
   CircleAlert,
   Eye,
   FilePenLine,
-  FileText,
   FolderOpen,
   MoreHorizontal,
   Pencil,
@@ -28,6 +27,8 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { KbArticleForm } from "@/components/kb-article-form"
+import { PANEL, Picture, Shelf } from "@/components/support/desk/parts"
+import { kindPicture } from "@/lib/ticketing/desk"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -455,11 +456,11 @@ export default function KnowledgeBasePage() {
         ) : undefined}
     >
 
-      <section aria-label={t("librarySummaryLabel")} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y py-2 text-xs text-muted-foreground">
-        <span><strong className="font-semibold text-foreground">{summary.total}</strong> {t("articles")}</span>
-        <span className="inline-flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> <strong className="font-semibold text-foreground">{summary.published}</strong> {t("publishedArticles")}</span>
-        <span className="inline-flex items-center gap-1"><FilePenLine className="h-3.5 w-3.5" /> <strong className="font-semibold text-foreground">{summary.draft}</strong> {t("draftArticles")}</span>
-        <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> <strong className="font-semibold text-foreground">{summary.views}</strong> {t("views")}</span>
+      <section aria-label={t("librarySummaryLabel")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Shelf picture="kabinet/docs" count={summary.total} label={t("articles", { count: summary.total })} pressed={filterStatus === "all"} onClick={() => setStatusFilter("all")} />
+        <Shelf picture="documents/thanks" count={summary.published} label={t("publishedArticles", { count: summary.published })} pressed={filterStatus === "published"} onClick={() => setStatusFilter("published")} />
+        <Shelf picture="documents/template" count={summary.draft} label={t("draftArticles", { count: summary.draft })} pressed={filterStatus === "draft"} onClick={() => setStatusFilter("draft")} />
+        <div className={cn(PANEL, "flex items-center gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-2")}><Picture name="kabinet/colleagues" className="max-sm:h-9 max-sm:w-9" /><span><span className="block text-[26px] font-extrabold leading-none tabular-nums">{summary.views}</span><span className="mt-1 block text-[15px] font-semibold leading-tight">{t("views")}</span></span></div>
       </section>
 
       {articlesError && articles.length > 0 && (
@@ -516,7 +517,7 @@ export default function KnowledgeBasePage() {
           })()}
         </aside>
 
-        <section className="min-w-0 flex-1 rounded-xl border bg-card" aria-label={t("librarySummaryLabel")}>
+        <section className="min-w-0 flex-1 overflow-hidden rounded-[22px] border bg-card" aria-label={t("librarySummaryLabel")}>
           <div className="flex flex-col gap-2 border-b p-3 md:flex-row md:items-center">
             <label className="relative min-w-0 flex-1 md:max-w-sm">
               <span className="sr-only">{t("searchLabel")}</span>
@@ -803,14 +804,14 @@ function ArticleRow({
   const tc = useTranslations("common")
   const preview = previewContent(article.content)
   return (
-    <article data-testid="knowledge-base-article-row" data-article-id={article.id} className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-3 py-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-      <div className="flex min-w-0 items-start gap-2">
-        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+    <article data-testid="knowledge-base-article-row" data-article-id={article.id} className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div className="flex min-w-0 items-start gap-3">
+        <Picture name={kindPicture(article.category?.name, article.title)} className="mt-1 h-10 w-10" />
         <div className="min-w-0 flex-1">
-          <Link href={href} className="flex min-h-11 items-center text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href={href} className="flex min-h-11 items-center text-base font-bold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             <span className="truncate">{article.title}</span>
           </Link>
-          {preview && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{preview}</p>}
+          {preview && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{preview}</p>}
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground sm:hidden">
             <PublicationBadge status={article.status} />
             <span>{formatDate(article.updatedAt, locale, { day: "2-digit", month: "short", year: "numeric" })}</span>

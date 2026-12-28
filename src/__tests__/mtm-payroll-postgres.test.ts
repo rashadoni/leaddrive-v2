@@ -248,6 +248,11 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
     expect(approved).toMatchObject({ state: "approved", approved: { by: "Aytən Quliyeva" }, changed: [], payChangesIn: "2027-01" })
     expect(approved.people.map(one => one.result)).toEqual(expect.arrayContaining(page.people.map(one => one.result)))
     expect(approved.totals).toEqual(page.totals)
+    // «Analitika» shows the month's sum, and not to whoever may not see salaries.
+    const { readApprovedPay } = await import("@/lib/mtm/payroll-store"), gross = approved.people.filter(one => one.currency === approved.currency).reduce((sum, one) => sum + one.result.gross, 0) / 100
+    const months = await tenant("pay-a", () => readApprovedPay({ organizationId: "pay-a", userId: "pay-admin", principalType: "session" }, ["2026-11", "2026-12"], new Date("2026-12-31T12:00:00Z")))
+    expect(months.months).toMatchObject([{ month: "2026-12", joined: 0, left: 0, raised: 0 }]); expect(months.months[0].gross).toBeCloseTo(gross, 2)
+    expect(months.months[0].units.reduce((sum, one) => sum + one.gross, 0)).toBeCloseTo(gross, 2)
     expect(pushed.map(one => one.title).sort()).toEqual(["Dekabr: maaş vərəqəniz hazırdır", "Декабрь: расчётный лист готов"])
     // The tap opens «Maaşım» itself in the app that knows it; an older one opens Kabinet.
     for (const one of pushed) expect(one.data).toMatchObject({ target: "OwnKabinet", section: "pay" })
@@ -284,6 +289,37 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
     expect(orders.map((one: { counterpartyName: string | null; amount: number; status: string }) => [one.counterpartyName, Math.round(one.amount * 100), one.status])).toEqual([
       ["Əməkdaşlar", total.pay, "draft"], ["Dövlət Vergi Xidməti", line("incomeTax"), "draft"], ["Dövlət Sosial Müdafiə Fondu", line("social") + company("social"), "draft"],
       ["İşsizlikdən sığorta fondu", line("unemployment") + company("unemployment"), "draft"], ["İcbari tibbi sığorta", line("medical") + company("medical"), "draft"], ["İcra sənədləri üzrə", 24_400, "draft"]])
+  })
+
+  it("gives the accountant the month as lines that close on what is still to be paid, once the units are known", async () => {
+    hr()
+    const books = await import("@/app/api/v1/mtm/attendance/payroll/books/route"), look = async () => json(await books.GET(request("payroll/books?month=2026-12"), none as never)), write = async (body: unknown) => json(await books.PUT(request("payroll/books", "PUT", body), none as never))
+    const first = (await look()).body.data as import("@/lib/mtm/payroll-books-store").PayrollBooksView, page = await read()
+    expect(first.book).toBeNull(); expect(first.units.reduce((sum, one) => sum + one.people, 0)).toBe(page.people.length)
+    expect((await take("month=2026-12&what=books")).status).toBe(409)
+    for (const wrong of [{}, { units: { x: "bank" } }, { accounts: { people: "abc" } }, { accounts: { nothing: "533" } }]) expect((await write(wrong)).status).toBe(400)
+    // Two units answered at the same moment: neither loses the other's answer.
+    expect((await Promise.all(first.units.map((one, index) => write({ units: { [one.unit]: index ? "office" : "sales" } })))).every(one => one.status === 200)).toBe(true)
+    expect((await write({ accounts: { people: "533" } })).status).toBe(200)
+    const { book, accounts } = (await look()).body.data as import("@/lib/mtm/payroll-books-store").PayrollBooksView, total = page.totals[0], sum = (pick: (line: { debit: string; credit: string }) => boolean) => book!.lines.filter(pick).reduce((all, line) => all + line.cents, 0)
+    expect(accounts).toMatchObject({ people: "533", incomeTax: "521.01" })
+    expect(book!.totals).toMatchObject([{ currency: "AZN", expense: total.gross + total.employer!, people: total.pay + total.given, held: total.held }])
+    expect(sum(line => line.credit === "533") - sum(line => line.debit === "533")).toBe(total.pay + total.given)
+    // The file is those lines and nothing else on its first sheet; names only when they are asked for.
+    const open = async (query: string) => { const file = await take(`month=2026-12&what=books${query}`), workbook = new ExcelJS.Workbook(); expect(file.status).toBe(200); await workbook.xlsx.load(file.bytes as unknown as ArrayBuffer); return { workbook, text: JSON.stringify(workbook.worksheets.map(sheet => sheet.getSheetValues())) } }
+    const plain = await open(""), named = await open("&names=1"), rows: unknown[][] = []
+    plain.workbook.worksheets[0].eachRow(row => rows.push((row.values as unknown[]).slice(1)))
+    expect(rows[0]).toEqual(["Tarix", "Dövr", "Debet", "Kredit", "Məbləğ", "Valyuta", "Şöbə", "Əməliyyat kodu", "Qrup", "Açıqlama", "Paket ID", "Sətir ID"])
+    expect(rows.slice(1).map(row => [row[0], row[1], row[2], row[3], Math.round(Number(row[4]) * 100)])).toEqual(book!.lines.map(line => [new Date("2026-12-31T00:00:00.000Z"), "2026-12", line.debit, line.credit, line.cents]))
+    expect(new Set(rows.slice(1).map(row => row[11])).size).toBe(book!.lines.length)
+    // The check sheet counts the lines by formulas and holds the slips' own sums beside them: the two agree.
+    const check: unknown[][] = []; plain.workbook.worksheets[1].eachRow(row => check.push((row.values as unknown[]).slice(1)))
+    const group = (name: string) => rows.slice(1).filter(row => row[8] === name).reduce((all, row) => all + Math.round(Number(row[4]) * 100), 0), kept = (name: string) => Math.round(Number(check.find(row => row[0] === name)![2]) * 100)
+    expect([kept("Hesablanıb"), kept("Şirkətin sığorta payı"), kept("İşçilərdən digər tutulmalar"), kept("Əməkdaşlara, əvvəl verilən daxil")]).toEqual([group("PAY"), group("EMPLOYER"), group("DEDUCTION"), group("PAY") - group("STATE") - group("DEDUCTION")])
+    expect(kept("Hesablanıb")).toBe(total.gross); expect(check[1][1]).toMatchObject({ formula: expect.stringContaining("SUMIFS") })
+    expect(plain.text).not.toContain("Elçin"); expect(named.text).toContain("Elçin Babayev"); expect(named.workbook.worksheets).toHaveLength(4)
+    as("pay-foreign", "admin", "pay-b"); expect((await look()).status).toBe(409)
+    as("pay-seller", "sales"); expect((await look()).status).toBeGreaterThanOrEqual(403)
   })
 
   it("pays what an approved month should have been as a difference, by its own rates and once", async () => {

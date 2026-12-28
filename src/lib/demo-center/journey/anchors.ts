@@ -50,7 +50,7 @@ const CONTRACTS_SCENE = "src/components/demo-center/journey/scenes/contracts-sce
 const LEADS_LIST = "src/app/(dashboard)/leads/page.tsx"
 const DEALS_BOARD = "src/app/(dashboard)/deals/page.tsx"
 const DEAL_CARD = "src/app/(dashboard)/deals/[id]/page.tsx"
-const TASK_DETAIL = "src/components/tasks/task-detail-view.tsx"
+const TASK_DETAIL = "src/components/tasks/card/task-hero.tsx"
 const CAMPAIGNS_PAGE = "src/app/(dashboard)/campaigns/page.tsx"
 
 export const DEMO_ANCHORS: Readonly<Record<string, DemoAnchorDefinition>> = {

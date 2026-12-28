@@ -12,6 +12,7 @@ import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, Plus } from "lucide-react"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { RequestStatusBadge, OrderStatusBadge, LateBadge } from "@/components/procurement/status-badge"
 import { QuoteCreateDialog } from "@/components/procurement/quote-create-dialog"
@@ -137,6 +138,7 @@ export default function PurchaseRequestPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{data.number} · {data.title}</h1>
             <RequestStatusBadge status={data.status} />
+            <MadeThrough type="purchase_request" id={data.id} />
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {data.deal && <span>{tc("deal")}: <Link href={`/deals/${data.deal.id}`} className="text-primary hover:underline">{data.deal.name}</Link></span>}

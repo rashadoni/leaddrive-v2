@@ -74,18 +74,26 @@ export const RECONCILIATION_KIND = "reconciliation"
 export const VAT_OFFSET_KIND = "vat_offset"
 /** «Списание НДС» (card 040a, rule P-13): made from a receipt — the VAT of it that will not be taken. */
 export const VAT_WRITEOFF_KIND = "vat_writeoff"
+/** «Ввод остатков» of a section of the books (card 042, rules A-79–A-86): its section stands in "operation"; the goods have the document `opening` of «Склад». */
+export const OPENING_BALANCE_KIND = "opening_balance"
+/** «Документ расчётов с контрагентом» (rule A-80): the card the program makes for a row of the balances; it is opened as the row. */
+export const SETTLEMENT_KIND = "settlement"
+/** «Регламентная операция» (rule D-5.4): the document of an operation of «Закрытие месяца», dated the last second of the month; it opens in the month. */
+export const MONTH_OPERATION_KIND = "month_operation"
+export const MONTH_CLOSE_PAGE = "/accounting/month"
+export const OPENING_PAGE = "/accounting/settings/opening"
 export const RETURNS_PAGE = "/warehouse/returns"
 /** «Создать на основании» → what follows this invoice (rules B-405, B-415): opened to be looked at, not written at once. */
 export const returnsOf = (kind: DocumentKind, id: string): { kind: ReturnKind; href: string }[] => {
   const open = (one: ReturnKind) => ({ kind: one, href: `${BOOK_PAGES[one]}/new?source=${encodeURIComponent(id)}` })
   return kind === "receipt" ? [open("supplier_return"), open("receipt_correction")] : kind === "sale" ? [open("customer_return")] : []
 }
-const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND] as const
+const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, OPENING_BALANCE_KIND, SETTLEMENT_KIND, MONTH_OPERATION_KIND] as const
 type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
 export type BookKind = StockKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
   ...DOCUMENT_PAGES, customer_return: `${RETURNS_PAGE}/customer_return`, supplier_return: `${RETURNS_PAGE}/supplier_return`, receipt_correction: `${RETURNS_PAGE}/receipt_correction`,
-  operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", vat_writeoff: "/accounting/vat/writeoff", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", vat_writeoff: "/accounting/vat/writeoff", opening_balance: `${OPENING_PAGE}/document`, settlement: `${OPENING_PAGE}/document`, month_operation: `${MONTH_CLOSE_PAGE}/operation`, bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
 export const ofAccounting = (kind: BookKind): kind is AccountingKind => (OF_ACCOUNTING as readonly string[]).includes(kind) || isMoneyKind(kind)

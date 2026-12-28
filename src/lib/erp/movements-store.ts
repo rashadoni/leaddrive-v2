@@ -8,11 +8,13 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { ADJUSTMENT_KIND, isReturnKind, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
+import { wallClock } from "@/lib/erp/document-writes"
+import { ADJUSTMENT_KIND, isReturnKind, MONTH_OPERATION_KIND, OPENING_BALANCE_KIND, SETTLEMENT_KIND, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
 import { isMoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
+import { vatOfBalance } from "@/lib/erp/opening-balances"
 import { OPERATION_FORMS } from "@/lib/erp/payments"
 import { readReflection, type Entry } from "@/lib/erp/reflection-store"
 
@@ -79,8 +81,9 @@ export async function readMovements(orgId: string, documentId: string): Promise<
     document: { ...itself, legalEntityName: head.legalEntityName, counterpartyName: head.counterpartyName, reversed }, entries: [], owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [], vatPresented: [],
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
-  if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
-  if (isWarehouseKind(head.kind) ? !STOCK_DIRECTION[head.kind] : head.kind === RECONCILIATION_KIND) return empty
+  // «Регламентная операция не выполнена»: a cancelled one has no entries to show (rule D-5.9).
+  if (head.state !== "posted") throw new ErpRefusal(head.kind === MONTH_OPERATION_KIND ? "MONTH_OPERATION_NOT_DONE" : "DOCUMENT_NOT_POSTED", 409)
+  if (isWarehouseKind(head.kind) ? !STOCK_DIRECTION[head.kind] : head.kind === RECONCILIATION_KIND || head.kind === SETTLEMENT_KIND) return empty
   // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
   if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }
   const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }
@@ -95,6 +98,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const side = ({ about, ...rest }: BookSide): EntrySide => ({ ...rest, about: about.map(({ kind, text, document }) => ({ kind, text, ...(document ? { document } : {}) })) })
   const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
 
+  if (base.kind === OPENING_BALANCE_KIND) return { ...empty, entries, ...(await openingMoves(orgId, base, reversed ? -1n : 1n)) }
   // A correction moves debts between documents, and every pair of them stands among its entries.
   if (base.kind === ADJUSTMENT_KIND) return { ...empty, entries }
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
@@ -124,6 +128,36 @@ export async function readMovements(orgId: string, documentId: string): Promise<
     ...empty, entries, owed: debts("supplier"), due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
     saleVat: sales.map((row) => ({ party: head.counterpartyName, contract, itemKind: row.itemKind, rate: row.rate, date: head.date, net: money(row.standing - row.vat), vat: money(row.vat) })),
   }
+}
+
+/**
+ * What the opening balances did to the settlements and the VAT (card 042, rules A-83, A-85): a debt «charged» whole with its VAT and none of it as
+ * VAT, the balance of the VAT the other way round, on the same card; an advance the other way; the VAT of sales has no entries and stands here alone.
+ */
+async function openingMoves(orgId: string, base: DocumentGlance, sign: bigint): Promise<Partial<Movements>> {
+  const rows = (await prisma.$queryRaw`
+    SELECT d."operation" AS "section", l."settlementDocumentId", COALESCE(s."number", '') AS "number", s."date", COALESCE(c."name", '') AS "party", COALESCE(k."name", '') AS "contract", l."debtKind", l."includesVat", l."wholeVat", l."itemKind", COALESCE(l."vatAccount", '') AS "vatAccount",
+           COALESCE(l."vatRate", 'none') AS "vatRate", l."amount"::text AS "amount", l."vat"::text AS "vat"
+      FROM "erp_opening_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
+      LEFT JOIN "erp_documents" s ON s."organizationId" = l."organizationId" AND s."id" = l."settlementDocumentId" LEFT JOIN "companies" c ON c."organizationId" = l."organizationId" AND c."id" = l."counterpartyId"
+      LEFT JOIN "erp_contracts" k ON k."organizationId" = l."organizationId" AND k."id" = l."contractId"
+     WHERE l."organizationId" = ${orgId} AND l."documentId" = ${base.id} ORDER BY l."lineNo"`) as {
+    section: string; settlementDocumentId: string | null; number: string; date: Date | null; party: string; contract: string; debtKind: string | null; includesVat: boolean; wholeVat: boolean; itemKind: ItemKind | null; vatAccount: string; vatRate: string; amount: string; vat: string
+  }[]
+  const said = (text: string) => money(sign * units(text))
+  const found = rows.flatMap((row) => (row.settlementDocumentId && row.date ? [{ ...row, of: { party: row.party, contract: row.contract, document: { id: row.settlementDocumentId, kind: SETTLEMENT_KIND, number: row.number, date: wallClock(row.date) } as DocumentGlance } }] : []))
+  const [section] = rows.map((row) => row.section)
+  if (section === "suppliers" || section === "customers") {
+    const debts = found.map((row): DebtMove => { const { net, vat } = vatOfBalance({ ...row, amount: money(units(row.amount)) }); return { ...(row.debtKind === "advance" ? { out: true as const } : {}), ...row.of, net: said(net), vat: said(vat), byRate: section === "customers" ? [{ rate: row.includesVat ? "18" : "none", net: said(net) }] : [] } })
+    if (section === "customers") return { due: debts, saleSettlements: debts.map(({ net, vat, byRate: _rate, ...of }) => ({ ...of, charged: net, chargedVat: vat, paid: "0.00", paidVat: "0.00" })) }
+    return { owed: debts, vatOffsets: found.filter((row) => row.debtKind !== "advance").map((row) => ({ ...row.of, charged: said(row.amount), chargedVat: "0.00", paid: "0.00", paidVat: "0.00" })) }
+  }
+  if (section === "vat") return {
+    vatOffsets: found.map((row) => ({ ...row.of, charged: "0.00", chargedVat: said(row.vat), paid: "0.00", paidVat: "0.00" })),
+    vatPresented: found.map((row) => ({ ...row.of, account: row.vatAccount, rate: row.vatRate, date: base.date, net: said(row.amount), vat: said(row.vat) })),
+  }
+  if (section === "advances_vat" || section === "sales_vat") return { saleVat: found.map((row) => ({ party: row.party, contract: row.contract, itemKind: row.itemKind ?? "goods", rate: row.vatRate, date: base.date, net: said(row.amount), vat: said(row.vat) })) }
+  return {}
 }
 
 /** The goods of a return by the kind of the item and the rate, and the account of its VAT. */

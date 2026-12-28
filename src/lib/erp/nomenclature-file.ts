@@ -65,33 +65,34 @@ export function csvRows(text: string): string[][] {
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value).trim())
 
+/** Every cell of the first sheet as text, line by line. */
+export async function readGrid(fileName: string, bytes: Buffer): Promise<string[][]> {
+  if (bytes.length === 0) throw new FileRefusal("FILE_EMPTY")
+  if (/\.csv$/i.test(fileName)) return csvRows(bytes.toString("utf8"))
+  if (!/\.xlsx$/i.test(fileName)) throw new FileRefusal("FILE_TYPE")
+  let workbook: ExcelJS.Workbook
+  try {
+    workbook = await loadExcelWorkbook(bytes)
+  } catch {
+    throw new FileRefusal("FILE_UNREADABLE")
+  }
+  const sheet = workbook.worksheets[0]
+  if (!sheet) throw new FileRefusal("FILE_EMPTY")
+  const grid: string[][] = []
+  // A report has empty lines among its own: the last line is where the sheet ends, not how many are filled.
+  for (let number = 1; number <= Math.min(sheet.rowCount, MAX_ROWS * 4); number += 1) {
+    const row = sheet.getRow(number)
+    grid.push(Array.from({ length: row.cellCount }, (_, index) => cellText(valueFromCell(row.getCell(index + 1)))))
+  }
+  return grid
+}
+
 /**
  * The rows of a loaded table, by field, with their row number in the file. A header the blank does not know is
  * left out, as a column without a tick is; a table without the required columns is refused before any row.
  */
 export async function readTable(of: FileCatalog | LineTable, fileName: string, bytes: Buffer): Promise<{ rows: { row: number; values: Record<string, string> }[]; ignored: string[] }> {
-  if (bytes.length === 0) throw new FileRefusal("FILE_EMPTY")
-  let grid: string[][]
-  if (/\.csv$/i.test(fileName)) {
-    grid = csvRows(bytes.toString("utf8"))
-  } else if (/\.xlsx$/i.test(fileName)) {
-    let workbook: ExcelJS.Workbook
-    try {
-      workbook = await loadExcelWorkbook(bytes)
-    } catch {
-      throw new FileRefusal("FILE_UNREADABLE")
-    }
-    const sheet = workbook.worksheets[0]
-    if (!sheet) throw new FileRefusal("FILE_EMPTY")
-    grid = []
-    for (let number = 1; number <= sheet.actualRowCount; number += 1) {
-      const row = sheet.getRow(number)
-      grid.push(Array.from({ length: row.cellCount }, (_, index) => cellText(valueFromCell(row.getCell(index + 1)))))
-    }
-  } else {
-    throw new FileRefusal("FILE_TYPE")
-  }
-  const [headers = [], ...lines] = grid
+  const [headers = [], ...lines] = await readGrid(fileName, bytes)
   const blank = tableOf(of).columns
   const columns = headers.map((header) => columnOf(blank, header))
   const missing = blank.filter((one) => one.required && !columns.includes(one)).map((one) => one.key)

@@ -2,12 +2,13 @@
  * «Kadr uçotu» for somebody who opens it for the first time (owner 2026-12-26: «чтоб не было вопросов у кадровика, который
  * первый раз будет знакомиться с модулем», «где взаимосвязь с приложением мобильным, также там в видеогайдах показывай»).
  *
- *   personnel-start    a company on its first day, by the six steps «Bu gün» itself offers — to the first mark on a phone
+ *   personnel-start    a company on its first day: the five questions «Bu gün» itself asks — to the first mark on a phone
  *   personnel-time     what an employee has in the hand: Time, screen by screen, and what HR is asked about it
  *   personnel-door     the QR screen at the office door
  *   personnel-shifts   people who work in shifts
  *   personnel-company  the company's requisites, signature and stamp
  *   personnel-leave    leave: the request from a phone, the balance, the order
+ *   personnel-analytics  the company's people in figures: what each of the six tiles says and what it does not
  *
  * personnel-start needs `personnel-film-seed.mjs start` and the clock before nine (the mark is on time); personnel-time and
  * personnel-door — `morning`; the others — the ordinary seed. The words of the buttons are the ones on the screens of the CRM
@@ -16,7 +17,15 @@
 import { askCode, beat, centre, code, company, day, kabinetAddress, onDay, password, phoneOf, press, show, tid, top, type, v, visible, waitFor } from "./personnel-kit.mjs";
 
 const BASE = "/mtm/attendance";
-const STEP = (key) => tid(`attendance-setup-${key}`);
+/** The five questions of the first day (attendance-first-steps.tsx): their tabs, and the way on. */
+const STEP = (key) => tid(`first-step-${key}`);
+const NEXT = STEP("next");
+/** What the tax register would answer: the film has no register to ask, and the company is invented. */
+const REGISTER = { voen: "9900000001", name: "Nümunə MMC", address: "Bakı şəh., Nümunə küç. 12", director: "Nərgiz Məmmədova" };
+const TILE = (view) => `[data-tile='${view}']`;
+const CHART = (view) => tid(`chart-${view}`);
+/** The names beside a chart. */
+const WHO = (view) => `${CHART(view)} + *`;
 const TAB = (key) => tid(`attendance-section-tab-${key}`);
 const FORM = tid("attendance-add-employee-form");
 const ROW = (name) => `${tid("attendance-board-row")}:has-text('${name}')`;
@@ -40,67 +49,82 @@ export default {
         "Kadr uçotuna xoş gəldiniz. Burada iki yer birlikdə işləyir: siz kompüterdə, proqramda, əməkdaşlar isə telefonda, LeadDrive Time tətbiqində. Əməkdaş telefonda nə edirsə, siz onu burada görürsünüz.",
         "Добро пожаловать в кадровый учёт. Здесь вместе работают два места: вы за компьютером, в программе, а сотрудники — в телефоне, в приложении LeadDrive Time. Что сотрудник делает в телефоне, то вы видите здесь.",
         "Welcome to Personnel. Two places work together here: you at the computer, in the program, and the employees on the phone, in the LeadDrive Time app. Whatever an employee does on the phone, you see here."),
-        ready: [tid("attendance-setup-checklist")],
-        do: async (p, l, h) => { const phone = await phoneOf(p, h, l, "sebine", { fresh: true, home: true }); await h.holdUntil(0.42); await phone.come(); await h.holdUntil(0.93); await phone.away(); } },
+        ready: [tid("attendance-first-steps")],
+        do: async (p, l, h) => { await p.route("**/setup-helper/taxpayer", (route) => route.fulfill({ json: { data: REGISTER } })); const phone = await phoneOf(p, h, l, "sebine", { fresh: true, home: true }); await h.holdUntil(0.42); await phone.come(); await h.holdUntil(0.93); await phone.away(); } },
       { voice: v(
-        "Nədən başlamaq lazım olduğunu proqram özü deyir: altı addım. Hazır olan addımı özü işarələyir, qara düymə isə növbəti addımı göstərir. Birincini açırıq — «Qur».",
-        "С чего начать, программа подсказывает сама: шесть шагов. Готовый шаг она отмечает сама, а чёрная кнопка показывает следующий. Открываем первый — «Настроить».",
-        "The program itself tells you where to begin: six steps. It ticks off what is ready, and the black button shows the next step. Open the first one — «Set up»."),
-        do: async (p, l, h) => { await show(p, h, STEP("hours")); await h.holdUntil(0.3); await h.hover([STEP("branches")]); await h.holdUntil(0.45); await h.hover([STEP("app")]); await h.holdUntil(0.8); await press(p, h, `${STEP("hours")} a`); } },
-      { route: `${BASE}/settings?tab=hours`, voice: v(
-        "İş vaxtı: gün nə vaxt başlayır, nə vaxt bitir, nahar və istirahət günləri. Gecikmə güzəşti on dəqiqədir: doqquz ondan sonra gələn gecikmiş sayılır. Yoxlayırıq və yadda saxlayırıq.",
-        "Рабочее время: когда день начинается и заканчивается, обед и выходные. Допуск на опоздание — десять минут: кто пришёл после девяти десяти, тот опоздал. Проверяем и сохраняем.",
-        "Working hours: when the day starts and ends, lunch and days off. The grace is ten minutes: whoever comes after ten past nine is late. We check it and save."),
-        ready: ["#attendance-start"],
-        do: async (p, l, h) => { await h.hover(["#attendance-start"]); await h.holdUntil(0.18); await h.hover(["#attendance-end"]); await h.holdUntil(0.3); await h.hover(["#attendance-lunch"]); await h.holdUntil(0.45); await h.hover(["#attendance-grace"]); await h.holdUntil(0.84); await press(p, h, `${tid("attendance-rules")} button[type=submit]`); } },
-      { route: `${BASE}/settings?tab=holidays`, voice: v(
-        "İkinci addım — bayramlar. Rəsmi günlər bir düymə ilə yazılır. Bayram günü heç kim gəlməmiş sayılmır və o gün məzuniyyətdən çıxılmır.",
-        "Второй шаг — праздники. Официальные дни вносятся одной кнопкой. В праздник никто не считается прогулявшим, и из отпуска этот день не вычитается.",
-        "The second step is public holidays. The official days go in with one button. On a holiday nobody counts as absent, and the day is not taken from anyone's leave."),
-        ready: [tid("attendance-calendar-official")],
-        do: async (p, l, h) => { await h.holdUntil(0.3); await press(p, h, `${tid("attendance-calendar-official")} button`); await waitFor(p, tid("attendance-calendar-official-result")); await h.holdUntil(0.75); await show(p, h, tid("attendance-calendar-official-result")); } },
-      { route: `${BASE}/people?tab=branches`, voice: v(
-        "Üçüncü — ofisin yeri. Adını və ünvanını yazırsınız, koordinatları isə Google Maps-dən götürürsünüz: xəritədə binaya sağ düymə ilə basın, iki rəqəm orada çıxır. Radius — binanın ətrafında yüz əlli metr.",
-        "Третий — место офиса. Пишете название и адрес, а координаты берёте в Google Maps: нажмите на здание правой кнопкой, там появятся две цифры. Радиус — сто пятьдесят метров вокруг здания.",
-        "The third is where the office stands. Type the name and the address, and take the coordinates from Google Maps: right-click the building, and two numbers appear. The radius is a hundred and fifty metres around it."),
-        ready: [tid("attendance-branches")],
+        "Yeni şirkətdə «Bu gün» səhifəsi özü beş sual verir. Suallar bir səhifədədir, sağ tərəfdə isə cavabınızdan nə alınacağı dərhal görünür. Nəyisə indi bilmirsinizsə, «Sonra edərəm» basın: yazdıqlarınız itmir.",
+        "В новой компании страница «Сегодня» сама задаёт пять вопросов. Все они на одной странице, а справа сразу видно, что получится из вашего ответа. Чего-то сейчас не знаете — нажмите «Сделаю позже»: вписанное не пропадёт.",
+        "In a new company the «Today» page asks five questions by itself. They are all on one page, and on the right you see at once what comes of your answer. If you do not know something yet, press «I'll do it later»: what you typed is kept."),
+        do: async (p, l, h) => { await show(p, h, STEP("company")); await h.holdUntil(0.18); await h.hover([STEP("employees")]); await h.holdUntil(0.3); await h.hover([STEP("app")]); await h.holdUntil(0.42); await h.hover([tid("first-step-live")]); await h.holdUntil(0.75); await h.hover([STEP("skip")]); } },
+      { voice: v(
+        "Birinci sual — şirkətin VÖEN-i. Yazın və «Tap» basın: ad, ünvan və direktor vergi reyestrindən özü gəlir. Sağda əmrin boş yerləri dərhal dolur. Hər şey düzdürsə, «Düzdür, davam et» basın.",
+        "Первый вопрос — VÖEN компании. Впишите его и нажмите «Найти»: название, адрес и директор приходят из налогового реестра сами. Справа сразу заполняются пустые места приказа. Если всё правильно, нажмите «Верно, дальше».",
+        "The first question is the company's tax number. Type it and press «Find»: the name, the address and the director come from the tax register by themselves. On the right the blanks of the order fill in at once. If it is all correct, press «Correct, next»."),
+        do: async (p, l, h) => { await type(p, h, "#first-voen", REGISTER.voen); await h.holdUntil(0.3); await press(p, h, tid("first-company-find")); await waitFor(p, tid("first-company-card"), 6000); await h.holdUntil(0.42); await show(p, h, tid("first-company-card")); await h.holdUntil(0.62); await show(p, h, `${tid("first-step-live")} b >> nth=0`); await h.holdUntil(0.88); await press(p, h, NEXT); await waitFor(p, tid("first-holidays"), 8000); } },
+      { voice: v(
+        "İkinci sual — iş vaxtı: hansı günlər işləyirsiniz, gün nə vaxt başlayır və bitir, neçə dəqiqə gecikməyə göz yumulur. Sağa baxın: on dəqiqədən artıq gecikən artıq «Gecikib» sayılır. Bayramlar da burada əlavə olunur: bayram günü heç kim gəlməmiş sayılmır.",
+        "Второй вопрос — рабочее время: в какие дни работаете, когда день начинается и заканчивается, сколько минут опоздания прощаете. Посмотрите направо: кто пришёл позже чем на десять минут, тот уже опоздал. Здесь же добавляются праздники: в праздник никто не считается прогулявшим.",
+        "The second question is working hours: which days you work, when the day starts and ends, how many minutes late you forgive. Look to the right: whoever is more than ten minutes late already counts as late. Public holidays are added here too: on a holiday nobody counts as absent."),
+        ready: [tid("first-holidays")],
+        do: async (p, l, h) => { await h.holdUntil(0.1); await h.hover([`${tid("attendance-first-steps")} fieldset button[aria-pressed='true'] >> nth=0`]); await h.holdUntil(0.2); await h.hover([tid("first-start-more")]); await h.holdUntil(0.3); await h.hover([`${tid("attendance-first-steps")} fieldset button[aria-pressed='true'] >> nth=1`]); await h.holdUntil(0.45); await show(p, h, `${tid("first-step-live")} li >> nth=1`); await h.holdUntil(0.7); await show(p, h, tid("first-holidays")); await h.holdUntil(0.92); await press(p, h, NEXT); await waitFor(p, "#first-person", 10000); } },
+      { voice: v(
+        "Üçüncü sual — kim işləyir. Başlamaq üçün ad və WhatsApp nömrəsi kifayətdir. Vəzifəni və işə qəbul tarixini sonra əməkdaşın kartında yazarsınız: məzuniyyət qalığı həmin tarixdən hesablanır. Adam çoxdursa, hamısını Excel faylı ilə birdən yükləyin.",
+        "Третий вопрос — кто у вас работает. Для начала хватает имени и номера WhatsApp. Должность и дату приёма впишете потом в карточке сотрудника: от этой даты считается остаток отпуска. Если людей много, загрузите всех сразу из файла Excel.",
+        "The third question is who works for you. To begin with, a name and a WhatsApp number are enough. The position and the hire date go onto the employee's card later: the leave balance is counted from that date. If there are many people, load them all from one Excel file."),
+        ready: ["#first-person"],
+        do: async (p, l, h) => { await type(p, h, "#first-person", "Səbinə Məlikova"); await type(p, h, tid("first-phone"), "500000299"); await h.holdUntil(0.42); await press(p, h, tid("first-person-add")); await waitFor(p, `${tid("first-step-live")} >> text=Səbinə Məlikova`, 8000); await h.holdUntil(0.6); await show(p, h, `${tid("first-step-live")} li >> nth=0`); await h.holdUntil(0.8); await show(p, h, tid("attendance-import-open")); await h.holdUntil(0.94); await press(p, h, NEXT); await waitFor(p, tid("first-phone-demo"), 8000); } },
+      { voice: v(
+        "Dördüncü sual — gəliş necə qeyd olunsun. «Sadəcə düymə» ən sadəsidir. «Girişdə QR» əməkdaşın ofisdə olduğunu təsdiqləyir, bunun üçün girişə planşet qoyulur. Üçüncüsü telefonun yerini də yoxlayır. Sadə düymə ilə başlayırıq, sonra dəyişmək olar.",
+        "Четвёртый вопрос — как отмечать приход. «Просто кнопка» — самое простое. «QR у входа» подтверждает, что сотрудник в офисе, для этого у входа ставят планшет. Третий способ проверяет ещё и место телефона. Начинаем с простой кнопки, потом можно поменять.",
+        "The fourth question is how people mark their arrival. «Just a button» is the simplest. «QR at the door» confirms that the person is at the office; for that a tablet stands at the door. The third way also checks where the phone is. We begin with the simple button; it can be changed later."),
+        ready: [tid("first-phone-demo")],
         do: async (p, l, h) => {
-          await press(p, h, `${tid("attendance-branches")} button:has-text('${beat(l, "Filial əlavə et", "Добавить филиал", "Add")}')`); await waitFor(p, "#branch-name", 6000);
-          await type(p, h, "#branch-name", beat(l, "Baş ofis", "Главный офис", "Head office")); await type(p, h, "#branch-address", beat(l, "Bakı şəh., Nümunə küç. 12", "Баку, ул. Примерная, 12", "12 Example St, Baku"));
-          await h.holdUntil(0.45); await type(p, h, "#branch-latitude", "40.4093"); await type(p, h, "#branch-longitude", "49.8671"); await h.holdUntil(0.82); await h.hover(["#branch-radiusMeters"]); await press(p, h, `form:has(#branch-name) button[type=submit]`);
-        } },
-      { route: `${BASE}/people`, voice: v(
-        "İndi əməkdaşlar. Ad, WhatsApp nömrəsi, vəzifə və işə qəbul tarixi kifayətdir. Tarix vacibdir: məzuniyyət qalığı ondan hesablanır. Şifrə yazmırsınız. Adam çoxdursa, hamısını Excel faylı ilə birdən yükləyin.",
-        "Теперь сотрудники. Хватает имени, номера WhatsApp, должности и даты приёма. Дата важна: от неё считается остаток отпуска. Пароль вы не пишете. Если людей много, загрузите всех сразу из файла Excel.",
-        "Now the employees. A name, a WhatsApp number, a position and a hire date are enough. The date matters: the leave balance is counted from it. You type no password. If there are many people, load them all from one Excel file."),
-        ready: [tid("attendance-add-employee")],
-        do: async (p, l, h) => {
-          await press(p, h, tid("attendance-add-employee")); await waitFor(p, FORM);
-          await type(p, h, `${FORM} input[type=text], ${FORM} input:not([type])`, "Səbinə Məlikova"); await type(p, h, tid("attendance-add-employee-phone"), "500000299");
-          await type(p, h, `${FORM} input[placeholder*='${beat(l, "mühasib", "бухгалтер", "accountant")}']`, "Satış meneceri"); await day(p, `${FORM} input[type=date]`, onDay()); await h.hover([`${FORM} input[type=date]`]);
-          await h.holdUntil(0.7); await press(p, h, `${FORM} button[type=submit]`); await waitFor(p, tid("attendance-employee-added"), 8000); await h.holdUntil(0.88); await show(p, h, tid("attendance-import-open"));
+          // The list of who is in the app reads itself every half a minute: in the film, every four seconds.
+          await p.evaluate(() => { const every = window.setInterval; window.setInterval = (run, ms, ...rest) => every(run, ms === 30_000 ? 4_000 : ms, ...rest); }).catch(() => {});
+          await h.holdUntil(0.1); await h.hover([tid("first-marking-button")]); await h.holdUntil(0.28); await press(p, h, tid("first-marking-qr")); await h.holdUntil(0.58); await h.hover([tid("first-marking-double")]); await h.holdUntil(0.74); await press(p, h, tid("first-marking-button")); await h.holdUntil(0.82); await press(p, h, tid("first-phone-demo")); await h.holdUntil(0.95); await press(p, h, NEXT); await waitFor(p, tid("first-app-message"), 8000);
         } },
       { voice: v(
-        "Qalanını əməkdaş özü edir. Siz ona bu vərəqəni verirsiniz: orada Time-ın QR kodu, şirkətin qısa adı və addımlar yazılıb. Tətbiqi açır və həmin adı yazır.",
-        "Остальное сотрудник делает сам. Вы даёте ему эту листовку: на ней QR-код Time, короткое имя компании и шаги. Он открывает приложение и пишет это имя.",
-        "The employee does the rest. You hand over this leaflet: it has the QR code of Time, the company's short name and the steps. The employee opens the app and types that name."),
-        do: async (p, l, h) => { await kabinetAddress(p); phones.start = await phoneOf(p, h, l, "sebine", { fresh: true, home: true }); await show(p, h, tid("attendance-time-leaflet")); await h.holdUntil(0.5); await phones.start.come(); await phones.start.open(); await company(phones.start); } },
+        "Beşinci sual — tətbiqi əməkdaşlara vermək. Hazır mətni WhatsApp qrupunuza göndərin, ya da vərəqəni çap edib divara asın. Hər ikisində LeadDrive Time-ın ünvanı, şirkətin qısa adı və addımlar yazılıb.",
+        "Пятый вопрос — раздать приложение сотрудникам. Отправьте готовый текст в свою группу WhatsApp или распечатайте листовку и повесьте на стену. И там и там — адрес LeadDrive Time, короткое имя компании и шаги.",
+        "The fifth question is handing the app out. Send the ready text to your WhatsApp group, or print the leaflet and put it on the wall. Both carry the address of LeadDrive Time, the company's short name and the steps."),
+        ready: [tid("first-app-message")],
+        do: async (p, l, h) => { phones.start = await phoneOf(p, h, l, "sebine", { fresh: true, home: true }); await show(p, h, tid("first-app-message")); await h.holdUntil(0.3); await h.hover([tid("first-app-whatsapp")]); await h.holdUntil(0.5); await press(p, h, tid("first-app-leaflet")); await h.holdUntil(0.72); await h.hover([tid("first-app-message")]); } },
+      { voice: v(
+        "İndi əməkdaşın telefonuna baxaq. Tətbiq əvvəlcə şirkəti soruşur: əməkdaş mətndəki qısa adı yazır və davam edir.",
+        "Теперь посмотрим на телефон сотрудника. Сначала приложение спрашивает компанию: сотрудник пишет короткое имя из текста и идёт дальше.",
+        "Now let us look at the employee's phone. First the app asks for the company: the employee types the short name from the message and goes on."),
+        do: async (p, l, h) => { await phones.start.come(); await phones.start.open(); await company(phones.start); } },
       { voice: v(
         "İndi öz nömrəsini yazır və «Kodu WhatsApp-a göndər» basır. Kod gəlir, onu yazır və öz şifrəsini qoyur. Bu şifrəni nə siz, nə də başqası bilir.",
         "Теперь он вводит свой номер и нажимает «Получить код в WhatsApp». Код приходит, он вводит его и ставит свой пароль. Этот пароль не знаете ни вы, ни кто-либо ещё.",
         "Now the employee types the number and presses «Get a code in WhatsApp». The code comes; it goes in, and a password of one's own is set. Neither you nor anybody else knows it."),
         do: async (p, l, h) => { const phone = phones.start; await askCode(phone, "sebine"); await code(phone, "sebine", l); await h.holdUntil(0.5); await password(phone, "sebine"); await phone.press("login-code-save"); await phone.waitFor("kabinet-wall", 12000); } },
       { voice: v(
+        "Siyahıda dərhal görünür ki, Səbinə tətbiqə girib. Siyahı özü yenilənir, hamını gözləmək lazım deyil. «Hazırdır» basırıq: qurmaq bitdi, qalır ilk qeyd.",
+        "В списке сразу видно, что Сабина вошла в приложение. Список обновляется сам, ждать всех не нужно. Нажимаем «Готово»: настройка закончена, осталась первая отметка.",
+        "The list shows at once that Sabina is in the app. It updates by itself, there is no need to wait for everybody. Press «Done»: the setting up is over, and only the first mark is left."),
+        do: async (p, l, h) => { await phones.start.away(); await show(p, h, `${tid("first-step-live")} li >> nth=0`); await h.holdUntil(0.66); await press(p, h, NEXT); await waitFor(p, tid("attendance-works"), 10000); await h.holdUntil(0.86); await show(p, h, tid("attendance-works")); } },
+      { voice: v(
         "Və ən vacib düymə. Səhər işə gələndə əməkdaş «Gün» bölməsində «Günü başlat» basır. Vəssalam, gəlişi yazıldı.",
         "И самая важная кнопка. Утром, придя на работу, сотрудник в разделе «День» нажимает «Начать день». Всё, приход записан.",
         "And the most important button. In the morning, on arriving at work, the employee opens «Day» and presses «Start day». That is all: the arrival is on record."),
-        do: async (p, l, h) => { const phone = phones.start; await h.holdUntil(0.15); await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.55); await phone.press("office-workday-action"); await h.holdUntil(0.97); } },
+        do: async (p, l, h) => {
+          const phone = phones.start; await phone.come(); await h.holdUntil(0.2); await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.58);
+          // The next scene opens another page, and with it goes the phone: the mark has to be with the company by then.
+          const arrived = p.waitForResponse((answer) => answer.request().method() === "POST" && answer.url().includes("/sync/push") && (answer.request().postData() || "").includes('"workdays"') && answer.ok(), { timeout: 8000 }).catch(() => console.log("    ! the mark did not reach the company"));
+          await phone.press("office-workday-action"); await arrived; await h.holdUntil(0.97);
+        } },
       { route: `${BASE}?day=1`, voice: v(
-        "Baxın: «Bu gün» səhifəsində Səbinə artıq işdədir, saatı da yazılıb. Axşam «Günü bitir» basacaq, gün bağlanacaq və tabel özü dolacaq. Altı addımın hamısı hazırdır, ona görə siyahı özü yox olub.",
-        "Смотрите: на странице «Сегодня» Сабина уже на работе, и время записано. Вечером она нажмёт «Завершить день», день закроется, и табель заполнится сам. Все шесть шагов готовы, поэтому их список исчез сам.",
-        "Look: on the «Today» page Sabina is already at work, and the time is written down. In the evening «Finish day» closes the day, and the timesheet fills itself. All six steps are done, so their list has gone by itself."),
-        ready: [ROW("Səbinə Məlikova")],
-        do: async (p, l, h) => { await show(p, h, ROW("Səbinə Məlikova")); await h.holdUntil(0.72); await top(p); } },
+        "Baxın: «Uçot işləyir», ilk qeyd Səbinənindir. Siyahıda o, artıq işdədir, saatı da yazılıb. Axşam «Günü bitir» basacaq, gün bağlanacaq və tabel özü dolacaq.",
+        "Смотрите: «Учёт работает», и первая отметка — Сабины. В списке она уже на работе, и время записано. Вечером она нажмёт «Завершить день», день закроется, и табель заполнится сам.",
+        "Look: «It works», and the first mark is Sabina's. In the list she is already at work, and the time is written down. In the evening «Finish day» closes the day, and the timesheet fills itself."),
+        ready: [tid("attendance-works"), ROW("Səbinə Məlikova")],
+        do: async (p, l, h) => { await show(p, h, `${tid("attendance-works")} h2`); await h.holdUntil(0.34); await show(p, h, ROW("Səbinə Məlikova")); } },
+      { voice: v(
+        "Aşağıda «Vaxtınız olanda» bölməsi var. Bunlar bu günün işi deyil: məzuniyyət qalıqları, əmək müqavilələri, ilk əmək haqqı. Birini edəndə onun qutusu özü yox olur.",
+        "Ниже есть раздел «Когда будет время». Это не дела на сегодня: остатки отпусков, трудовые договоры, первая зарплата. Сделали одно — его плитка исчезает сама.",
+        "Below there is a part called «When you have time». None of it is for today: leave balances, labour contracts, the first payroll. As each is done, its tile goes away by itself."),
+        do: async (p, l, h) => { await centre(p, tid("attendance-later")); await h.holdUntil(0.42); await show(p, h, tid("attendance-later-leave")); await h.holdUntil(0.55); await h.hover([tid("attendance-later-contracts")]); await h.holdUntil(0.68); await h.hover([tid("attendance-later-pay")]); } },
       { voice: v(
         "Bundan sonra iş belə gedir. Hər səhər «Bu gün»: kim gəlib, kim gecikib, kim cavab gözləyir. Ay ərzində məzuniyyət, sənədlər və izahatlar öz bölmələrində. Ayın sonunda «Tabel» bağlanır və «Əmək haqqı» hesablanır.",
         "Дальше работа идёт так. Каждое утро «Сегодня»: кто пришёл, кто опоздал, кто ждёт ответа. В течение месяца отпуска, документы и объяснительные — в своих разделах. В конце месяца закрывается «Табель» и считается «Зарплата».",
@@ -320,6 +344,59 @@ export default {
         "Норма в год — двадцать один день, компания может её изменить. Дополнительные дни за детей, стаж или условия труда пишутся в карточке самого сотрудника. Рабочий год начинается с даты приёма, поэтому каждый январь ничего заново заполнять не нужно.",
         "The yearly norm is twenty-one days, and the company can change it. Extra days for children, years of service or working conditions are written on the employee's own card. The working year starts on the hire date, so nothing has to be filled in again every January."),
         do: async (p, l, h) => { await top(p); await show(p, h, tid("leave-norm")); await h.holdUntil(0.4); await show(p, h, "[data-testid^='leave-row-']:has-text('Aynur Məmmədova')"); } },
+    ],
+  },
+
+  // ── Analitika ────────────────────────────────────────────────────────────
+  "personnel-analytics": {
+    route: `${BASE}/analytics`, title: v("Analitika", "Аналитика", "Analytics"), posterAfterScene: 2,
+    scenes: [
+      { voice: v(
+        "Burada şirkətin insanları rəqəmlərlə görünür. Yuxarıdakı cümlə deyir: bu ay kim gəlib, kim gedib və gecikmələr artıb, yoxsa azalıb. Heç nə doldurmursunuz: rəqəmlər tabeldən, əmrlərdən və kartlardan gəlir.",
+        "Здесь люди компании видны в цифрах. Предложение наверху говорит: кто за месяц пришёл, кто ушёл и стало ли опозданий больше или меньше. Заполнять ничего не нужно: цифры приходят из табеля, приказов и карточек.",
+        "Here you see the company's people in figures. The sentence at the top says who joined this month, who left, and whether late arrivals went up or down. You fill in nothing: the figures come from the timesheet, the orders and the employee cards."),
+        ready: [tid("people-headline")],
+        do: async (p, l, h) => { await h.holdUntil(0.25); await show(p, h, `${tid("people-headline")} p >> nth=0`); await h.holdUntil(0.7); await h.hover([`${tid("people-headline")} p >> nth=1`]); } },
+      { voice: v(
+        "Dövrü sağ yuxarıda seçirsiniz: həftə, ay, rüb və ya il. Altı qutunun hər biri bir rəqəmdir, altında əvvəlki dövrlə müqayisə var. Qutuya basanda onun qrafiki və adlar açılır.",
+        "Период выбираете справа вверху: неделя, месяц, квартал или год. Каждая из шести плиток — одна цифра, под ней сравнение с прошлым периодом. Нажмите плитку, и откроются её график и имена.",
+        "Choose the period at the top right: a week, a month, a quarter or a year. Each of the six tiles is one figure, with the previous period below it. Press a tile, and its chart and the names open."),
+        do: async (p, l, h) => { await top(p); await h.hover([`${tid("people-analytics")} header button[aria-pressed='true']`]); await h.holdUntil(0.4); await h.hover([TILE("people")]); await h.holdUntil(0.55); await h.hover([TILE("late")]); await h.holdUntil(0.8); await h.hover([TILE("leave")]); } },
+      { voice: v(
+        "«İşləyir»: hər ayın sonunda neçə nəfər olub. Aşağıda şöbələr. Şöbəyə basın, sağda orada işləyənlərin adları çıxacaq.",
+        "«Работает»: сколько человек было в конце каждого месяца. Ниже — отделы. Нажмите отдел, и справа появятся имена тех, кто в нём работает.",
+        "«Working» shows how many people there were at the end of each month. Below are the departments. Press a department, and the names of its people appear on the right."),
+        do: async (p, l, h) => { await press(p, h, TILE("people")); await h.holdUntil(0.2); await show(p, h, `${CHART("people")} h2`); await h.holdUntil(0.6); await press(p, h, `${CHART("people")} ul button >> nth=0`); await h.holdUntil(0.82); await h.hover([WHO("people")]); } },
+      { voice: v(
+        "«Gəldi və getdi» son on iki ayı göstərir: hansı ayda kim işə gəlib, kim gedib. Adlar sağdadır, ada basanda əməkdaşın kartı açılır.",
+        "«Пришли и ушли» показывает последние двенадцать месяцев: в каком месяце кто пришёл на работу и кто ушёл. Имена справа, нажмите имя — откроется карточка сотрудника.",
+        "«Joined and left» covers the last twelve months: who came to work in which month, and who left. The names are on the right; press a name, and the employee's card opens."),
+        do: async (p, l, h) => { await press(p, h, TILE("moves")); await waitFor(p, CHART("moves"), 5000); await h.holdUntil(0.25); await show(p, h, `${CHART("moves")} h2`); await h.holdUntil(0.68); await h.hover([WHO("moves")]); } },
+      { voice: v(
+        "«Gecikmələr»: hansı şöbədə və həftənin hansı günü daha çox gecikirlər, sağda isə kim neçə dəfə gecikib. Rəqəm səbəbi demir. Səbəbi «İzahatlar» bölməsində soruşursunuz.",
+        "«Опоздания»: в каком отделе и в какой день недели опаздывают чаще, а справа — кто сколько раз. Причину цифра не говорит. Её спрашивают в разделе «Объяснительные».",
+        "«Late arrivals» shows in which department and on which weekday people are late more often, and on the right who was late and how many times. A figure does not tell the reason. You ask for that in «Explanations»."),
+        do: async (p, l, h) => { await press(p, h, TILE("late")); await waitFor(p, CHART("late"), 5000); await h.holdUntil(0.2); await show(p, h, `${CHART("late")} ul >> nth=0`); await h.holdUntil(0.36); await show(p, h, `${CHART("late")} ul >> nth=1`); await h.holdUntil(0.52); await h.hover([WHO("late")]); await h.holdUntil(0.82); await top(p); await h.hover([TAB("personnelExplanations")]); } },
+      { voice: v(
+        "«Səbəbsiz gəlməyib»: səbəbi heç yerdə yazılmayan günlər. Məzuniyyət, xəstəlik, ezamiyyət və qəbul etdiyiniz izahat bura düşmür. Tabeli bağlamazdan əvvəl bura baxın: kimdən soruşmaq lazım olduğu dərhal görünür.",
+        "«Не пришли без причины»: дни, у которых причина нигде не записана. Отпуск, больничный, командировка и принятая объяснительная сюда не входят. Загляните сюда перед закрытием табеля: сразу видно, кого спросить.",
+        "«Absent without a reason» counts the days whose reason is not written anywhere. Leave, sickness, business trips and explanations you have accepted are not in it. Look here before you close the timesheet: you see at once whom to ask."),
+        do: async (p, l, h) => { await press(p, h, TILE("absent")); await waitFor(p, CHART("absent"), 5000); await h.holdUntil(0.2); await show(p, h, `${CHART("absent")} h2`); await h.holdUntil(0.35); await h.hover([`${CHART("absent")} h2 + p`]); await h.holdUntil(0.72); await h.hover([WHO("absent")]); } },
+      { voice: v(
+        "«Yaxın otuz gündə məzuniyyətdə»: kim nə vaxt olmayacaq. Burada bir şöbədən iki nəfərin məzuniyyəti eyni günlərə düşür, və səhifə bunu əvvəlcədən deyir. Hələ vaxt var: birinin tarixini dəyişmək olar.",
+        "«В отпуске в ближайшие тридцать дней»: кого и когда не будет. Здесь отпуска двух человек из одного отдела попадают на одни и те же дни, и страница говорит об этом заранее. Время ещё есть: кому-то одному можно сменить даты.",
+        "«On leave in the next thirty days» shows who will be away and when. Here the leave of two people from one department falls on the same days, and the page says so in advance. There is still time to move one of them."),
+        do: async (p, l, h) => { await press(p, h, TILE("leave")); await waitFor(p, CHART("leave"), 5000); await h.holdUntil(0.28); await show(p, h, `${CHART("leave")} h2`); await h.holdUntil(0.6); await show(p, h, `${CHART("leave")} > :last-child`); } },
+      { voice: v(
+        "«Əmək haqqı» yalnız təsdiqlənmiş aylardan gəlir və yalnız maaşları görən adamlara açılır. Burada ayda nə qədər getdiyi və hansı şöbəyə nə qədər düşdüyü görünür.",
+        "«Зарплата» берётся только из утверждённых месяцев и открыта только тем, кто видит оклады. Здесь видно, сколько уходит за месяц и сколько приходится на каждый отдел.",
+        "«Pay» comes only from approved months and is open only to those who may see salaries. It shows how much a month costs and how much of it goes to each department."),
+        do: async (p, l, h) => { await press(p, h, TILE("pay")); await waitFor(p, CHART("pay"), 5000); await h.holdUntil(0.55); await show(p, h, `${CHART("pay")} h2`); await h.holdUntil(0.75); await show(p, h, `${CHART("pay")} ul >> nth=-1`); } },
+      { voice: v(
+        "Aşağıda tez-tez soruşulan suallar var. Birinə basın, məsələn, «Kim üç dəfədən çox gecikib?» — cavab adla çıxacaq. Bu səhifəyə həftədə bir dəfə baxmaq kifayətdir. Rəhbərə fayl lazımdırsa, altdakı link hesabatları açır.",
+        "Ниже — частые вопросы. Нажмите один, например «Кто опоздал больше трёх раз?», и ответ появится с именем. Заглядывать сюда достаточно раз в неделю. Если руководителю нужен файл, ссылка внизу открывает отчёты.",
+        "Below are the common questions. Press one, for example «Who was late more than three times?», and the answer comes with a name. A look once a week is enough. If your manager needs a file, the link at the bottom opens the reports."),
+        do: async (p, l, h) => { await show(p, h, `${tid("people-questions")} h2`); await h.holdUntil(0.25); await press(p, h, `${tid("people-questions")} button >> nth=0`); await h.holdUntil(0.45); await h.hover([`${tid("people-questions")} [role=status]`]); await h.holdUntil(0.82); await show(p, h, `${tid("people-analytics")} a[href='/mtm/attendance/reports']`); } },
     ],
   },
 };

@@ -18,6 +18,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { DiscountCostNote } from "@/components/cpq/discount-cost"
+import { PANEL } from "@/components/invoices/board/kit"
+import { cn } from "@/lib/utils"
 import { ProductCombobox, type CatalogProduct } from "@/components/cpq/product-combobox"
 import { BLOCK_KEYS, blockOf, optionalLineFigures, type BlockFigures } from "@/lib/cpq/blocks"
 import { isDecimalLineType } from "@/lib/cpq/line-types"
@@ -45,8 +48,6 @@ interface QuoteBlocksEditorProps {
   onTermsChange: (terms: EditorTerms) => void
   currency: string
   disabled?: boolean
-  /** Rendered under the totals — the page's own facts about the quote (dates of its life). */
-  children?: React.ReactNode
   /**
    * The quote was accepted: the card «when the customer agrees» says what happened instead of what will, and
    * links the contract it made (null — the contract is gone).
@@ -99,7 +100,7 @@ function PercentDiscount({ value, onChange, disabled, mixed = false, testId }: {
   )
 }
 
-export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, currency, disabled, children, accepted }: QuoteBlocksEditorProps) {
+export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, currency, disabled, accepted }: QuoteBlocksEditorProps) {
   const t = useTranslations("quoteBlocks")
   const to = useTranslations("productOffer")
   const locale = useLocale()
@@ -137,8 +138,8 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
     const offered = blockOf(line) === "optional" && !line.priceOnRequest ? optionalLineFigures(lineSumOf(line), blocks.optionalDiscountPct) : null
     return (
       <li key={line.key} className="border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_15rem_8rem] md:items-start">
-          <div className="col-span-2 min-w-0 md:col-span-1">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @[640px]:grid-cols-[minmax(0,1fr)_15rem_8rem] @[640px]:items-start">
+          <div className="col-span-2 min-w-0 @[640px]:col-span-1">
             <Input
               value={line.productName}
               disabled={disabled}
@@ -189,11 +190,11 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
               <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-lg" disabled={disabled} aria-label={t("qtyMore")} onClick={() => patchLine(line.key, { quantity: steppedQuantity(line, 1) })}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </Button>
-              {unit && <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:block" title={unit}>{unit}</span>}
+              {unit && <span className="hidden min-w-0 truncate text-sm text-muted-foreground @[640px]:block" title={unit}>{unit}</span>}
             </div>
           )}
 
-          <p className={`whitespace-nowrap text-right text-sm font-semibold tabular-nums md:pt-2.5 ${line.priceOnRequest ? "col-span-2" : ""}`}>
+          <p className={`whitespace-nowrap text-right text-sm font-semibold tabular-nums @[640px]:pt-2.5 ${line.priceOnRequest ? "col-span-2" : ""}`}>
             {line.priceOnRequest ? to("onRequest") : offered && offered.discount > 0 ? (
               <>
                 {/* One above the other: side by side the two sums ran past the block's edge (owner 2026-12-07). */}
@@ -275,7 +276,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
     const pctValue = key === "month" ? terms.monthlyDiscountPct : terms.yearlyDiscountPct
     const setPct = (value: string) => patchTerms(key === "month" ? { monthlyDiscountPct: value } : { yearlyDiscountPct: value })
     return (
-      <section key={key} aria-label={to(`block.${key}` as never)} className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <section key={key} aria-label={to(`block.${key}` as never)} className={cn(PANEL, "@container p-4 sm:p-5")}>
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold">{to(`block.${key}` as never)}</h2>
           <p className="whitespace-nowrap text-base font-semibold tabular-nums">{money(figures.total)}{key === "month" ? ` ${t("perMonthShort")}` : key === "year" ? ` ${t("perYearShort")}` : ""}</p>
@@ -320,12 +321,12 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
   const trialOn = Number(terms.trialDays) > 0
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <div className="min-w-0 space-y-4">
         {lines.length === 0 && <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{t("empty")}</p>}
         {BLOCK_KEYS.map(renderBlock)}
         {optionalLines.length > 0 && (
-          <section aria-label={t("optionalTitle")} className="rounded-xl border border-dashed border-muted-foreground/50 bg-card p-4 sm:p-5">
+          <section aria-label={t("optionalTitle")} className="@container rounded-[22px] border border-dashed border-muted-foreground/50 bg-card p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 className="text-base font-semibold">{t("optionalTitle")}</h2>
               <p className="whitespace-nowrap text-sm text-muted-foreground">{to("notInTotal")}</p>
@@ -342,7 +343,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
         )}
 
         {!disabled && (
-          <div className="rounded-xl border border-dashed border-border p-4">
+          <div id="quote-add-line" className="rounded-[22px] border border-dashed border-muted-foreground/40 p-4 sm:p-5">
             <Label>{t("addTitle")}</Label>
             <div className="flex flex-wrap gap-2">
               <ProductCombobox
@@ -365,7 +366,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
 
       {/* The totals stay in sight while the lines scroll (owner 2026-12-05). */}
       <aside className="space-y-4 lg:sticky lg:top-4" aria-label={t("totalsTitle")}>
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className={cn(PANEL, "p-4 sm:p-5")}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("totalsTitle")}</p>
           <dl className="mt-3 space-y-2 text-sm">
             {BLOCK_KEYS.filter((key) => blocks[key].lineCount > 0).map((key) => (
@@ -385,6 +386,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 <PercentDiscount value={wholeValue} mixed={wholeMixed} onChange={setWhole} disabled={disabled} testId="quote-whole-discount-own" />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{wholeMixed ? t("wholeDiscountMixed") : t("wholeDiscountHint")}</p>
+              <DiscountCostNote lines={lines} terms={terms} currency={currency} money={money} />
             </div>
           )}
 
@@ -442,7 +444,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className={cn(PANEL, "p-4 sm:p-5")}>
           {accepted ? (
             <div data-testid="quote-accepted-contract">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crmTitleDone")}</p>
@@ -480,7 +482,6 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
               </p>
             </>
           )}
-          {children}
         </div>
       </aside>
     </div>

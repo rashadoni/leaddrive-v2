@@ -7,6 +7,8 @@ export const FINANCE_NOTICE_PATHS = {
   bill: "/finance/pay",
   payment_order: "/finance/pay",
   finance: "/finance/pay",
+  /** Monday's letter about the money ahead (src/lib/finance/forecast/letter-run.ts). */
+  cash_forecast: "/finance/forecast",
 } as const
 
 export type FinanceNoticeEntity = keyof typeof FINANCE_NOTICE_PATHS

@@ -50,11 +50,13 @@ import personnelStart from "./personnel-start.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
 import finance from "./finance.mjs";
+import ownerMoney from "./owner-money.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
+import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -1071,11 +1073,13 @@ export default {
   ...mcpConnect,
   ...inboxSections,
   ...finance,
+  ...ownerMoney,
   ...warehouseAccounting,
   ...eventsSurveys,
   ...personCards,
   ...inboxMaterials,
   ...analytics,
+  ...serviceDesk,
   ...socialMonitoring,
   boards: {
     route: "/boards",

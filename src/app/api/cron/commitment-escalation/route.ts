@@ -24,6 +24,7 @@ import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summ
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
 import { invoiceRemindersTick, isInvoiceReminderMinute } from "@/lib/invoices/reminders-tick"
 import { isSocialReportMinute, socialReportTick } from "@/lib/social/report/mail-tick"
+import { moneyLetterTick } from "@/lib/finance/forecast/letter-run"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isReportMailingMinute, reportMailingTick } from "@/lib/reports/mailing"
@@ -166,6 +167,13 @@ export async function POST(req: NextRequest) {
   })
 }
 
+/** Monday's two letters share a minute: the tick has no free one, and each does nothing on any other morning. */
+async function mondayTick(now: Date) {
+  await weeklyReportTick(now)
+  // «Həftəlik pul hesabatı» (lib/finance/forecast/letter-run).
+  await moneyLetterTick(now)
+}
+
 /**
  * Conversation analysis of calls (lib/call-quality) rides this tick as well, every fifth minute — but after
  * the answer and under a lease of its own: a model reads each call for seconds, and a task's reminder must
@@ -180,7 +188,7 @@ function analyseCallsAfterTheAnswer(now: Date) {
     // Invoices whose customers the CRM itself reminds (lib/invoices/remind): minutes 25 and 55, two of the report's six.
     : isInvoiceReminderMinute(now) ? invoiceRemindersTick
     // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
-    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick
+    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? mondayTick
     // Monday morning: the weekly report on the brands (lib/social/report/mail).
     : isSocialReportMinute(now) ? socialReportTick
     // The inbox AI's memory of quiet conversations (lib/inbox/ai-memory-summary-run); minute 43 is the upkeep's.

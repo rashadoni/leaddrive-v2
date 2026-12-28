@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -260,7 +261,7 @@ export default function CampaignDetailPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold truncate">{campaign.name}</h1>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge className={STATUS_STYLES[campaign.status] || ""}>{
                   campaign.status === "draft" ? t("statusDraft") :
                   campaign.status === "scheduled" ? t("statusScheduled") :
@@ -272,6 +273,7 @@ export default function CampaignDetailPage() {
                   campaign.status
                 }</Badge>
                 <Badge variant="outline" className="text-xs">{typeLabel}</Badge>
+                <MadeThrough type="campaign" id={campaign.id} />
                 <HelpButton slug="campaign-detail" variant="label" />
               </div>
             </div>

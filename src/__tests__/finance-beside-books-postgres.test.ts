@@ -57,6 +57,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
+  "erp_opening_lines",
   "erp_vat_offset_lines", "erp_vat_writeoff_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_payment_lines", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
   "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
@@ -73,6 +74,7 @@ const MIGRATIONS = [
   "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods",
   "20270326090000_erp_document_entries", "20270327090000_erp_manual_operations",
   "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset", "20270405090000_erp_crm_invoices_adjustment", "20270406090000_erp_vat_offset", "20270407090000_erp_returns", "20270408090000_erp_vat_deposit",
+  "20270409090000_erp_opening_balances",
 ]
 
 
@@ -399,6 +401,19 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await paid("cash_in", { operation: "customer_payment", date: "2026-08-05T12:00:00", counterpartyId: buyer, lines: [line("60.00", deal)] })
     expect((await bank()).desk).toEqual({ amount: 60, currency: "AZN", countedAt: null, counted: null, inBooks: true })
     expect((await feed("period=2026-08")).rows.map((row: Json) => [row.amount, row.state, row.account])).toEqual([[60, "cash", "cash"]])
+  })
+
+  it("the expense check hears the books: a bank's fee answered there twice is asked about no more", async () => {
+    as("admin")
+    const { loadExpenses } = await import("@/lib/finance/bank-statement/expenses-store")
+    const found = async () => (await rls.runWithTenant(ORG, () => loadExpenses(ORG, new Date("2026-09-20T08:00:00Z")))).findings.filter((one) => one.amount === 7.7).map((one) => one.kind)
+    const bankParty = await party("Ferqli Bank ASC")
+    const fee = { way: "out" as const, sum: "7.70", name: "Ferqli Bank ASC", text: "hesab xidmeti" }
+    const { view: shown } = await load(exchange("2026-09-14", [fee, fee], { closing: "9000.00" }))
+    expect(await found()).toEqual(["double"])
+    const lines = shown.lines.filter((one) => one.amount === "7.70")
+    expect((await written(lines.map((one) => answerOf(one, { operation: "bank_fee", counterpartyId: bankParty, lines: [] })))).map((one) => one.code)).toEqual([undefined, undefined])
+    expect(await found()).toEqual([])
   })
 
   it("a company without «Accounting» is told of no books, and another company's are not seen", async () => {

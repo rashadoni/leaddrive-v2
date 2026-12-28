@@ -5787,6 +5787,20 @@ model Bill {
   @@map("bills")
 }
 
+/// What a person answered about an expense «Xərclərə nəzər» pointed at (src/lib/finance/bank-statement/expenses.ts).
+model ExpenseAnswer {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  /// act | fine
+  answer         String
+  answeredBy     String?
+  answeredAt     DateTime @default(now())
+
+  @@unique([organizationId, key])
+  @@map("expense_answers")
+}
+
 /// A payment that comes every month — rent, the internet, a subscription (src/lib/finance/pay/monthly.ts): a week before
 /// its day it stands in the list as a bill of its own. FK and policy are in its migration.
 model MonthlyBill {
@@ -27008,6 +27022,8 @@ model ErpLegalEntity {
   /// "setup" — works on trial data; "live". Only the reset and the launch change it.
   state          String   @default("setup")
   resetNumber    Int      @default(0)
+  /// «Дата ввода остатков» (card 042): the last day of a month, the day before the books begin.
+  openingOn      DateTime? @db.Date
   createdById    String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -27565,6 +27581,144 @@ model ErpVatWriteoffLine {
   @@map("erp_vat_writeoff_lines")
 }
 
+/// The table of «Ввод остатков» (ERP card 042): each section fills its own columns.
+model ErpOpeningLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  /// «Документ расчётов» the program made for the row; of the VAT — the one of the debt it belongs to.
+  settlementDocumentId String?
+  /// "debt" | "advance"
+  debtKind             String?
+  counterpartyId       String?
+  contractId           String?
+  paperNumber          String    @default("")
+  paperDate            DateTime? @db.Date
+  /// «Вид списания оплаты»: "vat18" | "vat0" | "exempt"
+  vatKind              String?
+  /// «Сумма включает НДС (18 %)», «Это полная оплата НДС».
+  includesVat          Boolean   @default(false)
+  wholeVat             Boolean   @default(false)
+  itemKind             String?
+  vatAccount           String?
+  vatRate              String?
+  /// The balance; of the VAT — «без НДС».
+  amount               Decimal   @default(0) @db.Decimal(18, 2)
+  vat                  Decimal   @default(0) @db.Decimal(18, 2)
+  /// "cash" | "bank"; of the budget "owed" | "overpaid"
+  place                String?
+  bankAccountId        String?
+  /// «Вид платежа в бюджет»: "tax" | "interest" | "fine"
+  budgetKind           String?
+  /// The payment of the CRM taken before the books began (rule CH-08).
+  takesPaymentId       String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_opening_lines_settlement_idx")
+  @@map("erp_opening_lines")
+}
+
+/// What the previous program says of an account on the evening before the books begin: the debit less the credit (ERP card 042a, rule A-76).
+model ErpOpeningCheck {
+  organizationId String
+  legalEntityId  String
+  account        String
+  name           String   @default("")
+  balance        Decimal  @db.Decimal(18, 2)
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, account])
+  @@map("erp_opening_checks")
+}
+
+/// «Остатки сверены», «Сбросить пробные данные», «Начать работу» of an organization (card 042a, rules A-03, A-76): who and when. Append-only.
+model ErpTrialStep {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  /// "checked" | "erased" | "started"
+  step           String
+  openingOn      DateTime? @db.Date
+  /// Of the balances that were signed: changed since — the signature does not hold.
+  fingerprint    String    @default("")
+  compared       Int       @default(0)
+  differences    Int       @default(0)
+  reason         String    @default("")
+  documents      Int       @default(0)
+  authorId       String    @default("")
+  authorName     String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, createdAt(sort: Desc)], map: "erp_trial_steps_entity_idx")
+  @@map("erp_trial_steps")
+}
+
+/// The VAT of the previous program a person decides on (card 042a, rule I-09): taken into a month, or in a declaration already.
+model ErpVatDecision {
+  organizationId       String
+  id                   String    @default(cuid())
+  legalEntityId        String
+  /// The card of the invoice, or the account a difference stands on.
+  settlementDocumentId String?
+  account              String?
+  amount               Decimal   @db.Decimal(18, 2)
+  /// "take" | "filed"
+  decision             String
+  month                DateTime? @db.Date
+  authorId             String    @default("")
+  authorName           String    @default("")
+  createdAt            DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_vat_decisions")
+}
+
+/// «Закрытие месяца» (ERP card 044): what was carried out for a month of an organization. "seen" — the postings it saw; one that came later and is dated in the
+/// month or before it makes the operation «Необходимо повторить». "repost" has no document of its own.
+model ErpMonthOperation {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  /// repost | cost_adjustment
+  operation      String
+  /// done | failed | cancelled
+  state          String
+  documentId     String?
+  seen           Unsupported("pg_snapshot")?
+  problems       Json     @default("[]")
+  authorId       String   @default("")
+  authorName     String   @default("")
+  executedAt     DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, month, operation])
+  @@map("erp_month_operations")
+}
+
+/// The closing that is going on: one of an organization at a time (ERP card 044).
+model ErpMonthRun {
+  organizationId String
+  legalEntityId  String
+  id             String
+  month          DateTime  @db.Date
+  operation      String?
+  from           DateTime? @db.Timestamp(0)
+  after          Json?
+  seen           Unsupported("pg_snapshot")?
+  written        Int       @default(0)
+  done           Int       @default(0)
+  total          Int       @default(0)
+  pass           Int       @default(1)
+  problems       Json      @default("[]")
+  authorId       String    @default("")
+  authorName     String    @default("")
+  startedAt      DateTime  @default(now())
+  touchedAt      DateTime  @default(now())
+
+  @@id([organizationId, legalEntityId])
+  @@map("erp_month_runs")
+}
+
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
 model ErpAdjustmentLine {
   organizationId       String
@@ -27671,6 +27825,7 @@ model ErpPosting {
 
   @@id([organizationId, id])
   @@unique([organizationId, documentId, postingNo], map: "erp_postings_document_no_key")
+  @@index([organizationId, createdAt], map: "erp_postings_created_idx")
   @@map("erp_postings")
 }
 

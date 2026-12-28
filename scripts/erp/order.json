@@ -985,16 +985,14 @@
   {
    "number": "042",
    "slice": 5,
-   "slug": "trial-reset-and-opening-balances",
-   "title": "Пробный режим, «Помощник ввода остатков» и документы «Ввод остатков»",
+   "slug": "opening-balances-assistant",
+   "title": "«Помощник ввода остатков» и документы «Ввод остатков»",
    "kind": "work",
    "after": [
     "041"
    ],
    "parallel_ok": false,
    "rules": [
-    "u1-A-03",
-    "u1-A-76",
     "u1-A-77",
     "u1-A-77a",
     "u1-A-78",
@@ -1003,29 +1001,27 @@
     "u1-A-83",
     "u1-A-84",
     "u1-A-85",
-    "u1-A-86",
-    "u3-O-03",
-    "u3-I-09"
+    "u1-A-86"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
-   "number": "043",
+   "number": "042a",
    "slice": 5,
-   "slug": "gate-go-live",
-   "title": "Ворота запуска: переход в работу",
-   "kind": "gate",
+   "slug": "opening-check-and-trial-reset",
+   "title": "Сверка остатков с 1С клиента, пробный режим и переход в работу",
+   "kind": "work",
    "after": [
     "042"
    ],
    "parallel_ok": false,
-   "rules": [],
-   "who": [
-    "client",
-    "owner"
+   "rules": [
+    "u1-A-03",
+    "u1-A-76",
+    "u3-O-03",
+    "u3-I-09"
    ],
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "044",
@@ -1034,7 +1030,7 @@
    "title": "«Закрытие месяца»: форма, список операций, «Корректировка стоимости номенклатуры»",
    "kind": "work",
    "after": [
-    "043"
+    "042a"
    ],
    "parallel_ok": false,
    "rules": [
@@ -1046,12 +1042,10 @@
     "u4-D-5.6",
     "u4-D-5.7",
     "u4-D-5.8",
-    "u2-B-502",
     "u4-D-7.16",
     "u4-D-7.17"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "045",
@@ -1078,8 +1072,7 @@
     "u4-D-5.14",
     "u4-D-5.15"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 10
   },
   {
    "number": "046",
@@ -1102,8 +1095,7 @@
     "u4-D-6.6",
     "u4-D-7.10"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "047",
@@ -1125,8 +1117,7 @@
     "u4-D-6.12",
     "u3-E-07"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "048",
@@ -1151,8 +1142,23 @@
     "u4-D-8.7",
     "u1-A-38"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
+  },
+  {
+   "number": "048a",
+   "slice": 5,
+   "slug": "gate-go-live",
+   "title": "Ворота запуска: переход в работу",
+   "kind": "gate",
+   "after": [
+    "048"
+   ],
+   "parallel_ok": false,
+   "rules": [],
+   "who": [
+    "owner",
+    "client"
+   ]
   },
   {
    "number": "049",
@@ -1161,7 +1167,7 @@
    "title": "Ворота среза 5: первый закрытый месяц",
    "kind": "gate",
    "after": [
-    "048"
+    "048a"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1177,7 +1183,7 @@
    "slug": "u1-A-03",
    "parts": [
     "008",
-    "042"
+    "042a"
    ]
   },
   {

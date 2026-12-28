@@ -73,11 +73,11 @@ function standingOf(rows: readonly StandingRow[], at: string, named: ReadonlySet
 }
 
 export async function settlementGlances(orgId: string, ids: readonly string[]): Promise<Map<string, SettlementGlance>> {
-  const rows: { id: string; kind: string; number: string; date: Date; incomingNumber: string; dueDate: Date | null }[] = ids.length ? await prisma.erpDocument.findMany({
-    where: { organizationId: orgId, id: { in: [...new Set(ids)] } }, select: { id: true, kind: true, number: true, date: true, incomingNumber: true, dueDate: true },
+  const rows: { id: string; kind: string; number: string; date: Date; incomingNumber: string; paperNumber: string; dueDate: Date | null }[] = ids.length ? await prisma.erpDocument.findMany({
+    where: { organizationId: orgId, id: { in: [...new Set(ids)] } }, select: { id: true, kind: true, number: true, date: true, incomingNumber: true, paperNumber: true, dueDate: true },
   }) : []
   return new Map(rows.map((row) => [row.id, {
-    id: row.id, kind: row.kind as SettlementGlance["kind"], number: row.number, date: wallClock(row.date), incomingNumber: row.incomingNumber,
+    id: row.id, kind: row.kind as SettlementGlance["kind"], number: row.number, date: wallClock(row.date), incomingNumber: row.kind === "settlement" ? row.paperNumber : row.incomingNumber,
     // An invoice written before there was a term is to be paid on its own day.
     dueDate: row.kind === "receipt" || row.kind === "sale" ? isoDay(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null,
   }]))

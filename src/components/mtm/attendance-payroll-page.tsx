@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { askJson } from "@/components/mtm/attendance-employee-pay"
 import { Face, FIELD, Notice, Picture, type DocumentPicture } from "@/components/mtm/attendance-document-parts"
+import { PayrollBooks } from "@/components/mtm/attendance-payroll-books"
 import { PAYROLL_API as API, PayrollSlipCard, usePayrollRefusal, type SlipPanel } from "@/components/mtm/attendance-payroll-slip"
 import { PayrollQuestionCard, QUIET, QuestionFrame } from "@/components/mtm/attendance-payroll-question"
 import { usePayslipWords } from "@/components/mtm/payslip-words"
@@ -93,7 +94,7 @@ function ReasonForm({ label, value, busy, problem, act, onChange, onAct, onCance
 /** An approved month: the bank's list, the sheet, the payslips that are out already, the drafts in «Maliyyə». */
 function Payout({ page, waiting, onAsk, onChanged }: { page: Page; /** Whoever has a question since the approval. */ waiting: string[]; onAsk: () => void; onChanged: (said: string) => Promise<void> }) {
   const t = useTranslations("personnelPayroll"), words = usePayslipWords(), refusal = usePayrollRefusal(), month = words.month(page.month)
-  const [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null), [reason, setReason] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null), [reason, setReason] = useState<string | null>(null), [books, setBooks] = useState(false)
   const banked = page.people.filter((one) => one.standing.account && one.result.pay > 0).length, hands = page.people.filter((one) => !one.standing.account && one.result.pay > 0).length
   const act = async (path: string, body: unknown, said: string) => { setBusy(true); setFailed(null); const answer = await askJson(`${API}/${path}`, "POST", body); if (answer.ok) { setReason(null); await onChanged(said) } else setFailed(refusal(answer.body).text); setBusy(false) }
   const tile = (picture: DocumentPicture, name: string, about: string, done = false) => <><Picture name={picture} /><span className="min-w-0"><b className="block leading-tight">{name}</b><span className={cn("mt-0.5 block text-sm leading-snug", done ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{done ? "✓ " : ""}{about}</span></span></>
@@ -101,12 +102,14 @@ function Payout({ page, waiting, onAsk, onChanged }: { page: Page; /** Whoever h
   const due = page.changed.filter((one) => one.difference.net > 0), over = page.changed.filter((one) => one.difference.net <= 0)
   return <section className={CARD} data-testid="payroll-payout">
     <h2 className="text-xl font-bold leading-snug sm:text-2xl">{t("payout.title", { month })}</h2><p className="mt-1 text-muted-foreground">{t("payout.by", { name: page.approved?.by ?? "", date: page.approved ? words.day(page.approved.on.slice(0, 10)) : "" })}</p>
-    <div className="mt-4 grid gap-2.5 @[34rem]:grid-cols-2 @[68rem]:grid-cols-4">
+    <div className="mt-4 grid gap-2.5 @[34rem]:grid-cols-2 @[68rem]:grid-cols-5">
       {banked ? <a href={`${API}/file?month=${page.month}&what=bank`} className={cn(box, live)} data-testid="payroll-bank">{tile("salary", t("payout.bank"), t("payout.bankFor", { count: banked }))}</a> : <div className={box} data-testid="payroll-bank-none">{tile("salary", t("payout.bank"), t("payout.bankNone"))}</div>}
       <a href={`${API}/file?month=${page.month}&what=sheet`} className={cn(box, live)} data-testid="payroll-sheet">{tile("pdf", t("payout.sheet"), hands ? t("payout.sheetFor", { count: hands }) : t("payout.sheetAll"))}</a>
       <div className={box} data-testid="payroll-slips-out">{tile("signed", t("payout.slips"), t("payout.slipsOut"), true)}</div>
       {page.paymentOrders ? <Link href="/finance/pay" prefetch={false} className={cn(box, live)} data-testid="payroll-finance-done">{tile("settlement", t("payout.finance"), t("payout.financeDone", { count: page.paymentOrders }), true)}</Link>
-        : page.finance ? <button type="button" className={cn(box, live)} disabled={busy} data-testid="payroll-finance" onClick={() => void act("finance", { month: page.month }, t("payout.financeSaid"))}>{tile("settlement", t("payout.finance"), t("payout.financeAbout"))}</button> : null}</div>
+        : page.finance ? <button type="button" className={cn(box, live)} disabled={busy} data-testid="payroll-finance" onClick={() => void act("finance", { month: page.month }, t("payout.financeSaid"))}>{tile("settlement", t("payout.finance"), t("payout.financeAbout"))}</button> : null}
+      <button type="button" className={cn(box, live, "aria-expanded:border-orange-600 aria-expanded:bg-card")} aria-expanded={books} data-testid="payroll-books" onClick={() => setBooks(!books)}>{tile("template", t("payout.books"), t("payout.booksAbout"))}</button></div>
+    {books ? <div className="mt-4 border-t pt-4"><PayrollBooks key={page.month} month={page.month} /></div> : null}
     {waiting.length ? <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-l-4 border-l-amber-500 p-4" data-testid="payroll-late"><p className="min-w-0 flex-[1_1_16rem]">{t("late.new", { count: waiting.length, name: waiting[0] })}</p><Button type="button" variant="outline" className={ROUND} data-testid="payroll-late-ask" onClick={onAsk}>{t("late.answer")}</Button></div> : null}
     {page.changed.length ? <div className="mt-5 rounded-2xl border border-l-4 border-l-amber-500 p-4" data-testid="payroll-changed"><h3 className="font-bold">{t("changed.title", { month })}</h3><p className="mt-0.5 text-sm text-muted-foreground">{t("changed.about")}</p>
       <ul className="m-0 mt-2 list-none divide-y p-0">{page.changed.map((one) => <li key={one.id} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0 break-words font-semibold">{one.name}<span className="block text-sm font-normal text-muted-foreground">{t("changed.line", { gross: words.money(one.difference.gross, one.currency), withheld: words.money(one.difference.gross - one.difference.net, one.currency) })}</span></span><b className="whitespace-nowrap tabular-nums">{one.difference.net > 0 ? "+" : "−"}{words.money(Math.abs(one.difference.net), one.currency)}</b></li>)}</ul>
