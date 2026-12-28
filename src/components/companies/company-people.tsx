@@ -8,6 +8,8 @@ import { Link2, Plus, Search, UserMinus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { PANEL } from "@/components/invoices/board/kit"
+import { cn } from "@/lib/utils"
 import { ContactForm } from "@/components/contact-form"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
 
@@ -39,16 +41,24 @@ export function CompanyPeople({
   contacts,
   orgId,
   onChanged,
+  mayEdit = true,
+  adding,
+  onAdding,
 }: {
   company: { id: string; name: string }
   contacts: CompanyPerson[]
   orgId?: string
   /** The company's contacts changed on the server: read the company again. */
   onChanged: () => void | Promise<void>
+  mayEdit?: boolean
+  /** Kept by the page: «Add a contact» of the band opens the same form. */
+  adding?: boolean
+  onAdding?: (open: boolean) => void
 }) {
   const t = useTranslations("companyPeople")
   const router = useRouter()
-  const [addOpen, setAddOpen] = useState(false)
+  const [ownAdding, setOwnAdding] = useState(false)
+  const addOpen = adding ?? ownAdding, setAddOpen = onAdding ?? setOwnAdding
   const [linking, setLinking] = useState(false)
   const [query, setQuery] = useState("")
   const [found, setFound] = useState<FoundContact[] | null>(null)
@@ -135,20 +145,20 @@ export function CompanyPeople({
   // (seen on production 2026-12-07; jsdom lays nothing out and could not show it).
   return (
     <>
-    <Card className="border-none shadow-sm bg-card" data-testid="company-people">
+    <Card className={cn(PANEL, "border-0")} data-testid="company-people">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+          <CardTitle className="text-[17px] font-bold">
             {t("title")} ({contacts.length})
           </CardTitle>
-          <div className="flex flex-wrap gap-2">
+          {mayEdit && <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => (linking ? closeLinking() : setLinking(true))} data-testid="company-people-link">
               <Link2 className="h-3.5 w-3.5 mr-1.5" /> {t("linkExisting")}
             </Button>
             <Button size="sm" onClick={() => setAddOpen(true)} data-testid="company-people-add">
               <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("add")}
             </Button>
-          </div>
+          </div>}
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -218,7 +228,7 @@ export function CompanyPeople({
                     </div>
                   </div>
                 </button>
-                <Button
+                {mayEdit && <Button
                   variant="ghost"
                   size="sm"
                   className="text-muted-foreground"
@@ -226,7 +236,7 @@ export function CompanyPeople({
                   onClick={() => { void remove(contact) }}
                 >
                   <UserMinus className="h-3.5 w-3.5 mr-1.5" /> {t("remove")}
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>
