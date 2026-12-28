@@ -670,6 +670,7 @@ BEGIN
     'team_threads',
     'telegram_staff_actions',
     'telegram_staff_bots',
+    'telegram_staff_groups',
     'telegram_staff_link_tokens',
     'template_distributions',
     'template_personalizations',

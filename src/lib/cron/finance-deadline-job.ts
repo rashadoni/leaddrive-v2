@@ -2,9 +2,10 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { APP_URL } from "@/lib/domains"
-import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { readFinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { loadFinanceTelegramTarget } from "@/lib/finance/telegram-target"
 import { sendDueNotices } from "@/lib/finance/due-notices"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { organizationToday } from "@/lib/finance/today"
@@ -136,7 +137,7 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   // installation-wide chat.
   const notif = readFinanceNotifSettings(org.settings)
   const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
-    ? financeTelegramTarget(notif)
+    ? await loadFinanceTelegramTarget(org.id, notif)
     : null
   if (telegram && expiredContracts.count > 0) {
     await sendFinanceTelegram(

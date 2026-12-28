@@ -468,12 +468,6 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   customFields: { steps: [
     { targetId: "fields-header", titleKey: "headerTitle", descKey: "headerDesc" },
   ]},
-  invoiceSettings: { steps: [
-    { targetId: "inv-settings-header", titleKey: "headerTitle", descKey: "headerDesc" },
-  ]},
-  financeNotifications: { steps: [
-    { targetId: "fin-notif-header", titleKey: "headerTitle", descKey: "headerDesc" },
-  ]},
   voip: { steps: [
     { targetId: "voip-header", titleKey: "headerTitle", descKey: "headerDesc" },
   ]},

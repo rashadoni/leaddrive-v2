@@ -8,18 +8,29 @@ import { normalizeTaxRate } from "@/lib/validation/numeric"
 const PREFIX = "INV-"
 const VAT = 0.18
 
-export interface InvoiceDefaults { numberPrefix: string; paymentTerms: string; /** Of an invoice with VAT: whether it has VAT the person says. */ taxRate: number }
+export interface InvoiceDefaults {
+  numberPrefix: string; paymentTerms: string
+  /** Of an invoice with VAT. */
+  taxRate: number
+  /** Whether a new invoice starts with VAT: only for a company that said itself that it pays it («ƏDV ödəyicisisiniz?»). */
+  includeVat: boolean
+}
+
+/** What a number starts with: letters, digits and the signs a number is written with — anything else would break a file name or a search. */
+export function numberPrefixOf(typed: unknown): string {
+  const prefix = typeof typed === "string" ? typed.trim().replace(/[^\p{L}\d._/-]/gu, "").slice(0, 12) : ""
+  // «INV» and «INV-» are one prefix: the year does not run into the letters.
+  return !prefix ? PREFIX : /[\p{L}\d]$/u.test(prefix) ? `${prefix}-` : prefix
+}
 
 /** `settings` — `Organization.settings` as stored. */
 export function invoiceDefaults(settings: unknown): InvoiceDefaults {
   const invoice = ((settings ?? {}) as { invoice?: Record<string, unknown> }).invoice ?? {}
-  // Letters, digits and the signs a number is written with; anything else would break a file name or a search.
-  const prefix = typeof invoice.numberPrefix === "string" ? invoice.numberPrefix.trim().replace(/[^\p{L}\d._/-]/gu, "").slice(0, 12) : ""
   const terms = normalPaymentTerms(String(invoice.defaultPaymentTerms ?? ""))
   return {
-    // «INV» and «INV-» are one prefix: the year does not run into the letters.
-    numberPrefix: !prefix ? PREFIX : /[\p{L}\d]$/u.test(prefix) ? `${prefix}-` : prefix,
+    numberPrefix: numberPrefixOf(invoice.numberPrefix),
     paymentTerms: (PAYMENT_TERMS as readonly string[]).includes(terms) ? terms : "net30",
     taxRate: normalizeTaxRate(Number(invoice.defaultTaxRate) || 0) || VAT,
+    includeVat: invoice.taxRegime === "vat",
   }
 }

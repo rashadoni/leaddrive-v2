@@ -5,6 +5,8 @@ import { withRls, withRlsAuth } from "@/lib/with-rls"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { companySigner } from "@/lib/company-signer"
 import { TAX_REGIMES } from "@/lib/setup-helper"
+import { LETTER_MAX, unknownPlaces } from "@/lib/invoices/letter"
+import { SHEET_COLOR_IDS } from "@/lib/invoices/look"
 import {
   COMPANY_MARKS,
   MARK_FILE_FIELD,
@@ -24,6 +26,7 @@ import {
  * (src/lib/company-marks.ts); the settings keep their stored names, which the page never sees.
  */
 const text = (max: number) => z.string().max(max).optional()
+const letter = z.string().max(LETTER_MAX).optional()
 const template = z.object({ greeting: text(2000), body: text(10000), closing: text(2000), note: text(2000) }).strict()
 // A picture the page cut the background off is a PNG `data:` URL well under 2 MB; the size is checked on the bytes.
 const mark = z.string().max(3_000_000).optional()
@@ -39,7 +42,6 @@ const invoiceSettingsSchema = z.object({
   companyName: text(200),
   companyAddress: text(500),
   companyVoen: text(50),
-  companyLogoUrl: text(500),
   companyPhone: text(50),
   companyEmail: text(200),
   directorName: text(200),
@@ -56,7 +58,12 @@ const invoiceSettingsSchema = z.object({
   bankCorrAccount: text(50),
   footerNote: text(1000),
   termsAndConditions: text(5000),
+  // «Maliyyə parametrləri» (docs/mockups/finance-settings): the colour of the sheet, and one text of the letter for every
+  // language — "" is «the ready one». `emailTemplates` is how it was kept before; a tab opened then still sends it.
+  accentColor: z.enum(SHEET_COLOR_IDS).optional(),
+  letters: z.object({ az: letter, ru: letter, en: letter }).strict().optional(),
   emailTemplates: z.object({ az: template.optional(), ru: template.optional(), en: template.optional() }).strict().optional(),
+  companyLogoUrl: mark,
   companyStampUrl: mark,
   signerSignatureUrl: mark,
   actSignerSignatureUrl: mark,
@@ -134,8 +141,11 @@ export const PUT = withRlsAuth("settings", "write", async (req: NextRequest, aut
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message, code: "INVALID" }, { status: 400 })
   }
-  const { companyStampUrl, signerSignatureUrl, actSignerSignatureUrl, ...fields } = parsed.data
-  const sent: Record<CompanyMark, unknown> = { stamp: companyStampUrl, signature: signerSignatureUrl, actSignature: actSignerSignatureUrl }
+  const { companyLogoUrl, companyStampUrl, signerSignatureUrl, actSignerSignatureUrl, letters, ...fields } = parsed.data
+  // A place no field of ours fills would reach the customer in its braces.
+  const unknown = Object.values(letters ?? {}).flatMap((one) => unknownPlaces(one ?? ""))
+  if (unknown.length > 0) return NextResponse.json({ error: "Unknown place in the letter", code: "LETTER_PLACE", place: unknown[0] }, { status: 400 })
+  const sent: Record<CompanyMark, unknown> = { stamp: companyStampUrl, signature: signerSignatureUrl, actSignature: actSignerSignatureUrl, logo: companyLogoUrl }
   const changes: MarkChange[] = []
   for (const kind of COMPANY_MARKS) {
     const change = markChangeOf(kind, sent[kind])
@@ -154,7 +164,7 @@ export const PUT = withRlsAuth("settings", "write", async (req: NextRequest, aut
       const rows: Array<{ settings: unknown }> = await tx.$queryRawUnsafe(`SELECT settings FROM organizations WHERE id = $1 FOR UPDATE`, orgId)
       const settings = (rows[0]?.settings ?? {}) as Record<string, unknown>
       const current = (settings.invoice ?? {}) as Record<string, unknown>
-      const next: Record<string, unknown> = { ...current, ...fields }
+      const next: Record<string, unknown> = { ...current, ...fields, ...(letters ? { letters: { ...(current.letters as object | undefined), ...letters } } : {}) }
       for (const change of changes) {
         if (change.action === "keep") continue
         replaced.push({ kind: change.kind, file: current[MARK_FILE_FIELD[change.kind]] })

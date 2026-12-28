@@ -15,7 +15,7 @@ import { getCurrencySymbol } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { vatPercent } from "@/lib/invoices/vat-rate"
 import { actSigner, companySigner } from "@/lib/company-signer"
-import { markDataUrl, readCompanyMark } from "@/lib/company-marks"
+import { invoiceSettingsWithPictures, markDataUrl, readCompanyMark } from "@/lib/company-marks"
 
 export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
@@ -38,7 +38,7 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
     })
 
     const settings = (org?.settings as Record<string, unknown>) || {}
-    const inv = (settings.invoice as Record<string, unknown>) || {}
+    const inv = await invoiceSettingsWithPictures(orgId, (settings.invoice as Record<string, unknown>) || {}, false)
 
     // Determine language
     const { searchParams } = new URL(req.url)
@@ -153,7 +153,7 @@ function generateActHtml(
 
   // Logo block
   const logoHtml = companyLogoUrl
-    ? `<div class="logo-block"><img src="${companyLogoUrl}" alt="${companyName}" style="max-height: 80px; max-width: 250px;" /></div>`
+    ? `<div class="logo-block"><img src="${escHtml(companyLogoUrl)}" alt="${companyName}" style="max-height: 80px; max-width: 250px;" /></div>`
     : `<div class="logo-block"><div class="logo-text">${companyName}</div></div>`
 
   // Items table rows

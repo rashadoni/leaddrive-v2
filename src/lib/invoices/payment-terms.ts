@@ -9,7 +9,7 @@ export function normalPaymentTerms(terms: string): string {
   return terms === "dueOnReceipt" ? "due_on_receipt" : terms
 }
 
-/** The key the words of a term are kept under — `invoices.<key>` of the messages and `paymentTerms` of invoice-html. */
+/** The key the words of a term are kept under — `invoices.<key>` of the messages. */
 export function paymentTermsKey(terms: string): string {
   return normalPaymentTerms(terms) === "due_on_receipt" ? "dueOnReceipt" : terms
 }

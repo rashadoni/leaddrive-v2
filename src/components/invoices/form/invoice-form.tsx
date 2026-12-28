@@ -74,7 +74,7 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
   useEffect(() => {
     let live = true
     fetch("/api/v1/products?active=1").then((response) => (response.ok ? response.json() : null)).then((body) => { if (live) setProducts(((Array.isArray(body?.data) ? body.data : body?.data?.products) ?? []).map((one: FormProduct) => ({ ...one, price: Number(one.price) || 0 }))) }).catch(() => {})
-    askInvoices<{ number: string; paymentTerms: string; taxRate: number; seller?: InvoiceSeller } & Partial<FormOffer>>("/api/v1/invoices/next-number").then((answer) => {
+    askInvoices<{ number: string; paymentTerms: string; taxRate: number; includeVat?: boolean; seller?: InvoiceSeller } & Partial<FormOffer>>("/api/v1/invoices/next-number").then((answer) => {
       if (!live) return
       setOffer({ recentCompanies: answer.recentCompanies ?? [], usedProducts: answer.usedProducts ?? [] })
       setSeller(answer.seller ?? null)
@@ -82,7 +82,7 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
       setNumber(answer.number ?? "")
       setForm((before) => {
         const terms = touched.current.has("terms") || !answer.paymentTerms ? before.terms : answer.paymentTerms
-        return { ...before, terms, taxRate: answer.taxRate > 0 ? answer.taxRate : before.taxRate, dueDate: touched.current.has("dueDate") || terms === "custom" ? before.dueDate : dueOf(before.issueDate, terms) }
+        return { ...before, terms, taxRate: answer.taxRate > 0 ? answer.taxRate : before.taxRate, includeVat: touched.current.has("includeVat") ? before.includeVat : answer.includeVat === true || before.includeVat, dueDate: touched.current.has("dueDate") || terms === "custom" ? before.dueDate : dueOf(before.issueDate, terms) }
       })
     }).catch(() => {})
     return () => { live = false }
@@ -140,7 +140,7 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
     <InvoiceSheet seller={seller} invoice={{
       number, language: form.language, customer: form.company?.name ?? null, customerVoen: form.voen.trim() || null, issueDate: form.issueDate, dueDate: form.dueDate || null, currency: form.currency,
       lines: lines.map((line, index) => ({ name: line.name, description: line.description, quantity: typed(line.quantity) || 0, unitPrice: typed(line.price) || 0, discount: typed(line.discount) || 0, total: totals.lines[index] })),
-      subtotal: totals.subtotal, discount: totals.discountAmount, vat: form.includeVat ? vatPercent(form.taxRate) : null, tax: totals.taxAmount, total: totals.totalAmount, notes: form.notes.trim() || null,
+      subtotal: totals.subtotal, discount: totals.discountAmount, vat: form.includeVat ? vatPercent(form.taxRate) : null, tax: totals.taxAmount, total: totals.totalAmount, notes: form.notes.trim() || null, terms: form.termsAndConditions.trim() || null, footer: form.footerNote.trim() || null,
     }} />
   )
 

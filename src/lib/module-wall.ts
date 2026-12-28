@@ -127,8 +127,8 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Финансы»: the panel and where money is, then who pays whom (owner 2026-12-27, docs/mockups/finance-bank).
   finance: [
-    { id: "money", work: ["finance", "financeBank", "setAside", "cashForecast"], setup: ["financeNotificationsNav"] },
-    { id: "bills", work: ["invoices", "wePay", "eqaime"], setup: ["invoiceSettingsNav"] },
+    { id: "money", work: ["finance", "financeBank", "setAside", "cashForecast"] },
+    { id: "bills", work: ["invoices", "wePay", "eqaime"], setup: ["financeSettingsNav"] },
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [

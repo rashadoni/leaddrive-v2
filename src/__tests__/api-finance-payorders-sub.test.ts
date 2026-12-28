@@ -20,6 +20,8 @@ vi.mock("@/lib/prisma", () => ({
     invoice: { findMany: vi.fn(), updateMany: vi.fn() },
     organization: { findUnique: vi.fn(), update: vi.fn() },
     $executeRaw: vi.fn(),
+    $queryRawUnsafe: vi.fn(),
+    $executeRawUnsafe: vi.fn(),
     $transaction: vi.fn(),
   },
 }))
@@ -354,18 +356,21 @@ describe("PUT /api/finance/payment-orders/notification-settings", () => {
   it("saves valid notification settings", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
-    vi.mocked(prisma.organization.update).mockResolvedValue({} as any)
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([{ settings: { financeNotifications: { billPayments: { enabled: true, channels: ["inApp"] } } } }] as any)
     const body = {
       recipientEmail: "admin@co.az",
       overdue: { enabled: false, channels: ["email"] },
       advance: { enabled: true, channels: ["telegram"], daysBeforeDeadline: 5 },
       paymentOrders: { enabled: true, channels: ["telegram"] },
-      billPayments: { enabled: true, channels: ["telegram"] },
     }
     const res = await notifPut(makeReq("http://localhost/x", "PUT", body))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data.overdue.enabled).toBe(false)
+    // One key of the settings is written, and what the request did not name stays.
+    const [sql, orgId, written] = vi.mocked(prisma.$executeRawUnsafe).mock.calls[0]
+    expect([sql, orgId]).toEqual([expect.stringContaining("'{financeNotifications}'"), "org-1"])
+    expect(JSON.parse(String(written))).toMatchObject({ recipientEmail: "admin@co.az", overdue: { enabled: false }, billPayments: { enabled: true, channels: ["inApp"] } })
   })
 })
 

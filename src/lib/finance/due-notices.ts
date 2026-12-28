@@ -18,10 +18,11 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { financeTelegramTarget, readFinanceNotifSettings, type FinanceNotifCategory, type FinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { readFinanceNotifSettings, type FinanceNotifCategory, type FinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { notifyOverdueBills, notifyOverdueInvoices, notifyUpcomingDeadlines } from "@/lib/finance/telegram-notify"
 import type { FinanceDue } from "@/lib/notifications/crm-notice-text"
 import { organizationToday } from "@/lib/finance/today"
+import { loadFinanceTelegramTarget } from "@/lib/finance/telegram-target"
 import { billsInBooks, stillOwed } from "@/lib/invoices/books-link"
 
 /** Six hours, as long as the job's own step: whatever the zone and the season, exactly one run of the day falls in. */
@@ -30,11 +31,11 @@ const LAST_HOUR = 14
 const DAY_MS = 86_400_000
 
 /** Whether a notice of this category would reach anybody. */
-function reachesSomebody(settings: FinanceNotifSettings, category: FinanceNotifCategory): boolean {
+function reachesSomebody(settings: FinanceNotifSettings, category: FinanceNotifCategory, telegram: boolean): boolean {
   if (!category.enabled) return false
   return category.channels.includes("inApp")
     || (category.channels.includes("email") && settings.recipientEmail !== "")
-    || (category.channels.includes("telegram") && financeTelegramTarget(settings) !== null)
+    || (category.channels.includes("telegram") && telegram)
 }
 
 type Told = "overdueToldFor" | "dueSoonToldFor"
@@ -110,8 +111,9 @@ export async function sendDueNotices(org: { id: string; settings: unknown }, now
   if (hour < FIRST_HOUR || hour >= LAST_HOUR) return told
 
   const settings = readFinanceNotifSettings(org.settings)
+  const telegram = (await loadFinanceTelegramTarget(org.id, settings)) !== null
 
-  if (reachesSomebody(settings, settings.overdue)) {
+  if (reachesSomebody(settings, settings.overdue, telegram)) {
     const bills = await takeBills("overdueToldFor", org.id, { before: today })
     const invoices = await takeInvoices("overdueToldFor", org.id, { before: today })
     await notifyOverdueBills(bills, org.id)
@@ -119,7 +121,7 @@ export async function sendDueNotices(org: { id: string; settings: unknown }, now
     told.overdue = bills.length + invoices.length
   }
 
-  if (reachesSomebody(settings, settings.advance)) {
+  if (reachesSomebody(settings, settings.advance, telegram)) {
     const days = settings.advance.daysBeforeDeadline
     const window = { from: today, before: new Date(today.getTime() + (days + 1) * DAY_MS) }
     const bills = await takeBills("dueSoonToldFor", org.id, window)

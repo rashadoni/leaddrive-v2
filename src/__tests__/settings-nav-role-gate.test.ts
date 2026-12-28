@@ -202,7 +202,7 @@ describe("the Settings block cannot drift back to module-only gating", () => {
 // does, or a sales rep keeps a "Finance overview" entry that opens a page made
 // of refused requests.
 describe("Finance pages follow the role the finance APIs are gated by", () => {
-  const FINANCE_PAGES = ["/finance", "/profitability", "/settings/finance-notifications", "/settings/sales-forecast"]
+  const FINANCE_PAGES = ["/finance", "/profitability", "/finance/settings", "/settings/finance-notifications", "/settings/sales-forecast"]
   const hrefs = (role: Role) => accessibleNavItems(navFor(role)).map((item) => item.href)
 
   it.each(["sales", "support", "ticketing"] as const)("%s is not offered them and cannot open them by URL", (role) => {
@@ -229,7 +229,7 @@ describe("Finance pages follow the role the finance APIs are gated by", () => {
 
   it("each entry names the scope its API is gated by", () => {
     const scopeOf = (href: string) => navItems.find((item) => item.href === href)?.permissionScope
-    expect(FINANCE_PAGES.map(scopeOf)).toEqual(["finance", "profitability", "finance", "budgeting"])
+    expect(FINANCE_PAGES.map(scopeOf)).toEqual(["finance", "profitability", "finance", "finance", "budgeting"])
     // …and the menu's answer is the server's: the same function, the same scope.
     for (const role of ["manager", "sales", "support", "ticketing", "viewer"] as const) {
       for (const href of FINANCE_PAGES) {

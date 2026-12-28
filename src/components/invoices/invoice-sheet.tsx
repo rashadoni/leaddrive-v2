@@ -1,15 +1,18 @@
 "use client"
 
 /**
- * The document as the customer will read it, drawn from what is known now: on the invoice's page and beside the form of a
- * new one (docs/mockups/invoices). Its words are in the language of the document, not of the reader. The file itself —
- * with the stamp, the columns the company added and every page — is the PDF.
+ * The document as the customer will read it, drawn from what is known now: on the invoice's page, beside the form of a new
+ * one (docs/mockups/invoices) and in «Maliyyə parametrləri», where a person presses a place of it to change it
+ * (docs/mockups/finance-settings). Its words are in the language of the document, not of the reader. The file the customer
+ * gets is the same sheet (src/lib/invoice-pdf.ts): a place added here is added there.
  */
-import { invoiceWord } from "@/lib/invoices/default-title"
+import type { CSSProperties, ReactNode } from "react"
+import { CreditCard } from "lucide-react"
+import { sheetHex, sheetLetter } from "@/lib/invoices/look"
 import type { InvoiceSeller } from "@/lib/invoices/screen-data"
+import { sheetDay, sheetLanguage, SHEET_WORDS } from "@/lib/invoices/sheet-words"
 import { cn } from "@/lib/utils"
 import { sumText } from "./board/kit"
-import { formatDate } from "@/lib/format-date"
 
 export interface SheetLine { name: string; description?: string | null; quantity: number; unitPrice: number; discount?: number; total: number }
 export interface SheetInvoice {
@@ -28,71 +31,135 @@ export interface SheetInvoice {
   tax: number
   total: number
   notes?: string | null
+  /** Of this invoice alone: they stand instead of the company's own. */
+  terms?: string | null
+  footer?: string | null
 }
 
-const WORDS = {
-  az: { to: "Kimə", pick: "Müştərini seçin", due: "Son ödəniş günü", date: "Tarix", service: "Xidmət və ya mal", count: "Say", price: "Qiymət", sum: "Cəmi", none: "Hələ sətir yoxdur", noName: "Adsız sətir", net: "ƏDV-siz", subtotal: "Cəmi", discount: "Endirim", vat: "ƏDV", pay: "Ödəniləcək", bank: "Ödəniş üçün", from: "Şirkətinizin adı" },
-  ru: { to: "Кому", pick: "Выберите клиента", due: "Оплатить до", date: "Дата", service: "Услуга или товар", count: "Кол-во", price: "Цена", sum: "Сумма", none: "Строк пока нет", noName: "Без названия", net: "Без НДС", subtotal: "Итого", discount: "Скидка", vat: "НДС", pay: "К оплате", bank: "Для оплаты", from: "Название вашей компании" },
-  en: { to: "Bill to", pick: "Choose the customer", due: "Pay by", date: "Date", service: "Service or goods", count: "Qty", price: "Price", sum: "Amount", none: "No lines yet", noName: "No name", net: "Without VAT", subtotal: "Subtotal", discount: "Discount", vat: "VAT", pay: "To pay", bank: "Payment details", from: "Your company's name" },
-} as const
-type Language = keyof typeof WORDS
+/** The places of the sheet a person may change for every invoice. */
+export const SHEET_PLACES = ["company", "bank", "vat", "due", "number", "sign", "note", "card"] as const
+export type SheetPlace = (typeof SHEET_PLACES)[number]
+/** Draws a place its own way — a button around it; `filled` is false where there is nothing to print yet. */
+export type DrawPlace = (place: SheetPlace, body: ReactNode, filled: boolean) => ReactNode
 
-const MUTED = "text-[#6a625b]"
+export const EMPTY_SELLER: InvoiceSeller = {
+  name: "", voen: "", address: "", phone: "", email: "", bank: "", account: "", bankCode: "", bankSwift: "", bankVoen: "", bankCorr: "",
+  signer: "", signerTitle: "", logo: "", color: sheetHex(null), terms: "", footer: "",
+}
+
+const MUTED = "text-[#6b625b]"
 const GHOST = "text-[#8a8079]"
 
-export function InvoiceSheet({ invoice, seller, small }: { invoice: SheetInvoice; seller: InvoiceSeller | null; small?: boolean }) {
-  const language: Language = invoice.language && invoice.language in WORDS ? (invoice.language as Language) : "az"
-  const w = WORDS[language]
+export function InvoiceSheet({ invoice, seller, small, place, pictures, payable }: {
+  invoice: SheetInvoice; seller: InvoiceSeller | null; small?: boolean
+  place?: DrawPlace
+  /** The signature and the stamp, where the reader may see them. */
+  pictures?: { signature?: string; stamp?: string; missing?: ReactNode }
+  /** The customer sees «Pay by card» on its page. */
+  payable?: boolean
+}) {
+  const language = sheetLanguage(invoice.language)
+  const w = SHEET_WORDS[language]
+  const at: DrawPlace = place ?? ((_, body, filled) => (filled ? body : null))
   const bare = (amount: number) => sumText(amount, invoice.currency, language).replace(/\u00a0[^\u00a0]*$/, "")
-  const day = (value: string | null) => (value ? formatDate(new Date(`${value.slice(0, 10)}T00:00:00.000Z`), language === "en" ? "en-GB" : language, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—")
+  const day = (value: string | null) => sheetDay(value ? `${value.slice(0, 10)}T00:00:00.000Z` : null, language)
+  const figure = (value: number) => String(value).replace(".", language === "en" ? "." : ",")
   const name = seller?.name || w.from
+  const notes = [invoice.notes, invoice.terms || seller?.terms, invoice.footer || seller?.footer].filter((one): one is string => !!one?.trim())
+  const own = [seller?.terms, seller?.footer].filter(Boolean)
   return (
-    <article lang={language} className={cn("grid h-full w-full max-w-[680px] gap-5 rounded bg-white leading-normal text-[#1c1815] shadow-[0_1px_2px_rgb(40_25_10/0.12),0_22px_40px_-26px_rgb(40_25_10/0.6)] [color-scheme:light] [grid-template-rows:auto_auto_1fr_auto_auto]", small ? "p-5 text-[13px]" : "px-4 py-5 text-sm @[480px]:px-9 @[480px]:pb-7 @[480px]:pt-8")} data-testid="invoice-sheet">
-      <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
-        <div className="flex min-w-0 items-center gap-3">
-          {seller?.logo
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={seller.logo} alt="" className="max-h-11 max-w-[120px] object-contain" />
-            : <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#c8450c] text-lg font-bold text-white">{[...name.replace(/[«»"“”„]/g, "").trim()][0]?.toLocaleUpperCase("az") ?? "·"}</span>}
-          <div className="min-w-0"><b className={cn("block font-semibold [overflow-wrap:anywhere]", !seller?.name && GHOST)}>{name}</b>{seller?.voen && <span className={MUTED}>VÖEN {seller.voen}</span>}</div>
+    <article
+      lang={language} data-testid="invoice-sheet" style={{ "--sheet": seller?.color ?? sheetHex(null) } as CSSProperties}
+      className={cn("grid h-full w-full max-w-[680px] gap-5 rounded bg-white leading-normal text-[#1f1a16] shadow-[0_1px_2px_rgb(40_25_10/0.12),0_22px_40px_-26px_rgb(40_25_10/0.6)] [color-scheme:light]", small ? "p-5 text-[13px]" : "content-start px-4 py-5 text-sm @[480px]:px-8 @[480px]:pb-7 @[480px]:pt-8")}
+    >
+      <header className="grid gap-x-5 gap-y-3 @[420px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        {at("company", (
+          <span className="flex min-w-0 items-start gap-3">
+            {seller?.logo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={seller.logo} alt="" className="max-h-12 max-w-[120px] shrink-0 object-contain" />
+              : <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-[var(--sheet)] text-xl font-bold text-white">{sheetLetter(name)}</span>}
+            <span className="min-w-0">
+              <b className={cn("block text-[15px] font-semibold [overflow-wrap:anywhere]", !seller?.name && GHOST)}>{name}</b>
+              {seller?.voen && <span className={cn("block text-[13px]", MUTED)}>VÖEN {seller.voen}</span>}
+              {!small && [seller?.address, seller?.phone, seller?.email].filter(Boolean).map((line) => <span key={line} className={cn("block text-[13px] [overflow-wrap:anywhere]", MUTED)}>{line}</span>)}
+            </span>
+          </span>
+        ), !place || !!(seller?.name && seller.voen))}
+        <div className="min-w-0 @[420px]:text-right">
+          <h2 className={cn("text-[21px] font-bold leading-tight tracking-tight text-[var(--sheet)]", place && "mb-1.5 px-2.5")}>{w.invoice}</h2>
+          {at("number", <><b className="block font-semibold [overflow-wrap:anywhere]">{invoice.number}</b><span className={cn("block text-[13px]", MUTED)}>{day(invoice.issueDate)}</span></>, true)}
         </div>
-        <div className="@[480px]:text-right"><h2 className="text-[21px] font-bold leading-tight tracking-tight">{invoiceWord(language)}</h2><span className={MUTED}>{invoice.number}</span></div>
       </header>
       <div className="grid grid-cols-2 gap-4">
-        <div className="min-w-0"><span className={MUTED}>{w.to}</span><b className={cn("block text-[15px] font-semibold [overflow-wrap:anywhere]", !invoice.customer && GHOST)}>{invoice.customer ?? w.pick}</b>{invoice.customerVoen && <span className={MUTED}>VÖEN {invoice.customerVoen}</span>}</div>
-        <div><span className={MUTED}>{w.due}</span><b className="block text-[15px] font-semibold">{day(invoice.dueDate)}</b><span className={MUTED}>{w.date}: {day(invoice.issueDate)}</span></div>
+        <div className={cn("min-w-0", place && "px-2.5 py-2")}><span className={cn("block text-[13px]", MUTED)}>{w.to}</span><b className={cn("block text-[15px] font-semibold [overflow-wrap:anywhere]", !invoice.customer && GHOST)}>{invoice.customer ?? w.pick}</b>{invoice.customerVoen && <span className={cn("text-[13px]", MUTED)}>VÖEN {invoice.customerVoen}</span>}</div>
+        <div className="min-w-0 text-right">{at("due", <><span className={cn("block text-[13px]", MUTED)}>{w.due}</span><b className="block text-[15px] font-semibold">{day(invoice.dueDate)}</b></>, true)}</div>
       </div>
       <table className="w-full border-collapse self-start tabular-nums">
-        <thead><tr className="border-b-2 border-[#1c1815] text-[13px] text-[#6a625b]"><th className="pb-1.5 text-left font-medium">{w.service}</th><th className="pb-1.5 pl-3 text-right font-medium">{w.count}</th><th className="hidden pb-1.5 pl-3 text-right font-medium @[480px]:table-cell">{w.price}</th><th className="pb-1.5 pl-3 text-right font-medium">{w.sum}</th></tr></thead>
+        <thead><tr className="border-b-2 border-[var(--sheet)] text-[13px] text-[#6b625b]"><th className={cn("pb-1.5 text-left font-medium", place && "pl-2.5")}>{w.service}</th><th className="pb-1.5 pl-3 text-right font-medium">{w.count}</th><th className="hidden pb-1.5 pl-3 text-right font-medium @[480px]:table-cell">{w.price}</th><th className={cn("pb-1.5 pl-3 text-right font-medium", place && "pr-2.5")}>{w.sum}</th></tr></thead>
         <tbody>
-          {invoice.lines.length === 0 && <tr><td colSpan={4} className={cn("border-b border-[#e6e2de] py-2.5", GHOST)}>{w.none}</td></tr>}
+          {invoice.lines.length === 0 && <tr><td colSpan={4} className={cn("border-b border-[#e7e2dd] py-2.5", GHOST)}>{w.none}</td></tr>}
           {invoice.lines.map((line, index) => (
-            <tr key={index} className="border-b border-[#e6e2de] align-top">
-              <td className="py-2.5 [overflow-wrap:anywhere]">{line.name || <span className={GHOST}>{w.noName}</span>}{line.description && <span className={cn("block whitespace-pre-line text-[13px]", MUTED)}>{line.description}</span>}</td>
-              <td className="whitespace-nowrap py-2.5 pl-3 text-right">{String(line.quantity).replace(".", language === "en" ? "." : ",")}</td>
+            <tr key={index} className="border-b border-[#e7e2dd] align-top">
+              <td className={cn("py-2.5 [overflow-wrap:anywhere]", place && "pl-2.5")}>{line.name || <span className={GHOST}>{w.noName}</span>}{line.description && <span className={cn("block whitespace-pre-line text-[13px]", MUTED)}>{line.description}</span>}</td>
+              <td className="whitespace-nowrap py-2.5 pl-3 text-right">{figure(line.quantity)}</td>
               <td className="hidden whitespace-nowrap py-2.5 pl-3 text-right @[480px]:table-cell">{bare(line.unitPrice)}{!!line.discount && <span className={cn("block text-[13px]", MUTED)}>−{line.discount}%</span>}</td>
-              <td className="whitespace-nowrap py-2.5 pl-3 text-right">{bare(line.total)}</td>
+              <td className={cn("whitespace-nowrap py-2.5 pl-3 text-right", place && "pr-2.5")}>{bare(line.total)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <dl className="grid w-full max-w-[320px] gap-1 justify-self-end tabular-nums">
-        {(invoice.discount > 0 || invoice.vat !== null) && <Total label={invoice.discount > 0 ? w.subtotal : w.net} value={bare(invoice.subtotal)} />}
-        {invoice.discount > 0 && <Total label={w.discount} value={`−${bare(invoice.discount)}`} />}
-        {invoice.vat !== null && <Total label={`${w.vat} ${String(invoice.vat).replace(".", language === "en" ? "." : ",")}%`} value={bare(invoice.tax)} />}
-        <div className="mt-1 flex justify-between gap-4 border-t-2 border-[#1c1815] pt-2 text-lg font-bold tracking-tight"><dt>{w.pay}</dt><dd className="whitespace-nowrap" data-testid="sheet-total">{sumText(invoice.total, invoice.currency, language)}</dd></div>
-      </dl>
-      {!small && (invoice.notes || seller?.account || seller?.signer) && (
-        <footer className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 text-[13px]">
-          {invoice.notes && <p className="w-full whitespace-pre-line [overflow-wrap:anywhere]">{invoice.notes}</p>}
-          {seller?.account && <div className="min-w-0"><b className="font-semibold">{w.bank}</b><p className={cn("[overflow-wrap:anywhere]", MUTED)}>{seller.account}{seller.bank && <><br />{seller.bank}</>}</p></div>}
-          {seller?.signer && <p className={cn("@[480px]:text-right", MUTED)}>{seller.signerTitle}<br /><span className="font-medium text-[#1c1815]">{seller.signer}</span></p>}
+      <div className="grid w-full max-w-[320px] gap-1 justify-self-end tabular-nums">
+        {(invoice.discount > 0 || invoice.vat !== null) && <Total inset={!!place} label={invoice.discount > 0 ? w.subtotal : w.net} value={bare(invoice.subtotal)} />}
+        {invoice.discount > 0 && <Total inset={!!place} label={w.discount} value={`−${bare(invoice.discount)}`} />}
+        {at("vat", invoice.vat === null ? <Total label={w.noVat} value={bare(0)} /> : <Total label={`${w.vat} ${figure(invoice.vat)}%`} value={bare(invoice.tax)} />, !!place || invoice.vat !== null)}
+        <div className={cn("mt-1 flex justify-between gap-4 border-t-2 border-[var(--sheet)] pt-2 text-lg font-bold tracking-tight text-[var(--sheet)]", place && "px-2.5")}><span>{w.pay}</span><span className="whitespace-nowrap" data-testid="sheet-total">{sumText(invoice.total, invoice.currency, language)}</span></div>
+      </div>
+      {!small && (
+        <footer className="grid gap-x-6 gap-y-3 empty:hidden">
+          {(place || seller?.account || seller?.signer) && (
+            <div className="grid items-start gap-x-5 gap-y-3 border-t border-[#e7e2dd] pt-4 @[500px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="min-w-0">{at("bank", (
+                <>
+                  <span className={cn("block text-[13px]", MUTED)}>{w.bank}</span>
+                  {seller?.bank && <b className="block font-semibold [overflow-wrap:anywhere]">{seller.bank}</b>}
+                  {[
+                    `IBAN ${seller?.account}`,
+                    [seller?.bankCode && `${w.bankCode} ${seller.bankCode}`, seller?.bankSwift && `SWIFT ${seller.bankSwift}`].filter(Boolean).join(", "),
+                    seller?.bankVoen && `VÖEN ${seller.bankVoen}`,
+                    seller?.bankCorr && `${w.corr} ${seller.bankCorr}`,
+                  ].filter(Boolean).map((line) => <span key={line} className={cn("block text-[13px] [overflow-wrap:anywhere]", MUTED)}>{line}</span>)}
+                </>
+              ), !!seller?.account)}</div>
+              <div className="min-w-0">{at("sign", (
+                <>
+                  {seller?.signerTitle && <span className={cn("block text-[13px]", MUTED)}>{seller.signerTitle}</span>}
+                  <b className="block font-semibold [overflow-wrap:anywhere]">{seller?.signer}</b>
+                  {(pictures?.signature || pictures?.stamp || pictures?.missing) && (
+                    <span className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {pictures.signature && <img src={pictures.signature} alt="" className="max-h-12 max-w-[110px] object-contain" />}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {pictures.stamp && <img src={pictures.stamp} alt="" className={cn("h-24 w-24 object-contain", pictures.signature && "-ml-4")} />}
+                      {pictures.missing}
+                    </span>
+                  )}
+                </>
+              ), !!seller?.signer)}</div>
+            </div>
+          )}
+          {place
+            ? <>{invoice.notes && <Note text={invoice.notes} />}{at("note", own.map((one) => <Note key={one} text={one!} />), own.length > 0)}</>
+            : notes.map((one) => <Note key={one} text={one} />)}
+          {payable && at("card", <span className="inline-flex items-center gap-2 rounded-xl bg-[var(--sheet)] px-4 py-2.5 font-semibold text-white"><CreditCard aria-hidden className="h-[18px] w-[18px]" />{w.payByCard}</span>, true)}
         </footer>
       )}
     </article>
   )
 }
 
-function Total({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between gap-4"><dt className={MUTED}>{label}</dt><dd className="whitespace-nowrap">{value}</dd></div>
+const Note = ({ text }: { text: string }) => <span className="block whitespace-pre-line text-[13px] text-[#6b625b] [overflow-wrap:anywhere]">{text}</span>
+
+function Total({ label, value, inset }: { label: string; value: string; inset?: boolean }) {
+  return <span className={cn("flex w-full justify-between gap-4", inset && "px-2.5")}><span className={MUTED}>{label}</span><span className="whitespace-nowrap">{value}</span></span>
 }

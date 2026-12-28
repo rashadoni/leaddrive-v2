@@ -531,8 +531,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   // One's own hours by task and day: the voice has no reader of time entries yet.
   "boards_my-time": "pending",
   "settings_task-templates": "config",
-  "settings_invoice-settings": "config",
-  "settings_finance-notifications": "config",
+  finance_settings: "config",
   "settings_web-chat": "config",
   "campaign-roi": "surface",
   "support_agent-desktop": "surface",

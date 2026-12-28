@@ -7,14 +7,23 @@ import type { Prisma } from "@prisma/client"
 import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
 import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { prisma } from "@/lib/prisma"
+import { markUrlForPage } from "@/lib/company-marks"
 import { companySigner } from "@/lib/company-signer"
+import { sheetHex } from "@/lib/invoices/look"
 import { REMINDER_WENT } from "@/lib/invoices/board-store"
 import { readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { letterReason, readWhatsappSetting, type LetterReason } from "@/lib/invoices/whatsapp/sender"
 import { organizationToday } from "@/lib/finance/today"
 
 /** Who the document is from (`settings.invoice`): what stands on the sheet, never the stamp or the file names. */
-export interface InvoiceSeller { name: string; voen: string; address: string; bank: string; account: string; signer: string; signerTitle: string; logo: string }
+export interface InvoiceSeller {
+  name: string; voen: string; address: string; phone: string; email: string
+  bank: string; account: string; bankCode: string; bankSwift: string; bankVoen: string; bankCorr: string
+  signer: string; signerTitle: string
+  /** An address the browser may open; the colour of the sheet, as a hex. */
+  logo: string; color: string
+  terms: string; footer: string
+}
 
 export interface SentReminder {
   id: string; at: string; channel: string; status: string; byItself: boolean; recipient: string | null; planDay: number | null; dueOn: string | null
@@ -26,13 +35,15 @@ export interface SentReminder {
 
 const word = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
-export function sellerOf(organizationName: string | null | undefined, settings: unknown): InvoiceSeller {
+export function sellerOf(organizationName: string | null | undefined, settings: unknown, orgId: string): InvoiceSeller {
   const invoice = ((settings ?? {}) as { invoice?: Record<string, unknown> }).invoice ?? {}
   const signer = companySigner(invoice)
-  const logo = word(invoice.companyLogoUrl)
   return {
-    name: word(invoice.companyName) || word(organizationName), voen: word(invoice.companyVoen), address: word(invoice.companyAddress), bank: word(invoice.bankName), account: word(invoice.bankAccount),
-    signer: signer.name ?? "", signerTitle: signer.title ?? "", logo: /^(https:\/\/|\/)/.test(logo) ? logo : "",
+    name: word(invoice.companyName) || word(organizationName), voen: word(invoice.companyVoen), address: word(invoice.companyAddress), phone: word(invoice.companyPhone), email: word(invoice.companyEmail),
+    bank: word(invoice.bankName), account: word(invoice.bankAccount), bankCode: word(invoice.bankCode), bankSwift: word(invoice.bankSwift), bankVoen: word(invoice.bankVoen), bankCorr: word(invoice.bankCorrAccount),
+    signer: signer.name ?? "", signerTitle: signer.title ?? "",
+    logo: markUrlForPage(orgId, invoice, "logo"), color: sheetHex(invoice.accentColor),
+    terms: word(invoice.termsAndConditions), footer: word(invoice.footerNote),
   }
 }
 
@@ -46,7 +57,7 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
     owes ? loadAdvance(orgId, { side: "in", companyId: invoice.companyId, name: invoice.company?.name ?? invoice.recipientName, currency: invoice.currency }) : null,
   ])
   return {
-    seller: sellerOf(org?.name, org?.settings),
+    seller: sellerOf(org?.name, org?.settings, orgId),
     /** Whether every new invoice starts with «CRM özü xatırladır» on. */
     planForNew: readReminderPlan(((org?.settings ?? {}) as { invoice?: { reminderPlan?: unknown } }).invoice?.reminderPlan).on,
     today: organizationToday(org?.settings, new Date()).today.toISOString().slice(0, 10),

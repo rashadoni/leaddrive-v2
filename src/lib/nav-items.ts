@@ -696,9 +696,11 @@ export const navItems: NavItem[] = [
   // currencies drive deal/invoice amounts, custom-fields span every entity), so
   // they stay in Parametrlər. Moving them would 403 the page for a tenant that
   // has crm/finance but not the settings module.
-  // Finance
-  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance", permissionScope: "settings" },
-  { module: "finance", href: "/settings/finance-notifications", icon: Bell, tKey: "financeNotificationsNav", group: "Finance", permissionScope: "finance" },
+  // Finance: the invoice, its letter and what «Finance» tells of are one page since 2026-12-28 (docs/mockups/finance-settings).
+  // The two old addresses only lead there; the search still finds the page by their names.
+  { module: "finance", href: "/finance/settings", icon: SlidersHorizontal, tKey: "financeSettingsNav", searchKeys: ["invoiceSettingsNav", "financeNotificationsNav"], group: "Finance", permissionScope: "finance" },
+  { module: "finance", href: "/settings/invoice-settings", icon: FileSpreadsheet, tKey: "invoiceSettingsNav", group: "Finance", permissionScope: "finance", menuHidden: true },
+  { module: "finance", href: "/settings/finance-notifications", icon: Bell, tKey: "financeNotificationsNav", group: "Finance", permissionScope: "finance", menuHidden: true },
   // Support settings live inside the Support group next to /tickets above.
   // Communication
   { module: "omnichannel", href: "/settings/web-chat", icon: MessageCircle, tKey: "webChatNav", searchKeys: ["webChatNavFormer"], group: "Communication" },

@@ -4,7 +4,10 @@
  * notifier and the nightly deadline job.
  *
  * Telegram goes through the organization's OWN bot into the organization's OWN
- * chat, both stored here. There is deliberately no installation-wide fallback.
+ * chat. Since 2026-12-28 that is the company's one bot (src/lib/telegram-staff)
+ * and a group it was added to, chosen by its name (`telegramVia: "company"`,
+ * telegram-target.ts); a bot and a chat number typed by hand before that go on
+ * working. There is deliberately no installation-wide fallback.
  * Until 2026-10-07 the notifier read one `TELEGRAM_FINANCE_CHAT_ID` for the
  * whole installation, so every tenant's counterparties and amounts were
  * addressed to whoever sat in that one chat. An organization that has not
@@ -22,6 +25,8 @@ export interface FinanceNotifSettings {
   recipientEmail: string
   telegramBotToken: string
   telegramChatId: string
+  /** The chat is a group of the company's own bot; "" — the token above is the bot. */
+  telegramVia: "" | "company"
   overdue: FinanceNotifCategory
   advance: FinanceNotifCategory & { daysBeforeDeadline: number }
   paymentOrders: FinanceNotifCategory
@@ -51,6 +56,7 @@ export const FINANCE_NOTIF_DEFAULTS: FinanceNotifSettings = {
   recipientEmail: "",
   telegramBotToken: "",
   telegramChatId: "",
+  telegramVia: "",
   overdue: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
   advance: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS, daysBeforeDeadline: 7 },
   paymentOrders: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
@@ -112,6 +118,7 @@ export function readFinanceNotifSettings(orgSettings: unknown): FinanceNotifSett
     recipientEmail: asString(saved.recipientEmail),
     telegramBotToken: asString(saved.telegramBotToken),
     telegramChatId: asString(saved.telegramChatId),
+    telegramVia: saved.telegramVia === "company" ? "company" : "",
     overdue: readCategory(saved.overdue, FINANCE_NOTIF_DEFAULTS.overdue),
     advance: { ...advance, daysBeforeDeadline: typeof days === "number" && days >= 1 ? days : advance.daysBeforeDeadline },
     paymentOrders: readCategory(saved.paymentOrders, FINANCE_NOTIF_DEFAULTS.paymentOrders),
@@ -120,13 +127,14 @@ export function readFinanceNotifSettings(orgSettings: unknown): FinanceNotifSett
 }
 
 /**
- * Where this organization's Telegram notices go, or null when it has not
- * configured both a bot and a chat. Null means "send nothing" — never "use a
- * shared chat".
+ * The bot and the chat typed by hand, or null when the organization has not
+ * given both. Where the notices really go is `loadFinanceTelegramTarget`
+ * (telegram-target.ts), which knows the company's own bot as well. Null means
+ * "send nothing" — never "use a shared chat".
  */
 export function financeTelegramTarget(settings: FinanceNotifSettings): FinanceTelegramTarget | null {
   const { telegramBotToken: botToken, telegramChatId: chatId } = settings
-  if (!isTelegramBotToken(botToken) || !isTelegramChatId(chatId)) return null
+  if (settings.telegramVia || !isTelegramBotToken(botToken) || !isTelegramChatId(chatId)) return null
   return { botToken, chatId }
 }
 
@@ -137,4 +145,12 @@ export function exposeFinanceNotifSettings(settings: FinanceNotifSettings): Expo
     telegramBotToken: configured ? TELEGRAM_BOT_TOKEN_MASK : "",
     telegramBotTokenConfigured: configured,
   }
+}
+
+export const FINANCE_NOTIF_ROWS = ["overdue", "advance", "paymentOrders", "billPayments"] as const
+export type FinanceNotifRow = (typeof FINANCE_NOTIF_ROWS)[number]
+
+/** What a row really sends to: a switched-off row sends nowhere, whatever it remembers. */
+export function rowChannels(row: FinanceNotifCategory): FinanceNotifChannel[] {
+  return row.enabled ? (["inApp", "telegram", "email"] as const).filter((channel) => row.channels.includes(channel)) : []
 }

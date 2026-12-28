@@ -101,10 +101,6 @@ vi.mock("@/lib/invoice-calculations", () => ({
 vi.mock("@/lib/invoice-templates", () => ({
   formatMonthYear: vi.fn().mockReturnValue("April 2026"),
 }))
-vi.mock("@/lib/invoice-html", () => ({
-  generateInvoiceHtml: vi.fn().mockReturnValue("<html></html>"),
-  getEmailTemplate: vi.fn().mockReturnValue({ subject: "Invoice", html: "<p>Invoice</p>" }),
-}))
 
 /* ── Imports ──────────────────────────────────────────────────────── */
 import { POST as POST_COMMENT } from "@/app/api/v1/tickets/[id]/comments/route"

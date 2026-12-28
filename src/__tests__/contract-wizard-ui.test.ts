@@ -775,7 +775,7 @@ describe("our details inside the wizard (owner 2026-12-03)", () => {
     await type("wizard-voen", "1307137771")
     expect(container.textContent).toContain("ourIncomplete")
     // no way out to Finance: the old link to the invoice settings is gone
-    expect(container.querySelector('a[href="/settings/invoice-settings"]')).toBeNull()
+    expect(container.querySelector('a[href="/finance/settings"]')).toBeNull()
 
     await click(container.querySelector('[data-testid="wizard-our-fill"]')!)
     expect(inDoc("wizard-our-sheet")).not.toBeNull()

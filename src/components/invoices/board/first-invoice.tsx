@@ -4,7 +4,7 @@
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import { defaultCurrencyCode } from "@/lib/currency"
-import { InvoiceSheet } from "../invoice-sheet"
+import { EMPTY_SELLER, InvoiceSheet } from "../invoice-sheet"
 import { HERO, LIGHT, localDay, useInvoiceWords } from "./kit"
 
 export function FirstInvoice({ canWrite }: { canWrite: boolean }) {
@@ -20,7 +20,7 @@ export function FirstInvoice({ canWrite }: { canWrite: boolean }) {
         </div>
         <div className="max-h-[330px] overflow-hidden @container" aria-label={t("first.sample")} role="img">
           <span className="mb-2 inline-block rounded-full bg-[#ffe3cf] px-2.5 py-0.5 text-[13px] font-semibold text-[#5a2003]">{t("first.sample")}</span>
-          <InvoiceSheet small seller={{ name: t("first.sampleSeller"), voen: "", address: "", bank: "", account: "", signer: "", signerTitle: "", logo: "" }} invoice={{ number: "INV-00001", language: locale, customer: t("first.sampleCustomer"), customerVoen: null, issueDate: localDay(), dueDate: localDay(15), currency: defaultCurrencyCode(), lines, subtotal: 900, discount: 0, vat: null, tax: 0, total: 900 }} />
+          <InvoiceSheet small seller={{ ...EMPTY_SELLER, name: t("first.sampleSeller") }} invoice={{ number: "INV-00001", language: locale, customer: t("first.sampleCustomer"), customerVoen: null, issueDate: localDay(), dueDate: localDay(15), currency: defaultCurrencyCode(), lines, subtotal: 900, discount: 0, vat: null, tax: 0, total: 900 }} />
         </div>
       </div>
     </section>

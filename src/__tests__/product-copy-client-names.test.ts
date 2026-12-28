@@ -31,7 +31,6 @@ const PAYMENT_BANK_FILES = [
   "src/app/api/v1/public/invoices/",
   "src/app/api/v1/settings/online-payment/",
   "src/app/api/cron/kapitalbank-reconcile/",
-  "src/components/invoices/online-payment-settings-card.tsx",
 ]
 const PAYMENT_BANK_NAME = /kapital\s*bank/i
 const CLIENT_NAMES = [/swissmed/i, /\bsocar\b/i, PAYMENT_BANK_NAME]

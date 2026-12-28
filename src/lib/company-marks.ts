@@ -12,6 +12,10 @@
  * address it was given to keep it, and an empty string to take it away — `applyMarkChange` reads those three.
  * A settings JSON from before this module may hold a `data:` URL under the old key; it is still read, and the
  * next save turns it into a file.
+ *
+ * The logo (owner 2026-12-28, docs/mockups/finance-settings) is kept the same way. Unlike a stamp it is no secret inside
+ * the company: whoever sees invoices sees it (`/api/v1/invoices/logo`), and the customer by the link of the invoice. Until
+ * then it could only be an address typed by hand; such an address is still shown on the screen, and no file fetches it.
  */
 import path from "node:path"
 import { createHash, randomBytes } from "node:crypto"
@@ -20,7 +24,7 @@ import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
 import { isSafeOrganizationPathSegment } from "@/lib/upload-path-policy"
 import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 
-export const COMPANY_MARKS = ["stamp", "signature", "actSignature"] as const
+export const COMPANY_MARKS = ["stamp", "signature", "actSignature", "logo"] as const
 export type CompanyMark = (typeof COMPANY_MARKS)[number]
 
 /** The key the settings page reads and sends — a picture's address, or "" when there is none. */
@@ -28,17 +32,20 @@ export const MARK_URL_FIELD: Record<CompanyMark, string> = {
   stamp: "companyStampUrl",
   signature: "signerSignatureUrl",
   actSignature: "actSignerSignatureUrl",
+  logo: "companyLogoUrl",
 }
 /** The key in `settings.invoice` that names the stored file. Only the server writes it. */
 export const MARK_FILE_FIELD: Record<CompanyMark, string> = {
   stamp: "companyStampFile",
   signature: "signerSignatureFile",
   actSignature: "actSignerSignatureFile",
+  logo: "companyLogoFile",
 }
 
 /** A stamp or a signature, as the page sends it after cutting the background: a PNG well under this. */
 export const MARK_MAX_BYTES = 2 * 1024 * 1024
 export const MARK_ROUTE = "/api/v1/settings/invoice/marks"
+export const LOGO_ROUTE = "/api/v1/invoices/logo"
 
 export type MarkImage = { bytes: Buffer; type: "png" | "jpeg" }
 export type MarkProblem = "MARK_INVALID" | "MARK_TOO_LARGE"
@@ -66,8 +73,11 @@ export function markDataUrl(image: MarkImage): string {
 
 /** The address the settings page shows a stored picture at; `v` changes with the file, so a browser never shows the old one. */
 export function markUrl(kind: CompanyMark, fileName: string): string {
-  return `${MARK_ROUTE}/${kind}?v=${createHash("sha256").update(fileName).digest("hex").slice(0, 10)}`
+  return `${kind === "logo" ? LOGO_ROUTE : `${MARK_ROUTE}/${kind}`}?v=${createHash("sha256").update(fileName).digest("hex").slice(0, 10)}`
 }
+
+/** An address typed by hand before the logo became a file: a browser may open it, the server never does. */
+const typedAddress = (value: unknown): value is string => typeof value === "string" && /^(https:\/\/|\/(?!\/))/.test(value.trim())
 
 function marksDirectory(): string {
   return runtimePrivateUploadDirectory("company-marks")
@@ -124,6 +134,7 @@ export function markUrlForPage(orgId: string, invoiceSettings: Record<string, un
   const name = storedName(orgId, kind, invoiceSettings[MARK_FILE_FIELD[kind]])
   if (name) return markUrl(kind, name)
   const legacy = invoiceSettings[MARK_URL_FIELD[kind]]
+  if (kind === "logo" && typedAddress(legacy)) return legacy.trim()
   return typeof legacy === "string" && legacy.startsWith("data:image/") ? legacy : ""
 }
 
@@ -141,6 +152,7 @@ export function markChangeOf(kind: CompanyMark, value: unknown): MarkChange | Ma
   if (typeof value !== "string") return "MARK_INVALID"
   if (value === "") return { kind, action: "remove" }
   if (value.startsWith(`${MARK_ROUTE}/${kind}?`) || value === `${MARK_ROUTE}/${kind}`) return { kind, action: "keep" }
+  if (kind === "logo" && typedAddress(value)) return { kind, action: "keep" }
   if (value.startsWith("data:")) {
     const image = markImageFromDataUrl(value)
     return typeof image === "string" ? image : { kind, action: "replace", image }
@@ -149,13 +161,17 @@ export function markChangeOf(kind: CompanyMark, value: unknown): MarkChange | Ma
 }
 
 /**
- * `settings.invoice` for an invoice's HTML with the stamp as the picture itself — the HTML is a file a client
- * keeps, so it cannot point at an address that needs a session. No stamp — an empty one, as before.
+ * `settings.invoice` for a paper the customer keeps, with the pictures themselves — a file cannot point at an address that
+ * needs a session. `signed` — the signature and the stamp stand on it; without it only the logo does.
  */
-export async function invoiceSettingsWithStamp(orgId: string, invoiceSettings: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const stamp = await readCompanyMark(orgId, invoiceSettings, "stamp").catch((error) => {
-    console.error("[company-marks] stamp unreadable", error)
-    return null
-  })
-  return { ...invoiceSettings, companyStampUrl: stamp ? markDataUrl(stamp) : "" }
+export async function invoiceSettingsWithPictures(orgId: string, invoiceSettings: Record<string, unknown>, signed: boolean): Promise<Record<string, unknown>> {
+  const picture = async (kind: CompanyMark) => {
+    const image = await readCompanyMark(orgId, invoiceSettings, kind).catch((error: unknown) => {
+      console.error(`[company-marks] ${kind} unreadable`, error instanceof Error ? error.name : typeof error)
+      return null
+    })
+    return image ? markDataUrl(image) : ""
+  }
+  const [logo, stamp, signature] = await Promise.all([picture("logo"), signed ? picture("stamp") : "", signed ? picture("signature") : ""])
+  return { ...invoiceSettings, companyLogoUrl: logo || (typedAddress(invoiceSettings.companyLogoUrl) ? invoiceSettings.companyLogoUrl : ""), companyStampUrl: stamp, signerSignatureUrl: signature }
 }

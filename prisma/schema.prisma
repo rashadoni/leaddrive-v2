@@ -26236,8 +26236,27 @@ model TelegramStaffBot {
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   links             TelegramStaffLink[]
+  groups            TelegramStaffGroup[]
 
   @@map("telegram_staff_bots")
+}
+
+/// A group the company's bot was added to (src/lib/telegram-staff/groups.ts): notices of «Finance» go to the one chosen.
+model TelegramStaffGroup {
+  id             String           @id @default(cuid())
+  organizationId String
+  botId          String
+  bot            TelegramStaffBot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  chatId         String
+  title          String
+  addedBy        String?
+  leftAt         DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([botId, chatId])
+  @@index([organizationId])
+  @@map("telegram_staff_groups")
 }
 
 /// An employee's Telegram account linked to the organization's bot. The bot

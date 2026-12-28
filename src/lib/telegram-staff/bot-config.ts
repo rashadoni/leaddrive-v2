@@ -90,6 +90,8 @@ export async function connectStaffBot(orgId: string, userId: string | null, rawT
   // A different bot replacing the old one: links made with the old bot no longer reach anyone.
   if (existing && existing.telegramBotId !== telegramBotId) {
     await prisma.telegramStaffLink.deleteMany({ where: { organizationId: orgId, botId: existing.id } })
+    // Nor is the new one in any group the old one was added to.
+    await prisma.telegramStaffGroup.deleteMany({ where: { organizationId: orgId, botId: existing.id } })
   }
   if (existing) await prisma.telegramStaffBot.update({ where: { id: existing.id }, data })
   else await prisma.telegramStaffBot.create({ data: { id: rowId, organizationId: orgId, ...data } })
