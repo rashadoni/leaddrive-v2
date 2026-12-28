@@ -91,6 +91,9 @@ interface CampaignFormProps {
   onSend?: () => void
   onDelete?: () => void
   onCreatedAndSend?: (campaignId: string) => void
+  /** Opens the given campaign as a new draft with the same recipients and text. */
+  startAsCopy?: boolean
+  onCopied?: (campaignId: string) => void
 }
 
 type RecipientMode = "all" | "contacts" | "leads" | "segment" | "source" | "manual"
@@ -160,7 +163,7 @@ function readWhatsAppTemplateDraft(flowData: unknown): WhatsAppTemplateDraft | n
   }
 }
 
-export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, onSend, onDelete, onCreatedAndSend }: CampaignFormProps) {
+export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, onSend, onDelete, onCreatedAndSend, startAsCopy, onCopied }: CampaignFormProps) {
   const t = useTranslations("campaigns")
   const tf = useTranslations("forms")
   const tc = useTranslations("common")
@@ -284,21 +287,21 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
       // Local time both ways: the submit reads this input as local time too.
       const sa = scheduledAtInputValue(initialData?.scheduledAt)
       setForm({
-        name: initialData?.name || "",
+        name: startAsCopy ? t("copyName", { name: initialData?.name || "" }) : initialData?.name || "",
         description: initialData?.description || "",
         type: initialData?.type || "email",
-        status: initialData?.status || "draft",
+        status: startAsCopy ? "draft" : initialData?.status || "draft",
         subject: initialData?.subject || "",
         templateId: initialData?.templateId || "",
         segmentId: initialData?.segmentId || "",
-        scheduledAt: sa,
+        scheduledAt: startAsCopy ? "" : sa,
         totalRecipients: String(initialData?.totalRecipients ?? ""),
         budget: String(initialData?.budget ?? ""),
       })
       setError("")
       setContactSearch("")
-      setRecipientModeChanged(false)
-      setCopying(false)
+      setRecipientModeChanged(!!startAsCopy)
+      setCopying(!!startAsCopy)
       setSocialPreview(null)
       const savedWhatsAppTemplate = readWhatsAppTemplateDraft(initialData?.flowData)
       setSelectedWhatsAppTemplateKey(
@@ -334,7 +337,8 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
         }).then(r => r.json()).then((j: { success?: boolean; data?: CampaignVariantDraft[] }) => {
           if (j.success && j.data?.length) {
             setVariants(j.data.map((v) => ({
-              id: v.id,
+              // A copy makes variants of its own: with the old ids it would write into the campaign it came from.
+              id: startAsCopy ? undefined : v.id,
               name: v.name,
               subject: v.subject || "",
               templateId: v.templateId || "",
@@ -471,6 +475,9 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
         ? (Number(form.totalRecipients) || recipientCount)
         : recipientCount
       const abTestEnabled = form.type === "email" && isAbTest
+      // The wizard's letter lives in `flowData`: a copy without it would go out as its subject alone.
+      const letter = copying && isObjectRecord(initialData?.flowData) ? initialData.flowData.emailLetter : undefined
+      const copiedLetter = letter ? { wizard: true, emailLetter: letter } : undefined
       const payload = {
         name: form.name,
         description: form.description || undefined,
@@ -485,7 +492,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
         scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : undefined,
         totalRecipients: finalRecipients,
         budget: form.budget ? Number(form.budget) : undefined,
-        flowData: socialFlowData,
+        flowData: form.type === "email" ? copiedLetter : socialFlowData,
         isAbTest: abTestEnabled,
         abTestType: abTestEnabled ? abTestType : undefined,
         testPercentage: abTestEnabled ? testPercentage : undefined,
@@ -526,6 +533,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
       }
 
       onSaved()
+      if (copying && json.data?.id) onCopied?.(json.data.id)
       if (sendAfterSave && !isEdit && json.data?.id && onCreatedAndSend) {
         onCreatedAndSend(json.data.id)
         setSendAfterSave(false)

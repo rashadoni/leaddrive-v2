@@ -948,7 +948,7 @@ const centre = (p, sel) => p.locator(sel[0]).first().evaluate((el) => el.scrollI
 const DC_STATS = ["[data-tour-id='campaigns-stats']", "main"];
 const DC_LIST = ["[data-tour-id='campaigns-list']", "main"];
 const DC_HERO = ["[data-tour-id='campaigns-list'] h3:has-text('Payız kolleksiyası')"];
-const DC_KPIS = ["main .grid:has(.bg-green-500)", "main"];
+const DC_KPIS = ["[data-testid='campaign-results']", "[data-testid='campaign-hero']", "main"];
 const DC_RATES = ["main [data-testid='campaign-delivery-rates']", "main"];
 const DC_MONEY = ["main [data-testid='campaign-money']", "main"];
 
