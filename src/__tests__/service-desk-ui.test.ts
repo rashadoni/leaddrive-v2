@@ -8,7 +8,7 @@ import { act, createElement, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { CaseChat } from "@/components/support/desk/desk-case"
+import { CaseArticles, CaseChat } from "@/components/support/desk/desk-case"
 import { ComplaintCards } from "@/components/support/desk/desk-complaints"
 import { DeadlineTiles } from "@/components/support/desk/desk-deadlines"
 import { DeskHome, type DeskRequest } from "@/components/support/desk/desk-home"
@@ -221,4 +221,11 @@ describe("the customer's portal", () => {
     await press("portal-new-ticket-submit")
     expect(sent.at(-1)!.body).toMatchObject({ subject: "Çatdan", description: "Uzun söhbət" })
   })
+})
+
+it("a request stands when an article about it has a category (the category comes as a whole row, and the card fell on it)", async () => {
+  const category = { id: "c1", organizationId: "o1", name: "Zəmanət", parentId: null, sortOrder: 0 }
+  await show(createElement(CaseArticles, { articles: [{ id: "a1", title: "Zəmanət nəyi əhatə edir?", category }, { id: "a2", title: "Kuryer", category: null }] }))
+  expect(at("case-articles")!.textContent).toContain("Zəmanət nəyi əhatə edir?Zəmanət")
+  expect(at("case-articles")!.textContent).toContain(az.tickets.generalCategory)
 })
