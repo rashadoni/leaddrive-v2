@@ -1,7 +1,7 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { isReserveSource } from "@/lib/erp/reserve"
-import { mayKeep, sourceOpen } from "@/lib/erp/reserve-access"
+import { mayKeep, sourceOpen } from "@/lib/erp/reserve-source"
 import { readKeepSheet } from "@/lib/erp/reserve-store"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
 import { readerHasModule } from "@/lib/org-module-check"

@@ -10,7 +10,9 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { daysLeft, freeOf, inGroup, RESERVE_DAYS, RESERVE_GROUPS, share, untilProblem, type ReserveGroup, type ReserveSource } from "@/lib/erp/reserve"
+import { readAsked, sourceNames } from "@/lib/erp/reserve-source"
 import { openWants, type OpenWant } from "@/lib/erp/reserve-take"
+import { shippedOf } from "@/lib/erp/sale-invoice-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
 const units = (value: unknown) => toUnits(String(value ?? "0"), SCALE.quantity)
@@ -75,38 +77,14 @@ export async function promisedOf(orgId: string, today: string, legalEntityId?: s
   return sums
 }
 
-// What a deal, a quote or an invoice asks for
+// What a deal, a quote or an invoice asks for: read by reserve-source.ts
 
-export interface Asked { kind: ReserveSource; id: string; label: string; counterpartyId: string | null; counterparty: string; paid: boolean; items: { itemId: string; quantity: string; price: string | null }[] }
-interface SourceLine { productId: string | null; quantity: unknown; unitPrice?: unknown; discountPct?: unknown }
-
-/** The goods of a source; services and lines written by hand are not kept on a shelf. A quote's «по желанию» is not promised yet. */
-export async function readAsked(orgId: string, kind: ReserveSource, id: string): Promise<Asked | null> {
-  const company = { select: { name: true } }
-  let head: { label: string; companyId: string | null; company: { name: string } | null; currency: string | null; paid: boolean; lines: SourceLine[] } | null = null
-  if (kind === "deal") {
-    const row = await prisma.deal.findFirst({ where: { organizationId: orgId, id }, select: { name: true, companyId: true, company, currency: true, lineItems: { orderBy: { sortOrder: "asc" }, select: { productId: true, quantity: true, unitPrice: true, discountPct: true } } } })
-    if (row) head = { label: row.name, companyId: row.companyId, company: row.company, currency: row.currency, paid: false, lines: row.lineItems }
-  } else if (kind === "quote") {
-    const row = await prisma.quote.findFirst({ where: { organizationId: orgId, id }, select: { quoteNumber: true, companyId: true, company, currency: true, discountPct: true, deal: { select: { companyId: true, company } }, lineItems: { where: { optional: false }, orderBy: { sortOrder: "asc" }, select: { productId: true, quantity: true, unitPrice: true, lineDiscountPct: true } } } })
-    if (row) head = { label: row.quoteNumber, companyId: row.companyId ?? row.deal?.companyId ?? null, company: row.company ?? row.deal?.company ?? null, currency: row.currency, paid: false, lines: row.lineItems.map((line: SourceLine & { lineDiscountPct?: unknown }) => ({ ...line, discountPct: 100 - (100 - Number(line.lineDiscountPct ?? 0)) * (1 - Number(row.discountPct ?? 0) / 100) })) }
-  } else {
-    const row = await prisma.invoice.findFirst({ where: { organizationId: orgId, id }, select: { invoiceNumber: true, companyId: true, company, currency: true, status: true, items: { orderBy: { sortOrder: "asc" }, select: { productId: true, quantity: true } } } })
-    if (row) head = { label: row.invoiceNumber, companyId: row.companyId, company: row.company, currency: row.currency, paid: row.status === "paid", lines: row.items }
-  }
-  if (!head) return null
-  const goods = new Map(((await prisma.product.findMany({
-    where: { organizationId: orgId, id: { in: head.lines.flatMap((line) => line.productId ?? []) }, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] }, select: { id: true },
-  })) as { id: string }[]).map((one) => [one.id, true]))
-  const sums = new Map<string, { quantity: bigint; price: string | null }>()
-  for (const line of head.lines) {
-    const quantity = Number(line.quantity)
-    if (!line.productId || !goods.has(line.productId) || !(quantity > 0)) continue
-    const price = head.currency === "AZN" && line.unitPrice != null ? (Number(line.unitPrice) * (1 - Number(line.discountPct ?? 0) / 100)).toFixed(SCALE.price) : null
-    const own = sums.get(line.productId)
-    sums.set(line.productId, { quantity: (own?.quantity ?? 0n) + units(quantity.toFixed(3)), price: own?.price ?? price })
-  }
-  return { kind, id, label: head.label, counterpartyId: head.companyId, counterparty: head.company?.name ?? "", paid: head.paid, items: [...sums].filter(([, one]) => one.quantity > 0n).map(([itemId, one]) => ({ itemId, quantity: text(one.quantity), price: one.price })) }
+/** What the sales took of one promise. */
+async function takenOf(db: typeof prisma, orgId: string, reservationId: string): Promise<Map<string, bigint>> {
+  const rows: { itemId: string; quantity: unknown }[] = await db.erpReservationTake.findMany({ where: { organizationId: orgId, reservationId }, select: { itemId: true, quantity: true } })
+  const sums = new Map<string, bigint>()
+  for (const row of rows) sums.set(row.itemId, (sums.get(row.itemId) ?? 0n) + units(row.quantity))
+  return sums
 }
 
 /** Where goods are sold from: the place of the last sale, or the only organization and the main warehouse. */
@@ -135,7 +113,15 @@ export async function readKeepSheet(orgId: string, kind: ReserveSource, id: stri
   ])
   const open = own && daysLeft(today, dayText(own.untilOn)) >= 0 ? own : null
   const place = open ? { legalEntityId: open.legalEntityId, warehouseId: open.warehouseId } : asked.legalEntityId && asked.warehouseId ? { legalEntityId: asked.legalEntityId, warehouseId: asked.warehouseId } : usual
-  const ids = source.items.map((one) => one.itemId)
+  // What was sold of it already is not asked for again: by the promise's own takes, and of an invoice — by every sale that names it.
+  const [took, shipped] = await Promise.all([
+    own ? takenOf(prisma, orgId, own.id) : new Map<string, bigint>(), kind === "invoice" ? shippedOf(orgId, id).then((rows) => new Map(rows.map((row) => [row.itemId, units(row.quantity)]))) : new Map<string, bigint>(),
+  ])
+  const items = source.items.flatMap((one) => {
+    const gone = [took.get(one.itemId) ?? 0n, shipped.get(one.itemId) ?? 0n].reduce((most, part) => (part > most ? part : most), 0n), left = units(one.quantity) - gone
+    return left > 0n ? [{ ...one, quantity: text(left) }] : []
+  })
+  const ids = items.map((one) => one.itemId)
   const [products, wants, stock, author] = await Promise.all([
     prisma.product.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, name: true, unit: true } }) as Promise<{ id: string; name: string; unit: string | null }[]>,
     place ? openWants(prisma, orgId, today, { itemIds: ids, ...place }) : [], shelves(orgId, ids),
@@ -145,7 +131,7 @@ export async function readKeepSheet(orgId: string, kind: ReserveSource, id: stri
   return {
     source: { kind, id, label: source.label, paid: source.paid }, counterpartyId: source.counterpartyId, counterparty: source.counterparty, place, entities, warehouses, today, days: settings.days,
     reservation: open ? { id: open.id, until: dayText(open.untilOn), author: author?.name ?? "" } : null,
-    lines: source.items.map((one) => {
+    lines: items.map((one) => {
       const product = products.find((row) => row.id === one.itemId), there = place ? stock.get(shelfKey({ ...place, itemId: one.itemId })) ?? "0" : "0"
       const others = wants.filter((want) => want.itemId === one.itemId && want.id !== open?.id).map((want) => text(kept.get(`${want.id}|${one.itemId}`) ?? 0n))
       return {
@@ -196,7 +182,9 @@ export async function keepGoods(orgId: string, userId: string, asked: KeepAsked)
       if (own) await tx.erpReservation.updateMany({ where: { organizationId: orgId, id }, data: { ...data, ...(own.until < today ? { createdAt: new Date(), authorId: userId } : {}), updatedAt: new Date() } })
       else await tx.erpReservation.create({ data: { organizationId: orgId, id, ...data, authorId: userId, ...(asked.source ? { [SOURCE_COLUMN[asked.source.kind]]: asked.source.id } : {}) } })
       await tx.erpReservationLine.deleteMany({ where: { organizationId: orgId, reservationId: id } })
-      await tx.erpReservationLine.createMany({ data: items.map((one, index) => ({ organizationId: orgId, reservationId: id, itemId: one.itemId, lineNo: index + 1, quantity: one.quantity })) })
+      // Asked is what is to be kept now; what was sold of the promise before stays in its number, for its takes stay too.
+      const took = own ? await takenOf(tx, orgId, id) : new Map<string, bigint>()
+      await tx.erpReservationLine.createMany({ data: items.map((one, index) => ({ organizationId: orgId, reservationId: id, itemId: one.itemId, lineNo: index + 1, quantity: text(units(one.quantity) + (took.get(one.itemId) ?? 0n)) })) })
       return { id, was: own?.until ?? null }
     })
     await logAudit(orgId, was ? "update" : "create", "erp_reservation", id, source?.label ?? "", { userId, newValue: { until: asked.until, items: items.length, ...(was ? { was } : {}) } })
@@ -246,22 +234,20 @@ export async function readReserved(orgId: string, asked: { group?: ReserveGroup;
   const heads: Head[] = ids.length ? await prisma.erpReservation.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, counterpartyId: true, authorId: true, untilOn: true, dealId: true, quoteId: true, invoiceId: true, warehouseId: true } }) : []
   const named = <T,>(rows: Promise<T[]>) => rows
   const some = (column: "dealId" | "quoteId" | "invoiceId") => heads.flatMap((one) => one[column] ?? [])
-  const [stock, goods, companies, people, warehouses, deals, quotes, invoices] = await Promise.all([
+  const [stock, goods, companies, people, warehouses, sources] = await Promise.all([
     shelves(orgId, wants.map((want) => want.itemId)),
     named<{ id: string; name: string; unit: string | null }>(prisma.product.findMany({ where: { organizationId: orgId, id: { in: wants.map((want) => want.itemId) } }, select: { id: true, name: true, unit: true } })),
     named<{ id: string; name: string }>(prisma.company.findMany({ where: { organizationId: orgId, id: { in: heads.map((one) => one.counterpartyId) } }, select: { id: true, name: true } })),
     named<{ id: string; name: string | null }>(prisma.user.findMany({ where: { organizationId: orgId, id: { in: heads.map((one) => one.authorId) } }, select: { id: true, name: true } })),
     named<{ id: string; name: string }>(prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } })),
-    named<{ id: string; name: string }>(prisma.deal.findMany({ where: { organizationId: orgId, id: { in: some("dealId") } }, select: { id: true, name: true } })),
-    named<{ id: string; quoteNumber: string }>(prisma.quote.findMany({ where: { organizationId: orgId, id: { in: some("quoteId") } }, select: { id: true, quoteNumber: true } })),
-    named<{ id: string; invoiceNumber: string; status: string }>(prisma.invoice.findMany({ where: { organizationId: orgId, id: { in: some("invoiceId") } }, select: { id: true, invoiceNumber: true, status: true } })),
+    sourceNames(orgId, { deal: some("dealId"), quote: some("quoteId"), invoice: some("invoiceId") }),
   ])
   const kept = shared(wants, stock), product = new Map(goods.map((one) => [one.id, one]))
   const all: Reserved[] = heads.map((head) => {
-    const deal = deals.find((one) => one.id === head.dealId), quote = quotes.find((one) => one.id === head.quoteId), invoice = invoices.find((one) => one.id === head.invoiceId)
+    const [kind, sourceId] = head.dealId ? ["deal" as const, head.dealId] : head.quoteId ? ["quote" as const, head.quoteId] : ["invoice" as const, head.invoiceId], source = sourceId ? sources.get(`${kind}|${sourceId}`) : undefined
     return {
-      id: head.id, counterpartyId: head.counterpartyId, counterparty: companies.find((one) => one.id === head.counterpartyId)?.name ?? "", authorId: head.authorId, author: people.find((one) => one.id === head.authorId)?.name ?? "", until: dayText(head.untilOn), paid: invoice?.status === "paid",
-      source: deal ? { kind: "deal", id: deal.id, label: deal.name } : quote ? { kind: "quote", id: quote.id, label: quote.quoteNumber } : invoice ? { kind: "invoice", id: invoice.id, label: invoice.invoiceNumber } : null,
+      id: head.id, counterpartyId: head.counterpartyId, counterparty: companies.find((one) => one.id === head.counterpartyId)?.name ?? "", authorId: head.authorId, author: people.find((one) => one.id === head.authorId)?.name ?? "", until: dayText(head.untilOn), paid: source?.paid === true,
+      source: source && sourceId ? { kind, id: sourceId, label: source.label } : null,
       warehouse: warehouses.length > 1 ? warehouses.find((one) => one.id === head.warehouseId)?.name ?? "" : "",
       lines: wants.filter((want) => want.id === head.id).map((want) => ({ itemId: want.itemId, name: product.get(want.itemId)?.name ?? "", unit: product.get(want.itemId)?.unit ?? "", quantity: text(units(want.left)), kept: text(kept.get(`${want.id}|${want.itemId}`) ?? 0n) })),
     }

@@ -14,6 +14,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { QuoteHero, type QuoteEnd } from "@/components/cpq/card/quote-hero"
+import { KeepGoods } from "@/components/products/keep-goods"
 import { bandActs, quoteGroup } from "@/components/cpq/card/model"
 import { Block } from "@/components/tasks/card/kit"
 import { localDay } from "@/components/invoices/board/kit"
@@ -414,6 +415,9 @@ export default function QuoteDetailPage() {
           </div>
         </div>
       </Block>
+
+      {/* The customer has it: are its goods in the warehouse, and one press that keeps them (ERP card 047f) — only with «Склад» */}
+      {["sent", "viewed", "accepted"].includes(quote.status) && <KeepGoods key={quote.status} kind="quote" id={quoteId} />}
 
       {/* The offer itself: lines in blocks, the totals and the terms beside them */}
       <QuoteBlocksEditor

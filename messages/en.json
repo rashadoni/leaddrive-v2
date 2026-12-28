@@ -824,7 +824,8 @@
     "accountingMonthOutput": "See what each product of the month came to",
     "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
     "accountingWages": "What is owed to people and the State by month",
-    "warehouseLabels": "Price labels with barcodes, from a receipt or by name"
+    "warehouseLabels": "Price labels with barcodes, from a receipt or by name",
+    "warehouseReserved": "Goods promised to customers: whom, how much, until which day"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1505,7 +1506,8 @@
     "accountingMonthOutput": "Cost of what the workshop made",
     "warehouseSupply": "What is running out?",
     "accountingWages": "Wages",
-    "warehouseLabels": "Labels"
+    "warehouseLabels": "Labels",
+    "warehouseReserved": "Kept for whom?"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -35667,7 +35669,9 @@
       "bill_consent_answered": "A payment agreed to or refused",
       "erp_express_check_found": "The check of the books found something new",
       "erp_express_check_missed": "The night check of the books did not run",
-      "erp_supply_order": "Goods have to be ordered"
+      "erp_supply_order": "Goods have to be ordered",
+      "erp_reserve_ends": "Goods kept for a customer end soon",
+      "erp_reserve_released": "The goods I kept were let go"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -44973,6 +44977,21 @@
           "text": "When printed it gets a code of your own. After that the scanner knows it."
         },
         "trouble": "The scanner does not read it? Take the larger label: on the small one the bars are thin. Keep the size at 100 % in the printer's window."
+      },
+      "reserve": {
+        "one": {
+          "name": "Promised it? Keep it",
+          "text": "In a deal, a quote or an invoice press “Keep the goods” and choose the day. What is short stays for the customer when it comes."
+        },
+        "two": {
+          "name": "Not sold to others",
+          "text": "When a colleague makes a sale, the program says for whom the goods are kept and how many are free."
+        },
+        "three": {
+          "name": "The day comes",
+          "text": "The day before, whoever kept the goods is told. Keep them longer, sell or let go. Do nothing, and they are free by themselves."
+        },
+        "trouble": "You need goods kept for somebody else? Press “Let go”: whoever kept them will know."
       }
     },
     "start": {
@@ -51672,6 +51691,108 @@
       "taken": "Another item already has this code: {name}",
       "makeOwn": "Make our own code",
       "label": "Print a label"
+    },
+    "reserve": {
+      "panel": "Warehouse",
+      "name": "Kept for whom?",
+      "none": "Nothing is kept for anybody",
+      "title": "{amount} kept for {customers, plural, one {# customer} other {# customers}}",
+      "titlePlain": "Goods kept for {customers, plural, one {# customer} other {# customers}}",
+      "means": "These goods are in the warehouse and are not sold to anybody else. When the day is over, they are free by themselves.",
+      "groups": {
+        "all": "all",
+        "soon": "end today or tomorrow",
+        "paid": "paid, may be shipped",
+        "waits": "wait for goods"
+      },
+      "find": "Customer or item",
+      "more": "Show more",
+      "nothingHere": "Nothing here",
+      "how": "How to keep goods for a customer?",
+      "howMeans": "Open a deal, a quote or an invoice and press “Keep the goods”. From a sale too: “Only keep for now” on the last step.",
+      "bar": {
+        "mine": "this customer",
+        "others": "others",
+        "free": "free"
+      },
+      "days": "{days, plural, =7 {a week} =14 {2 weeks} =30 {a month} one {# day} other {# days}}",
+      "untilDay": "until {day}",
+      "otherDay": "Another day",
+      "howLong": "How long to keep?",
+      "howLonger": "Keep until which day?",
+      "howLongMeans": "Until that day nobody else may sell it. After it the goods are free by themselves.",
+      "problems": {
+        "UNTIL_WRONG": "Choose the day.",
+        "UNTIL_PAST": "That day is over.",
+        "UNTIL_FAR": "The company keeps goods for no more than {days, plural, one {# day} other {# days}}."
+      },
+      "lastDay": "ends today",
+      "lastTomorrow": "ends tomorrow",
+      "left": "{days, plural, one {# day} other {# days}} left",
+      "kinds": "{count, plural, one {# item} other {# items}}",
+      "keptTitle": "{amount} kept until {day}",
+      "nothingYet": "nothing yet",
+      "enoughTitle": "Everything is in the warehouse",
+      "shortTitle": "{count} of {all} items are short",
+      "show": "How much is there",
+      "hide": "Hide",
+      "keep": "Keep the goods",
+      "sell": "Make a sale",
+      "longer": "Keep longer",
+      "letGo": "Let go",
+      "notNow": "Not now",
+      "confirm": "Keep {amount}",
+      "confirmWait": "Keep when it comes",
+      "confirmLonger": "Keep until {day}",
+      "noCustomer": "Choose the customer's company first: for whom?",
+      "needed": "{amount} needed",
+      "missing": "{amount} short",
+      "waiting": "waiting for {amount}",
+      "enough": "enough",
+      "keptTag": "kept",
+      "comesItself": "What is short stands behind this customer by itself when it comes.",
+      "shortMeans": "You may keep all of it: what is short stays for this customer when it comes.",
+      "order": "Order",
+      "done": {
+        "kept": "Kept until {day}",
+        "longer": "Kept until {day}",
+        "free": "The goods are free"
+      },
+      "source": {
+        "deal": "deal: {label}",
+        "quote": "quote {label}",
+        "invoice": "invoice {label}"
+      },
+      "paid": "paid, ship it",
+      "ofThem": "{kept} in the warehouse so far",
+      "rules": {
+        "days": "How many days at most?",
+        "daysMeans": "One rule for everybody. A seller may choose fewer.",
+        "save": "Save",
+        "saved": "Saved",
+        "wrong": "Type 1 to {most} days.",
+        "paid": "Keep the goods when an invoice is paid",
+        "paidMeans": "Goods of invoices paid from now on are kept without a press."
+      },
+      "refused": {
+        "title": "{asked} cannot be sold: {held} is kept for somebody else",
+        "titleOther": "{asked} cannot be taken: {held} is kept for a customer",
+        "text": "{item}: {stock} in the warehouse, {free} free.",
+        "take": "Take the {free} that are free",
+        "letGo": "Let go what is kept for {customer}",
+        "told": "Whoever kept it will know: {author}.",
+        "row": "{customer}, until {day}"
+      },
+      "draft": {
+        "button": "Only keep for now",
+        "title": "The customer is thinking? Keep the goods",
+        "text": "No sale is written and nothing leaves the warehouse."
+      },
+      "item": {
+        "title": "Kept",
+        "free": "Free: {free}"
+      },
+      "freeOf": "{free} free of {stock}"
     }
   },
   "erpSettings": {
@@ -55852,7 +55973,17 @@
       "CODE_TAKEN": "Another item already has this code.",
       "CODE_NOT_GOODS": "The item with this code is not kept on the warehouse.",
       "CODES_ENDED": "The numbers of your own codes have run out.",
-      "LABELS_TOO_MANY": "No more than 1000 labels at once."
+      "LABELS_TOO_MANY": "No more than 1000 labels at once.",
+      "KEPT_FOR_OTHERS": "There is not so much free: the rest is kept for customers.",
+      "KEPT_OF": "“{item}”: {free} free, the rest is kept for {customers}. The document is not posted.",
+      "RESERVE_NO_CUSTOMER": "Choose the customer's company first.",
+      "RESERVE_EMPTY": "There is nothing to keep.",
+      "RESERVE_AGAIN": "A colleague kept it this very moment. Look again.",
+      "RESERVE_GONE": "These goods are free already.",
+      "SOURCE_NOT_FOUND": "Not found.",
+      "UNTIL_WRONG": "Choose the day.",
+      "UNTIL_PAST": "That day is over.",
+      "UNTIL_FAR": "The company does not keep goods that long."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },

@@ -70,6 +70,8 @@ export const GUIDES = {
   supply: ["low", "count", "documents"],
   // Card 047e: labels with barcodes.
   labels: ["receive", "label", "scan"],
+  // Card 047f: goods kept for customers.
+  reserve: ["reserve", "sale", "count"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],
