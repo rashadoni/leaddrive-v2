@@ -28,7 +28,7 @@ const st = key => { const value = english.attendanceBranchScreen?.[key]; assert.
  * may take one line or several: «personnel-today» takes several, and its window stood over five scenarios (2026-12-23). */
 const personnelVideoSlugs = [...(await readFile('src/content/help/video-assets.ts', 'utf8')).matchAll(/slug:\s*"([a-z0-9-]+)",\s*routes:\s*\[([^\]]*)\]/g)]
   .filter(([, , paths]) => paths.includes('"/mtm/attendance')).map(([, slug]) => slug)
-assert.ok(['personnel-leave', 'personnel-today'].every(slug => personnelVideoSlugs.includes(slug)), 'the help-video registry is not read as expected')
+assert.ok(['personnel-leave', 'personnel-start'].every(slug => personnelVideoSlugs.includes(slug)), 'the help-video registry is not read as expected')
 assert.ok(personnelVideoSlugs.length <= 50, 'more Personnel films than one preference write takes')
 const lt = key => { const value = english.personnelLeave[key]; assert.equal(typeof value, 'string', `Missing label personnelLeave.${key}`); return value }
 const t = (key, vars = {}) => {
