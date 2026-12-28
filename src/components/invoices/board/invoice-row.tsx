@@ -12,14 +12,26 @@ import { Face, useInvoiceWords, type InvoiceWords } from "./kit"
 
 export const actionOf = (row: BoardRow): ActionInvoice => ({
   id: row.id, number: row.number, balance: row.group === "draft" ? row.total : row.balance, total: row.total, currency: row.currency, dueDate: row.dueDate, late: row.late,
-  person: row.customer.person, email: row.customer.email, phone: row.customer.phone, language: row.language,
+  person: row.customer.person, email: row.customer.email, phone: row.customer.phone, language: row.language, paidOn: row.said?.kind === "paid" ? row.said.day : null,
 })
 
 export const TONE = { late: "text-red-700 dark:text-red-400", wait: "text-amber-800 dark:text-amber-300", paid: "text-emerald-700 dark:text-emerald-400", draft: "text-muted-foreground", off: "text-muted-foreground" } as const
 
+/** The customer said something on the page of the invoice that is still to be acted on. */
+const saysNow = (row: BoardRow): boolean => !!row.said && (row.group === "late" || row.group === "wait" || (row.group === "paid" && row.said.kind === "question"))
+/** A question and a broken promise are pressing; «we have paid» and a named day wait. */
+export const toneOf = (row: BoardRow): string => (saysNow(row) ? (row.said!.kind === "question" || row.said!.passed ? TONE.late : TONE.wait) : TONE[row.group])
+
 /** The state in words, and what was last heard of it. */
 export function stateWords(row: BoardRow, words: InvoiceWords): { title: string; sub: string } {
   const { t, day } = words
+  // The customer's own word comes before what the calendar says: it is what a person acts on.
+  if (saysNow(row)) {
+    const { kind, passed, day: named } = row.said!
+    if (kind === "question") return { title: t("state.question"), sub: t("state.questionText") }
+    if (kind === "paid") return { title: t("state.saidPaid"), sub: t("state.saidPaidText") }
+    return { title: t(passed ? "state.saidPassed" : "state.saidLater", { day: day(named) }), sub: t("state.saidLaterText") }
+  }
   if (row.group === "late") return { title: t("state.late", { days: row.late ?? 0 }), sub: row.reminded?.answered ? t("state.answered", { day: day(row.reminded.answered) }) : row.reminded ? t(row.reminded.read ? "state.readWhatsapp" : row.reminded.channel === "whatsapp" ? "state.remindedWhatsapp" : "state.reminded", { day: day(row.reminded.at) }) : t("state.notReminded") }
   if (row.group === "wait") return {
     title: row.late === null ? t("state.noDay") : row.late >= 0 ? t("state.today") : t("state.left", { days: -row.late }),
@@ -35,6 +47,8 @@ export const rowClass = (first: boolean, className?: string) => cn(ROW, !first &
 export const ROW_BUTTON = "order-3 h-10 !rounded-xl px-3 text-[14.5px] @[760px]:order-none @[760px]:w-full max-[759px]:[&_svg]:hidden"
 
 const ACT: Record<BoardRow["group"], InvoiceAct | null> = { late: "remind", wait: "pay", draft: "send", paid: null, off: null }
+// A question is answered on the invoice itself; who says they have paid or named a day is not reminded.
+const actOf = (row: BoardRow): InvoiceAct | null => (saysNow(row) ? (row.said!.kind === "question" ? null : row.said!.passed ? "remind" : "pay") : ACT[row.group])
 
 export function InvoiceRow({ row, first, open, canWrite, shipped, onOpen, onDone }: {
   row: BoardRow
@@ -52,7 +66,7 @@ export function InvoiceRow({ row, first, open, canWrite, shipped, onOpen, onDone
   const state = stateWords(row, words)
   const owed = row.group === "late" || row.group === "wait"
   const part = owed && row.paid > 0
-  const act = canWrite ? ACT[row.group] : null
+  const act = canWrite ? actOf(row) : null
   const href = `/invoices/${row.id}`
   return (
     <>
@@ -67,7 +81,7 @@ export function InvoiceRow({ row, first, open, canWrite, shipped, onOpen, onDone
           </span>
         </Link>
         <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none">
-          <b className={cn("flex items-center gap-2 text-[14.5px] font-semibold", TONE[row.group])}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{state.title}</b>
+          <b className={cn("flex items-center gap-2 text-[14.5px] font-semibold", toneOf(row))}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{state.title}</b>
           {state.sub && <span className="block truncate text-[13.5px] leading-snug text-muted-foreground">{state.sub}</span>}
         </div>
         <div className="order-1 text-right tabular-nums @[760px]:order-none">

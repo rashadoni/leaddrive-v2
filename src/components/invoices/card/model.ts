@@ -1,5 +1,6 @@
 /** The invoice as `GET /api/v1/invoices/[id]` answers it, and what its page says of it. Pure, so the tests ask the same. */
 import type { AdvanceSeen } from "@/lib/finance/types"
+import { standing, type InvoiceAnswer, type Standing } from "@/lib/invoices/answers"
 import { groupOf, type BoardGroup } from "@/lib/invoices/board"
 import type { InvoiceSeller, SentReminder } from "@/lib/invoices/screen-data"
 import { daysBetween, heldByAnswer, readReminderPlan } from "@/lib/invoices/reminder-plan"
@@ -27,6 +28,8 @@ export interface CardInvoice {
   /** The company writes its reminders from its own WhatsApp number. */
   whatsapp?: boolean
   advance?: AdvanceSeen | null
+  /** What the customer said on the page of the invoice, the newest first. */
+  answers?: InvoiceAnswer[]
   /** The organization's own day. */
   today?: string
 }
@@ -55,6 +58,14 @@ export function cardAnswer(invoice: CardInvoice, chat: ReminderChat | null): Car
   if (!plan.on && last?.own && last.at > at) return null
   const said = chat?.messages.filter((message) => !message.own).at(-1)
   return { at: said?.at ?? at, text: said?.text || null, person: chat?.person ?? null, conversationId: chat?.conversationId ?? null }
+}
+
+/** What the customer said on the page of the invoice and nobody has acted on yet. */
+export function cardStanding(invoice: CardInvoice, group: BoardGroup): Standing | null {
+  const paidAt = invoice.payments.map((one) => one.createdAt).filter(Boolean).sort().at(-1) ?? null
+  const now = standing(invoice.answers, { today: invoice.today ?? new Date().toLocaleDateString("en-CA"), paidAt })
+  // A paid invoice may still be asked about; of the money there is nothing more to say.
+  return group === "late" || group === "wait" || (group === "paid" && now?.answer.kind === "question") ? now : null
 }
 
 /** Which of «Qaralama → Göndərilib → Müştəri açıb → Ödənilib» the invoice has reached. */
