@@ -113,6 +113,11 @@ async function returns(orgId: string, entity: Place, month: string): Promise<Mon
  * the other accounts 202, which no product takes. Null — there is no workshop here.
  */
 async function output(orgId: string, entity: Place, month: string): Promise<MonthCheck | null> {
+  // Most companies have no workshop: their books are not read through for it.
+  const [any] = (await prisma.$queryRaw`
+    SELECT EXISTS (SELECT 1 FROM "erp_facts" f WHERE f."organizationId" = ${orgId} AND f."legalEntityId" = ${entity.id} AND f."account" LIKE '202%')
+        OR EXISTS (SELECT 1 FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${entity.id} AND (e."debit" LIKE '202%' OR e."credit" LIKE '202%')) AS "spent"`) as { spent: boolean }[]
+  if (!any?.spent) return null
   const [made, rows] = (await Promise.all([
     prisma.$queryRaw`
       SELECT DISTINCT f."account", f."itemGroupId" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" = ${PRODUCTION_KIND} AND d."state" = 'posted'
