@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils"
 import { payField, readPay } from "@/lib/mtm/positions"
 import type { SettlementRates } from "@/lib/mtm/final-settlement"
 import { NIGHT_RATES } from "@/lib/mtm/payroll-rules"
-import { commonAnswer, leaveInHand, nightByRule, offdayByRule, overtimeByRule, sickByRule, TAX_LINES, type PayrollFacts, type PayrollQuestion, type QuestionKind } from "@/lib/mtm/payroll"
+import { commonAnswer, leaveByRule, leaveInHand, leaveLacks, leaveLast, nightByRule, offdayByRule, overtimeByRule, sickByRule, TAX_LINES, type PayrollFacts, type PayrollQuestion, type QuestionKind } from "@/lib/mtm/payroll"
 import type { PayrollPersonView } from "@/lib/mtm/payroll-store"
 
 const PICTURE: Record<QuestionKind, DocumentPicture> = { salary: "salary", absent: "deadline", leave: "leave", sick: "certificate", other: "certificate", overtime: "waiting", offday: "waiting", night: "waiting", held: "settlement", taxes: "contract" }
@@ -43,7 +43,7 @@ export function PayrollQuestionCard({ month, view, question, rates, label, other
 }) {
   const t = useTranslations("personnelPayroll"), p = useTranslations("payslip"), words = usePayslipWords(), refusal = usePayrollRefusal(), { facts, answers, currency, name } = view, { kind } = question
   const [mode, setMode] = useState<"ask" | "more" | "hand">("ask"), [busy, setBusy] = useState(false), [problem, setProblem] = useState<{ field: string | null; text: string } | null>(null)
-  const [draft, setDraft] = useState<Record<string, string>>(() => ({ monthly: payField(facts.leave?.monthly ?? null), earned: payField(facts.sick?.earned ?? null), excluded: String(facts.sick?.excluded ?? 0) }))
+  const [draft, setDraft] = useState<Record<string, string>>(() => ({ monthly: payField(facts.leave?.monthly ?? null), last: payField(leaveLast(facts)), earned: payField(facts.sick?.earned ?? null), excluded: String(facts.sick?.excluded ?? 0) }))
   const money = (cents: number) => words.money(cents, currency), symbol = getCurrencySymbol(currency), at = (field: string) => (problem?.field === field ? problem.text : null), set = (key: string, value: string) => { setDraft((current) => ({ ...current, [key]: value })); setProblem(null) }
   const typed = (key: string) => { const read = readPay(draft[key] ?? ""); return read.ok ? read.cents : null }
 
@@ -76,12 +76,15 @@ export function PayrollQuestionCard({ month, view, question, rates, label, other
     title = facts.noMarks ? t("question.absent.noMarks", { name, count: of }) : t("question.absent.title", { name, days: words.days(facts.absent) }); about = t("question.absent.about", { count: of })
     body = row(button(t("question.absent.yes"), () => void send({ of, paid: true }), "yes", facts.noMarks), button(t("question.absent.no"), () => void send({ of, paid: false }), "no", !facts.noMarks), <Button key="fix" asChild variant="ghost" className="h-auto min-h-12 rounded-full text-[15px]"><Link href={`/mtm/attendance/timesheet?month=${month}`} prefetch={false}>{t("question.absent.fix")}</Link></Button>)
   } else if (kind === "leave") {
-    const leave = facts.leave!, of = leave.days, monthly = typed("monthly"), counted = monthly ? leaveInHand(facts, answers, rates, monthly) : null
-    title = t("question.leave.title", { name, days: spans(leave.spans) }); about = leave.monthly === null ? t("question.leave.unknown") : t("question.leave.about", { count: of, monthly: money(leave.monthly) })
-    const answer = (given: string | null) => void send({ of, monthly: draft.monthly, given })
-    body = <div className="space-y-4">{leave.monthly === null || mode === "hand" || draft.monthly !== payField(leave.monthly) ? field("monthly", t("question.leave.monthly"), { hint: t("question.leave.monthlyHint") }) : null}
+    // Without a working day in the month there is nothing to compare with, and the sum itself is asked for.
+    const leave = facts.leave!, of = leave.days, lacks = leaveLacks(facts), monthly = typed("monthly"), last = typed("last"), cents = typed("cents"), known = leaveLast(facts)
+    const due = monthly ? leaveByRule(facts, monthly, last !== null && last !== known ? last : undefined) : null, by = lacks === "norm" ? cents && { cents } : due && { monthly: monthly!, ...(last !== null && last !== known ? { last } : {}) }, counted = by ? leaveInHand(facts, answers, rates, by) : null
+    title = t("question.leave.title", { name, days: spans(leave.spans) })
+    about = lacks === "norm" ? t("question.leave.noNorm") : <>{due ? t("question.leave.about", { count: of, sum: money(due.cents) }) : null}{due && due.floor !== null ? <span className="mt-1 block text-sm" data-testid="payroll-leave-compared">{t("question.leave.compared", { average: money(due.average), floor: money(due.floor) })}</span> : null}{leave.monthly === null ? <span className="mt-1 block">{t("question.leave.unknown")}</span> : null}{lacks === "last" ? <span className="mt-1 block">{t("question.leave.unknownLast")}</span> : null}</>
+    const answer = (given: string | null) => void send(lacks === "norm" ? { of, cents: draft.cents ?? "", given } : { of, monthly: draft.monthly, last: draft.last ?? "", given }), changed = draft.monthly !== payField(leave.monthly) || draft.last !== payField(known)
+    body = <div className="space-y-4">{lacks === "norm" ? field("cents", t("question.leave.cents")) : leave.monthly === null || lacks === "last" || mode === "hand" || changed ? <div className="flex flex-wrap gap-3">{field("monthly", t("question.leave.monthly"), { hint: t("question.leave.monthlyHint") })}{field("last", t("question.leave.last"), { hint: t("question.leave.lastHint") })}</div> : null}
       {mode === "more" ? <form className="space-y-3.5" onSubmit={(event) => { event.preventDefault(); answer(draft.given ?? "") }}>{field("given", t("question.leave.given"), { hint: counted === null ? undefined : t("question.leave.givenHint", { sum: money(counted) }) })}{row(<Button key="save" type="submit" className="min-h-12 rounded-full px-6 text-[15px]" disabled={busy} data-testid="payroll-answer-given">{t("question.write")}</Button>, <Button key="back" type="button" variant="ghost" className="min-h-12 rounded-full" disabled={busy} onClick={() => setMode("ask")}>{t("back")}</Button>)}</form>
-        : row(button(t("question.leave.before"), () => { set("given", draft.given ?? payField(counted)); setMode("more") }, "yes", true), button(t("question.leave.with"), () => answer(null), "no"), leave.monthly !== null && mode === "ask" ? <button key="monthly" type="button" className={QUIET} disabled={busy} onClick={() => setMode("hand")}>{t("question.leave.change")}</button> : null)}</div>
+        : row(button(t("question.leave.before"), () => { set("given", draft.given ?? payField(counted)); setMode("more") }, "yes", true), button(t("question.leave.with"), () => answer(null), "no"), leave.monthly !== null && !lacks && !changed && mode === "ask" ? <button key="monthly" type="button" className={QUIET} disabled={busy} onClick={() => setMode("hand")}>{t("question.leave.change")}</button> : null)}</div>
   } else if (kind === "sick") {
     const sick = facts.sick!, of = sick.days, earned = typed("earned"), excluded = /^\d+$/.test((draft.excluded ?? "").trim()) ? Number(draft.excluded) : null, counted = sickByRule(facts, earned ?? 0, excluded ?? 0), refused = counted && "refused" in counted ? counted.refused : null, known = mode === "ask" && sick.earned !== null && sick.record && !refused && facts.salary !== null
     const state = sick.days - sick.companyDays
@@ -124,6 +127,6 @@ export function PayrollQuestionCard({ month, view, question, rates, label, other
   return <QuestionFrame testId="payroll-question" picture={PICTURE[kind]} left={label} title={title} about={about}
     foot={common || mayFinishLater ? <>{common ? <button type="button" className={QUIET} disabled={busy} data-testid="payroll-common" onClick={() => void send(undefined, [view.id, ...others], true)}>{t(`question.common.${kind as "absent"}`, { count: others.length + 1 })}</button> : null}{mayFinishLater ? <button type="button" className={cn(QUIET, "ml-auto text-muted-foreground dark:text-muted-foreground")} disabled={busy} data-testid="payroll-later" onClick={onLater}>{t("question.later")}</button> : null}</> : undefined}>
     {facts.salary === null && (kind === "overtime" || kind === "offday" || kind === "night" || kind === "sick") ? <p className="mb-3 text-sm text-muted-foreground">{t("question.salaryFirst")}</p> : null}
-    {body}{problem && !problem.field ? <p className="mt-3 text-sm font-medium text-destructive" role="alert" data-testid="payroll-question-error">{problem.text}</p> : problem && problem.field && !["pay", "monthly", "given", "earned", "excluded", "cents", ...TAX_LINES].includes(problem.field) ? <p className="mt-3 text-sm font-medium text-destructive" role="alert">{problem.text}</p> : null}
+    {body}{problem && !problem.field ? <p className="mt-3 text-sm font-medium text-destructive" role="alert" data-testid="payroll-question-error">{problem.text}</p> : problem && problem.field && !["pay", "monthly", "last", "given", "earned", "excluded", "cents", ...TAX_LINES].includes(problem.field) ? <p className="mt-3 text-sm font-medium text-destructive" role="alert">{problem.text}</p> : null}
   </QuestionFrame>
 }

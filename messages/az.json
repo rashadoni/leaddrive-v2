@@ -56106,13 +56106,19 @@
       },
       "leave": {
         "title": "{name}: məzuniyyət {days}. Pulu əvvəlcədən verilib?",
-        "about": "{count, plural, other {# gün, orta aylıq {monthly}. Verilibsə, həmin məbləğ indiki ödənişdən çıxılacaq.}}",
+        "about": "{count, plural, other {# gün, {sum}. Verilibsə, həmin məbləğ indiki ödənişdən çıxılacaq.}}",
+        "compared": "Orta maaşla {average}, müqavilədəki maaşla {floor} çıxır: böyük olan ödənilir.",
         "unknown": "Son 12 ayın orta maaşı proqramda yoxdur, onu yazın.",
+        "unknownLast": "Məzuniyyət başlayan gün üçün maaş proqramda yoxdur, onu yazın.",
+        "noNorm": "Bu ay üçün iş günü yazılmayıb, ona görə məzuniyyəti maaşla müqayisə etmək olmur. İş qrafikini yazın, ya da məbləği özünüz yazın.",
         "before": "Bəli, əvvəlcədən verilib",
         "with": "Xeyr, maaşla birlikdə verilsin",
-        "change": "Orta maaşı dəyiş",
+        "change": "Hesabı dəyiş",
         "monthly": "Orta aylıq maaş",
         "monthlyHint": "Məzuniyyətdən əvvəlki 12 tam ay",
+        "last": "Müqavilədəki aylıq maaş",
+        "lastHint": "Məzuniyyət başlayanda: maaş, daimi əlavə və daimi mükafat. Birdəfəlik mükafat daxil deyil",
+        "cents": "Məzuniyyət pulu, vergidən əvvəl",
         "given": "Nə qədər verilib",
         "givenHint": "Vergilərdən sonra {sum} düşür"
       },
@@ -56490,6 +56496,10 @@
       "salary": "{monthly} : {of} iş günü × {worked} gün",
       "salaryChanged": "Ay ərzində maaş dəyişib, orta {monthly} : {of} iş günü × {worked} gün",
       "leave": "{count, plural, other {# gün. Orta aylıq {monthly} : 30,4 × #}}",
+      "leaveSalary": "Maaşla: {monthly} : {of} iş günü × {worked} = {sum}",
+      "leaveSalarySum": "{count, plural, other {Maaşla: # iş günü = {sum}}}",
+      "leaveTopUp": "Məzuniyyət pulu maaşdan az olmur, fərq {sum}",
+      "leaveMore": "Böyük olan ödənilir",
       "trip": "{count, plural, other {# iş günü. Son iki ay {earned} : {of} iş günü × #}}",
       "sick": "{count, plural, other {# gün, bir gün {daily}}}",
       "overtime": "{hours}, iki qat. Ayın norması {norm}",
@@ -56523,7 +56533,9 @@
       "salary": "Aylıq maaş",
       "worked": "İşlədiyi gün",
       "of": "Ayda iş günü",
-      "hint": "Məzuniyyət və xəstəlik ayrıca ödənilir. Hələ ödənilməyibsə, «Başqa ödəniş və tutulma»da əlavə edin."
+      "hint": "Məzuniyyət və xəstəlik ayrıca ödənilir. Hələ ödənilməyibsə, «Başqa ödəniş və tutulma»da əlavə edin.",
+      "taken": "{count, plural, other {Bu ay # gün məzuniyyətdə olub: {sum}. Bu pul əvvəlcədən verilibsə, heç nə etməyin.}}",
+      "takenAdd": "Verilməyib, əlavə et"
     },
     "leave": {
       "title": "İstifadə olunmamış məzuniyyət",

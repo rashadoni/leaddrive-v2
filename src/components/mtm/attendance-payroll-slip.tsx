@@ -47,7 +47,7 @@ export function PayslipLines({ lines, currency, under }: { lines: readonly Payro
     return own.length ? <section className="mt-4"><h4 className="text-sm font-semibold text-muted-foreground">{title}</h4>
       <ul className="m-0 list-none divide-y p-0">{own.map((line) => { const how = words.how(line, currency); return <li key={line.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5" data-testid={`payroll-line-${line.key.split(".")[0]}`}>
         <span className="break-words font-semibold leading-snug">{words.name(line)}</span><span className="whitespace-nowrap font-bold tabular-nums">{line.cents < 0 ? "−" : sign}{words.sum(Math.abs(line.cents))}</span>
-        {how ? <span className="col-span-2 text-sm leading-snug text-muted-foreground">{how}</span> : null}{under?.(line)}</li> })}</ul></section> : null
+        {how ? <span className="col-span-2 whitespace-pre-line text-sm leading-snug text-muted-foreground">{how}</span> : null}{under?.(line)}</li> })}</ul></section> : null
   }
   return <>{part(["paid"], p("paid"), "")}{part(["withheld", "held"], p("withheld"), "−")}{part(["given"], p("given"), "−")}{part(["adjust"], p("adjust"), "+")}</>
 }

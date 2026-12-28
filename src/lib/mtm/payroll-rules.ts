@@ -89,6 +89,49 @@ export const tripPay = (earned: number, workDays: number, days: number) => (work
 /** The average month over 30,4 for each calendar day; the days of each month are that month's income (answer 4). */
 export const leavePay = (monthly: number, days: number) => part(monthly, days * 10, 304)
 
+/**
+ * From this day a leave is not paid less than the salary for the working days inside it (Labour Code, art. 111; the
+ * accountant's answer of 2026-12-28, docs/module-plans/MEZUNIYYET_AUDITI_AZ.md). A leave that began earlier keeps the average
+ * alone: whether the change reaches it, nothing we could read says. The day itself is from one article about the law of
+ * 30.12.2025, not from its text: to be put right here if the official one names another.
+ */
+export const LEAVE_FLOOR_FROM = "2026-01-16"
+/** One leave inside one month. */
+export interface LeavePart {
+  /** Its first day, in whatever month that is. */
+  from: string
+  /** The calendar days it is charged for, and the working days of the person's own schedule among them. */
+  days: number
+  workDays: number
+  /** The monthly pay of the contract in force on its first day; null — none is written. */
+  last: number | null
+}
+export interface LeaveDue {
+  cents: number
+  average: number
+  /** What the salary gives for the same working days; null — the rule does not reach these days. */
+  floor: number | null
+}
+/**
+ * Leave pay of one month: for each leave in it the larger of the average for its calendar days and the salary for its
+ * working days. Months are compared apart and only then added up; the month's own norm is the whole month's, not what is left
+ * of it. Compared exactly, rounded once. Null — there is something to compare with and it is not known: no salary for the day
+ * the leave began, or no working day on the month's schedule.
+ */
+export function leaveDue(monthly: number, parts: readonly LeavePart[], norm: number): LeaveDue | null {
+  const days = parts.reduce((sum, one) => sum + one.days, 0), average = leavePay(monthly, days), under = parts.filter((one) => one.from >= LEAVE_FLOOR_FROM)
+  if (!under.length) return { cents: average, average, floor: null }
+  if (norm <= 0 || under.some((one) => one.workDays > 0 && one.last === null)) return null
+  // Both sums over 304 × the norm: a fraction of a qəpik decides nothing by being rounded early.
+  const by = BigInt(304) * BigInt(norm), two = BigInt(2), round = (sum: bigint) => Number((sum * two + by) / (by * two))
+  let due = BigInt(0), floor = BigInt(0)
+  for (const one of parts) {
+    const mean = BigInt(monthly) * BigInt(one.days * 10) * BigInt(norm), own = one.from >= LEAVE_FLOOR_FROM ? BigInt(one.last ?? 0) * BigInt(one.workDays) * BigInt(304) : BigInt(0)
+    due += own > mean ? own : mean; floor += own
+  }
+  return { cents: round(due), average, floor: round(floor) }
+}
+
 // ── What is held back ────────────────────────────────────────────────────────────────────────────────────────
 
 /** Alimony is a share of what is left after the income tax, before the insurance (answer 9). */

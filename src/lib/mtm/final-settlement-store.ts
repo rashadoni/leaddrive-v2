@@ -19,17 +19,19 @@ import { readAttendanceProjectionInTransaction } from "@/lib/mtm/attendance-repo
 import { readAttendanceRules } from "@/lib/mtm/attendance-rule-store"
 import { attendanceRuleForDate } from "@/lib/mtm/attendance-rules"
 import { addDateKeyDays } from "@/lib/mtm/mobile-week"
-import { addLeaveMonths, leaveYearsLeft } from "@/lib/mtm/leave-year"
-import { leaveSpanTone, readLeaveFacts } from "@/lib/mtm/leave-store"
+import { addLeaveMonths, leaveChargedDates, leaveYearsLeft } from "@/lib/mtm/leave-year"
+import { leaveAverage, leavePartsOf } from "@/lib/mtm/leave-pay"
+import { leaveSpanTone, readLeaveFacts, readLeaveHolidays } from "@/lib/mtm/leave-store"
 import { resolveWorkCalendarDay, workCalendarDateKey, type WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import { openPaperFields } from "@/lib/mtm/employee-documents-store"
 import { templateSum, type BonusFields } from "@/lib/mtm/employee-templates"
 import { payHistoryOf } from "@/lib/mtm/employment-changes-store"
+import { leaveDue } from "@/lib/mtm/payroll-rules"
 import { requirePayAccess } from "@/lib/mtm/pay-store"
 import { auditExit, exitCard, openSettlement, ownExit, sealSettlement, type OwnExit } from "@/lib/mtm/employment-exits-store"
 import {
-  calculateSettlement, keptDraft, readSettlementInput, settlementDraft, SETTLEMENT_MONTHS,
+  calculateSettlement, keptDraft, readSettlementInput, settlementDraft, SETTLEMENT_MONTHS, SETTLEMENT_NAME_MAX,
   type SettlementCase, type SettlementDraft, type SettlementKnown, type SettlementResult,
 } from "@/lib/mtm/final-settlement"
 
@@ -39,6 +41,8 @@ const dayOf = (value: Date) => value.toISOString().slice(0, 10)
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const lastOf = (month: string) => dayOf(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)))
 /** The lines the CRM adds by itself, in the language of the sheet they are printed on. */
+const TAKEN_NAME = (spans: ReadonlyArray<{ from: string; to: string }>) => `Məzuniyyət haqqı, ${spans.map((one) => (one.from === one.to ? dotted(one.from) : `${dotted(one.from)}–${dotted(one.to)}`)).join(", ")}`.slice(0, SETTLEMENT_NAME_MAX)
+const dotted = (day: string) => day.split("-").reverse().join(".")
 const PAPER_NAMES = { addition: "Əvəzetmə əlavəsi", bonus: (number: string) => `Mükafat, əmr № ${number}` }
 
 /** Whole days away in a month: what was really paid for them, only the accountant knows. */
@@ -52,7 +56,13 @@ export interface SettlementPage {
   /** Sent back with a save: somebody else's calculation is not written over unseen. */
   version: string | null
   months: SettlementMonthAbout[]
-  last: { month: string; /** Days not worked: leave, illness, absence. */ away: { leave: number; sick: number; absent: number }; /** Days still ahead, taken as worked. */ ahead: number }
+  last: {
+    month: string
+    /** Days not worked: leave, illness, absence. */ away: { leave: number; sick: number; absent: number }
+    /** Days still ahead, taken as worked. */ ahead: number
+    /** Leave really taken in the month, by the rule of a month of pay (`leaveDue`) — not the unused days. Whether it was paid before it began, only the accountant knows. Null — none, or not everything it is counted by is known. */
+    taken: { days: number; cents: number; name: string } | null
+  }
   leave: { known: boolean; years: Array<{ from: string; to: string; months: number; spare: number; earned: number }> }
 }
 
@@ -99,7 +109,25 @@ async function lastMonth(tx: Tx, organizationId: string, exit: SettlementCase, c
     if (row?.kind === "UPCOMING") ahead += 1
     return true
   })
-  return { month, monthDays: working.length, workedDays: worked.length, away, ahead }
+  const days = new Set(working)
+  return { month, monthDays: working.length, workedDays: worked.length, away, ahead, isWork: (day: string) => days.has(day) }
+}
+
+/**
+ * What the leave taken in the last month comes to: the same rule as in a month of pay, by the average of the months before
+ * that leave and the salary of its first day. The unused days are not in it: they are paid by the average alone.
+ */
+async function takenLeave(tx: Tx, organizationId: string, agentId: string, exit: SettlementCase, last: Awaited<ReturnType<typeof lastMonth>>, known: Omit<Parameters<typeof leaveAverage>[1], "hired">): Promise<SettlementPage["last"]["taken"]> {
+  const from = `${last.month}-01`, to = exit.lastDay, rows = await tx.mtmHrmRequest.findMany({ where: { organizationId, agentId, status: "APPROVED", startDate: { lte: dateOf(to) }, endDate: { gte: dateOf(from) } }, orderBy: [{ startDate: "asc" }, { id: "asc" }], take: 50, select: { startDate: true, endDate: true, attendanceDetails: true } })
+  const spans = rows.flatMap((row) => {
+    const details = AttendanceRequestDetailsSchema.safeParse(row.attendanceDetails)
+    return details.success && details.data.unit === "DAYS" && details.data.kind !== "TIME_CORRECTION" && leaveSpanTone(details.data.dayKind) === "leave" ? [{ from: dayOf(row.startDate), to: dayOf(row.endDate) }] : []
+  })
+  if (!spans.length) return null
+  const holidays = await readLeaveHolidays(tx, organizationId), inMonth = spans.map((one) => ({ from: one.from > from ? one.from : from, to: one.to < to ? one.to : to }))
+  const parts = leavePartsOf(spans.map((one, index) => ({ from: one.from, days: new Set(leaveChargedDates(inMonth[index].from, inMonth[index].to, holidays)) })), { ...known, works: last.isWork })
+  const monthly = leaveAverage(spans[0].from, { ...known, hired: exit.hiredOn }), due = monthly === null || !parts.length ? null : leaveDue(monthly, parts, last.monthDays)
+  return due && { days: parts.reduce((sum, one) => sum + one.days, 0), cents: due.cents, name: TAKEN_NAME(inMonth) }
 }
 
 /** Approved whole days of illness and of unpaid leave, by the month, and the bonuses both have signed. */
@@ -126,9 +154,10 @@ async function readKnown(tx: Tx, organizationId: string, agentId: string, exit: 
   const pay = await payHistoryOf(tx, organizationId, agentId), currency = pay.salaries.filter((one) => one.from <= who.lastDay).at(-1)?.pay.currency ?? orgCurrency
   const book = (await readLeaveFacts(tx, organizationId, [card], exit.timezone)).facts.get(agentId)!, left = leaveYearsLeft(book, who.lastDay)
   const months = Array.from({ length: SETTLEMENT_MONTHS + 1 }, (_, index) => addLeaveMonths(start, index).slice(0, 7)), about = await aboutMonths(tx, organizationId, agentId, months, currency, orgCurrency)
-  const known: SettlementKnown = { exit: who, currency, salaries: pay.salaries, additions: pay.additions, bonuses: about.bonuses, works, last, leave: left }
+  const known: SettlementKnown = { exit: who, currency, salaries: pay.salaries, additions: pay.additions, bonuses: about.bonuses, works, last: { monthDays: last.monthDays, workedDays: last.workedDays }, leave: left }
+  const taken = await takenLeave(tx, organizationId, agentId, who, last, { pay, currency, works, bonuses: about.bonuses })
   return {
-    exit: who, currency, draft: settlementDraft(known, PAPER_NAMES), months: about.months.filter((one) => one.month !== final), last: { month: last.month, away: last.away, ahead: last.ahead },
+    exit: who, currency, draft: settlementDraft(known, PAPER_NAMES), months: about.months.filter((one) => one.month !== final), last: { month: last.month, away: last.away, ahead: last.ahead, taken },
     leave: { known: left !== null, years: (left?.years ?? []).map(({ from, to, months: whole, spare, earned }) => ({ from, to, months: whole, spare, earned })) },
   }
 }

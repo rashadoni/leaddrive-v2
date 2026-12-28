@@ -23,7 +23,7 @@ export function PaySection() {
       <div>
         <div className="kb-pay-sum"><span>{t("pay.gets", { month: words.monthYear(slip.month), date: words.day(slip.paidOn) })}</span><b data-testid="kabinet-pay-sum">{words.money(slip.result.pay, slip.currency)}</b></div>
         {PARTS.map((part) => { const lines = slip.result.lines.filter((one) => part.sections.includes(one.section)); return lines.length ? <section key={part.title} className="kb-pay-part"><h4 className="kb-h">{p(part.title)}</h4>
-          <ul className="kb-list">{lines.map((line) => { const how = words.how(line, slip.currency); return <li key={line.key} className="kb-row" data-testid="kabinet-pay-line"><div className="kb-row-main"><b>{words.name(line)}</b>{how && <small>{how}</small>}</div><span className="kb-num kb-pay-num">{line.cents < 0 ? "−" : part.sign}{words.sum(Math.abs(line.cents))}</span></li> })}</ul></section> : null })}
+          <ul className="kb-list">{lines.map((line) => { const how = words.how(line, slip.currency); return <li key={line.key} className="kb-row" data-testid="kabinet-pay-line"><div className="kb-row-main"><b>{words.name(line)}</b>{how && <small style={{ whiteSpace: "pre-line" }}>{how}</small>}</div><span className="kb-num kb-pay-num">{line.cents < 0 ? "−" : part.sign}{words.sum(Math.abs(line.cents))}</span></li> })}</ul></section> : null })}
         <p className="kb-note">{t("pay.question")}</p>
       </div>
       <div className="kb-card">

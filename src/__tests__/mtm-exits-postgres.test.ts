@@ -25,6 +25,7 @@ import { NextRequest } from "next/server"
 import { PDFDocument } from "pdf-lib"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
+import { defaultAttendanceDayKinds } from "@/lib/mtm/attendance-day-kinds"
 import type { SettlementText } from "@/lib/mtm/employment-exits"
 import type { ExitPage } from "@/lib/mtm/employment-exits-store"
 import type { SettlementPage } from "@/lib/mtm/final-settlement-store"
@@ -314,6 +315,9 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     const lastDay = day(3), from = (await json(await sendRoute.GET(request("employees/exit-nigar/documents"), of("exit-nigar")))).body.data.templates
     const bonus = await json(await sendRoute.POST(request("employees/exit-nigar/documents", "POST", { source: "template", templateKey: "bonus", fields: { ...from.bonus, amount: "150", month: lastDay.slice(0, 7), reason: "Yeni kampaniya" } }), of("exit-nigar")))
     expect(bonus, JSON.stringify(bonus.body)).toMatchObject({ status: 201 }); await signAll(bonus.body.data.documentId)
+    // The last day itself is a day of leave.
+    await bypass(() => prisma.mtmHrmRequest.create({ data: { id: randomUUID(), organizationId: "exit-a", agentId: "exit-nigar", clientRequestId: randomUUID(), type: "LEAVE", reason: "", status: "APPROVED", startDate: new Date(`${lastDay}T00:00:00Z`), endDate: new Date(`${lastDay}T00:00:00Z`), submittedAt: new Date(NOON), decidedAt: new Date(NOON),
+      attendanceDetails: { version: 1, kind: "ANNUAL_LEAVE", unit: "DAYS", startTime: null, endTime: null, timezone: "Asia/Baku", dayKind: defaultAttendanceDayKinds(name => ({ az: name, ru: name, en: name })).find(one => one.key === "ANNUAL_LEAVE")!, attachmentIds: [], submissionHash: "0".repeat(64) } } }))
     const { id } = (await write("exit-nigar", order({ number: "10-X", lastDay }))).body.data
     const read = async () => json(await settlement.GET(request(`employees/exit-nigar/exit/${id}/settlement`), of("exit-nigar", id)))
     const save = async (body: unknown) => json(await settlement.POST(request(`employees/exit-nigar/exit/${id}/settlement`, "POST", body), of("exit-nigar", id)))
@@ -321,9 +325,14 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     hr()
     const opened = (await read()).body.data as SettlementPage
     expect(opened).toMatchObject({ currency: "AZN", saved: null, version: null, exit: { reason: "own", hiredOn: day(-800), lastDay }, draft: { salary: "1300", average: "1300", overusedDays: "", extra: [{ name: "Mükafat, əmr № 1-P", cents: "150", taxed: true }], held: [], paidOn: lastDay }, leave: { known: true } })
+    // A day of it by the average is 1 300 : 30,4; by the salary — one working day of the month, if it is one.
+    const working = ![0, 6].includes(new Date(`${lastDay}T00:00:00Z`).getUTCDay())
+    expect(opened.last.taken).toEqual({ days: 1, cents: Math.max(4276, working ? Math.round(130_000 / Number(opened.draft.monthDays)) : 0), name: `Məzuniyyət haqqı, ${lastDay.split("-").reverse().join(".")}` })
+    // It is offered, never put into the sum by itself: it may have been paid before it began.
+    expect(JSON.stringify(opened.draft)).not.toContain("Məzuniyyət haqqı")
     expect(opened.draft.months).toHaveLength(12); expect(opened.draft.months.every(one => one.cents === "1300" && !one.skip)).toBe(true)
-    // Two whole work years of 21 days and the part of the third.
-    expect(opened.draft.leave.map(one => one.from)).toEqual(opened.leave.years.map(one => one.from)); expect(opened.draft.leave.slice(0, 2).map(one => one.days)).toEqual(["21", "21"])
+    // Two whole work years of 21 days, a day of the oldest taken on the last one, and the part of the third.
+    expect(opened.draft.leave.map(one => one.from)).toEqual(opened.leave.years.map(one => one.from)); expect(opened.draft.leave.slice(0, 2).map(one => one.days)).toEqual(["20", "21"])
     expect((await json(await exits.GET(request("employees/exit-nigar/exit"), of("exit-nigar")))).body.data.leaveLeft, "the top of the card and the calculation").toBeCloseTo(opened.draft.leave.reduce((sum, one) => sum + Number(one.days.replace(",", ".")), 0), 2)
     expect(Number(opened.draft.monthDays)).toBeGreaterThanOrEqual(20); expect(Number(opened.draft.workedDays)).toBeLessThanOrEqual(Number(opened.draft.monthDays))
 

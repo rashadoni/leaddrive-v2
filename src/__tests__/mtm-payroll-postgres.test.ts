@@ -137,6 +137,8 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
       const away = (id: string, key: string, from: string, to: string, type = "LEAVE") => prisma.mtmHrmRequest.create({ data: { id: randomUUID(), organizationId: "pay-a", agentId: `pay-${id}`, clientRequestId: randomUUID(), type: type as "LEAVE", reason: "", status: "APPROVED", startDate: new Date(`${from}T00:00:00Z`), endDate: new Date(`${to}T00:00:00Z`), submittedAt: new Date(`${from}T04:00:00Z`), decidedAt: new Date(`${from}T04:10:00Z`),
         attendanceDetails: { version: 1, kind: key, unit: "DAYS", startTime: null, endTime: null, timezone: "Asia/Baku", dayKind: kindOf(key), attachmentIds: [], submissionHash: "0".repeat(64) } } })
       await away("gunel", "SICK_LEAVE", "2026-12-14", "2026-12-20"); await away("sevda", "ANNUAL_LEAVE", "2026-12-21", "2026-12-30"); await away("rena", "BUSINESS_TRIP", "2026-12-07", "2026-12-09")
+      // Begins on a holiday: nothing of it is December's.
+      await away("hr-card", "ANNUAL_LEAVE", "2026-12-31", "2027-01-08")
       const off: Record<string, [string, string]> = { gunel: ["2026-12-14", "2026-12-20"], sevda: ["2026-12-21", "2026-12-30"], rena: ["2026-12-07", "2026-12-09"], new: ["2026-12-01", "2026-12-15"], orxan: ["2026-12-16", "2026-12-31"] }
       for (const id of ["elcin", "gunel", "vusal", "sevda", "nigar", "rena", "hr-card", "orxan", "new"]) for (const date of working) {
         if (off[id] && date >= off[id][0] && date <= off[id][1]) continue
@@ -197,7 +199,13 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
     expect(sums(who(page, "gunel").result)).toMatchObject({ salary: 69_545, sick: 20_712 })
     // 1 760 over 176 hours: three hours twice, four of a Saturday twice — the month's hours are all worked.
     expect(sums(who(page, "vusal").result)).toMatchObject({ overtime: 6000, offday: 8000 })
-    expect(sums(who(page, "sevda").result)).toMatchObject({ salary: 140_000, leave: 72_368, leavePaid: 60_000 })
+    // Ten days by the average are 723,68; eight of the twenty-two working days at 2 200 are 800,00, and that is paid.
+    expect(who(page, "sevda").facts!.leave).toMatchObject({ days: 10, monthly: 220_000, parts: [{ from: "2026-12-21", days: 10, workDays: 8, last: 220_000 }] })
+    expect(sums(who(page, "sevda").result)).toMatchObject({ salary: 140_000, leave: 80_000, leavePaid: 60_000 })
+    expect(who(page, "sevda").result.lines.find(one => one.key === "leave")!.how).toMatchObject({ kind: "leaveFloor", compared: { average: 72_368, floor: 80_000, last: 220_000, workDays: 8, of: 22 } })
+    // The part of a leave in the next month keeps its first day, and the average of the months before it.
+    expect(who(page, "hr-card").facts!.leave).toBeNull()
+    expect(who(await read("2027-01"), "hr-card").facts!.leave).toMatchObject({ days: 8, monthly: 80_000, parts: [{ from: "2026-12-31", days: 8, workDays: 6, last: 80_000 }] })
     expect(sums(who(page, "nigar").result).salary).toBe(70_000)
     const rows = await bypass(() => prisma.mtmPayrollSlip.findMany({ select: { answers: true, slip: true } }))
     expect(rows).toHaveLength(4); for (const row of rows) { expect(row.answers).toMatch(/^v2:\d+:/); expect(row.slip).toBeNull() }

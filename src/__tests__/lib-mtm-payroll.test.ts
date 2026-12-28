@@ -102,7 +102,7 @@ describe("a month of pay", () => {
     expect(sums(later, { absent: { of: 2, paid: true } }).salary).toBe(95_000)
   })
   it("a leave paid before it began changes when the money comes and not how much", () => {
-    const away = facts({ salary: 220_000, workedDays: 14, leave: { spans: [], days: 10, whole: 10, monthly: 220_000 } }), inHand = leaveInHand(away, {}, RATES, 220_000)!
+    const away = facts({ salary: 220_000, workedDays: 14, leave: { spans: [], days: 10, whole: 10, monthly: 220_000 } }), inHand = leaveInHand(away, {}, RATES, { monthly: 220_000 })!
     const paid = run(away, { leave: { of: 10, monthly: 220_000, given: inHand } }), without = run(away)
     expect(sums(away, { leave: { of: 10, monthly: 220_000, given: null } }).leave).toBe(72_368)
     expect(paid.pay).toBe(without.pay)

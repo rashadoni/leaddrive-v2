@@ -25,7 +25,7 @@ function opened(over: Partial<SettlementKnown> = {}, about: Partial<SettlementPa
   const exit = over.exit ?? own
   const known: SettlementKnown = { exit, currency: "AZN", salaries: [{ from: "2020-01-01", pay: { cents: 100_000, currency: "AZN" } }], additions: [], bonuses: [], works: weekday, last: { monthDays: 23, workedDays: 23 }, leave: { years: [{ from: "2026-03-01", to: "2027-02-28", left: 8.75 }], overdrawn: 0 }, ...over }
   const draft = settlementDraft(known, { addition: "Əvəzetmə əlavəsi", bonus: (number) => `Mükafat, əmr № ${number}` })
-  return { exit, currency: "AZN", draft, saved: null, version: null, months: draft.months.map((one) => ({ month: one.month, sick: 0, unpaid: 0, bonuses: [] })), last: { month: exit.lastDay.slice(0, 7), away: { leave: 0, sick: 0, absent: 0 }, ahead: 0 }, leave: { known: known.leave !== null, years: [{ from: "2026-03-01", to: "2027-02-28", months: 5, spare: 0, earned: 8.75 }] }, ...about }
+  return { exit, currency: "AZN", draft, saved: null, version: null, months: draft.months.map((one) => ({ month: one.month, sick: 0, unpaid: 0, bonuses: [] })), last: { month: exit.lastDay.slice(0, 7), away: { leave: 0, sick: 0, absent: 0 }, ahead: 0, taken: null }, leave: { known: known.leave !== null, years: [{ from: "2026-03-01", to: "2027-02-28", months: 5, spare: 0, earned: 8.75 }] }, ...about }
 }
 function server(_input: RequestInfo | URL, init?: RequestInit): Response {
   const method = init?.method ?? "GET", body = typeof init?.body === "string" ? JSON.parse(init.body) : null
@@ -91,6 +91,16 @@ describe("«Son haqq-hesab» on the card", () => {
     await click(byTest("settlement-save")); expect(calls.at(-2)!.body.draft.noticePaid).toBe(true)
   })
 
+  it("offers the leave taken in the last month and adds it once, when it was not paid before", async () => {
+    page = opened({ last: { monthDays: 20, workedDays: 5 } }, { last: { month: "2026-07", away: { leave: 15, sick: 0, absent: 0 }, ahead: 0, taken: { days: 21, cents: 75_000, name: "Məzuniyyət haqqı, 01.07.2026–21.07.2026" } } })
+    await render(); expect(says("settlement-taken")).toContain("21 gün məzuniyyətdə olub: 750,00 ₼")
+    // 250,00 and 287,83 less 43,36: tax 1,50 + 2,63, insurance 11,00 + 14,78, 2,69 and 10,76.
+    expect(net()).toBe("494,47 ₼")
+    await click(byTest("settlement-taken-add")); expect(byTest("settlement-taken")).toBeNull()
+    // 250 and 750 are one month's income under one 200 AZN; the unused days stay by the average, 287,83.
+    expect(net()).toBe("1 128,22 ₼"); expect(says("settlement-line-leave")).toContain("287,83 ₼"); noRawWords()
+  })
+
   it("names the months nobody wrote a salary for, fills them with one press or leaves them out", async () => {
     page = opened({ salaries: [{ from: "2026-05-01", pay: { cents: 100_000, currency: "AZN" } }] }); await render()
     expect(says("settlement-average")).toContain("2 ayın maaşı yazılmayıb"); expect(net()).toBe("—")
@@ -129,7 +139,7 @@ describe("«Son haqq-hesab» on the card", () => {
   })
 
   it("asks about leave taken ahead, and speaks every language", async () => {
-    page = opened({ leave: { years: [], overdrawn: 7.5 } }, { last: { month: "2026-07", away: { leave: 1, sick: 2, absent: 3 }, ahead: 5 } })
+    page = opened({ leave: { years: [], overdrawn: 7.5 } }, { last: { month: "2026-07", away: { leave: 1, sick: 2, absent: 3 }, ahead: 5, taken: null } })
     await render(); expect(says("settlement-leave")).toContain("7,5 gün qabaqcadan istifadə edib. Pulu tutulsun?"); await click(byTest("settle-overusedHeld-yes"))
     expect(says("settlement-line-overused")).toContain("246,71"); expect(byTest("settlement-note-overLimit")).not.toBeNull(); expect(says("settlement-month")).toContain("məzuniyyət 1, xəstəlik 2, işə çıxmayıb 3"); noRawWords()
     for (const locale of ["ru", "en"] as const) { await act(async () => root.unmount()); root = createRoot(container); await render(locale); for (const part of ["month", "leave", "average", "other", "tax"]) await click(byTest(`settlement-${part}-change`)); noRawWords() }

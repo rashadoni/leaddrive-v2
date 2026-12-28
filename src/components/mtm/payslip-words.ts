@@ -38,11 +38,17 @@ export function usePayslipWords() {
       return root === "adjust" ? t("lines.adjust", { month: monthOf(rest) }) : t(`lines.${root}` as "lines.salary")
     }
     const how = (line: PayrollLine, currency: string): string | null => {
-      const about = line.how, m = (cents: number) => money(cents, currency)
+      const about = line.how, m = (cents: number) => money(cents, currency).replace(/ /g, "\u00a0")
       if (!about) return line.hand && line.section === "withheld" ? t("byHand") : null
       switch (about.kind) {
         case "salary": return about.worked === about.of && !about.changed ? t("how.salaryFull", { count: about.of }) : t(about.changed ? "how.salaryChanged" : "how.salary", { monthly: m(about.monthly), of: about.of, worked: about.worked })
-        case "leave": return t("how.leave", { monthly: m(about.monthly), count: about.days })
+        case "leave": case "leaveFloor": {
+          const mean = t("how.leave", { monthly: m(about.monthly), count: about.days }), by = about.compared
+          if (!by) return mean
+          const own = by.last === null ? t("how.leaveSalarySum", { count: by.workDays, sum: m(by.floor) }) : t("how.leaveSalary", { monthly: m(by.last), of: by.of, worked: by.workDays, sum: m(by.floor) })
+          // Each sum on a line of its own: on a phone one sentence of the three is not read.
+          return `${mean} = ${m(by.average)}\n${own}\n${about.kind === "leaveFloor" ? t("how.leaveTopUp", { sum: m(line.cents - by.average) }) : t("how.leaveMore")}`
+        }
         case "trip": return t("how.trip", { earned: m(about.earned), of: about.workDays, count: about.days })
         case "sick": return t("how.sick", { daily: m(about.daily), count: about.days })
         case "overtime": return t("how.overtime", { hours: hours(about.minutes), norm: hours(about.norm) })

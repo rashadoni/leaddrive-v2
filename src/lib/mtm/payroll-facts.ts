@@ -22,6 +22,7 @@ import { templateSum, type BonusFields } from "@/lib/mtm/employee-templates"
 import { payHistoriesOf, type PayHistory } from "@/lib/mtm/employment-changes-store"
 import { monthPay, part } from "@/lib/mtm/final-settlement"
 import { workingDaysOfCards } from "@/lib/mtm/final-settlement-store"
+import { earnedIn, leaveAverage, leavePartsOf } from "@/lib/mtm/leave-pay"
 import { leaveSpanTone, readLeaveHolidays } from "@/lib/mtm/leave-store"
 import { leaveChargedDates } from "@/lib/mtm/leave-year"
 import { addDateKeyDays } from "@/lib/mtm/mobile-week"
@@ -118,15 +119,6 @@ export function nightMinutes(row: Pick<MtmAttendanceReportRow, "startedAt" | "co
   return Math.max(0, Math.floor(total / 60_000))
 }
 
-/** What a person earned in a month by the salaries on file, for the working days they were employed; null — on one of them no salary is written. */
-function earnedIn(month: string, known: { pay: PayHistory; currency: string; works: (day: string) => boolean; hired: string | null; bonuses: ReadonlyArray<{ month: string; cents: number }> }, without?: ReadonlySet<string>): { cents: number | null; days: number; full: boolean } {
-  const first = `${month}-01`, last = payMonthEnd(month), from = known.hired && known.hired > first ? known.hired : first, all = daysOf(first, last).filter(known.works), own = all.filter((day) => day >= from && !without?.has(day))
-  if (from > last || !own.length) return { cents: 0, days: 0, full: false }
-  const pay = monthPay(month, { salaries: known.pay.salaries, additions: known.pay.additions, currency: known.currency, works: known.works }, from, last)
-  const bonus = known.bonuses.reduce((sum, one) => sum + (one.month === month ? one.cents : 0), 0)
-  return { cents: pay && part(pay.salary + pay.addition, own.length, all.length) + bonus, days: own.length, full: from === first }
-}
-
 /** The four whole quarters before the month an illness began in. */
 export function sickQuarters(start: string): PaySpan {
   const quarter = `${start.slice(0, 5)}${String(Math.floor((Number(start.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}`
@@ -168,11 +160,8 @@ function factsOf(input: {
   const workingIn = (list: ReadonlyArray<{ days: Set<string> }>) => { const days = new Set(list.flatMap((one) => [...one.days])); return working.filter((day) => day >= first && days.has(day)).length }
   const leave = away?.leave ?? [], other = away?.other ?? [], trip = away?.trip ?? []
 
-  /** The average of the full months among the twelve before the leave began. */
-  const leaveMonthly = () => {
-    const start = leave[0].from.slice(0, 7), months = Array.from({ length: 12 }, (_, index) => earnedIn(payMonthAfter(start, index - 12), { ...known, works })).filter((one) => one.full && one.cents !== null)
-    return months.length ? part(months.reduce((sum, one) => sum + one.cents!, 0), 1, months.length) : own ? own.salary + own.addition : null
-  }
+  // Somebody without a full month before the leave: the average is what this month gives.
+  const leaveMonthly = () => leaveAverage(leave[0].from, { ...known, works }) ?? (own ? own.salary + own.addition : null)
   const tripBase = () => {
     const months = [-2, -1].map((back) => earnedIn(payMonthAfter(month, back), { ...known, works })), workDays = months.reduce((sum, one) => sum + one.days, 0)
     return { earned: workDays && months.every((one) => one.cents !== null) ? months.reduce((sum, one) => sum + one.cents!, 0) : null, workDays }
@@ -182,7 +171,7 @@ function factsOf(input: {
     salary: own?.salary ?? null, salaryChanged: pay.salaries.some((one) => one.from > first && one.from <= to), addition: own?.addition ?? 0,
     monthDays: working.length, workedDays: worked.length, ahead, norm: working.reduce((sum, day) => sum + planned(day), 0), ownNorm, workedMinutes,
     absent, noMarks: absent.length > 0 && !rows.some((row) => row.workdayId), unpaidDays: away ? working.filter((day) => away.unpaid.has(day)).length : 0,
-    leave: countOf(leave) ? { spans: spansOf(leave), days: countOf(leave), whole: leave.reduce((sum, one) => sum + one.whole, 0), monthly: leaveMonthly() } : null,
+    leave: countOf(leave) ? { spans: spansOf(leave), days: countOf(leave), whole: leave.reduce((sum, one) => sum + one.whole, 0), monthly: leaveMonthly(), parts: leavePartsOf(leave, known) } : null,
     sick: sickOf({ month, spans: away?.sick ?? [], known: { ...known, works } }),
     other: workingIn(other) ? { spans: spansOf(other), days: workingIn(other) } : null,
     trip: workingIn(trip) ? { spans: spansOf(trip), days: workingIn(trip), ...tripBase() } : null,
