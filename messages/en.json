@@ -2962,6 +2962,7 @@
     "bulkTagAddToast": "Tagged {count} contacts",
     "bulkTagRemoveToast": "Untagged {count} contacts",
     "bulkDeleteItemName": "{count, plural, one {# contact} other {# contacts}}",
+    "cardFailed": "The card did not open. Check the connection and try again.",
     "contactNotFound": "Contact not found",
     "at": "at",
     "tabOverview": "Overview",
@@ -57567,8 +57568,6 @@
       "none": "Neither a number nor an e-mail. Add one with «Edit»."
     },
     "w": {
-      "title": "About this customer",
-      "here": "Everything can be done right here",
       "none": "Not yet, you can add:",
       "what": "What is this?",
       "open": "Open",

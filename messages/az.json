@@ -2962,6 +2962,7 @@
     "bulkTagAddToast": "{count} kontakta etiket əlavə edildi",
     "bulkTagRemoveToast": "{count} kontaktdan etiket silindi",
     "bulkDeleteItemName": "{count} kontakt",
+    "cardFailed": "Kart açılmadı. İnterneti yoxlayıb yenidən cəhd edin.",
     "contactNotFound": "Kontakt tapılmadı",
     "at": "şirkətdə",
     "tabOverview": "İcmal",
@@ -57563,8 +57564,6 @@
       "none": "Nə nömrə, nə də e-poçt var. «Redaktə et» ilə yazın."
     },
     "w": {
-      "title": "Bu müştəri üzrə",
-      "here": "Hər şeyi elə burada edə bilərsiniz",
       "none": "Hələ yoxdur, əlavə edin:",
       "what": "Bu nədir?",
       "open": "Aç",

@@ -84,6 +84,7 @@ describe("the contact's card", () => {
   let host: HTMLDivElement
   let sent: Array<{ method: string; url: string; body: Json }> = []
   let card: Json | number
+  let page = 200
   let feeds: (group: string | null, before: string | null) => Json | Promise<Json>
   let refuse: Record<string, { status: number; body: Json }> = {}
   const contact = { id: "c1", fullName: "Şəbnəm Allahverdiyeva", phone: "+994 50 222 17 32", phones: [], email: "sebnem@x.test", tags: [], isActive: true, createdAt: at(100) }
@@ -110,7 +111,7 @@ describe("the contact's card", () => {
   }
 
   beforeEach(() => {
-    sent = []; refuse = {}; card = full(); stable.query.value = ""; stable.deal.opened = null
+    sent = []; refuse = {}; page = 200; card = full(); stable.query.value = ""; stable.deal.opened = null
     stable.fields = { isVisible: () => true, isEditable: () => true }
     feeds = () => ({ items: [], next: null, groups: ["talk", "sale", "money", "note"] })
     toast.success.mockReset(); toast.error.mockReset(); stable.router.push.mockReset()
@@ -124,7 +125,7 @@ describe("the contact's card", () => {
       }
       if (url === "/api/v1/contacts/c1/card") return typeof card === "number" ? answer(card, { error: "x" }) : answer(200, { success: true, data: card })
       if (url.startsWith("/api/v1/contacts/c1/timeline")) { const query = new URL(url, "http://x").searchParams; return answer(200, { success: true, data: await feeds(query.get("group"), query.get("before")) }) }
-      if (url === "/api/v1/contacts/c1") return answer(200, { success: true, data: contact })
+      if (url === "/api/v1/contacts/c1") return page !== 200 ? answer(page, { error: "x" }) : answer(200, { success: true, data: contact })
       return answer(404, { error: "not stubbed" })
     }))
   })
@@ -137,7 +138,11 @@ describe("the contact's card", () => {
     expect(step.textContent).toContain("Sorğuda 10 baldan 3 verib")
     expect(step.textContent).toContain("«Müəllim iki dərsə gəlmədi.»")
     expect(step.textContent).toContain("Əvvəl 9 vermişdi")
-    expect(host.querySelectorAll('[data-testid="contact-card"] [data-crm-button="default"]')).toHaveLength(1)
+    // One light button; the call it makes is not offered a second time beside it.
+    expect(host.querySelectorAll('[data-testid="card-head"] [data-crm-button="default"]')).toHaveLength(0)
+    expect(el("card-step-go")!.textContent).toBe("Zəng et")
+    expect(el("card-act-call")).toBeNull()
+    expect(el("card-act-write")).not.toBeNull()
     expect([...step.querySelectorAll('[data-testid^="card-then-"]')].map((chip) => chip.textContent)).toEqual(["Cavab yaz", "Borc: 180 ₼", "Tapşırıq"])
     expect(el("card-last-touch")!.textContent).toContain("WhatsApp mesajı")
   })
@@ -179,7 +184,7 @@ describe("the contact's card", () => {
     const due = new Date(sent[1].body.dueDate)
     expect([due.getHours(), sent[1].body.remindAt]).toEqual([10, sent[1].body.dueDate])
     sent = []
-    await press("card-act-call"); await press("card-missed"); await press("card-back-none")
+    await press("card-step-go"); await press("card-missed"); await press("card-back-none")
     expect(sent.map((one) => one.url)).toEqual(["/api/v1/activities"])
   })
 
@@ -361,6 +366,25 @@ describe("the contact's card", () => {
     await press("card-note-save")
     expect(sent[0]).toEqual({ method: "POST", url: "/api/v1/activities", body: { type: "note", subject: "Görüşdük", description: "Cümə günü cavab verəcək", contactId: "c1", relatedType: "contact", relatedId: "c1" } })
     expect(reads).toBe(2)
+  })
+
+  it("offers the call beside another main button, with the outcomes of what it is about", async () => {
+    card = { ...full(), steps: [{ code: "pay", invoice }] }
+    await open()
+    await press("card-act-call"); await press("card-talked")
+    expect(el("card-out-willPay")).not.toBeNull()
+  })
+
+  it("tells a contact that is not there from one that could not be read, and reads it again on a press", async () => {
+    page = 404
+    await open()
+    expect(el("contact-missing")).not.toBeNull()
+    await act(async () => { root!.unmount() }); document.body.innerHTML = ""
+    page = 500
+    await open()
+    page = 200
+    await press(el("contact-failed")!.querySelector("button"))
+    expect(el("card-step")).not.toBeNull()
   })
 
   it("says it when the edit was refused, and opens the contracts a link names", async () => {
