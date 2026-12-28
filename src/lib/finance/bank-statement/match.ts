@@ -27,6 +27,8 @@ export interface Candidate {
   currency: string
   /** YYYY-MM-DD: when a payment was recorded, an order carried out. */
   day: string | null
+  /** When an invoice or a bill is due; null — no day was set. */
+  due?: string | null
   /** An approved order that pays a supplier's bill: the bill, and its number the bank may name instead. */
   billId?: string | null
   billNumber?: string | null

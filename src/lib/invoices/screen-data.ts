@@ -4,6 +4,8 @@
  * products most often invoiced. Runs inside the tenant scope of the route.
  */
 import type { Prisma } from "@prisma/client"
+import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
+import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { prisma } from "@/lib/prisma"
 import { companySigner } from "@/lib/company-signer"
 import { readReminderPlan } from "@/lib/invoices/reminder-plan"
@@ -26,11 +28,14 @@ export function sellerOf(organizationName: string | null | undefined, settings: 
   }
 }
 
-export async function loadCardExtras(orgId: string, invoice: { id: string; chainJourneyId: string | null }) {
-  const [org, reminders, chain] = await Promise.all([
+export async function loadCardExtras(orgId: string, invoice: { id: string; chainJourneyId: string | null; status: string; currency: string; companyId: string | null; recipientName: string | null; company: { name: string } | null; balanceDue: unknown }) {
+  // A draft only says that the advance is there; what is paid or cancelled needs none.
+  const owes = (invoice.status === "draft" || OPEN_INVOICE_STATUSES.includes(invoice.status)) && Number(invoice.balanceDue) > 0
+  const [org, reminders, chain, advance] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }) as Promise<{ name: string; settings: unknown } | null>,
     prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: invoice.id, status: { in: ["sent", "opened", "failed"] } }, orderBy: { createdAt: "desc" }, take: 50 }) as Promise<{ id: string; createdAt: Date; channel: string; status: string; planDay: number | null; dueOn: Date | null; recipient: string | null }[]>,
     invoice.chainJourneyId ? prisma.journeyEnrollment.count({ where: { organizationId: orgId, journeyId: invoice.chainJourneyId, status: "active" } }) as Promise<number> : null,
+    owes ? loadAdvance(orgId, { side: "in", companyId: invoice.companyId, name: invoice.company?.name ?? invoice.recipientName, currency: invoice.currency }) : null,
   ])
   return {
     seller: sellerOf(org?.name, org?.settings),
@@ -40,6 +45,8 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
     reminders: reminders.map((row): SentReminder => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel, status: row.status, byItself: row.planDay !== null, recipient: row.recipient, planDay: row.planDay, dueOn: row.dueOn?.toISOString().slice(0, 10) ?? null })),
     /** The old chain of letters: shown only where it was set up; while it runs the plan above is silent. */
     chain: chain === null ? null : { active: chain > 0 },
+    /** The customer paid ahead («Bank», a rest left as an advance). */
+    advance,
   }
 }
 

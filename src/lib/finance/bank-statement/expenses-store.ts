@@ -24,8 +24,8 @@ export async function loadExpenses(orgId: string, now = new Date()): Promise<Exp
   const [lines, answers, any, books] = await Promise.all([
     prisma.bankStatementLine.findMany({
       where: { organizationId: orgId, direction: "out", bookedAt: { gte: from } }, orderBy: { bookedAt: "desc" }, take: LINES_MAX,
-      select: { id: true, bookedAt: true, amount: true, currency: true, counterpartyName: true, counterpartyTaxId: true, counterpartyAccount: true, purpose: true, category: true, paymentOrderId: true, billPayment: { select: { billId: true } } },
-    }) as Promise<{ id: string; bookedAt: Date; amount: unknown; currency: string; counterpartyName: string | null; counterpartyTaxId: string | null; counterpartyAccount: string | null; purpose: string | null; category: string | null; paymentOrderId: string | null; billPayment: { billId: string } | null }[]>,
+      select: { id: true, bookedAt: true, amount: true, currency: true, counterpartyName: true, counterpartyTaxId: true, counterpartyAccount: true, purpose: true, category: true, paymentOrderId: true, billPayment: { select: { billId: true } }, parts: { select: { billPayment: { select: { billId: true } } } } },
+    }) as Promise<{ id: string; bookedAt: Date; amount: unknown; currency: string; counterpartyName: string | null; counterpartyTaxId: string | null; counterpartyAccount: string | null; purpose: string | null; category: string | null; paymentOrderId: string | null; billPayment: { billId: string } | null; parts: { billPayment: { billId: string } | null }[] }[]>,
     prisma.expenseAnswer.findMany({ where: { organizationId: orgId }, select: { key: true, answer: true } }) as Promise<{ key: string; answer: string }[]>,
     prisma.bankStatement.findFirst({ where: { organizationId: orgId }, select: { id: true } }),
     booksMoney(orgId, { gte: from, lte: now }),
@@ -33,9 +33,11 @@ export async function loadExpenses(orgId: string, now = new Date()): Promise<Exp
   const spent = lines.map((line): SpentLine => {
     // Answered in «Бухгалтерия»: what it was is said there.
     const move = books.lines.get(line.id)
+    // One transfer for several bills is a payment by documents as well: by these very ones.
+    const bills = [line.billPayment, ...line.parts.map((part) => part.billPayment)].flatMap((payment) => payment?.billId ?? []).sort()
     return {
       id: line.id, on: day(line.bookedAt), amount: decimalToNumber(line.amount), currency: line.currency, name: line.counterpartyName, taxId: line.counterpartyTaxId, account: line.counterpartyAccount, purpose: line.purpose,
-      document: line.billPayment ? `bill:${line.billPayment.billId}` : line.paymentOrderId ? `order:${line.paymentOrderId}` : null,
+      document: bills.length > 0 ? `bill:${bills.join(",")}` : line.paymentOrderId ? `order:${line.paymentOrderId}` : null,
       told: !!move && move.category !== "bank:expense", category: move ? (move.transfer ? "transfer" : move.category?.replace(/^bank:/, "") ?? null) : line.category,
     }
   })

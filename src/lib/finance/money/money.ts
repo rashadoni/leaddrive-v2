@@ -34,6 +34,10 @@ export interface MoneyRow {
   who: string | null
   what: string | null
   doc: { kind: "invoice" | "bill" | "order" | "books"; number: string; href: string } | null
+  /** One transfer for several documents: the bank's line it is a part of. */
+  split?: string | null
+  /** Of such a transfer shown as one row: what it was divided between. */
+  parts?: MoneyPart[]
   /** What it went on: a bill's category, else the supplier; a bank line's own word is `bank:<what>`; not said yet — `bank:new`. */
   category: string | null
   /** Our account in the bank, or `cash`; null — nobody said. */
@@ -51,6 +55,30 @@ export interface MoneyRow {
    * customer paid here and the books are to take the payment (`take`). `href` — where that is done.
    */
   books: { wants: "answer" | "take" | null; href: string } | null
+}
+
+export interface MoneyPart { key: string; number: string | null; href: string | null; category: string | null; amount: number }
+
+/**
+ * The parts of one transfer are one row of the list, where the bank has one movement (owner 2026-12-28, docs/mockups/
+ * bank-many). Only the list is put together so: every figure counts the parts, each under what it was for.
+ */
+export function joinSplits(rows: readonly MoneyRow[]): MoneyRow[] {
+  const joined = new Map<string, MoneyRow>()
+  return rows.flatMap((row): MoneyRow[] => {
+    if (!row.split) return [row]
+    const part: MoneyPart = { key: row.key, number: row.doc?.number ?? null, href: row.doc?.href ?? null, category: row.category, amount: row.amount }
+    const whole = joined.get(row.split)
+    if (whole) {
+      whole.amount = cents(whole.amount + row.amount)
+      whole.parts!.push(part)
+      if (whole.category !== row.category) whole.category = null
+      return []
+    }
+    const first: MoneyRow = { ...row, key: `split:${row.split}`, what: null, doc: null, parts: [part] }
+    joined.set(row.split, first)
+    return [first]
+  })
 }
 
 /** The rows a figure is made of. */

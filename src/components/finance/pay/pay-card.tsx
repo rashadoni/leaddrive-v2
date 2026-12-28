@@ -21,6 +21,7 @@ import { BILL_FILE_ACCEPT, billFileRefusal } from "@/lib/finance/bills"
 import type { PayCard as Card } from "@/lib/finance/pay/card"
 import { useFinanceAccess } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
+import { AdvanceStrip } from "../bank/advance-strip"
 import { askPay, LINK, PAY_API, PayRefused, Requisites, usePayWords } from "./kit"
 import { PayCardHero, type HeroForm } from "./pay-card-hero"
 import { PayFacts, PayHistory, PaymentsWidget } from "./pay-card-parts"
@@ -95,6 +96,8 @@ export function PayCardPage() {
       </div>
 
       <PayCardHero card={card} form={form} canWrite={canWrite} onForm={setForm} onDone={again} onConsent={(answer, reason) => press(() => consent(answer, reason), t(`consent.${answer === "yes" ? "given" : answer === "no" ? "refusedNow" : answer === "back" ? "back" : "reminded"}`))} onSend={() => press(() => move("send"), t("form.added"))} onRestore={() => press(() => move("restore"), t("card.restored"))} />
+
+      {card.advance && bill && <AdvanceStrip advance={card.advance} kind="bill" id={bill} owed={row.balance} draft={row.group === "new"} canUse={canWrite} onUsed={again} />}
 
       <div className="grid items-start gap-4 @[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section aria-label={t("document.name")} className="grid justify-items-center gap-4 rounded-[22px] bg-[#dedad6] p-3 @container @[600px]:p-[18px] dark:bg-black/40">

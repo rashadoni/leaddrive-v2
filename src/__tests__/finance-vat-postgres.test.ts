@@ -240,6 +240,22 @@ describe.skipIf(!scratch)("«ƏDV» on a real Postgres under row-level security"
     expect(await seen()).toEqual(same)
     await bypass(() => app.bankStatementLine.delete({ where: { id: "in-2" } }))
     expect(await seen()).toEqual(before)
+    // One transfer divided between this payment and money to be given back: the payment is the receipt, the rest is no sale.
+    const divided = async (category: string) => {
+      await line("in-4", { amount: 3950, counterpartyName: "Müştəri MMC", counterpartyTaxId: CUSTOMER, status: "done", outcome: "split" })
+      await bypass(async () => {
+        const entry = await app.paymentRegistryEntry.create({ data: { organizationId: ORG, direction: "incoming", amount: 1000, currency: "AZN", counterpartyName: "Müştəri MMC", sourceType: "bank_line", sourceId: "in-4", category: `bank:${category}`, paymentDate: new Date("2026-09-17T00:00:00.000Z") } })
+        await app.bankLinePart.createMany({ data: [{ organizationId: ORG, lineId: "in-4", kind: "linked_invoice_payment", invoicePaymentId: "ip-1", amount: 2950 }, { organizationId: ORG, lineId: "in-4", kind: "other", category, registryEntryId: entry.id, amount: 1000 }] })
+      })
+      const found = await seen()
+      await bypass(async () => { await app.bankStatementLine.delete({ where: { id: "in-4" } }); await app.paymentRegistryEntry.deleteMany({ where: { sourceId: "in-4" } }) })
+      return found
+    }
+    expect(await divided("surplus")).toEqual(same)
+    // An advance is money received: it stands in the month, or a person is asked what it was for.
+    const ahead = await divided("advance")
+    expect([...ahead.asked, ...ahead.lines]).toContain("bank:in-4")
+    expect(await seen()).toEqual(before)
   })
 
   it("is marked as sent once, in order, and only when ready", async () => {

@@ -4968,6 +4968,7 @@ model InvoicePayment {
   createdBy      String?
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([invoiceId])
   @@index([organizationId])
@@ -5862,6 +5863,7 @@ model BillPayment {
   bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([billId])
   @@index([organizationId])
@@ -6191,7 +6193,7 @@ model BankStatementLine {
   bankReference       String?
   /// new | done | ignored — a «done» line whose payment was deleted elsewhere is «new» again (trigger of the migration).
   status              String                @default("new")
-  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other
+  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other | split
   outcome             String?
   invoicePaymentId    String?               @unique
   invoicePayment      InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: SetNull)
@@ -6207,12 +6209,39 @@ model BankStatementLine {
   decidedAt           DateTime?
   createdAt           DateTime              @default(now())
   vatPayment          VatPayment?
+  /// One transfer for several documents (outcome `split`). A «new» line with parts lost one of them: only the rest waits.
+  parts               BankLinePart[]
 
   @@unique([bankAccountId, lineKey])
   @@unique([organizationId, id, bankAccountId], map: "bank_statement_lines_org_id_account_key")
   @@index([organizationId, status])
   @@index([statementId])
   @@map("bank_statement_lines")
+}
+
+/// What a part of one bank transfer paid (owner 2026-12-28, docs/mockups/bank-many; lib/finance/bank-statement/split.ts).
+/// Its foreign key to the organization is in the migration.
+model BankLinePart {
+  id               String                @id @default(cuid())
+  organizationId   String
+  lineId           String
+  line             BankStatementLine     @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  /// invoice_payment | bill_payment — written by the answer; linked_… — was written by hand before; other — `category`
+  kind             String
+  amount           Decimal               @db.Decimal(18, 4)
+  invoicePaymentId String?               @unique
+  invoicePayment   InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: Cascade)
+  billPaymentId    String?               @unique
+  billPayment      BillPayment?          @relation(fields: [billPaymentId], references: [id], onDelete: Cascade)
+  registryEntryId  String?               @unique
+  registryEntry    PaymentRegistryEntry? @relation(fields: [registryEntryId], references: [id], onDelete: Cascade)
+  /// Of `other`: advance | surplus | income | expense
+  category         String?
+  createdAt        DateTime              @default(now())
+
+  @@index([lineId])
+  @@index([organizationId, category])
+  @@map("bank_line_parts")
 }
 
 // ============================================================
@@ -6244,6 +6273,7 @@ model PaymentRegistryEntry {
   createdBy String?
   createdAt DateTime @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([organizationId])
   @@index([organizationId, direction])
