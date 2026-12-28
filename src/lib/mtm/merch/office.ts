@@ -22,7 +22,7 @@ export async function merchProducts(orgId: string): Promise<MerchProduct[]> {
 type Count = { customerId: string; productId: string; quantity: number; madeAt: Date; agentId: string; place: bigint | number }
 
 async function stockRows(ctx: MerchContext): Promise<StockRow[]> {
-  const counts = await prisma.$queryRaw<Count[]>`
+  const counts: Count[] = await prisma.$queryRaw`
     SELECT * FROM (
       SELECT c."customerId", c."productId", c."quantity", c."madeAt", c."agentId",
         row_number() OVER (PARTITION BY c."customerId", c."productId" ORDER BY c."madeAt" DESC, c."id" DESC) AS place
@@ -68,13 +68,15 @@ async function photosOf(orgId: string, rows: readonly { agentId: string; clientP
   }
 }
 
+type StandCheck = { standId: string; state: StandState; madeAt: Date; clientPhotoId: string | null; agentId: string; agentName: string }
+
 async function standRows(ctx: MerchContext, now: Date): Promise<StandRow[]> {
   const stands: { id: string; name: string; givenOn: Date; customerId: string; customer: { name: string; address: string | null } }[] = await prisma.mtmMerchStand.findMany({
     where: { organizationId: ctx.orgId, takenBackAt: null, customer: { ...LIVE, ...customersInReach(ctx, now) } },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: { id: true, name: true, givenOn: true, customerId: true, customer: { select: { name: true, address: true } } },
   })
-  const checks = stands.length ? await prisma.$queryRaw<{ standId: string; state: StandState; madeAt: Date; clientPhotoId: string | null; agentId: string; agentName: string }[]>`
+  const checks: StandCheck[] = stands.length ? await prisma.$queryRaw`
     SELECT DISTINCT ON (c."standId") c."standId", c."state", c."madeAt", c."clientPhotoId", c."agentId", a."name" AS "agentName"
     FROM "mtm_merch_stand_checks" c JOIN "mtm_agents" a ON a."id" = c."agentId"
     JOIN "mtm_visits" v ON v."id" = c."visitId" AND v."deletedAt" IS NULL AND v."status"::text <> 'CANCELLED'
@@ -91,8 +93,10 @@ async function standRows(ctx: MerchContext, now: Date): Promise<StandRow[]> {
   })
 }
 
+type VinylCheck = { customerId: string; customerName: string; address: string | null; quantity: number; condition: VinylCondition | null; comment: string | null; madeAt: Date; clientPhotoId: string | null; agentId: string; agentName: string }
+
 async function vinylRows(ctx: MerchContext): Promise<VinylRow[]> {
-  const checks = await prisma.$queryRaw<{ customerId: string; customerName: string; address: string | null; quantity: number; condition: VinylCondition | null; comment: string | null; madeAt: Date; clientPhotoId: string | null; agentId: string; agentName: string }[]>`
+  const checks: VinylCheck[] = await prisma.$queryRaw`
     SELECT DISTINCT ON (c."customerId") c."customerId", s."name" AS "customerName", s."address", c."quantity", c."condition", c."comment", c."madeAt", c."clientPhotoId", c."agentId", a."name" AS "agentName"
     FROM "mtm_merch_vinyl_checks" c JOIN "mtm_agents" a ON a."id" = c."agentId"
     JOIN "mtm_customers" s ON s."id" = c."customerId" AND s."deletedAt" IS NULL
