@@ -122,6 +122,7 @@ export type HelpSlug =
   | "mtm-promotions"
   | "mtm-tasks"
   | "mtm-planograms"
+  | "mtm-merchandising"
   | "mtm-visits"
   | "mtm-customers"
   | "mtm-agents"
@@ -1734,6 +1735,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./mtm-promotions/en")),
       ru: lazy(() => import("./mtm-promotions/ru")),
       az: lazy(() => import("./mtm-promotions/az")),
+    },
+  },
+  "mtm-merchandising": {
+    title: { en: "Merchandising", ru: "Мерчендайзинг", az: "Merçendayzinq" },
+    subtitle: {
+      en: "Stock, stands and vinyls in pharmacies, as agents saw them.",
+      ru: "Сток, стенды и винилы в аптеках — как их увидели агенты.",
+      az: "Apteklərdə stok, stendlər və vinillər: agentlər necə görüb.",
+    },
+    content: {
+      en: lazy(() => import("./mtm-merchandising/en")),
+      ru: lazy(() => import("./mtm-merchandising/ru")),
+      az: lazy(() => import("./mtm-merchandising/az")),
     },
   },
   "mtm-planograms": {

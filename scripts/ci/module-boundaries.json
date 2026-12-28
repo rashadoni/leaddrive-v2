@@ -128,6 +128,7 @@
   "src/lib/mobile-auth.ts -> people",
   "src/lib/mtm/employee-dossier.ts -> crm",
   "src/lib/mtm/final-settlement.ts -> crm",
+  "src/lib/mtm/merch/catalog.ts -> crm",
   "src/lib/mtm/payroll-finance.ts -> crm",
   "src/lib/mtm/payroll-store.ts -> crm",
   "src/lib/mtm/positions.ts -> crm",

@@ -133,6 +133,8 @@ export const AGENT_PERMISSION_ROWS = [
   // выборочно, не для всех агентов»). Each also needs its section: the
   // organization's `planogramsEnabled`, and the orders section it bought.
   { id: "planogramOwnShelf", group: "visits", kind: "perAgent", cardFlag: "canUsePlanograms" },
+  // «Merçendayzinq» (owner, 2026-12-28): the company turns it on for all of its agents, each in his own pharmacies.
+  { id: "merchCheck", group: "visits", kind: "always" },
   { id: "orderTake", group: "visits", kind: "perAgent", cardFlag: "canTakeOrders" },
   { id: "presentations", group: "visits", kind: "always" },
   { id: "brandPotential", group: "visits", kind: "always" },

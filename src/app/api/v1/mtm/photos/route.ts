@@ -1,3 +1,4 @@
+import { MERCH_PHOTOS_PER_VISIT, MERCH_PHOTO_CATEGORIES, isMerchPhoto } from "@/lib/mtm/merch/model"
 import { NextResponse } from "next/server"
 import { createHash, randomBytes } from "node:crypto"
 import { MtmPhotoStatus, Prisma } from "@prisma/client"
@@ -347,7 +348,7 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
         const planogram = await prisma.mtmPlanogram.findFirst({ where: { id: planogramId, organizationId: orgId }, select: { id: true } })
         if (planogram) shelf = { planogramId: planogram.id, stage: planogramStage }
       }
-      if (!shelf && scopedVisit.requirementSnapshot?.requirements[0]?.mode === "HIDDEN") {
+      if (!shelf && !isMerchPhoto(category) && scopedVisit.requirementSnapshot?.requirements[0]?.mode === "HIDDEN") {
         return NextResponse.json({ error: "Photo is hidden for this visit", code: "MTM_VISIT_ACTION_HIDDEN" }, { status: 403 })
       }
     }
@@ -369,10 +370,15 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
     let maxPhotosPerVisit: number | null = null
     // Photos of a planogram's shelf have their own cap: before, after and a retake
     // on three shelves would otherwise leave none for the visit itself.
-    const cappedWith: Prisma.MtmPhotoWhereInput = { visitId, organizationId: orgId, planogramPhoto: shelf ? { is: { planogramId: shelf.planogramId } } : { is: null } }
+    // So have the stands and vinyls of «Merçendayzinq». A photo without a category is an ordinary one: SQL's NOT IN would drop it.
+    const merch = !shelf && isMerchPhoto(category)
+    const cappedWith: Prisma.MtmPhotoWhereInput = {
+      visitId, organizationId: orgId, planogramPhoto: shelf ? { is: { planogramId: shelf.planogramId } } : { is: null },
+      ...(shelf ? {} : merch ? { category: { in: [...MERCH_PHOTO_CATEGORIES] } } : { OR: [{ category: null }, { category: { notIn: [...MERCH_PHOTO_CATEGORIES] } }] }),
+    }
     if (visitId) {
       const settings = await getMtmSettings(orgId)
-      maxPhotosPerVisit = shelf ? PHOTOS_PER_SHELF : settings.maxPhotosPerVisit
+      maxPhotosPerVisit = shelf ? PHOTOS_PER_SHELF : merch ? MERCH_PHOTOS_PER_VISIT : settings.maxPhotosPerVisit
       const existing = await prisma.mtmPhoto.count({ where: cappedWith })
       if (existing >= maxPhotosPerVisit) {
         return NextResponse.json(
