@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { hasSums, PRODUCTION_KIND, RETURN_KINDS, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
-import { shelfFor, type Shelf } from "@/lib/erp/reserve-store"
+import { shelfFor, type Shelf as KeptShelf } from "@/lib/erp/reserve-store"
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -316,7 +316,7 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   const shown = ordered.slice(0, asked.all || asked.search ? STEP_ITEMS_ALL : STEP_ITEMS)
   const ids = shown.map((row) => row.id)
   const [rates, prices]: [Map<string, VatRate>, Map<string, string>] = await Promise.all([ratesOn(orgId, ids, place.at.slice(0, 10)), linePrices(orgId, kind, ids, seesCost, place.legalEntityId)])
-  const kept = taking ? await shelfFor(orgId, place, ids, kind === "sale" ? asked.counterpartyId ?? null : null) : new Map<string, Shelf>()
+  const kept = taking ? await shelfFor(orgId, place, ids, kind === "sale" ? asked.counterpartyId ?? null : null) : new Map<string, KeptShelf>()
   const items: StepItem[] = shown.map((row) => ({
     id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, price: prices.get(row.id) ?? "", stock: stock.get(row.id) ?? "0.000", usual: times.has(row.id),
     ...(/[1-9]/.test(kept.get(row.id)?.others ?? "") ? { free: kept.get(row.id)!.free } : {}),
