@@ -50751,7 +50751,7 @@
         "account": "Account",
         "costItem": "Cost item",
         "made": "Product",
-        "auto": "<Auto>",
+        "auto": "'<'Auto'>'",
         "group": "Item group",
         "spec": "Specification",
         "version": "version {version}",
