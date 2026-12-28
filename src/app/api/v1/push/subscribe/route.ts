@@ -3,8 +3,6 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { checkPermission } from "@/lib/permissions"
-import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 
 const schema = z.object({
@@ -21,20 +19,10 @@ const schema = z.object({
   }).strict(),
 }).strict()
 
-async function authorizePushSubscription(auth: { orgId: string; role: string }): Promise<Response | null> {
-  if (!checkPermission(auth.role as any, "inbox", "read")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-  }
-  if (auth.role !== "superadmin" && !(await orgHasModule(auth.orgId, "omnichannel"))) {
-    return moduleDisabledResponse("omnichannel")
-  }
-  return null
-}
-
+// Any person signed in to the CRM may have notifications in this browser, whatever modules the company bought:
+// what reaches them is decided at every send, by the section the notification belongs to (resolvePushDecision).
+// Asking for the inbox here left a company with only «Kadr uçotu», and every role without the inbox, with no push at all.
 export const POST = withRlsSessionAuth(async (req, auth) => {
-  const denial = await authorizePushSubscription(auth)
-  if (denial) return denial
-
   const body = await readJsonRequestWithinLimit(req, 16 * 1024)
   if (!body.ok) {
     return NextResponse.json(
@@ -88,9 +76,6 @@ export const POST = withRlsSessionAuth(async (req, auth) => {
 })
 
 export const DELETE = withRlsSessionAuth(async (req, auth) => {
-  const denial = await authorizePushSubscription(auth)
-  if (denial) return denial
-
   const { searchParams } = new URL(req.url)
   const endpoint = searchParams.get("endpoint")
   if (!endpoint) return NextResponse.json({ error: "Missing endpoint" }, { status: 400 })

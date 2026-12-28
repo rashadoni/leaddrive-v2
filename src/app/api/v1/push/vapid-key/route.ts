@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server"
-import { withRlsAuth } from "@/lib/with-rls"
+import { withRlsSessionAuth } from "@/lib/with-rls"
 
 /**
  * Returns the VAPID public key so the browser can call pushManager.subscribe.
- * Endpoint is authenticated — only CRM agents need it.
+ * Any signed-in person may ask: see ../subscribe/route.ts.
  */
-export const GET = withRlsAuth("inbox", "read", async (_req, auth, ctx) => {
+export const GET = withRlsSessionAuth(async () => {
   const key = process.env.VAPID_PUBLIC_KEY
   if (!key) {
     return NextResponse.json({ success: false, error: "VAPID not configured" }, { status: 503 })

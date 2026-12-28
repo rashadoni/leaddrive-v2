@@ -237,6 +237,24 @@ describe("POST /api/v1/push/subscribe", () => {
     expect(data.data.id).toBe("sub1")
   })
 
+  it("takes the browser of a company with no Omni-Channel and of a role with no inbox: one with only «Kadr uçotu» had no push", async () => {
+    const auth = await import("@/lib/api-auth"), { prisma } = await import("@/lib/prisma")
+    const person = { orgId: "hr-only", userId: "hr", role: "finance", email: "hr@example.com", name: "HR" }
+    vi.mocked(auth.orgHasModule).mockResolvedValue(false)
+    vi.mocked(auth.requireSessionAuth).mockResolvedValueOnce(person as any).mockResolvedValueOnce(person as any).mockResolvedValueOnce(person as any)
+    vi.mocked(prisma.pushSubscription.deleteMany).mockResolvedValue({ count: 0 } as any)
+    vi.mocked(prisma.pushSubscription.create).mockResolvedValueOnce({ id: "sub-hr" } as any)
+    process.env.VAPID_PUBLIC_KEY = "pk_live"
+    try {
+      const key = await import("@/app/api/v1/push/vapid-key/route"), route = await import("@/app/api/v1/push/subscribe/route")
+      expect((await key.GET(makeReq("GET", "http://localhost/api/v1/push/vapid-key"))).status).toBe(200)
+      const endpoint = "https://push.example.com/sub/hr"
+      expect((await route.POST(makeReq("POST", "http://localhost/api/v1/push/subscribe", { endpoint, keys: { p256dh: "dGVzdA==", auth: "dGVzdA==" } }))).status).toBe(200)
+      expect(vi.mocked(prisma.pushSubscription.create).mock.calls[0][0].data).toMatchObject({ organizationId: "hr-only", userId: "hr" })
+      expect((await route.DELETE(makeReq("DELETE", `http://localhost/api/v1/push/subscribe?endpoint=${encodeURIComponent(endpoint)}`))).status).toBe(200)
+    } finally { delete process.env.VAPID_PUBLIC_KEY; vi.mocked(auth.orgHasModule).mockResolvedValue(true) }
+  })
+
   it("returns 400 when endpoint is missing", async () => {
     const { POST } = await import("@/app/api/v1/push/subscribe/route")
     const req = makeReq("POST", "http://localhost/api/v1/push/subscribe", {
@@ -363,6 +381,13 @@ describe("GET /api/v1/push/vapid-key", () => {
     expect(data.data.publicKey).toBe("pk_live")
 
     delete process.env.VAPID_PUBLIC_KEY
+  })
+
+  it("gives the key to nobody who has not signed in", async () => {
+    const { requireSessionAuth } = await import("@/lib/api-auth")
+    vi.mocked(requireSessionAuth).mockResolvedValueOnce(Response.json({ error: "Unauthorized" }, { status: 401 }) as any)
+    const { GET } = await import("@/app/api/v1/push/vapid-key/route")
+    expect((await GET(makeReq("GET", "http://localhost/api/v1/push/vapid-key"))).status).toBe(401)
   })
 
   it("returns 503 when VAPID_PUBLIC_KEY is not set", async () => {
