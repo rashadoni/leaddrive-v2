@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The card of a customer's invoice, its correction and the recurring schedules, on the real screens with the real
- * Russian words. What the finance audit of 2026-12-27 found broken here: «Duplicate» opened /invoices/undefined, the
+ * The card of a customer's invoice and its correction, on the real screens with the real Russian words. What the finance audit of 2026-12-27 found broken here: «Duplicate» opened /invoices/undefined, the
  * discount, the VÖEN and the day of payment never showed, a cancelled invoice was possible only with «Бухгалтерия», a
- * seller was offered buttons the server refuses, a correction emptied nothing and put 18 % on every invoice, and a
- * schedule without its first day was refused in silence.
+ * seller was offered buttons the server refuses, a correction emptied nothing and put 18 % on every invoice.
+ * The invoices that write themselves — invoice-monthly-ui.test.ts.
  */
 import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -42,7 +41,6 @@ vi.mock("sonner", () => ({ toast: { error: (text: string) => { said.push(text) }
 
 import InvoicePage from "@/app/(dashboard)/invoices/[id]/page"
 import EditInvoicePage from "@/app/(dashboard)/invoices/[id]/edit/page"
-import RecurringPage from "@/app/(dashboard)/invoices/recurring/page"
 
 const words = ru.invoices
 const invoiceOf = (over: Record<string, unknown> = {}) => ({
@@ -56,12 +54,11 @@ const invoiceOf = (over: Record<string, unknown> = {}) => ({
 let container: HTMLDivElement
 let root: Root
 let invoice: Record<string, unknown>
-let schedules: unknown[]
 let sent: Array<{ method: string; path: string; body: Record<string, unknown> | null }>
 let answer: (method: string, path: string) => { status: number; body: unknown } | null
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  invoice = invoiceOf(); schedules = []; sent = []; answer = () => null; books = null; query = new URLSearchParams(); said.length = 0
+  invoice = invoiceOf(); sent = []; answer = () => null; books = null; query = new URLSearchParams(); said.length = 0
   session.data.user.role = "admin"
   router.push.mockClear()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
@@ -71,7 +68,7 @@ beforeEach(() => {
     if (method !== "GET") sent.push({ method, path: pathname, body: init?.body ? JSON.parse(String(init.body)) : null })
     const special = answer(method, pathname)
     if (special) return new Response(JSON.stringify(special.body), { status: special.status, headers: { "content-type": "application/json" } })
-    const data = pathname === "/api/v1/invoices/inv-1" ? invoice : pathname === "/api/v1/recurring-invoices" ? schedules
+    const data = pathname === "/api/v1/invoices/inv-1" ? invoice
       : pathname.endsWith("/pay-link") ? { url: "https://app.example/i/token", onlinePayment: { available: false, reason: "not_configured" } }
       : pathname === "/api/v1/organization/default-currency" ? { defaultCurrency: "AZN" } : []
     return new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "content-type": "application/json" } })
@@ -320,6 +317,16 @@ describe("the invoice's card", () => {
   })
 })
 
+describe("opened to remind", () => {
+  it("«Xatırlat» of a late month lands on the open form, and the address forgets it", async () => {
+    query = new URLSearchParams("remind=1")
+    invoice = invoiceOf({ dueDate: "2026-12-01T00:00:00.000Z" })
+    await show(InvoicePage)
+    expect(byId("write-to"), "the form is open").toBeTruthy()
+    expect(window.location.search).toBe("")
+  })
+})
+
 describe("correcting an invoice", () => {
   it("keeps its own VAT rate and columns, and an emptied field is emptied", async () => {
     await show(EditInvoicePage)
@@ -330,48 +337,5 @@ describe("correcting an invoice", () => {
     expect(sent[0].body).toMatchObject({ taxRate: 0.08, notes: null, discountType: "fixed", discountValue: 50, companyId: "c-1", contactId: "k-1", items: [expect.objectContaining({ quantity: 1, unitPrice: 1000, customFields: { unit: "ədəd" } })] })
     expect(sent[0].body).not.toHaveProperty("status")
     expect(router.push).toHaveBeenCalledWith("/invoices/inv-1")
-  })
-})
-
-describe("recurring invoices", () => {
-  const schedule = {
-    id: "r-1", title: "Dəstək", titleTemplate: "Dəstək — {month}", companyId: "c-1", company: { id: "c-1", name: "Nümunə MMC" }, frequency: "monthly", intervalCount: 1, startDate: "2026-12-01T00:00:00.000Z",
-    endDate: null, maxOccurrences: null, currency: "AZN", includeVat: false, taxRate: 0, paymentTerms: "net15", recipientEmail: "client@numune.az", autoSend: false, notes: null, isActive: true, nextRunDate: "2027-01-01T00:00:00.000Z",
-    totalGenerated: 1, items: [{ id: "x", name: "Dəstək", quantity: 1, unitPrice: 200, discount: 0 }],
-  }
-  const startDay = () => document.body.querySelector<HTMLInputElement>('input[type="date"]')!
-
-  it("a new one starts from today; without a first day it says so and sends nothing", async () => {
-    await show(RecurringPage)
-    await press(all().find((one) => one.textContent?.includes(words.newRecurring)))
-    expect(startDay().value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    await type(document.body.querySelector<HTMLInputElement>(`input[placeholder="${words.recurringTitlePlaceholder}"]`)!, "Dəstək")
-    await type(startDay(), "")
-    await press(button(words.create))
-    expect(sent).toEqual([])
-    expect(byId("recurring-start-problem")!.textContent).toBe(words.startDateNeeded)
-  })
-
-  it("a refused one says so, and the window keeps what was typed", async () => {
-    answer = (method, path) => (method === "POST" && path === "/api/v1/recurring-invoices" ? { status: 400, body: { error: "Validation failed" } } : null)
-    await show(RecurringPage)
-    await press(all().find((one) => one.textContent?.includes(words.newRecurring)))
-    const title = () => document.body.querySelector<HTMLInputElement>(`input[placeholder="${words.recurringTitlePlaceholder}"]`)!
-    await type(title(), "Dəstək")
-    await press(button(words.create))
-    expect(said).toEqual([words.recurringSaveFailed])
-    expect(title().value).toBe("Dəstək")
-  })
-
-  it("is corrected: opened filled in, and its first day is not sent back unless it was changed", async () => {
-    schedules = [schedule]
-    await show(RecurringPage)
-    expect(container.textContent).toContain("Nümunə MMC")
-    await press(byId("recurring-edit"))
-    expect(startDay().value).toBe("2026-12-01")
-    await press(all().filter((one) => one.textContent?.trim() === ru.common.save).at(-1))
-    expect(sent[0]).toMatchObject({ method: "PUT", path: "/api/v1/recurring-invoices/r-1", body: { title: "Dəstək", companyId: "c-1", recipientEmail: "client@numune.az", paymentTerms: "net15" } })
-    expect(sent[0].body).not.toHaveProperty("startDate")
-    expect(sent[0].body).not.toHaveProperty("frequency")
   })
 })

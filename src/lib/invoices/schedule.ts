@@ -161,17 +161,24 @@ export function raisedTotal(total: number, percent: number): number {
 }
 
 /**
- * The prices of the lines that make the invoice come to `total`: every line moves in the same proportion. Two digits when
- * they are enough, four when a count of many would miss the sum; null — there is nothing to move, the invoice is free.
+ * The prices of the lines that make the invoice come to `total`: every line moves in the same proportion, and what
+ * rounding left over goes to the line it moves least. Two digits when they are enough, four when a count of many would
+ * miss the sum; null — there is nothing to move, the invoice is free.
  */
 export function pricesFor(items: readonly PricedItem[], total: number, taxRate: number, includeVat: boolean): { prices: Record<string, number>; total: number } | null {
   const now = totalOf(items, taxRate, includeVat)
   if (now <= 0 || !(total > 0)) return null
-  const made = [100, 10_000].map((digits) => {
-    const moved = items.map((item) => ({ ...item, unitPrice: Math.round(item.unitPrice * (total / now) * digits) / digits }))
-    return { prices: Object.fromEntries(moved.map((item) => [item.id, item.unitPrice])), total: totalOf(moved, taxRate, includeVat) }
-  })
-  return Math.abs(made[0].total - total) <= Math.abs(made[1].total - total) ? made[0] : made[1]
+  const weight = (item: PricedItem) => item.quantity * (1 - (item.discount || 0) / 100)
+  const finest = [...items].filter((item) => weight(item) > 0 && item.unitPrice > 0).sort((a, b) => weight(a) - weight(b))[0]
+  const tax = includeVat ? 1 + normalizeTaxRate(taxRate || 0) : 1
+  const tries = [100, 10_000].flatMap((digits) => {
+    const round = (price: number) => Math.round(price * digits) / digits
+    const moved = items.map((item) => ({ ...item, unitPrice: round(item.unitPrice * (total / now)) }))
+    const left = (total - totalOf(moved, taxRate, includeVat)) / tax / weight(finest)
+    return [moved, moved.map((item) => (item.id === finest.id ? { ...item, unitPrice: Math.max(0, round(item.unitPrice + left)) } : item))]
+  }).map((moved) => ({ prices: Object.fromEntries(moved.map((item) => [item.id, item.unitPrice])), total: totalOf(moved, taxRate, includeVat) }))
+  // The first of the closest: the plainer prices when both make the sum.
+  return tries.reduce((best, one) => (Math.abs(one.total - total) < Math.abs(best.total - total) - 0.001 ? one : best))
 }
 
 /** The first days of the months a new price may start from: those of the nearest three invoices. */

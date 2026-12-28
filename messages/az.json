@@ -58764,7 +58764,7 @@
       "madeToday": "Aylıq hesab yaradıldı, bugünkü hesab da yarandı",
       "kept": "Dəyişiklik yadda saxlandı",
       "failed": "Yadda saxlamaq olmadı. Yazdıqlarınız ekrandadır, yenidən yoxlayın.",
-      "pending": "{month} üçün yazılmış yeni qiymət ({sum}) silinəcək: sətirləri dəyişirsiniz.",
+      "pending": "{month} keçərli yeni qiymət ({sum}) silinəcək, çünki sətirləri dəyişirsiniz.",
       "delete": "Sil",
       "deleteAsk": "Aylıq hesab silinsin?",
       "deleteText": "Yeni hesablar yaranmayacaq. Yaranmış hesablar yerində qalır.",

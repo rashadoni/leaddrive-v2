@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import az from "../../messages/az.json"
 import type { BoardRow } from "@/lib/invoices/board"
+import { monthlyCompany } from "./fixtures/monthly-company"
 
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>()
@@ -82,7 +83,7 @@ beforeEach(() => {
     asked.push(url.pathname + url.search)
     const data = url.pathname === "/api/v1/invoices/board" ? (url.searchParams.get("view") === "customers" ? { count: 1, customers: [{ key: "c:a", customer: LATE.customer, count: 1, worst: 12, debts: [{ currency: "AZN", total: 1360, ages: [0, 1360, 0, 0] }], invoices: [LATE] }] } : board)
       : url.pathname === "/api/v1/invoices/remind" ? { rows: [LATE, row("n", { customer: { ...LATE.customer, name: "Poçtsuz", email: null } })] }
-      : url.pathname === "/api/v1/recurring-invoices" ? [{ id: "r-1", title: "Abunə", frequency: "monthly", intervalCount: 1, isActive: true, nextRunDate: "2027-01-05T00:00:00.000Z", currency: "AZN", includeVat: true, taxRate: 0.18, autoSend: false, company: { id: "c-a", name: "Şirkət a" }, items: [{ quantity: 1, unitPrice: 500, discount: 0 }] }] : []
+      : url.pathname === "/api/v1/invoices/monthly" ? monthlyCompany("2026-12-28").list() : []
     return new Response(JSON.stringify({ success: true, data }))
   }))
   container = document.createElement("div")
@@ -214,14 +215,16 @@ describe("the other views", () => {
     expect(byId("customers")!.textContent).toContain("INV-a")
   })
 
-  it("«Hər ay» says the sum with VAT, the next day, and stops by its switch", async () => {
+  it("«Hər ay» is a view of its own: another band, another button, and the tabs stay", async () => {
     await show()
     await press(byId("view-monthly"))
-    const line = byId("monthly-row")!
-    expect(line.textContent).toContain("590,00\u00a0₼")
-    expect(line.textContent).toContain("5 yanvar")
-    await press(line.querySelector<HTMLElement>('[role="switch"]'))
-    expect(sent).toEqual([{ method: "PUT", path: "/api/v1/recurring-invoices/r-1", body: { isActive: false } }])
+    expect(byId("board-hero")).toBeNull()
+    expect(byId("monthly-hero")!.textContent).toContain("Yanvarda özü yazılan hesablar")
+    expect(byId("view-bills")).toBeTruthy()
+    expect([byId("board-whatsapp"), byId("board-file")]).toEqual([null, null])
+    expect([...container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toContain("/invoices/recurring/new")
+    await press(byId("view-bills"))
+    expect(byId("board-hero")).toBeTruthy()
   })
 
   it("a company without one invoice sees what it is and one button, not zeros", async () => {
