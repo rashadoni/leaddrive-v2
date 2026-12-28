@@ -121,6 +121,10 @@ export interface ClientVisitsSummary {
   notVisited: number
   avgMinutes: number | null
   inZoneShare: number | null
+  /** The two numbers behind the share, said under it: the Panel counts «at the client» over all visits, and 91 % here
+   *  beside 20 of 46 there read as a contradiction (audit 2026-12-28). */
+  inZone: number
+  measured: number
   joint: number
 }
 
@@ -253,6 +257,8 @@ export function buildClientVisits(input: BuildClientVisitsInput): BuiltClientVis
     notVisited: shownUnvisited.length,
     avgMinutes: mean(counted.filter(countsForAverage).map((visit) => visit.duration as number)),
     inZoneShare: measured.length ? Math.round((measured.filter((visit) => visit.zone === "in").length / measured.length) * 100) : null,
+    inZone: measured.filter((visit) => visit.zone === "in").length,
+    measured: measured.length,
     joint: counted.filter((visit) => visit.joint.length > 0).length,
   }
 

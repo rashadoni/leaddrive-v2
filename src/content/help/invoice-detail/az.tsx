@@ -24,6 +24,21 @@ export default function InvoiceDetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Müştəri hesabın səhifəsində cavab yazıb">
+        <HelpStep n={1}>
+          <p>Linki açan müştəri məbləği, köçürmə üçün rekvizitləri və üç düymə görür: <HelpKey>Ödəmişik</HelpKey>, <HelpKey>Sonra ödəyəcəyik</HelpKey> və <HelpKey>Sualım var</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Cavabı kartın yuxarısında və hesabların siyahısında görünür, sizə bildiriş gəlir. Siz cavab verənə və ya yazdığı gün gələnə qədər CRM ona xatırlatmır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Müştəri ödədiyini yazırsa, <HelpKey>Bank çıxarışını yüklə</HelpKey> və ya <HelpKey>Pul gəlib</HelpKey> düyməsinə basın. Pul görünmürsə, <HelpKey>Pul gəlməyib</HelpKey> düyməsinə basıb hazır mətni göndərin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Müştərinin sözü ödəniş deyil: hesab yalnız pul yazılanda bağlanır. Ödəniş tapşırığı faylın adına basanda açılır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Suala tünd paneldə cavab yazın və <HelpKey>Cavab ver</HelpKey> düyməsinə basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Cavab müştərinin səhifəsində görünür və poçtuna gedir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="CRM özü xatırlatsın">
         <HelpStep n={1}>
           <p><HelpKey>CRM özü xatırladır</HelpKey> açarını yandırın. Günləri <HelpKey>Günləri dəyiş</HelpKey> ilə dəyişin.</p>

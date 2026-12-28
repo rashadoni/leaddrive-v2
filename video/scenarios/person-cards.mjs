@@ -234,6 +234,7 @@ export default {
           await h.sleep(700);
           await h.hover([`${T("card-mood")} button`]);
           await h.holdUntil(0.6);
+          await press(p, h, T("card-more"));
           await h.hover([T("card-how")]);
         },
       },

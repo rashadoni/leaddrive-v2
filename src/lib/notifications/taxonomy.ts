@@ -81,6 +81,8 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   contract:       "contracts",
   campaign:       "campaigns",
   invoice:        "invoices",
+  // An act of reconciliation a customer answered (src/lib/invoices/reconcile).
+  invoice_act:    "invoices",
   // The treasury (src/lib/finance/telegram-notify.ts): vendor bills, payment orders, and `finance` — the coming
   // deadlines of bills and invoices together. The `finance` right, as /api/finance: a rep reads invoices, not these.
   // Unmapped until 2026-12-13, the rows were written and shown to nobody.
@@ -300,6 +302,10 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // WhatsApp reminders (src/lib/invoices/whatsapp): the customer answered; Meta approved the texts.
     { kind: "invoice.reminder_answered", entityType: "invoice" },
     { kind: "invoice.whatsapp_ready", entityType: "invoice" },
+    // What a customer said on the page of the invoice (src/lib/invoices/answers-store.ts, 2026-12-28).
+    { kind: "invoice.customer_answered", entityType: "invoice" },
+    // Their answer to an act of reconciliation (src/lib/invoices/reconcile, 2026-12-28).
+    { kind: "invoice.act_answered", entityType: "invoice_act" },
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },

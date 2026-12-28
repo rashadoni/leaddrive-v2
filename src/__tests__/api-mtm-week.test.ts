@@ -260,6 +260,17 @@ describe("GET /api/v1/mtm/week", () => {
     expect(prisma.mtmAgentLocation.findFirst).not.toHaveBeenCalled()
   })
 
+  // Audit 2026-12-28: the Panel's employee filter listed the office staff of «Kadr uçotu», and their team was the only «Komanda».
+  it("leaves office cards out of the Panel's employee and team filters", async () => {
+    vi.mocked(prisma.mtmAgent.findMany).mockResolvedValue([
+      SELECTED_AGENT,
+      { id: "office-1", name: "Ofis Nümunə", role: "EMPLOYEE", teamId: "team-office", team: { id: "team-office", name: "Mühasibat", regionId: null, region: null } },
+    ] as never)
+    const json = await (await GET(weekRequest(""))).json()
+    expect(json.data.filters.agents.map((agent: { id: string }) => agent.id)).toEqual(["agent-1"])
+    expect(json.data.filters.teams.map((team: { id: string }) => team.id)).toEqual(["team-1"])
+  })
+
   it("returns 404 for an out-of-scope employee before every fact read", async () => {
     const response = await GET(weekRequest("?agentId=outside-agent&days=5&anchor=2026-07-15"))
     expect(response.status).toBe(404)

@@ -55,6 +55,14 @@ export function CardHistory({ invoice, reload }: { invoice: CardInvoice; reload:
   const lines: Line[] = [{ id: "made", at: invoice.createdAt, icon: <FileText />, title: t("history.made") }]
   if (invoice.sentAt) lines.push({ id: "sent", at: invoice.sentAt, icon: <Send />, title: t("history.sent"), sub: invoice.recipientEmail })
   if (invoice.viewedAt) lines.push({ id: "opened", at: invoice.viewedAt, icon: <Eye />, title: t("history.opened") })
+  for (const one of invoice.answers ?? []) {
+    lines.push({
+      id: one.id, at: one.at, icon: one.kind === "later" ? <CalendarDays /> : one.kind === "paid" ? <Check /> : <MessageCircle />, tone: "warm",
+      title: t(one.kind === "paid" ? "history.saidPaid" : one.kind === "later" ? "history.saidLater" : "history.saidQuestion"),
+      sub: [one.day ? t("history.dayIs", { day: day(one.day) }) : one.text, one.file].filter(Boolean).join(", "),
+    })
+    if (one.repliedAt) lines.push({ id: `${one.id}-reply`, at: one.repliedAt, icon: <Send />, title: t("history.replied"), sub: one.reply })
+  }
   for (const payment of invoice.payments) lines.push({ id: payment.id, at: payment.paymentDate.slice(0, 10), calendar: true, icon: <Check />, tone: "good", title: t("history.paid", { sum: money(payment.amount, invoice.currency) }), sub: [t(`method.${payment.paymentMethod}`), payment.reference].filter(Boolean).join(", ") })
   const moment = (at: string) => formatDateTime(at, locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
   for (const reminder of invoice.reminders ?? []) {

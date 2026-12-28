@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The card of a customer's invoice, its correction and the recurring schedules, on the real screens with the real
- * Russian words. What the finance audit of 2026-12-27 found broken here: «Duplicate» opened /invoices/undefined, the
+ * The card of a customer's invoice and its correction, on the real screens with the real Russian words. What the finance audit of 2026-12-27 found broken here: «Duplicate» opened /invoices/undefined, the
  * discount, the VÖEN and the day of payment never showed, a cancelled invoice was possible only with «Бухгалтерия», a
- * seller was offered buttons the server refuses, a correction emptied nothing and put 18 % on every invoice, and a
- * schedule without its first day was refused in silence.
+ * seller was offered buttons the server refuses, a correction emptied nothing and put 18 % on every invoice.
+ * The invoices that write themselves — invoice-monthly-ui.test.ts.
  */
 import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -42,9 +41,7 @@ vi.mock("sonner", () => ({ toast: { error: (text: string) => { said.push(text) }
 
 import InvoicePage from "@/app/(dashboard)/invoices/[id]/page"
 import EditInvoicePage from "@/app/(dashboard)/invoices/[id]/edit/page"
-import RecurringPage from "@/app/(dashboard)/invoices/recurring/page"
 
-const words = ru.invoices
 const invoiceOf = (over: Record<string, unknown> = {}) => ({
   id: "inv-1", invoiceNumber: "INV-2026-00014", title: "Xidmət", status: "sent", issueDate: "2026-12-01T00:00:00.000Z", dueDate: "2099-01-01T00:00:00.000Z", paymentTerms: "due_on_receipt",
   currency: "AZN", subtotal: 1000, discountType: "fixed", discountValue: 50, discountAmount: 50, includeVat: true, taxRate: 0.08, taxAmount: 76, totalAmount: 1026, paidAmount: 0, balanceDue: 1026,
@@ -56,12 +53,11 @@ const invoiceOf = (over: Record<string, unknown> = {}) => ({
 let container: HTMLDivElement
 let root: Root
 let invoice: Record<string, unknown>
-let schedules: unknown[]
 let sent: Array<{ method: string; path: string; body: Record<string, unknown> | null }>
 let answer: (method: string, path: string) => { status: number; body: unknown } | null
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  invoice = invoiceOf(); schedules = []; sent = []; answer = () => null; books = null; query = new URLSearchParams(); said.length = 0
+  invoice = invoiceOf(); sent = []; answer = () => null; books = null; query = new URLSearchParams(); said.length = 0
   session.data.user.role = "admin"
   router.push.mockClear()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
@@ -71,7 +67,7 @@ beforeEach(() => {
     if (method !== "GET") sent.push({ method, path: pathname, body: init?.body ? JSON.parse(String(init.body)) : null })
     const special = answer(method, pathname)
     if (special) return new Response(JSON.stringify(special.body), { status: special.status, headers: { "content-type": "application/json" } })
-    const data = pathname === "/api/v1/invoices/inv-1" ? invoice : pathname === "/api/v1/recurring-invoices" ? schedules
+    const data = pathname === "/api/v1/invoices/inv-1" ? invoice
       : pathname.endsWith("/pay-link") ? { url: "https://app.example/i/token", onlinePayment: { available: false, reason: "not_configured" } }
       : pathname === "/api/v1/organization/default-currency" ? { defaultCurrency: "AZN" } : []
     return new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "content-type": "application/json" } })
@@ -90,7 +86,6 @@ const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => {
 const show = async (screen: ComponentType) => { await act(async () => { root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(screen))) }); await settle() }
 const remount = async (screen: ComponentType) => { await act(async () => { root.unmount() }); root = createRoot(container); await show(screen) }
 const all = () => [...document.body.querySelectorAll<HTMLButtonElement>("button")]
-const button = (text: string) => all().filter((one) => one.textContent?.trim() === text).at(-1)
 const byId = (id: string) => document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
 const press = async (one: HTMLElement | null | undefined) => { expect(one).toBeTruthy(); await act(async () => { one!.click() }); await settle() }
 async function type(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -131,6 +126,80 @@ describe("the invoice's card", () => {
     expect(text.value).toContain("INV-2026-00014")
     await press(byId("write-go"))
     expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/remind", body: { channel: "email", message: text.value } }])
+  })
+
+  describe("what the customer said on the page of the invoice", () => {
+    const word = (over: Record<string, unknown>) => ({ id: "ans-1", kind: "paid", state: "open", day: "2026-12-26", text: null, file: null, reply: null, repliedAt: null, at: "2026-12-27T06:00:00.000Z", ...over })
+    const owed = (answers: unknown[], over: Record<string, unknown> = {}) => invoiceOf({ dueDate: "2026-12-15T00:00:00.000Z", today: "2026-12-27", answers, reminderPlan: { on: true, days: [3] }, ...over })
+
+    it("«we have paid»: their file, the statement first, the payment starts with their day, and the plan waits", async () => {
+      invoice = owed([word({ file: "platezhka.pdf" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe(board.card.said.paid)
+      expect(byId("card-hero")!.textContent).toContain("День оплаты: 26 декабря.")
+      expect(byId("card-said-file")!.getAttribute("href")).toBe("/api/v1/invoices/inv-1/answers/ans-1/file")
+      expect(byId("card-statement")!.getAttribute("href")).toBe("/finance/bank?job=bank-statement")
+      expect(byId("plan-held")!.textContent).toBe(board.plan.saidHolds)
+      expect(byId("card-history")!.textContent).toContain(board.history.saidPaid)
+      await press(byId("card-pay"))
+      expect(document.body.querySelector<HTMLInputElement>('[data-testid="card-hero"] input[type="date"]')!.value).toBe("2026-12-26")
+    })
+
+    it("«the money has not come» is ready in the language of the invoice and may be changed", async () => {
+      invoice = owed([word({})], { documentLanguage: "en" })
+      answer = (_method, path) => (path.endsWith("/answers/ans-1") ? { status: 200, body: { success: true, data: { mailedTo: "client@numune.az", mailFailed: false } } } : null)
+      await show(InvoicePage)
+      await press(byId("card-no-money"))
+      const field = document.body.querySelector<HTMLTextAreaElement>('[data-testid="card-reply"] textarea')!
+      expect(field.value).toContain("The money has not reached our account yet.")
+      await type(field, "Please check.")
+      await press(byId("card-reply-send"))
+      expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/answers/ans-1", body: { text: "Please check." } }])
+      expect(said).toEqual(["Отправлено: client@numune.az"])
+    })
+
+    it("a question is quoted and answered at once; an empty answer is not sent; one taken by a colleague is said", async () => {
+      invoice = owed([word({ kind: "question", day: null, text: "Сумма верна?" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe(board.card.said.question)
+      expect(byId("card-said")!.textContent).toContain("«Сумма верна?»")
+      await press(byId("card-reply-send"))
+      expect(byId("card-reply")!.textContent).toContain(board.refused.ANSWER_TEXT)
+      answer = (_method, path) => (path.endsWith("/answers/ans-1") ? { status: 409, body: { error: "x", code: "ANSWER_TAKEN" } } : null)
+      await type(document.body.querySelector<HTMLTextAreaElement>('[data-testid="card-reply"] textarea')!, "Да")
+      await press(byId("card-reply-send"))
+      expect(byId("card-reply")!.textContent).toContain(board.refused.ANSWER_TAKEN)
+    })
+
+    it("a named day is waited for; once it has passed the card says so and offers to remind", async () => {
+      invoice = owed([word({ kind: "later", day: "2026-12-29" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Клиент заплатит 29 декабря")
+      expect(byId("plan-held")).not.toBeNull()
+      invoice = owed([word({ kind: "later", day: "2026-12-26" })])
+      await remount(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Не заплатил в обещанный день: 26 декабря")
+      expect(byId("card-remind")).not.toBeNull()
+      expect(byId("plan-held")).toBeNull()
+    })
+
+    it("a payment recorded after the word, and an answered one, leave the card as it was", async () => {
+      invoice = owed([word({})], { paidAmount: 26, balanceDue: 1000, status: "partially_paid", payments: [{ id: "p", amount: 26, paymentMethod: "cash", paymentDate: "2026-12-27", reference: null, notes: null, createdAt: "2026-12-27T09:00:00.000Z" }] })
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Оплата опаздывает на 12 дней")
+      invoice = owed([word({ state: "answered", reply: "Денег нет", repliedAt: "2026-12-27T08:00:00.000Z" })])
+      await remount(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Оплата опаздывает на 12 дней")
+      expect(byId("card-history")!.textContent).toContain(board.history.replied)
+    })
+
+    it("who only reads invoices sees the words and answers nothing", async () => {
+      session.data.user.role = "sales"
+      invoice = owed([word({ kind: "question", day: null, text: "Сумма верна?" })])
+      await show(InvoicePage)
+      expect(byId("card-said")!.textContent).toContain("Сумма верна?")
+      expect(byId("card-reply")).toBeNull()
+    })
   })
 
   it("«Make a copy» opens the copy", async () => {
@@ -246,6 +315,16 @@ describe("the invoice's card", () => {
   })
 })
 
+describe("opened to remind", () => {
+  it("«Xatırlat» of a late month lands on the open form, and the address forgets it", async () => {
+    query = new URLSearchParams("remind=1")
+    invoice = invoiceOf({ dueDate: "2026-12-01T00:00:00.000Z" })
+    await show(InvoicePage)
+    expect(byId("write-to"), "the form is open").toBeTruthy()
+    expect(window.location.search).toBe("")
+  })
+})
+
 describe("correcting an invoice", () => {
   it("keeps its own VAT rate and columns, and an emptied field is emptied", async () => {
     await show(EditInvoicePage)
@@ -256,48 +335,5 @@ describe("correcting an invoice", () => {
     expect(sent[0].body).toMatchObject({ taxRate: 0.08, notes: null, discountType: "fixed", discountValue: 50, companyId: "c-1", contactId: "k-1", items: [expect.objectContaining({ quantity: 1, unitPrice: 1000, customFields: { unit: "ədəd" } })] })
     expect(sent[0].body).not.toHaveProperty("status")
     expect(router.push).toHaveBeenCalledWith("/invoices/inv-1")
-  })
-})
-
-describe("recurring invoices", () => {
-  const schedule = {
-    id: "r-1", title: "Dəstək", titleTemplate: "Dəstək — {month}", companyId: "c-1", company: { id: "c-1", name: "Nümunə MMC" }, frequency: "monthly", intervalCount: 1, startDate: "2026-12-01T00:00:00.000Z",
-    endDate: null, maxOccurrences: null, currency: "AZN", includeVat: false, taxRate: 0, paymentTerms: "net15", recipientEmail: "client@numune.az", autoSend: false, notes: null, isActive: true, nextRunDate: "2027-01-01T00:00:00.000Z",
-    totalGenerated: 1, items: [{ id: "x", name: "Dəstək", quantity: 1, unitPrice: 200, discount: 0 }],
-  }
-  const startDay = () => document.body.querySelector<HTMLInputElement>('input[type="date"]')!
-
-  it("a new one starts from today; without a first day it says so and sends nothing", async () => {
-    await show(RecurringPage)
-    await press(all().find((one) => one.textContent?.includes(words.newRecurring)))
-    expect(startDay().value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    await type(document.body.querySelector<HTMLInputElement>(`input[placeholder="${words.recurringTitlePlaceholder}"]`)!, "Dəstək")
-    await type(startDay(), "")
-    await press(button(words.create))
-    expect(sent).toEqual([])
-    expect(byId("recurring-start-problem")!.textContent).toBe(words.startDateNeeded)
-  })
-
-  it("a refused one says so, and the window keeps what was typed", async () => {
-    answer = (method, path) => (method === "POST" && path === "/api/v1/recurring-invoices" ? { status: 400, body: { error: "Validation failed" } } : null)
-    await show(RecurringPage)
-    await press(all().find((one) => one.textContent?.includes(words.newRecurring)))
-    const title = () => document.body.querySelector<HTMLInputElement>(`input[placeholder="${words.recurringTitlePlaceholder}"]`)!
-    await type(title(), "Dəstək")
-    await press(button(words.create))
-    expect(said).toEqual([words.recurringSaveFailed])
-    expect(title().value).toBe("Dəstək")
-  })
-
-  it("is corrected: opened filled in, and its first day is not sent back unless it was changed", async () => {
-    schedules = [schedule]
-    await show(RecurringPage)
-    expect(container.textContent).toContain("Nümunə MMC")
-    await press(byId("recurring-edit"))
-    expect(startDay().value).toBe("2026-12-01")
-    await press(all().filter((one) => one.textContent?.trim() === ru.common.save).at(-1))
-    expect(sent[0]).toMatchObject({ method: "PUT", path: "/api/v1/recurring-invoices/r-1", body: { title: "Dəstək", companyId: "c-1", recipientEmail: "client@numune.az", paymentTerms: "net15" } })
-    expect(sent[0].body).not.toHaveProperty("startDate")
-    expect(sent[0].body).not.toHaveProperty("frequency")
   })
 })

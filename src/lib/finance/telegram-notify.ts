@@ -20,6 +20,8 @@ import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { envelopeShortLetter, envelopeShortNotice,
   billPaymentLetter,
   billPaymentNotice,
+  actAnswerLetter, actAnswerNotice, customerAnswerLetter,
+  customerAnswerNotice,
   overduePaymentsLetter,
   overduePaymentsNotice,
   payConsentLetter,
@@ -70,8 +72,10 @@ type FinanceNotice = {
     text: NoticeText
     type: "info" | "warning" | "success"
     kind: string
-    entityType: FinanceNoticeEntity | "invoice"
+    entityType: FinanceNoticeEntity | "invoice" | "invoice_act"
     entityId?: string
+    /** Who hears it; not named — the organization's administrators. */
+    userIds?: string[]
   }
   /** Where the link of the chat and of the letter leads. */
   path: string
@@ -115,7 +119,8 @@ async function sendToChannels(orgId: string, notice: FinanceNotice): Promise<voi
   await Promise.allSettled(promises)
 }
 
-async function tellAdministrators(orgId: string, bell: FinanceNotice["bell"]): Promise<void> {
+async function tellAdministrators(orgId: string, { userIds, ...bell }: FinanceNotice["bell"]): Promise<void> {
+  if (userIds?.length) return void (await notifyPeopleInLanguage({ organizationId: orgId, userIds, push: true, ...bell }))
   const admins: Array<{ id: string }> = await prisma.user.findMany({
     where: { organizationId: orgId, role: "admin", isActive: true },
     select: { id: true },
@@ -210,6 +215,30 @@ export async function notifyBillPaymentRecorded(bill: {
       text: billPaymentNotice(words),
       type: "success", kind: "bill.payment_recorded", entityType: "bill", entityId: bill.id,
     },
+  })
+}
+
+/** A customer said something on the page of an invoice, or the day they promised has passed. */
+export async function notifyCustomerAnswer(one: Parameters<typeof customerAnswerLetter>[0] & { invoiceId: string; userIds: string[] }, orgId: string): Promise<void> {
+  const { invoiceId, userIds, ...words } = one
+  await sendToChannels(orgId, {
+    category: (settings) => settings.answers,
+    letter: customerAnswerLetter(words),
+    icon: words.said === "question" ? "❓" : words.said === "passed" ? "⏰" : "💬",
+    path: `/invoices/${invoiceId}`,
+    bell: { text: customerAnswerNotice(words), type: words.said === "passed" ? "warning" : "info", kind: "invoice.customer_answered", entityType: "invoice", entityId: invoiceId, userIds },
+  })
+}
+
+/** What a customer answered to an act of reconciliation: told like their word on an invoice, by the same choice of the settings. */
+export async function notifyActAnswered(one: Parameters<typeof actAnswerLetter>[0] & { id: string; userIds: string[] }, orgId: string): Promise<void> {
+  const { id, userIds, ...words } = one
+  await sendToChannels(orgId, {
+    category: (settings) => settings.answers,
+    letter: actAnswerLetter(words),
+    icon: words.agreed ? "✅" : "⚠️",
+    path: `/invoices/reconcile/act-${id}`,
+    bell: { text: actAnswerNotice(words), type: words.agreed ? "success" : "warning", kind: "invoice.act_answered", entityType: "invoice_act", entityId: id, userIds },
   })
 }
 

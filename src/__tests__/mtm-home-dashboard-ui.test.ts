@@ -265,7 +265,7 @@ describe("Zeytun Pharma, Sunday 11 October", () => {
     expect(request.querySelector("a")?.getAttribute("href")).toBe("/mtm/contacts?requests=open")
 
     const alerts = attentionRow("olderAlerts")!
-    expect(alerts.querySelector("p")?.textContent).toBe("6 оповещений не разобрано")
+    expect(alerts.querySelector("p")?.textContent).toBe("С прошлых дней не разобрано 6 оповещений")
     expect(alerts.textContent).toContain("8 окт. · 5 «Вне маршрута», 1 «Долгий перерыв»")
     // The alerts page opens on every open alert, whatever its day — all six are there.
     expect(alerts.querySelector("a")?.getAttribute("href")).toBe("/mtm/alerts")
@@ -592,10 +592,10 @@ describe("the lower row", () => {
     const step = (kind: string) => container.querySelector<HTMLAnchorElement>(`[data-testid='mtm-home-setup-${kind}']`)
     expect(step("customersWithoutPin")?.textContent).toBe("Поставьте точку на карте 69 учреждениям")
     expect(step("customersWithoutPin")?.getAttribute("href")).toBe("/mtm/customers")
-    expect(step("contactsUnclassified")?.textContent).toBe("Задайте класс 321 клиенту")
+    expect(step("contactsUnclassified")?.textContent).toBe("Все в одном классе: разделите 321 клиента по классам")
     expect(step("contactsUnclassified")?.getAttribute("href")).toBe("/mtm/contacts")
     expect(step("noVisitNorms")?.textContent).toBe("Задайте нормы визитов")
-    expect(step("noVisitNorms")?.getAttribute("href")).toBe("/mtm/settings")
+    expect(step("noVisitNorms")?.getAttribute("href")).toBe("/mtm/settings?open=implementer")
   })
 
   it("lists a small team's last visits under it, the odd ones marked", async () => {

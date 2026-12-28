@@ -81,7 +81,9 @@ export function MtmClientVisitStrip({ kind, summary, longOpenMinutes, timezone, 
       ) : (
         <>
           <span className="text-[15px] font-semibold text-orange-600 dark:text-orange-400">{t("noVisitYet")}</span>
-          <span className="text-sm text-muted-foreground">{t("monthVisits", { month, count: 0 })}</span>
+          {/* A doctor's card has its own month tile beside this one: the month is said there, once (audit 2026-12-28:
+              «no visit» six times across the three tiles). */}
+          {kind === "contact" ? null : <span className="text-sm text-muted-foreground">{t("monthVisits", { month, count: 0 })}</span>}
         </>
       )}
     </Cell>
@@ -123,7 +125,7 @@ export function MtmClientVisitStrip({ kind, summary, longOpenMinutes, timezone, 
   const nextCell = (
     <Cell testId="mtm-client-visit-next" label={t("next")} hint={t("hint.next")}>
       {nextLine}
-      <span className="text-sm text-muted-foreground">{t("monthVisits", { month, count: summary.monthClosed })}</span>
+      {kind === "contact" ? null : <span className="text-sm text-muted-foreground">{t("monthVisits", { month, count: summary.monthClosed })}</span>}
       {summary.next ? null : planButton}
     </Cell>
   )
@@ -152,7 +154,7 @@ export function MtmClientVisitStrip({ kind, summary, longOpenMinutes, timezone, 
     ? [lastCell, openCell ?? (
         <Cell key="month" testId="mtm-client-visit-month" label={t("monthLabel", { month })} hint={t("hint.month", { month })}>
           <span className="text-[15px] font-semibold">{t("monthVisits", { month, count: summary.monthClosed })}</span>
-          <span className="text-sm text-muted-foreground">{t("totalVisits", { count: summary.total })}</span>
+          {summary.total > 0 ? <span className="text-sm text-muted-foreground">{t("totalVisits", { count: summary.total })}</span> : null}
         </Cell>
       ), nextCell]
     : [lastCell, openCell ?? nextCell, clientsCell ?? (openCell ? nextCell : null)]

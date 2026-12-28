@@ -195,4 +195,3 @@ export function readKey(key: string): { kind: PayKind; id: string } | null {
   const match = /^(bill|order|eqaime)-([A-Za-z0-9_-]{1,64})$/.exec(key)
   return match ? { kind: match[1] as PayKind, id: match[2] } : null
 }
-export const payPath = (kind: PayKind, id: string): string => `/finance/pay/${kind}-${id}`

@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma"
 import { markUrlForPage } from "@/lib/company-marks"
 import { companySigner } from "@/lib/company-signer"
 import { sheetHex } from "@/lib/invoices/look"
+import { readAnswers } from "@/lib/invoices/answers-store"
 import { REMINDER_WENT } from "@/lib/invoices/board-store"
 import { readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { letterReason, readWhatsappSetting, type LetterReason } from "@/lib/invoices/whatsapp/sender"
@@ -50,11 +51,12 @@ export function sellerOf(organizationName: string | null | undefined, settings: 
 export async function loadCardExtras(orgId: string, invoice: { id: string; chainJourneyId: string | null; status: string; currency: string; companyId: string | null; recipientName: string | null; company: { name: string } | null; balanceDue: unknown }) {
   // A draft only says that the advance is there; what is paid or cancelled needs none.
   const owes = (invoice.status === "draft" || OPEN_INVOICE_STATUSES.includes(invoice.status)) && Number(invoice.balanceDue) > 0
-  const [org, reminders, chain, advance] = await Promise.all([
+  const [org, reminders, chain, advance, answers] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }) as Promise<{ name: string; settings: unknown } | null>,
     prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: invoice.id, status: { in: [...REMINDER_WENT, "failed"] } }, orderBy: { createdAt: "desc" }, take: 50 }) as Promise<{ id: string; createdAt: Date; channel: string; status: string; planDay: number | null; dueOn: Date | null; recipient: string | null; readAt: Date | null; repliedAt: Date | null; waProblem: string | null }[]>,
     invoice.chainJourneyId ? prisma.journeyEnrollment.count({ where: { organizationId: orgId, journeyId: invoice.chainJourneyId, status: "active" } }) as Promise<number> : null,
     owes ? loadAdvance(orgId, { side: "in", companyId: invoice.companyId, name: invoice.company?.name ?? invoice.recipientName, currency: invoice.currency }) : null,
+    readAnswers(orgId, invoice.id),
   ])
   return {
     seller: sellerOf(org?.name, org?.settings, orgId),
@@ -68,6 +70,8 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
     chain: chain === null ? null : { active: chain > 0 },
     /** The customer paid ahead («Bank», a rest left as an advance). */
     advance,
+    /** What the customer said on the page of the invoice. */
+    answers,
   }
 }
 

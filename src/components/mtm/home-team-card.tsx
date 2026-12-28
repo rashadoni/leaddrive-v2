@@ -73,6 +73,7 @@ const STATE_TONE: Record<HomeAgentState["kind"], HomeTone> = {
   "at-customer": "green",
   heading: "blue",
   "plan-done": "green",
+  "day-over": "zinc",
   "not-started": "zinc",
   unplanned: "amber",
   "last-visit": "zinc",
@@ -83,6 +84,7 @@ const STATE_KEY = {
   "at-customer": "stateAtCustomer",
   heading: "stateHeading",
   "plan-done": "statePlanDone",
+  "day-over": "stateDayOver",
   "not-started": "stateNotStarted",
   unplanned: "stateUnplanned",
   "last-visit": "stateLastVisit",
@@ -94,6 +96,7 @@ const STATE_HINT_KEY = {
   "at-customer": "hint.stateAtCustomer",
   heading: "hint.stateHeading",
   "plan-done": "hint.statePlanDone",
+  "day-over": "hint.stateDayOver",
   "not-started": "hint.stateNotStarted",
   unplanned: "hint.stateUnplanned",
   "last-visit": "hint.stateLastVisit",
@@ -188,6 +191,7 @@ export function HomeTeamCard<Row extends HomeTeamCardRow>({
         : t("detailHeadingNoTime", { customer: customer(state.customerName) })
     }
     if (state.kind === "last-visit") return t("detailLastVisit", { customer: customer(state.customerName), time: clock(state.until, locale, timezone) })
+    if (state.kind === "day-over" && state.at) return t("detailDayOver", { time: clock(state.at, locale, timezone) })
     // Always a last known time, never «live» (the same rule as the map).
     return row.lastGpsAt ? tw("teamRowLastGps", { time: clock(row.lastGpsAt, locale, timezone) }) : ""
   }

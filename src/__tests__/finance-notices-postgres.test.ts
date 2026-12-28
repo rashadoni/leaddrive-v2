@@ -261,7 +261,7 @@ const SENT: Record<Locale, Record<string, string>> = {
       for (const { language, settings, bot, chat } of ORGS) {
         const financeNotifications = {
           recipientEmail: `money@${orgId(language)}.test`, telegramBotToken: bot, telegramChatId: chat,
-          overdue: CHANNELS, advance: { ...CHANNELS, daysBeforeDeadline: 7 }, paymentOrders: CHANNELS, billPayments: CHANNELS,
+          overdue: CHANNELS, advance: { ...CHANNELS, daysBeforeDeadline: 7 }, answers: CHANNELS, paymentOrders: CHANNELS, billPayments: CHANNELS,
         }
         await prisma.organization.update({ where: { id: orgId(language) }, data: { settings: { ...settings, invoice: { defaultCurrency: "AZN" }, financeNotifications } } })
       }
@@ -380,7 +380,7 @@ const SENT: Record<Locale, Record<string, string>> = {
     const { GET } = await import("@/app/api/finance/payment-orders/notification-settings/route")
     signIn("az")
     const { data } = await (await GET(request("/api/finance/payment-orders/notification-settings"))).json()
-    for (const category of ["overdue", "advance", "paymentOrders", "billPayments"]) {
+    for (const category of ["overdue", "advance", "answers", "paymentOrders", "billPayments"]) {
       expect([category, data[category].enabled, data[category].channels]).toEqual([category, true, ["inApp", "telegram"]])
     }
   })

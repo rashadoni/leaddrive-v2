@@ -23,7 +23,7 @@ export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(l
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
  * finance-more-film-seed.mjs. Films that need different things are filmed on different machines of one run.
  */
-export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds" }
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }

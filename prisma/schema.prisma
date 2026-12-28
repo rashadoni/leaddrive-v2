@@ -4906,6 +4906,7 @@ model Invoice {
   /// The share of a protocol's payment schedule this invoice is for.
   contractPaymentStages ContractPaymentStage[]
   reminders InvoiceReminder[]
+  answers InvoiceAnswer[]
 
   @@map("invoices")
 }
@@ -4944,6 +4945,76 @@ model InvoiceReminder {
   @@index([organizationId, waMessageId])
   @@index([organizationId, conversationId, createdAt])
   @@map("invoice_reminders")
+}
+
+/// What the customer said on the page of the invoice (src/lib/invoices/answers.ts): never a payment, always a person's to act on.
+model InvoiceAnswer {
+  id             String    @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  invoice        Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  /// paid | later | question — DB CHECK
+  kind           String
+  /// open | answered | withdrawn | replaced — DB CHECK. One open `paid` or `later` an invoice (partial unique index in the migration).
+  state          String    @default("open")
+  day            DateTime? @db.Date
+  text           String?
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  toldAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, invoiceId, createdAt])
+  @@map("invoice_answers")
+}
+
+/// «Üzləşmə» (owner 2026-12-28, docs/mockups/customer-reconciliation): an act of reconciliation as it was sent, and the customer's answer to it.
+model CustomerReconciliation {
+  id             String    @id @default(cuid())
+  organizationId String
+  /// «c:<company>», «p:<contact>» or «n:<name>», as the list of invoices keys its customers
+  customerKey    String
+  customerName   String
+  companyId      String?
+  contactId      String?
+  currency       String
+  /// «2026» or «2026-4»
+  period         String
+  fromDay        DateTime  @db.Date
+  toDay          DateTime  @db.Date
+  opening        Decimal   @db.Decimal(18, 2)
+  closing        Decimal   @db.Decimal(18, 2)
+  lines          Json
+  language       String
+  token          String    @unique
+  /// made | failed | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
+  state          String    @default("made")
+  email          String?
+  sentAt         DateTime?
+  sentBy         String?
+  openedAt       DateTime?
+  remindedAt     DateTime?
+  answeredAt     DateTime?
+  answeredBy     String?
+  /// payment | invoice | balance — DB CHECK
+  answerKind     String?
+  answerAmount   Decimal?  @db.Decimal(18, 2)
+  answerInvoice  String?
+  theirs         Decimal?  @db.Decimal(18, 2)
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, period])
+  @@map("customer_reconciliations")
 }
 
 model InvoiceItem {
@@ -5018,6 +5089,11 @@ model RecurringInvoice {
 
   autoSend   Boolean @default(false)
   dayOfMonth Int? // e.g. 25 = generate on 25th
+
+  /// Days of the schedule it passes over, YYYY-MM-DD (src/lib/invoices/schedule.ts).
+  skippedDays String[] @default([])
+  /// The prices from a day on: { from, prices: { itemId: unitPrice }, told? } (src/lib/invoices/schedule.ts).
+  nextPrices  Json?
 
   isActive  Boolean  @default(true)
   createdBy String?

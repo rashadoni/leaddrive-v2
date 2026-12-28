@@ -37,8 +37,8 @@ export function mtmPhotoThumbnailUrl(
  * The same image URL with a retry marker, so the browser issues a fresh
  * request after a transient 503/429. The proxy ignores the extra parameter.
  */
-export function mtmPhotoRetryUrl(src: string): string {
-  return `${src}${src.includes("?") ? "&" : "?"}retry=1`
+export function mtmPhotoRetryUrl(src: string, attempt = 1): string {
+  return `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}`
 }
 
 /**

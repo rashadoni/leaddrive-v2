@@ -57,6 +57,8 @@ interface CustomerRequestQueueProps {
   active: boolean
   orgId?: string
   onChanged: () => void
+  /** One request alone, without the queue's header — «Sorğular» shows it beside its list. */
+  only?: string
 }
 
 function ValueLine({ icon: Icon, label, value }: { icon: typeof Building2; label: string; value?: string | null }) {
@@ -72,7 +74,7 @@ function ValueLine({ icon: Icon, label, value }: { icon: typeof Building2; label
   )
 }
 
-export function MtmCustomerRequestQueue({ active, orgId, onChanged }: CustomerRequestQueueProps) {
+export function MtmCustomerRequestQueue({ active, orgId, onChanged, only }: CustomerRequestQueueProps) {
   const t = useTranslations("mtmRoutesPage")
   const statusT = useTranslations("mtmStatus")
   const locale = useLocale()
@@ -126,8 +128,8 @@ export function MtmCustomerRequestQueue({ active, orgId, onChanged }: CustomerRe
   }
 
   return (
-    <section id="mtm-customer-approval-queue" className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="customer-approval-heading">
-      <header className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <section id="mtm-customer-approval-queue" className={only ? "bg-card" : "overflow-hidden rounded-xl border border-border bg-card"} aria-labelledby="customer-approval-heading">
+      <header className={only ? "sr-only" : "flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="customer-approval-heading" className="flex items-center gap-2 text-base font-semibold">
@@ -145,7 +147,7 @@ export function MtmCustomerRequestQueue({ active, orgId, onChanged }: CustomerRe
         </div>
       ) : null}
 
-      {!loading && requests.length === 0 ? (
+      {!loading && requests.length === 0 && !only ? (
         <div className="flex min-h-48 flex-col items-center justify-center px-6 py-10 text-center">
           <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -156,7 +158,7 @@ export function MtmCustomerRequestQueue({ active, orgId, onChanged }: CustomerRe
       ) : null}
 
       <div className="divide-y divide-border">
-        {requests.map((request) => {
+        {(only ? requests.filter((item) => item.id === only) : requests).map((request) => {
           const candidates = request.duplicateCandidates ?? []
           const exact = candidates.filter((candidate) => candidate.exact)
           const blocked = exact.length > 0

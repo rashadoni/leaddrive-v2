@@ -10,6 +10,8 @@ import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { daysOverdue, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
+import type { Standing } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
 import {
   ageOf, BOARD_GROUPS, byUrgency, debtByCurrency, debtByCustomer, groupOf, groupSums, lateBy,
   type AgeBucket, type BoardGroup, type BoardRow, type CurrencyDebt, type CustomerDebt,
@@ -62,7 +64,7 @@ function toRow(invoice: Stored, today: Date, own: string): BoardRow {
     },
     currency: (invoice.currency || own).toUpperCase(), total: decimalToNumber(invoice.totalAmount), paid: decimalToNumber(invoice.paidAmount), balance,
     dueDate: dayOf(invoice.dueDate), issueDate: dayOf(invoice.issueDate), sentAt: invoice.sentAt?.toISOString() ?? null, viewedAt: invoice.viewedAt?.toISOString() ?? null,
-    language: invoice.documentLanguage, recurring: !!invoice.recurringInvoiceId, reminded: null, payment: null,
+    language: invoice.documentLanguage, recurring: !!invoice.recurringInvoiceId, reminded: null, payment: null, said: null,
   }
 }
 
@@ -73,17 +75,19 @@ function searchWhere(search: string | undefined): Prisma.InvoiceWhereInput | nul
   return { OR: [{ invoiceNumber: has }, { title: has }, { recipientName: has }, { company: { name: has } }, { contact: { fullName: has } }] }
 }
 
-/** The last reminder and the last payment of the rows that are shown. */
-async function told(orgId: string, rows: BoardRow[]): Promise<BoardRow[]> {
+/** The last reminder, the last payment and the customer's own word of the rows that are shown. */
+async function told(orgId: string, rows: BoardRow[], today: Date): Promise<BoardRow[]> {
   const unpaid = rows.filter((row) => row.group === "late" || row.group === "wait").map((row) => row.id)
   const paid = rows.filter((row) => row.group === "paid").map((row) => row.id)
-  const [reminders, payments] = await Promise.all([
+  const [reminders, payments, stands] = await Promise.all([
     unpaid.length === 0 ? [] : prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: { in: unpaid }, status: { in: [...REMINDER_WENT] } }, orderBy: { createdAt: "desc" }, distinct: ["invoiceId"], select: { invoiceId: true, createdAt: true, channel: true, status: true, repliedAt: true } }),
     paid.length === 0 ? [] : prisma.invoicePayment.findMany({ where: { organizationId: orgId, invoiceId: { in: paid } }, orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }], distinct: ["invoiceId"], select: { invoiceId: true, paymentDate: true, paymentMethod: true } }),
-  ]) as [{ invoiceId: string; createdAt: Date; channel: string; status: string; repliedAt: Date | null }[], { invoiceId: string; paymentDate: Date; paymentMethod: string }[]]
+    readStandings(orgId, unpaid, today.toISOString().slice(0, 10)),
+  ]) as [{ invoiceId: string; createdAt: Date; channel: string; status: string; repliedAt: Date | null }[], { invoiceId: string; paymentDate: Date; paymentMethod: string }[], Map<string, Standing>]
   const reminded = new Map(reminders.map((row) => [row.invoiceId, { at: row.createdAt.toISOString(), channel: row.channel, ...(row.status === "read" ? { read: true } : {}), ...(row.repliedAt ? { answered: row.repliedAt.toISOString() } : {}) }]))
   const payment = new Map(payments.map((row) => [row.invoiceId, { at: row.paymentDate.toISOString().slice(0, 10), method: row.paymentMethod }]))
-  return rows.map((row) => ({ ...row, reminded: reminded.get(row.id) ?? null, payment: payment.get(row.id) ?? null }))
+  const said = (id: string): BoardRow["said"] => { const now = stands.get(id); return now ? { kind: now.answer.kind, day: now.answer.day, passed: now.passed } : null }
+  return rows.map((row) => ({ ...row, reminded: reminded.get(row.id) ?? null, payment: payment.get(row.id) ?? null, said: said(row.id) }))
 }
 
 async function openRows(orgId: string, today: Date, own: string, extra?: Prisma.InvoiceWhereInput | null): Promise<BoardRow[]> {
@@ -144,7 +148,7 @@ export async function loadInvoiceBoard(orgId: string, query: BoardQuery, now = n
     remindedToday(orgId, late.map((row) => row.id), now),
   ])
   const of = (...names: string[]) => byStatus.filter((row) => names.includes(row.status)).reduce((sum, row) => sum + row._count._all, 0)
-  const rows = await told(orgId, groups.flatMap((group) => group.rows))
+  const rows = await told(orgId, groups.flatMap((group) => group.rows), today)
   const byId = new Map(rows.map((row) => [row.id, row]))
   return {
     debts: debtByCurrency(all, own),

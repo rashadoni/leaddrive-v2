@@ -116,11 +116,12 @@ describe("GET /api/v1/mtm/activity", () => {
   // ─── F-32: KPI from audit log, not from mtmVisit.status ────────────────
   describe("F-32 KPI counter — audit-log based", () => {
     it("counts CHECK_IN + CHECK_IN_FORCED under totalCheckIns", async () => {
-      // 5 calls in order: check-ins, check-outs, photos, all-activities, violations
+      // 4 audit counts in order: check-ins, check-outs, all-activities, violations. Photos are counted from the
+      // photos themselves (audit 2026-12-28: an app photo writes no audit line, and the header said 0).
+      vi.mocked(prisma.mtmPhoto.count).mockResolvedValueOnce(2) // totalPhotos
       vi.mocked(prisma.mtmAuditLog.count)
         .mockResolvedValueOnce(7) // totalCheckIns
         .mockResolvedValueOnce(5) // totalCheckOuts
-        .mockResolvedValueOnce(2) // totalPhotos
         .mockResolvedValueOnce(20) // totalActivities
         .mockResolvedValueOnce(3) // totalViolations (forced check-ins + failed logins)
 
@@ -147,9 +148,12 @@ describe("GET /api/v1/mtm/activity", () => {
     it("scopes all KPI counts to the period + organizationId", async () => {
       await GET(makeReq("/api/v1/mtm/activity"))
       const calls = vi.mocked(prisma.mtmAuditLog.count).mock.calls
-      // 5 KPI counts (check-ins, check-outs, photos, all, violations), all scoped
-      expect(calls).toHaveLength(5 + 1) // 5 KPI + 1 list-count
-      for (const [arg] of calls.slice(0, 5)) {
+      // 4 audit KPI counts (check-ins, check-outs, all, violations), all scoped; photos from their own table
+      expect(calls).toHaveLength(4 + 1) // 4 KPI + 1 list-count
+      const photos = vi.mocked(prisma.mtmPhoto.count).mock.calls[0]?.[0] as any
+      expect(photos.where.organizationId).toBe(ORG)
+      expect(photos.where.createdAt.gte).toBeInstanceOf(Date)
+      for (const [arg] of calls.slice(0, 4)) {
         const where = (arg as any).where
         expect(where.organizationId).toBe(ORG)
         expect(where.createdAt.gte).toBeInstanceOf(Date)
@@ -454,7 +458,7 @@ describe("GET /api/v1/mtm/activity — manager feed (2026-09-14)", () => {
       // The journal page itself is charged as before.
       vi.mocked(prisma.mtmAuditLog.count).mockClear()
       await GET(makeReq("/api/v1/mtm/activity?agentId=agent-1&period=today"))
-      expect(vi.mocked(prisma.mtmAuditLog.count)).toHaveBeenCalledTimes(6)
+      expect(vi.mocked(prisma.mtmAuditLog.count)).toHaveBeenCalledTimes(5)
     })
 
     it("still withholds shift events from a tenant without Workforce, and still refuses an agent of another team", async () => {

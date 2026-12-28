@@ -22,6 +22,7 @@ vi.mock("@/lib/prisma", () => ({
     invoice: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn(async ({ by }: { by: string[] }) => (by[0] === "status" ? [{ status: "sent", _count: { _all: 2 } }] : [])) },
     invoicePayment: { findMany: vi.fn() },
     invoiceReminder: { findMany: vi.fn(async () => []) },
+    invoiceAnswer: { findMany: vi.fn(async () => []) },
     bankLinePart: { findMany: vi.fn(async () => []) },
     organization: { findUnique: vi.fn(async () => ({ settings: {}, plan: "professional", addons: [], features: ["finance"], modules: {} })) },
   },

@@ -538,7 +538,7 @@ async function liveVacancy(tx: Tx, organizationId: string, vacancyId: string): P
   return await tx.mtmVacancy.findFirst({ where: { organizationId, id: vacancyId, closedAt: null }, select: VACANCY_SELECT }) as VacancyRecord | null
 }
 /** Somebody applies. The answer never says whether this number has applied before: the first letter is renewed. */
-export async function applyForVacancy(token: unknown, raw: unknown, file: { bytes: Buffer; fileName: string } | null, now = new Date()): Promise<{ applied: boolean }> {
+export async function applyForVacancy(token: unknown, raw: unknown, file: { bytes: Buffer; fileName: string } | null, at?: Date): Promise<{ applied: boolean }> {
   const named = namedBy(token)
   if (!named) return { applied: false }
   const { organizationId, vacancyId } = named, r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
@@ -553,6 +553,8 @@ export async function applyForVacancy(token: unknown, raw: unknown, file: { byte
       const done = await prisma.$transaction(async (tx: Tx) => {
         // Two letters from one number at once wait for each other here.
         await tx.$queryRaw`SELECT id FROM mtm_vacancies WHERE "organizationId" = ${organizationId} AND id = ${vacancyId} FOR UPDATE`
+        // The hour of the letter is the hour it got its turn: taken before the wait, a second letter could stand before the first.
+        const now = at ?? new Date()
         const vacancy = await liveVacancy(tx, organizationId, vacancyId)
         if (!vacancy) return null
         const same = await tx.mtmCandidate.findFirst({ where: { organizationId, vacancyId, phoneIndex: index }, select: CANDIDATE_SELECT }) as CandidateRecord | null
