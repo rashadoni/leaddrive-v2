@@ -230,6 +230,127 @@ describe("the questions", () => {
     expect(["income", "refund", "transfer", "salary", "tax", "fee", "expense"].filter((one) => find(`answer-${one}`))).toEqual(["transfer", "salary", "tax", "fee", "expense"])
   })
 
+  describe("one transfer for several invoices", () => {
+    const owed = (id: string, amount: number, due: string | null, over: object = {}) => ({ kind: "invoice" as const, id, number: `HF-${id}`, party: "Nümunə Mebel MMC", amount, currency: "AZN", day: null, due, about: "Mebel", ...over })
+    const DOCS = [owed("101", 300, "2026-11-10"), owed("102", 500, null), owed("103", 400, "2099-01-10")]
+    const MANY = line("m1", { amount: 800, counterpartyName: "Nümunə Mebel MMC", split: { why: "numbers", on: ["invoice:101", "invoice:102"], docs: DOCS } })
+    const tick = (key: string) => press(document.querySelector(`[data-testid="split-doc"][data-key="${key}"] input`))
+    const ticked = () => all("split-doc").filter((one) => one.querySelector("input")!.checked).map((one) => one.getAttribute("data-key"))
+    const body = () => (sent.at(-1)!.body as { parts: { id: string; amount: number }[]; rest: string | null })
+    const open = async (one: BankLine = MANY, lines: BankLine[] = [one, DARK]) => { answers["GET /api/finance/bank"] = bank({ lines }); await show("/finance/bank?view=questions") }
+
+    it("the invoices are ticked, each says what it gets, and one press writes them all; then everything can be taken back", async () => {
+      await open()
+      expect(text("split-title")).toBe("Bu pul 2 hesabın ödənişidir?")
+      expect(text("split-why")).toBe(w.split.why.numbers)
+      expect(ticked()).toEqual(["invoice:101", "invoice:102"])
+      expect(all("split-share").map((one) => one.textContent)).toEqual([w.split.whole, w.split.whole])
+      expect(text("split-all")).toBe(w.split.all)
+      expect(find("split-rest")).toBeNull()
+      expect(text("split-save")).toBe("Hə, 2 hesaba yaz")
+      await press(find("split-save"))
+      expect(sent).toEqual([{ method: "POST", path: "/api/finance/bank/lines/m1", body: { kind: "split", parts: [{ kind: "invoice", id: "101", amount: 300 }, { kind: "invoice", id: "102", amount: 500 }], rest: null } }])
+      expect(text("split-done")).toContain("Yazıldı: 2 hesab")
+      expect(text("split-done")).toContain("HF-101, Mebel300,00 ₼Ödəniş günü 28 dekabr" + w.split.paid)
+      expect(find("question")).toBeNull()
+      await press(find("split-undo"))
+      expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/finance/bank/lines/m1/undo", body: null })
+      expect(said.at(-1)!.text).toBe(w.split.undone)
+      expect(asking()).toBe("m1")
+    })
+
+    it("a change says what it does: the explanation becomes the person's own, and the last invoice gets only a part", async () => {
+      await open()
+      await tick("invoice:101")
+      expect(text("split-title")).toBe(w.split.titleOne)
+      expect(text("split-why")).toBe(w.split.why.hand)
+      expect(text("split-left")).toBe("Hələ bölünməyib: 300,00 ₼")
+      await tick("invoice:103")
+      expect(all("split-share").map((one) => one.textContent!.replace(/\s+/g, " "))).toEqual(["400,00 ₼ yazılır, 100,00 ₼ borc qalır", w.split.whole])
+      // The money is over: another one is not ticked in silence.
+      await tick("invoice:101")
+      expect(ticked()).toEqual(["invoice:102", "invoice:103"])
+      expect(text("split-note")).toBe(w.split.spent)
+      await press(find("split-save"))
+      expect(body().parts.map((one) => [one.id, one.amount]).sort()).toEqual([["102", 400], ["103", 400]])
+    })
+
+    it("one due earlier that takes everything leaves no invoice ticked for nothing", async () => {
+      await open(line("m1", { amount: 600, split: { why: "oldest", on: ["invoice:102"], docs: [owed("102", 500, null), owed("108", 900, "2026-11-01")] } }))
+      await tick("invoice:108")
+      expect(ticked()).toEqual(["invoice:108"])
+      expect(text("split-note")).toContain("HF-102 üçün pul qalmadı")
+    })
+
+    it("money over the invoices is called by its name before anything is written", async () => {
+      await open(line("m1", { amount: 1000, split: { why: "over", on: ["invoice:101", "invoice:102"], docs: DOCS.slice(0, 2) } }))
+      expect(text("split-rest")).toContain("200,00 ₼ artıq qalır. Bu nədir?")
+      await press(find("split-save"))
+      expect(sent).toEqual([])
+      expect(text("split-rest")).toContain(w.split.restFirst)
+      await press(find("split-rest-advance"))
+      await press(find("split-save"))
+      expect(body()).toMatchObject({ rest: "advance" })
+      expect(text("split-done")).toContain(`${w.cat.advance}200,00 ₼${w.split.advanceIn}`)
+      await press(find("split-next"))
+      expect(asking()).toBe("q3")
+    })
+
+    it("another customer's invoice is added by its number; by hand the same is reached from any question", async () => {
+      answers["GET /api/finance/bank/lines/q3/choices"] = [owed("7", 2000, null, { kind: "bill", own: true, party: "Tərəf" }), owed("8", 200, null, { kind: "bill", own: false, party: "Başqa MMC" })]
+      await show("/finance/bank?view=questions")
+      while (asking() !== "q3") await press(find("question-skip"))
+      await press(find("answer-many"))
+      expect(asked.at(-1)).toBe("/api/finance/bank/lines/q3/choices?many=1")
+      expect(text("split-title")).toBe(w.split.titleOut)
+      expect(find("split-save")).toBeNull()
+      await tick("bill:7")
+      await press(find("split-add"))
+      await press(find("split-add-one"))
+      expect(ticked()).toEqual(["bill:7", "bill:8"])
+      expect(find("split-rest-expense")).toBeTruthy()
+      expect(text("split-doc")).not.toContain("Başqa MMC")
+      expect(all("split-doc")[1].textContent).toContain("(Başqa MMC)")
+      await press(find("split-back"))
+      expect(find("split-ask")).toBeNull()
+      expect(find("answer-salary")).toBeTruthy()
+    })
+
+    it("a line that lost one of its payments asks only about the rest, and offers no single answer", async () => {
+      answers["GET /api/finance/bank/lines/m1/choices"] = [owed("102", 500, null, { own: true })]
+      await open(line("m1", { amount: 500, written: 300, suggestions: [{ kind: "invoice", id: "102", score: 90, reasons: ["amount"], candidate: owed("102", 500, null) }] }))
+      expect(text("split-written")).toBe("Bu köçürmənin 300,00 ₼ hissəsi artıq yazılıb. Bölünməyib: 500,00 ₼.")
+      expect(ticked()).toEqual(["invoice:102"])
+      expect(find("answer-document")).toBeNull()
+      await press(find("split-save"))
+      expect(body()).toEqual({ kind: "split", parts: [{ kind: "invoice", id: "102", amount: 500 }], rest: null })
+    })
+
+    it("a refusal is said where it was pressed; a reader ticks nothing", async () => {
+      await open()
+      refuse = { path: "/api/finance/bank/lines/m1", code: "SPLIT_MOVED" }
+      await press(find("split-save"))
+      expect(text("question-problem")).toBe(az.finance.bank.refused.SPLIT_MOVED)
+      expect(ticked()).toHaveLength(2)
+      await act(async () => { root.unmount() })
+      session.data.user.role = "viewer"
+      await open()
+      expect(all("split-doc").every((one) => one.querySelector("input")!.disabled)).toBe(true)
+      expect(find("split-save")).toBeNull()
+      expect(find("split-add")).toBeNull()
+    })
+
+    it("in the list it is one movement; opened, it says what it was divided between", async () => {
+      answers["GET /api/finance/money"] = list({ rows: [row("split:m1", 1000, { what: null, undo: { kind: "line", id: "m1" }, parts: [{ key: "a", number: "HF-101", href: "/invoices/101", category: null, amount: 300 }, { key: "b", number: "HF-102", href: "/invoices/102", category: null, amount: 500 }, { key: "c", number: null, href: null, category: "bank:advance", amount: 200 }] })] })
+      await show("/finance/bank?view=money")
+      expect(all("money-row")).toHaveLength(1)
+      expect(text("money-row")).toContain("2 hesab: HF-101, HF-102")
+      await press(find("row-open"))
+      expect(text("money-parts")).toBe(`${w.split.divided}HF-101300,00 ₼HF-102500,00 ₼${w.cat.advance}200,00 ₼`)
+      expect([...find("money-parts")!.querySelectorAll("a")].map((one) => one.getAttribute("href"))).toEqual(["/invoices/101", "/invoices/102"])
+    })
+  })
+
   it("a reader sees the questions and answers nothing", async () => {
     session.data.user.role = "viewer"
     await show()

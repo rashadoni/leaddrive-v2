@@ -279,7 +279,7 @@ export async function removeBillPaymentInTx(tx: Prisma.TransactionClient, orgId:
 export async function takeBillPaymentOff(orgId: string, userId: string | null, billId: string, paymentId: string): Promise<boolean> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     // The line first, as undoing the line itself locks them.
-    await tx.$executeRaw`SELECT 1 FROM "bank_statement_lines" WHERE "billPaymentId" = ${paymentId} AND "organizationId" = ${orgId} FOR UPDATE`
+    await tx.$executeRaw`SELECT 1 FROM "bank_statement_lines" WHERE "organizationId" = ${orgId} AND ("billPaymentId" = ${paymentId} OR "id" IN (SELECT p."lineId" FROM "bank_line_parts" p WHERE p."billPaymentId" = ${paymentId})) FOR UPDATE`
     const payment = await tx.billPayment.findFirst({ where: { id: paymentId, billId, organizationId: orgId }, select: { reference: true } })
     if (!payment) return false
     const order = payment.reference

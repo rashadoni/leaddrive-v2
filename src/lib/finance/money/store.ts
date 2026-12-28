@@ -11,7 +11,7 @@ import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { organizationToday } from "@/lib/finance/today"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { moneyOf, moneyYear, ofSide, periodChips, pickMoney, readPeriod, type MoneyRow, type MoneySide, type MoneyState, type MoneyUndo, type MoneyYear } from "./money"
+import { joinSplits, moneyOf, moneyYear, ofSide, periodChips, pickMoney, readPeriod, type MoneyRow, type MoneySide, type MoneyState, type MoneyUndo, type MoneyYear } from "./money"
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -54,7 +54,7 @@ function toRow(row: NamedMovement, side: 1 | -1, own: string, coverage: Coverage
   return {
     key: `${source.kind}:${row.id}`, on, amount: side * cents(row.amount), currency, who: row.who, what: source.about ?? null,
     doc: source.docKind && number ? { kind: source.docKind, number, href: row.href } : null,
-    category: row.category || null, account, state, counted: true, line: waits && !theirs ? { id: source.line!.id, sure: waits.sure } : null, by: source.line?.by ?? source.by ?? null, undo,
+    category: row.category || null, account, state, counted: true, line: waits && !theirs ? { id: source.line!.id, sure: waits.sure } : null, by: source.line?.by ?? source.by ?? null, undo, split: source.line?.part ? source.line.id : null,
     books: source.kind === "books" ? { wants: null, href: row.href } : waits?.elsewhere ? { wants: "answer", href: BOOKS_PLACES.statement }
       : source.kind === "invoicePayment" && toTake.has(source.id) ? { wants: "take", href: toTake.get(source.id)! } : null,
   }
@@ -112,7 +112,7 @@ export async function loadMoneyList(orgId: string, asked: MoneyQuestion, now = n
   const currencies = currenciesOf(rows, own)
   const currency = place && place.id !== "cash" ? place.currency : chooseCurrency(asked.currency, currencies)
   const found = pickMoney(rows, { currency, account: place?.id ?? null, category: asked.category, search: asked.search })
-  const shown = ofSide(found, asked.side)
+  const shown = joinSplits(ofSide(found, asked.side))
   const page = shown.slice(0, asked.limit)
   const ids = [...new Set(page.flatMap((row) => row.by ?? []))]
   const people: { id: string; name: string | null; email: string }[] = ids.length ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, name: true, email: true } }) : []

@@ -24,6 +24,7 @@ vi.mock("@/lib/prisma", () => ({
     organization: { findUnique: vi.fn() },
     invoiceItem: { groupBy: vi.fn(async () => []) },
     invoiceReminder: { findMany: vi.fn(async () => []) },
+    bankLinePart: { findMany: vi.fn(async () => []) },
   },
 }))
 

@@ -18,7 +18,7 @@ import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
 import { organizationToday } from "@/lib/finance/today"
-import { accountsInBooks, billsInBooks, booksMoney, invoiceInBooks, linesTaken, unansweredLines, type BooksMove } from "@/lib/invoices/books-link"
+import { accountsInBooks, billsInBooks, booksMoney, invoiceInBooks, invoicesInBooks, linesTaken, unansweredLines, type BooksMove } from "@/lib/invoices/books-link"
 import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
@@ -27,6 +27,7 @@ import { lineKeys } from "./line-key"
 import { rememberedAnswer, type PastAnswer } from "./memory"
 import { AZ_IBAN, compactAccount, StatementReadError } from "./model"
 import { readStatementFile } from "./read"
+import { docKey, fits, inOrder, isOwn, suggestSplit, type SplitWhy } from "./split"
 
 import { BANK_LINE_SOURCE, OTHER_CATEGORIES, type OtherCategory } from "./sources"
 export { BANK_LINE_SOURCE, OTHER_CATEGORIES, type OtherCategory }
@@ -45,8 +46,14 @@ export type BankRefusal =
   | "SUM_DIFFERS"
   /** That payment stands for another line already. */
   | "ALREADY_LINKED"
-  /** More came or left than is owed on the document: one transfer for several documents is entered by hand for now. */
+  /** More came or left than is owed on the document: the rest is to be divided (split-store.ts). */
   | "SUM_TOO_BIG"
+  /** Of a transfer divided between several documents one payment was taken off elsewhere: only the rest is asked about. */
+  | "PARTLY_ANSWERED"
+  /** What the person saw is no longer so: a document of the division was paid or changed meanwhile. */
+  | "SPLIT_MOVED"
+  /** Money is left after the documents, and nobody said what it is. */
+  | "REST_UNSAID"
   /** The debt of the invoice lives in «Бухгалтерия»: its money comes there (ERP card 036). */
   | "INVOICE_IN_BOOKS"
   | "BILL_IN_BOOKS"
@@ -65,9 +72,9 @@ export class BankError extends Error {
   }
 }
 
-const day = (date: Date) => date.toISOString().slice(0, 10)
-const cents = (value: number) => Math.round(value * 100)
-const toNumber = (value: unknown) => Number(String(value ?? 0))
+export const day = (date: Date) => date.toISOString().slice(0, 10)
+export const cents = (value: number) => Math.round(value * 100)
+export const toNumber = (value: unknown) => Number(String(value ?? 0))
 
 /** One account, however the two sides wrote it: an IBAN contains the local account number at its end. */
 export function sameAccount(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -168,7 +175,7 @@ export async function deleteStatement(orgId: string, userId: string | null, stat
     const statement = await tx.bankStatement.findFirst({ where: { id: statementId, organizationId: orgId }, select: { id: true, fileKey: true, fileName: true, bankAccountId: true } })
     if (!statement) throw new BankError("STATEMENT_NOT_FOUND")
     await tx.$executeRaw`SELECT 1 FROM "bank_accounts" WHERE "id" = ${statement.bankAccountId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
-    const decided = await tx.bankStatementLine.count({ where: { statementId, organizationId: orgId, status: { not: "new" } } })
+    const decided = await tx.bankStatementLine.count({ where: { statementId, organizationId: orgId, OR: [{ status: { not: "new" } }, { parts: { some: {} } }] } })
     // A payment of «Accounting» made from a line holds it (ERP card 034a); one marked for deletion lets it go.
     const lines = await linesOf(tx, orgId, statementId)
     const held = await tx.erpDocument.count({ where: { organizationId: orgId, state: { not: "marked" }, OR: [{ statementLineId: { in: lines } }, { depositLineId: { in: lines } }] } })
@@ -187,8 +194,11 @@ export async function deleteStatement(orgId: string, userId: string | null, stat
 /** `about` — what the document is for, in its own words. */
 export interface CandidateView extends Candidate { title: string; about: string | null }
 
-type LineRow = Prisma.BankStatementLineGetPayload<Record<string, never>>
-const matchLine = (line: LineRow): MatchLine => ({
+export type LineRow = Prisma.BankStatementLineGetPayload<Record<string, never>> & { parts?: { amount: unknown }[] }
+const writtenOf = (line: Pick<LineRow, "parts">) => (line.parts ?? []).reduce((sum, part) => sum + cents(toNumber(part.amount)), 0) / 100
+/** Of a line that lost one of its parts only the rest waits for a word: from here on that is its sum. */
+export const whatWaits = <T extends LineRow>(line: T): T => (line.parts?.length ? { ...line, amount: new Prisma.Decimal(String(line.amount)).minus(writtenOf(line)) } : line)
+export const matchLine = (line: LineRow): MatchLine => ({
   direction: line.direction as "in" | "out",
   amount: toNumber(line.amount),
   currency: line.currency,
@@ -213,21 +223,21 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
   const [invoices, invoicePayments, openBills, billPayments, orders] = await Promise.all([
     wantIn ? prisma.invoice.findMany({
       where: { organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, currency: { in: currencies } },
-      select: { id: true, invoiceNumber: true, title: true, recipientName: true, voen: true, balanceDue: true, currency: true, company },
+      select: { id: true, invoiceNumber: true, title: true, recipientName: true, voen: true, balanceDue: true, currency: true, dueDate: true, company },
       take: 2000,
     }) : [],
     wantIn ? prisma.invoicePayment.findMany({
-      where: { organizationId: orgId, bankLine: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
+      where: { organizationId: orgId, bankLine: { is: null }, bankPart: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
       select: { id: true, amount: true, currency: true, paymentDate: true, invoice: { select: { invoiceNumber: true, title: true, recipientName: true, voen: true, company } } },
       take: 2000,
     }) : [],
     wantOut ? prisma.bill.findMany({
       where: { organizationId: orgId, status: { in: OPEN_BILL_STATUSES }, currency: { in: currencies } },
-      select: { id: true, billNumber: true, title: true, vendorName: true, balanceDue: true, currency: true, vendor: company },
+      select: { id: true, billNumber: true, title: true, vendorName: true, balanceDue: true, currency: true, dueDate: true, vendor: company },
       take: 2000,
     }) : [],
     wantOut ? prisma.billPayment.findMany({
-      where: { organizationId: orgId, bankLine: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
+      where: { organizationId: orgId, bankLine: { is: null }, bankPart: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
       select: { id: true, amount: true, currency: true, paymentDate: true, bill: { select: { billNumber: true, title: true, vendorName: true, vendor: company } } },
       take: 2000,
     }) : [],
@@ -263,14 +273,14 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
     }
   }
   const out: CandidateView[] = []
-  for (const row of invoices as Array<{ id: string; invoiceNumber: string; title: string | null; recipientName: string | null; voen: string | null; balanceDue: unknown; currency: string; company: Co }>) {
-    out.push({ kind: "invoice", id: row.id, number: row.invoiceNumber, party: row.company?.name ?? row.recipientName, partyTaxId: row.voen ?? row.company?.voen ?? null, partyAccount: row.company?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.invoiceNumber, about: row.title })
+  for (const row of invoices as Array<{ id: string; invoiceNumber: string; title: string | null; recipientName: string | null; voen: string | null; balanceDue: unknown; currency: string; dueDate: Date | null; company: Co }>) {
+    out.push({ kind: "invoice", id: row.id, due: row.dueDate ? day(row.dueDate) : null, number: row.invoiceNumber, party: row.company?.name ?? row.recipientName, partyTaxId: row.voen ?? row.company?.voen ?? null, partyAccount: row.company?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.invoiceNumber, about: row.title })
   }
   for (const row of invoicePayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; invoice: { invoiceNumber: string; title: string | null; recipientName: string | null; voen: string | null; company: Co } }>) {
     out.push({ kind: "invoicePayment", id: row.id, number: row.invoice.invoiceNumber, party: row.invoice.company?.name ?? row.invoice.recipientName, partyTaxId: row.invoice.voen ?? row.invoice.company?.voen ?? null, partyAccount: row.invoice.company?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.invoice.invoiceNumber, about: row.invoice.title })
   }
-  for (const row of bills as Array<{ id: string; billNumber: string; title: string | null; vendorName: string; balanceDue: unknown; currency: string; vendor: Co }>) {
-    out.push({ kind: "bill", id: row.id, number: row.billNumber, party: row.vendorName, partyTaxId: row.vendor?.voen ?? null, partyAccount: row.vendor?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.billNumber, about: row.title })
+  for (const row of bills as Array<{ id: string; billNumber: string; title: string | null; vendorName: string; balanceDue: unknown; currency: string; dueDate: Date | null; vendor: Co }>) {
+    out.push({ kind: "bill", id: row.id, due: row.dueDate ? day(row.dueDate) : null, number: row.billNumber, party: row.vendorName, partyTaxId: row.vendor?.voen ?? null, partyAccount: row.vendor?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.billNumber, about: row.title })
   }
   for (const row of billPayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; bill: { billNumber: string; title: string | null; vendorName: string; vendor: Co } }>) {
     out.push({ kind: "billPayment", id: row.id, number: row.bill.billNumber, party: row.bill.vendorName, partyTaxId: row.bill.vendor?.voen ?? null, partyAccount: row.bill.vendor?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.bill.billNumber, about: row.bill.title })
@@ -339,11 +349,12 @@ export interface UncheckedMove {
 }
 
 export async function uncheckedMoves(orgId: string, within: { gte: Date; lte: Date }): Promise<UncheckedMove[]> {
-  const [lines, books, theirs] = await Promise.all([
+  const [found, books, theirs] = await Promise.all([
     prisma.bankStatementLine.findMany({ where: { organizationId: orgId, status: "new", bookedAt: within }, orderBy: [{ bookedAt: "asc" }, { createdAt: "asc" }], select: LINE_SELECT }) as Promise<LineRow[]>,
     booksMoney(orgId, within),
     accountsInBooks(orgId),
   ])
+  const lines = found.map(whatWaits)
   const alone = books.alone.map((move, index) => ({
     move, row: { id: `books:${move.documentId}:${index}`, bookedAt: move.on, direction: move.direction, amount: move.amount, currency: "AZN", counterpartyName: move.who, counterpartyTaxId: move.taxId, counterpartyAccount: null, purpose: move.about } as unknown as LineRow,
   }))
@@ -370,6 +381,7 @@ const LINE_SELECT = {
   id: true, bankAccountId: true, statementId: true, bookedAt: true, direction: true, amount: true, currency: true, counterpartyName: true,
   counterpartyTaxId: true, counterpartyAccount: true, purpose: true, bankReference: true, status: true, outcome: true, category: true,
   invoicePaymentId: true, billPaymentId: true, paymentOrderId: true, registryEntryId: true, decidedBy: true, decidedAt: true,
+  parts: { select: { amount: true } },
 } as const
 
 export type BankView = "todo" | "done"
@@ -396,7 +408,7 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
       where: { organizationId: orgId, ...(accountId ? { bankAccountId: accountId } : {}) },
       orderBy: { createdAt: "desc" },
       take: 30,
-      select: { id: true, bankAccountId: true, fileName: true, format: true, periodFrom: true, periodTo: true, lineCount: true, addedCount: true, createdAt: true, lines: { where: { status: { not: "new" } }, select: { id: true }, take: 1 } },
+      select: { id: true, bankAccountId: true, fileName: true, format: true, periodFrom: true, periodTo: true, lineCount: true, addedCount: true, createdAt: true, lines: { where: { OR: [{ status: { not: "new" } }, { parts: { some: {} } }] }, select: { id: true }, take: 1 } },
     }),
   ])
   const waiting = unanswered ?? new Map((todo as Array<{ bankAccountId: string; _count: { _all: number } }>).map((row) => [row.bankAccountId, row._count._all]))
@@ -409,9 +421,11 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
   }) as LineRow[]
   // An account the books kept and closed: what they took of it is still theirs.
   const held = view === "todo" && unanswered ? await linesTaken(orgId, found.map((line) => line.id)) : null
-  const lines = held ? found.filter((line) => !held.has(line.id)) : found
+  const lines = (held ? found.filter((line) => !held.has(line.id)) : found).map((line) => (view === "todo" ? whatWaits(line) : line))
   const [pool, past] = view === "todo" ? await Promise.all([candidatesFor(orgId, lines as LineRow[]), pastAnswers(orgId, lines as LineRow[])]) : [[], []]
   const byKey = new Map(pool.map((candidate) => [`${candidate.kind}:${candidate.id}`, candidate]))
+  const taken = pool.length > 0 ? await invoicesInBooks(orgId, pool.filter((one) => one.kind === "invoice").map((one) => one.id)) : new Set<string>()
+  const parting = withoutBillsOfOrders(pool).filter((one) => !(one.kind === "invoice" && taken.has(one.id)))
 
   const desk = await loadCashNow(orgId, org?.settings, (at) => organizationToday(org?.settings, at).today)
   const decidedWith = view === "done" ? await decidedTargets(orgId, lines as LineRow[]) : new Map<string, string>()
@@ -440,6 +454,7 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
     })),
     lines: (lines as LineRow[]).map((line) => {
       const found = view === "todo" ? suggestionsFor(matchLine(line), pool) : []
+      const split = view === "todo" ? splitFor(line, parting, found[0]) : null
       return {
         id: line.id,
         bankAccountId: line.bankAccountId,
@@ -457,13 +472,31 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
         category: line.category,
         decidedAt: line.decidedAt?.toISOString() ?? null,
         decidedWith: decidedWith.get(line.id) ?? null,
-        sure: isSure(found),
+        /** Of a transfer divided before: what its other parts say already. `amount` is then only the rest. */
+        written: line.parts?.length ? writtenOf(line) : 0,
+        sure: isSure(found) && !split && !line.parts?.length,
+        /** One transfer for several documents, as the CRM would divide it. */
+        split,
         /** The answer given to the same movement before; offered where no document is found. */
-        remembered: found.length === 0 && view === "todo" ? rememberedAnswer(line, past) : null,
+        remembered: found.length === 0 && !split && view === "todo" ? rememberedAnswer(line, past) : null,
         suggestions: found.map((one: Suggestion) => ({ ...one, candidate: byKey.get(`${one.kind}:${one.id}`)! })),
       }
     }),
   }
+}
+
+/** The other side's documents under a line, at most so many. */
+const DOCS_SHOWN = 40
+
+function splitFor(line: LineRow, pool: readonly CandidateView[], single: Suggestion | undefined): { on: string[]; why: SplitWhy; docs: CandidateView[] } | null {
+  const about = matchLine(line)
+  // One document of exactly this sum, or the only one the bank names, is the answer by itself.
+  if (single?.reasons.includes("amount")) return null
+  const guess = suggestSplit(about, pool)
+  if (!guess || (single?.reasons.includes("number") && guess.why !== "numbers" && guess.why !== "exact")) return null
+  const on = new Set(guess.on)
+  const own = inOrder(pool.filter((one) => fits(about, one) && (on.has(docKey(one)) || isOwn(about, one))))
+  return { on: guess.on, why: guess.why, docs: [...own.filter((one) => on.has(docKey(one))), ...own.filter((one) => !on.has(docKey(one)))].slice(0, Math.max(DOCS_SHOWN, on.size)) }
 }
 
 /** For a decided line: the number of the document it was found to be. */
@@ -484,13 +517,24 @@ async function decidedTargets(orgId: string, lines: readonly LineRow[]): Promise
     const number = (line.paymentOrderId && numberOf.get(line.paymentOrderId)) || (line.invoicePaymentId && numberOf.get(line.invoicePaymentId)) || (line.billPaymentId && numberOf.get(line.billPaymentId))
     if (number) found.set(line.id, number)
   }
+  const divided = lines.filter((line) => line.outcome === "split").map((line) => line.id)
+  if (divided.length > 0) {
+    const parts: { lineId: string; invoicePayment: { invoice: { invoiceNumber: string } } | null; billPayment: { bill: { billNumber: string } } | null }[] = await prisma.bankLinePart.findMany({
+      where: { organizationId: orgId, lineId: { in: divided } }, orderBy: { createdAt: "asc" }, select: { lineId: true, invoicePayment: { select: { invoice: { select: { invoiceNumber: true } } } }, billPayment: { select: { bill: { select: { billNumber: true } } } } },
+    })
+    for (const id of divided) {
+      const numbers = parts.filter((part) => part.lineId === id).flatMap((part) => part.invoicePayment?.invoice.invoiceNumber ?? part.billPayment?.bill.billNumber ?? [])
+      if (numbers.length > 0) found.set(id, numbers.join(", "))
+    }
+  }
   return found
 }
 
 /** Every document the line could be, for choosing another than the one offered: the offered first. */
 export async function choicesFor(orgId: string, lineId: string) {
-  const line = await prisma.bankStatementLine.findFirst({ where: { id: lineId, organizationId: orgId }, select: LINE_SELECT })
-  if (!line) throw new BankError("LINE_NOT_FOUND")
+  const stored: LineRow | null = await prisma.bankStatementLine.findFirst({ where: { id: lineId, organizationId: orgId }, select: LINE_SELECT })
+  if (!stored) throw new BankError("LINE_NOT_FOUND")
+  const line = whatWaits(stored)
   const sum = cents(toNumber(line.amount))
   // Only what the line can be: a document owing at least the sum, a payment or an order of exactly it.
   const pool = withoutBillsOfOrders((await candidatesFor(orgId, [line as LineRow])).filter((candidate) => (
@@ -504,6 +548,18 @@ export async function choicesFor(orgId: string, lineId: string) {
     .slice(0, 300)
 }
 
+/** Everything a transfer can be divided between, the other side's own first: for ticking them by hand. */
+export async function documentsFor(orgId: string, lineId: string) {
+  const stored: LineRow | null = await prisma.bankStatementLine.findFirst({ where: { id: lineId, organizationId: orgId }, select: LINE_SELECT })
+  if (!stored) throw new BankError("LINE_NOT_FOUND")
+  const line = whatWaits(stored)
+  const about = matchLine(line)
+  const pool = withoutBillsOfOrders(await candidatesFor(orgId, [line])).filter((one) => fits(about, one))
+  const taken = await invoicesInBooks(orgId, pool.filter((one) => one.kind === "invoice").map((one) => one.id))
+  const open = inOrder(pool.filter((one) => !(one.kind === "invoice" && taken.has(one.id)))).map((one) => ({ ...one, own: isOwn(about, one) }))
+  return [...open.filter((one) => one.own), ...open.filter((one) => !one.own)].slice(0, 500)
+}
+
 // ─── Deciding ────────────────────────────────────────────────────────────────
 
 export type Decision =
@@ -511,16 +567,16 @@ export type Decision =
   | { kind: "other"; category: OtherCategory }
   | { kind: "ignore" }
 
-type After = () => Promise<void> | void
+export type After = () => Promise<void> | void
 
-async function lockedLine(tx: Prisma.TransactionClient, orgId: string, lineId: string) {
+export async function lockedLine(tx: Prisma.TransactionClient, orgId: string, lineId: string) {
   await tx.$executeRaw`SELECT 1 FROM "bank_statement_lines" WHERE "id" = ${lineId} AND "organizationId" = ${orgId} FOR UPDATE`
-  const line = await tx.bankStatementLine.findFirst({ where: { id: lineId, organizationId: orgId } })
+  const line: LineRow | null = await tx.bankStatementLine.findFirst({ where: { id: lineId, organizationId: orgId }, include: { parts: { select: { amount: true } } } })
   if (!line) throw new BankError("LINE_NOT_FOUND")
   return line
 }
 
-const reference = (line: { bankReference: string | null }) => line.bankReference ? `Bank: ${line.bankReference}`.slice(0, 120) : "Bank"
+export const reference = (line: { bankReference: string | null }) => line.bankReference ? `Bank: ${line.bankReference}`.slice(0, 120) : "Bank"
 
 export async function decideLine(orgId: string, userId: string | null, lineId: string, decision: Decision) {
   const after: After[] = []
@@ -529,6 +585,7 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const line = await lockedLine(tx, orgId, lineId)
       if (line.status !== "new") throw new BankError("ALREADY_DECIDED")
+      if (line.parts?.length) throw new BankError("PARTLY_ANSWERED")
       if (theirs.has(line.bankAccountId) || (await linesTaken(orgId, [line.id], tx)).size > 0) throw new BankError("LINE_IN_BOOKS")
       const amount = new Prisma.Decimal(String(line.amount))
       const bookedAt = line.bookedAt
@@ -661,21 +718,29 @@ export async function undoLine(orgId: string, userId: string | null, lineId: str
   const after: After[] = []
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const line = await lockedLine(tx, orgId, lineId)
-    if (line.status === "new") throw new BankError("NOT_DECIDED")
+    const parts: { id: string; kind: string; invoicePaymentId: string | null; billPaymentId: string | null; registryEntryId: string | null }[] = await tx.bankLinePart.findMany({ where: { lineId: line.id, organizationId: orgId }, orderBy: { id: "asc" } })
+    if (line.status === "new" && parts.length === 0) throw new BankError("NOT_DECIDED")
     if (ownOnly && (!userId || line.decidedBy !== userId || !line.decidedAt || Date.now() - line.decidedAt.getTime() > OWN_UNDO_MS)) throw new BankError("UNDO_LATE")
+    const payOff = async (paymentId: string | null) => {
+      const payment = paymentId ? await tx.invoicePayment.findFirst({ where: { id: paymentId, organizationId: orgId }, select: { invoiceId: true, erpDocumentId: true } }) : null
+      if (payment?.erpDocumentId) throw new BankError("PAYMENT_IN_BOOKS")
+      const removed = payment && await removeInvoicePaymentInTx(tx, orgId, payment.invoiceId, paymentId!)
+      if (removed) after.push(async () => {
+        const { afterInvoicePaymentRemoved } = await import("@/lib/invoices/record-invoice-payment")
+        afterInvoicePaymentRemoved(orgId, removed, { actorUserId: userId, because: "bank line undone" })
+      })
+    }
+    // Everything the transfer was divided into goes back at once; a payment written by hand before it stays where it was.
+    for (const part of parts) {
+      if (part.kind === "invoice_payment") await payOff(part.invoicePaymentId)
+      else if (part.kind === "bill_payment" && part.billPaymentId) await removeBillPaymentInTx(tx, orgId, part.billPaymentId)
+      else if (part.registryEntryId) await tx.paymentRegistryEntry.deleteMany({ where: { id: part.registryEntryId, organizationId: orgId } })
+    }
+    if (parts.length > 0) await tx.bankLinePart.deleteMany({ where: { lineId: line.id, organizationId: orgId } })
     switch (line.outcome) {
-      case "invoice_payment": {
-        const payment = line.invoicePaymentId ? await tx.invoicePayment.findFirst({ where: { id: line.invoicePaymentId, organizationId: orgId }, select: { invoiceId: true, erpDocumentId: true } }) : null
-        if (payment?.erpDocumentId) throw new BankError("PAYMENT_IN_BOOKS")
-        if (payment) {
-          const removed = await removeInvoicePaymentInTx(tx, orgId, payment.invoiceId, line.invoicePaymentId!)
-          if (removed) after.push(async () => {
-            const { afterInvoicePaymentRemoved } = await import("@/lib/invoices/record-invoice-payment")
-            afterInvoicePaymentRemoved(orgId, removed, { actorUserId: userId, because: "bank line undone" })
-          })
-        }
+      case "invoice_payment":
+        await payOff(line.invoicePaymentId)
         break
-      }
       case "bill_payment":
         if (line.billPaymentId) await removeBillPaymentInTx(tx, orgId, line.billPaymentId)
         break
@@ -701,7 +766,7 @@ export async function undoLine(orgId: string, userId: string | null, lineId: str
 
 /** «Confirm every sure one»: each line its own transaction, so one that moved meanwhile does not stop the rest. */
 export async function confirmSure(orgId: string, userId: string | null, lineIds: readonly string[]) {
-  const lines = await prisma.bankStatementLine.findMany({ where: { organizationId: orgId, id: { in: [...lineIds] }, status: "new" }, select: LINE_SELECT })
+  const lines = await prisma.bankStatementLine.findMany({ where: { organizationId: orgId, id: { in: [...lineIds] }, status: "new", parts: { none: {} } }, select: LINE_SELECT })
   let pool = await candidatesFor(orgId, lines as LineRow[])
   const confirmed: string[] = []
   const skipped: string[] = []

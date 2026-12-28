@@ -55,6 +55,7 @@ BEGIN
     'attribution_calculation_runs',
     'audit_logs',
     'bank_accounts',
+    'bank_line_parts',
     'bank_statement_lines',
     'bank_statements',
     'beneficiaries',

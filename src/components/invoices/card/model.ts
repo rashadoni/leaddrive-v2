@@ -1,4 +1,5 @@
 /** The invoice as `GET /api/v1/invoices/[id]` answers it, and what its page says of it. Pure, so the tests ask the same. */
+import type { AdvanceSeen } from "@/lib/finance/types"
 import { groupOf, type BoardGroup } from "@/lib/invoices/board"
 import type { InvoiceSeller, SentReminder } from "@/lib/invoices/screen-data"
 import { daysBetween } from "@/lib/invoices/reminder-plan"
@@ -22,6 +23,7 @@ export interface CardInvoice {
   reminders?: SentReminder[]
   chain?: { active: boolean } | null
   planForNew?: boolean
+  advance?: AdvanceSeen | null
   /** The organization's own day. */
   today?: string
 }
