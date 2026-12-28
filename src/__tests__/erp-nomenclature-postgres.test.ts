@@ -193,8 +193,9 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     expect(await create({ name: "Sement", erpKind: "materials" })).toMatchObject({ status: 400, body: { code: "ITEM_INVALID", problems: { erpKind: "kindNotUsed" } } })
     expect((await create({ name: "Sement", erpKind: "parts" })).status).toBe(400)
     const { ITEM_KINDS, USED_KINDS } = await import("@/lib/erp/nomenclature")
-    expect([...ITEM_KINDS]).toEqual(["goods", "materials", "services"])
-    expect([...USED_KINDS]).toEqual(["goods", "services"])
+    // «Məhsul», what the workshop makes, came with the production report (card 047a, rule B-492).
+    expect([...ITEM_KINDS]).toEqual(["goods", "materials", "services", "product"])
+    expect([...USED_KINDS]).toEqual(["goods", "services", "product"])
     // The database takes no other kind, whoever writes.
     await expect(rls.runWithTenant(ORG, () => prisma.product.updateMany({ where: { organizationId: ORG, id: goods.body.data.id }, data: { erpKind: "parts" } }))).rejects.toThrow()
   })
