@@ -78,6 +78,8 @@ export const GUIDES = {
   openingStart: ["draft", "count", "organization"],
   // Card 044: the closing of a month.
   monthClose: ["documents", "count", "turnover"],
+  // Card 047b: what each product came to.
+  outputCost: ["production", "accounting/fee", "count"],
   // Card 045: bank and cash beside the statement, the books beside the entries.
   monthMoney: ["accounting/bank", "accounting/cash", "documents"],
   bookCheck: ["accounting/term", "chart", "manual"],

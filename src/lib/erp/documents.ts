@@ -88,6 +88,8 @@ export const SETTLEMENT_KIND = "settlement"
 /** «Регламентная операция» (rule D-5.4): the document of an operation of «Закрытие месяца», dated the last second of the month; it opens in the month. */
 export const MONTH_OPERATION_KIND = "month_operation"
 export const MONTH_CLOSE_PAGE = "/accounting/month"
+/** «Себестоимость выпущенной продукции» of a month (card 047b). */
+export const OUTPUT_COST_PAGE = "/accounting/month/output"
 export const OPENING_PAGE = "/accounting/settings/opening"
 export const RETURNS_PAGE = "/warehouse/returns"
 /** «Создать на основании» → what follows this invoice (rules B-405, B-415): opened to be looked at, not written at once. */

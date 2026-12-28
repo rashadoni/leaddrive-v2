@@ -13,7 +13,7 @@ import { Block, Picture, Tag, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { BOOK_PAGES, MONTH_CLOSE_PAGE, ofAccounting } from "@/lib/erp/documents"
+import { BOOK_PAGES, MONTH_CLOSE_PAGE, ofAccounting, OUTPUT_COST_PAGE } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { fineOf, hotFirst, type CheckDocument, type CheckState, type MonthCheck, type MonthCheckKey } from "@/lib/erp/month-checks"
 import type { MonthClose } from "@/lib/erp/month-close-store"
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 
 export const MONTH_MONEY_PAGE = `${MONTH_CLOSE_PAGE}/money`
 export const BOOK_CHECK_PAGE = "/accounting/reports/books"
-const PICTURE: Record<MonthCheckKey, string> = { drafts: "draft", negative: "negative", eqaime: "eqaime", money: "accounting/bank", accounts: "manual", books: "chart", vat: "vat", returns: "accounting/refund" }
+const PICTURE: Record<MonthCheckKey, string> = { drafts: "draft", negative: "negative", eqaime: "eqaime", money: "accounting/bank", accounts: "manual", books: "chart", vat: "vat", returns: "accounting/refund", output: "production" }
 type Of = Pick<MonthClose, "legalEntityId" | "month">
 const address = (page: string, words: Record<string, string>) => `${page}?${new URLSearchParams(words)}`
 /** Where a check is put right; null — the documents themselves are opened under it. */
@@ -34,6 +34,7 @@ function pageOf(key: MonthCheckKey, of: Of): string | null {
   if (key === "accounts") return "/accounting/not-reflected"
   if (key === "books") return address(BOOK_CHECK_PAGE, { from: `${of.month}-01`, to: lastDayOf(of.month), ...organization })
   if (key === "vat") return address("/accounting/vat", { ...organization, month: of.month })
+  if (key === "output") return address(OUTPUT_COST_PAGE, { ...organization, month: of.month })
   return null
 }
 const HOT: Record<Exclude<CheckState, "fine">, string> = { look: "bg-primary/8", stops: "bg-destructive/8", error: "bg-destructive/8" }
@@ -44,6 +45,14 @@ function useSaying(of: Of, now: string) {
   const t = useTranslations("erpWork.monthClose.checks")
   const word = useMonthWords(now)
   const { day } = useDays(now.slice(0, 10), true)
+  /** Up to three things are found there, each in a sentence of its own. */
+  const sayOutput = (one: MonthCheck) => {
+    const bare = one.count - one.names.length - (one.sum === null ? 0 : 1), groups = one.names.filter(Boolean)
+    return [
+      ...(bare > 0 ? [t("output.materials", { count: bare })] : []), ...(groups.length ? [t("output.idle", { names: groups.join(", ") })] : []),
+      ...(one.names.includes("") ? [t("output.idleAll")] : []), ...(one.sum === null ? [] : [t("output.others", { sum: manat(one.sum) })]),
+    ].join(". ")
+  }
   return (one: MonthCheck): { name: string; text: string; number: string } => {
     const named = { month: word(of.month, "name"), since: word(of.month, "from"), ofFirst: word(of.month, "of", true) }
     const count = String(one.count)
@@ -58,7 +67,7 @@ function useSaying(of: Of, now: string) {
     const [first, second] = one.names
     const text = one.key === "negative" ? t("negative.look", { names: [first, second].filter(Boolean).join(", "), more: Math.max(0, one.count - 2) })
       : one.key === "eqaime" ? t(one.day !== null && one.day < now.slice(0, 10) ? "eqaime.late" : "eqaime.look", { day: one.day ? day(one.day) : "" })
-        : one.key === "returns" ? t("returns.look", { day: one.day ? day(one.day) : "" })
+        : one.key === "output" ? sayOutput(one) : one.key === "returns" ? t("returns.look", { day: one.day ? day(one.day) : "" })
           : t(`${one.key}.look`, { ...named, count: one.count })
     return { name: t(`${one.key}.${one.key === "accounts" ? "bad" : "name"}`, named), text, number: one.key === "vat" || one.key === "books" ? figure(one.sum ?? "0") : count }
   }
@@ -93,7 +102,8 @@ export function MonthChecks({ checks, month, now, title }: { checks: readonly Mo
       <ul className="grid gap-1.5">
         {hotFirst(checks).map((one) => {
           const { name, text, number } = say(one)
-          const page = one.key === "negative" && !modules.has("warehouse") ? null : pageOf(one.key, month)
+          // Reports without a material are opened themselves, when nothing else is found beside them.
+          const page = (one.key === "negative" && !modules.has("warehouse")) || (one.key === "output" && one.count === one.documents.length && one.count > 0) ? null : pageOf(one.key, month)
           const single = one.count === 1 && one.documents.length === 1 && page === null ? one.documents[0] : null
           const there = single && (modules.has("warehouse") || ofAccounting(single.kind)) ? `${BOOK_PAGES[single.kind]}/${single.id}` : page
           const button = t(`checks.${one.key}.do`)

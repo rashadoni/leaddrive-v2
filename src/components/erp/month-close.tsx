@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Printer } from "lucide-react"
-import { reportAddress, shownState, useMonthClose, type MonthAnswer, type MonthWork, type ShownState } from "@/components/erp/month-close-state"
+import { outputAddress, reportAddress, shownState, useMonthClose, type MonthAnswer, type MonthWork, type ShownState } from "@/components/erp/month-close-state"
 import { AfterBan, BanStep } from "@/components/erp/change-ban"
 import { ChecksBar, MonthChecks } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
@@ -23,7 +23,7 @@ import type { MonthOperation, OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthOperationRow } from "@/lib/erp/month-close-store"
 import { cn } from "@/lib/utils"
 
-const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost" }
+const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost", output_cost: "production" }
 const GOOD = "text-emerald-700 dark:text-emerald-300", BAD = "text-red-700 dark:text-red-300"
 const TONE: Record<ShownState, string> = { done: GOOD, repeat: GO, failed: BAD, skipped: "text-muted-foreground", none: "text-muted-foreground", goes: "text-muted-foreground", before: "text-muted-foreground font-normal" }
 const TAG: Record<OperationState, "good" | "hot" | "bad" | "plain"> = { done: "good", repeat: "hot", failed: "bad", skipped: "plain", none: "plain" }
@@ -55,7 +55,7 @@ function Simple({ work, answer, month, looks }: { work: MonthWork; answer: Month
   const finished: Step[] = [...(closed ? ["check", "close"] as const : []), ...(month.ban ? ["ban"] as const : [])]
   const operations = (left: boolean) => (
     <Block title={t(month.state === "done" || month.state === "failed" ? "counted" : "counts", named)} className={cn("min-w-0", left ? "@[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1" : "@[60rem]:col-start-2")} testId="month-operations">
-      <ul className="grid gap-2.5">{month.operations.map((one) => <Operation key={one.operation} one={one} now={answer.now} />)}</ul>
+      <ul className="grid gap-2.5">{month.operations.map((one) => <Operation key={one.operation} one={one} now={answer.now} month={month} />)}</ul>
       {left && <p className="mt-3.5 border-t pt-3.5 text-sm leading-snug text-muted-foreground" data-testid="month-elsewhere">{t("elsewhere")}</p>}
     </Block>
   )
@@ -94,7 +94,7 @@ function Simple({ work, answer, month, looks }: { work: MonthWork; answer: Month
 }
 
 /** One operation of the month in words: what it counts, and what came of it. */
-function Operation({ one, now }: { one: MonthOperationRow; now: string }) {
+function Operation({ one, now, month }: { one: MonthOperationRow; now: string; month: MonthClose }) {
   const t = useTranslations("erpWork.monthClose")
   const { day } = useDays(now.slice(0, 10), true)
   const text = one.state === "repeat" && one.changedFrom ? (one.operation === "repost" ? t("late", { day: day(one.changedFrom) }) : t("checkedAgain")) : one.state === "failed" ? t("refused", { count: one.problems.length }) : t(`operations.${one.operation}.${one.state === "done" ? "done" : "text"}`)
@@ -104,6 +104,7 @@ function Operation({ one, now }: { one: MonthOperationRow; now: string }) {
         <Picture name={OPERATION_PICTURE[one.operation]} size="sm" />
         <div className="min-w-0 flex-1 basis-36"><p className="font-bold leading-snug">{t(`operations.${one.operation}.name`)}</p><p className="text-sm leading-snug text-muted-foreground">{text}</p></div>
         <Tag tone={TAG[one.state]}>{t(`did.${one.state}`)}</Tag>
+        {one.operation === "output_cost" && <Button asChild variant="outline" className="min-h-11 w-full bg-card"><Link href={outputAddress(month)} data-testid="operation-output">{t("see")}</Link></Button>}
       </div>
       {one.problems.length > 0 && <Problems problems={one.problems} now={now} />}
     </li>
@@ -119,7 +120,7 @@ function Now({ work, answer, month, named }: { work: MonthWork; answer: MonthAns
   const run = work.busy ? null : month.run
   if (work.busy) return (
     <Block testId="month-now"><h2 className="flex items-center gap-2.5 text-xl font-extrabold leading-tight" role="status"><Loader2 className="size-5 shrink-0 animate-spin text-primary" aria-hidden /> {t("closing", named)}</h2>
-      {progress && progress.total > 0 ? <><Bar {...progress} /><p className="mt-2 text-sm tabular-nums text-muted-foreground">{t("progress", progress)}</p></> : <p className="mt-1.5 text-sm text-muted-foreground">{t("closingText")}</p>}</Block>
+      {progress && progress.total > 0 ? <><Bar {...progress} /><p className="mt-2 text-sm tabular-nums text-muted-foreground" data-testid="month-progress">{progress.month && progress.month !== month.month ? t("progressOf", { ...progress, month: word(progress.month, "name", true) }) : t("progress", progress)}</p></> : <p className="mt-1.5 text-sm text-muted-foreground">{t("closingText")}</p>}</Block>
   )
   if (run && !run.mine) return (
     <Block testId="month-now"><h2 className="text-xl font-extrabold leading-tight">{t("busy", { name: run.authorName })}</h2><Bar done={run.done} total={run.total} /><p className="mt-2 text-sm tabular-nums text-muted-foreground">{t("progress", { done: run.done, total: run.total })}</p>

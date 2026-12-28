@@ -47,8 +47,8 @@ export interface OutputView {
   spent: string; included: string; stays: string
   /** Products that go into one another and never come to rest: nothing is written for them (rule B-517). */
   restless: string[]
-  /** «Закрытие счетов 202» of the month: carried out, or not yet; the document its entries stand in. */
-  counted: { state: "done" | "failed"; document: { id: string; number: string } | null } | null
+  /** «Закрытие счетов 202» of the month: carried out, or not yet; the document its entries stand in; `stale` — the figures here are not the written ones any more. */
+  counted: { state: "done" | "failed"; stale: boolean; document: { id: string; number: string } | null } | null
   /** Up to which day this person changes nothing here; null — may. */
   closed: string | null
 }
@@ -157,11 +157,14 @@ export async function readOutputView(orgId: string, entity: { id: string; name: 
       document: document ? { id: document.id, kind: document.kind, number: document.number, date: wallClock(document.date), content: document.content } : null,
     })
   }
+  // What the closing wrote for each product: another figure here means that something came after it.
+  const facts: { itemId: string | null; _sum: { amount: unknown } }[] = kept?.documentId ? await prisma.erpFact.groupBy({ by: ["itemId"], where: { organizationId: orgId, documentId: kept.documentId, kind: "production.output" }, _sum: { amount: true } }) : []
+  const written = new Map(facts.map((one) => [one.itemId ?? "", units(one._sum.amount)]))
   const total = plus([...spent, ...carried].map((one) => one.amount)), included = plus(cost.batches.map((one) => one.own + one.common)), paper = documentOf.get(kept?.documentId ?? "")
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month, products, rows, groups: view, expenses: [...expenses.values()].map(({ sum, ...one }) => ({ ...one, amount: money(sum) })).sort((a, b) => COST_SORTS.indexOf(a.sort) - COST_SORTS.indexOf(b.sort) || (a.document?.date ?? "").localeCompare(b.document?.date ?? "")),
     spent: money(total), included: money(included), stays: money(plus(view.map((one) => units(one.stays)))), restless: cost.restless.map((id) => itemOf.get(id)?.name ?? ""),
-    counted: kept ? { state: kept.state, document: paper ? { id: paper.id, number: paper.number } : null } : null, closed,
+    counted: kept ? { state: kept.state, stale: [...products.map((one) => one.itemId), ...written.keys()].some((itemId) => (written.get(itemId) ?? 0n) !== units(products.find((one) => one.itemId === itemId)?.difference)), document: paper ? { id: paper.id, number: paper.number } : null } : null, closed,
   }
 }
 

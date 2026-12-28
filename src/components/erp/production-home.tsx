@@ -17,7 +17,8 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { shortNumber } from "@/components/erp/vat-month-parts"
 import { Badge, Block, BLOCK, LookSwitch, Picture, Tag, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
-import { documentDateText, PRODUCTION_PAGE } from "@/lib/erp/documents"
+import { useOrgModules } from "@/lib/client/use-org-modules"
+import { documentDateText, OUTPUT_COST_PAGE, PRODUCTION_PAGE } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import type { WorkshopOrder } from "@/lib/erp/production-source"
 import type { ProductionGlance, WorkshopHome } from "@/lib/erp/production-store"
@@ -89,7 +90,7 @@ function Simple({ home, organization, fresh }: { home: Home; organization: strin
         {!home.orders.length ? <p className="text-muted-foreground" data-testid="orders-none">{t("orders.none")}</p>
           : <ul className={cn("grid gap-3", shown.length > 1 && "@[42rem]:grid-cols-2", shown.length > 2 && "@[66rem]:grid-cols-3")}>{shown.map((one) => <li key={one.id} className="flex"><OrderCard order={one} home={home} organization={organization} /></li>)}</ul>}
       </Block>
-      <Month home={home} />
+      <Month home={home} organization={organization} />
       {home.last.length > 0 && <Block title={t("last.title")} testId="production-last"><ul className="divide-y">{home.last.map((one) => <li key={one.id}><Written one={one} /></li>)}</ul></Block>}
     </div>
   )
@@ -129,18 +130,19 @@ function OrderCard({ order, home, organization }: { order: WorkshopOrder; home: 
 }
 const toNumber = (text: string) => Number(text)
 
-function Month({ home }: { home: Home }) {
+function Month({ home, organization }: { home: Home; organization: string }) {
   const t = useTranslations("erpWork.production.month")
+  const modules = useOrgModules()
   const { month } = home
   if (!month.releases) return null
-  const tiles: { key: string; picture: [string, "warehouse" | "documents" | "accounting"]; big: string; text: string }[] = [
+  const tiles: { key: string; picture: [string, "warehouse" | "documents" | "accounting"]; big: string; text: string; href?: string }[] = [
     { key: "made", picture: ["stock", "warehouse"], big: month.quantity === null ? t("releases", { count: month.releases }) : withUnit(month.quantity, month.unit), text: t("made") },
     ...(home.sums ? [{ key: "spent", picture: ["cost", "warehouse"] as [string, "warehouse"], big: manat(month.spent), text: t("spent") }] : []),
-    { key: "plan", picture: ["count", "warehouse"], big: t("open"), text: t("openText") },
+    { key: "plan", picture: ["count", "warehouse"], big: t("open"), text: t("openText"), href: home.sums && modules.has("accounting") ? `${OUTPUT_COST_PAGE}?${new URLSearchParams({ month: home.now.slice(0, 7), ...(organization ? { [ORGANIZATION_PARAM]: organization } : {}) })}` : undefined },
   ]
   return (
     <ul className={cn("grid gap-3", home.sums ? "@[46rem]:grid-cols-3" : "@[46rem]:grid-cols-2")} data-testid="production-month">{tiles.map((one) => (
-      <li key={one.key} className={cn(BLOCK, "flex items-center gap-3.5")}><Picture name={one.picture[0]} from={one.picture[1]} /><span className="min-w-0"><b className="block break-words text-xl font-extrabold leading-tight tabular-nums">{one.big}</b><span className="block text-sm leading-snug text-muted-foreground">{one.text}</span></span></li>
+      <li key={one.key} className={cn(BLOCK, "flex items-center gap-3.5")}><Picture name={one.picture[0]} from={one.picture[1]} /><span className="min-w-0"><b className="block break-words text-xl font-extrabold leading-tight tabular-nums">{one.big}</b><span className="block text-sm leading-snug text-muted-foreground">{one.text}</span>{one.href && <Link href={one.href} className={cn("inline-flex min-h-8 items-center text-sm font-semibold hover:underline", GO)} data-testid="month-real">{t("real")}</Link>}</span></li>
     ))}</ul>
   )
 }
