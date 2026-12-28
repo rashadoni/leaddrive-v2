@@ -106,6 +106,8 @@ describe("documentCarriesSession", () => {
     expect(documentCarriesSession("/login")).toBe(false)
     expect(documentCarriesSession("/portal/login")).toBe(false)
     expect(documentCarriesSession("/kabinet")).toBe(false)
+    // A vacancy's page is read by people outside.
+    expect(documentCarriesSession("/is/org.vacancy.mark")).toBe(false)
     expect(documentCarriesSession("/kabinet/numune")).toBe(false)
     // A CRM page whose name merely starts the same way is a CRM page.
     expect(documentCarriesSession("/login-history")).toBe(true)

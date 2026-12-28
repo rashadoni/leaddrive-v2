@@ -1302,6 +1302,19 @@ export function personnelDeadlinesNotice(list: ReadonlyArray<{ name: string; kin
   })
 }
 
+export type HiringNoticeWhat = "applied" | "meeting" | "call" | "answer" | "agreed"
+/** A vacancy's candidate waits for somebody (src/lib/mtm/hiring-store.ts). Never their name: a notice stays when they are erased. */
+export function hiringNotice(what: HiringNoticeWhat, vacancy: string): NoticeText {
+  const words = {
+    applied: { az: "Yeni namizəd var", ru: "Новый кандидат", en: "A new candidate" },
+    meeting: { az: "Bir saata müsahibəniz var", ru: "Через час встреча с кандидатом", en: "You meet a candidate in an hour" },
+    call: { az: "Namizədə yenidən zəng edin", ru: "Перезвоните кандидату", en: "Call the candidate again" },
+    answer: { az: "Namizəddən cavabı soruşun", ru: "Спросите у кандидата ответ", en: "Ask the candidate for an answer" },
+    agreed: { az: "Namizəd razıdır, işə qəbul edin", ru: "Кандидат согласен, можно принимать", en: "The candidate said yes: take them on" },
+  }[what]
+  return say({ az: { title: words.az, message: vacancy }, ru: { title: words.ru, message: vacancy }, en: { title: words.en, message: vacancy } })
+}
+
 /** Nothing about the person in any of them: a notice for everybody must not carry a patient's or a citizen's name. */
 const RECORD_FILED = {
   claim: say({

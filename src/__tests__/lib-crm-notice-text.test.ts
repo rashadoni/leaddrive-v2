@@ -65,6 +65,8 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   searchSupplierTroubleNotice: (["refused", "failed", "changed", "silent", "figures"] as const).map((trouble) => [notices.searchSupplierTroubleNotice({ platform: "tiktok", trouble }), ["TikTok"]]),
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
   certificateAskedNotice: (["work", "pay"] as const).map((kind) => [notices.certificateAskedNotice({ name: "Kamran", kind }), ["Kamran"]]),
+  // The vacancy is named; the candidate never is (src/lib/mtm/hiring-store.ts).
+  hiringNotice: (["applied", "meeting", "call", "answer", "agreed"] as const).map((what) => [notices.hiringNotice(what, "Kassir"), ["Kassir"]]),
   personnelDeadlinesNotice: [
     [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "probation", dueOn: "2027-01-19" }]), ["Kamran", "19"]],
     [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "contract", dueOn: "2027-01-19" }, { name: "Nigar", kind: "document", dueOn: "2027-01-21" }, { name: "Rauf", kind: "probation", dueOn: "2027-01-22" }, { name: "Samir", kind: "contract", dueOn: "2027-01-23" }]), ["Kamran", "Nigar", "Rauf", "4", "+1"]],

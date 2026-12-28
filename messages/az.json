@@ -763,6 +763,7 @@
     "personnelLeave": "Müraciətlər, komandanın təqvimi, qalıqlar və əmrlər",
     "personnelPeople": "Əməkdaşlar, filiallar və telefonlar",
     "personnelPositions": "Vəzifələr, ştat cədvəli, maaşlar və vəzifə təlimatları",
+    "personnelHiring": "Kimi axtarırıq, kim müraciət edib və indi nə edək",
     "personnelPayroll": "Ayın hesablanması, avans, bank siyahısı və vərəqələr",
     "personnelDocuments": "İmza üçün göndərilən əmr və sənədlər, əməkdaşların faylları",
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
@@ -1430,6 +1431,7 @@
     "personnelLeave": "Məzuniyyətlər",
     "personnelPeople": "Əməkdaşlar",
     "personnelPositions": "Vəzifələr",
+    "personnelHiring": "Vakansiyalar",
     "personnelPayroll": "Əmək haqqı",
     "personnelDocuments": "Sənədlər",
     "personnelAnnouncements": "Elanlar",
@@ -2497,6 +2499,60 @@
     }
   },
   "companies": {
+    "card": {
+      "back": "Bütün şirkətlər",
+      "failed": "Kart açılmadı. İnterneti yoxlayın və yenidən cəhd edin.",
+      "retry": "Yenidən cəhd et",
+      "readFailed": "Yükləmək alınmadı.",
+      "openDeals": "Açıq sövdələşmələrin məbləği",
+      "noSum": "Məbləğ göstərilməyib",
+      "liveContracts": "Aktiv müqavilələr",
+      "lastEntry": "Son qeyd",
+      "since": "CRM-ə əlavə olunub",
+      "state": {
+        "removed": "Aptek 1C-də artıq aktiv deyil",
+        "inactive": "Bu şirkətlə hazırda işləmirik",
+        "quiet": "Çoxdandır xəbər yoxdur",
+        "deals": "{count, plural, other {# açıq sövdələşmə var}}",
+        "contract": "{count, plural, one {Müqavilə qüvvədədir} other {# müqavilə qüvvədədir}}",
+        "pharmacy": "Aptek 1C-də aktivdir",
+        "people": "Əlaqə şəxsi əlavə edin",
+        "idle": "Açıq sövdələşmə yoxdur",
+        "empty": "Hələ sövdələşmə olmayıb"
+      },
+      "removedText": "Sifarişlər və tarixçə burada qalır.",
+      "inactiveText": "Şirkət qeyri-aktiv qeyd olunub. «Redaktə et» düyməsi ilə qaytarmaq olar.",
+      "quietText": "Son qeyd: {when}. Sövdələşmə isə hələ açıqdır. Şirkətlə əlaqə saxlayın və nə barədə razılaşdığınızı yazın.",
+      "dealText": "«{name}», mərhələ: {stage}.",
+      "dealsText": "Onları açın və növbəti addıma baxın.",
+      "nothingWritten": "Tarixçə hələ boşdur. Şirkətlə nə barədə razılaşdığınızı yazın.",
+      "contractText": "Hazırda açıq sövdələşmə yoxdur. Yeni təklif edə bilərsiniz.",
+      "pharmacyText": "Aptek telefonla sifariş verir. Sifarişləri aşağıdakı bölmədədir.",
+      "peopleText": "Şirkətdə kiminlə danışdığınız hələ göstərilməyib.",
+      "idleText": "Əvvəlki sövdələşmələr bağlanıb. Yeni təklif edə bilərsiniz.",
+      "emptyText": "Bu şirkətlə ilk sövdələşməni yaradın.",
+      "openDeal": "Sövdələşməni aç",
+      "showDeals": "Sövdələşmələri göstər",
+      "record": "Qeyd et",
+      "emptyHistory": "Hələ qeyd yoxdur.",
+      "callsClosed": "Zənglər burada görünmür: telefoniya qoşulmayıb və ya ona girişiniz yoxdur.",
+      "noReach": "Telefon və e-poçt göstərilməyib.",
+      "addReach": "Əlavə et",
+      "manager": "Məsul şəxs",
+      "sla": "Cavab şərtləri (SLA)",
+      "credit": "Kredit limiti",
+      "openTitle": "Açıq sövdələşmələr",
+      "history": "Tarixçə",
+      "lastEntries": "Son qeydlər",
+      "showAll": "Hamısını göstər",
+      "callIn": "Gələn zəng",
+      "callOut": "Gedən zəng",
+      "message": "Mesaj",
+      "ticket": "Müraciət",
+      "deal": "Sövdələşmə",
+      "task": "Tapşırıq",
+      "entry": "Qeyd"
+    },
     "actions": {
       "newDealSub": "Bu şirkətlə yeni satış",
       "newContract": "Yeni müqavilə",
@@ -8724,10 +8780,10 @@
       "listDesc": "Şirkətə basın — onun səhifəsi açılacaq: kontaktlar, sövdələşmələr, müqavilələr, tarixçə."
     },
     "companyDetail": {
-      "kpiTitle": "Hesab sağlamlığı",
-      "kpiDesc": "Kontaktlar, sövdələr, gəlir, biletlər — bir baxışda. Rəqəmlər düşür? Müştəri gedə bilər.",
-      "tabsTitle": "Dərin araşdırma",
-      "tabsDesc": "İcmal, Kontaktlar, Sövdələr, Tarixçə, Qiymətləndirmə — müştərinin tam mənzərəsi."
+      "kpiTitle": "Şirkət haqqında qısaca",
+      "kpiDesc": "Açıq sövdələşmələrin məbləği, kontaktlar, müqavilələr və son qeyd — bir baxışda.",
+      "tabsTitle": "Təfərrüatlar",
+      "tabsDesc": "Şirkətin kontaktları, sövdələşmələri, müqavilələri, tarixçəsi və zəngləri — hər biri öz bölməsində."
     },
     "contacts": {
       "statsTitle": "Kontakt icmalı",
@@ -22633,6 +22689,8 @@
     "groupAttendanceAutoApproval": "Müraciətlərin təsdiqi",
     "lblAttendanceAutoCloseForgottenDay": "«Günü bağla» müraciətini avtomatik təsdiqlə",
     "hintAttendanceAutoCloseForgottenDay": "Unudulmuş iş günü rəhbəri gözləmədən dərhal əməkdaşın göstərdiyi vaxtla bağlanır. Yalnız günün başlanğıcı dəyişməyibsə — gecikmə hesabatda qalır. Təsdiq ayarı yandıran administratorun adından yazılır. Məzuniyyət, xəstəlik və digər müraciətlər əvvəlki kimi qərar gözləyir.",
+    "lblAttendanceHiring": "Vakansiyalar bölməsi",
+    "hintAttendanceHiring": "Söndürsəniz, «Vakansiyalar» menyudan gedir və xatırlatmalar gəlmir. Yazılmış vakansiyalar silinmir: yenidən yandıranda yerində olacaq.",
     "lblAttendanceTwoStepApproval": "Əvvəl rəhbər, sonra HR",
     "hintAttendanceTwoStepApproval": "Rəhbərin təsdiqi müraciəti HR-ə ötürür, son qərarı administrator verir. Rəhbərin imtinası qətidir. Rəhbəri olmayan əməkdaşın müraciəti birbaşa HR-ə düşür. Administrator müraciəti istənilən mərhələdə həll edə bilər.",
     "specialtiesHint": "Müştəri əlavə edilərkən ixtisas bu siyahıdan seçilir, «Müştərilər» bölməsindəki filtr də onunla işləyir. Siyahıdan silmək bu ixtisası artıq olan müştəriləri dəyişmir.",
@@ -35557,6 +35615,7 @@
       "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı",
       "mtm_attendanceCertificate_asked": "Kadr uçotu: əməkdaş arayış istəyir",
       "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır",
+      "mtm_attendanceHiring_candidate": "Kadr uçotu: vakansiya üzrə namizəd",
       "cash_forecast_weekly": "Həftəlik pul hesabatı hazırdır",
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
       "bill_consent_answered": "Ödənişə razılıq və ya imtina",
@@ -39856,6 +39915,7 @@
       "personnelLeave": "Məzuniyyətlər: qərar gözləyən müraciətlər, komandanın təqvimi, hər kəsin qalığı və əmrlər.",
       "personnelPeople": "Uçotda olan əməkdaşlar, filiallar və telefonlar.",
       "personnelPositions": "Vəzifələr: ştat, kim hansı yerdədir, maaşlar və vəzifə təlimatları.",
+      "personnelHiring": "Vakansiyalar: kimi axtarırıq, namizədlər lövhəsi, müsahibə və işə qəbul.",
       "personnelPayroll": "Əmək haqqı: ayın hesablanması, suallar, təsdiq və ödəniş.",
       "personnelDocuments": "Sənədlər: əməkdaşlara imza üçün göndərilən əmr və sənədlər, kim imzalayıb, kimə xatırlatmaq lazımdır.",
       "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
@@ -39980,6 +40040,7 @@
       "workday": "İş günü",
       "leave": "Müraciətlər",
       "marks": "Gəliş qeydləri",
+      "hiring": "İşə götürmə",
       "access": "Giriş"
     },
     "settingsCards": {
@@ -40031,6 +40092,10 @@
       "checks": {
         "title": "Qeydlərin yoxlanması",
         "hint": "Filialdan kənar qeydlər, ortaq telefon, saxta məkan, vaxt fərqi"
+      },
+      "hiring": {
+        "title": "Vakansiyalar",
+        "hint": "Şirkət bu bölmədən istifadə edir, ya yox"
       }
     },
     "settingsHoursValue": "{days}, {from}–{to} · {grace} dəq sonra gecikmə",
@@ -58196,6 +58261,408 @@
       "own": "{own} nəfər. Cəmi gedən: {all}. Səbəb yalnız əmri proqramda yazılanlarda bilinir."
     },
     "reports": "Bütün hesabatlar, Excel və PDF"
+  },
+  "personnelHiring": {
+    "pageTitle": "Vakansiyalar",
+    "managersOnly": "Vakansiyaları kadrlar şöbəsi, administrator və vakansiyanı aparan rəhbər açır.",
+    "off": "Vakansiyalar söndürülüb. Onları «Kadr uçotu → Parametrlər» bölməsində yandırmaq olar.",
+    "loading": "Yüklənir…",
+    "loadFailed": "Açılmadı.",
+    "retry": "Yenidən yoxla",
+    "back": "Geri",
+    "save": "Yadda saxla",
+    "saved": "Yadda saxlanıldı",
+    "cancel": "Ləğv et",
+    "change": "Dəyiş",
+    "open": "Aç",
+    "today": "bu gün",
+    "tomorrow": "sabah",
+    "toVacancy": "Vakansiyaya qayıt",
+    "newVacancy": "Yeni vakansiya",
+    "todayTitle": "Bu gün kim gözləyir",
+    "allAnswered": "Hamıya cavab verilib.",
+    "waiting": {
+      "agreed": "{count, plural, one {Namizəd razıdır, işə qəbul edin} other {# namizəd razıdır, işə qəbul edin}}",
+      "meeting": "{count, plural, one {Müsahibə var} other {# müsahibə var}}",
+      "meetingAt": "Müsahibə: {when}",
+      "met": "Müsahibə necə keçdi? {when}",
+      "call": "{count, plural, one {Bir nəfərə zəng edin} other {# nəfərə zəng edin}}",
+      "answer": "{count, plural, one {Təklifə cavab gözləyirik} other {# nəfərdən təklifə cavab gözləyirik}}",
+      "first": "Birinci: {who}"
+    },
+    "emptyTitle": "Kimi axtarırsınız?",
+    "emptyHow": "Beş suala cavab verin, elan hazır olacaq. Sonra zəng edənləri və yazanları bura əlavə edin: proqram kimə nə vaxt cavab vermək lazım olduğunu xatırladacaq, işə götürəndə əməkdaş kartını özü dolduracaq.",
+    "emptyLead": "Sizin apardığınız vakansiya yoxdur",
+    "emptyLeadHow": "Kadrlar şöbəsi vakansiyanı sizə tapşıranda o burada görünəcək.",
+    "looking": "{count} nəfər axtarırıq{days, plural, =0 {, bu gün açılıb} other {, # gündür}}",
+    "foundAll": "Hamısı tapılıb",
+    "noCandidates": "Hələ namizəd yoxdur",
+    "ledBy": "Aparır: {name}",
+    "closedTitle": "Bağlanmış vakansiyalar: {count}",
+    "closedRow": "{days, plural, =0 {Bir gündən az} other {# gün}} açıq olub, {count, plural, =0 {namizəd olmayıb} other {# namizəd olub}}",
+    "stages": {
+      "new": "Yeni",
+      "call": "Zəng",
+      "meet": "Müsahibə",
+      "offer": "Təklif",
+      "hired": "İşə qəbul"
+    },
+    "sources": {
+      "insta": "Instagram",
+      "site": "Elan saytı",
+      "wa": "WhatsApp",
+      "qr": "QR kod",
+      "team": "Tövsiyə",
+      "hand": "Başqa yol"
+    },
+    "reasons": {
+      "experience": "Təcrübəsi azdır",
+      "pay": "Maaş uyğun gəlmədi",
+      "own": "Özü imtina etdi",
+      "other": "Başqasını seçdik"
+    },
+    "todo": {
+      "call": "Zəng gözləyir",
+      "recall": "Yenidən zəng edin",
+      "later": "Zəng: {when}",
+      "meeting": "Müsahibə: {when}",
+      "met": "Müsahibə keçdi? Nəticəni yazın",
+      "answer": "Təklifə cavab gözləyirik",
+      "agreed": "Razıdır, işə qəbul edin",
+      "hired": "Əməkdaş kartı yaradılıb"
+    },
+    "starsSaid": "{count, plural, other {# ulduz}}",
+    "moreCards": "Daha {count}",
+    "gone": "Uyğun gəlmədi",
+    "cameFrom": "Haradan gəliblər",
+    "boardEmptyHow": "Zəng edəni, yazanı və ya tövsiyə olunanı «Namizəd əlavə et» düyməsi ilə yazın. Kart sütundan sütuna keçəcək: zəng, müsahibə, təklif, işə qəbul.",
+    "hrTakesOn": "İşə kadrlar şöbəsi qəbul edir. Namizəd razıdırsa, kartında «Razıdır» seçin.",
+    "closeVacancy": "Vakansiyanı bağla",
+    "closeAsk": "Vakansiyanı bağlayaq?",
+    "closeMeans": "Yeni namizəd əlavə olunmayacaq. 6 ay sonra namizədlərin məlumatları CV ilə birlikdə özü silinəcək. Ondan əvvəl vakansiyanı yenidən aça bilərsiniz.",
+    "closedNow": "Vakansiya bağlandı.",
+    "reopen": "Yenidən aç",
+    "reopenedNow": "Vakansiya yenidən açıldı.",
+    "eraseOn": "{date} namizədlərin məlumatları CV ilə birlikdə silinəcək.",
+    "erased": "Bağlanandan 6 ay keçdiyi üçün namizədlərin məlumatları silinib.",
+    "vacancyMissing": "Vakansiya açılmadı. O silinib və ya onu başqası aparır.",
+    "vacancyClosed": "Vakansiya bağlanıb.",
+    "candidateMissing": "Namizəd açılmadı. O silinib və ya vakansiyanı başqası aparır.",
+    "form": {
+      "step": "Sual {step} / {of}",
+      "next": "Davam et",
+      "open": "Vakansiyanı aç",
+      "showAll": "Hamısını göstər ({count})",
+      "nameless": "Vəzifənin adı",
+      "preview": "Elan belə görünəcək",
+      "whom": {
+        "vacant": "{count, plural, other {# boş yer}}",
+        "noVacant": "boş yer yoxdur",
+        "other": "Başqa vəzifə",
+        "otherText": "Adını özünüz yazın",
+        "title": "Vəzifənin adı",
+        "titleExample": "Məsələn, ofisiant"
+      },
+      "count": {
+        "own": "Başqa say"
+      },
+      "pay": {
+        "show": "Elanda görünsün",
+        "showText": "Məbləği yazın",
+        "hide": "Razılaşma ilə",
+        "hideText": "Məbləğ yazılmasın",
+        "from": "Neçədən",
+        "to": "Neçəyədək",
+        "hint": "Biri də kifayətdir."
+      },
+      "wants": {
+        "own": "Öz şərtiniz",
+        "ownExample": "Məsələn, şənbə iş günüdür",
+        "add": "Əlavə et",
+        "remove": "«{want}» şərtini sil"
+      },
+      "place": "İş yeri",
+      "placeExample": "Məsələn, Bakı, Nərimanov",
+      "about": "Bir neçə söz iş haqqında",
+      "aboutExample": "Nə edəcək, qrafik necədir, nə verirsiniz",
+      "lead": {
+        "me": "{name} (siz)",
+        "nobody": "Kadrlar şöbəsi",
+        "nobodyText": "Xatırlatmalar kadrları aparan hər kəsə gedir"
+      },
+      "asks": {
+        "whom": "Kimi axtarırsınız?",
+        "count": "Neçə nəfər lazımdır?",
+        "pay": "Maaşı elanda yazaq?",
+        "wants": "Namizəd nəyi bilsin?",
+        "lead": "Namizədlərlə kim danışacaq?"
+      },
+      "hints": {
+        "whom": "Vəzifələr ştat cədvəlindən gəlir: harada boş yer olduğu görünür.",
+        "count": "Hamısı işə qəbul olunanda proqram vakansiyanı bağlamağı təklif edəcək.",
+        "pay": "Maaş yazılan elana daha uyğun adamlar cavab verir.",
+        "wants": "Uyğun olanları seçin, lazım olanı özünüz əlavə edin.",
+        "lead": "Namizədlər üzrə xatırlatmalar bu adama gələcək. Rəhbər yalnız öz vakansiyasını görür, işə kadrlar şöbəsi qəbul edir."
+      }
+    },
+    "links": {
+      "title": "Elanı harada paylaşırsınız?",
+      "how": "Hər yerin öz linki var, ona görə namizədin haradan gəldiyi görünür.",
+      "copied": "Link kopyalandı",
+      "copy": "Linki kopyalayın",
+      "insta": "Profilə və ya storyə qoyun",
+      "site": "Elanın mətninə əlavə edin",
+      "wa": "Qruplara göndərin",
+      "qr": "Çap edib qapıya vurun",
+      "team": "Əməkdaş öz tanışına göndərsin",
+      "save": "Şəkli yüklə"
+    },
+    "add": {
+      "button": "Namizəd əlavə et",
+      "title": "Yeni namizəd",
+      "how": "Zəng edən, yazan və ya tövsiyə olunan adamı yazın.",
+      "name": "Ad və soyad",
+      "phone": "Telefon",
+      "email": "E-poçt",
+      "source": "Haradan gəlib?",
+      "referredBy": "Kim tövsiyə edib?",
+      "referredNobody": "Seçilməyib",
+      "file": "CV",
+      "fileHint": "PDF, şəkil və ya Word, 5 MB-dək. Sonra da əlavə etmək olar.",
+      "note": "Qeyd",
+      "noteExample": "Nə dedi, nə vaxt başlaya bilər",
+      "save": "Əlavə et",
+      "openSame": "Həmin namizədi aç"
+    },
+    "recommended": "tövsiyə edib: {name}",
+    "sendWhatsapp": "WhatsApp-da göndər",
+    "restore": "Geri qaytar",
+    "missedSaid": "Sabah yenidən xatırladacağıq.",
+    "thinkingSaid": "İki gündən sonra xatırladacağıq.",
+    "agreedSaid": "Kadrlara xəbər getdi: işə qəbulu onlar rəsmiləşdirəcək.",
+    "ask": {
+      "now": "İndi nə edək?",
+      "next": "Növbəti addımlar",
+      "call": "{name} zəng gözləyir. Danışdınız?",
+      "recall": "{name} ilə yenidən əlaqə saxlayın",
+      "later": "{name} ilə əlaqə: {when}",
+      "invite": "Müsahibəyə çağırıram",
+      "inviteText": "Gün və saat seçilir",
+      "missed": "Götürmədi",
+      "missedText": "Sabah yenidən xatırladacağıq",
+      "no": "Uyğun deyil",
+      "noText": "Səbəbi qeyd olunur",
+      "offerNow": "Müsahibəsiz iş təklif et",
+      "whyNot": "Niyə uyğun gəlmədi?",
+      "rejected": "Bu namizəd uyğun gəlmədi",
+      "closed": "Vakansiya bağlanıb. {name} hələ cavab gözləyir",
+      "when": "Müsahibə nə vaxt olsun?",
+      "whenHow": "Bir saat əvvəl müsahibəni aparan şəxsə xatırlatma gələcək.",
+      "ownDay": "Başqa gün",
+      "ownHour": "Saat",
+      "setTime": "Təyin et",
+      "meeting": "Müsahibə: {when}",
+      "meetingHow": "Namizədə vaxtı və yeri yazın. Görüşdən sonra qiymət və qeyd qoyun.",
+      "met": "Müsahibə: {when}. Necə keçdi?",
+      "offer": "İş təklif edirik",
+      "moveTime": "Vaxtı dəyiş",
+      "answer": "{name} təklifə nə dedi?",
+      "answerHow": "Xatırlatma: {when}",
+      "yesTakeOn": "Razıdır, işə qəbul et",
+      "takeOn": "İşə qəbul et",
+      "takeOnText": "Əməkdaş kartı hazır açılacaq",
+      "yes": "Razıdır",
+      "yesText": "Kadrlara xəbər gedəcək",
+      "thinking": "Hələ düşünür",
+      "thinkingText": "İki gündən sonra xatırladacağıq",
+      "refused": "İmtina etdi",
+      "agreed": "{name} işə razıdır",
+      "agreedLead": "İşə qəbulu kadrlar şöbəsi rəsmiləşdirir.",
+      "changedMind": "Fikri dəyişdi"
+    },
+    "letters": {
+      "invitation": "Salam, {name}. Sizi {title} vəzifəsi üzrə müsahibəyə gözləyirik: {when}. {place}\nGələ biləcəyinizi yazın. {company}",
+      "place": "Ünvan: {place}.",
+      "refusal": "Salam, {name}. {title} vakansiyasına maraq göstərdiyiniz üçün təşəkkür edirik. Bu dəfə başqa namizədi seçdik. Sizə uğurlar arzulayırıq. {company}"
+    },
+    "opinion": {
+      "stars": "Qiymət",
+      "note": "Qeyd",
+      "noteExample": "Nə xoşunuza gəldi, nə yox"
+    },
+    "resume": {
+      "title": "CV",
+      "open": "CV-ni böyük aç",
+      "save": "Yüklə",
+      "replace": "Başqa fayl qoy",
+      "none": "CV hələ yoxdur. Zəng edəndə soruşun.",
+      "add": "CV əlavə et"
+    },
+    "history": {
+      "title": "Nə olub",
+      "applied": "Müraciət etdi: {source}",
+      "again": "Yenidən müraciət etdi",
+      "added": "Namizəd əlavə olundu",
+      "missed": "Zəng edildi, götürmədi",
+      "meeting": "Müsahibə təyin edildi: {when}",
+      "offer": "İş təklif edildi",
+      "thinking": "Hələ düşünür",
+      "agreed": "Təklifə razı oldu",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "rejected": "Uyğun gəlmədi: {reason}",
+      "restored": "Siyahıya qaytarıldı",
+      "hired": "İşə qəbul edildi",
+      "file": "CV əlavə olundu"
+    },
+    "keptSixMonths": "Vakansiya bağlanandan 6 ay sonra bu kart CV ilə birlikdə özü silinir.",
+    "erase": "Namizədin məlumatlarını sil",
+    "eraseAsk": "Ad, telefon, qeyd və CV birdəfəlik silinəcək. Geri qaytarmaq olmayacaq.",
+    "hire": {
+      "title": "Əməkdaş kartı hazırdır",
+      "how": "Namizədin məlumatları özü yazıldı. Yoxlayın və təsdiq edin. Maaş əmək müqaviləsində yazılır.",
+      "name": "Ad və soyad",
+      "phone": "Telefon",
+      "position": "Vəzifə",
+      "department": "Şöbə",
+      "first": "İlk iş günü",
+      "empty": "Yazılmayıb",
+      "yes": "İşə qəbul et",
+      "change": "Nəyisə dəyiş",
+      "link": "Namizədi həmin əməkdaşa bağla"
+    },
+    "hired": {
+      "title": "{name} komandadadır",
+      "left": "Bu vəzifəyə daha {count} nəfər lazımdır.",
+      "all": "Bu vəzifəyə hamısı tapıldı.",
+      "contract": "Əmək müqaviləsi",
+      "contractText": "Mətn hazırdır, imzaya göndərin",
+      "order": "İşə qəbul əmri",
+      "orderText": "Nömrəsi özü qoyulur",
+      "time": "Time tətbiqinə dəvət",
+      "timeText": "{name} üçün WhatsApp mesajı açılır",
+      "card": "Əməkdaşın kartı",
+      "cardText": "Şəxsi məlumatlar və sənədlər"
+    },
+    "problems": {
+      "title": {
+        "choose": "Vəzifəni seçin",
+        "required": "Vəzifənin adını yazın",
+        "long": "Ad çox uzundur"
+      },
+      "position": {
+        "unknown": "Bu vəzifə artıq ştat cədvəlində yoxdur, başqasını seçin"
+      },
+      "headcount": {
+        "range": "1-dən 999-a qədər say yazın"
+      },
+      "pay": {
+        "choose": "Maaşın görünüb-görünməyəcəyini seçin",
+        "required": "Məbləği yazın və ya «Razılaşma ilə» seçin",
+        "number": "Məbləğ düzgün yazılmayıb. Nümunə: 1200 və ya 1200,50",
+        "range": "Məbləğ çox böyükdür",
+        "order": "«Neçədən» «Neçəyədək»dən böyük ola bilməz"
+      },
+      "wants": {
+        "many": "12-dən çox şərt olmasın",
+        "long": "Şərt çox uzundur"
+      },
+      "about": {
+        "long": "Mətn çox uzundur"
+      },
+      "place": {
+        "long": "İş yeri çox uzun yazılıb"
+      },
+      "lead": {
+        "unknown": "Bu adam artıq vakansiya apara bilmir, başqasını seçin"
+      },
+      "name": {
+        "required": "Ad və soyadı yazın",
+        "long": "Ad çox uzundur"
+      },
+      "phone": {
+        "required": "Telefon nömrəsini yazın",
+        "number": "Nömrəni tam yazın",
+        "taken": "Bu nömrə ilə namizəd artıq var"
+      },
+      "email": {
+        "format": "E-poçt düzgün yazılmayıb"
+      },
+      "note": {
+        "long": "Qeyd çox uzundur"
+      },
+      "source": {
+        "required": "Haradan gəldiyini seçin"
+      },
+      "referredBy": {
+        "unknown": "Bu əməkdaş artıq işləmir, başqasını seçin"
+      },
+      "file": {
+        "type": "PDF, şəkil (JPG, PNG, WEBP) və ya Word faylı lazımdır",
+        "large": "Fayl 5 MB-dən böyükdür"
+      },
+      "stars": {
+        "range": "1-dən 5-ə qədər ulduz seçin"
+      },
+      "at": {
+        "required": "Müsahibənin gününü və saatını seçin",
+        "past": "Bu vaxt artıq keçib",
+        "far": "180 gündən uzağa təyin etmək olmur"
+      },
+      "reason": {
+        "required": "Səbəbi seçin"
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Bir azdan yenidən yoxlayın.",
+      "MTM_ATTENDANCE_VACANCY_NOT_FOUND": "Vakansiya tapılmadı.",
+      "MTM_ATTENDANCE_VACANCY_CLOSED": "Vakansiya bağlanıb.",
+      "MTM_ATTENDANCE_VACANCY_ERASED": "Namizədlər silindiyi üçün bu vakansiya yenidən açılmır. Yenisini açın.",
+      "MTM_ATTENDANCE_CANDIDATE_NOT_FOUND": "Namizəd tapılmadı.",
+      "MTM_ATTENDANCE_CANDIDATE_DECIDED": "Bu namizəd üzrə qərar artıq verilib.",
+      "MTM_ATTENDANCE_CANDIDATE_MOVED": "Bu vaxt kimsə namizədi dəyişib. İndiki vəziyyət göstərilir.",
+      "MTM_ATTENDANCE_CANDIDATE_NO_FILE": "CV faylı yoxdur.",
+      "MTM_ATTENDANCE_HIRING_OFF": "Vakansiyalar söndürülüb.",
+      "MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED": "Bunu yalnız kadrlar şöbəsi və administrator edir.",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN": "Bu nömrə ilə əməkdaş artıq var.",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID": "Nömrəni tam yazın",
+      "MTM_ATTENDANCE_EMPLOYEE_INVALID": "Ad, vəzifə və tarixi yoxlayın.",
+      "MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND": "Bu nömrə ilə işləyən əməkdaş tapılmadı.",
+      "MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE": "Bu şöbə başqa departamentdədir.",
+      "MTM_ATTENDANCE_EMPLOYEE_USER_LIMIT": "Tarifdə yer qalmayıb."
+    }
+  },
+  "vacancyPage": {
+    "apply": "Müraciət et",
+    "payByAgreement": "Maaş razılaşma ilə",
+    "payFrom": "{sum}-dən",
+    "payTo": "{sum}-dək",
+    "wants": {
+      "experience": "Təcrübəsi olsun",
+      "russian": "Rus dili bilsin",
+      "fulltime": "Tam iş günü",
+      "teach": "Təcrübə yoxdursa, öyrədirik",
+      "licence": "Sürücülük vəsiqəsi"
+    },
+    "name": "Ad və soyad",
+    "phone": "Telefon",
+    "file": "CV: PDF, şəkil və ya Word",
+    "fileOptional": "Vacib deyil, 5 MB-dək",
+    "consent": "Məlumatlarımın bu vakansiya üçün saxlanmasına razıyam. Vakansiya bağlanandan 6 ay sonra onlar silinir.",
+    "send": "Göndər",
+    "sending": "Göndərilir…",
+    "thanks": "Təşəkkür edirik",
+    "received": "Müraciətiniz çatdı. {company} sizinlə əlaqə saxlayacaq.",
+    "gone": "Bu vakansiya artıq bağlanıb",
+    "goneHow": "Maraq göstərdiyiniz üçün təşəkkür edirik.",
+    "problems": {
+      "name": "Adınızı və soyadınızı yazın",
+      "phone": "Telefon nömrəsini tam yazın",
+      "consent": "Razılığı qeyd edin",
+      "file_type": "PDF, şəkil və ya Word faylı seçin",
+      "file_large": "Fayl 5 MB-dən böyükdür",
+      "again": "Alınmadı. «Göndər» düyməsini yenidən basın.",
+      "slow": "Bir az gözləyin və yenidən göndərin."
+    }
   },
   "personnelProperty": {
     "pageTitle": "Əmlak",

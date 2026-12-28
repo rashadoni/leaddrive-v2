@@ -25,7 +25,8 @@ const FILE_RULES = [
   // Used by every line, and only kept in the folder of the one that needed it first.
   ["common", /^src\/(components\/contracts\/(field-problem|use-leave-guard)|lib\/ticketing\/customer-locale|lib\/(with-)?mobile-(auth|rls)|lib\/crm-commands\/(actor-context|execution-context|errors))\.tsx?$/],
   ["people", /^src\/(lib|components|app\/\(dashboard\)|app\/api\/v[12])\/(mtm|workforce|kabinet)(\/|$)/],
-  ["people", /^src\/(app\/kabinet|app\/api\/v1\/public\/kabinet)\//],
+  // «Kabinetim» and a vacancy's page: Personnel's own doors to people without an account.
+  ["people", /^src\/(app\/(kabinet|is)|app\/api\/v1\/public\/(kabinet|vacancy))\//],
   ["people", /^src\/lib\/((with-)?(mtm|workforce|mobile)[-.]|crm-commands\/mtm\/)/],
   ["people", /^src\/(app\/api\/cron|lib\/cron)\/(mtm|workforce)-/],
   ["books", /^src\/(lib|components)\/(erp|procurement|manufacturing|pos)\//],

@@ -260,3 +260,20 @@ export const PERSONNEL_DEMO_CERTIFICATES: ReadonlyArray<{ person: string; kind: 
 ]
 /** Days that are near when the company is filled: whose, and in how many days. */
 export const PERSONNEL_DEMO_DEADLINES = { contract: { person: "p09", inDays: 26 }, document: { person: "p12", inDays: 18 } } as const
+
+type DemoStep = { days: number; at: string; step: { action: "missed" | "offer" | "thinking" } | { action: "meet"; past?: true } | { action: "reject"; reason: "pay" | "experience" } }
+/** Whom the company looks for: two places of the staff list that stand empty, and people at every step. `days` — how long ago; the numbers belong to nobody. */
+export const PERSONNEL_DEMO_VACANCIES: ReadonlyArray<{ position: string; days: number; pay: { from: string; to: string } | null; wants: string[]; about: string; candidates: ReadonlyArray<{ name: string; phone: string; source: "insta" | "site" | "wa" | "team" | "hand"; by?: string; days: number; note?: string; stars?: number; steps: DemoStep[] }> }> = [
+  { position: "Satış meneceri", days: 12, pay: { from: "900", to: "1200" }, wants: ["ready:experience", "ready:russian", "Kompüterdə sərbəst işləyir"], about: "Yeni müştərilərlə danışırsınız, təklif hazırlayıb göndərirsiniz. İlk ay yanınızda təcrübəli əməkdaş olur.", candidates: [
+    { name: "Ramin Əsgərov", phone: "+994500000201", source: "insta", days: 1, steps: [] },
+    { name: "Nərmin Hacıyeva", phone: "+994500000202", source: "wa", days: 2, note: "Satışda 2 il işləyib", steps: [] },
+    { name: "Kənan Rüstəmov", phone: "+994500000203", source: "site", days: 3, steps: [{ days: 1, at: "11:20", step: { action: "missed" } }] },
+    { name: "Aysel Nağıyeva", phone: "+994500000204", source: "team", by: "p03", days: 5, note: "Lalə xanımla əvvəlki işdə çalışıb", steps: [{ days: 2, at: "12:10", step: { action: "meet" } }] },
+    { name: "Tural Ağayev", phone: "+994500000205", source: "site", days: 9, note: "Yaxşı danışır, müştəri bazası var", stars: 5, steps: [{ days: 7, at: "10:30", step: { action: "meet", past: true } }, { days: 3, at: "16:40", step: { action: "offer" } }] },
+    { name: "Elnur Sadıqov", phone: "+994500000206", source: "insta", days: 10, stars: 3, steps: [{ days: 8, at: "15:00", step: { action: "meet", past: true } }, { days: 5, at: "12:00", step: { action: "reject", reason: "pay" } }] },
+  ] },
+  { position: "Dəstək mütəxəssisi", days: 6, pay: null, wants: ["ready:teach", "Növbə ilə işləyə bilir"], about: "Müştərilərin suallarına telefonda və WhatsApp-da cavab verirsiniz.", candidates: [
+    { name: "Günel Məlikova", phone: "+994500000207", source: "wa", days: 1, steps: [] },
+    { name: "Vüsal İsmayılov", phone: "+994500000208", source: "hand", days: 4, steps: [{ days: 3, at: "14:15", step: { action: "meet" } }] },
+  ] },
+]

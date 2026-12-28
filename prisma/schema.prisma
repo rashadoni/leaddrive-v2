@@ -25475,6 +25475,89 @@ model MtmPersonnelDeadline {
   @@map("mtm_personnel_deadlines")
 }
 
+/// Personnel → «Vakansiyalar»: a position somebody is wanted for (src/lib/mtm/hiring.ts). `organizationId`, `positionId` — foreign keys in the migration.
+model MtmVacancy {
+  id String @id @default(cuid())
+  organizationId String
+  title String
+  positionId String?
+  headcount Int
+  payFromCents Int?
+  payToCents Int?
+  payCurrency String?
+  /** `ready:<key>` or the company's own words. */
+  wants String[] @default([])
+  about String?
+  place String?
+  /** Who talks to the candidates. */
+  leadUserId String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  closedAt DateTime?
+  closedBy String?
+  /** Six months after the closing the candidates and their files are erased; how many there were stays. */
+  erasedAt DateTime?
+  erasedCount Int?
+  candidates MtmCandidate[]
+  @@unique([organizationId, id])
+  @@index([organizationId, closedAt])
+  @@map("mtm_vacancies")
+}
+
+/// Somebody who applied for a vacancy or was written in by HR: neither a contact nor a lead (src/lib/mtm/hiring-store.ts).
+model MtmCandidate {
+  id String @id @default(cuid())
+  organizationId String
+  vacancyId String
+  vacancy MtmVacancy @relation(fields: [organizationId, vacancyId], references: [organizationId, id], onDelete: Cascade)
+  /** new | call | meet | offer | hired */
+  stage String @default("new")
+  /** insta | site | wa | qr | team | hand */
+  source String
+  referredBy String?
+  stars Int?
+  /** Sealed: the name, the number, the e-mail, the note, the name of the file. */
+  details String
+  phoneIndex String
+  fileKey String?
+  fileMime String?
+  fileSize Int?
+  consentAt DateTime?
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meetAt DateTime?
+  meetToldAt DateTime?
+  nextAt DateTime?
+  nextToldAt DateTime?
+  agreedAt DateTime?
+  rejectedAt DateTime?
+  /** experience | pay | own | other */
+  rejectReason String?
+  hiredAt DateTime?
+  hiredAgentId String?
+  events MtmCandidateEvent[]
+  @@unique([organizationId, id])
+  @@unique([organizationId, vacancyId, phoneIndex])
+  @@index([organizationId, vacancyId, stage])
+  @@map("mtm_candidates")
+}
+
+/// What happened to a candidate and who did it; never a word about the person.
+model MtmCandidateEvent {
+  id String @id @default(cuid())
+  organizationId String
+  candidateId String
+  candidate MtmCandidate @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
+  kind String
+  about String?
+  byUserId String?
+  at DateTime @default(now())
+  @@index([organizationId, candidateId, at])
+  @@map("mtm_candidate_events")
+}
+
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */
 model MtmEmployeeDocTemplate {
   id String @id @default(cuid())

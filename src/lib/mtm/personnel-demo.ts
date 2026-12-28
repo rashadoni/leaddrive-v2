@@ -17,6 +17,8 @@ import { createEmploymentChange, readEmploymentTerms, signChangeOnPaper, writeFi
 import { changeHandover, createEmploymentExit, readExitPage, signExitOnPaper } from "@/lib/mtm/employment-exits-store"
 import { saveInstruction, savePosition } from "@/lib/mtm/positions-store"
 import { issueCertificate, readCertificatesPage } from "@/lib/mtm/certificates-store"
+import { meetingSlots } from "@/lib/mtm/hiring"
+import { addCandidate, changeCandidate, readHiringSwitch, saveVacancy, stepCandidate } from "@/lib/mtm/hiring-store"
 import { dossierBody, type EmployeeDossier } from "@/lib/mtm/employee-dossier"
 import { readEmployeeDossierView, saveEmployeeDossier } from "@/lib/mtm/employee-dossier-store"
 import { changeProperty, issueProperty } from "@/lib/mtm/employee-property-store"
@@ -25,8 +27,9 @@ import { leaveTimezone, readLeaveFacts, readLeaveHolidays, saveLeaveEntitlement 
 import { leaveBalance, leaveChargedDates } from "@/lib/mtm/leave-year"
 import {
   demoDossier, demoFirstDay, demoLeaveOpening, demoSomebodyAway, demoWaitingRequest, demoYear, isPersonnelDemoCode, personnelDemoCode, planDemoDay,
-  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CERTIFICATES, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_DEADLINES, PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
+  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CERTIFICATES, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_DEADLINES, PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_VACANCIES, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
 } from "@/lib/mtm/personnel-demo-plan"
+import { localDateTimeToUtc } from "@/lib/timezone"
 import { applyMtmWorkdayEvent, WORKFORCE_ATTENDANCE_REVIEW_POLICY_VERSION } from "@/lib/mtm/workday"
 
 /**
@@ -57,9 +60,9 @@ const AHEAD_DAYS = 35
 const WAITING_REQUESTS = 3
 
 type Tx = Prisma.TransactionClient
-type State = { people: string[]; extras: boolean; positions: boolean; exits: boolean; papers: boolean }
+type State = { people: string[]; extras: boolean; positions: boolean; exits: boolean; papers: boolean; hiring: string[] | null }
 type Card = { id: string; person: DemoPerson }
-export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number; exits: number; papers: number }
+export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number; exits: number; papers: number; candidates: number }
 
 const dayDate = (key: string) => new Date(`${key}T00:00:00.000Z`)
 const keyOf = (value: Date) => value.toISOString().slice(0, 10)
@@ -74,10 +77,10 @@ const workdayIdOf = (person: DemoPerson, date: string) => `${PERSONNEL_DEMO_PREF
 async function readState(organizationId: string): Promise<State> {
   const row = await prisma.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, select: { value: true } })
   const value = (row?.value ?? {}) as Partial<State>
-  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true, exits: value.exits === true, papers: value.papers === true }
+  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true, exits: value.exits === true, papers: value.papers === true, hiring: Array.isArray(value.hiring) ? value.hiring.filter((one) => typeof one === "string") : null }
 }
 async function writeState(organizationId: string, state: State) {
-  const value = { people: state.people, extras: state.extras, positions: state.positions, exits: state.exits, papers: state.papers }
+  const value = { people: state.people, extras: state.extras, positions: state.positions, exits: state.exits, papers: state.papers, ...(state.hiring ? { hiring: state.hiring } : {}) }
   await prisma.mtmSetting.upsert({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, create: { organizationId, key: PERSONNEL_DEMO_STATE_KEY, value }, update: { value } })
 }
 
@@ -396,8 +399,34 @@ async function ensurePapers(actor: AttendanceReviewer, clock: Clock, cards: read
   return made
 }
 
+/** Once: two vacancies and the people who came to them, each at a step of their own. No resume, and nobody is reminded: what would be told is marked told. */
+async function ensureHiring(actor: AttendanceReviewer, clock: Clock, cards: readonly Card[], made: (vacancyId: string) => Promise<void>): Promise<number> {
+  const { organizationId } = actor, moment = (days: number, at: string) => localDateTimeToUtc(`${addDateKeyDays(clock.today, -days)}T${at}`, clock.timezone)
+  let count = 0
+  const silence = (vacancyId: string) => prisma.mtmCandidate.updateMany({ where: { organizationId, vacancyId }, data: { meetToldAt: clock.now, nextToldAt: clock.now } })
+  for (const plan of PERSONNEL_DEMO_VACANCIES) {
+    const position = await prisma.mtmPosition.findFirst({ where: { organizationId, archivedAt: null, name: { equals: plan.position, mode: "insensitive" } }, select: { id: true } })
+    const { id: vacancyId } = await saveVacancy(actor, null, { title: plan.position, positionId: position?.id ?? null, headcount: 1, pay: plan.pay, wants: plan.wants, about: plan.about, place: "Bakı", leadUserId: null })
+    await made(vacancyId)
+    await prisma.mtmVacancy.update({ where: { id: vacancyId }, data: { createdAt: moment(plan.days, "10:00") } })
+    for (const one of plan.candidates) {
+      const by = one.by ? cards.find((card) => card.person.key === one.by)?.id : undefined
+      const { id } = await addCandidate(actor, vacancyId, { name: one.name, phone: one.phone, source: one.source, referredBy: by ?? null, note: one.note ?? "" }, null, moment(one.days, "09:40"))
+      for (const { days, at, step } of one.steps) await stepCandidate(actor, id, step.action === "meet" ? { action: "meet", at: step.past ? `${addDateKeyDays(clock.today, 1 - days)}T15:00` : meetingSlots(clock.today)[0] } : step, moment(days, at))
+      if (one.stars) await changeCandidate(actor, id, { stars: one.stars }, clock.now)
+      await silence(vacancyId)
+      count += 1
+    }
+  }
+  return count
+}
+/** A meeting nobody came to look at is set again for the next working day: the board of the demonstration company keeps living. What a person has moved or set is told to them as usual and is not touched. */
+async function keepMeetingsAhead(clock: Clock, vacancyIds: readonly string[]) {
+  await prisma.mtmCandidate.updateMany({ where: { organizationId: clock.organizationId, vacancyId: { in: [...vacancyIds] }, vacancy: { closedAt: null }, stage: "meet", rejectedAt: null, meetToldAt: { not: null }, meetAt: { lt: new Date(clock.now.getTime() - 86_400_000) } }, data: { meetAt: localDateTimeToUtc(meetingSlots(clock.today)[0], clock.timezone), meetToldAt: clock.now } })
+}
+
 export async function fillPersonnelDemo(organizationId: string, now: Date = new Date()): Promise<PersonnelDemoResult> {
-  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0, exits: 0, papers: 0 }
+  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0, exits: 0, papers: 0, candidates: 0 }
   if (!(await readAttendanceFeature(prisma, organizationId))) return { ...result, state: "off" }
   // What HR would have written is written in an administrator's name: the tables ask for a user of the company.
   const admin = await prisma.user.findFirst({ where: { organizationId, isActive: true, anonymizedAt: null, platformSupport: false, role: { in: ["admin", "superadmin"] } }, select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })
@@ -439,6 +468,11 @@ export async function fillPersonnelDemo(organizationId: string, now: Date = new 
     await writeState(organizationId, state)
     result.papers = await ensurePapers(actor, clock, cards)
   }
+  if (!state.hiring && cards.length && (await readHiringSwitch(prisma, organizationId))) {
+    state.hiring = []
+    await writeState(organizationId, state)
+    result.candidates = await ensureHiring(actor, clock, cards, async (id) => { state.hiring!.push(id); await writeState(organizationId, state) })
+  } else if (state.hiring?.length) await keepMeetingsAhead(clock, state.hiring)
   result.waiting = await ensureWaiting(actor, clock, cards)
   return result
 }
