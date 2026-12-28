@@ -58723,6 +58723,8 @@
       "some": "Ушло писем: {sent}, не ушло: {failed}. Кому не ушло, остались в списке.",
       "whatWhatsapp": "Кто уже ответил, не отмечен. У кого нет WhatsApp, получит письмо.",
       "answered": "клиент ответил",
+      "later": "напомним {day}",
+      "never": "решили не писать",
       "letter": "Письмо",
       "whatsapp": "{count} в WhatsApp, примерно {sum}",
       "letters": "{count, plural, one {# письмо} few {# письма} many {# писем} other {# письма}}",

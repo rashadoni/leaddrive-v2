@@ -84,3 +84,14 @@ export function nextPlanDay(plan: ReminderPlan, dueOn: string, today: string, cl
 /** The customer answered after the last reminder and nobody has decided yet: the CRM keeps silent. */
 export const heldByAnswer = (plan: ReminderPlan, repliedAt: Date | string | null | undefined): boolean =>
   !!repliedAt && (!plan.since || new Date(repliedAt).getTime() > Date.parse(plan.since))
+
+/**
+ * What a person said after the customer's answer still stands: the day to write again, or `never`. One press over all the
+ * late ones does not tick such an invoice by itself — the customer was given that time. Null — nothing was said, or the day
+ * has come.
+ */
+export function putOff(plan: ReminderPlan, repliedAt: Date | string | null | undefined, today: string): string | null {
+  if (!repliedAt || !plan.since || heldByAnswer(plan, repliedAt)) return null
+  if (plan.again) return plan.again > today ? plan.again : null
+  return plan.on ? null : "never"
+}

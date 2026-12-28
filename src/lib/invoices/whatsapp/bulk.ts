@@ -5,7 +5,8 @@
 import { prisma } from "@/lib/prisma"
 import type { BoardRow } from "@/lib/invoices/board"
 import { loadLateToRemind } from "@/lib/invoices/board-store"
-import { heldByAnswer, readReminderPlan } from "@/lib/invoices/reminder-plan"
+import { organizationToday } from "@/lib/finance/today"
+import { heldByAnswer, putOff, readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { templatePriceUsd } from "@/lib/whatsapp-price"
 import { loadReminderSender, sentenceOf, wayOf, type LetterReason, type WrittenInvoice } from "@/lib/invoices/whatsapp/sender"
 
@@ -14,11 +15,14 @@ export interface LateRow extends BoardRow {
   why: LetterReason | null
   /** The customer answered an earlier reminder and nobody decided yet: not ticked by itself. */
   answered: boolean
+  /** The customer answered and a person decided: the day to write again (YYYY-MM-DD), or `never`. Not ticked by itself either. */
+  putOff: string | null
 }
 export interface WhomToRemind { rows: LateRow[]; /** The company writes in WhatsApp. */ working: boolean; priceUsd: number; /** The message of the first who gets it. */ sentence: string | null }
 
 export async function loadWhomToRemind(orgId: string, now = new Date()): Promise<WhomToRemind> {
-  const [late, sender] = await Promise.all([loadLateToRemind(orgId, now), loadReminderSender(orgId, now)])
+  const [late, sender, org] = await Promise.all([loadLateToRemind(orgId, now), loadReminderSender(orgId, now), prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })])
+  const today = organizationToday(org?.settings, now).today.toISOString().slice(0, 10)
   const own: (WrittenInvoice & { reminderPlan: unknown; reminders: { repliedAt: Date | null }[] })[] = late.length === 0 ? [] : await prisma.invoice.findMany({
     where: { organizationId: orgId, id: { in: late.map((row) => row.id) } },
     select: {
@@ -30,10 +34,11 @@ export async function loadWhomToRemind(orgId: string, now = new Date()): Promise
   let sentence: string | null = null, category = "UTILITY"
   const rows = late.map((row): LateRow => {
     const invoice = byId.get(row.id)
-    if (!invoice) return { ...row, way: "email", why: null, answered: false }
+    if (!invoice) return { ...row, way: "email", why: null, answered: false, putOff: null }
+    const plan = readReminderPlan(invoice.reminderPlan)
     const way = wayOf(sender, invoice)
     if (way.way === "whatsapp" && !sentence) { sentence = sentenceOf(sender, invoice, way.locale); category = sender.category(way.kind, way.locale) }
-    return { ...row, way: way.way, why: way.way === "email" ? way.why : null, answered: invoice.reminders.some((one) => heldByAnswer(readReminderPlan(invoice.reminderPlan), one.repliedAt)) }
+    return { ...row, way: way.way, why: way.way === "email" ? way.why : null, answered: invoice.reminders.some((one) => heldByAnswer(plan, one.repliedAt)), putOff: invoice.reminders.map((one) => putOff(plan, one.repliedAt, today)).find(Boolean) ?? null }
   })
   return { rows, working: sender.state === "working", priceUsd: templatePriceUsd(category), sentence }
 }
