@@ -371,7 +371,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const asked = async () => (await pays()).rows.some((row: Json) => row.key === `eqaime-${id}`)
     expect(await asked()).toBe(true)
     const receipt = await invoice("receipt", vendor, deal, "118", "2026-06-05T10:00:00")
-    await rls.runWithRlsBypass(() => prisma.erpDocument.updateMany({ where: { organizationId: ORG, id: receipt.id }, data: { eqaimeId: id } }))
+    await rls.runWithTenant(ORG, () => prisma.erpDocument.updateMany({ where: { organizationId: ORG, id: receipt.id }, data: { eqaimeId: id } }))
     expect(await asked()).toBe(false)
   })
 

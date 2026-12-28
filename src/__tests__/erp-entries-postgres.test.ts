@@ -437,7 +437,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const found = await posted("surplus", "2026-02-10", [{ itemId: goods, quantity: "2", price: "11.50" }])
     expect(found.costAccount).toBe("611.10")
     // A document of the time when nobody named it: the goods are on the shelf, the entry waits and says for what.
-    await rls.runWithRlsBypass(() => prisma.erpDocument.updateMany({ where: { organizationId: ORG, id: found.id }, data: { costAccount: null } }))
+    await rls.runWithTenant(ORG, () => prisma.erpDocument.updateMany({ where: { organizationId: ORG, id: found.id }, data: { costAccount: null } }))
     await repost("surplus", found.id)
     expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", null, "23.00"]])
     expect((await call(missing.GET(req(`${ACCOUNTING}/not-reflected`)))).body.data.missing).toEqual(expect.arrayContaining([expect.objectContaining({ role: "ownIncome", groupKey: "" })]))

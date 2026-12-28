@@ -92,7 +92,7 @@ export async function readWorkshopOrders(orgId: string, place: { legalEntityId: 
   const stock = place.warehouseId ? await stockOn(prisma, orgId, place, items) : new Map<string, string>()
   const view = open.map((row): WorkshopOrder => {
     const ordered = quantity(row.quantity), done = handed.get(row.id)?.quantity ?? quantity(0), left = leftOfOrder(ordered, done)
-    const needs = compositionOfOrder(row, new Map()).map((one): NeedGlance => ({ materialId: one.materialId, name: one.name, unit: one.unit, itemId: one.itemId, needed: normOf(one, left), stock: (one.itemId && stock.get(one.itemId)) || quantity(0) }))
+    const needs = compositionOfOrder(row, new Map()).map((one): NeedGlance => ({ materialId: one.materialId ?? "", name: one.name, unit: one.unit, itemId: one.itemId, needed: normOf(one, left), stock: (one.itemId && stock.get(one.itemId)) || quantity(0) }))
     const asked = needs.flatMap((one) => (one.itemId ? [{ itemId: one.itemId, quantity: one.needed }] : []))
     const stage = currentStage(row.stages)
     return {
@@ -128,7 +128,7 @@ const pricesOf = (materials: readonly { name: string; unitCost: unknown }[], cur
 export interface ProductSource {
   /** What it is on the warehouse; null — nobody said yet. */
   itemId: string | null; offeredId: string | null; name: string; unit: string
-  order: { id: string; number: string; customerName: string; ordered: string; handed: string; left: string; status: string; unitPrice: string | null; companyId: string | null } | null
+  order: { id: string; number: string; unit: string; customerName: string; ordered: string; handed: string; left: string; status: string; unitPrice: string | null; companyId: string | null } | null
   specId: string | null; specVersion: number | null; composition: CompositionLine[]; planned: PlannedPrice
 }
 type At = { legalEntityId: string; date: string; without: string }
@@ -144,7 +144,7 @@ export async function sourceOfOrder(orgId: string, orderId: string, at: At): Pro
   return {
     itemId, offeredId, name: order.name, unit: order.unit ?? "", specId: order.specId, specVersion: order.specVersion, composition,
     order: {
-      id: order.id, number: productionNumber(order.seq), customerName: order.customerName ?? "", ordered, handed: done, left: leftOfOrder(ordered, done), status: order.status, companyId: order.deal?.companyId ?? null,
+      id: order.id, number: productionNumber(order.seq), unit: order.unit ?? "", customerName: order.customerName ?? "", ordered, handed: done, left: leftOfOrder(ordered, done), status: order.status, companyId: order.deal?.companyId ?? null,
       unitPrice: order.unitPrice !== null && order.currency === BOOKS_CURRENCY ? fromUnits(toUnits(Number(order.unitPrice).toFixed(4), SCALE.price), SCALE.price) : null,
     },
     planned: await plannedPrice(orgId, {
