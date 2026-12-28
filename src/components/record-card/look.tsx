@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { getCurrencySymbol } from "@/lib/currency"
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
-import { dayOf } from "./numbers"
+import { dayOf, numText } from "./numbers"
 
 /** The buttons of the dark band: the light one is what to do now, the quiet ones stand beside it. */
 const BAND = "inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-2xl px-5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f] disabled:opacity-50 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:shrink-0"
@@ -23,6 +23,12 @@ export function sumText(amount: number, currency: string, locale: string): strin
   const [whole, part] = Math.abs(amount).toFixed(2).split(".")
   const grouped = whole.replace(/\B(?=(\d{3})+$)/g, locale === "en" ? "," : "\u00a0")
   return `${amount < 0 ? "−" : ""}${grouped}${locale === "en" ? "." : ","}${part}\u00a0${getCurrencySymbol(currency)}`
+}
+
+/** A price may hold four digits after the point: they are not rounded away. */
+export function priceText(value: number, currency: string, locale: string): string {
+  const cents = value * 100
+  return Math.abs(cents - Math.round(cents)) > 1e-6 ? `${numText(value, locale, 4)}\u00a0${getCurrencySymbol(currency)}` : sumText(value, currency, locale)
 }
 
 /** The person's own day as a form keeps it. */

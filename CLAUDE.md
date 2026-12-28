@@ -3987,6 +3987,9 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
   (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.
+- **Карточка заказа поставщику** (`/procurement/orders/[id]`, `components/procurement/order-card`, 2026-12-28): то же, кнопки — `allowedActs` и `bandActs`
+  в `model.ts`. **Опаздывает заказ, когда ожидаемый день кончился** (`lateBefore` в `orders.ts`: и карточка, и часовая проверка). Стережёт
+  `supplier-order-card-ui.test.tsx`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 

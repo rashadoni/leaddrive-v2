@@ -4,11 +4,9 @@
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Plus } from "lucide-react"
-import { numText } from "@/components/record-card/numbers"
-import { Block, localDay, sumText, useCardDays } from "@/components/record-card/look"
+import { Block, localDay, priceText, sumText, useCardDays } from "@/components/record-card/look"
 import { formatQuantity } from "@/components/procurement/format"
 import { Button } from "@/components/ui/button"
-import { getCurrencySymbol } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { bestPrices, coveredLines, isExpired, isOpen, liveOrders, quoteTotal, type QuoteItem, type RequestDetail, type RequestItem, type RequestQuote } from "./model"
 
@@ -36,11 +34,6 @@ export function RequestQuotes({ request, best, canPurchase, seesPrices, addHere,
   const low = seesPrices ? bestPrices(quotes, today) : new Set<string>()
   const open = isOpen(request.status)
 
-  /** A price may hold four digits after the point: they are not rounded away. */
-  const price = (value: string, currency: string) => {
-    const n = Number(value), cents = n * 100
-    return Math.abs(cents - Math.round(cents)) > 1e-6 ? `${numText(n, locale, 4)}\u00a0${getCurrencySymbol(currency)}` : sumText(n, currency, locale)
-  }
   const amount = (quantity: string, unit: string | null) => `${formatQuantity(quantity, locale)}${unit ? ` ${unit}` : ""}`
   const lineOf = (quote: RequestQuote, item: RequestItem) => quote.items.find((line) => line.requestItemId === item.id)
 
@@ -59,7 +52,7 @@ export function RequestQuotes({ request, best, canPurchase, seesPrices, addHere,
     return (
       <span className="inline-grid justify-items-end gap-0.5">
         <span className={cn("tabular-nums", lowest && "rounded-lg bg-emerald-100 px-2 py-0.5 font-bold text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300")} data-lowest={lowest || undefined}>
-          {seesPrices && line.unitPrice !== null ? price(line.unitPrice, quote.currency) : "✓"}{lowest && <span className="sr-only"> · {td("best")}</span>}
+          {seesPrices && line.unitPrice !== null ? priceText(Number(line.unitPrice), quote.currency, locale) : "✓"}{lowest && <span className="sr-only"> · {td("best")}</span>}
         </span>
         {Number(line.quantity) !== Number(item.quantity) && <span className="text-xs text-amber-800 dark:text-amber-300">{t("offers", { amount: amount(line.quantity, item.unit) })}</span>}
       </span>
