@@ -8,7 +8,7 @@ import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { hasSums, RETURN_KINDS, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
+import { hasSums, PRODUCTION_KIND, RETURN_KINDS, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -27,7 +27,7 @@ const startOf = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`)
 const daysBefore = (day: string, days: number) => new Date(startOf(day).getTime() - days * 86_400_000).toISOString().slice(0, 10)
 /** The documents of the warehouse: «Операция» of «Бухгалтерия» is not one of them, though the storno of a document moves its goods. */
-const OWN: { kind: { in: StockKind[] } } = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS, ...RETURN_KINDS] } }
+const OWN: { kind: { in: StockKind[] } } = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS, ...RETURN_KINDS, PRODUCTION_KIND] } }
 /** The kinds that hold an e-qaimə (rule E-03). */
 const WITH_EQAIME: StockKind[] = ["receipt", "sale", ...RETURN_KINDS]
 const lessBefore = (sum: { total: unknown; totalBefore: unknown } | undefined) => fromUnits(toUnits(money(sum?.total), SCALE.money) - toUnits(money(sum?.totalBefore), SCALE.money), SCALE.money)
@@ -40,13 +40,15 @@ interface GlanceRow {
 }
 const GLANCE = { id: true, kind: true, number: true, date: true, state: true, counterpartyId: true, warehouseId: true, toWarehouseId: true, incomingNumber: true }
 
+/** A report of production is named by what it made: what went into it is its inside (card 047a). */
+const MADE = { OR: [{ part: null }, { part: "product" }] }
 async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights): Promise<DocumentGlance[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => row.id)
   const known = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
   const [sums, lines, parties, warehouses] = await Promise.all([
-    prisma.erpDocumentLine.groupBy({ by: ["documentId"], where: { organizationId: orgId, documentId: { in: ids } }, _count: { _all: true }, _sum: { total: true, totalBefore: true } }) as Promise<{ documentId: string; _count: { _all: number }; _sum: { total: unknown; totalBefore: unknown } }[]>,
-    prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: ids }, lineNo: { lte: NAMES_A_DOCUMENT } }, select: { documentId: true, itemId: true }, orderBy: { lineNo: "asc" } }) as Promise<{ documentId: string; itemId: string }[]>,
+    prisma.erpDocumentLine.groupBy({ by: ["documentId"], where: { organizationId: orgId, documentId: { in: ids }, ...MADE }, _count: { _all: true }, _sum: { total: true, totalBefore: true } }) as Promise<{ documentId: string; _count: { _all: number }; _sum: { total: unknown; totalBefore: unknown } }[]>,
+    prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: ids }, lineNo: { lte: NAMES_A_DOCUMENT }, ...MADE }, select: { documentId: true, itemId: true }, orderBy: { lineNo: "asc" } }) as Promise<{ documentId: string; itemId: string }[]>,
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: known(rows.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
     prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])

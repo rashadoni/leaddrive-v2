@@ -4972,6 +4972,51 @@ model InvoiceAnswer {
   @@map("invoice_answers")
 }
 
+/// «Üzləşmə» (owner 2026-12-28, docs/mockups/customer-reconciliation): an act of reconciliation as it was sent, and the customer's answer to it.
+model CustomerReconciliation {
+  id             String    @id @default(cuid())
+  organizationId String
+  /// «c:<company>», «p:<contact>» or «n:<name>», as the list of invoices keys its customers
+  customerKey    String
+  customerName   String
+  companyId      String?
+  contactId      String?
+  currency       String
+  /// «2026» or «2026-4»
+  period         String
+  fromDay        DateTime  @db.Date
+  toDay          DateTime  @db.Date
+  opening        Decimal   @db.Decimal(18, 2)
+  closing        Decimal   @db.Decimal(18, 2)
+  lines          Json
+  language       String
+  token          String    @unique
+  /// made | failed | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
+  state          String    @default("made")
+  email          String?
+  sentAt         DateTime?
+  sentBy         String?
+  openedAt       DateTime?
+  remindedAt     DateTime?
+  answeredAt     DateTime?
+  answeredBy     String?
+  /// payment | invoice | balance — DB CHECK
+  answerKind     String?
+  answerAmount   Decimal?  @db.Decimal(18, 2)
+  answerInvoice  String?
+  theirs         Decimal?  @db.Decimal(18, 2)
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, period])
+  @@map("customer_reconciliations")
+}
+
 model InvoiceItem {
   id           String  @id @default(cuid())
   invoiceId    String
@@ -27661,6 +27706,8 @@ model ErpDocument {
   confirmedOn    DateTime? @db.Date
   vatAccount     String?
   restoreVat     Boolean   @default(false)
+  /// The order of the workshop a «Отчёт производства за смену» (card 047a) hands over; the key is in the migration.
+  productionOrderId String?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27702,6 +27749,14 @@ model ErpDocumentLine {
   amountBefore   Decimal? @db.Decimal(15, 2)
   vatBefore      Decimal? @db.Decimal(17, 4)
   totalBefore    Decimal? @db.Decimal(15, 2)
+  /// Of a production report (card 047a): "product" | "material" | "waste", the group its costs are gathered by, the product a material went into,
+  /// how much of it the composition asks for, and the composition of a product.
+  part           String?
+  itemGroupId    String?
+  madeItemId     String?
+  normQuantity   Decimal? @db.Decimal(15, 3)
+  specId         String?
+  specVersion    Int?
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
@@ -28125,6 +28180,7 @@ model AccPinnedEntry {
   cashFlowItemId       String?
   otherContractId      String?
   otherDocumentId      String?
+  itemGroupId          String?
 
   @@id([organizationId, legalEntityId, month, lineNo])
   @@index([organizationId, documentId], map: "acc_pinned_entries_document_idx")
@@ -28399,6 +28455,9 @@ model ErpFact {
   /// Of a correction of debts (card 036): the contract and the document of its second side.
   otherContractId      String              @default("")
   otherDocumentId      String              @default("")
+  /// Of the workshop's costs (card 047a): the group they are gathered by, and the product a material went into, "" — all of the group.
+  itemGroupId          String              @default("")
+  madeItemId           String              @default("")
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

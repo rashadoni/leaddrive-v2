@@ -821,7 +821,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring"]
+const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring", "/invoices/reconcile"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>

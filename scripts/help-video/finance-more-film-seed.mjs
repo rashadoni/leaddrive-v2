@@ -2,7 +2,7 @@
 /**
  * What four more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|monthly|later
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|monthly|reconcile|later|answers
  *
  *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
  *              said of four companies (nothing outside is asked on the stand).
@@ -10,6 +10,9 @@
  *   funds    — the tax envelope is a month old, so the tax the bank has sent since is asked about, and the late bill for the
  *              catalogue was saved for.
  *   monthly  — a customer whose invoice has written itself for half a year, the last one late; one that sends itself; one stopped.
+ *   reconcile — the last week's statement is in the program: a payment of «Ağ Gəmi» stands in it on no invoice.
+ *   answers  — a day after the acts of reconciliation went: two customers agree, one is silent, «Ağ Gəmi» says its payment is
+ *              not there. The film runs it itself, between two scenes.
  *   later    — a month after they were: Meta has approved the texts, reminders have gone, one customer has answered. The film
  *              runs it itself, between two scenes (video/scenarios/finance.mjs).
  *
@@ -211,7 +214,42 @@ async function monthly() {
   console.log(JSON.stringify({ month: board.month, sums: board.sums.map((one) => [one.currency, one.total, one.count]), rows: board.rows.map((row) => [row.customer, row.state, row.next]) }));
 }
 
-const parts = { eqaime, whatsapp, funds, monthly, later };
-if (!parts[part]) throw new Error("eqaime, whatsapp, funds, monthly or later");
+// ── Reconciliation with customers ────────────────────────────────────────────
+const PAID_APART = 1000;
+async function reconcile() {
+  await signIn();
+  const account = await db.bankAccount.findFirstOrThrow({ where: { organizationId: org.id }, select: { id: true } });
+  const form = new FormData();
+  form.set("bankAccountId", account.id);
+  form.set("file", new File([readFileSync(join(process.env.FILM_FILES_DIR || "video/.tmp-guides/files", "cixaris-son-hefte.csv"))], "cixaris-son-hefte.csv", { type: "text/csv" }));
+  const response = await fetch(`${base}/api/finance/bank/statements`, { method: "POST", redirect: "manual", body: form, headers: { origin: base, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "), "idempotency-key": randomUUID() } });
+  const read = await response.json().catch(() => null);
+  if (!response.ok || (read?.data ?? read)?.kind !== "imported") throw new Error(`the statement: ${response.status} ${JSON.stringify(read).slice(0, 300)}`);
+  const board = await api("GET", "/api/v1/invoices/reconcile");
+  const row = board.rows.find((one) => one.customer.startsWith("Ağ Gəmi"));
+  if (!row || !(row.closing > PAID_APART)) throw new Error(`«Ağ Gəmi» must owe more than ${PAID_APART}: ${JSON.stringify(row)}`);
+  if (board.rows.some((one) => one.state !== "none")) throw new Error("the film sends the first acts itself");
+  console.log(JSON.stringify({ period: board.period.id, rows: board.rows.map((one) => [one.customer, one.closing, one.email]) }));
+}
+
+async function answers() {
+  const acts = await db.customerReconciliation.findMany({ where: { organizationId: org.id, state: { in: ["sent", "agreed"] } }, select: { id: true, token: true, state: true, customerName: true } });
+  const of = (name) => { const found = acts.find((one) => one.customerName.startsWith(name)); if (!found) throw new Error(`no act for ${name}: the film did not send it`); return found; };
+  // The letters went yesterday: the screen speaks of days, not of the minute of the take.
+  const yesterday = new Date(Date.now() - 26 * 3600_000);
+  await db.customerReconciliation.updateMany({ where: { organizationId: org.id, state: { in: ["sent", "agreed"] } }, data: { sentAt: yesterday, openedAt: new Date(yesterday.getTime() + 40 * 60_000) } });
+  const say = async (name, fields) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    const response = await fetch(`${base}/api/v1/public/reconcile/${of(name).token}`, { method: "POST", body: form });
+    if (!response.ok) throw new Error(`${name} → ${response.status} ${(await response.text()).slice(0, 200)}`);
+  };
+  await say("Sahil Kafe", { kind: "yes", name: "Kənan Məmmədov, direktor" });
+  await say("Bərəkət Market", { kind: "yes", name: "Samir Əliyev, mühasib" });
+  await say("Ağ Gəmi", { kind: "payment", name: "Leyla Quliyeva, mühasib", amount: String(PAID_APART), file: new File(["%PDF-1.4\n%the payment order of a film"], "odenis-tapsirigi.pdf", { type: "application/pdf" }) });
+}
+
+const parts = { eqaime, whatsapp, funds, monthly, reconcile, answers, later };
+if (!parts[part]) throw new Error(`${Object.keys(parts).join(", ")}: not «${part}»`);
 await parts[part]();
 await db.$disconnect();

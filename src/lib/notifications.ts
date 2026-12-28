@@ -83,6 +83,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
     case "invoice": return `/invoices/${entityId}`
+    case "invoice_act": return `/invoices/reconcile/act-${entityId}`
     // «İmzalar» — the document itself (src/app/(dashboard)/signatures/[id]).
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`

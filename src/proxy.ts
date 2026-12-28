@@ -863,6 +863,7 @@ const authMiddleware = auth(async (req) => {
       || pathname.startsWith("/share/location/")
       || pathname.startsWith("/ticket-closure/")
       || pathname.startsWith("/portal/invoice/")
+      || pathname.startsWith("/portal/act/")
       || pathname.startsWith("/book/")
       // A survey's link speaks the language its client was written to in.
       || pathname.startsWith("/s/")

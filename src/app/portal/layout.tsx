@@ -47,7 +47,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [documentsEnabled, setDocumentsEnabled] = useState(false)
   // An invoice link (/portal/invoice/<token>) is opened by a customer with no
   // portal account; the token is its credential.
-  const isPublicPage = PUBLIC_PORTAL_PATHS.has(pathname) || pathname.startsWith("/portal/invoice/")
+  const isPublicPage = PUBLIC_PORTAL_PATHS.has(pathname) || pathname.startsWith("/portal/invoice/") || pathname.startsWith("/portal/act/")
 
   useEffect(() => {
     if (isPublicPage) return

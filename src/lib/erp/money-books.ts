@@ -30,6 +30,8 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   | "return.vat" | "return.vatExpense" | "return.owed" | "return.cost" | "return.supplierVat" | "return.debt" | "return.difference" | "return.advance" | "return.restore"
   // «Ввод остатков» (card 042): what there was on the day the books begin, each against «Вспомогательный счёт» 000; the goods have been here since card 026.
   | "opening.supplier" | "opening.supplierAdvance" | "opening.customer" | "opening.customerAdvance" | "opening.inputVat" | "opening.splitVat" | "opening.money" | "opening.budget" | "opening.budgetOver"
+  // «Отчёт производства за смену» (card 047a, rule B-496): what was made — at the planned sum, the materials that went into it, and what came back, with a minus.
+  | "production.output" | "production.material" | "production.waste"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -40,8 +42,10 @@ export interface FactLine { legalEntityId: string; kind: FactKind; date: string;
   placeId: string; placeAccount: string; otherPlaceId: string; contractId: string; settlementDocumentId: string; cashFlowItemId: string
   /** Of a correction of debts and of a return: the settlement of its second side. */
   otherContractId: string; otherDocumentId: string
+  /** Of the workshop's costs: the group they are gathered by, and the product a material went into, "" — all of the group (rule B-493). */
+  itemGroupId: string; madeItemId: string
 }
-export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", otherContractId: "", otherDocumentId: "", ...fact })
+export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", otherContractId: "", otherDocumentId: "", itemGroupId: "", madeItemId: "", ...fact })
 export interface SettlementLine {
   legalEntityId: string; side: "supplier" | "customer"; counterpartyId: string; contractId: string
   /** The document the debt stands on: the invoice itself. */
@@ -192,7 +196,7 @@ interface Sum<L> { name: keyof L & string; scale: number }
 interface Book<L> { table: string; keys: readonly (keyof L & string)[]; sums: readonly Sum<L>[] }
 const AMOUNT = { name: "amount", scale: SCALE.money } as const
 const QUANTITY = { name: "quantity", scale: SCALE.quantity } as const
-const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId", "otherContractId", "otherDocumentId"], sums: [AMOUNT, QUANTITY] }
+const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId", "otherContractId", "otherDocumentId", "itemGroupId", "madeItemId"], sums: [AMOUNT, QUANTITY] }
 const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date"], sums: [AMOUNT] }
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }

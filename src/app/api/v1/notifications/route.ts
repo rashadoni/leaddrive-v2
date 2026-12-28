@@ -81,6 +81,8 @@ const notificationEntityUrls: Record<string, string> = {
   contract: "/contracts",
   complaint: "/complaints",
   invoice: "/invoices",
+  // The card finds the customer and the period by the act (src/lib/invoices/reconcile).
+  invoice_act: "/invoices/reconcile/act-",
   quote: "/quotes",
   sign_document: "/signatures",
   approval_request: "/requests",
@@ -129,6 +131,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (list) return list
   const base = notificationEntityUrls[notification.entityType]
   if (!base) return null
+  if (base.endsWith("-")) return notification.entityId ? `${base}${notification.entityId}` : null
   return notification.entityId ? `${base}/${notification.entityId}` : base
 }
 
