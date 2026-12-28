@@ -1,0 +1,295 @@
+/**
+ * «Mühasibat uçotu» from the first balance to a closed month (owner 2026-12-23: «с реальными примерами работы… человеку, который первый раз
+ * будет работать с этими разделами»; «если не делал вообще для какого-то модуля гайд, то также создай»).
+ *
+ * Recorded on «Nümunə Ticarət MMC» with its books (scripts/help-video/accounting-film-seed.mjs `books`; «accounting-start» — on `begin`). The films
+ * press the real buttons, so the stand goes back to its saved state before every one of them. Names and sums in the words are the example's;
+ * the months are counted from the day of the films, so a voice says «ötən ay», never its name.
+ */
+const tid = (id) => `[data-testid='${id}']`;
+const missing = (selector) => console.log(`    ! not on the screen: ${selector}`);
+const waitFor = (p, selector, ms = 15000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => missing(selector));
+const visible = (p, selector) => p.locator(selector).first().isVisible().catch(() => false);
+const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }), null, { timeout: 4000 }).catch(() => {});
+const top = (p) => p.evaluate(() => { for (const el of document.querySelectorAll("main, main *")) if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: "smooth" }); window.scrollTo({ top: 0, behavior: "smooth" }); }).catch(() => {});
+// h.click falls back to the middle of the page when nothing matches: here that would press a random button.
+const press = async (p, h, selector) => { await centre(p, selector); await h.sleep(420); if (await visible(p, selector)) await h.click([selector]); else missing(selector); };
+const show = async (p, h, selector) => { await centre(p, selector); await h.sleep(420); if (await visible(p, selector)) await h.moveTo([selector]); else missing(selector); };
+const type = async (p, h, selector, text, until) => { await centre(p, selector); await h.sleep(300); if (await visible(p, selector)) await h.typeIn([selector], text, until); else missing(selector); };
+const file = async (p, h, near, input, path) => { await show(p, h, near); await p.locator(input).first().setInputFiles(path, { timeout: 6000 }).catch(() => missing(`${input} ← ${path}`)); };
+const v = (az, ru, en) => ({ az, ru, en });
+/** Another page of the same film, through the site's own router: loaded by its address the page would bring the menu and the lesson's card back. */
+const open = async (p, path) => { const moved = await p.evaluate((to) => { if (!window.next?.router?.push) return false; window.next.router.push(to); return true; }, path).catch(() => false); if (!moved) await p.goto(new URL(path, p.url()).href, { waitUntil: "domcontentloaded" }).catch(() => missing(path)); };
+
+const FILES = process.env.FILM_FILES_DIR || "video/.tmp-guides/files";
+/** The month so many months back from the day of the take, by the clock of Baku. */
+const monthBack = (back) => { const at = new Date(Date.now() + 4 * 3600_000); at.setUTCDate(1); at.setUTCMonth(at.getUTCMonth() - back); return at.toISOString().slice(0, 7); };
+const LAST = monthBack(1), BEFORE = monthBack(2);
+const OWES = (name) => `${tid("debts-customer")} [data-testid^='debt-']:has-text('${name}')`;
+const LINE = (name) => `[data-testid^='line-']:has-text('${name}')`;
+const WAITS = (name) => `[data-testid^='vat-waits-']:has-text('${name}')`;
+const ROW = (name) => `[data-testid^='money-row-']:has-text('${name}')`;
+const DEBTOR = (name) => `[data-testid^='debts-party-']:has-text('${name}')`;
+
+export default {
+  // ── The first day: what the company has and what it owes ──────────────────
+  "accounting-start": {
+    route: "/accounting/settings/opening", title: v("Köhnə proqramdan keçid: başlanğıc qalıqlar", "Переход с прежней программы: остатки на начало", "Moving From the Previous Program: Opening Balances"),
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: tid("opening-day-choice"),
+        voice: v("Uçot bir gündən başlayır: ayın birindən. Köhnə proqramda bir gün əvvəl nə qalıbsa, onu buraya yazırıq. Ayı seçirik və başlayırıq.",
+          "Учёт начинается с одного дня: с первого числа месяца. Что осталось в прежней программе днём раньше, записываем сюда. Выбираем месяц и начинаем.",
+          "The books begin on one day: the first of a month. Whatever the previous program shows for the day before is written here. We choose the month and begin."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await press(p, h, tid(`start-${monthBack(0)}-01`)); await h.holdUntil(0.6); await h.moveTo([tid("plate-balances")]); await h.holdUntil(0.86); await press(p, h, tid("opening-set-day")); },
+      },
+      {
+        ready: tid("opening-tiles"),
+        voice: v("Hər plitə bir sualdır: anbarda nə var, bankda nə qədər pul var, kim bizə borcludur və biz kimə borcluyuq. Puldan başlayaq.",
+          "Каждая плитка — один вопрос: что лежит на складе, сколько денег в банке, кто должен нам и кому должны мы. Начнём с денег.",
+          "Every tile is one question: what is in the warehouse, how much is in the bank, who owes us and whom we owe. Let us begin with the money."),
+        do: async (p, l, h) => { await h.moveTo([tid("open-goods")]); await h.holdUntil(0.42); await show(p, h, tid("open-customers")); await h.holdUntil(0.66); await h.moveTo([tid("open-suppliers")]); await h.holdUntil(0.9); await press(p, h, tid("open-money")); },
+      },
+      {
+        ready: tid("cash-sum"),
+        voice: v("Bank çıxarışındakı qalığı və kassadakı pulu yazırıq. Aşağıda proqram uçota nə yazacağını əvvəlcədən göstərir. «Qalıqları yaz» basırıq.",
+          "Пишем остаток из выписки банка и деньги в кассе. Ниже программа заранее показывает, что запишет в учёт. Нажимаем «Записать остатки».",
+          "We type the balance from the bank statement and the money in the cash desk. Below, the program shows beforehand what it will write in the books. We press Write the balances."),
+        do: async (p, l, h) => { await type(p, h, `${tid("opening-money")} [data-testid^='bank-'][data-testid$='-sum'] >> nth=0`, "24000", 0.2); await type(p, h, tid("cash-sum"), "350", 0.36); await h.holdUntil(0.48); await show(p, h, tid("opening-writes")); await h.holdUntil(0.88); await press(p, h, tid("opening-post")); },
+      },
+      {
+        ready: tid("opening-state"),
+        voice: v("Sonra borclar. Ödəmədiyimiz hər qaimə ayrıca yazılır: kimindir, nömrəsi, tarixi və nə qədər qalıb. ƏDV-ni proqram özü ayırır.",
+          "Потом долги. Каждую неоплаченную накладную записываем отдельно: чья она, номер, дата и сколько осталось. НДС программа выделяет сама.",
+          "Then the debts. Every unpaid invoice is written separately: whose it is, its number, its date and how much is left. The program works out the VAT itself."),
+        do: async (p, l, h) => {
+          await open(p, "/accounting/settings/opening/suppliers"); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
+          await type(p, h, tid("document-counterparty"), "Kofe", 0.4); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Kofe İdxal MMC')`);
+          await type(p, h, tid("debt-number"), "214", 0.62); await p.locator(tid("debt-date")).fill(`${LAST}-18`).catch(() => missing("debt-date")); await type(p, h, tid("debt-amount"), "3540", 0.86); await h.holdUntil(0.96);
+        },
+      },
+      {
+        voice: v("Üç min beş yüz qırx manatın içində beş yüz qırx manat ƏDV var. Qaiməni ödədiyimiz ay bu ƏDV əvəzləşməyə özü düşəcək. Yazırıq. Çox qaimə varsa, onları Excel faylı ilə birdəfəyə yükləmək olar.",
+          "В трёх тысячах пятистах сорока манатах — пятьсот сорок манатов НДС. В месяц, когда мы оплатим накладную, этот НДС сам попадёт в зачёт. Записываем. Если накладных много, их можно загрузить разом файлом Excel.",
+          "Three thousand five hundred forty manats hold five hundred forty manats of VAT. In the month we pay the invoice, this VAT comes into the offset by itself. We write it. If there are many invoices, they can be loaded at once from an Excel file."),
+        do: async (p, l, h) => { await show(p, h, tid("debt-vat")); await h.holdUntil(0.3); await show(p, h, tid("writes-vat")); await h.holdUntil(0.56); await press(p, h, tid("debt-done")); await press(p, h, tid("opening-post")); await waitFor(p, tid("opening-state")); await h.holdUntil(0.76); await top(p); await show(p, h, tid("open-file")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("İkinci addım yoxlamadır. Köhnə proqramdan dövriyyə-saldo cədvəlini götürüb rəqəmlərini yanına yazırıq. Düz gələn sətir yaşıl olur, fərq varsa, nə qədər olduğu görünür.",
+          "Второй шаг — сверка. Берём из прежней программы оборотно-сальдовую ведомость и пишем её цифры рядом. Совпавшая строка становится зелёной, а если есть разница, видно какая.",
+          "The second step is the check. We take the trial balance from the previous program and type its figures beside ours. A row that agrees turns green; if there is a difference, it says how much."),
+        do: async (p, l, h) => {
+          await open(p, "/accounting/settings/opening/check"); await waitFor(p, tid("check-list")); await h.holdUntil(0.3);
+          await type(p, h, tid("check-old-221.01"), "350", 0.42); await type(p, h, tid("check-old-223.01"), "24000", 0.56); await type(p, h, tid("check-old-241.03"), "540", 0.7); await type(p, h, tid("check-old-531.01"), "3540", 0.86); await p.locator(tid("check-old-531.01")).blur().catch(() => {}); await h.holdUntil(0.94);
+        },
+      },
+      {
+        voice: v("Hamısı düz gəlir, baş mühasib imzalayır: «Qalıqlar yoxlanıb». Sonra qalığı dəyişsəniz, imza götürülür və yenidən yoxlayırsınız.",
+          "Всё сходится, и главный бухгалтер подписывает: «Остатки проверены». Если потом изменить остаток, подпись снимется и проверять придётся заново.",
+          "Everything agrees, and the chief accountant signs: Balances checked. If a balance is changed later, the signature is taken away and the check is made again."),
+        do: async (p, l, h) => { await top(p); await show(p, h, tid("check-agreement")); await h.holdUntil(0.3); await press(p, h, tid("check-sign")); await waitFor(p, tid("check-signed")); await h.holdUntil(0.62); await show(p, h, tid("check-signed")); await h.holdUntil(0.92); await press(p, h, tid("check-next")); },
+      },
+      {
+        ready: tid("start-press"),
+        voice: v("Üçüncü addım başlamaqdır. Bu düyməyə qədər proqram sınaq rejimindədir: sınaq sənədlərini silmək olar. Başlayandan sonra hamısını birdən silmək olmayacaq, ona görə tələsməyin.",
+          "Третий шаг — начало работы. До этой кнопки программа в пробном режиме: пробные документы можно стереть. После начала стереть всё разом уже нельзя, поэтому не спешите.",
+          "The third step is to begin. Until this button the program is on trial: trial documents can be erased. After it, everything cannot be erased at once any more, so take your time."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("start-fates")); await h.holdUntil(0.58); await show(p, h, tid("start-note")); await h.holdUntil(0.88); await press(p, h, tid("start-press")); await press(p, h, tid("start-yes")); },
+      },
+      {
+        ready: tid("start-working"),
+        voice: v("Hazırdır, uçot başladı. Bundan sonra hər gün üç iş var: mal gəldi, mal satdıq, pul gəldi və ya getdi.",
+          "Готово, учёт начался. Дальше каждый день три дела: товар пришёл, товар продали, деньги пришли или ушли.",
+          "Done, the books have begun. From here every day has three things: goods came, goods were sold, money came or went."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo([tid("work-receipt")]); await h.holdUntil(0.6); await h.moveTo([tid("work-sale")]); await h.holdUntil(0.78); await h.moveTo([tid("work-bank")]); await h.holdUntil(0.96); },
+      },
+    ],
+  },
+
+  // ── Money: what came, what went ───────────────────────────────────────────
+  "accounting-bank": {
+    route: "/accounting/bank", title: v("Pul gəldi, pul getdi", "Деньги пришли, деньги ушли", "Money In, Money Out"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("money-total"),
+        voice: v("Bankdakı pulun uçotu burada aparılır. Yuxarıda bu gün hesablarda nə qədər pul olduğu yazılıb, aşağıda isə günlər: hər gün nə gəlib, nə gedib və axşama nə qalıb.",
+          "Здесь ведут учёт денег в банке. Вверху — сколько сегодня на счетах, ниже — дни: сколько пришло, сколько ушло и сколько осталось к вечеру.",
+          "This is where the money in the bank is kept. At the top is how much there is today; below are the days: what came, what went, and what was left by the evening."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("money-total")]); await h.holdUntil(0.6); await show(p, h, "[data-testid^='money-day-'] >> nth=0"); await h.holdUntil(0.92); },
+      },
+      {
+        voice: v("Yanda iki siyahı var: kim bizə borcludur və biz kimə borcluyuq. Dəniz Otel bir min iki yüz doxsan bir manat ödədi. Onun qarşısında «Pul gəldi» basırıq.",
+          "Рядом два списка: кто должен нам и кому должны мы. Дениз Отель заплатил тысячу двести девяносто один манат. Нажимаем напротив него «Деньги пришли».",
+          "Beside are two lists: who owes us and whom we owe. Deniz Otel has paid one thousand two hundred ninety-one manats. We press Money came in beside its name."),
+        do: async (p, l, h) => { await show(p, h, tid("debts-customer")); await h.holdUntil(0.34); await h.moveTo([tid("debts-supplier")]); await h.holdUntil(0.5); await show(p, h, OWES("Dəniz Otel")); await h.holdUntil(0.88); await press(p, h, `${OWES("Dəniz Otel")} a`); },
+      },
+      {
+        ready: tid("payment-amount"),
+        voice: v("Məbləği yazırıq. Proqram dərhal göstərir, bu pul hansı qaiməni bağlayır. Borcdan artıq gəlsə, artığı avans olur.",
+          "Пишем сумму. Программа сразу показывает, какую накладную закрывают эти деньги. Если придёт больше долга, лишнее станет авансом.",
+          "We type the sum. The program shows at once which invoice this money closes. If more comes than is owed, the rest becomes an advance."),
+        do: async (p, l, h) => { await type(p, h, tid("payment-amount"), "1291,51", 0.3); await h.holdUntil(0.5); await show(p, h, "[data-testid^='invoice-'] >> nth=0"); await h.holdUntil(0.92); },
+      },
+      {
+        voice: v("Qaimədə on səkkiz faiz ƏDV varsa, bunu seçirik. Sağda ödəniş sənədi özü yazılır, altında isə nəyin dəyişəcəyi: borc sıfır olacaq, hesabda pul artacaq.",
+          "Если в накладной НДС восемнадцать процентов, выбираем его. Справа сам собой пишется платёжный документ, под ним видно, что изменится: долг станет нулём, денег на счёте прибавится.",
+          "If the invoice has eighteen percent VAT, we choose it. On the right the payment document writes itself, and below is what will change: the debt becomes zero, the account grows."),
+        do: async (p, l, h) => { await press(p, h, tid("vat-vat18")); await h.holdUntil(0.4); await h.moveTo([tid("payment-paper")]); await h.holdUntil(0.68); await show(p, h, tid("payment-change")); await h.holdUntil(0.94); },
+      },
+      {
+        voice: v("«Yoxlamaya keç». Kim ödəyib, nəyə görə, nə qədər — hamısı bir vərəqdədir. Səhv varsa, yanındakı «Dəyiş» düzəldir. «Keçir» basırıq.",
+          "«К проверке». Кто заплатил, за что и сколько — всё на одном листе. Если есть ошибка, её исправляет «Изменить» рядом. Нажимаем «Провести».",
+          "Go to the check. Who paid, for what and how much is all on one sheet. If something is wrong, Change beside it corrects it. We press Post."),
+        do: async (p, l, h) => { await press(p, h, tid("payment-next")); await waitFor(p, tid("payment-facts")); await h.holdUntil(0.28); await h.moveTo([tid("fact-for")]); await h.holdUntil(0.58); await h.moveTo([`${tid("fact-sum")} button`, tid("fact-sum")]); await h.holdUntil(0.88); await press(p, h, tid("payment-post")); },
+      },
+      {
+        ready: tid("payment-done"),
+        voice: v("Pul yazıldı, borc bağlandı. Proqram bankda heç nə köçürmür: o, yalnız uçota yazır. Köçürməni əvvəlki kimi internet-bankdan edirsiniz.",
+          "Деньги записаны, долг закрыт. Программа ничего не переводит в банке: она только ведёт учёт. Сам перевод вы делаете, как раньше, в интернет-банке.",
+          "The money is written, the debt is closed. The program moves nothing in the bank; it only keeps the books. You make the transfer in your online bank, as before."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.12); await h.moveTo([tid("payment-done")]); await h.holdUntil(0.4); await show(p, h, tid("payment-repaid")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Təchizatçıya ödəniş də belədir: «Pul göndərdik», sonra kimə. Kassadakı nağd pul üçün ayrıca «Kassa» bölməsi var, orada addımlar eynidir.",
+          "Платёж поставщику — так же: «Деньги ушли», потом кому. Для наличных есть отдельный раздел «Касса», шаги там те же.",
+          "Paying a supplier works the same way: Money went out, then to whom. Cash has its own section, and the steps there are the same."),
+        do: async (p, l, h) => { await press(p, h, tid("back-to-journal")); await waitFor(p, tid("new-out")); await h.holdUntil(0.3); await show(p, h, tid("new-out")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── The bank's file ───────────────────────────────────────────────────────
+  "accounting-statement": {
+    route: "/accounting/bank/statement", title: v("Bank çıxarışını yüklə", "Загрузить выписку банка", "Load the Bank Statement"),
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: tid("statement-drop"),
+        voice: v("Ödənişləri bir-bir yazmaq vacib deyil. İnternet-bankdan çıxarışı fayl kimi endirin və bura atın. Excel və ya mühasibat üçün fayl olar.",
+          "Вписывать платежи по одному не обязательно. Скачайте в интернет-банке выписку файлом и перетащите её сюда. Подойдёт Excel или файл для бухгалтерии.",
+          "You do not have to type payments one by one. Download the statement from your online bank as a file and drop it here. Excel or an accounting file will do."),
+        do: async (p, l, h) => { await h.holdUntil(0.35); await h.moveTo([tid("statement-drop")]); await h.holdUntil(0.8); await file(p, h, tid("statement-choose"), "input[type=file]", `${FILES}/bank-cixarisi.csv`); await waitFor(p, `${tid("statement-ask-account")}, ${tid("statement-shelves")}`); },
+      },
+      {
+        voice: v("Bir neçə hesabınız varsa, proqram çıxarışın hansına aid olduğunu soruşur. Seçirik, fayl oxunur.",
+          "Если счетов несколько, программа спросит, чья это выписка. Выбираем, и файл прочитан.",
+          "If you have several accounts, the program asks which one the statement belongs to. We choose, and the file is read."),
+        do: async (p, l, h) => { await h.holdUntil(0.45); if (await visible(p, tid("statement-ask-account"))) await press(p, h, "[data-testid^='statement-account-']:has-text('Nümunə Bank')"); await waitFor(p, tid("statement-shelves")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Dörd əməliyyat var. Üçünü proqram özü başa düşdü: kimdəndir və hansı borcu bağlayır. Biri sual qalıb: bank dörd manat əlli qəpik haqq tutub.",
+          "Операций четыре. Три программа поняла сама: от кого деньги и какой долг они закрывают. Одна осталась вопросом: банк снял четыре маната пятьдесят копеек комиссии.",
+          "There are four operations. Three the program understood itself: who paid and which debt it closes. One is left as a question: the bank took a fee of four manats fifty."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.14); await h.moveTo([tid("shelf-ready")]); await h.holdUntil(0.4); await show(p, h, LINE("Dəniz Otel")); await h.holdUntil(0.72); await show(p, h, "[data-testid^='question-'] >> nth=0"); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("ƏDV-ni bank bilmir, ona görə bunu siz seçirsiniz: hamısında on səkkiz faiz. Alıcıların ƏDV-sini büdcəyə hesablamaq üçün düyməni açırıq.",
+          "НДС банк не знает, поэтому его выбираете вы: во всех восемнадцать процентов. Чтобы НДС покупателей начислился в бюджет, включаем переключатель.",
+          "The bank does not know the VAT, so you choose it: eighteen percent in all of them. To charge the buyers' VAT to the budget, we turn the switch on."),
+        do: async (p, l, h) => { await show(p, h, tid("statement-vat")); await h.holdUntil(0.36); await press(p, h, tid("all-vat18")); await h.holdUntil(0.74); await press(p, h, `${tid("statement-vat-due")}`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Ödənişləri yaz» basırıq. Üç ödəniş bir dəfəyə yazıldı, borclar bağlandı. Eyni faylı ikinci dəfə atsanız, heç nə təkrarlanmayacaq.",
+          "Нажимаем «Записать платежи». Три платежа записаны разом, долги закрыты. Если бросить тот же файл ещё раз, ничего не повторится.",
+          "We press Write the payments. Three payments are written at once and the debts are closed. Drop the same file again, and nothing is repeated."),
+        do: async (p, l, h) => { await press(p, h, tid("statement-write")); await h.holdUntil(0.45); await top(p); await h.sleep(600); await h.moveTo([tid("shelf-done")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Aşağıda bankla tutuşdurma durur: bankda nə qədər qalıb və proqramda nə qədər olacaq. Rəqəmlər eynidirsə, heç nə unudulmayıb.",
+          "Ниже — сверка с банком: сколько осталось в банке и сколько будет в программе. Если цифры равны, ничего не забыто.",
+          "Below is the comparison with the bank: how much is left in the bank and how much the program will have. If the figures are the same, nothing was forgotten."),
+        do: async (p, l, h) => { await show(p, h, tid("statement-meets")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── VAT of a month ────────────────────────────────────────────────────────
+  "accounting-vat": {
+    route: `/accounting/vat?month=${LAST}`, title: v("Ayın ƏDV-si", "НДС за месяц", "VAT of the Month"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("vat-equation"),
+        voice: v("Bu ay büdcəyə nə qədər ƏDV ödəyəcəyik? Cavab bir sətirdədir: ötən aydan qalan, üstəgəl satışdan hesablanan, çıx əvəzləşdirdiyimiz. Axırda ödəniləcək məbləğ.",
+          "Сколько НДС мы заплатим в бюджет за этот месяц? Ответ в одной строке: осталось с прошлого месяца, плюс начислено с продаж, минус зачтено. В конце — сумма к уплате.",
+          "How much VAT will we pay to the budget for this month? The answer is one line: what was left from last month, plus what sales charged, minus what we offset. At the end is the sum to pay."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo([tid("sum-opening")]); await h.holdUntil(0.55); await h.moveTo([tid("sum-charged")]); await h.holdUntil(0.7); await h.moveTo([tid("sum-taken")]); await h.holdUntil(0.85); await h.moveTo([tid("sum-due")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Əvəzləşdirmək o deməkdir ki, təchizatçıya ödədiyiniz ƏDV büdcəyə borcunuzdan çıxılır. Bunun bir şərti var: qaimənin pulu bankla ödənilməlidir. Siyahını proqram özü yığıb.",
+          "Зачесть — значит вычесть из долга бюджету тот НДС, что вы заплатили поставщику. Условие одно: накладная оплачена через банк. Список программа собрала сама.",
+          "To offset means to take the VAT you paid a supplier off what you owe the budget. There is one condition: the invoice was paid through the bank. The program has made the list itself."),
+        do: async (p, l, h) => { await show(p, h, tid("vat-offset")); await h.holdUntil(0.45); await h.moveTo(["[data-testid^='vat-line-'] >> nth=0"]); await h.holdUntil(0.75); await h.moveTo(["[data-testid^='vat-line-'] >> nth=1"]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bəs qalan qaimələr? Onlar burada gözləyir: pulunu hələ ödəməmisiniz. Bu gün «Ödə» bassanız, ƏDV-si gələn ay əvəzləşəcək.",
+          "А остальные накладные? Они ждут здесь: вы их ещё не оплатили. Оплатите сегодня, и их НДС зачтётся в следующем месяце.",
+          "And the other invoices? They wait here: you have not paid them yet. Pay today, and their VAT is offset next month."),
+        do: async (p, l, h) => { await press(p, h, tid("vat-show-waits")); await waitFor(p, tid("vat-waiting-list")); await h.holdUntil(0.4); await show(p, h, WAITS("Çay Evi")); await h.holdUntil(0.66); await h.moveTo([`${WAITS("Kofe İdxal")} a`, WAITS("Kofe İdxal")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Siyahı düzdürsə, «Əvəzləşdirməni keçir» basırıq. Sənəd ayın son günü ilə yazılır, ayın yanında isə «keçirilib» sözü görünür.",
+          "Если список верный, нажимаем «Провести зачёт». Документ записывается последним днём месяца, а у месяца появляется слово «проведён».",
+          "If the list is right, we press Post the offset. The document is dated the last day of the month, and the month is now marked as posted."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, tid("vat-post")); await waitFor(p, tid("vat-done")); await h.holdUntil(0.62); await top(p); await h.sleep(500); await h.moveTo([tid(`month-${LAST}`)]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Rəqəmlər haradandır?» hər rəqəmin mühasibat hesabını göstərir. Bəyannaməni proqram göndərmir: rəqəmləri buradan götürüb portalda özünüz yazırsınız.",
+          "«Откуда цифры?» показывает счёт учёта у каждой цифры. Декларацию программа не отправляет: цифры берёте отсюда и вписываете на портале сами.",
+          "Where are the figures from shows the account behind each one. The program does not send the return: you take the figures from here and enter them on the portal yourself."),
+        do: async (p, l, h) => { await show(p, h, tid("vat-sources")); await h.holdUntil(0.5); await h.moveTo([tid("vat-source-due")]); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── What a document wrote ─────────────────────────────────────────────────
+  "accounting-entries": {
+    route: "/accounting/bank", title: v("Sənəd uçotda nə yazıb?", "Что документ записал в учёт?", "What Did the Document Write?"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("money-feed"),
+        voice: v("Mühasib yazılışları əl ilə yazmır: onları sənədlər yazır. Hər sənəddən onun nə yazdığını açmaq olar. Bağ Restoranının ödənişini açırıq.",
+          "Проводки бухгалтер руками не пишет: их пишут документы. Из любого документа можно открыть, что он записал. Открываем оплату Баг Рестораны.",
+          "The accountant does not type the entries: the documents write them. From any document you can open what it wrote. We open the payment from Bagh Restaurant."),
+        do: async (p, l, h) => { await h.holdUntil(0.6); await show(p, h, ROW("Bağ Restoranı")); await h.holdUntil(0.92); await press(p, h, ROW("Bağ Restoranı")); },
+      },
+      {
+        ready: tid("document-entries"),
+        voice: v("«Uçotda nə yazılıb» qısaca deyir: ödəniş və ondan büdcəyə hesablanan ƏDV. «Aç» basırıq.",
+          "«Что записано в учёт» говорит коротко: оплата и НДС, начисленный с неё в бюджет. Нажимаем «Открыть».",
+          "What was written says it briefly: the payment and the VAT it charged to the budget. We press Open."),
+        do: async (p, l, h) => { await show(p, h, tid("document-entries")); await h.holdUntil(0.86); await press(p, h, tid("document-entries")); },
+      },
+      {
+        ready: tid("entry-groups"),
+        voice: v("Hər yazılış sözlə də deyilir: alıcının borcu azaldı, bankda pul artdı. Yanında hesablar var: debet iki yüz iyirmi üç, kredit iki yüz on bir.",
+          "Каждая проводка сказана и словами: долг покупателя уменьшился, денег в банке прибавилось. Рядом счета: дебет двести двадцать три, кредит двести одиннадцать.",
+          "Each entry is also said in words: the buyer owes less, there is more money in the bank. Beside are the accounts: debit two two three, credit two one one."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await h.moveTo([tid("group-receipt.customer")]); await h.holdUntil(0.5); await show(p, h, tid("entry-receipt.customer-1-dt")); await h.holdUntil(0.76); await h.moveTo([tid("entry-receipt.customer-1-ct")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Sənədlərin yazmadığı şeylər də olur: maaş, faiz, kiçik düzəliş. Onlar üçün «Əl ilə yazılanlar» bölməsi var. Hara və haradan, məbləğ, bir cümlə izah.",
+          "Бывает и то, чего документы не пишут: зарплата, проценты, мелкая поправка. Для этого есть «Записи вручную»: куда, откуда, сумма и одна фраза пояснения.",
+          "Some things no document writes: wages, interest, a small correction. For them there is Written by hand: where to, where from, the sum and one sentence of explanation."),
+        do: async (p, l, h) => { await open(p, "/accounting/operations/new"); await waitFor(p, tid("operation-content")); await h.holdUntil(0.5); await h.moveTo([tid("debit-1")]); await h.holdUntil(0.62); await h.moveTo([tid("credit-1")]); await h.holdUntil(0.74); await h.moveTo([tid("amount-1")]); await h.holdUntil(0.84); await h.moveTo([tid("operation-content")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Bir şeyi yadda saxlayın: əl ilə yazılan nə anbarı, nə də borc siyahısını dəyişir. Anbarı və borcu yalnız sənədlər dəyişir. Bunu proqram yanda yazır.",
+          "Запомните одно: запись вручную не меняет ни склад, ни список долгов. Склад и долги меняют только документы. Программа пишет об этом сбоку.",
+          "Remember one thing: a hand-written entry changes neither the stock nor the list of debts. Only documents change those. The program says so at the side."),
+        do: async (p, l, h) => { await show(p, h, tid("operation-keeps")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Səhv keçirilmiş sənədi «Sənədi ləğv et» düzəldir. Sənəd öz günündə qalır, onun yazdıqları isə seçdiyiniz gündə geri çıxılır. Beləcə köhnə ay dəyişmir.",
+          "Ошибочно проведённый документ исправляет «Отменить документ». Он остаётся в своём дне, а записанное им вычитается днём, который вы выберете. Так старый месяц не меняется.",
+          "A document posted by mistake is put right by Reverse a document. It stays on its own day, and what it wrote is taken back on the day you choose. So the old month does not change."),
+        do: async (p, l, h) => { await open(p, "/accounting/operations/reversal"); await waitFor(p, tid("find-document")); await h.holdUntil(0.3); await h.moveTo([tid("document-search")]); await h.holdUntil(0.5); await h.moveTo(["[data-testid^='pick-'] >> nth=1"]); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+};
+
+export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v, LAST, BEFORE, DEBTOR };

@@ -212,7 +212,8 @@ export function Signing({ work, check, maySign, wide = false }: { work: OpeningC
   const [asks, setAsks] = useState(false)
   const [reason, setReason] = useState("")
   const { signature } = check
-  const waits = work.saving === "saving" || work.busy
+  // Not while a figure is being kept: leaving the last field starts that, and the press would be lost. The signature waits for it by itself.
+  const waits = work.busy
   const off = work.counts.differences > 0
   if (signature?.holds) return (
     <section className={cn("grid justify-items-center gap-3 rounded-2xl border border-emerald-600/25 bg-emerald-600/10 p-5 text-center", wide && "mx-auto w-full max-w-md")} data-testid="check-signed">

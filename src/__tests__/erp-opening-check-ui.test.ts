@@ -203,6 +203,22 @@ describe("«Köhnə proqramla tutuşdurma»", () => {
     expect([find("check-signed"), plain("check-void").includes("Leyla Məmmədova")]).toEqual([null, true])
   })
 
+  it("the press right after the last figure is not lost: the signature waits until it is kept, and signs that", async () => {
+    const last = SIGNED.rows.find((row) => row.account === "223.01")!
+    const rows = SIGNED.rows.map((row) => (row === last ? { ...row, old: null } : row))
+    await check({ check: { ...decided, rows, counts: countRows(rows), others: [], questions: [] } })
+    const answers = globalThis.fetch
+    let kept = () => {}
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === "PUT") await new Promise<void>((resolve) => { kept = resolve }); return answers(url, init) }))
+    await type("check-old-223.01", last.old!)
+    await press("check-sign")
+    expect(sent()).toBeUndefined()
+    await act(async () => kept())
+    for (let turn = 0; turn < 3; turn += 1) await settle(5)
+    expect(calls.slice(-2).map((one) => one.method)).toEqual(["PUT", "POST"])
+    expect([(sent()!.body as { fingerprint: string }).fingerprint, find("check-signed") !== null]).toEqual(["b".repeat(64), true])
+  })
+
   it("what changed meanwhile is said and read again; a draft and a reader do not sign", async () => {
     await check({ check: { ...decided, rows: SIGNED.rows, counts: SIGNED.counts, others: [], questions: [] }, answer: (call) => (call.url.endsWith("/opening/sign") ? refuse("BALANCES_CHANGED", 409) : null) })
     const reads = calls.length
