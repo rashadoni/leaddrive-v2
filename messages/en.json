@@ -53533,7 +53533,7 @@
       "worked": "Worked",
       "workedValue": "{days} days · {hours}",
       "lateCount": "Late",
-      "lateValue": "{count} times · {minutes} min",
+      "lateValue": "{count, plural, one {# time} other {# times}} · {minutes} min",
       "absent": "Absent",
       "none": "none",
       "leave": "Leave / sick",
