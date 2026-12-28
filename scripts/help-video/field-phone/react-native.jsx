@@ -6,10 +6,11 @@ import { NativeModules, PermissionsAndroid, fileOf } from "./native.jsx"
 
 export * from "../time-phone/react-native.jsx"
 export { NativeModules, PermissionsAndroid }
+// Only what is called on it: copied whole, the browser's own way to draw would come along and replace this one.
 export const Image = Object.assign(forwardRef(function Image({ source, ...rest }, ref) {
   const own = source?.uri?.startsWith?.("file://") ? fileOf(source.uri) : null
   return <web.Image ref={ref} source={own ? { uri: own } : source} {...rest} />
-}), web.Image)
+}), { getSize: web.Image.getSize, prefetch: web.Image.prefetch, queryCache: web.Image.queryCache })
 
 // Android takes a window away together with the screen it belongs to; a browser would leave it over the next one.
 export function Modal(props) {

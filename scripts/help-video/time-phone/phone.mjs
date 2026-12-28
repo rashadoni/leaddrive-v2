@@ -100,7 +100,7 @@ const CSS = `
 #ld-phone-whose{position:fixed;z-index:2147482001;right:452px;top:50%;margin-top:-352px;padding:11px 18px;border-radius:16px;background:#0d1117;color:#fff;font:600 16px/1.25 Inter,Roboto,system-ui,sans-serif;opacity:0;transition:opacity .4s .2s;box-shadow:0 14px 34px rgba(6,12,22,.35)}
 #ld-phone-whose small{display:block;font-weight:500;font-size:12.5px;opacity:.72}#ld-phone-whose.here{opacity:1}
 #ld-phone-whose[data-place=middle]{right:calc(50% + 214px)}
-#ld-pilot-cursor.finger{width:38px;height:38px;border-radius:50%;background:rgba(23,103,79,.34);border:3px solid rgba(255,255,255,.95);margin:-19px 0 0 -19px;filter:drop-shadow(0 4px 9px rgba(0,0,0,.4))}#ld-pilot-cursor.finger:before,#ld-pilot-cursor.finger:after{display:none}
+#ld-pilot-cursor.finger{transition:transform .34s cubic-bezier(.3,.7,.3,1);width:38px;height:38px;border-radius:50%;background:rgba(23,103,79,.34);border:3px solid rgba(255,255,255,.95);margin:-19px 0 0 -19px;filter:drop-shadow(0 4px 9px rgba(0,0,0,.4))}#ld-pilot-cursor.finger:before,#ld-pilot-cursor.finger:after{display:none}
 `
 
 /**
@@ -130,7 +130,10 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
   const touch = async (at) => {
     const box = await at.boundingBox({ timeout: 2000 }).catch(() => null)
     if (!box) return false
-    await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 40), { steps: 14 })
+    const x = box.x + box.width / 2, y = box.y + Math.min(box.height / 2, 40)
+    // The page never hears of a mouse inside the frame, and the finger stood at the phone's edge: it is told where.
+    await page.evaluate(([clientX, clientY]) => window.dispatchEvent(new MouseEvent("mousemove", { clientX, clientY })), [x, y])
+    await page.mouse.move(x, y, { steps: 14 })
     await page.waitForTimeout(220)
     return true
   }

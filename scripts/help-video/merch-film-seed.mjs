@@ -85,6 +85,12 @@ async function told(store, daysBack, stock, stand, vinyl) {
   if (stand && given) await db.mtmMerchStandCheck.create({ data: { ...own, standId: given.id, state: stand } })
   if (vinyl) await db.mtmMerchVinylCheck.create({ data: { ...own, customerId, quantity: vinyl[0], condition: vinyl[1], comment: vinyl[2] ?? null } })
 }
+// A visit before the last one, so that every number has its difference.
+await told("gunes", 21, { "Vitarel C": 10, "Vitarel D3": 12, "Dermavia əl": 9, "Dermavia balzam": 8 }, "OK", [3, "GOOD"])
+await told("lale", 20, { "Vitarel C": 11, "Vitarel D3": 9, "Dermavia əl": 7, "Dermavia balzam": 7 }, null, [2, "GOOD"])
+await told("bahar", 19, { "Vitarel C": 6, "Vitarel D3": 8, "Dermavia əl": 5, "Dermavia balzam": 7 }, null, [1, "GOOD"])
+await told("ulduz", 15, { "Vitarel C": 12, "Vitarel D3": 9, "Dermavia əl": 4, "Dermavia balzam": 6 }, "OK", [4, "GOOD"])
+await told("zanbaq", 15, { "Vitarel C": 9, "Vitarel D3": 6, "Dermavia əl": 10, "Dermavia balzam": 3 }, "OK", [2, "GOOD"])
 await told("gunes", 7, { "Vitarel C": 14, "Vitarel D3": 9, "Dermavia əl": 6, "Dermavia balzam": 11 }, "OK", [3, "GOOD"])
 await told("lale", 6, { "Vitarel C": 8, "Vitarel D3": 12, "Dermavia əl": 5, "Dermavia balzam": 7 }, null, [2, "GOOD"])
 await told("bahar", 5, { "Vitarel C": 10, "Vitarel D3": 4, "Dermavia əl": 9, "Dermavia balzam": 3 }, null, [1, "WORN", "Rəngi solub"])

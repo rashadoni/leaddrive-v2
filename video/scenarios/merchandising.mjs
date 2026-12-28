@@ -27,6 +27,12 @@ const shoot = async (l, picture, button) => {
   await phone.press(`[aria-label='${W.shutter[l]}'] >> nth=-1`); await phone.press(`text="${W.keep[l]}"`);
 };
 
+/** The page asks the server when it opens: it is left and opened again behind the phone, without a flash and with the menu as it was. */
+const reread = async (p) => {
+  await p.evaluate(() => window.next.router.push("/mtm/visits")); await p.waitForURL("**/mtm/visits**", { timeout: 8000 }).catch(() => console.log("    ! the page was not left"));
+  await p.evaluate(() => window.next.router.push("/mtm/merchandising?tab=stock")); await waitFor(p, "main table tbody tr:has-text('Aptek Günəş')");
+};
+
 export default {
   "mtm-merchandising": {
     route: "/mtm/merchandising", title: W.merch,
@@ -56,7 +62,7 @@ export default {
         "İndi agentin telefonuna baxaq. Elvin «Aptek Günəş»dədir. Ziyarəti açır, «Merçendayzinq» basır və bu aptekdə yoxlanacaq hər şeyi bir yerdə görür.",
         "Теперь посмотрим на телефон агента. Эльвин в аптеке «Günəş». Он открывает визит, нажимает «Мерчендайзинг» и видит всё, что нужно проверить в этой аптеке, в одном месте.",
         "Now let us look at the agent's phone. Elvin is in the pharmacy «Günəş». He opens the visit, presses «Merchandising» and sees everything to check in this pharmacy in one place."),
-        do: async (p, l, h) => { phone = await phoneOf(p, h, l, "elvin"); await phone.come(); await h.holdUntil(0.28); await phone.press(`text="${W.route[l]}" >> nth=-1`); await h.holdUntil(0.42); await phone.press(`text="${W.openVisit[l]}"`); await h.holdUntil(0.56); await phone.press(`text="${W.merch[l]}"`); await phone.waitFor("merch-open-stock"); await h.holdUntil(0.8); await phone.see("merch-open-stands"); } },
+        do: async (p, l, h) => { phone = await phoneOf(p, h, l, "elvin"); await phone.waitFor(`text="${W.route[l]}" >> nth=-1`); await phone.come(); await h.holdUntil(0.28); await phone.press(`text="${W.route[l]}" >> nth=-1`); await h.holdUntil(0.42); await phone.press(`text="${W.openVisit[l]}"`); await h.holdUntil(0.56); await phone.press(`text="${W.merch[l]}"`); await phone.waitFor("merch-open-stock"); await h.holdUntil(0.8); await phone.see("merch-open-stands"); } },
       { voice: v(
         "«Stok»da hər məhsulun sayını yazır. Məhsul bitibsə, «Yoxdur» basır. Yanında keçən dəfəki say görünür. Sayı yazılmayan məhsul ofisdə sıfır kimi yox, yoxlanmamış kimi görünür.",
         "В «Стоке» он пишет количество каждого товара. Если товар закончился, нажимает «Нет». Рядом видно, сколько было в прошлый раз. Товар без числа в офисе стоит не нулём, а как непроверенный.",
@@ -80,12 +86,12 @@ export default {
         "Hər şey ofisə çatdı. «Stok»da bitmiş məhsul qırmızı ilə seçilir, hər sayın altında isə əvvəlki ziyarətdən fərqi yazılıb. «Bitənlər» basın və yalnız məhsulu bitmiş aptekləri görün.",
         "Всё пришло в офис. В «Стоке» закончившийся товар выделен красным, а под каждым числом стоит разница с прошлым визитом. Нажмите «Закончились» — останутся только аптеки, где товара нет.",
         "Everything has reached the office. In «Stock» a product that has run out stands in red, and under every number is the difference from the last visit. Press «Ran out» to see only the pharmacies that have none."),
-        do: async (p, l, h) => { await phone.away(); await p.goto(`${new URL(p.url()).origin}/mtm/merchandising?tab=stock`); await waitFor(p, "main table"); await h.holdUntil(0.26); await show(p, h, "main table tbody tr >> nth=0 >> td >> nth=1"); await h.holdUntil(0.46); await show(p, h, "main table tbody tr >> nth=0 >> td >> nth=0"); await h.holdUntil(0.68); await press(p, h, `main button:has-text('${v("Bitənlər", "Закончились", "Ran out")[l]}')`); } },
+        do: async (p, l, h) => { await reread(p); await phone.away(); await h.holdUntil(0.26); await show(p, h, "main table tbody tr >> nth=0 >> td >> nth=1"); await h.holdUntil(0.46); await show(p, h, "main table tbody tr >> nth=0 >> td >> nth=0"); await h.holdUntil(0.68); await press(p, h, `main button:has-text('${v("Bitənlər", "Закончились", "Ran out")[l]}')`); } },
       { voice: v(
         "«Stendlər»də «Xarabdır» basın: agentin çəkdiyi şəkil buradadır, nəyi düzəltməli olduğunuz görünür. «Vinillər»də isə sayı, vəziyyəti və agentin şərhini oxuyursunuz.",
         "В «Стендах» нажмите «Сломан»: фото агента здесь, и видно, что чинить. А в «Винилах» вы читаете количество, состояние и комментарий агента.",
         "In «Stands» press «Broken»: the agent's photo is here, and you see what to fix. In «Vinyls» you read the number, the condition and the agent's comment."),
-        do: async (p, l, h) => { await top(p); await press(p, h, TILE(1)); await press(p, h, button(W.broken, l)); await show(p, h, "main li:has-text('Aptek Günəş') img"); await h.holdUntil(0.6); await top(p); await press(p, h, TILE(2)); await show(p, h, `main li:has-text('Aptek Günəş')`); } },
+        do: async (p, l, h) => { await top(p); await press(p, h, TILE(1)); await press(p, h, `main [role='group'] button:has-text('${W.broken[l]}')`); await waitFor(p, "main li:has-text('Aptek Günəş') img"); await show(p, h, "main li:has-text('Aptek Günəş') img"); await h.holdUntil(0.6); await top(p); await press(p, h, TILE(2)); await show(p, h, `main li:has-text('Aptek Günəş')`); } },
       { voice: v(
         "Cədvəl lazımdırsa, «Excel» basın. Bölmə menyuda görünmürsə, administrator onu «Marşrut & Sahə»nin parametrlərində yandırır. Uğurlar!",
         "Нужна таблица — нажмите «Excel». Если раздела нет в меню, администратор включает его в параметрах раздела «Маршруты и поле». Удачи!",
