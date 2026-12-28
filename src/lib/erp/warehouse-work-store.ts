@@ -15,6 +15,7 @@ import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
 import { countIncoming } from "@/lib/erp/eqaime-receipt-store"
 import { linePrices } from "@/lib/erp/nomenclature-store"
+import { pricesFor, purchasesOf } from "@/lib/erp/prices-store"
 import { stockOfWarehouse } from "@/lib/erp/posting-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
@@ -295,7 +296,7 @@ const STEP_ITEMS_ALL = 120
  * what is there, then the rest by name.
  */
 export async function stepItems(orgId: string, kind: DocumentKind, place: { legalEntityId: string; warehouseId: string; at: string },
-  asked: { counterpartyId?: string; search?: string; own?: readonly string[]; all?: boolean; first?: string; /** One item, found by its code (card 047e). */ only?: string }, seesCost: boolean): Promise<StepItems> {
+  asked: { counterpartyId?: string; search?: string; own?: readonly string[]; all?: boolean; first?: string; /** One item, found by its code (card 047e). */ only?: string; /** «Другая цена» of a sale (card 047g). */ priceKind?: string }, seesCost: boolean, seesPurchase = false): Promise<StepItems> {
   const taking = STOCK_DIRECTION[kind] === "out"
   const past: { id: string }[] = await prisma.erpDocument.findMany({
     where: { organizationId: orgId, kind, state: { not: "marked" }, ...(asked.counterpartyId ? { counterpartyId: asked.counterpartyId } : {}) },
@@ -315,12 +316,16 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   const ordered = [...rows].sort((a, b) => Number(b.id === asked.first) - Number(a.id === asked.first) || (times.get(b.id) ?? 0) - (times.get(a.id) ?? 0) || there(b.id) - there(a.id))
   const shown = ordered.slice(0, asked.all || asked.search ? STEP_ITEMS_ALL : STEP_ITEMS)
   const ids = shown.map((row) => row.id)
-  const [rates, prices]: [Map<string, VatRate>, Map<string, string>] = await Promise.all([ratesOn(orgId, ids, place.at.slice(0, 10)), linePrices(orgId, kind, ids, seesCost, place.legalEntityId)])
+  const [rates, prices]: [Map<string, VatRate>, Map<string, string>] = await Promise.all([ratesOn(orgId, ids, place.at.slice(0, 10)), pricesFor(orgId, kind, ids, seesCost, { counterpartyId: asked.counterpartyId, kindId: asked.priceKind, day: place.at.slice(0, 10), legalEntityId: place.legalEntityId })])
   const kept = taking ? await shelfFor(orgId, place, ids, kind === "sale" ? asked.counterpartyId ?? null : null) : new Map<string, Shelf>()
   const items: StepItem[] = shown.map((row) => ({
     id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, price: prices.get(row.id) ?? "", stock: stock.get(row.id) ?? "0.000", usual: times.has(row.id),
     ...(/[1-9]/.test(kept.get(row.id)?.others ?? "") ? { free: kept.get(row.id)!.free } : {}),
   }))
   const last = kind === "surplus" && seesCost ? await lastPrices(prisma, orgId, place.legalEntityId, [...new Set([...ids, ...(asked.own ?? [])])]) : new Map<string, string>()
-  return { items, total: rows.length, lastPrices: Object.fromEntries(last), held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
+  const own = asked.own ?? []
+  // A sale tells whoever sees it what its goods were bought for, and — the kind of price changed — what they cost by it.
+  const bought = kind === "sale" && seesPurchase ? await purchasesOf(orgId, [...new Set([...ids, ...own])]) : undefined
+  const again = kind === "sale" && asked.priceKind && own.length ? Object.fromEntries(await pricesFor(orgId, kind, [...own], seesCost, { kindId: asked.priceKind, day: place.at.slice(0, 10) })) : undefined
+  return { items, ...(bought ? { bought } : {}), ...(again ? { ownPrices: again } : {}), total: rows.length, lastPrices: Object.fromEntries(last), held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
 }

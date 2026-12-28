@@ -105,6 +105,8 @@ export interface StepItems {
   held: Record<string, string>
   /** «Оприходование»: the price of the last purchase, by item — of the document's own goods and of the ones shown. */
   lastPrices: Record<string, string>
+  /** A sale (card 047g): what the goods were bought for, for whoever sees it, and what the document's own cost by the kind of price just chosen. */
+  bought?: Record<string, string>; ownPrices?: Record<string, string>
   /** Posting refuses to take more than there is («Проведение документов», rule B-312). */
   guarded: boolean
 }

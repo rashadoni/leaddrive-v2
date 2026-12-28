@@ -20,7 +20,7 @@ import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
-import { linePrices } from "@/lib/erp/nomenclature-store"
+import { pricesFor, salePrices } from "@/lib/erp/prices-store"
 import { readSaleOf } from "@/lib/erp/reserve-store"
 import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
 import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
@@ -531,7 +531,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     services && asked.billId ? fillFromBill(orgId, asked.billId) : null,
     kind === "sale" && asked.reservationId ? readSaleOf(orgId, asked.reservationId) : null,
   ])
-  const kept = promised ? await saleLines(orgId, promised.lines, date) : null
+  const kept = promised ? await saleLines(orgId, promised.lines, date, promised.counterpartyId) : null
   const warehouseId = services ? null : promised?.place.warehouseId ?? warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
     legalEntityId: promised?.place.legalEntityId ?? received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: promised ? "on_top" : received?.priceMode ?? filled?.priceMode ?? priceMode,
@@ -545,9 +545,9 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
 }
 
 /** The goods kept for a customer as the lines of a sale: at the price the deal or the quote named, else at the one of the item's card (card 047f). */
-async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string): Promise<FilledLine[]> {
+async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string, counterpartyId: string): Promise<FilledLine[]> {
   const ids = lines.map((line) => line.itemId)
-  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), linePrices(orgId, "sale", ids, true)])
+  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), salePrices(orgId, ids, { counterpartyId, day: date.slice(0, 10) })])
   return lines.map((line) => ({ itemId: line.itemId, itemName: line.name, unit: line.unit, quantity: line.quantity, price: line.price ?? prices.get(line.itemId) ?? "", vatRate: rates.get(line.itemId) ?? "18" }))
 }
 
@@ -686,7 +686,7 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
     id ? await readDocument(orgId, kind, id) : { lines: invoiced.map((line) => ({ ...line, price: "0" })) }
   const items = [...new Set(input.lines.map((line) => line.itemId))]
   // What is found has no paper: whoever sees no prices finds the last purchase written for them (rule B-112).
-  const card = kind === "surplus" ? await lastPrices(prisma, orgId, input.legalEntityId, items) : await linePrices(orgId, kind, items, true)
+  const card = kind === "surplus" ? await lastPrices(prisma, orgId, input.legalEntityId, items) : await pricesFor(orgId, kind, items, true, { counterpartyId: input.counterpartyId, day: input.date?.slice(0, 10) })
   const taken = new Set<number>()
   const lines = input.lines.map(({ price: _price, amount: _amount, cost: _cost, vatRate: _rate, ...line }) => {
     const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
@@ -938,12 +938,11 @@ export async function createBasedOn(orgId: string, userId: string, kind: Documen
   }
   // A sale takes the item's own price; a transfer the price the goods came at.
   const prices = target === "sale"
-    ? new Map(((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: source.lines.map((line) => line.itemId) } }, select: { id: true, price: true } })) as { id: string; price: number | null }[])
-      .map((row) => [row.id, decimal(row.price ?? 0, SCALE.price)]))
+    ? await salePrices(orgId, [...new Set(source.lines.map((line) => line.itemId))], {})
     : new Map<string, string>()
   return writeDocument(orgId, userId, target, {
     legalEntityId: source.legalEntityId, priceMode: source.priceMode, comment: "", warehouseId: source.warehouseId,
-    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: prices.get(line.itemId) ?? line.price, vatRate: line.vatRate })),
+    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: target === "sale" ? prices.get(line.itemId) ?? "0" : line.price, vatRate: line.vatRate })),
   }, undefined, source.id)
 }
 
@@ -961,7 +960,7 @@ export async function pickItems(orgId: string, kind: DocumentKind, place: { lega
   const [stock, rates, prices] = await Promise.all([
     stockOn(prisma, orgId, place, ids),
     ratesOn(orgId, ids, place.at.slice(0, 10)),
-    linePrices(orgId, kind, ids, seesCost, place.legalEntityId),
+    pricesFor(orgId, kind, ids, seesCost, { day: place.at.slice(0, 10), legalEntityId: place.legalEntityId }),
   ])
   return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))
 }

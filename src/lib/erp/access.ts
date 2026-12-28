@@ -16,11 +16,11 @@ export type ErpScope = "warehouse" | "accounting"
 
 /**
  * stock — posts every warehouse document; sell — «Реализация»; directories — items, companies, warehouses;
- * salePrices — sees what it is sold for; cost — sees what it was bought for and costs; money — pays; operations — enters
+ * salePrices — sees what it is sold for; cost — sees what it was bought for and costs; prices — sets the prices of sale; money — pays; operations — enters
  * «Операции» and stornos of documents; accounts — changes the accounts; settings — the organization's books; people —
  * gives these profiles.
  */
-export const ERP_SWITCHES = ["stock", "sell", "directories", "salePrices", "cost", "money", "operations", "accounts", "settings", "people"] as const
+export const ERP_SWITCHES = ["stock", "sell", "directories", "salePrices", "cost", "prices", "money", "operations", "accounts", "settings", "people"] as const
 export type ErpSwitch = (typeof ERP_SWITCHES)[number]
 export type ErpRights = Readonly<Record<ErpSwitch, boolean>> & { readonly reads: Readonly<Record<ErpScope, boolean>> }
 
@@ -28,8 +28,8 @@ const PROFILE: Record<ErpProfile, { reads: readonly ErpScope[]; may: readonly Er
   storekeeper: { reads: ["warehouse"], may: ["stock", "sell", "directories"] },
   sales: { reads: ["warehouse"], may: ["sell", "directories", "salePrices"] },
   viewer: { reads: ["warehouse", "accounting"], may: ["salePrices", "cost"] },
-  accountant: { reads: ["warehouse", "accounting"], may: ["stock", "sell", "directories", "salePrices", "cost", "money", "operations"] },
-  chief: { reads: ["warehouse", "accounting"], may: ["stock", "sell", "directories", "salePrices", "cost", "money", "operations", "accounts", "settings"] },
+  accountant: { reads: ["warehouse", "accounting"], may: ["stock", "sell", "directories", "salePrices", "cost", "prices", "money", "operations"] },
+  chief: { reads: ["warehouse", "accounting"], may: ["stock", "sell", "directories", "salePrices", "cost", "prices", "money", "operations", "accounts", "settings"] },
   administrator: { reads: ["warehouse", "accounting"], may: ERP_SWITCHES },
 }
 
@@ -50,7 +50,7 @@ export function erpRights(person: ErpPerson, roleAccess?: RoleAccessMap | null):
   const has = (scope: ErpScope, action: Action) => checkPermission(person.role as Role, scope, action, roleAccess)
   const stock = has("warehouse", "write"), books = has("accounting", "write")
   return {
-    stock, sell: stock, directories: stock, salePrices: true, cost: true,
+    stock, sell: stock, directories: stock, salePrices: true, cost: true, prices: stock,
     money: books, operations: books, accounts: books, settings: books, people: false,
     reads: { warehouse: has("warehouse", "read"), accounting: has("accounting", "read") },
   }
@@ -68,6 +68,9 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   // Goods are kept for a customer by whoever sells (card 047f); how long and whether by themselves — the chief accountant's word.
   [/^\/api\/v1\/warehouse\/reserved\/settings(\/|$)/, "settings"],
   [/^\/api\/v1\/warehouse\/reserved(\/|$)/, "sell"],
+  // The prices of sale are set by whoever sees what the goods were bought for (card 047g); whether a sale may go below it — the chief accountant's word.
+  [/^\/api\/v1\/warehouse\/prices\/settings(\/|$)/, "settings"],
+  [/^\/api\/v1\/warehouse\/prices(\/|$)/, "prices"],
   // What follows an invoice (card 040): a buyer's goods are taken back by whoever sells.
   [/^\/api\/v1\/warehouse\/returns\/customer_return(\/|$)/, "sell"],
   [/^\/api\/v1\/warehouse\/(documents|eqaime|returns|production|supply|barcodes|labels)(\/|$)/, "stock"],

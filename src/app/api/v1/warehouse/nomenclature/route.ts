@@ -1,6 +1,7 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { itemCreateSchema } from "@/lib/erp/nomenclature"
-import { createItem, linePrices, readItems } from "@/lib/erp/nomenclature-store"
+import { createItem, readItems } from "@/lib/erp/nomenclature-store"
+import { pricesFor } from "@/lib/erp/prices-store"
 import { isWarehouseKind } from "@/lib/erp/documents"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { rights, seesPrice } from "@/lib/erp/warehouse-rights"
@@ -15,7 +16,7 @@ export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role, erpProf
   const may = rights({ orgId, role, erpProfile })
   const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "", ...(query.get("kind") === "services" ? { kind: "services" as const } : {}) })
   if (!isWarehouseKind(kind)) return ok({ ...list, ...may })
-  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind), query.get("organization") ?? "")
+  const prices = await pricesFor(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind), { counterpartyId: query.get("counterparty"), legalEntityId: query.get("organization") ?? "" })
   return ok({ ...list, items: list.items.map((item) => ({ ...item, price: prices.get(item.id) ?? "" })), ...may })
 }))
 
