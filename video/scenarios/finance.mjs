@@ -561,7 +561,7 @@ export default {
         voice: v("Təsdiqləyirik. Ödəniş ikinci dəfə yazılmadı, yanında isə «Bank təsdiqləyib» göründü.",
           "Подтверждаем. Второй раз оплата не записалась, а рядом с ней появилось «Банк подтвердил».",
           "We confirm it. The payment was not written twice, and beside it now stands Confirmed by the bank."),
-        do: async (p, l, h) => { await h.holdUntil(0.04); await press(p, h, tid("pick-go")); await h.sleep(1200); await press(p, h, tid("view-money")); await waitFor(p, tid("money-row"), 15000); await show(p, h, `${tid("money-row")}:has-text('Bayram kartları')`); await h.holdUntil(0.94); },
+        do: async (p, l, h) => { await h.holdUntil(0.04); await press(p, h, tid("pick-go")); await h.sleep(400); await press(p, h, tid("view-money")); await waitFor(p, tid("money-row"), 15000); await show(p, h, `${tid("money-row")}:has-text('Bayram kartları')`); await h.holdUntil(0.94); },
       },
       {
         route: "/finance", ready: tid("money-months"),
