@@ -26,7 +26,7 @@ export const GET = withRlsAuth("companies", "read", async (_req, { orgId }, { pa
         where: { companyId: id, organizationId: orgId },
         orderBy: { createdAt: "desc" },
         take: 30,
-        select: { id: true, type: true, subject: true, description: true, createdAt: true, createdBy: true },
+        select: { id: true, type: true, subject: true, description: true, relatedType: true, createdAt: true, createdBy: true },
       }),
       prisma.deal.findMany({
         where: { companyId: id, organizationId: orgId },
@@ -102,7 +102,7 @@ export const GET = withRlsAuth("companies", "read", async (_req, { orgId }, { pa
         title: a.subject || a.type,
         subtitle: a.description || undefined,
         date: a.createdAt.toISOString(),
-        meta: { activityType: a.type, createdBy: a.createdBy },
+        meta: { activityType: a.type, relatedType: a.relatedType, createdBy: a.createdBy },
       })),
       ...deals.map((d: any) => ({
         id: d.id,
