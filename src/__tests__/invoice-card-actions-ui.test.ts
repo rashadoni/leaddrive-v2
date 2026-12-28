@@ -42,7 +42,6 @@ vi.mock("sonner", () => ({ toast: { error: (text: string) => { said.push(text) }
 import InvoicePage from "@/app/(dashboard)/invoices/[id]/page"
 import EditInvoicePage from "@/app/(dashboard)/invoices/[id]/edit/page"
 
-const words = ru.invoices
 const invoiceOf = (over: Record<string, unknown> = {}) => ({
   id: "inv-1", invoiceNumber: "INV-2026-00014", title: "Xidmət", status: "sent", issueDate: "2026-12-01T00:00:00.000Z", dueDate: "2099-01-01T00:00:00.000Z", paymentTerms: "due_on_receipt",
   currency: "AZN", subtotal: 1000, discountType: "fixed", discountValue: 50, discountAmount: 50, includeVat: true, taxRate: 0.08, taxAmount: 76, totalAmount: 1026, paidAmount: 0, balanceDue: 1026,
@@ -87,7 +86,6 @@ const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => {
 const show = async (screen: ComponentType) => { await act(async () => { root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(screen))) }); await settle() }
 const remount = async (screen: ComponentType) => { await act(async () => { root.unmount() }); root = createRoot(container); await show(screen) }
 const all = () => [...document.body.querySelectorAll<HTMLButtonElement>("button")]
-const button = (text: string) => all().filter((one) => one.textContent?.trim() === text).at(-1)
 const byId = (id: string) => document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
 const press = async (one: HTMLElement | null | undefined) => { expect(one).toBeTruthy(); await act(async () => { one!.click() }); await settle() }
 async function type(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
