@@ -53,6 +53,9 @@ const OUR_ACCOUNT = iban("NMBA", "38010001944000004821");
 
 async function company() {
   if (await db.organization.findUnique({ where: { id: ORG }, select: { id: true } })) throw new Error("the company is already there: give the stand an empty database");
+  // The events of a fund take their ids from the database, as the migrations made their tables: the schema's own default is the client's.
+  await db.$executeRawUnsafe("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+  for (const table of ["fund_balance_projections", "domain_events", "event_aggregate_heads", "event_outbox"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ALTER COLUMN "id" SET DEFAULT public.gen_random_uuid()`);
   const modules = Object.fromEntries(["crm", "sales", "finance", "settings"].map((one) => [one, true]));
   await db.organization.create({ data: {
     id: ORG, name: OWN, slug: SLUG, plan: "enterprise", maxUsers: 50, features: Object.keys(modules), modules,
@@ -134,7 +137,8 @@ async function bill(name, title, amount, { number = null, issued, due = null, ca
   return key;
 }
 
-const EARNED = [["Xəzər Otel MMC", "Sosial şəbəkə idarəsi", 1000], ["Ağ Gəmi Restoranı MMC", "Menyu və kataloq dizaynı", 2600], ["Sahil Kafe MMC", "Reklam lövhəsi", 1500], ["Bərəkət Market MMC", "Aksiya materialları", 2200], ["Nərgiz Studiyası MMC", "Loqo və vizit kartlar", 750], ["Xəzər Otel MMC", "Fotosessiya və bukletlər", 3100]];
+// The firm earns a little more than it spends: a film with a minus on the account frightens instead of teaching.
+const EARNED = [["Xəzər Otel MMC", "Sosial şəbəkə idarəsi və reklam", 2600], ["Ağ Gəmi Restoranı MMC", "Menyu və kataloq dizaynı", 4200], ["Sahil Kafe MMC", "Fasad və reklam lövhəsi", 3300], ["Bərəkət Market MMC", "Aksiya materialları", 3800], ["Nərgiz Studiyası MMC", "Loqo və firma üslubu", 2400], ["Xəzər Otel MMC", "Fotosessiya və bukletlər", 5100]];
 const PRINTED = [590, 885, 708, 1180, 944, 649];
 
 function statement(file, rows, opening) {
@@ -158,7 +162,7 @@ async function money() {
     const month = 5 - back;
     // The last month is told up to the day the last statement ends.
     const both = [EARNED[month], EARNED[(month + 3) % EARNED.length]];
-    for (const [index, [name, title, net]] of both.entries()) await invoice(name, title, net, inMonth(back, 2 + index), inMonth(back, 17 + index), inMonth(back, 12 + index * 4));
+    for (const [index, [name, title, net]] of both.entries()) await invoice(name, title, net + month * 60, inMonth(back, 2 + index), inMonth(back, 17 + index), inMonth(back, 12 + index * 4));
     await bill("Mərkəz Plaza MMC", `Ofis kirayəsi, ${monthName(inMonth(back, 1))}`, 1770, { issued: inMonth(back, 1), due: inMonth(back, 5), category: "Kirayə", paidOn: inMonth(back, 3), place });
     await bill("Sürətli Şəbəkə MMC", `İnternet, ${monthName(inMonth(back, 1))}`, 118, { issued: inMonth(back, 1), due: inMonth(back, 12), category: "Rabitə", paidOn: inMonth(back, 10), place });
     await bill("Rəngli Çap MMC", "Kataloq və buklet çapı", PRINTED[month], { number: `RÇ-08${40 + month * 9}`, issued: inMonth(back, 9), due: inMonth(back, 20), category: "Çap", paidOn: inMonth(back, 18), place });
@@ -187,6 +191,7 @@ async function money() {
   // ── The day of the films ──
   bank.length = 0;
   await invoice("Sahil Kafe MMC", "Reklam lövhəsi", 1000, day(-35), day(-20));
+  await invoice("Sahil Kafe MMC", "Menyu çapı", 250, day(-5), day(10));
   await invoice("Xəzər Otel MMC", "Sosial şəbəkə idarəsi və fotosessiya", 2500, day(-21), day(-6));
   const market = await invoice("Bərəkət Market MMC", "Bayram aksiyası üçün materiallar", 850, day(-11), day(4));
   await invoice("Nərgiz Studiyası MMC", "Vizit kartlar", 300, day(-10), day(5));
@@ -247,5 +252,6 @@ await money();
 await paper();
 const left = await api("GET", "/api/finance/bank");
 if (left.lines.length > 0) throw new Error(`${left.lines.length} movements of the past are not answered`);
+if (!(left.accounts[0]?.amount > 9_500)) throw new Error(`${left.accounts[0]?.amount} on the account: the films need enough to pay everything`);
 await db.$disconnect();
 console.log(JSON.stringify({ organization: SLUG, today: TODAY, files: FILES }));
