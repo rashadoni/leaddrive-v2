@@ -5,6 +5,8 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { getTenantCapabilityAccess } from "@/lib/tenant-capability-access"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { getMtmAttendanceAccess } from "@/lib/mtm/attendance-access"
+import { readHiringSwitch } from "@/lib/mtm/hiring-store"
+import { prisma } from "@/lib/prisma"
 import { MtmAttendanceFeatureSwitch } from "@/components/mtm/attendance-feature-switch"
 import { MtmAttendanceSectionTabs } from "@/components/mtm/attendance-section-tabs"
 import { MtmAttendanceNoGrant } from "@/components/mtm/attendance-no-grant"
@@ -36,8 +38,8 @@ export default async function AttendanceLayout({ children }: { children: ReactNo
   if (state !== "open") notFound()
   // The section's own menu on each of its pages, as the «Kadr uçotu» clip shows it
   // (owner, 2026-10-20): the sidebar's Personnel items this person may open.
-  const org = orgFromSession(user)
-  const hrefs = navItems.filter(item => item.group === "Personnel" && isNavItemRoleAllowed(org, item)).map(item => item.href)
+  const org = orgFromSession(user), hiring = await runWithTenant(organizationId, async () => readHiringSwitch(prisma, organizationId))
+  const hrefs = navItems.filter(item => item.group === "Personnel" && isNavItemRoleAllowed(org, item) && (item.alsoSetting !== "attendanceHiringEnabled" || hiring)).map(item => item.href)
   return <>
     <MtmAttendanceSectionTabs hrefs={hrefs} />
     {children}

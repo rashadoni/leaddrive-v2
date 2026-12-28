@@ -763,6 +763,7 @@
     "personnelLeave": "Requests, the team's calendar, balances and orders",
     "personnelPeople": "Employees, branches and phones",
     "personnelPositions": "Positions, the staff list, salaries and job descriptions",
+    "personnelHiring": "Whom we look for, who has applied and what to do now",
     "personnelPayroll": "The month’s pay, the advance, the bank’s list and payslips",
     "personnelDocuments": "Orders and documents sent to employees to sign, their files",
     "personnelAnnouncements": "HR's announcements and the coming birthdays",
@@ -1430,6 +1431,7 @@
     "personnelLeave": "Leave",
     "personnelPeople": "Employees",
     "personnelPositions": "Positions",
+    "personnelHiring": "Vacancies",
     "personnelPayroll": "Pay",
     "personnelDocuments": "Documents",
     "personnelAnnouncements": "Announcements",
@@ -22657,6 +22659,8 @@
     "groupAttendanceAutoApproval": "Request approval",
     "lblAttendanceAutoCloseForgottenDay": "Approve «Close the day» automatically",
     "hintAttendanceAutoCloseForgottenDay": "A forgotten workday closes at once at the time the employee entered, without waiting for the manager. Only when the start was left unchanged — lateness stays in the report. The approval is recorded in the name of the administrator who switched this on. Leave, sick leave and other requests still wait for a decision.",
+    "lblAttendanceHiring": "The Vacancies page",
+    "hintAttendanceHiring": "Switched off, «Vacancies» leaves the menu and no reminders come. What was written is not erased: switch it on again and it is there.",
     "lblAttendanceTwoStepApproval": "Manager first, then HR",
     "hintAttendanceTwoStepApproval": "A manager's approval passes the request to HR; an administrator makes the final decision. A manager's rejection is final. The request of an employee without a manager goes straight to HR. An administrator can decide at any step.",
     "specialtiesHint": "A client's specialty is picked from this list, and the filter in Clients works by it. Removing a specialty from the list does not change clients who already have it.",
@@ -35580,6 +35584,7 @@
       "contract_monthly_invoice": "Monthly contract invoice drafted",
       "mtm_attendanceCertificate_asked": "Personnel: an employee asks for a certificate",
       "mtm_attendanceDeadline_near": "Personnel: a deadline is near",
+      "mtm_attendanceHiring_candidate": "Personnel: a candidate for a vacancy",
       "cash_forecast_weekly": "The week's money letter is ready",
       "bill_consent_asked": "A payment waits for consent",
       "bill_consent_answered": "A payment agreed to or refused",
@@ -39879,6 +39884,7 @@
       "personnelLeave": "Leave: requests waiting for a decision, the team's calendar, everyone's balance and orders.",
       "personnelPeople": "Employees in time tracking, branches and phones.",
       "personnelPositions": "Positions: the staff list, who holds each place, salaries and job descriptions.",
+      "personnelHiring": "Vacancies: whom we look for, the board of candidates, interviews and taking on.",
       "personnelPayroll": "Pay: the month’s calculation, the questions, approval and payment.",
       "personnelDocuments": "Documents: orders and documents sent to employees for signature, who signed and whom to remind.",
       "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
@@ -40003,6 +40009,7 @@
       "workday": "Working day",
       "leave": "Requests",
       "marks": "Arrival marks",
+      "hiring": "Hiring",
       "access": "Access"
     },
     "settingsCards": {
@@ -40054,6 +40061,10 @@
       "checks": {
         "title": "Mark checks",
         "hint": "Marks outside a branch, a shared phone, a faked location, clock difference"
+      },
+      "hiring": {
+        "title": "Vacancies",
+        "hint": "Whether the company uses this page"
       }
     },
     "settingsHoursValue": "{days}, {from}–{to} · late after {grace} min",
@@ -58240,6 +58251,408 @@
       "own": "By their own wish: {own}. Left in total: {all}. The reason is known only when the order was made here."
     },
     "reports": "All reports, Excel and PDF"
+  },
+  "personnelHiring": {
+    "pageTitle": "Vacancies",
+    "managersOnly": "Vacancies are open to HR, administrators and the manager who leads the vacancy.",
+    "off": "Vacancies are switched off. They can be switched on in Personnel → Settings.",
+    "loading": "Loading…",
+    "loadFailed": "Could not open.",
+    "retry": "Try again",
+    "back": "Back",
+    "save": "Save",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "change": "Change",
+    "open": "Open",
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "toVacancy": "Back to the vacancy",
+    "newVacancy": "New vacancy",
+    "todayTitle": "Who is waiting today",
+    "allAnswered": "Everybody has been answered.",
+    "waiting": {
+      "agreed": "{count, plural, one {The candidate has agreed: take them on} other {# candidates have agreed: take them on}}",
+      "meeting": "{count, plural, one {# interview} other {# interviews}}",
+      "meetingAt": "Interview: {when}",
+      "met": "How did the interview go? {when}",
+      "call": "{count, plural, one {Call one person} other {Call # people}}",
+      "answer": "{count, plural, one {Waiting for an answer to the offer} other {Waiting for # answers to an offer}}",
+      "first": "First: {who}"
+    },
+    "emptyTitle": "Whom are you looking for?",
+    "emptyHow": "Answer five questions and the advertisement is ready. Then add whoever calls and writes: the program reminds you whom to answer and when, and fills in the employee's card when you take somebody on.",
+    "emptyLead": "You lead no vacancies",
+    "emptyLeadHow": "When HR give you a vacancy, it appears here.",
+    "looking": "Looking for {count}{days, plural, =0 {, opened today} one {, # day} other {, # days}}",
+    "foundAll": "Everybody has been found",
+    "noCandidates": "No candidates yet",
+    "ledBy": "Led by {name}",
+    "closedTitle": "Closed vacancies: {count}",
+    "closedRow": "Open for {days, plural, =0 {less than a day} one {# day} other {# days}}, {count, plural, =0 {no candidates} one {# candidate} other {# candidates}}",
+    "stages": {
+      "new": "New",
+      "call": "Call",
+      "meet": "Interview",
+      "offer": "Offer",
+      "hired": "Taken on"
+    },
+    "sources": {
+      "insta": "Instagram",
+      "site": "Job site",
+      "wa": "WhatsApp",
+      "qr": "QR code",
+      "team": "Recommendation",
+      "hand": "Another way"
+    },
+    "reasons": {
+      "experience": "Too little experience",
+      "pay": "The pay did not suit",
+      "own": "The candidate refused",
+      "other": "We chose somebody else"
+    },
+    "todo": {
+      "call": "Waiting for a call",
+      "recall": "Call again",
+      "later": "Call: {when}",
+      "meeting": "Interview: {when}",
+      "met": "Did you meet? Write how it went",
+      "answer": "Waiting for an answer to the offer",
+      "agreed": "Agreed: take them on",
+      "hired": "The employee's card is made"
+    },
+    "starsSaid": "{count, plural, one {# star} other {# stars}}",
+    "moreCards": "{count} more",
+    "gone": "Did not fit",
+    "cameFrom": "Where they came from",
+    "boardEmptyHow": "Write in whoever called, wrote or was recommended with «Add a candidate». The card then moves from column to column: call, interview, offer, taken on.",
+    "hrTakesOn": "HR take people on. If the candidate agrees, press «Yes, agreed» on their card.",
+    "closeVacancy": "Close the vacancy",
+    "closeAsk": "Close the vacancy?",
+    "closeMeans": "No new candidates can be added. In 6 months the candidates' data are erased by themselves, with the resumes. Until then the vacancy can be opened again.",
+    "closedNow": "The vacancy is closed.",
+    "reopen": "Open again",
+    "reopenedNow": "The vacancy is open again.",
+    "eraseOn": "On {date} the candidates' data are erased with their resumes.",
+    "erased": "Six months have passed since it was closed: the candidates' data are erased.",
+    "vacancyMissing": "The vacancy did not open. It is gone, or somebody else leads it.",
+    "vacancyClosed": "The vacancy is closed.",
+    "candidateMissing": "The candidate did not open. They have been erased, or somebody else leads the vacancy.",
+    "form": {
+      "step": "Question {step} of {of}",
+      "next": "Next",
+      "open": "Open the vacancy",
+      "showAll": "Show all ({count})",
+      "nameless": "The position",
+      "preview": "This is how the advertisement looks",
+      "whom": {
+        "vacant": "{count, plural, one {# empty place} other {# empty places}}",
+        "noVacant": "no empty places",
+        "other": "Another position",
+        "otherText": "Write its name yourself",
+        "title": "The position's name",
+        "titleExample": "For example, waiter"
+      },
+      "count": {
+        "own": "Another number"
+      },
+      "pay": {
+        "show": "Show it",
+        "showText": "Write the sum",
+        "hide": "By agreement",
+        "hideText": "No sum",
+        "from": "From",
+        "to": "To",
+        "hint": "One of the two is enough."
+      },
+      "wants": {
+        "own": "A condition of your own",
+        "ownExample": "For example, Saturday is a working day",
+        "add": "Add",
+        "remove": "Remove the condition «{want}»"
+      },
+      "place": "Place of work",
+      "placeExample": "For example, Baku, Narimanov",
+      "about": "A few words about the work",
+      "aboutExample": "What they will do, the hours, what you give",
+      "lead": {
+        "me": "{name} (you)",
+        "nobody": "HR",
+        "nobodyText": "The reminders go to everybody who runs Personnel"
+      },
+      "asks": {
+        "whom": "Whom are you looking for?",
+        "count": "How many people do you need?",
+        "pay": "Shall the pay be in the advertisement?",
+        "wants": "What should a candidate know?",
+        "lead": "Who talks to the candidates?"
+      },
+      "hints": {
+        "whom": "The positions come from the staffing table: you see where there are empty places.",
+        "count": "When everybody has been taken on, the program offers to close the vacancy.",
+        "pay": "An advertisement with the pay is answered by people it suits.",
+        "wants": "Tick what fits and add your own.",
+        "lead": "The reminders about candidates go to this person. A manager sees only the vacancy they lead; HR take people on."
+      }
+    },
+    "links": {
+      "title": "Where do you put the advertisement up?",
+      "how": "Every place has a link of its own, so you see where a person comes from.",
+      "copied": "The link is copied",
+      "copy": "Copy the link",
+      "insta": "In your profile or a story",
+      "site": "In the text of the advertisement",
+      "wa": "Send it to groups",
+      "qr": "Print it and put it on the door",
+      "team": "An employee sends it to people they know",
+      "save": "Save the picture"
+    },
+    "add": {
+      "button": "Add a candidate",
+      "title": "New candidate",
+      "how": "Write in whoever called, wrote or was recommended.",
+      "name": "Name and surname",
+      "phone": "Phone",
+      "email": "Email",
+      "source": "Where did they come from?",
+      "referredBy": "Who recommended them?",
+      "referredNobody": "Not chosen",
+      "file": "Resume",
+      "fileHint": "PDF, a picture or Word, up to 5 MB. It can be added later too.",
+      "note": "Note",
+      "noteExample": "What they said, when they can start",
+      "save": "Add",
+      "openSame": "Open that candidate"
+    },
+    "recommended": "recommended by {name}",
+    "sendWhatsapp": "Send in WhatsApp",
+    "restore": "Bring back",
+    "missedSaid": "We will remind you tomorrow.",
+    "thinkingSaid": "We will remind you in two days.",
+    "agreedSaid": "HR have been told: they will take the person on.",
+    "ask": {
+      "now": "What do we do now?",
+      "next": "What comes next",
+      "call": "{name} is waiting for a call. Have you talked?",
+      "recall": "Call {name} again",
+      "later": "Next call to {name}: {when}",
+      "invite": "I invite them to meet",
+      "inviteText": "We choose the day and the hour",
+      "missed": "No answer",
+      "missedText": "We will remind you tomorrow",
+      "no": "Does not fit",
+      "noText": "We write down why",
+      "offerNow": "Offer the job without meeting",
+      "whyNot": "Why does the candidate not fit?",
+      "rejected": "This candidate did not fit",
+      "closed": "The vacancy is closed. {name} is still waiting for an answer",
+      "when": "When do you meet?",
+      "whenHow": "An hour before, whoever holds the interview is reminded.",
+      "ownDay": "Another day",
+      "ownHour": "Time",
+      "setTime": "Set",
+      "meeting": "Interview: {when}",
+      "meetingHow": "Write the time and the place to the candidate. After the meeting give stars and a note.",
+      "met": "Interview: {when}. How did it go?",
+      "offer": "We offer the job",
+      "moveTime": "Change the time",
+      "answer": "What did {name} say to the offer?",
+      "answerHow": "We remind you: {when}",
+      "yesTakeOn": "Agreed, take them on",
+      "takeOn": "Take them on",
+      "takeOnText": "The employee's card is already filled in",
+      "yes": "Yes, agreed",
+      "yesText": "HR will be told",
+      "thinking": "Still thinking",
+      "thinkingText": "We will remind you in two days",
+      "refused": "Refused",
+      "agreed": "{name} has agreed",
+      "agreedLead": "HR are taking the person on.",
+      "changedMind": "Changed their mind"
+    },
+    "letters": {
+      "invitation": "Hello, {name}. We expect you for an interview for the position of {title}: {when}. {place}\nPlease write whether you can come. {company}",
+      "place": "Address: {place}.",
+      "refusal": "Hello, {name}. Thank you for your interest in the position of {title}. This time we have chosen another candidate. We wish you success. {company}"
+    },
+    "opinion": {
+      "stars": "Stars",
+      "note": "Note",
+      "noteExample": "What you liked and what you did not"
+    },
+    "resume": {
+      "title": "Resume",
+      "open": "Open the whole resume",
+      "save": "Save",
+      "replace": "Put another file",
+      "none": "No resume yet. Ask for it when you call.",
+      "add": "Add a resume"
+    },
+    "history": {
+      "title": "What has been",
+      "applied": "Applied: {source}",
+      "again": "Applied again",
+      "added": "The candidate was added",
+      "missed": "Called, no answer",
+      "meeting": "The interview was set: {when}",
+      "offer": "The job was offered",
+      "thinking": "Still thinking",
+      "agreed": "Agreed to the offer",
+      "moved": "Moved to: {stage}",
+      "rejected": "Did not fit: {reason}",
+      "restored": "Brought back",
+      "hired": "Taken on",
+      "file": "A resume was added"
+    },
+    "keptSixMonths": "Six months after the vacancy is closed this card erases itself, with the resume.",
+    "erase": "Erase the candidate's data",
+    "eraseAsk": "The name, the phone, the note and the resume are erased for good. They cannot be brought back.",
+    "hire": {
+      "title": "The employee's card is ready",
+      "how": "The candidate's data are already in. Look them over and confirm. The salary is written in the labour contract.",
+      "name": "Name and surname",
+      "phone": "Phone",
+      "position": "Position",
+      "department": "Department",
+      "first": "First working day",
+      "empty": "Not written",
+      "yes": "Take them on",
+      "change": "Change something",
+      "link": "Tie the candidate to that employee"
+    },
+    "hired": {
+      "title": "{name} is on the team",
+      "left": "This position still needs {count}.",
+      "all": "Everybody for this position has been found.",
+      "contract": "Labour contract",
+      "contractText": "The text is ready: send it to be signed",
+      "order": "Order of hiring",
+      "orderText": "The number is set by itself",
+      "time": "Invitation to Time",
+      "timeText": "Opens a WhatsApp message to {name}",
+      "card": "The employee's card",
+      "cardText": "Personal data and documents"
+    },
+    "problems": {
+      "title": {
+        "choose": "Choose a position",
+        "required": "Write the position's name",
+        "long": "The name is too long"
+      },
+      "position": {
+        "unknown": "This position is no longer in the staffing table, choose another"
+      },
+      "headcount": {
+        "range": "Write a number from 1 to 999"
+      },
+      "pay": {
+        "choose": "Choose whether the pay is shown",
+        "required": "Write the sum or choose «By agreement»",
+        "number": "The sum is not written correctly. For example: 1200 or 1200.50",
+        "range": "The sum is too large",
+        "order": "«From» cannot be larger than «To»"
+      },
+      "wants": {
+        "many": "No more than 12 conditions",
+        "long": "The condition is too long"
+      },
+      "about": {
+        "long": "The text is too long"
+      },
+      "place": {
+        "long": "The place of work is too long"
+      },
+      "lead": {
+        "unknown": "This person can no longer lead a vacancy, choose somebody else"
+      },
+      "name": {
+        "required": "Write the name and surname",
+        "long": "The name is too long"
+      },
+      "phone": {
+        "required": "Write the phone number",
+        "number": "Write the whole number",
+        "taken": "There is already a candidate with this number"
+      },
+      "email": {
+        "format": "The email is not written correctly"
+      },
+      "note": {
+        "long": "The note is too long"
+      },
+      "source": {
+        "required": "Choose where they came from"
+      },
+      "referredBy": {
+        "unknown": "This employee has left, choose somebody else"
+      },
+      "file": {
+        "type": "A PDF, a picture (JPG, PNG, WEBP) or a Word file is needed",
+        "large": "The file is larger than 5 MB"
+      },
+      "stars": {
+        "range": "Choose from 1 to 5 stars"
+      },
+      "at": {
+        "required": "Choose the day and the hour",
+        "past": "This time has passed",
+        "far": "It cannot be set more than 180 days ahead"
+      },
+      "reason": {
+        "required": "Choose the reason"
+      }
+    },
+    "errors": {
+      "failed": "It did not work. Try again in a moment.",
+      "MTM_ATTENDANCE_VACANCY_NOT_FOUND": "The vacancy was not found.",
+      "MTM_ATTENDANCE_VACANCY_CLOSED": "The vacancy is closed.",
+      "MTM_ATTENDANCE_VACANCY_ERASED": "Its candidates are erased, so it cannot be opened again. Open a new one.",
+      "MTM_ATTENDANCE_CANDIDATE_NOT_FOUND": "The candidate was not found.",
+      "MTM_ATTENDANCE_CANDIDATE_DECIDED": "This candidate has already been decided on.",
+      "MTM_ATTENDANCE_CANDIDATE_MOVED": "Somebody has changed the card meanwhile. What stands now is shown.",
+      "MTM_ATTENDANCE_CANDIDATE_NO_FILE": "There is no resume file.",
+      "MTM_ATTENDANCE_HIRING_OFF": "Vacancies are switched off.",
+      "MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED": "Only HR and administrators do this.",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN": "There is already an employee with this number.",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID": "Write the whole number",
+      "MTM_ATTENDANCE_EMPLOYEE_INVALID": "Check the name, the position and the date.",
+      "MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND": "No working employee with this number was found.",
+      "MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE": "This section is in another department.",
+      "MTM_ATTENDANCE_EMPLOYEE_USER_LIMIT": "The plan has no seats left."
+    }
+  },
+  "vacancyPage": {
+    "apply": "Apply",
+    "payByAgreement": "Pay by agreement",
+    "payFrom": "from {sum}",
+    "payTo": "up to {sum}",
+    "wants": {
+      "experience": "Experience is needed",
+      "russian": "Russian is needed",
+      "fulltime": "Full time",
+      "teach": "No experience? We teach",
+      "licence": "Driving licence"
+    },
+    "name": "Name and surname",
+    "phone": "Phone",
+    "file": "Resume: PDF, a picture or Word",
+    "fileOptional": "Not required, up to 5 MB",
+    "consent": "I agree that my data are kept for this vacancy. They are erased 6 months after it is closed.",
+    "send": "Send",
+    "sending": "Sending…",
+    "thanks": "Thank you",
+    "received": "Your application has arrived. {company} will contact you.",
+    "gone": "This vacancy is closed",
+    "goneHow": "Thank you for your interest.",
+    "problems": {
+      "name": "Write your name and surname",
+      "phone": "Write the whole phone number",
+      "consent": "Tick the consent",
+      "file_type": "Choose a PDF, a picture or a Word file",
+      "file_large": "The file is larger than 5 MB",
+      "again": "It did not work. Press «Send» again.",
+      "slow": "Wait a little and send again."
+    }
   },
   "personnelProperty": {
     "pageTitle": "Property",
