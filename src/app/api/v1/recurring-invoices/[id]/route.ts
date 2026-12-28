@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { nextScheduleDay, resumeDay } from "@/lib/invoices/recurring-issue"
 import { organizationToday } from "@/lib/finance/today"
@@ -96,8 +97,13 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
       intervalCount: rest.intervalCount ?? existing.intervalCount,
       dayOfMonth: rest.dayOfMonth !== undefined ? rest.dayOfMonth : existing.dayOfMonth,
       endDate: endDate !== undefined ? (updateData.endDate as Date | null) : existing.endDate,
+      skippedDays: existing.skippedDays ?? [],
     }
     const scheduleChanged = startDate !== undefined || rest.frequency !== undefined || rest.intervalCount !== undefined || rest.dayOfMonth !== undefined
+    // Days passed over belong to the schedule they were days of: another one has other days.
+    if (scheduleChanged) updateData.skippedDays = schedule.skippedDays = []
+    // New lines are new prices: what was written down for a month ahead was about the old ones.
+    if (items) updateData.nextPrices = Prisma.DbNull
     if (rest.isActive === true && !existing.isActive) {
       const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
       updateData.nextRunDate = resumeDay(schedule, organizationToday(org?.settings, new Date()).today)
