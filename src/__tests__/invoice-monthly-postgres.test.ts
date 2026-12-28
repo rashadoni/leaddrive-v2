@@ -206,7 +206,8 @@ pgDescribe("the invoices that write themselves, on a real Postgres", () => {
     expect(await run("2027-01-20")).toEqual([])
     await run("2027-02-05")
     expect(await made("a")).toEqual([["2027-02-05", 236]])
-    // Taken back while it is ahead: it is the next one again.
+    // Taken back while it is ahead: it is the next one again. The month passed over before is behind, and is not named any more.
+    vi.setSystemTime(noon("2027-02-06"))
     await act("a", { act: "skip", day: "2027-03-05" })
     expect((await act("a", { act: "unskip", day: "2027-03-05" })).status).toBe(200)
     expect(await rowOf("a")).toMatchObject({ next: "2027-03-05", skipped: null })
