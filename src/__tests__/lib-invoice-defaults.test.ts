@@ -9,11 +9,15 @@ import { vatPercent } from "@/lib/invoices/vat-rate"
 
 describe("a new invoice", () => {
   it("starts as before in a company that has set nothing", () => {
-    for (const settings of [null, {}, { invoice: {} }]) expect(invoiceDefaults(settings)).toEqual({ numberPrefix: "INV-", paymentTerms: "net30", taxRate: 0.18 })
+    for (const settings of [null, {}, { invoice: {} }]) expect(invoiceDefaults(settings)).toEqual({ numberPrefix: "INV-", paymentTerms: "net30", taxRate: 0.18, includeVat: false })
+  })
+
+  it("starts with VAT only in a company that said it pays VAT", () => {
+    expect(["vat", "no_vat", "simplified", undefined].map((taxRegime) => invoiceDefaults({ invoice: { taxRegime, defaultTaxRate: 0.18 } }).includeVat)).toEqual([true, false, false, false])
   })
 
   it("takes the company's prefix, days to pay and VAT", () => {
-    expect(invoiceDefaults({ invoice: { numberPrefix: "KP-", defaultPaymentTerms: "dueOnReceipt", defaultTaxRate: 0.08 } })).toEqual({ numberPrefix: "KP-", paymentTerms: "due_on_receipt", taxRate: 0.08 })
+    expect(invoiceDefaults({ invoice: { numberPrefix: "KP-", defaultPaymentTerms: "dueOnReceipt", defaultTaxRate: 0.08 } })).toEqual({ numberPrefix: "KP-", paymentTerms: "due_on_receipt", taxRate: 0.08, includeVat: false })
   })
 
   it.each([["INV", "INV-"], ["QF/", "QF/"], ["  hs ", "hs-"], ['a"b<', "ab-"], ["   ", "INV-"]])("the prefix %j is written %j", (typed, written) => {
