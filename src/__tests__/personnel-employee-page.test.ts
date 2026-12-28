@@ -41,7 +41,7 @@ const posts = () => fetchMock.mock.calls.filter(([, options]) => options?.method
 beforeEach(() => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container)
   detail = { timezone: "Asia/Baku", today: "2026-10-16", teams: [{ id: "team-kassa", name: "Касса", departmentId: "dep-finance" }], departments: [{ id: "dep-finance", name: "Финансы" }], managers: [{ id: "m-saida", name: "Saida", position: "Главный бухгалтер" }],
-    month: { from: "2026-10-01", to: "2026-10-16", workedDays: 9, workedSeconds: 292800, lateCount: 2, absentCount: 1, leaveDays: 0, sickDays: 0, isComplete: true },
+    month: { from: "2026-10-01", to: "2026-10-16", workedDays: 9, workedSeconds: 292859, lateCount: 2, absentCount: 1, leaveDays: 0, sickDays: 0, isComplete: true },
     employee: { id: "togrul", name: "Togrul", phone: "+994501112233", email: null, role: "EMPLOYEE", status: "ACTIVE", loginEditable: true, position: null, personnelNumber: null, teamId: null, teamName: null, departmentId: null, departmentName: null, managerId: null,
       included: true, participationVersion: null, history: [], todayMark: { status: "STARTED", startedAt: "2026-10-16T04:57:00.000Z", completedAt: null } } }
   window.history.replaceState(null, "", "/mtm/attendance/people/togrul")
