@@ -8,6 +8,7 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import type { AnswerInput } from "./vat/store"
 import type { VatView } from "./vat/types"
 import type { AnalysisPeriod, EQaimeAnalysis } from "./e-qaime-analysis"
+import type { EQaimeBoard, EQaimeCard } from "./e-qaime-board-store"
 import type { EQaimeRisks } from "./e-qaime-risks"
 import type { FinancePanel } from "./panel-types"
 import type { MoneyUndo } from "./money/money"
@@ -319,77 +320,29 @@ export function useDeleteBankAccount() {
 
 // ─── E-qaimə (invoices read from e-Taxes by the Chrome extension) ─────────
 
-export interface EQaimeRowView {
-  id: string
-  direction: "inbox" | "outbox"
-  serialNumber: string
-  kind: string | null
-  docType: string | null
-  status: string
-  issuedAt: string
-  ownVoen: string
-  ownName: string
-  counterpartyVoen: string | null
-  counterpartyName: string
-  company: { id: string; name: string } | null
-  netAmount: string
-  vatAmount: string
-  exciseAmount: string
-  roadTaxAmount: string
-  totalAmount: string
-  sourceSerials: string[]
-  hasPdf: boolean
-  bill: { id: string; number: string; status: string } | null
-  /** The warehouse receipt made from it (ERP card 024a), and whether it brings goods at all. */
-  receipt?: { id: string; number: string } | null
-  goods?: boolean
-  portalSyncedAt: string
-}
-
-export interface EQaimeTile {
-  count: number
-  liveCount: number
-  total: string
-  vat: string
-}
-
-export interface EQaimeList {
-  data: EQaimeRowView[]
-  page: number
-  pageSize: number
-  total: number
-  tiles: { inbox: EQaimeTile; outbox: EQaimeTile }
-  companies: { voen: string; name: string; count: number }[]
-  lastSync: { at: string; ownVoen: string; ownName: string; by: string | null } | null
-}
-
-/** The tab's query string; the Excel link takes the same one. */
-export function eQaimeQuery(filters: Record<string, string | number | undefined>): string {
+/** The query string of the e-qaimə requests; an empty filter is not sent. */
+export function eQaimeQuery(filters: Record<string, string | number | null | undefined>): string {
   const qs = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== "") qs.set(key, String(value))
+    if (value !== undefined && value !== null && value !== "") qs.set(key, String(value))
   }
   return qs.toString()
 }
 
-export function useEQaimeInvoices(filters: Record<string, string | number | undefined>) {
+/** «E-qaimə»: the invoices by what there is to do with them, and the band above. */
+export function useEQaimeBoard(filters: Record<string, string | number | null | undefined>) {
   const orgId = useOrgId()
   const query = eQaimeQuery(filters)
-  return useQuery({
-    queryKey: ["finance", "e-qaime", query, orgId],
-    queryFn: async (): Promise<EQaimeList> => {
-      const res = await fetch(`/api/finance/e-qaime?${query}`, { headers: { "x-organization-id": orgId } })
-      const json = await res.json()
-      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
-      return json as EQaimeList
-    },
-    enabled: !!orgId,
-    placeholderData: (previous) => previous,
-  })
+  return useQuery({ queryKey: ["finance", "e-qaime", "board", query, orgId], queryFn: () => eQaimeCall<EQaimeBoard>(orgId, `?${query}`), enabled: !!orgId, placeholderData: (previous) => previous })
+}
+
+export function useEQaimeCard(id: string) {
+  const orgId = useOrgId()
+  return useQuery({ queryKey: ["finance", "e-qaime", "card", id, orgId], queryFn: () => eQaimeCall<EQaimeCard>(orgId, `/${encodeURIComponent(id)}`), enabled: !!orgId, retry: false })
 }
 
 async function eQaimeCall<T>(orgId: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api/finance/e-qaime/${path}`, {
+  const res = await fetch(`/api/finance/e-qaime${path}`, {
     headers: { "x-organization-id": orgId, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
   })
@@ -402,7 +355,7 @@ export function useEQaimeAnalysis(period: AnalysisPeriod, own: string) {
   const orgId = useOrgId()
   return useQuery({
     queryKey: ["finance", "e-qaime", "analysis", period, own, orgId],
-    queryFn: () => eQaimeCall<EQaimeAnalysis & { capped: boolean }>(orgId, `analysis?${eQaimeQuery({ period, own })}`),
+    queryFn: () => eQaimeCall<EQaimeAnalysis & { period: AnalysisPeriod; capped: boolean }>(orgId, `/analysis?${eQaimeQuery({ period, own })}`),
     enabled: !!orgId,
     placeholderData: (previous) => previous,
   })
@@ -412,7 +365,7 @@ export function useEQaimeRisks(own: string) {
   const orgId = useOrgId()
   return useQuery({
     queryKey: ["finance", "e-qaime", "risks", own, orgId],
-    queryFn: () => eQaimeCall<EQaimeRisks & { capped: boolean }>(orgId, `risks?${eQaimeQuery({ own })}`),
+    queryFn: () => eQaimeCall<EQaimeRisks & { capped: boolean }>(orgId, `/risks?${eQaimeQuery({ own })}`),
     enabled: !!orgId,
     placeholderData: (previous) => previous,
   })
@@ -421,14 +374,19 @@ export function useEQaimeRisks(own: string) {
 /** Asks the registry about one VÖEN; the list is read again by whoever pressed, once their asking is over. */
 export function useCheckEQaimeParty() {
   const orgId = useOrgId()
-  return (voen: string) => eQaimeCall<{ asked: boolean }>(orgId, "risks/check", { voen })
+  return (voen: string) => eQaimeCall<{ asked: boolean }>(orgId, "/risks/check", { voen })
 }
 
-export function useEQaimeBill() {
+/** What is done with an invoice: written as a payment, tied to a bill already there, set aside — and each taken back. */
+export type EQaimeAnswer = { id: string } & ({ dueDate: string | null; evenIfSimilar?: boolean } | { billId: string } | { move: "hide" | "show" } | { back: true; keep?: boolean })
+export function useAnswerEQaime() {
   const orgId = useOrgId()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; billId?: string; evenIfSimilar?: boolean }) => eQaimeCall<{ billId: string }>(orgId, `${id}/bill`, body),
+    mutationFn: ({ id, ...answer }: EQaimeAnswer): Promise<unknown> => {
+      if ("move" in answer) return apiFetch(`/api/finance/pay/eqaime-${id}/move`, orgId, { method: "POST", body: JSON.stringify({ to: answer.move }) })
+      return "back" in answer ? eQaimeCall(orgId, `/${id}/bill/undo`, { keep: answer.keep === true }) : eQaimeCall(orgId, `/${id}/bill`, answer)
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
   })
 }

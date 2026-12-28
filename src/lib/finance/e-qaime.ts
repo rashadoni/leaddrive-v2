@@ -14,6 +14,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
+import { containsInsensitive } from "@/lib/list-view"
 
 export const E_QAIME_DIRECTIONS = ["inbox", "outbox"] as const
 export type EQaimeDirection = (typeof E_QAIME_DIRECTIONS)[number]
@@ -146,57 +147,6 @@ export function storedLines(items: readonly EQaimeLine[]): Prisma.InputJsonValue
   })
 }
 
-/** Rows for the screen: amounts as strings, so six decimals survive JSON. */
-export function eQaimeRow(row: {
-  id: string
-  direction: string
-  serialNumber: string
-  kind: string | null
-  docType: string | null
-  status: string
-  issuedAt: Date
-  ownVoen: string
-  ownName: string
-  counterpartyVoen: string | null
-  counterpartyName: string
-  counterpartyCompanyId: string | null
-  counterpartyCompany?: { id: string; name: string } | null
-  netAmount: Prisma.Decimal
-  vatAmount: Prisma.Decimal
-  exciseAmount: Prisma.Decimal
-  roadTaxAmount: Prisma.Decimal
-  totalAmount: Prisma.Decimal
-  sourceSerials: string[]
-  pdfFile: string | null
-  portalSyncedAt: Date
-  bill?: { id: string; billNumber: string; status: string } | null
-}) {
-  return {
-    id: row.id,
-    direction: row.direction,
-    serialNumber: row.serialNumber,
-    kind: row.kind,
-    docType: row.docType,
-    status: row.status,
-    issuedAt: row.issuedAt.toISOString(),
-    ownVoen: row.ownVoen,
-    ownName: row.ownName,
-    counterpartyVoen: row.counterpartyVoen,
-    counterpartyName: row.counterpartyName,
-    company: row.counterpartyCompany ? { id: row.counterpartyCompany.id, name: row.counterpartyCompany.name } : null,
-    netAmount: row.netAmount.toString(),
-    vatAmount: row.vatAmount.toString(),
-    exciseAmount: row.exciseAmount.toString(),
-    roadTaxAmount: row.roadTaxAmount.toString(),
-    totalAmount: row.totalAmount.toString(),
-    sourceSerials: row.sourceSerials,
-    hasPdf: Boolean(row.pdfFile),
-    /** The supplier's bill of this invoice, when there is one. */
-    bill: row.bill ? { id: row.bill.id, number: row.bill.billNumber, status: row.bill.status } : null,
-    portalSyncedAt: row.portalSyncedAt.toISOString(),
-  }
-}
-
 /** `YYYY-MM-DD` → the start of that day, UTC; anything else → null. */
 export function dayStart(value: string | null): Date | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
@@ -220,9 +170,9 @@ export function eQaimeWhere(orgId: string, params: URLSearchParams): Prisma.EQai
     ...(q
       ? {
           OR: [
-            { counterpartyName: { contains: q, mode: "insensitive" as const } },
-            { counterpartyVoen: { contains: q } },
-            { serialNumber: { contains: q.toUpperCase() } },
+            { counterpartyName: containsInsensitive(q) },
+            { counterpartyVoen: containsInsensitive(q) },
+            { serialNumber: containsInsensitive(q) },
           ],
         }
       : {}),

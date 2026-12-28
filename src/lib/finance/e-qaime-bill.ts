@@ -13,13 +13,13 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { createBill, type WithBill } from "@/lib/finance/bill-store"
 import { billRefusalOf } from "@/lib/finance/e-qaime-analysis"
+import { SIMILAR_DAYS } from "@/lib/finance/e-qaime-board"
 
 export type EQaimeBillRefusal = "NOT_FOUND" | "NOT_A_PURCHASE" | "INVOICE_DEAD" | "BILL_EXISTS" | "SIMILAR_BILL" | "BILL_NOT_FOUND" | "BILL_TIED"
 export class EQaimeBillError extends Error {
   constructor(readonly code: EQaimeBillRefusal, readonly details: Record<string, unknown> = {}) { super(code) }
 }
 
-const SIMILAR_DAYS = 45
 const DAY_MS = 86_400_000
 
 /** «Kərpic +2»: what was bought, short enough for the bill's title. */
@@ -84,19 +84,23 @@ export async function alongEQaime(orgId: string, invoiceId: string, evenIfSimila
   }
 }
 
-export async function billFromEQaime(orgId: string, userId: string | null, invoiceId: string, evenIfSimilar: boolean): Promise<{ billId: string }> {
+/** What the invoice itself says of the bill: the number, the day, the supplier and the sum are the portal's. */
+export async function billOfEQaime(orgId: string, invoiceId: string) {
   const seen = await readInvoice(orgId, invoiceId)
   if (!seen) throw new EQaimeBillError("NOT_FOUND")
-  const bill = await createBill(orgId, userId, {
+  return {
     billNumber: seen.serialNumber,
-    vendorId: seen.counterpartyCompanyId,
+    vendorId: seen.counterpartyCompanyId as string | null,
     vendorName: vendorOf(seen),
     title: billTitle(seen.items, seen.serialNumber),
     totalAmount: totalOf(seen).toString(),
     currency: "AZN",
     issueDate: seen.issuedAt.toISOString(),
-    status: "draft",
-  }, await alongEQaime(orgId, invoiceId, evenIfSimilar))
+  }
+}
+
+export async function billFromEQaime(orgId: string, userId: string | null, invoiceId: string, evenIfSimilar: boolean): Promise<{ billId: string }> {
+  const bill = await createBill(orgId, userId, { ...await billOfEQaime(orgId, invoiceId), status: "draft" }, await alongEQaime(orgId, invoiceId, evenIfSimilar))
   return { billId: bill.id }
 }
 

@@ -77,6 +77,8 @@ export function PayDocument({ source }: { source: PaySource }) {
 }
 
 const MUTED = "text-[#6a625b]"
+/** Up to four decimals: 0,2227 is not 0,22. */
+const priceText = (price: number) => price.toLocaleString("ru", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 /** What the tax portal says the supplier sent: the seller, the lines, the tax. */
 export function EQaimeSheet({ invoice }: { invoice: PayCardEQaime }) {
   const { t, money, day } = usePayWords()
@@ -87,11 +89,12 @@ export function EQaimeSheet({ invoice }: { invoice: PayCardEQaime }) {
         <div className="min-w-0"><b className="block text-base font-semibold [overflow-wrap:anywhere]">{invoice.seller}</b>{invoice.sellerVoen && <span className={MUTED}>VÖEN {invoice.sellerVoen}</span>}</div>
         <div className="@[480px]:text-right"><h2 className="text-[20px] font-bold leading-tight tracking-tight">E-qaimə</h2><span className={MUTED}>{invoice.number}, {day(invoice.day)}</span></div>
       </header>
-      <div><span className={MUTED}>{t("document.to")}</span><b className="block font-semibold [overflow-wrap:anywhere]">{invoice.buyer}</b><span className={MUTED}>VÖEN {invoice.buyerVoen}</span></div>
+      <div><span className={MUTED}>{t("document.to")}</span><b className="block font-semibold [overflow-wrap:anywhere]">{invoice.buyer}</b>{invoice.buyerVoen && <span className={MUTED}>VÖEN {invoice.buyerVoen}</span>}</div>
       <table className="w-full border-collapse tabular-nums">
-        <thead><tr className={cn("border-b-2 border-[#1c1815] text-[13px]", MUTED)}><th className="pb-1.5 text-left font-medium">{t("document.goods")}</th><th className="pb-1.5 pl-3 text-right font-medium">{t("document.quantity")}</th><th className="pb-1.5 pl-3 text-right font-medium">{t("document.net")}</th></tr></thead>
-        <tbody>{invoice.lines.map((line, index) => <tr key={index} className="border-b border-[#e6e2de] align-top"><td className="py-2 [overflow-wrap:anywhere]">{line.name}</td><td className="whitespace-nowrap py-2 pl-3 text-right">{line.quantity?.replace(".", ",")}</td><td className="whitespace-nowrap py-2 pl-3 text-right">{line.amount === null ? "" : bare(line.amount)}</td></tr>)}</tbody>
+        <thead><tr className={cn("border-b-2 border-[#1c1815] text-[13px]", MUTED)}><th className="pb-1.5 text-left font-medium">{t("document.goods")}</th><th className="pb-1.5 pl-3 text-right font-medium">{t("document.quantity")}</th><th className="hidden pb-1.5 pl-3 text-right font-medium @[560px]:table-cell">{t("document.price")}</th><th className="pb-1.5 pl-3 text-right font-medium">{t("document.net")}</th></tr></thead>
+        <tbody>{invoice.lines.map((line, index) => <tr key={index} className="border-b border-[#e6e2de] align-top"><td className="py-2 [overflow-wrap:anywhere]">{line.name}</td><td className="whitespace-nowrap py-2 pl-3 text-right">{line.quantity?.replace(".", ",")}</td><td className="hidden whitespace-nowrap py-2 pl-3 text-right @[560px]:table-cell">{line.price === null || line.price === undefined ? "" : priceText(line.price)}</td><td className="whitespace-nowrap py-2 pl-3 text-right">{line.amount === null ? "" : bare(line.amount)}</td></tr>)}</tbody>
       </table>
+      {!!invoice.more && <p className={MUTED} data-testid="sheet-more">{t("document.more", { count: invoice.more })}</p>}
       <dl className="grid w-full max-w-[300px] gap-1 justify-self-end tabular-nums">
         {([["net", invoice.net], ["vat", invoice.vat]] as const).map(([key, sum]) => <div key={key} className="flex justify-between gap-4"><dt className={MUTED}>{t(`document.${key}`)}</dt><dd>{bare(sum)}</dd></div>)}
         <div className="mt-1 flex justify-between gap-4 border-t-2 border-[#1c1815] pt-2 text-[17px] font-bold"><dt>{t("document.total")}</dt><dd className="whitespace-nowrap">{money(invoice.total, "AZN")}</dd></div>

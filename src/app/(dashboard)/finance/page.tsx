@@ -4,8 +4,7 @@ import { useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { ArrowLeft, FileSpreadsheet, PiggyBank, Receipt } from "lucide-react"
-import { EQaimeDashboard } from "@/components/finance/e-qaime-dashboard"
+import { ArrowLeft, PiggyBank, Receipt } from "lucide-react"
 import { FundManager } from "@/components/finance/fund-manager"
 import { FinancePanel } from "@/components/finance/panel/finance-panel"
 import { VatDashboard } from "@/components/finance/vat-dashboard"
@@ -17,7 +16,7 @@ import { orgFromSession } from "@/lib/nav-items"
 /**
  * Sections that are screens of their own since 2026-12-27; notices, saved links and other pages still name them by their
  * old address: «Дебиторка» is a view of «Счета», the suppliers' bills and the payment orders are «Biz ödəyirik», the
- * payments and the accounts are «Bank», and the overview is the panel itself.
+ * payments and the accounts are «Bank», the electronic invoices are «E-qaimə», and the overview is the panel itself.
  */
 function movedTo(params: URLSearchParams): string | null {
   const [tab, view, job] = [params.get("tab"), params.get("view"), params.get("job")]
@@ -26,6 +25,7 @@ function movedTo(params: URLSearchParams): string | null {
   if (tab === "payments" && params.get("paymentOrderId")) return `/finance/pay/order-${params.get("paymentOrderId")}`
   if (tab === "orders" || (tab === "payments" && view === "orders")) return "/finance/pay"
   if (tab === "payments") return `/finance/bank?view=${view === "bank-accounts" ? "accounts" : "money"}`
+  if (tab === "e-qaime") return `/finance/e-qaime${view === "risks" ? "?view=checks" : view === "analysis" ? "?view=sums" : ""}`
   if (tab === "bank") return `/finance/bank${job ? `?job=${job}` : ""}`
   return tab === "overview" ? "/finance" : null
 }
@@ -45,7 +45,6 @@ export default function FinancePage() {
 
   const TABS = [
     { value: "funds", label: t("tabFunds"), icon: PiggyBank },
-    { value: "e-qaime", label: t("tabEqaime"), icon: FileSpreadsheet },
     ...(vatOn ? [{ value: "vat", label: t("tabVat"), icon: Receipt }] : []),
   ]
   const asked = searchParams.get("tab")
@@ -74,7 +73,6 @@ export default function FinancePage() {
           </TabsList>
         </div>
         <TabsContent value="funds"><FundManager /></TabsContent>
-        <TabsContent value="e-qaime"><EQaimeDashboard /></TabsContent>
         {vatOn && <TabsContent value="vat"><VatDashboard onOpenTab={open} /></TabsContent>}
       </Tabs>
     </div>
