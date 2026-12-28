@@ -25,7 +25,7 @@ const UNITS_MAX = 300, UNIT_NAME_MAX = 200
 const invalid = (what: string) => new EmployeeDocumentProblemError("MTM_ATTENDANCE_PAYROLL_INVALID", what, 400)
 const readSetting = async (tx: Tx, organizationId: string): Promise<PayrollBooksSetting> =>
   readBooksSetting((await tx.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PAYROLL_BOOKS_SETTING_KEY } }, select: { value: true } }))?.value)
-const slipsOf = (run: Pick<ApprovedRun, "slips">) => run.slips.map(({ slip }) => slip)
+export const slipsOf = (run: Pick<ApprovedRun, "slips">) => run.slips.map(({ slip }) => slip)
 
 export interface PayrollBooksView { month: string; units: Array<{ unit: string; people: number; kind: UnitKind | null }>; accounts: BookAccounts; ownAccounts: boolean; book: PayrollBook | null }
 
@@ -70,7 +70,7 @@ const WORDS: Record<BookLineKey, string> = {
   incomeTax: "Gəlir vergisi", socialPeople: "DSMF, işçilərdən", unemploymentPeople: "İşsizlikdən sığorta, işçilərdən", medicalPeople: "İcbari tibbi sığorta, işçilərdən", writ: "İcra sənədləri üzrə tutulma", held: "İşçilərdən digər tutulmalar",
 }
 const NO_UNIT = "Şöbəsi yazılmayıb", IMPORT = "1C_Import"
-const textOf = (line: BookLine, month: string) => `${WORDS[line.key]}${line.named ? `: ${line.unit || NO_UNIT}` : ""}, ${month}`
+export const textOf = (line: BookLine, month: string) => `${WORDS[line.key]}${line.named ? `: ${line.unit || NO_UNIT}` : ""}, ${month}`
 
 /**
  * Lines on the first sheet and nothing else, so a program reads it from the second row down. «Yoxlama» counts them by

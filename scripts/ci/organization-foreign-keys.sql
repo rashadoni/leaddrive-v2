@@ -216,6 +216,7 @@ BEGIN
     'erp_goods_tolerances',
     'erp_item_folders',
     'erp_item_supply',
+    'erp_wage_months',
     'erp_item_vat_rates',
     'erp_legal_entities',
     'erp_month_balances',

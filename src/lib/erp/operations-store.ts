@@ -298,10 +298,16 @@ async function bring(tx: Tx, orgId: string, userId: string, own: { id: string; l
   return postingNo
 }
 
+/** A month of wages is written and taken back by «Кадры» alone (rule D-11.6): by hand its entry is only read. */
+async function notOfWages(orgId: string, id: string | undefined, by: "hand" | "wages"): Promise<void> {
+  if (id && by === "hand" && (await prisma.erpWageMonth.findFirst({ where: { organizationId: orgId, documentId: id }, select: { month: true } }))) throw new ErpRefusal("WAGES_OWNED", 409)
+}
+
 /** The lines of an «Операция» as they will stand, or the first one that cannot. */
-async function checkedLines(orgId: string, input: OperationInput): Promise<CheckedLine[]> {
+async function checkedLines(orgId: string, input: OperationInput, by: "hand" | "wages"): Promise<CheckedLine[]> {
   if (!input.lines.length) throw new ErpRefusal("REQUIRED", 400, { field: "lines" })
-  const accounts = new Map((await readAccounts(orgId)).map((account) => [account.code, account]))
+  // The wages of whoever sells stand on 711.02, which has the wear of assets under it: the program writes there, a person does not (rule D-11.2).
+  const accounts = new Map((await readAccounts(orgId)).map((account) => [account.code, by === "wages" ? { ...account, group: false } : account]))
   const lines = input.lines.map((line, index) => {
     const checked = checkLine(line, accounts)
     if ("problem" in checked) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, ...checked })
@@ -311,7 +317,8 @@ async function checkedLines(orgId: string, input: OperationInput): Promise<Check
 }
 
 /** «Записать»: the document takes its number at the first writing and stands in the books at once (rules D-4.2, D-4.5). */
-export async function writeOperation(orgId: string, userId: string, input: OperationInput & { updatedAt?: string }, id?: string): Promise<OperationCard> {
+export async function writeOperation(orgId: string, userId: string, input: OperationInput & { updatedAt?: string }, id?: string, by: "hand" | "wages" = "hand"): Promise<OperationCard> {
+  await notOfWages(orgId, id, by)
   const before = await pressedBefore(orgId, input.key)
   if (before) return readOperation(orgId, before.documentId)
   const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
@@ -320,7 +327,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
   const reversedId = input.reversedId ?? null
   if (stood && (stood.type === "reversal") !== (reversedId !== null)) throw new ErpRefusal(stood.type === "reversal" ? "REQUIRED" : "INVALID", 400, { field: "reversedId" })
   if (stood?.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
-  const lines = reversedId ? [] : await checkedLines(orgId, input)
+  const lines = reversedId ? [] : await checkedLines(orgId, input, by)
   const now = await organizationNow(orgId)
   const date = input.date ?? now
   const fields = { date: asWallClock(date), content: input.content, comment: input.comment, basedOnId: reversedId }
@@ -376,7 +383,8 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
 }
 
 /** «Пометить на удаление» takes the document out of the books, «Снять пометку» puts it back as it is written (rule D-1.5). */
-export async function markOperation(orgId: string, userId: string, id: string, marked: boolean): Promise<OperationCard> {
+export async function markOperation(orgId: string, userId: string, id: string, marked: boolean, by: "hand" | "wages" = "hand"): Promise<OperationCard> {
+  await notOfWages(orgId, id, by)
   const { reversed } = await readOperation(orgId, id)
   const now = await organizationNow(orgId)
   let effects: InvoiceEffect[] = []

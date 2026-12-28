@@ -28314,6 +28314,34 @@ model WhValueBalance {
   @@map("wh_value_balances")
 }
 
+/// A month of pay approved in «Кадры», as it stands in the books (ERP card 047d, rules D-11.1–D-11.9): the entry it is written by and the sums of the units.
+/// The names and the salaries stay in «Кадры».
+model ErpWageMonth {
+  organizationId String
+  /// The first day of the month.
+  month          DateTime  @db.Date
+  legalEntityId  String
+  /// The «Операция» the month stands by: one for the month, however many times it was opened again.
+  documentId     String
+  people         Int
+  expense        Decimal   @db.Decimal(18, 2)
+  /// What was to be handed out: the pay with what was given before it.
+  toPeople       Decimal   @db.Decimal(18, 2)
+  toState        Decimal   @db.Decimal(18, 2)
+  /// By a writ and what else was held.
+  toOthers       Decimal   @default(0) @db.Decimal(18, 2)
+  /// [{ name, kind, people, pay, company }] — sums of a unit, nobody's own.
+  units          Json
+  sentById       String    @default("")
+  sentAt         DateTime  @default(now())
+  /// The month was opened again in «Кадры»: the entry left the books.
+  takenBackAt    DateTime?
+
+  @@id([organizationId, month])
+  @@unique([organizationId, documentId])
+  @@map("erp_wage_months")
+}
+
 /// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by
 /// itself. How long the goods travel is `product_costs.leadTimeDays`: one word for the warehouse and for purchasing.
 model ErpItemSupply {
