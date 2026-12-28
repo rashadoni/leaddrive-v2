@@ -38,7 +38,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
   MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
+  ScanBarcode, ShoppingBasket, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
   Upload,
   ArrowLeftRight,
@@ -485,6 +485,8 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/returns", icon: Undo2, tKey: "warehouseReturns", group: "Warehouse", permissionScope: "warehouse" },
   // «Отчёт производства за смену» (ERP card 047a): the warehouse's side of «Производство», in the menu of a company that has both.
   { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
+  // «Что скоро закончится?» (ERP card 047c): what to order today, and the request to «Закупки».
+  { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
   { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/transfers", icon: ArrowRightLeft, tKey: "warehouseTransfers", group: "Warehouse", permissionScope: "warehouse" },

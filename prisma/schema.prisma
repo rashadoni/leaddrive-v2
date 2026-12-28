@@ -26717,6 +26717,8 @@ model PurchaseRequestItem {
   id             String          @id @default(cuid())
   organizationId String
   requestId      String
+  /// The item of the warehouse it asks for (ERP card 047c): what is on its way is counted by it. No relation — a product deleted leaves the request as it was.
+  productId      String?
   request        PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   dealLineItemId String?
   dealLineItem   DealLineItem?   @relation(fields: [dealLineItemId], references: [id], onDelete: SetNull)
@@ -26731,6 +26733,7 @@ model PurchaseRequestItem {
   productionMaterials ProductionOrderMaterial[]
 
   @@index([organizationId, requestId])
+  @@index([organizationId, productId])
   @@map("purchase_request_items")
 }
 
@@ -28504,6 +28507,27 @@ model WhValueBalance {
 
   @@id([organizationId, legalEntityId, itemId, costScopeId, layerId])
   @@map("wh_value_balances")
+}
+
+/// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by
+/// itself. How long the goods travel is `product_costs.leadTimeDays`: one word for the warehouse and for purchasing.
+model ErpItemSupply {
+  organizationId String
+  itemId         String
+  /// «Обеспечиваемый период»: the days the stock is kept for; NULL — 30.
+  keepDays       Int?
+  /// So many units in a pack; NULL — by the last supplier's words, else by the unit.
+  packSize       Decimal? @db.Decimal(15, 3)
+  /// «Минимальный запас» and «Максимальный запас»: both or none.
+  least          Decimal? @db.Decimal(15, 3)
+  most           Decimal? @db.Decimal(15, 3)
+  /// Said once that it is time to order; empties when there is enough again.
+  toldAt         DateTime?
+  authorId       String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, itemId])
+  @@map("erp_item_supply")
 }
 
 /// What a supplier calls an item of ours in the e-qaimə, and how many units of storage one of theirs holds (card 024a,

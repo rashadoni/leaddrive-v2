@@ -4171,7 +4171,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "what runs out soon u2-B-601: the table shows the least, the most and what to order of every item",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-601: limits named by hand are kept instead of the count, for an item that does not leave as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-602",
@@ -4182,7 +4197,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon, on a real Postgres u2-B-602: goods that lie without leaving are not on the list, and those sold more than four weeks ago do not hurry anybody",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-602: a stock below nothing in the books lasts no days, and what is missing is ordered as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-603",
@@ -4193,7 +4223,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-604",
@@ -4204,7 +4249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-604: what is on its way says when it comes, and what purchasing has taken in leads to the receipt",
+     "the stock an item is kept at u2-B-604: the middle of the last roads, so that one late lorry does not decide"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-605",
@@ -4215,7 +4274,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-605: says first how many items have to be ordered today, and shows them on one line of days with the lorry and the empty shelf",
+     "the stock an item is kept at u2-B-605: today, this week, on its way, enough"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-606",
@@ -4226,7 +4299,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon u2-B-606: the quantity is offered in whole packs, changes by a pack, and what was typed is brought to one",
+     "the stock an item is kept at u2-B-606: whole packs, never below one",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-607",
@@ -4237,7 +4325,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon u2-B-607: one request goes to purchasing with every supplier named, and what was taken out stays out",
+     "what runs out soon u2-B-607: a refusal is said in words and the request stays whole"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-608",
@@ -4248,7 +4349,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-608: what a person may write"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-609",
@@ -4259,7 +4375,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-609: prices are for whoever sees them, the rules and the request — for whoever writes the warehouse, and another company sees nothing",
+     "what runs out soon u2-B-609: without «Закупки» the list of a supplier is copied; whoever only reads has neither ticks nor the request; no prices — no sums"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-610",
@@ -4270,7 +4399,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-610: in the morning the storekeeper is told once what has to be ordered, and again only when it runs out again",
+     "the way to it u2-B-610: the panel says how many items have to be ordered, and the page stands in the menu of the warehouse"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-611",
@@ -4446,6 +4588,204 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
+   "status": "not_started"
+  },
+  {
+   "id": "B-631",
+   "slug": "u2-B-631",
+   "title": "Виды цен",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bef5584ea31d70d9420f94b63b7b754bdcbbcdee3132e622e7f59ae6b1d690ee",
+   "status": "not_started"
+  },
+  {
+   "id": "B-632",
+   "slug": "u2-B-632",
+   "title": "Новая цена с дня",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "576d36291d465e2d1618ed2b1ec6e34b2bd3ab27f5d19f22ac490173d40a4228",
+   "status": "not_started"
+  },
+  {
+   "id": "B-633",
+   "slug": "u2-B-633",
+   "title": "Изменить многим сразу",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "51224691be2c77dda513ee0557961e1eef1575580617f2ac8b6df20ba888a120",
+   "status": "not_started"
+  },
+  {
+   "id": "B-634",
+   "slug": "u2-B-634",
+   "title": "Цена клиента в продаже",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1a385f882f302dd77c51f4f7522ec63c5cf8f9c10881961a93a05351e2271af6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-635",
+   "slug": "u2-B-635",
+   "title": "Подорожало",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "292f3bc6d408c1b1b7670866455f572034f156abba29b27434b9fbd9efa89387",
+   "status": "not_started"
+  },
+  {
+   "id": "B-636",
+   "slug": "u2-B-636",
+   "title": "Сколько остаётся",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9f51935c40b72f2e452a6dfcddf3eefa062ef75724013a6dca36c69d842fb4b7",
+   "status": "not_started"
+  },
+  {
+   "id": "B-637",
+   "slug": "u2-B-637",
+   "title": "Не дешевле закупки",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b01e0045eb8f5ee287b973c8163db8b144ab27fa5288fc082ea271ac72e0c55c",
+   "status": "not_started"
+  },
+  {
+   "id": "B-638",
+   "slug": "u2-B-638",
+   "title": "История цены и прайс-лист",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "feb172a205974881515908fc417f93832ca471672320a9fd8f637348fbf6c69b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-641",
+   "slug": "u2-B-641",
+   "title": "Поставить на учёт",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "47d8bcb5b782f226d3840c437ba8a48fa9bcc0798cbb453beaec87ce8b34b76b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-642",
+   "slug": "u2-B-642",
+   "title": "Вид вещи и её счета",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3d59194650062912857aa5702e0170bb1a90e2ce8e1df6a943921324596ec6db",
+   "status": "not_started"
+  },
+  {
+   "id": "B-643",
+   "slug": "u2-B-643",
+   "title": "Чей расход износ",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d3f0b3929048cf0925adb5906cf99a28d83e8325ef82feacb4dbf5d43492e487",
+   "status": "not_started"
+  },
+  {
+   "id": "B-644",
+   "slug": "u2-B-644",
+   "title": "Износ при закрытии месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9ec94f3c1b4261171eb6872ec7f4353333ad3e2d11d62757c3429b7868b4095d",
+   "status": "not_started"
+  },
+  {
+   "id": "B-645",
+   "slug": "u2-B-645",
+   "title": "Арифметика износа",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e6147de3f9b23c58300e2d8fa006452be058881000f52cc6f3812f62c63e30b6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-646",
+   "slug": "u2-B-646",
+   "title": "Сменить место и процент",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e3468dd3edeb4a558d30ddb3d203920b15efc7376f960cb47dc834cfd9f7f080",
+   "status": "not_started"
+  },
+  {
+   "id": "B-647",
+   "slug": "u2-B-647",
+   "title": "Уже было у нас",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4220ee63115293bfc2cb06d1475335ca8ad1401918caa902254640bc5b22cbbe",
+   "status": "not_started"
+  },
+  {
+   "id": "B-648",
+   "slug": "u2-B-648",
+   "title": "Списать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f2373ec0b2d9c474fa2cfa2095197916ec038f28915b98b79d3d31106e3ed7e8",
+   "status": "not_started"
+  },
+  {
+   "id": "B-649",
+   "slug": "u2-B-649",
+   "title": "Продать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "627696c706234bdda6d5b88d8590b73819caf2901b1559cfbbf64aee76cfa206",
+   "status": "not_started"
+  },
+  {
+   "id": "B-650",
+   "slug": "u2-B-650",
+   "title": "Ведомость амортизации",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ca2bc5567339cc2b8418980f1881cda79aa2a7b3c3c6d70faababdc137d917ec",
    "status": "not_started"
   },
   {
