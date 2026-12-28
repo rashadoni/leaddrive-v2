@@ -9,9 +9,10 @@ import { inTransaction } from "@/lib/erp/document-writes"
 import { fromUnits, SCALE, toUnits, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
-import { linePrices, ratesOn } from "@/lib/erp/nomenclature-store"
+import { linePrices } from "@/lib/erp/nomenclature-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { byRule, changedBy, fromProblem, inPriceGroup, keepShare, kindProblem, PRICE_GROUPS, PRICE_LIMITS, PRICE_STEPS, RETAIL, rose, stays, type PriceGroup, type PriceKind, type PriceRule, type PriceStep } from "@/lib/erp/prices"
+import { ratesOn } from "@/lib/erp/vat-rates-on"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
 type Tx = any // eslint-disable-line @typescript-eslint/no-explicit-any

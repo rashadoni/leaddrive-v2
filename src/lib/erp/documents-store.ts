@@ -19,8 +19,9 @@ import { advancesAt, NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney, type A
 import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
-import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
+import { fold, type VatRate } from "@/lib/erp/nomenclature"
 import { pricesFor, salePrices } from "@/lib/erp/prices-store"
+import { ratesOn } from "@/lib/erp/vat-rates-on"
 import { readSaleOf } from "@/lib/erp/reserve-store"
 import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
 import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
@@ -180,20 +181,6 @@ async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<strin
     ? await prisma.product.findMany({ where: { organizationId: orgId, id: { in: [...new Set(ids)] } }, select: { id: true, name: true, unit: true, erpKind: true } })
     : []
   return new Map(rows.map((row) => [row.id, { name: row.name, unit: row.unit ?? "", kind: row.erpKind }]))
-}
-
-/** «% НДС» of each item on the document's day, from the item's history; an item without one has 18 %. */
-export async function ratesOn(orgId: string, ids: readonly string[], day: string): Promise<Map<string, VatRate>> {
-  const rows: { productId: string; validFrom: Date | null; rate: string }[] = ids.length
-    ? await prisma.erpItemVatRate.findMany({ where: { organizationId: orgId, productId: { in: [...new Set(ids)] } }, select: { productId: true, validFrom: true, rate: true } })
-    : []
-  const history = new Map<string, { validFrom: string | null; rate: VatRate }[]>()
-  for (const row of rows) {
-    const list = history.get(row.productId) ?? []
-    list.push({ validFrom: row.validFrom ? row.validFrom.toISOString().slice(0, 10) : null, rate: row.rate as VatRate })
-    history.set(row.productId, list)
-  }
-  return new Map(ids.map((id) => [id, rateOn(history.get(id) ?? [], day) ?? "18"]))
 }
 
 interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null }

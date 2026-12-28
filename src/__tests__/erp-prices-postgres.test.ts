@@ -275,7 +275,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u2-B-636: what is sold at a loss and what has no price stand in groups of their own", async () => {
     const [salt, box] = [await item("Duz", { price: 0.5 }), await item("Qutu", { price: 0 })]
     await receive([[salt.id, "10", "0.70"]])
-    expect([(await list("group=loss")).rows.map((row) => row.id), (await list("group=none")).rows.map((row) => row.id)]).toEqual([expect.arrayContaining([salt.id]), expect.arrayContaining([box.id])])
+    expect((await list("group=loss")).rows.map((row) => row.id)).toContain(salt.id)
+    expect((await list("group=none")).rows.map((row) => row.id)).toContain(box.id)
     expect((await rowOf(salt.id, salt.name))?.stays).toBe("-0.20")
   })
 
