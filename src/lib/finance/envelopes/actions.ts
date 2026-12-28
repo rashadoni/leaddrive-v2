@@ -82,7 +82,8 @@ export async function createEnvelope(actor: EnvelopeActor, raw: EnvelopeInput, n
   } catch (error) {
     if (!isUniqueConstraintError(error) || !input.requestKey) throw error
     const there = await prisma.fund.findFirst({ where: { id: input.requestKey, organizationId: actor.orgId }, select: { id: true } })
-    if (!there) throw error
+    // Another company's fund: neither named nor answered as one's own.
+    if (!there) throw new EnvelopeError("MOVED")
     return { id: there.id }
   }
 }
