@@ -28,7 +28,7 @@ import {
   type HelpLocale,
   type HelpSlug,
 } from "@/content/help/registry"
-import { getHelpVideoForSlug, normalizeHelpVideoLocale } from "@/content/help/video-assets"
+import { getHelpVideoForHelp, normalizeHelpVideoLocale } from "@/content/help/video-assets"
 import { locales } from "@/i18n/routing"
 
 const SUPPORTED: ReadonlySet<HelpLocale> = new Set(locales)
@@ -77,7 +77,7 @@ export function HelpDrawer({ slug, open, onOpenChange }: HelpDrawerProps) {
   }
 
   const { component: ArticleComponent, title, subtitle, locale: rendered } = resolved
-  const videoEntry = getHelpVideoForSlug(activeSlug, normalizeHelpVideoLocale(locale))
+  const videoEntry = getHelpVideoForHelp(activeSlug, normalizeHelpVideoLocale(locale))
 
   function handleOpenChange(nextOpen: boolean) {
     // Switching to the general guide is local to one drawer session. Reset on
