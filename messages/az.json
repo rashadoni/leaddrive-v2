@@ -806,7 +806,9 @@
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı",
     "accountingOpening": "Qalıqları və borcları köhnə proqramdan köçürmək",
     "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
-    "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır"
+    "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır",
+    "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
+    "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1477,7 +1479,9 @@
     "financeBank": "Bank",
     "financeFormer": "Maliyyə icmalı",
     "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları",
-    "accountingMonth": "Ayın bağlanması"
+    "accountingMonth": "Ayın bağlanması",
+    "accountingMonthMoney": "Ayın bankı və kassası",
+    "accountingBooksCheck": "Uçot düz gəlirmi"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44544,18 +44548,48 @@
       },
       "monthClose": {
         "one": {
-          "name": "Ayın sənədlərini yazıb bitirin",
-          "text": "Mədaxil, satış, ödəniş: hamısı yazılıb keçirilsin. Sonra ayı bağlayın."
+          "name": "Yoxlamalara baxın",
+          "text": "Narıncı sətirləri yuxarıdan aşağı keçin: hər birinin düyməsi sizi düzəldiləcək yerə aparır."
         },
         "two": {
           "name": "«Bağla» düyməsini basın",
           "text": "Gec yazılan sənəd varsa, ondan sonrakıların maya dəyəri yenidən hesablanır. Əvvəlki açıq aylar da birlikdə bağlanır."
         },
         "three": {
-          "name": "Aylar zolağına baxın",
-          "text": "Bağlanmış aya sənəd yazılsa, orada «yenidən bağlayın» yazılır. Ay özü dəyişmir, düyməni siz basırsınız."
+          "name": "Hesabatlara baxın",
+          "text": "Dövriyyə-qalıq cədvəli, subkontonun təhlili, ayın ƏDV-si. Səhv tapsanız, sənədi düzəldin və ayı yenidən bağlayın."
         },
-        "trouble": "Ay səhvlə bağlandı? Siyahıdakı sənədi açın, səhvi düzəldin və ayı yenidən bağlayın."
+        "trouble": "Bağlanmış aya sənəd yazılsa, aylar zolağında «yenidən bağlayın» yazılır. Ay özü dəyişmir, düyməni siz basırsınız."
+      },
+      "monthMoney": {
+        "one": {
+          "name": "Çıxarışı açın",
+          "text": "İnternet-bankda ayın son gününün qalığını tapın. Çıxarış faylı yüklənibsə, «Çıxarışdan götür» düyməsi onu özü yazır."
+        },
+        "two": {
+          "name": "Qalığı yazın",
+          "text": "Fərq dərhal görünür. Kassada pulu sayın və yazın."
+        },
+        "three": {
+          "name": "Səbəbini tapın",
+          "text": "Sağda yazılıb: uçota yazılmamış sətir, təsdiqlənməmiş ödəniş və ya yüklənməmiş çıxarış."
+        },
+        "trouble": "Səhv rəqəm yazmısınız? Düzəldin və yadda saxlayın: bu rəqəm uçotda heç nəyi dəyişmir."
+      },
+      "bookCheck": {
+        "one": {
+          "name": "Dövrü seçin",
+          "text": "Adətən bu, bağladığınız aydır."
+        },
+        "two": {
+          "name": "Fərq olan sətirlərə baxın",
+          "text": "«Bölmədə» anbarın, pulun və borcların öz rəqəmidir, «Hesablarda» yazılışlardan gələn rəqəmdir."
+        },
+        "three": {
+          "name": "Hesabı göstərin",
+          "text": "Çox vaxt səbəb hesabı olmayan sənəddir. Hesabı göstərin: fərq özü gedəcək."
+        },
+        "trouble": "Əl ilə yazılmış əməliyyatlar burada səhv sayılmır: «Cədvəl» onları ayrı sətirdə göstərir."
       }
     },
     "start": {
@@ -47338,7 +47372,8 @@
       "look": "Bax",
       "comparing": "Yoxlanılır",
       "notCompared": "Yoxlamaq alınmadı. Səhifəni yeniləyin.",
-      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır."
+      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır.",
+      "agreementAll": "Pul və borcları da tutuşdur"
     },
     "due": {
       "title": "Ödəniş müddəti",
@@ -49860,7 +49895,8 @@
         "entries": "Yazılışları göstər",
         "run": "Əməliyyatı yerinə yetir",
         "cancel": "Əməliyyatı ləğv et",
-        "nothing": "Əməliyyat hələ yerinə yetirilməyib"
+        "nothing": "Əməliyyat hələ yerinə yetirilməyib",
+        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır."
       },
       "checkedAgain": "Bir daha yoxlanacaq",
       "reasons": {
@@ -49868,7 +49904,163 @@
       },
       "noBooks": "{atFirst} uçot aparılmayıb",
       "noBooksText": "Burada uçot {month} başlayır.",
-      "noBooksYet": "İlk sənədi keçirəndən sonra ayı bağlamaq olar."
+      "noBooksYet": "İlk sənədi keçirəndən sonra ayı bağlamaq olar.",
+      "checks": {
+        "before": "{whomFirst} bağlamazdan əvvəl baxın",
+        "after": "{ofFirst} yoxlamaları",
+        "fine": "qaydasındadır",
+        "hide": "Gizlət",
+        "rest": "və daha {count} sənəd",
+        "count": "Qaydasındadır: {all} yoxlamadan {fine}",
+        "warns": "Bunlar xəbərdarlıqdır, ayı belə də bağlamaq olar. Yalnız hesabı olmayan sənəd mane olur.",
+        "wrong": "Əvvəlcə qırmızı sətri düzəldin: onunla ay səhvlə bağlanacaq.",
+        "allFine": "Hamısı qaydasındadır. Bağlaya bilərsiniz.",
+        "counted": "Ay hesablanıb, amma yoxlamalarda səhv var. Onu düzəldin: ay özü «bağlıdır» olacaq, yenidən bağlamaq lazım deyil.",
+        "drafts": {
+          "name": "Keçirilməmiş sənədlər",
+          "fine": "Ayın bütün sənədləri keçirilib",
+          "look": "{ofFirst} hesabına daxil olmayıblar",
+          "do": "Aç"
+        },
+        "negative": {
+          "name": "Anbarda mənfi qalıq",
+          "fine": "Heç bir mal sıfırdan aşağı düşməyib",
+          "look": "{names}{more, plural, =0 {} other { və daha #}}: olduğundan çox çıxıb",
+          "do": "Göstər"
+        },
+        "eqaime": {
+          "name": "Nömrəsiz e-qaimə",
+          "fine": "Bütün qaimələrin nömrəsi var",
+          "look": "Son gün: {day}",
+          "late": "Son gün {day} idi",
+          "do": "Yaz"
+        },
+        "money": {
+          "name": "Bank və kassa",
+          "fine": "Çıxarışla düz gəlir",
+          "unsaid": "Bank və kassa tutuşdurulmayıb",
+          "unsaidText": "Bank çıxarışındakı qalığı yazın",
+          "look": "Bank çıxarışla düz gəlmir",
+          "many": "{count} hesabda fərq var",
+          "less": "Burada {sum} azdır",
+          "more": "Burada {sum} çoxdur",
+          "do": "Tutuşdur"
+        },
+        "accounts": {
+          "name": "Uçotda əks olunma",
+          "bad": "Hesabı olmayan sənəd",
+          "fine": "Bütün sənədlərin hesabı var",
+          "look": "Hesab göstərilməyincə ay «səhvlə» qalır",
+          "do": "Hesabı göstər"
+        },
+        "books": {
+          "name": "Anbar, pul və borclar mühasibatla",
+          "fine": "Fərq yoxdur",
+          "look": "{count} sətir düz gəlmir",
+          "do": "Bax"
+        },
+        "vat": {
+          "name": "ƏDV, {month}",
+          "fine": "{some, plural, =0 {Əvəzləşdiriləcək ƏDV qalmayıb} other {Əvəzləşdirilib: {sum}}}",
+          "look": "Əvəzləşdirilməyi gözləyir",
+          "do": "Əvəzləşdir"
+        },
+        "returns": {
+          "name": "Təsdiqlənməmiş qaytarmalar",
+          "fine": "Hamısı portalda təsdiqlənib",
+          "look": "Portalda {day} tarixinədək təsdiqlənməlidir, yoxsa ləğv olunacaq",
+          "do": "Aç"
+        },
+        "sheet": {
+          "title": "Əl ilə yerinə yetirilməli əməliyyatlar",
+          "more": "Ətraflı",
+          "until": "{day} tarixinədək",
+          "names": {
+            "drafts": "Ayın keçirilməmiş sənədləri ({count})",
+            "negative": "Malların mənfi qalıqları ({count})",
+            "eqaime": "Rəsmiləşdiriləcək e-qaimə ({count} ədəd)",
+            "money": "Ayın sonuna çıxarış üzrə qalıq ({count})",
+            "accounts": "Uçot hesabları qurulmayıb ({count})",
+            "books": "Operativ və mühasibat uçotunun üzləşdirilməsi ({count})",
+            "vat": "ƏDV-nin əvəzləşdirilməsi ({count})",
+            "returns": "Alıcının təsdiqləmədiyi qaytarmalar ({count})"
+          },
+          "do": {
+            "negative": "Hesabatı aç",
+            "eqaime": "Rəsmiləşdir",
+            "money": "Tutuşdur",
+            "accounts": "Doldurulmamış hesabları göstər",
+            "books": "Hesabatı aç",
+            "vat": "Aç"
+          }
+        }
+      }
+    },
+    "monthMoney": {
+      "back": "Ayın bağlanması",
+      "title": "Bank və kassa",
+      "month": "Ay",
+      "account": "Hesablaşma hesabı",
+      "vatAccount": "ƏDV depozit hesabı",
+      "cash": "Kassa",
+      "cashText": "Kassa kitabı üzrə",
+      "opening": "Əvvəldə",
+      "came": "Gəlib",
+      "went": "Gedib",
+      "said": "Çıxarışda sonda",
+      "here": "Burada",
+      "take": "Çıxarışdan götür",
+      "notSum": "Bu məbləğ deyil",
+      "agrees": "düz gəlir",
+      "less": "{sum} azdır",
+      "more": "{sum} çoxdur",
+      "save": "Yadda saxla",
+      "saved": "Yadda saxlanıldı",
+      "none": "Bu ayda bank və kassada pul hərəkəti olmayıb.",
+      "why": "Fərq haradandır?",
+      "waiting": "{count} sətir gözləyir: {sum}",
+      "waitingText": "Çıxarışda var, uçota yazılmayıb.",
+      "record": "Uçota yaz",
+      "unconfirmed": "{count} ödəniş çıxarışla təsdiqlənməyib",
+      "unconfirmedText": "Bu ödənişləri çıxarışla tutuşdurun: bəlkə biri bankdan keçməyib.",
+      "payments": "Ödənişləri aç",
+      "load": "Bankın çıxarışını yükləyin",
+      "loadText": "Proqram hansı sətrin çatmadığını özü göstərəcək.",
+      "toStatement": "Çıxarışı yüklə",
+      "cashWhy": "Kassadakı pulu bir də sayın və kassa kitabı ilə tutuşdurun",
+      "cashBook": "Kassa kitabını aç",
+      "whence": "Rəqəmi haradan götürüm?",
+      "whenceText": "Bu, bank çıxarışında ayın son gününün qalığıdır. Kassada pulu sayın və yazın.",
+      "enter": "yazın"
+    },
+    "bookCheck": {
+      "title": "Uçot düz gəlirmi?",
+      "sections": {
+        "money": "Pul",
+        "goods": "Mallar",
+        "suppliers": "Təchizatçılar",
+        "customers": "Alıcılar"
+      },
+      "roles": {
+        "money": "pul",
+        "stock": "malın dəyəri",
+        "supplier": "bizim borcumuz",
+        "advanceOut": "verdiyimiz avans",
+        "customer": "bizə olan borc",
+        "advanceIn": "alınmış avans"
+      },
+      "agrees": "düz gəlir",
+      "apart": "fərq {sum}",
+      "nothing": "hərəkət yoxdur",
+      "allAgree": "Hamısı düz gəlir",
+      "nothingYet": "Bu dövrdə hələ sənəd yoxdur",
+      "wrong": "Nə düz gəlmir",
+      "cash": "Kassa",
+      "own": "Bölmədə",
+      "accounts": "Hesablarda",
+      "between": "Fərq",
+      "notReflected": "{count} sənədin hesabı yoxdur, fərq ondan ola bilər.",
+      "setAccounts": "Hesabı göstər"
     }
   },
   "erpSettings": {
@@ -54059,7 +54251,8 @@
       "debts": "Alıcıların və təchizatçıların borcu",
       "money": "Pul vəsaitlərinin qalıqları və hərəkəti",
       "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar",
-      "cashBook": "Kassa kitabı"
+      "cashBook": "Kassa kitabı",
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",
@@ -54073,7 +54266,8 @@
       "subkonto": "Subkontonun analizi: {about}, {period}",
       "journal": "Müxabirləşmələr jurnalı",
       "movement": "Malların hərəkəti, {period}",
-      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə"
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə",
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi, {period}"
     },
     "chosen": {
       "organization": "Təşkilat: {name}",
@@ -54423,6 +54617,33 @@
         "all": "Bütün pul",
         "allArticles": "Bütün maddələr"
       }
+    },
+    "books": {
+      "organization": "Təşkilat",
+      "section": "Uçot bölməsi",
+      "account": "Hesab",
+      "object": "Obyekt",
+      "figure": "Göstərici",
+      "every": "hamısı",
+      "sections": {
+        "money": "Pul vəsaitləri",
+        "goods": "Malların maya dəyəri",
+        "suppliers": "Təchizatçılarla hesablaşmalar",
+        "customers": "Alıcılarla hesablaşmalar"
+      },
+      "book": "OU",
+      "entries": "MU",
+      "difference": "OU-MU",
+      "manual": "Əl ilə yazılmış əməliyyatlar",
+      "opening": "İlkin qalıq",
+      "came": "Mədaxil",
+      "went": "Məxaric",
+      "closing": "Son qalıq",
+      "turnovers": "Dövriyyə üzrə fərqləri göstər",
+      "balances": "Qalıq üzrə fərqləri göstər",
+      "notReflected": "Bütün sənədlər mühasibat uçotunda əks olunmayıb, buna görə hesabatın məlumatları köhnə ola bilər.",
+      "setAccounts": "Hesabları göstər",
+      "cash": "Kassa"
     }
   },
   "erpDocuments": {
