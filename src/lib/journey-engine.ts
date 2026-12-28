@@ -18,6 +18,7 @@ import {
   type StepProblem,
 } from "@/lib/journeys/journey-steps"
 import { randomUUID } from "node:crypto"
+import { customerWordHolds } from "@/lib/invoices/answers-store"
 
 // Whitelist of fields that journey steps are allowed to update per entity type
 const SAFE_UPDATE_FIELDS: Record<string, Set<string>> = {
@@ -39,6 +40,8 @@ interface StepResult {
   branch?: "yes" | "no"
 }
 
+/** The steps that write to the customer. */
+const CUSTOMER_LETTERS = new Set(["send_email", "sms", "send_telegram", "send_whatsapp"])
 /** Steps run one after another in one pass at most this many times; then the rest waits a minute. */
 const MAX_IMMEDIATE_STEPS = 50
 
@@ -420,6 +423,17 @@ async function processClaimedEnrollmentStep(
         status: "failed",
         message: "Enrollment target not found",
       })
+    }
+
+    // The customer answered on the page of the invoice — «we have paid», a day they will pay on, a question: until a person
+    // acts on it or the day passes, the chain waits instead of writing over their word.
+    if (CUSTOMER_LETTERS.has(currentStep.stepType) && await customerWordHolds(orgId, invoiceId)) {
+      const later = new Date(Date.now() + 6 * 3_600_000)
+      await prisma.journeyEnrollment.updateMany({
+        where: claimedWhere(enrollmentId, orgId, claim),
+        data: { nextActionAt: later, processingToken: null, processingLeaseUntil: null },
+      })
+      return { stepId: currentStep.id, stepType: currentStep.stepType, status: "waiting", message: "The customer answered on the invoice page", nextActionAt: later }
     }
 
     // An invoice relation can be structurally valid while still pointing at a

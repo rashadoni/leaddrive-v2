@@ -5,6 +5,7 @@
  * screens (src/lib/finance/open-items.ts): the status decides, a due day itself is in time, currencies are never added.
  */
 import { cents, daysOverdue, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
+import type { AnswerKind } from "@/lib/invoices/answers"
 
 export const BOARD_GROUPS = ["late", "wait", "draft", "paid", "off"] as const
 export type BoardGroup = (typeof BOARD_GROUPS)[number]
@@ -35,6 +36,8 @@ export interface BoardRow {
   recurring: boolean
   reminded: { at: string; channel: string; /** WhatsApp said it was read. */ read?: boolean; /** The customer wrote after it. */ answered?: string } | null
   payment: { at: string; method: string } | null
+  /** What the customer said on the page of the invoice and is still to be acted on (answers.ts). */
+  said: { kind: AnswerKind; day: string | null; /** The promised day is behind. */ passed: boolean } | null
 }
 
 export function groupOf(status: string, balance: number, lateDays: number): BoardGroup {

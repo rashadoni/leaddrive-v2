@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * What three more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
+ * What four more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|later
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|monthly|later
  *
  *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
  *              said of four companies (nothing outside is asked on the stand).
  *   whatsapp — two WhatsApp numbers of the company, before anybody has switched the reminders on.
  *   funds    — the tax envelope is a month old, so the tax the bank has sent since is asked about, and the late bill for the
  *              catalogue was saved for.
+ *   monthly  — a customer whose invoice has written itself for half a year, the last one late; one that sends itself; one stopped.
  *   later    — a month after they were: Meta has approved the texts, reminders have gone, one customer has answered. The film
  *              runs it itself, between two scenes (video/scenarios/finance.mjs).
  *
@@ -184,7 +185,33 @@ async function funds() {
   console.log(JSON.stringify({ free: board.money[0].free, envelopes: board.envelopes.map((one) => [one.name, one.sum, one.goal]), pace: board.pace }));
 }
 
-const parts = { eqaime, whatsapp, funds, later };
-if (!parts[part]) throw new Error("eqaime, whatsapp, funds or later");
+// ── Invoices that write themselves ───────────────────────────────────────────
+async function monthly() {
+  await signIn();
+  const schedule = (name, title, net, start, over = {}) => api("POST", "/api/v1/recurring-invoices", {
+    title, titleTemplate: `${title} — {month} {year}`, companyId: company(name).id, frequency: "monthly", intervalCount: 1, startDate: start, dayOfMonth: Number(start.slice(8)), currency: "AZN", taxRate: 0.18, includeVat: true, paymentTerms: "net15", recipientEmail: company(name).email,
+    items: [{ name: title, quantity: 1, unitPrice: net }], ...over,
+  });
+  const site = await schedule("Nərgiz Studiyası", "Səhifənin aparılması", 300, inMonth(5, 5));
+  // The days that came are made by the program's own run; then each was sent, and all but the last were paid in time.
+  await api("POST", "/api/v1/recurring-invoices/generate");
+  const made = await db.invoice.findMany({ where: { organizationId: org.id, recurringInvoiceId: site.id }, orderBy: { recurringRunAt: "asc" }, select: { id: true, totalAmount: true, recurringRunAt: true } });
+  if (made.length !== 6) throw new Error(`half a year of invoices, not ${made.length}`);
+  for (const [index, invoice] of made.entries()) {
+    await api("PUT", `/api/v1/invoices/${invoice.id}`, { status: "sent" });
+    if (index < made.length - 1) await api("POST", `/api/v1/invoices/${invoice.id}/payments`, { amount: Number(invoice.totalAmount), currency: "AZN", paymentMethod: "bank_transfer", paymentDate: day(6 + index, invoice.recurringRunAt.toISOString().slice(0, 10)) });
+  }
+  await schedule("Ağ Gəmi", "Aylıq fotosessiya", 400, inMonth(-1, 15), { autoSend: true });
+  const stopped = await schedule("Sahil Kafe", "Vitrin tərtibatı", 250, inMonth(-1, 10));
+  await api("PUT", `/api/v1/recurring-invoices/${stopped.id}`, { isActive: false });
+  const card = await api("GET", `/api/v1/invoices/monthly/${site.id}`);
+  const states = card.tiles.map((tile) => tile.state).join(" ");
+  if (states !== "paid paid paid paid paid late coming coming coming") throw new Error(`the film needs five months paid and one late: ${states}`);
+  const board = await api("GET", "/api/v1/invoices/monthly");
+  console.log(JSON.stringify({ month: board.month, sums: board.sums.map((one) => [one.currency, one.total, one.count]), rows: board.rows.map((row) => [row.customer, row.state, row.next]) }));
+}
+
+const parts = { eqaime, whatsapp, funds, monthly, later };
+if (!parts[part]) throw new Error("eqaime, whatsapp, funds, monthly or later");
 await parts[part]();
 await db.$disconnect();

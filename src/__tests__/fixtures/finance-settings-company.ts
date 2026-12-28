@@ -24,7 +24,7 @@ export function financeSettingsCompany(kind: "full" | "new" | "reader" = "full")
     letters: { az: ready("az"), ru: ready("ru"), en: ready("en") },
     mail: { address: "info@numune-servis.example", via: "domain" },
     card: { connected: false, active: false, test: false, login: "" },
-    notices: { rows: { overdue: ["inApp", "telegram"], advance: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: ["inApp"] }, days: 7, email: "" },
+    notices: { rows: { overdue: ["inApp", "telegram"], advance: ["inApp", "telegram"], answers: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: ["inApp"] }, days: 7, email: "" },
     telegram: { state: "none", bot: "numune_servis_bot", group: null, groups: [] },
     elsewhere: { reminders: { on: true, days: [-3, 3, 14], whatsapp: false }, consent: 5000, mail: "verified" },
   }
@@ -67,7 +67,7 @@ export function financeSettingsCompany(kind: "full" | "new" | "reader" = "full")
       case "POST /api/v1/settings/setup-helper/taxpayer": return fresh({ voen: body!.voen, name: "«Nümunə Servis» MMC", address: "Bakı şəhəri, Nümunə küçəsi 14", director: "Aytən Quliyeva", vatPayer: world.vatPayer })
       case "PUT /api/v1/settings/online-payment": data.card = { connected: true, active: body!.isActive === true, test: body!.isTestMode === true, login: String(body!.login) }; return fresh({})
       case "PUT /api/finance/payment-orders/notification-settings": {
-        for (const row of ["overdue", "advance", "paymentOrders", "billPayments"] as const) {
+        for (const row of ["overdue", "advance", "answers", "paymentOrders", "billPayments"] as const) {
           const change = body![row] as { enabled?: boolean; channels?: FinanceSettingsData["notices"]["rows"]["overdue"]; daysBeforeDeadline?: number } | undefined
           if (change?.channels) data.notices.rows[row] = change.enabled === false ? [] : change.channels
           if (change?.daysBeforeDeadline) data.notices.days = change.daysBeforeDeadline

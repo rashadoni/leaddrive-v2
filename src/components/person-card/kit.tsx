@@ -102,6 +102,13 @@ export function Chip({ children, pressed, onClick, icon, hint, testId, disabled 
 /** One panel of such a wall. */
 export const WALL_PANEL = "gap-3.5 rounded-[22px] p-4 shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] sm:p-5 dark:border dark:shadow-none"
 
+/** Three in a row, two on a narrower card, one on a phone; the last one takes what is left, so a row has no hole. */
+export const WALL = "grid items-stretch gap-4 @[680px]:grid-cols-2 @[1000px]:grid-cols-3"
+export const lastSpan = (count: number) => cn(
+  count % 2 === 1 && "@[680px]:[&>:last-child]:col-span-2",
+  count % 3 === 0 ? "@[1000px]:[&>:last-child]:col-span-1" : count % 3 === 1 ? "@[1000px]:[&>:last-child]:col-span-3" : "@[1000px]:[&>:last-child]:col-span-2",
+)
+
 /** A share drawn as a ring, with what it means in the middle. */
 export function Ring({ percent, color, track, size = 88, children, label }: { percent: number; color: string; track?: string; size?: number; children: ReactNode; label?: string }) {
   const width = size / 9

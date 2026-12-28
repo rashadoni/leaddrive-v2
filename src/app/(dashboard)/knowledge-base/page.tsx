@@ -28,6 +28,7 @@ import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { KbArticleForm } from "@/components/kb-article-form"
 import { PANEL, Picture, Shelf } from "@/components/support/desk/parts"
+import { articleSummary } from "@/lib/ticketing/article-text"
 import { kindPicture } from "@/lib/ticketing/desk"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
@@ -102,19 +103,6 @@ interface DeletedArticleSnapshot {
 }
 
 const UNCATEGORIZED = "uncategorized"
-
-function previewContent(content?: string | null): string {
-  if (!content) return ""
-  const plain = content
-    .replace(/#{1,6}\s/g, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/\[(.+?)\]\(.+?\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-  return plain.length > 150 ? `${plain.slice(0, 150)}…` : plain
-}
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
   await response.body?.cancel().catch(() => undefined)
@@ -802,7 +790,7 @@ function ArticleRow({
 }) {
   const t = useTranslations("kb")
   const tc = useTranslations("common")
-  const preview = previewContent(article.content)
+  const preview = articleSummary(article.content, 150)
   return (
     <article data-testid="knowledge-base-article-row" data-article-id={article.id} className="grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex min-w-0 items-start gap-3">

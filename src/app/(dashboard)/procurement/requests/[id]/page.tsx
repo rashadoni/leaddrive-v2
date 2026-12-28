@@ -1,249 +1,188 @@
 "use client"
 
 /**
- * One purchase request (tasks 3.1–3.3): its lines, the supplier quotes side by
- * side with the best price per line marked, and the orders made from them.
- * Prices come as null for a reader without `procurement-costs` and are not drawn.
+ * The card of one purchase request (tasks 3.1–3.3), since 2026-12-28 in the look of the task and quote cards: the dark
+ * band says how it stands and what to do now, below — the suppliers' prices side by side and the orders made from them.
+ * Prices come as null for a reader without `procurement-costs` and are not drawn. The parts — `components/procurement/request-card`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, Loader2, Plus } from "lucide-react"
+import { ArrowLeft, Ban, ChevronRight, PackageCheck, RotateCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
+import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { HelpButton } from "@/components/help/help-button"
+import { Block, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
-import { Button } from "@/components/ui/button"
-import { RequestStatusBadge, OrderStatusBadge, LateBadge } from "@/components/procurement/status-badge"
+import { LateBadge, OrderStatusBadge } from "@/components/procurement/status-badge"
 import { QuoteCreateDialog } from "@/components/procurement/quote-create-dialog"
-import { formatDay, formatMoney, formatQuantity } from "@/components/procurement/format"
+import { bandActs, bestQuote, isLate, isOpen, refusalKey, requestGroup, type RequestDetail } from "@/components/procurement/request-card/model"
+import { RequestHero, type RequestAsk } from "@/components/procurement/request-card/request-hero"
+import { RequestQuotes } from "@/components/procurement/request-card/request-quotes"
+import { MoreActions } from "@/components/record-actions/record-actions"
+import { Button } from "@/components/ui/button"
 import { checkPermission, type Role } from "@/lib/permissions"
-
-interface Item { id: string; name: string; quantity: string; unit: string | null; note: string | null; dealLineItemId: string | null }
-interface QuoteItem { requestItemId: string; quantity: string; unitPrice: string | null; leadTimeDays: number | null }
-interface Quote { id: string; status: string; currency: string; leadTimeDays: number | null; validUntil: string | null; terms: string | null; supplier: { id: string; name: string }; items: QuoteItem[] }
-interface OrderRow { id: string; number: string; status: string; totalAmount: string | null; currency: string; expectedDeliveryAt: string | null; overdueAt: string | null; supplier: { id: string; name: string } }
-interface RequestDetail {
-  id: string; number: string; title: string; status: string; neededBy: string | null; note: string | null
-  requestedById: string | null; assignedToId: string | null; dealChangedAt: string | null
-  deal: { id: string; name: string } | null
-  items: Item[]; quotes: Quote[]; orders: OrderRow[]
-}
 
 export default function PurchaseRequestPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
-  const t = useTranslations("procurement.requestDetail")
+  const t = useTranslations("procurement.requestCard")
+  const td = useTranslations("procurement.requestDetail")
   const tc = useTranslations("procurement.common")
   const locale = useLocale()
+  const { day } = useCardDays()
   const { data: session } = useSession()
   const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
-  const canPurchase = checkPermission(role, "procurement", "write")
-  const canRequest = checkPermission(role, "purchase-requests", "write")
+  const may = { request: checkPermission(role, "purchase-requests", "write"), purchase: checkPermission(role, "procurement", "write"), readOrders: checkPermission(role, "procurement", "read") }
   const seesPrices = checkPermission(role, "procurement-costs", "read")
 
   const [data, setData] = useState<RequestDetail | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [problem, setProblem] = useState<"missing" | "failed" | null>(null)
   const [busy, setBusy] = useState(false)
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [asking, setAsking] = useState<RequestAsk | null>(null)
   const reads = useRef(0)
 
   const load = useCallback(async () => {
     const read = ++reads.current
+    let status = 0
     try {
       const res = await fetch(`/api/v1/procurement/requests/${id}`)
-      if (!res.ok) throw new Error(String(res.status))
-      const body = await res.json()
-      if (read === reads.current) setData(body.data)
+      status = res.status
+      if (!res.ok) throw new Error(String(status))
+      const body = await res.json() as { data: RequestDetail }
+      if (read === reads.current) { setData(body.data); setProblem(null) }
     } catch {
-      if (read === reads.current) toast.error(tc("loadFailed"))
-    } finally {
-      if (read === reads.current) setLoading(false)
+      if (read === reads.current) setProblem(status === 404 ? "missing" : "failed")
     }
-  }, [id, tc])
-
+  }, [id])
   useEffect(() => { void load() }, [load])
 
-  const patch = async (body: Record<string, unknown>) => {
+  /** Every change: a refusal is said in words, and the card then shows what the server holds. */
+  const change = async (url: string, method: "POST" | "PATCH", body: unknown, done: (made: { id?: string }) => void) => {
     setBusy(true)
     try {
-      const res = await fetch(`/api/v1/procurement/requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      const out = await res.json().catch(() => ({}))
-      if (!res.ok) toast.error(out?.error || tc("saveFailed"))
-      else toast.success(tc("saved"))
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const out = await res.json().catch(() => ({})) as { code?: string; data?: { id?: string } }
+      if (res.ok) done(out.data ?? {})
+      else toast.error(t(`refused.${refusalKey(res.status, out.code)}`))
+    } catch {
+      toast.error(t("refused.other"))
     } finally {
       setBusy(false)
+      setAsking(null)
       void load()
     }
   }
-
-  const quoteAction = async (quoteId: string, status: string) => {
-    setBusy(true)
-    try {
-      const res = await fetch(`/api/v1/procurement/quotes/${quoteId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) })
-      if (!res.ok) toast.error(tc("saveFailed"))
-    } finally {
-      setBusy(false)
-      void load()
-    }
+  const url = `/api/v1/procurement/requests/${id}`
+  const patch = (body: Record<string, unknown>) => void change(url, "PATCH", body, () => toast.success(tc("saved")))
+  const onYes = (ask: RequestAsk) => {
+    if (ask.kind === "order") void change("/api/v1/procurement/orders", "POST", { quoteId: ask.quote.id }, (made) => { toast.success(td("orderMade")); router.push(`/procurement/orders/${made.id}`) })
+    else patch({ status: ask.kind === "close" ? "closed" : "cancelled" })
   }
-
-  const makeOrder = async (quoteId: string) => {
-    setBusy(true)
-    try {
-      const res = await fetch("/api/v1/procurement/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoteId }) })
-      const out = await res.json().catch(() => ({}))
-      if (!res.ok) { toast.error(out?.error || tc("saveFailed")); return }
-      toast.success(t("orderMade"))
-      router.push(`/procurement/orders/${out.data.id}`)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const remove = async () => {
-    if (!window.confirm(t("confirmDelete"))) return
-    const res = await fetch(`/api/v1/procurement/requests/${id}`, { method: "DELETE" })
-    if (res.ok) router.push("/procurement/requests")
-    else toast.error(tc("saveFailed"))
+    const res = await fetch(url, { method: "DELETE" })
+    if (!res.ok) { toast.error(t(`refused.${refusalKey(res.status, ((await res.json().catch(() => ({}))) as { code?: string }).code)}`)); void load(); return }
+    router.push("/procurement/requests")
   }
 
-  // The best price per line across live quotes, to mark it in the table.
-  const best = useMemo(() => {
-    const out = new Map<string, number>()
-    for (const quote of data?.quotes ?? []) {
-      if (quote.status === "rejected") continue
-      for (const item of quote.items) {
-        if (item.unitPrice === null) continue
-        const price = Number(item.unitPrice)
-        const current = out.get(item.requestItemId)
-        if (current === undefined || price < current) out.set(item.requestItemId, price)
-      }
-    }
-    return out
-  }, [data])
+  const back = <Button variant="ghost" className="h-11 rounded-xl px-3" onClick={() => router.push("/procurement/requests")}><ArrowLeft className="mr-2 h-4 w-4" />{t("back")}</Button>
 
-  if (loading) return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-  if (!data) return null
+  if (!data) {
+    if (!problem) return <div className="mx-auto w-full max-w-[1400px] animate-pulse space-y-4 py-4"><div className="h-11 w-48 rounded-xl bg-muted" /><div className="h-72 rounded-3xl bg-muted" /></div>
+    return (
+      <div className="grid justify-items-center gap-3 py-16 text-center text-muted-foreground" data-testid={`request-${problem}`}>
+        <p>{t(problem)}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {problem === "failed" && <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setProblem(null); void load() }}><RotateCw className="mr-2 h-4 w-4" />{t("again")}</Button>}
+          {back}
+        </div>
+      </div>
+    )
+  }
 
-  const quoteTotal = (quote: Quote) => quote.items.reduce((sum, item) => sum + (item.unitPrice === null ? 0 : Number(item.unitPrice) * Number(item.quantity)), 0)
-  const open = ["submitted", "in_progress", "ordered"].includes(data.status)
+  const today = localDay()
+  const group = requestGroup(data, today)
+  const best = seesPrices ? bestQuote(data, today) : null
+  const acts = bandActs(group, { ...may, best: best !== null })
+  const person = (name: string | null, none: string) => name ?? <span className="font-normal text-muted-foreground">{none}</span>
+  const facts: { key: string; label: string; value: ReactNode }[] = [
+    { key: "by", label: td("requestedBy"), value: person(data.requestedBy, t("nobodyKnown")) },
+    ...(data.status === "draft" ? [] : [{ key: "buyer", label: td("assignee"), value: person(data.assignedTo, t("nobodyTook")) }]),
+    { key: "made", label: tc("created"), value: day(data.createdAt) },
+  ]
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-6">
-      <Link href="/procurement/requests" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />{tc("back")}</Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">{data.number} · {data.title}</h1>
-            <RequestStatusBadge status={data.status} />
-            <MadeThrough type="purchase_request" id={data.id} />
-          </div>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {data.deal && <span>{tc("deal")}: <Link href={`/deals/${data.deal.id}`} className="text-primary hover:underline">{data.deal.name}</Link></span>}
-            <span>{tc("neededBy")}: {formatDay(data.neededBy, locale)}</span>
-          </div>
-          {data.note && <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm">{data.note}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canRequest && data.status === "draft" && <Button disabled={busy} onClick={() => patch({ status: "submitted" })}>{t("send")}</Button>}
-          {canPurchase && data.status === "submitted" && <Button disabled={busy} onClick={() => patch({ status: "in_progress" })}>{t("take")}</Button>}
-          {canPurchase && ["submitted", "in_progress", "ordered"].includes(data.status) && <Button variant="outline" disabled={busy} onClick={() => patch({ status: "closed" })}>{t("close")}</Button>}
-          {canRequest && ["draft", "submitted", "in_progress"].includes(data.status) && data.status !== "draft" && (
-            <Button variant="outline" disabled={busy} onClick={() => { if (window.confirm(t("confirmCancel"))) void patch({ status: "cancelled" }) }}>{t("cancelRequest")}</Button>
-          )}
-          {canRequest && data.status === "draft" && <Button variant="outline" disabled={busy} onClick={remove}>{t("delete")}</Button>}
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4 py-4" data-testid="request-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{back}<MadeThrough type="purchase_request" id={data.id} /></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpButton slug="procurement-requests" variant="label" className="max-[640px]:h-11 max-[640px]:!rounded-xl max-[640px]:px-3 max-[640px]:[&_svg]:mr-1" />
+          <MoreActions
+            className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3"
+            items={[
+              ...(may.purchase && isOpen(data.status) && !acts.includes("close") ? [{ id: "close", icon: <PackageCheck />, label: t("closeRequest"), sub: t("closeSub"), testId: "request-more-close", onClick: () => setAsking({ kind: "close" }) }] : []),
+              ...(may.request && ["submitted", "in_progress"].includes(data.status) ? [{ id: "cancel", icon: <Ban />, label: td("cancelRequest"), sub: t("cancelSub"), danger: true, testId: "request-more-cancel", onClick: () => setAsking({ kind: "cancel" }) }] : []),
+              ...(may.request && data.status === "draft" ? [{ id: "delete", icon: <Trash2 />, label: td("delete"), sub: t("deleteSub"), danger: true, testId: "request-more-delete", onClick: () => setDeleteOpen(true) }] : []),
+            ]}
+          />
         </div>
       </div>
 
-      {data.dealChangedAt && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {tc("dealChanged")}
-          {canPurchase && <Button size="sm" variant="outline" disabled={busy} onClick={() => patch({ acknowledgeDealChange: true })}>{tc("acknowledge")}</Button>}
-        </div>
-      )}
+      <RequestHero
+        request={data} group={group} best={best} may={may} seesPrices={seesPrices} busy={busy} asking={asking} onAsk={setAsking} onYes={onYes}
+        onAct={(act) => {
+          if (act === "quote") setQuoteOpen(true)
+          else if (act === "compare") document.getElementById("request-quotes")?.scrollIntoView({ behavior: "smooth" })
+          else patch(act === "seen" ? { acknowledgeDealChange: true } : { status: act === "send" ? "submitted" : "in_progress" })
+        }}
+      />
 
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{t("quotesTitle")}</h2>
-          {canPurchase && open && <Button size="sm" onClick={() => setQuoteOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("addQuote")}</Button>}
-        </div>
-        {!seesPrices && <p className="text-xs text-muted-foreground">{t("pricesHidden")}</p>}
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{tc("item")}</th>
-                <th className="px-4 py-2 font-medium text-right">{tc("quantity")}</th>
-                {data.quotes.map((quote) => (
-                  <th key={quote.id} className={`px-4 py-2 font-medium text-right ${quote.status === "rejected" ? "opacity-50" : ""}`}>
-                    <div className="text-foreground">{quote.supplier.name}</div>
-                    <div className="text-xs font-normal">{quote.leadTimeDays !== null ? t("days", { count: quote.leadTimeDays }) : ""}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((item) => (
-                <tr key={item.id} className="border-t">
-                  <td className="px-4 py-2">{item.name}{item.unit ? <span className="text-muted-foreground"> · {item.unit}</span> : null}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatQuantity(item.quantity, locale)}</td>
-                  {data.quotes.map((quote) => {
-                    const line = quote.items.find((q) => q.requestItemId === item.id)
-                    const isBest = seesPrices && line?.unitPrice !== null && line !== undefined && quote.status !== "rejected" && Number(line.unitPrice) === best.get(item.id) && data.quotes.length > 1
-                    return (
-                      <td key={quote.id} className={`px-4 py-2 text-right tabular-nums ${quote.status === "rejected" ? "opacity-50" : ""} ${isBest ? "bg-green-50 font-semibold text-green-800 dark:bg-green-950/40 dark:text-green-300" : ""}`}>
-                        {line ? (seesPrices ? formatMoney(line.unitPrice, quote.currency, locale) : "✓") : <span className="text-xs text-muted-foreground">{t("notQuoted")}</span>}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-              {data.quotes.length > 0 && (
-                <tr className="border-t bg-muted/30">
-                  <td className="px-4 py-2 font-medium" colSpan={2}>{t("quoteTotal")}</td>
-                  {data.quotes.map((quote) => (
-                    <td key={quote.id} className="px-4 py-2 text-right">
-                      {seesPrices && <div className="font-semibold tabular-nums">{formatMoney(quoteTotal(quote), quote.currency, locale)}</div>}
-                      <div className="mt-1 flex flex-wrap justify-end gap-1">
-                        {quote.status === "selected" && <span className="text-xs text-green-700">{t("selected")}</span>}
-                        {canPurchase && open && quote.status !== "rejected" && <Button size="sm" disabled={busy} onClick={() => makeOrder(quote.id)}>{t("makeOrder")}</Button>}
-                        {canPurchase && quote.status === "received" && <Button size="sm" variant="ghost" disabled={busy} onClick={() => quoteAction(quote.id, "rejected")}>{t("reject")}</Button>}
-                        {canPurchase && quote.status === "rejected" && <Button size="sm" variant="ghost" disabled={busy} onClick={() => quoteAction(quote.id, "received")}>{t("restore")}</Button>}
-                      </div>
-                    </td>
-                  ))}
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {data.quotes.length === 0 && <p className="text-sm text-muted-foreground">{t("noQuotes")}</p>}
-      </section>
+      <RequestQuotes
+        request={data} best={best} canPurchase={may.purchase} seesPrices={seesPrices} addHere={!acts.includes("quote")} busy={busy}
+        onAdd={() => setQuoteOpen(true)} onOrder={(quote) => setAsking({ kind: "order", quote })}
+        onQuote={(quoteId, status) => void change(`/api/v1/procurement/quotes/${quoteId}`, "PATCH", { status }, () => {})}
+      />
 
-      {data.orders.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("ordersTitle")}</h2>
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-sm">
-              <tbody>
-                {data.orders.map((order) => (
-                  <tr key={order.id} className="border-t first:border-t-0">
-                    <td className="px-4 py-2"><Link href={`/procurement/orders/${order.id}`} className="font-medium text-primary hover:underline">{order.number}</Link></td>
-                    <td className="px-4 py-2">{order.supplier.name}</td>
-                    <td className="px-4 py-2"><OrderStatusBadge status={order.status} /> {order.overdueAt && order.status !== "received" && order.status !== "cancelled" && <LateBadge />}</td>
-                    <td className="px-4 py-2">{tc("expected")}: {formatDay(order.expectedDeliveryAt, locale)}</td>
-                    {seesPrices && <td className="px-4 py-2 text-right tabular-nums">{formatMoney(order.totalAmount, order.currency, locale)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      <div className="grid items-start gap-4 @[860px]:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+        {data.orders.length > 0 && (
+          <Block title={td("ordersTitle")} testId="request-orders">
+            <ul className="divide-y">
+              {data.orders.map((order) => {
+                const row = (
+                  <>
+                    <span className="grid min-w-0 flex-1 gap-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{order.number}<OrderStatusBadge status={order.status} />{isLate(order) && <LateBadge />}</span>
+                      <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{order.supplier.name}{order.expectedDeliveryAt && ` · ${t("expectedShort", { day: day(order.expectedDeliveryAt) })}`}</span>
+                    </span>
+                    {seesPrices && order.totalAmount !== null && <span className="shrink-0 font-semibold tabular-nums">{sumText(Number(order.totalAmount), order.currency, locale)}</span>}
+                  </>
+                )
+                return (
+                  <li key={order.id} data-testid={`request-order-${order.id}`}>
+                    {may.readOrders ? <Link href={`/procurement/orders/${order.id}`} className="-mx-2 flex min-h-14 items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{row}<ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /></Link> : <div className="flex min-h-14 items-center gap-3 py-3">{row}</div>}
+                  </li>
+                )
+              })}
+            </ul>
+          </Block>
+        )}
+        <Block title={t("about")} testId="request-about" className={cnWide(data.orders.length === 0)}>
+          <dl className={`grid gap-x-6 gap-y-3 ${data.orders.length === 0 ? "@[640px]:grid-cols-3" : ""}`}>
+            {facts.map((fact) => <div key={fact.key} className="min-w-0"><dt className="text-sm text-muted-foreground">{fact.label}</dt><dd className="font-semibold [overflow-wrap:anywhere]" data-testid={`request-fact-${fact.key}`}>{fact.value}</dd></div>)}
+          </dl>
+          {data.note && <p className="mt-3 max-w-[80ch] whitespace-pre-wrap border-t pt-3 [overflow-wrap:anywhere]" data-testid="request-note">{data.note}</p>}
+        </Block>
+      </div>
 
       <QuoteCreateDialog open={quoteOpen} onOpenChange={setQuoteOpen} requestId={data.id} items={data.items} onCreated={() => void load()} />
+      <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={remove} title={td("confirmDelete")} itemName={data.title} />
     </div>
   )
 }
+
+/** Without orders the facts take the whole row. */
+const cnWide = (alone: boolean) => (alone ? "@[860px]:col-span-2" : "")

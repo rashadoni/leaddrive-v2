@@ -100,7 +100,7 @@ const TIPS: Record<string, Tip[]> = {
     { id: "inbox-davinci", titleKey: "inboxDavinciTitle", descKey: "inboxDavinciDesc", ctaKey: "inboxDavinciCta", href: "/ai-command-center" },
   ],
   invoices: [
-    { id: "invoice-recurring", titleKey: "invRecTitle", descKey: "invRecDesc", ctaKey: "invRecCta", href: "/invoices/recurring" },
+    { id: "invoice-recurring", titleKey: "invRecTitle", descKey: "invRecDesc", ctaKey: "invRecCta", href: "/invoices?view=monthly" },
     { id: "invoice-partial", titleKey: "invPartTitle", descKey: "invPartDesc", ctaKey: "invPartCta", href: "/invoices" },
     { id: "invoice-journey", titleKey: "invJourneyTitle", descKey: "invJourneyDesc", ctaKey: "invJourneyCta", href: "/settings/ai-automation" },
   ],

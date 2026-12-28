@@ -43,7 +43,7 @@ export default function InvoicesHelpAz() {
           <p><HelpKey>Müştərilər</HelpKey>: kim borcludur və ən köhnə borcu neçə gündür. <HelpKey>Hesabları</HelpKey> basanda onun hesabları açılır.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p><HelpKey>Hər ay</HelpKey>: özü yaranan hesablar. Sağdakı açar dayandırır və yenidən işə salır, <HelpKey>Dəyiş</HelpKey> şərtləri açır.</p>
+          <p><HelpKey>Hər ay</HelpKey>: özü yaranan hesablar, nə qədər və hansı günlər. <HelpKey>Aç</HelpKey> müştərinin bütün aylarını göstərir; qiymət də orada dəyişir, ay da orada buraxılır, hesab da orada dayandırılır.</p>
         </HelpStep>
         <HelpStep n={3}>
           <p><HelpKey>Rəqəmlər</HelpKey> qrafikləri, <HelpKey>Excel</HelpKey> seçilmiş hesabları fayl kimi açır.</p>

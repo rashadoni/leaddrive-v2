@@ -30,6 +30,8 @@ export interface ActionInvoice {
   phone: string | null
   /** The language of the document: the customer reads it. */
   language?: string | null
+  /** The day the customer says they paid on: the form of the payment starts with it. */
+  paidOn?: string | null
 }
 export type InvoiceAct = "remind" | "pay" | "send"
 interface FormProps { invoice: ActionInvoice; dark?: boolean; onDone: () => void; onClose: () => void }
@@ -58,8 +60,8 @@ function PayForm({ invoice, dark, onDone, onClose }: FormProps) {
   const { canDelete } = useInvoiceAccess()
   const id = useId()
   const [sum, setSum] = useState(() => words.money(invoice.balance, invoice.currency).replace(/\s*[^\d\s.,\u00a0]+$/, "").trim())
-  const [when, setWhen] = useState<"today" | "yesterday" | "other">("today")
-  const [date, setDate] = useState(localDay(-2))
+  const [when, setWhen] = useState<"today" | "yesterday" | "other">(() => (!invoice.paidOn || invoice.paidOn >= localDay() ? "today" : invoice.paidOn === localDay(-1) ? "yesterday" : "other"))
+  const [date, setDate] = useState(() => (invoice.paidOn && invoice.paidOn < localDay(-1) ? invoice.paidOn : localDay(-2)))
   const [method, setMethod] = useState<(typeof METHODS)[number]>("bank_transfer")
   const [reference, setReference] = useState("")
   const [busy, setBusy] = useState(false)

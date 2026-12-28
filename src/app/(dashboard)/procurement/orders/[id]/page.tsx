@@ -1,371 +1,173 @@
 "use client"
 
 /**
- * One purchase order (tasks 3.3–3.6): lines with what arrived, the approval
- * chain of the current revision, the actions its status allows, and history.
- * A button the server would refuse is not drawn — the same rules as the API
- * (`mayActOnStep`, the status sets in order-status.ts).
+ * The card of one supplier order (tasks 3.3–3.6), since 2026-12-28 in the look of the request card: the dark band says how
+ * the order stands and what to do now, below — the lines with what arrived, who approves, the supplier and the history.
+ * A button the server would refuse is not drawn: the rules are the API's own (`mayActOnStep`, the status sets), gathered in
+ * `components/procurement/order-card/model.ts`.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, FileDown, Loader2 } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { ArrowLeft, Ban, CalendarClock, Factory, FileDown, Mail, PackageCheck, RotateCw, Truck } from "lucide-react"
 import { toast } from "sonner"
+import { HelpButton } from "@/components/help/help-button"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
+import { OrderAbout, OrderApproval, OrderHistory, OrderLines } from "@/components/procurement/order-card/order-blocks"
+import { ReceiveDialog, SendDialog, type Letter } from "@/components/procurement/order-card/order-dialogs"
+import { OrderHero, type OrderAsk } from "@/components/procurement/order-card/order-hero"
+import { allowedActs, bandActs, isEditable, pendingStep, refusalKey, type OrderAct, type OrderDetail, type OrderStep } from "@/components/procurement/order-card/model"
+import { OrderLinesDialog } from "@/components/procurement/order-lines-dialog"
+import { MoreActions } from "@/components/record-actions/record-actions"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { OrderStatusBadge, LateBadge } from "@/components/procurement/status-badge"
-import { OrderLinesDialog, type EditableLine } from "@/components/procurement/order-lines-dialog"
-import { dayInputValue, formatDay, formatMoney, formatQuantity } from "@/components/procurement/format"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { CANCELLABLE_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, RECEIVABLE_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { mayActOnStep } from "@/lib/procurement/approval"
-
-interface OrderItem { id: string; name: string; unit: string | null; quantity: string; unitPrice: string | null; total: string | null; receivedQuantity: string; requestItemId: string | null; dealLineItemId: string | null }
-interface Step { id: string; stepNo: number; revision: number; approverRole: string | null; approverUserId: string | null; status: string; actedById: string | null; actedAt: string | null; comment: string | null }
-interface OrderEvent { id: string; type: string; fromStatus: string | null; toStatus: string | null; actorId: string | null; data: Record<string, unknown> | null; createdAt: string }
-interface OrderDetail {
-  id: string; number: string; status: string; currency: string; totalAmount: string | null; revision: number
-  expectedDeliveryAt: string | null; late: boolean; dealChangedAt: string | null; note: string | null; cancelReason: string | null; createdById: string | null
-  supplier: { id: string; name: string; email: string | null; phone: string | null }
-  /** Names of the people in the approval chain, by id (the steps store ids). */
-  people?: Record<string, string>
-  deal: { id: string; name: string } | null
-  request: { id: string; number: string; title: string } | null
-  items: OrderItem[]; approvals: Step[]; events: OrderEvent[]
-}
-
-type Prompt = { kind: "reject" | "cancel" | "date"; title: string } | null
 
 export default function PurchaseOrderPage() {
   const { id } = useParams<{ id: string }>()
-  const t = useTranslations("procurement.orderDetail")
+  const router = useRouter()
+  const t = useTranslations("procurement.orderCard")
+  const td = useTranslations("procurement.orderDetail")
   const tc = useTranslations("procurement.common")
   const tr = useTranslations("procurement.common.role")
-  const tst = useTranslations("procurement.common.stepStatus")
-  const tos = useTranslations("procurement.common.orderStatus")
-  const locale = useLocale()
   const { data: session } = useSession()
   const user = session?.user as { id?: string; role?: string } | undefined
-  const role = (user?.role || "viewer") as Role
-  const me = user?.id || ""
-  const canPurchase = checkPermission(role, "procurement", "write")
-  const seesPrices = checkPermission(role, "procurement-costs", "read")
+  const role = (user?.role || "viewer") as Role, me = user?.id || ""
+  const purchase = checkPermission(role, "procurement", "write"), prices = checkPermission(role, "procurement-costs", "read")
 
   const [order, setOrder] = useState<OrderDetail | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [problem, setProblem] = useState<"missing" | "failed" | null>(null)
   const [busy, setBusy] = useState(false)
-  const [prompt, setPrompt] = useState<Prompt>(null)
-  const [promptText, setPromptText] = useState("")
-  const [promptDate, setPromptDate] = useState("")
-  const [receiveOpen, setReceiveOpen] = useState(false)
-  const [receiving, setReceiving] = useState<Record<string, string>>({})
-  const [linesOpen, setLinesOpen] = useState(false)
-  // «Send to supplier»: mark sent, and optionally e-mail the PDF (or e-mail it again).
+  const [asking, setAsking] = useState<OrderAsk | null>(null)
   const [sendMode, setSendMode] = useState<"send" | "email" | null>(null)
-  const [emailOn, setEmailOn] = useState(true)
-  const [emailTo, setEmailTo] = useState("")
-  const [emailLang, setEmailLang] = useState("az")
-  const [emailMessage, setEmailMessage] = useState("")
+  const [receiveOpen, setReceiveOpen] = useState(false)
+  const [linesOpen, setLinesOpen] = useState(false)
   const reads = useRef(0)
+  const url = `/api/v1/procurement/orders/${id}`
 
   const load = useCallback(async () => {
     const read = ++reads.current
+    let status = 0
     try {
       const res = await fetch(`/api/v1/procurement/orders/${id}`)
-      if (!res.ok) throw new Error(String(res.status))
-      const body = await res.json()
-      if (read === reads.current) setOrder(body.data)
+      status = res.status
+      if (!res.ok) throw new Error(String(status))
+      const body = await res.json() as { data: OrderDetail }
+      if (read === reads.current) { setOrder(body.data); setProblem(null) }
     } catch {
-      if (read === reads.current) toast.error(tc("loadFailed"))
-    } finally {
-      if (read === reads.current) setLoading(false)
+      if (read === reads.current) setProblem(status === 404 ? "missing" : "failed")
     }
-  }, [id, tc])
-
+  }, [id])
   useEffect(() => { void load() }, [load])
 
-  const call = async (url: string, method: string, body: unknown) => {
+  /** Every change: a refusal is said in words and leaves what was typed on the screen; the card then shows what the server holds. */
+  const change = async (path: string, method: "POST" | "PATCH", body: unknown, done: (out: { emailed?: boolean }) => void) => {
     setBusy(true)
     try {
-      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      const out = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(out?.code === "NOT_YOUR_STEP" ? t("notYours") : out?.code === "STALE" ? t("stale") : out?.error || tc("saveFailed"))
-        return false
+      const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const out = await res.json().catch(() => ({})) as { code?: string; data?: { emailed?: boolean } }
+      // A letter that did not leave answers 502 and says so in `emailed`.
+      if (res.ok || out.data?.emailed === false) done(out.data ?? {})
+      else {
+        const why = refusalKey(res.status, out.code)
+        toast.error(t(`refused.${why}`))
+        // The order is no longer what the open question was about.
+        if (why === "moved") { setAsking(null); setSendMode(null); setReceiveOpen(false) }
       }
-      toast.success(tc("saved"))
-      return true
+    } catch {
+      toast.error(t("refused.other"))
     } finally {
       setBusy(false)
       void load()
     }
   }
+  const saved = () => { toast.success(tc("saved")); setAsking(null) }
+  const act = (action: string, comment?: string) => void change(`${url}/actions`, "POST", { action, ...(comment ? { comment } : {}) }, saved)
 
-  const act = (action: string, comment?: string) => call(`/api/v1/procurement/orders/${id}/actions`, "POST", { action, ...(comment ? { comment } : {}) })
-
-  if (loading) return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-  if (!order) return null
-
-  const status = order.status as PurchaseOrderStatus
-  const current = order.approvals.find((step) => step.status === "pending")
-  const mayDecide = status === "pending_approval" && !!current && mayActOnStep(current, order, { userId: me, role })
-  const approverName = (step: Step) => (step.approverUserId ? (order.people?.[step.approverUserId] || step.approverUserId) : step.approverRole ? (tr.has(step.approverRole) ? tr(step.approverRole as never) : step.approverRole) : "—")
-
-  const submitPrompt = async () => {
-    if (!prompt) return
-    if (prompt.kind === "date") {
-      if (!promptDate) return
-      const ok = await call(`/api/v1/procurement/orders/${id}`, "PATCH", { expectedDeliveryAt: promptDate, ...(promptText.trim() ? { deliveryNote: promptText.trim() } : {}) })
-      if (ok) setPrompt(null)
-      return
-    }
-    if (!promptText.trim()) return
-    const ok = await act(prompt.kind, promptText.trim())
-    if (ok) setPrompt(null)
+  const onAct = (what: OrderAct) => {
+    if (what === "send" || what === "email") setSendMode(what)
+    else if (what === "receive") setReceiveOpen(true)
+    else if (what === "lines") setLinesOpen(true)
+    else if (what === "reject" || what === "cancel" || what === "date") setAsking(what)
+    else if (what === "seen") void change(url, "PATCH", { acknowledgeDealChange: true }, saved)
+    else act(what)
   }
-
-  function openSend(mode: "send" | "email") {
-    setEmailOn(seesPrices && Boolean(order?.supplier.email))
-    setEmailTo(order?.supplier.email ?? "")
-    setEmailLang(locale === "ru" || locale === "en" ? locale : "az")
-    setEmailMessage("")
-    setSendMode(mode)
+  const onYes = (ask: OrderAsk, answer: { text: string; day: string }) => {
+    if (ask === "date") void change(url, "PATCH", { expectedDeliveryAt: answer.day, ...(answer.text ? { deliveryNote: answer.text } : {}) }, saved)
+    else act(ask, answer.text)
   }
-
-  const submitSend = async () => {
-    const email = (sendMode === "email" || emailOn) && emailTo.trim()
-    setBusy(true)
-    try {
-      const res = sendMode === "email"
-        ? await fetch(`/api/v1/procurement/orders/${id}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: emailTo.trim(), lang: emailLang, ...(emailMessage.trim() ? { message: emailMessage.trim() } : {}) }) })
-        : await fetch(`/api/v1/procurement/orders/${id}/actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "send", ...(email ? { emailTo: emailTo.trim(), emailLang, ...(emailMessage.trim() ? { emailMessage: emailMessage.trim() } : {}) } : {}) }) })
-      const out = await res.json().catch(() => ({}))
-      if (sendMode === "send" && !res.ok) { toast.error(out?.error || tc("saveFailed")); return }
-      if (email || sendMode === "email") {
-        if (out?.data?.emailed) toast.success(t("emailed"))
-        else toast.error(t("emailFailed"))
-      } else {
-        toast.success(tc("saved"))
-      }
+  const onSend = (letter: Letter | null) => {
+    const mode = sendMode
+    const done = (out: { emailed?: boolean }) => {
+      if (!letter) toast.success(tc("saved"))
+      else if (out.emailed) toast.success(td("emailed"))
+      else toast.error(mode === "send" ? td("emailFailed") : t("mailFailedNow"))
       setSendMode(null)
-    } finally {
-      setBusy(false)
-      void load()
     }
+    if (mode === "email" && letter) void change(`${url}/email`, "POST", { to: letter.to, lang: letter.lang, ...(letter.message ? { message: letter.message } : {}) }, done)
+    else void change(`${url}/actions`, "POST", { action: "send", ...(letter ? { emailTo: letter.to, emailLang: letter.lang, ...(letter.message ? { emailMessage: letter.message } : {}) } : {}) }, done)
   }
 
-  const submitReceive = async () => {
-    const items = Object.entries(receiving).filter(([, value]) => Number(value) > 0).map(([itemId, value]) => ({ itemId, quantity: Number(value) }))
-    if (items.length === 0) { toast.error(t("receiveNone")); return }
-    const ok = await call(`/api/v1/procurement/orders/${id}/receive`, "POST", { items })
-    if (ok) setReceiveOpen(false)
+  const back = <Button variant="ghost" className="h-11 rounded-xl px-3" onClick={() => router.push("/procurement/orders")}><ArrowLeft className="mr-2 h-4 w-4" />{t("back")}</Button>
+
+  if (!order) {
+    if (!problem) return <div className="mx-auto w-full max-w-[1400px] animate-pulse space-y-4 py-4"><div className="h-11 w-48 rounded-xl bg-muted" /><div className="h-72 rounded-3xl bg-muted" /></div>
+    return (
+      <div className="grid justify-items-center gap-3 py-16 text-center text-muted-foreground" data-testid={`order-${problem}`}>
+        <p>{t(problem)}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {problem === "failed" && <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setProblem(null); void load() }}><RotateCw className="mr-2 h-4 w-4" />{t("again")}</Button>}
+          {back}
+        </div>
+      </div>
+    )
   }
 
-  const saveLines = async (lines: EditableLine[]) => {
-    const ok = await call(`/api/v1/procurement/orders/${id}`, "PATCH", { items: lines })
-    if (ok) setLinesOpen(false)
-  }
-
-  const eventText = (event: OrderEvent) => {
-    const label = t.has(`event.${event.type}`) ? t(`event.${event.type}` as never) : event.type
-    if (event.type === "status" && event.toStatus) return `${label}: ${tos.has(event.toStatus) ? tos(event.toStatus as never) : event.toStatus}`
-    if (event.type === "approval" && event.data) return `${label} ${String(event.data.stepNo)} — ${t(`decision.${String(event.data.decision)}` as never)}${event.data.comment ? `: ${String(event.data.comment)}` : ""}`
-    if (event.type === "emailed" && event.data) return `${label}: ${String(event.data.to ?? "")}${event.data.ok === false ? " ✗" : ""}`
-    if (event.type === "delivery_date" && event.data) return `${label}: ${formatDay(String(event.data.to ?? ""), locale)}${event.data.note ? ` — ${String(event.data.note)}` : ""}`
-    return label
-  }
+  const step = pendingStep(order)
+  const may = { purchase, prices, decide: order.status === "pending_approval" && step !== null && mayActOnStep(step, order, { userId: me, role }) }
+  const allowed = allowedActs(order, may), shown = bandActs(order, may)
+  const rest = (what: OrderAct) => allowed.has(what) && !shown.includes(what)
+  const approver = (one: OrderStep) => (one.approverUserId ? order.people?.[one.approverUserId] || t("someone") : one.approverRole && tr.has(one.approverRole) ? tr(one.approverRole as never) : one.approverRole || t("someone"))
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-6">
-      <Link href="/procurement/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />{tc("back")}</Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">{order.number} · {order.supplier.name}</h1>
-            <OrderStatusBadge status={order.status} />
-            {order.late && <LateBadge />}
-            <MadeThrough type="purchase_order" id={order.id} />
-            {order.revision > 1 && <span className="text-xs text-muted-foreground">{t("revision", { n: order.revision })}</span>}
-          </div>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {order.deal && <span>{tc("deal")}: <Link href={`/deals/${order.deal.id}`} className="text-primary hover:underline">{order.deal.name}</Link></span>}
-            {order.request && <span><Link href={`/procurement/requests/${order.request.id}`} className="text-primary hover:underline">{order.request.number}</Link></span>}
-            <span>{tc("expected")}: {formatDay(order.expectedDeliveryAt, locale)}</span>
-            {seesPrices && <span className="font-medium text-foreground">{tc("total")}: {formatMoney(order.totalAmount, order.currency, locale)}</span>}
-          </div>
-          {order.cancelReason && <p className="mt-2 text-sm text-muted-foreground">{order.cancelReason}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canPurchase && EDITABLE_STATUSES.includes(status) && <Button disabled={busy} onClick={() => act("submit")}>{t("submit")}</Button>}
-          {mayDecide && <Button disabled={busy} onClick={() => act("approve")}>{t("approve")}</Button>}
-          {mayDecide && <Button variant="outline" disabled={busy} onClick={() => { setPromptText(""); setPrompt({ kind: "reject", title: t("rejectReason") }) }}>{t("reject")}</Button>}
-          {canPurchase && status === "approved" && <Button disabled={busy} onClick={() => openSend("send")}>{t("send")}</Button>}
-          {canPurchase && seesPrices && ["sent", "in_production", "in_transit", "partially_received"].includes(status) && <Button variant="outline" disabled={busy} onClick={() => openSend("email")}>{t("emailAgain")}</Button>}
-          {canPurchase && MANUAL_TRANSITIONS.in_production.includes(status) && <Button variant="outline" disabled={busy} onClick={() => act("in_production")}>{t("inProduction")}</Button>}
-          {canPurchase && MANUAL_TRANSITIONS.in_transit.includes(status) && <Button variant="outline" disabled={busy} onClick={() => act("in_transit")}>{t("inTransit")}</Button>}
-          {canPurchase && RECEIVABLE_STATUSES.includes(status) && <Button disabled={busy} onClick={() => { setReceiving({}); setReceiveOpen(true) }}>{t("receive")}</Button>}
-          {canPurchase && !["received", "cancelled"].includes(status) && (
-            <Button variant="outline" disabled={busy} onClick={() => { setPromptText(""); setPromptDate(dayInputValue(order.expectedDeliveryAt)); setPrompt({ kind: "date", title: t("changeDate") }) }}>{t("changeDate")}</Button>
-          )}
-          {seesPrices && <Button variant="outline" asChild><a href={`/api/v1/procurement/orders/${id}/pdf`} target="_blank" rel="noreferrer"><FileDown className="mr-1 h-4 w-4" />{t("pdf")}</a></Button>}
-          {canPurchase && CANCELLABLE_STATUSES.includes(status) && <Button variant="ghost" disabled={busy} onClick={() => { setPromptText(""); setPrompt({ kind: "cancel", title: t("cancelReason") }) }}>{t("cancelOrder")}</Button>}
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4 py-4" data-testid="order-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{back}<MadeThrough type="purchase_order" id={order.id} /></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpButton slug="procurement-orders" variant="label" className="max-[640px]:h-11 max-[640px]:!rounded-xl max-[640px]:px-3 max-[640px]:[&_svg]:mr-1" />
+          {prices && <Button variant="outline" asChild className="h-11 rounded-xl px-3"><a href={`${url}/pdf`} target="_blank" rel="noreferrer" data-testid="order-pdf"><FileDown className="mr-1.5 h-4 w-4" />{td("pdf")}</a></Button>}
+          <MoreActions
+            className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3"
+            items={[
+              ...(rest("receive") ? [{ id: "receive", icon: <PackageCheck />, label: td("receive"), sub: t("receiveSub"), testId: "order-more-receive", onClick: () => onAct("receive") }] : []),
+              ...(rest("in_production") ? [{ id: "production", icon: <Factory />, label: t("making"), sub: t("makingSub"), testId: "order-more-in_production", onClick: () => onAct("in_production") }] : []),
+              ...(rest("in_transit") ? [{ id: "transit", icon: <Truck />, label: t("onTheWay"), sub: t("onTheWaySub"), testId: "order-more-in_transit", onClick: () => onAct("in_transit") }] : []),
+              ...(rest("date") ? [{ id: "date", icon: <CalendarClock />, label: td("changeDate"), sub: t("dateSub"), testId: "order-more-date", onClick: () => onAct("date") }] : []),
+              ...(rest("email") ? [{ id: "email", icon: <Mail />, label: td("emailAgain"), sub: t("emailSub"), testId: "order-more-email", onClick: () => onAct("email") }] : []),
+              ...(rest("cancel") ? [{ id: "cancel", icon: <Ban />, label: td("cancelOrder"), sub: t("cancelSub"), danger: true, testId: "order-more-cancel", onClick: () => onAct("cancel") }] : []),
+            ]}
+          />
         </div>
       </div>
 
-      {order.dealChangedAt && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {tc("dealChanged")}
-          {canPurchase && <Button size="sm" variant="outline" disabled={busy} onClick={() => call(`/api/v1/procurement/orders/${id}`, "PATCH", { acknowledgeDealChange: true })}>{tc("acknowledge")}</Button>}
-        </div>
-      )}
+      <OrderHero order={order} may={may} me={me} busy={busy} asking={asking} onAsk={setAsking} onYes={onYes} onAct={onAct} approver={approver} mayOpenRequest={checkPermission(role, "purchase-requests", "read")} />
 
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{t("items")}</h2>
-          {canPurchase && seesPrices && EDITABLE_STATUSES.includes(status) && <Button size="sm" variant="outline" onClick={() => setLinesOpen(true)}>{t("editLines")}</Button>}
+      <div className="grid items-start gap-4 @[860px]:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+        {/* One column on a phone: whom to call and who decides stand above the long history. */}
+        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4">
+          <OrderLines order={order} seesPrices={prices} mayEdit={isEditable(order) && rest("lines")} onEdit={() => setLinesOpen(true)} />
+          <div className="order-last min-w-0"><OrderHistory order={order} /></div>
         </div>
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{tc("item")}</th>
-                <th className="px-4 py-2 text-right font-medium">{tc("quantity")}</th>
-                {seesPrices && <th className="px-4 py-2 text-right font-medium">{tc("price")}</th>}
-                {seesPrices && <th className="px-4 py-2 text-right font-medium">{tc("amount")}</th>}
-                <th className="px-4 py-2 text-right font-medium">{t("received")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {order.items.map((item) => (
-                <tr key={item.id} className="border-t">
-                  <td className="px-4 py-2">{item.name}{item.unit ? <span className="text-muted-foreground"> · {item.unit}</span> : null}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatQuantity(item.quantity, locale)}</td>
-                  {seesPrices && <td className="px-4 py-2 text-right tabular-nums">{formatMoney(item.unitPrice, null, locale)}</td>}
-                  {seesPrices && <td className="px-4 py-2 text-right tabular-nums">{formatMoney(item.total, null, locale)}</td>}
-                  <td className="px-4 py-2 text-right tabular-nums">{formatQuantity(item.receivedQuantity, locale)} / {formatQuantity(item.quantity, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {EDITABLE_STATUSES.includes(status) && <p className="text-xs text-muted-foreground">{t("editHint")}</p>}
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("approvals")}</h2>
-          <p className="text-xs text-muted-foreground">{t("approvalHint")}</p>
-          {order.approvals.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : (
-            <ol className="space-y-1">
-              {order.approvals.map((step) => (
-                <li key={step.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
-                  <span>{step.stepNo}. {approverName(step)}</span>
-                  <span className="text-muted-foreground">{tst.has(step.status) ? tst(step.status as never) : step.status}{step.actedAt ? ` · ${formatDay(step.actedAt, locale)}` : ""}{step.comment ? ` — ${step.comment}` : ""}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("history")}</h2>
-          <ul className="space-y-1 text-sm">
-            {order.events.map((event) => (
-              <li key={event.id} className="flex gap-3">
-                <span className="w-28 shrink-0 text-muted-foreground">{formatDay(event.createdAt, locale)}</span>
-                <span>{eventText(event)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
       </div>
 
-      <Dialog open={!!prompt} onOpenChange={(next) => { if (!next && !busy) setPrompt(null) }}>
-        <DialogHeader><DialogTitle>{prompt?.title}</DialogTitle></DialogHeader>
-        <DialogContent>
-          <div className="space-y-3">
-            {prompt?.kind === "date" && <Input type="date" aria-label={tc("expected")} value={promptDate} onChange={(e) => setPromptDate(e.target.value)} />}
-            {(prompt?.kind !== "date" || !EDITABLE_STATUSES.includes(status)) && (
-              <Input aria-label={prompt?.kind === "date" ? t("dateReason") : prompt?.title} placeholder={prompt?.kind === "date" ? t("dateReason") : ""} value={promptText} maxLength={500} onChange={(e) => setPromptText(e.target.value)} />
-            )}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setPrompt(null)} disabled={busy}>{tc("cancel")}</Button>
-          <Button type="button" onClick={submitPrompt} disabled={busy}>{tc("save")}</Button>
-        </DialogFooter>
-      </Dialog>
-
-      <Dialog open={receiveOpen} onOpenChange={(next) => { if (!busy) setReceiveOpen(next) }} widthClassName="max-w-[40rem]">
-        <DialogHeader><DialogTitle>{t("receiveTitle")}</DialogTitle></DialogHeader>
-        <DialogContent>
-          <div className="space-y-2">
-            {order.items.map((item) => {
-              const remaining = Number(item.quantity) - Number(item.receivedQuantity)
-              return (
-                <div key={item.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
-                  <Label htmlFor={`receive-${item.id}`}>{item.name} <span className="text-xs text-muted-foreground">({t("remaining")}: {formatQuantity(remaining, locale)})</span></Label>
-                  <Input id={`receive-${item.id}`} type="number" min="0" max={remaining} step="any" disabled={remaining <= 0} value={receiving[item.id] ?? ""} onChange={(e) => setReceiving((all) => ({ ...all, [item.id]: e.target.value }))} />
-                </div>
-              )
-            })}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setReceiveOpen(false)} disabled={busy}>{tc("cancel")}</Button>
-          <Button type="button" onClick={submitReceive} disabled={busy}>{t("receive")}</Button>
-        </DialogFooter>
-      </Dialog>
-
-      <Dialog open={sendMode !== null} onOpenChange={(next) => { if (!next && !busy) setSendMode(null) }} widthClassName="max-w-[36rem]">
-        <DialogHeader><DialogTitle>{sendMode === "email" ? t("emailAgain") : t("sendTitle")}</DialogTitle></DialogHeader>
-        <DialogContent>
-          <div className="space-y-3">
-            {sendMode === "send" && seesPrices && (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} />
-                {t("emailToSupplier")}
-              </label>
-            )}
-            {(sendMode === "email" || emailOn) && (
-              <>
-                <div className="space-y-1.5">
-                  <Label htmlFor="po-email-to">{t("emailAddress")}</Label>
-                  <Input id="po-email-to" type="email" value={emailTo} maxLength={200} onChange={(e) => setEmailTo(e.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="po-email-lang">{t("emailLanguage")}</Label>
-                  <select id="po-email-lang" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={emailLang} onChange={(e) => setEmailLang(e.target.value)}>
-                    <option value="az">Azərbaycan</option>
-                    <option value="ru">Русский</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="po-email-message">{t("emailMessage")}</Label>
-                  <Input id="po-email-message" value={emailMessage} maxLength={2000} onChange={(e) => setEmailMessage(e.target.value)} />
-                </div>
-              </>
-            )}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setSendMode(null)} disabled={busy}>{tc("cancel")}</Button>
-          <Button type="button" onClick={submitSend} disabled={busy || ((sendMode === "email" || emailOn) && !emailTo.trim())}>{sendMode === "email" ? t("emailAgain") : t("send")}</Button>
-        </DialogFooter>
-      </Dialog>
-
+      <SendDialog mode={sendMode} order={order} seesPrices={prices} busy={busy} onClose={() => setSendMode(null)} onSend={onSend} />
+      <ReceiveDialog key={receiveOpen ? "open" : "shut"} open={receiveOpen} order={order} busy={busy} onClose={() => setReceiveOpen(false)} onReceive={(items) => void change(`${url}/receive`, "POST", { items }, () => { toast.success(tc("saved")); setReceiveOpen(false) })} />
       <OrderLinesDialog
-        open={linesOpen}
-        onOpenChange={setLinesOpen}
+        open={linesOpen} onOpenChange={setLinesOpen} busy={busy}
         lines={order.items.map((item) => ({ name: item.name, unit: item.unit, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice ?? 0), requestItemId: item.requestItemId, dealLineItemId: item.dealLineItemId }))}
-        onSave={saveLines}
-        busy={busy}
+        onSave={(items) => void change(url, "PATCH", { items }, () => { toast.success(tc("saved")); setLinesOpen(false) })}
       />
     </div>
   )
