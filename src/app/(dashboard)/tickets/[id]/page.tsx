@@ -2,7 +2,6 @@
 
 import { formatDateTime } from "@/lib/format-date"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -13,13 +12,16 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Select } from "@/components/ui/select"
-import { ArrowLeft, Clock, Send, Lock, Star, Loader2, Bot, FileText, Zap, UserCheck, RefreshCw, AlertTriangle, UserPlus, BookOpen, ChevronLeft, ChevronRight, Keyboard, Timer, Play, MessageSquareWarning, Pencil, CheckCircle2, Copy, ShieldCheck, Paperclip, X } from "lucide-react"
-import { parseChatDescription, ChatHistoryView, ChatBubble } from "@/components/tickets/chat-history-view"
-import { agentCommentView } from "@/lib/ticketing/chat-transcript"
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Keyboard, Loader2, Lock, MessageSquareWarning, Paperclip, Pencil, Play, RefreshCw, Send, ShieldCheck, Sparkles, Star, Timer, UserCheck, UserPlus, X, Zap } from "lucide-react"
+import { parseChatDescription, ChatHistoryView } from "@/components/tickets/chat-history-view"
 import { InfoHint } from "@/components/info-hint"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
+import { CaseArticles, type CaseArticle, CaseChat, CaseCustomer, CaseHelper, CasePath, CasePeople, CaseTime, QuickStep } from "@/components/support/desk/desk-case"
+import { DESK_BUTTON, PANEL } from "@/components/support/desk/parts"
+import { deskStep, deskTime, isDone } from "@/lib/ticketing/desk"
+import { portalCommentView } from "@/lib/ticketing/portal-ticket-view"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { useTicketShortcuts, TICKET_SHORTCUTS } from "@/hooks/use-ticket-shortcuts"
 import { ConvertToComplaintDialog } from "@/components/convert-to-complaint-dialog"
@@ -30,6 +32,7 @@ import { SUPPORT_AI_DISABLED_FEATURE } from "@/lib/ai/feature-keys"
 import { useStageLabel } from "@/lib/status-labels"
 import { safeTicketReturnTo, ticketDetailHref } from "@/lib/ticketing/workspace-state"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { MacroAction } from "@/lib/ticket-macros/presentation"
@@ -82,11 +85,6 @@ interface CommentData {
   createdAt: string
   userName?: string | null
   attachments?: TicketAttachmentData[]
-}
-
-/** Photos a browser draws: shown in the comment, not as a paperclip link. */
-function isInlineImage(mimeType: string | null | undefined): boolean {
-  return /^image\/(jpeg|png|webp|gif)$/i.test(mimeType ?? "")
 }
 
 interface TicketAttachmentData {
@@ -178,12 +176,6 @@ interface TicketMacroData {
   isActive: boolean
 }
 
-interface KnowledgeBaseArticle {
-  id: string
-  title: string
-  category?: string | null
-}
-
 interface CustomerContextData {
   contact?: {
     id: string
@@ -218,6 +210,9 @@ interface CustomerContextData {
   }>
 }
 
+const MACRO_ACTION_LABELS: Record<MacroAction["type"], string> = { set_status: "setStatus", set_priority: "setPriority", set_assignee: "setAssignee", add_comment: "publicComment", add_internal_note: "addInternalNote", add_tag: "addTag", remove_tag: "removeTag" }
+const MACRO_PICTURES = ["documents/instruction", "documents/handover", "documents/change", "documents/signed"]
+
 const STATUS_STYLES: Record<string, { className: string }> = {
   new: { className: "bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300" },
   open: { className: "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300" },
@@ -227,15 +222,6 @@ const STATUS_STYLES: Record<string, { className: string }> = {
   closed: { className: "bg-muted text-foreground" },
 }
 
-const STATUS_PIPELINE = ["new", "open", "in_progress", "waiting", "resolved", "closed"]
-const STATUS_PIPELINE_COLORS: Record<string, string> = {
-  new: "bg-orange-700 text-white",
-  open: "bg-blue-600 text-white",
-  in_progress: "bg-amber-500 text-white",
-  waiting: "bg-zinc-600 text-white",
-  resolved: "bg-emerald-600 text-white",
-  closed: "bg-zinc-700 text-white",
-}
 
 const PRIORITY_STYLES: Record<string, { className: string }> = {
   urgent: { className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300" },
@@ -271,11 +257,6 @@ function getSlaTimeLeft(
     ? `${hours}${hrAbbr} ${minutes.toString().padStart(2, "0")}${minAbbr} ${seconds.toString().padStart(2, "0")}${secAbbr}`
     : `${hours}${hrAbbr} ${minutes}${minAbbr}`
   return { text, breached: false, urgent }
-}
-
-function getInitials(str: string | null): string {
-  if (!str) return "?"
-  return str.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2)
 }
 
 export default function TicketDetailPage() {
@@ -317,7 +298,7 @@ export default function TicketDetailPage() {
   const [actionError, setActionError] = useState("")
 
   // Related KB articles
-  const [kbArticles, setKbArticles] = useState<KnowledgeBaseArticle[]>([])
+  const [kbArticles, setKbArticles] = useState<CaseArticle[]>([])
 
   // Inline status change
   const [newStatus, setNewStatus] = useState("")
@@ -344,6 +325,7 @@ export default function TicketDetailPage() {
   const [aiLang, setAiLang] = useState(() => ["az", "ru", "en"].includes(locale) ? locale : "az")
 
   // Agent Desktop v2 features
+  const td = useTranslations("serviceDesk")
   const router = useRouter()
   const commentRef = useRef<HTMLTextAreaElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
@@ -359,7 +341,6 @@ export default function TicketDetailPage() {
   const [handleTimer, setHandleTimer] = useState(0)
   const handleTimerValueRef = useRef(0)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [showMacrosMenu, setShowMacrosMenu] = useState(false)
   const [applyingMacroId, setApplyingMacroId] = useState<string | null>(null)
   const [macroPreview, setMacroPreview] = useState<{ macro: TicketMacroData; requestId: string } | null>(null)
   const [macroApplyError, setMacroApplyError] = useState("")
@@ -957,6 +938,28 @@ export default function TicketDetailPage() {
     } finally { setUpdatingAssignee(false) }
   }
 
+  const setStatus = async (status: string) => {
+    setUpdatingStatus(true)
+    try {
+      const json = await updateTicketFields({ status }, t("statusUpdated"))
+      if (json?.closureRequest) {
+        setRecentClosureRequest(json.closureRequest)
+        setClosureLinkCopied(false)
+      }
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : t("actionFailed"))
+    } finally { setUpdatingStatus(false) }
+  }
+
+  const giveTo = async (userId: string) => {
+    setUpdatingAssignee(true)
+    try {
+      await updateTicketFields({ assignedTo: userId }, userId === session?.user?.id ? t("assignedToYou") : t("assignmentUpdated"))
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : t("actionFailed"))
+    } finally { setUpdatingAssignee(false) }
+  }
+
   const handleEscalate = async () => {
     setUpdatingStatus(true)
     try {
@@ -1068,6 +1071,10 @@ export default function TicketDetailPage() {
     ? "border-amber-200 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/10"
     : "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/10"
 
+  const done = isDone(ticket.status)
+  // Answered = somebody of ours, or the assistant, has written what the customer sees.
+  const answered = comments.some((comment) => !comment.isInternal && portalCommentView(comment).author !== "customer")
+
   return (
     <SupportPageShell
       data-testid="ticket-detail-workspace"
@@ -1109,7 +1116,9 @@ export default function TicketDetailPage() {
           </div>
       </>}
       description={<span className="flex flex-wrap items-center gap-2">
-            <span data-tour-id="ticket-header-sla" className="text-xs text-muted-foreground font-mono">{ticket.ticketNumber}</span>
+            <span data-tour-id="ticket-header-sla" className="font-mono">{ticket.ticketNumber}</span>
+            <span>{customerLabel}</span>
+            <span>{channelLabel(ticketChannel)}</span>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Timer className="h-3 w-3" />
               {handleTimer >= 3600
@@ -1119,7 +1128,286 @@ export default function TicketDetailPage() {
             {ticket.category && <Badge variant="outline" className="text-xs">{categoryLabel(ticket.category)}</Badge>}
             <MadeThrough type="ticket" id={ticket.id} />
           </span>}
-      actions={<div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-1 xl:w-auto xl:pb-0">
+      actions={done
+        ? <Button type="button" variant="outline" data-testid="case-reopen" disabled={updatingStatus} onClick={() => void handleReopen()} className={DESK_BUTTON}><RefreshCw aria-hidden />{td("case.reopen")}</Button>
+        : <Button type="button" variant="outline" data-testid="case-solve" disabled={updatingStatus} onClick={() => void setStatus("resolved")} className={DESK_BUTTON}><Check aria-hidden />{td("case.solve")}</Button>}
+    >
+
+      {/* Shortcuts help panel */}
+      {showShortcuts && (
+        <div className="border border-border rounded-lg p-3 bg-muted/30">
+          <h3 className="text-xs font-semibold mb-2">{tsk("title")}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-1">
+            {TICKET_SHORTCUTS.map(s => (
+              <div key={s.keys} className="flex items-center gap-2 text-xs">
+                <kbd className="px-1.5 py-0.5 bg-card rounded border border-border text-xs font-mono">{s.keys}</kbd>
+                <span className="text-muted-foreground">{s.description}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {staleTicket && (
+        <div data-testid="ticket-detail-stale" role="status" className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+          <span>{t("staleTicketHint")}</span>
+          <Button data-testid="ticket-detail-retry-stale" size="sm" variant="outline" className="h-11 sm:h-9" onClick={() => void fetchTicket()}><RefreshCw className="h-3.5 w-3.5" /> {t("retry")}</Button>
+        </div>
+      )}
+
+      <Dialog open={Boolean(macroPreview)} onOpenChange={(open) => { if (!open && !macroApplyInFlight.current) setMacroPreview(null) }}>
+        <DialogHeader><DialogTitle>{tm("previewTitle")}{macroPreview ? ` — ${macroPreview.macro.name}` : ""}</DialogTitle><DialogDescription>{tm("confirmEffectsHint")}</DialogDescription></DialogHeader>
+        <DialogContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">{tm("audienceHint")}</p>
+          <ol className="list-decimal space-y-3 pl-5">
+            {macroPreview?.macro.actions?.map((action, index) => {
+              const value = action.type === "set_assignee" ? users.find(user => user.id === action.value)?.name || tm("assigneeUnavailable")
+                : action.type === "set_status" && tm.has(`status_${action.value}`) ? tm(`status_${action.value}`)
+                : action.type === "set_priority" && tm.has(`priority_${action.value}`) ? tm(`priority_${action.value}`) : action.value
+              return <li key={index}><strong className="text-sm">{tm(MACRO_ACTION_LABELS[action.type] || "unknownAction")}</strong><p className="whitespace-pre-wrap break-words text-sm">{value}</p></li>
+            })}
+          </ol>
+          {macroApplyError && <p role="alert" className="text-sm text-destructive">{macroApplyError}</p>}
+        </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" disabled={Boolean(applyingMacroId)} onClick={() => setMacroPreview(null)}>{tc("cancel")}</Button>
+          <Button disabled={Boolean(applyingMacroId) || !macroPreview?.macro.actions?.length} onClick={() => { if (macroPreview) void applyMacro(macroPreview.macro, macroPreview.requestId) }}>{applyingMacroId ? tm("applying") : tm("confirmApply")}</Button>
+        </DialogFooter>
+      </Dialog>
+
+      {/* Customer 360 moved to sidebar below */}
+
+      <CasePath step={deskStep(ticket, answered)} done={done} />
+
+      {actionError && (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
+          <span>{actionError}</span>
+          <Button type="button" size="sm" variant="ghost" className="h-11 sm:h-9" onClick={() => setActionError("")}>{tc("close")}</Button>
+        </div>
+      )}
+
+
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-4">
+          <section data-tour-id="ticket-comments" className={cn(PANEL, "grid gap-4")}>
+            <CaseChat customer={customerLabel} description={ticket.description} createdAt={ticket.createdAt} comments={filteredComments} />
+            {sortedComments.some((comment) => comment.isInternal) && (
+              <button type="button" onClick={() => setShowInternal(!showInternal)} className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Lock aria-hidden className="h-4 w-4" />{showInternal ? t("hideInternal") : t("showInternal")}
+              </button>
+            )}
+          {/* Comment input area */}
+          <div className="space-y-3 rounded-2xl bg-muted/40 p-4">
+            {ticket.status === "closed" && (
+              <div data-testid="ticket-closed-state" role="status" className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <span>{t("closedComposerHint")}</span>
+                <Button data-testid="ticket-reopen" size="sm" variant="outline" className="h-11 sm:h-9" disabled={updatingStatus} onClick={() => void handleReopen()}>
+                  {updatingStatus ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  {t("reopenTicket")}
+                </Button>
+              </div>
+            )}
+            {draftRecovered && newComment.trim() && (
+              <p role="status" className="text-xs text-muted-foreground">{t("draftRecovered")}</p>
+            )}
+            <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-[14px] bg-card p-1" role="group" aria-label={t("messageVisibility")}>
+              <button
+                data-testid="ticket-compose-reply"
+                type="button"
+                aria-pressed={!isInternal}
+                onClick={() => setIsInternal(false)}
+                disabled={sending || ticket.status === "closed"}
+                className={`min-h-11 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${!isInternal ? "crm-choice-selected" : "text-muted-foreground hover:bg-muted"}`}
+              >
+                {td("case.toCustomer")}
+              </button>
+              <button
+                data-testid="ticket-compose-internal"
+                type="button"
+                aria-pressed={isInternal}
+                onClick={() => setIsInternal(true)}
+                disabled={sending || ticket.status === "closed"}
+                className={`min-h-11 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${isInternal ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200" : "text-muted-foreground hover:bg-muted"}`}
+              >
+                <Lock aria-hidden className="mr-1.5 inline h-4 w-4" />{td("case.toTeam")}
+              </button>
+            </div>
+            <label htmlFor="ticket-comment-composer" className="sr-only">
+              {isInternal ? t("internalNotePlaceholder") : t("replyPlaceholder")}
+            </label>
+            <Textarea
+              id="ticket-comment-composer"
+              data-testid="ticket-comment-composer"
+              ref={commentRef}
+              value={newComment}
+              onChange={e => setNewComment(e.target.value)}
+              placeholder={isInternal ? t("internalNotePlaceholder") : t("replyPlaceholder")}
+              rows={4}
+              disabled={sending || ticket.status === "closed"}
+              aria-describedby={sendError ? "ticket-send-error" : isInternal ? "ticket-internal-note-hint" : "ticket-reply-audience-hint"}
+              className={isInternal ? "text-[15px] border-amber-300 bg-amber-50/30 focus-visible:ring-amber-300/30 dark:border-amber-900 dark:bg-amber-950/10" : "bg-card text-[15px]"}
+            />
+
+            <div className="space-y-2" aria-busy={attachmentUploading || attachmentLoading}>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={attachmentInputRef}
+                  id="ticket-attachment-input"
+                  data-testid="ticket-attachment-input"
+                  type="file"
+                  className="peer sr-only"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv"
+                  disabled={attachmentUploading || ticket.status === "closed" || draftAttachmentIds.length >= 10}
+                  onChange={event => {
+                    const file = event.target.files?.[0]
+                    if (file) void handleUploadAttachment(file)
+                  }}
+                />
+                <label
+                  htmlFor="ticket-attachment-input"
+                  aria-disabled={attachmentUploading || ticket.status === "closed" || draftAttachmentIds.length >= 10}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring/30 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:min-h-9"
+                >
+                  {attachmentUploading
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                    : <Paperclip className="h-3.5 w-3.5" />}
+                  {attachmentUploading ? t("attachmentUploading") : t("attachFile")}
+                </label>
+                <span className="text-xs text-muted-foreground">{t("attachmentHint")}</span>
+              </div>
+
+              {composerAttachments.length > 0 && (
+                <ul className="grid gap-1.5" aria-label={t("draftAttachments")}>
+                  {composerAttachments.map(attachment => (
+                    <li key={attachment.id} className="flex min-h-11 items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs">
+                      <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                      <a
+                        href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-w-0 flex-1 truncate underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                      >
+                        {attachment.originalName}
+                      </a>
+                      <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
+                      {!attachment.commentId && attachment.uploadedBy === session?.user?.id && (
+                        <button
+                          type="button"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                          aria-label={`${t("removeAttachment")}: ${attachment.originalName}`}
+                          disabled={attachmentUploading}
+                          onClick={() => void handleRemoveAttachment(attachment.id)}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {attachmentLoading && draftAttachmentIds.length > 0 && (
+                <p role="status" className="text-xs text-muted-foreground">{t("attachmentLoading")}</p>
+              )}
+              {!attachmentLoading && draftAttachmentIds.length > composerAttachments.length && (
+                <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{t("attachmentUnavailable")}</p>
+              )}
+              {attachmentError && (
+                <div data-testid="ticket-attachment-error" role="alert" className="flex flex-col gap-2 rounded-md border border-red-200 bg-red-50/60 p-2.5 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
+                  <span>{attachmentError}</span>
+                  <div className="flex gap-2">
+                    {failedAttachment && (
+                      <Button data-testid="ticket-retry-attachment" type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={attachmentUploading} onClick={() => void handleUploadAttachment(failedAttachment)}>
+                        {t("retryAttachment")}
+                      </Button>
+                    )}
+                    {!failedAttachment && (
+                      <Button type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={attachmentLoading} onClick={() => void fetchAttachments()}>
+                        {t("retry")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {sendError && (
+              <div id="ticket-send-error" role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 p-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
+                <span>{sendError}</span>
+                {ticket.status !== "closed" && <Button data-testid="ticket-retry-send" type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={sending || attachmentUploading || !newComment.trim()} onClick={() => void handleSendComment()}>{t("retrySend")}</Button>}
+              </div>
+            )}
+
+            {/* Reply buttons row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                data-testid="ticket-send-message"
+                data-crm-accent={isInternal ? undefined : ""}
+                onClick={() => void handleSendComment()}
+                disabled={sending || attachmentUploading || !newComment.trim() || ticket.status === "closed"}
+                className={DESK_BUTTON}
+              >
+                {sending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="h-3.5 w-3.5 mr-1" />}
+                {isInternal ? td("case.saveNote") : td("case.send")}
+              </Button>
+
+              {supportAiEnabled && ticket.status !== "closed" && !isInternal && (
+                <>
+                  <Button
+                    type="button"
+                    data-tour-id="ticket-ai-draft"
+                    variant="outline"
+                    onClick={() => handleAiAction("reply")}
+                    disabled={aiLoading !== null}
+                    className={DESK_BUTTON}
+                  >
+                    {aiLoading === "reply" ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Sparkles />}
+                    {td("case.letDraft")}
+                  </Button>
+                  <select
+                    value={aiLang}
+                    onChange={e => setAiLang(e.target.value)}
+                    aria-label={t("aiLanguage")}
+                    className="h-11 rounded-xl border bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="az">{t("languageAzerbaijani")}</option>
+                    <option value="ru">{t("languageRussian")}</option>
+                    <option value="en">{t("languageEnglish")}</option>
+                  </select>
+                </>
+              )}
+            </div>
+
+            {isInternal ? (
+              <p id="ticket-internal-note-hint" className="text-xs text-amber-700 dark:text-amber-300">{t("internalNoteHint")}</p>
+            ) : (
+              <p id="ticket-reply-audience-hint" data-testid="ticket-reply-audience-hint" className="text-xs text-muted-foreground">
+                {(ticket.tags || []).includes("whatsapp") ? t("replyAudienceWhatsapp") : t("replyAudiencePortal")}
+              </p>
+            )}
+          </div>
+
+          </section>
+
+          {!done && (
+            <section className="grid gap-3" data-testid="case-quick" data-tour-id="ticket-macros">
+              <h2 className="text-lg font-bold">{td("case.quick")}</h2>
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+                {activeMacros.map((macro, index) => (
+                  <QuickStep key={macro.id} buttonRef={index === 0 ? macrosTriggerRef : undefined} testId={`case-macro-${macro.id}`} picture={MACRO_PICTURES[index % MACRO_PICTURES.length]} title={macro.name} hint={(macro.actions ?? []).map((action) => tm(MACRO_ACTION_LABELS[action.type] || "unknownAction")).join(" · ")} busy={applyingMacroId === macro.id} onClick={() => previewMacro(macro)} />
+                ))}
+                {ticket.category !== "complaint" && <QuickStep testId="case-to-complaint" picture="documents/reprimand" title={td("case.asComplaint")} hint={td("case.asComplaintHint")} onClick={() => setConvertOpen(true)} />}
+              </div>
+            </section>
+          )}
+
+          <details data-testid="case-more" className="group rounded-[22px] border bg-card">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-5 py-4 text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              {td("case.more")}<ChevronDown aria-hidden className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="grid gap-4 p-4 pt-0">
+          <p className="text-sm text-muted-foreground" data-testid="ticket-quick-actions-hint">{t("quickActionsSaveHint")}</p>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {ticket.status !== "resolved" && ticket.status !== "closed" && (
             <>
               <Button
@@ -1156,25 +1444,6 @@ export default function TicketDetailPage() {
                 <MessageSquareWarning className="h-3.5 w-3.5 mr-1.5" /> {t("inComplaints")}
               </Button>
           )}
-          {/* Macros dropdown — click toggle */}
-          {activeMacros.length > 0 && (
-            <DropdownMenu modal={false} open={showMacrosMenu} onOpenChange={setShowMacrosMenu}>
-              <DropdownMenuTrigger asChild>
-                <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9">
-                  <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
-                </Button>
-              </DropdownMenuTrigger>
-              {/* Outside the row of buttons: the row scrolls sideways and cut the list to its first line. */}
-              <DropdownMenuContent align="end" className="min-w-[200px]">
-                {activeMacros.map(m => (
-                  <DropdownMenuItem key={m.id} disabled={Boolean(applyingMacroId)} className="min-h-11 justify-between" onSelect={() => previewMacro(m)}>
-                    <span>{applyingMacroId === m.id ? tm("applying") : m.name}</span>
-                    {m.shortcutKey && <kbd className="text-xs bg-muted px-1 rounded ml-2">{m.shortcutKey}</kbd>}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
           {/* Customer 360 toggle */}
           <Button data-testid="ticket-context-toggle" size="sm" className="h-11 shrink-0 sm:h-9" variant={showContext ? "selected" : "outline"} onClick={() => setShowContext(!showContext)}>
             <UserCheck className="h-3.5 w-3.5 mr-1" /> {t("customerContextAction")}
@@ -1183,169 +1452,7 @@ export default function TicketDetailPage() {
           <Button aria-label={tsk("title")} size="icon" variant="ghost" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" onClick={() => setShowShortcuts(!showShortcuts)} title={tsk("title")}>
             <Keyboard className="h-4 w-4" />
           </Button>
-        </div>}
-    >
-
-      {/* Shortcuts help panel */}
-      {showShortcuts && (
-        <div className="border border-border rounded-lg p-3 bg-muted/30">
-          <h3 className="text-xs font-semibold mb-2">{tsk("title")}</h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-1">
-            {TICKET_SHORTCUTS.map(s => (
-              <div key={s.keys} className="flex items-center gap-2 text-xs">
-                <kbd className="px-1.5 py-0.5 bg-card rounded border border-border text-xs font-mono">{s.keys}</kbd>
-                <span className="text-muted-foreground">{s.description}</span>
-              </div>
-            ))}
-          </div>
         </div>
-      )}
-
-      {staleTicket && (
-        <div data-testid="ticket-detail-stale" role="status" className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
-          <span>{t("staleTicketHint")}</span>
-          <Button data-testid="ticket-detail-retry-stale" size="sm" variant="outline" className="h-11 sm:h-9" onClick={() => void fetchTicket()}><RefreshCw className="h-3.5 w-3.5" /> {t("retry")}</Button>
-        </div>
-      )}
-
-      <p className="text-xs text-muted-foreground" data-testid="ticket-quick-actions-hint">{t("quickActionsSaveHint")}</p>
-      <Dialog open={Boolean(macroPreview)} onOpenChange={(open) => { if (!open && !macroApplyInFlight.current) setMacroPreview(null) }}>
-        <DialogHeader><DialogTitle>{tm("previewTitle")}{macroPreview ? ` — ${macroPreview.macro.name}` : ""}</DialogTitle><DialogDescription>{tm("confirmEffectsHint")}</DialogDescription></DialogHeader>
-        <DialogContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">{tm("audienceHint")}</p>
-          <ol className="list-decimal space-y-3 pl-5">
-            {macroPreview?.macro.actions?.map((action, index) => {
-              const labels: Record<MacroAction["type"], string> = { set_status: "setStatus", set_priority: "setPriority", set_assignee: "setAssignee", add_comment: "publicComment", add_internal_note: "addInternalNote", add_tag: "addTag", remove_tag: "removeTag" }
-              const value = action.type === "set_assignee" ? users.find(user => user.id === action.value)?.name || tm("assigneeUnavailable")
-                : action.type === "set_status" && tm.has(`status_${action.value}`) ? tm(`status_${action.value}`)
-                : action.type === "set_priority" && tm.has(`priority_${action.value}`) ? tm(`priority_${action.value}`) : action.value
-              return <li key={index}><strong className="text-sm">{tm(labels[action.type] || "unknownAction")}</strong><p className="whitespace-pre-wrap break-words text-sm">{value}</p></li>
-            })}
-          </ol>
-          {macroApplyError && <p role="alert" className="text-sm text-destructive">{macroApplyError}</p>}
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" disabled={Boolean(applyingMacroId)} onClick={() => setMacroPreview(null)}>{tc("cancel")}</Button>
-          <Button disabled={Boolean(applyingMacroId) || !macroPreview?.macro.actions?.length} onClick={() => { if (macroPreview) void applyMacro(macroPreview.macro, macroPreview.requestId) }}>{applyingMacroId ? tm("applying") : tm("confirmApply")}</Button>
-        </DialogFooter>
-      </Dialog>
-
-      {/* Customer 360 moved to sidebar below */}
-
-      {/* Status Pipeline */}
-      <div className="flex min-w-0 max-w-full overflow-x-auto rounded-lg border border-border bg-card p-1" aria-label={t("statusProgress")}>
-        {STATUS_PIPELINE.map((s, i) => {
-          const isCurrent = ticket.status === s
-          const currentIdx = STATUS_PIPELINE.indexOf(ticket.status)
-          const isPast = i < currentIdx
-          const color = STATUS_PIPELINE_COLORS[s]
-
-          return (
-            <button
-              key={s}
-              onClick={async () => {
-                if (s === ticket.status) return
-                setUpdatingStatus(true)
-                try {
-                  await updateTicketFields({ status: s }, t("statusUpdated"))
-                } catch (failure) {
-                  setActionError(failure instanceof Error ? failure.message : t("actionFailed"))
-                } finally { setUpdatingStatus(false) }
-              }}
-              aria-pressed={isCurrent}
-              className={`relative min-h-11 min-w-[7rem] flex-1 rounded-md px-2 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
-                isCurrent
-                  ? `${color} shadow-sm`
-                  : isPast
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:bg-muted/60"
-              }`}
-              disabled={updatingStatus}
-            >
-              {statusLabel(s)}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Stable case spine: the facts needed for the next action remain reachable on desktop. */}
-      <div className="flex min-w-0 overflow-x-auto rounded-xl border bg-card shadow-sm sm:grid sm:grid-cols-4 sm:overflow-hidden lg:sticky lg:top-2 lg:z-10 xl:grid-cols-7">
-        {[
-          { label: t("customerLabel"), value: customerLabel },
-          { label: t("channelLabel"), value: channelLabel(ticketChannel) },
-          { label: t("assignedLabel"), value: ticket.assigneeName || t("notAssigned") },
-          { label: t("statusLabel"), value: statusLabel(ticket.status) },
-          { label: t("priorityLabel"), value: priorityLabel(ticket.priority) },
-          { label: t("slaResolution"), value: sla.text },
-        ].map(item => (
-          <div key={item.label} className="w-32 shrink-0 border-b border-r p-2.5 sm:w-auto xl:border-b-0">
-            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.label}</span>
-            <span className="mt-1 block truncate text-xs font-semibold" title={item.value}>{item.value}</span>
-          </div>
-        ))}
-        <div className="flex w-36 shrink-0 items-center p-2 sm:col-span-2 sm:w-auto xl:col-span-1">
-          {ticket.status === "closed" ? (
-            <Button size="sm" variant="outline" className="h-11 w-full sm:h-9" disabled={updatingStatus} onClick={() => void handleReopen()}>{t("reopenTicket")}</Button>
-          ) : !ticket.assignedTo ? (
-            <Button data-testid="ticket-quick-assign-self" size="sm" className="h-11 w-full sm:h-9" disabled={updatingAssignee} onClick={() => void handleAssignToMe()}>{t("assignToMe")}</Button>
-          ) : (
-            <Button size="sm" className="h-11 w-full sm:h-9" onClick={() => { setIsInternal(false); commentRef.current?.focus() }}>{t("replyBtn")}</Button>
-          )}
-        </div>
-      </div>
-
-      {actionError && (
-        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
-          <span>{actionError}</span>
-          <Button type="button" size="sm" variant="ghost" className="h-11 sm:h-9" onClick={() => setActionError("")}>{tc("close")}</Button>
-        </div>
-      )}
-
-      {/* SLA & Priority Warnings */}
-      {sla.breached && ticket.status !== "resolved" && ticket.status !== "closed" && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 flex items-center gap-3">
-          <Clock className="h-5 w-5 text-red-600 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-red-800 dark:text-red-300">{t("slaBreachedWarning")}</p>
-            <p className="text-xs text-red-700 dark:text-red-300">{t("slaDeadline")}: {formatDate(ticket.slaDueAt, locale)} · {t("priority")}: {priorityLabel(ticket.priority)}</p>
-          </div>
-          {!ticket.assignedTo && (
-            <Button size="sm" variant="destructive" className="h-11 sm:h-9" onClick={handleAutoAssign} disabled={updatingAssignee}>
-              <Zap className="h-3.5 w-3.5 mr-1" /> {t("assign")}
-            </Button>
-          )}
-        </div>
-      )}
-      {!sla.breached && ticket.slaDueAt && ticket.status !== "resolved" && ticket.status !== "closed" && (() => {
-        const hoursLeft = (new Date(ticket.slaDueAt).getTime() - Date.now()) / 3600000
-        if (hoursLeft > 0 && hoursLeft < 2) return (
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 flex items-center gap-3">
-            <Clock className="h-5 w-5 text-yellow-600 flex-shrink-0" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-yellow-800 dark:text-yellow-300">{t("slaExpiringWarning")}</p>
-              <p className="text-xs text-yellow-600 dark:text-yellow-400">{t("slaRemaining")}: {sla.text} · {t("priority")}: {priorityLabel(ticket.priority)}</p>
-            </div>
-          </div>
-        )
-        return null
-      })()}
-      {(ticket.priority === "critical" || ticket.priority === "high") && !ticket.assignedTo && ticket.status !== "resolved" && ticket.status !== "closed" && (
-        <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-3 flex items-center gap-3">
-          <RefreshCw className="h-5 w-5 text-orange-600 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-orange-800 dark:text-orange-300">{t("highPriorityUnassigned")}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400">{t("priority")}: {priorityLabel(ticket.priority)} · {t("requiresAssignment")}</p>
-          </div>
-          <Button size="sm" className="h-11 sm:h-9" onClick={handleAutoAssign} disabled={updatingAssignee}>
-            <Zap className="h-3.5 w-3.5 mr-1" /> {t("autoAssign")}
-          </Button>
-        </div>
-      )}
-
-      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
-        {/* Main content */}
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          {/* Ticket info */}
           <details className="order-2 rounded-xl border bg-card">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
               {t("requestDetails")}<span className="text-xs font-normal text-muted-foreground">{t("expandDetails")}</span>
@@ -1440,377 +1547,6 @@ export default function TicketDetailPage() {
             </CardHeader>
           </Card>
           </details>
-
-          {/* Comments */}
-          <Card data-tour-id="ticket-comments" className="order-1">
-            <CardHeader className="flex flex-col items-start gap-2 p-4 pb-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base">{t("comments")} ({filteredComments.length})</CardTitle>
-              <Button variant="ghost" size="sm" className="h-11 max-w-full whitespace-normal sm:h-9" onClick={() => setShowInternal(!showInternal)}>
-                <Lock className="h-3.5 w-3.5 mr-1" />
-                {showInternal ? t("hideInternal") : t("showInternal")}
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-4 px-4 pb-4">
-              {filteredComments.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">{t("noComments")}</p>
-              )}
-              {filteredComments.map(comment => {
-                // Who wrote it (chat-transcript.ts): synced WhatsApp/web chat comments
-                // ("[Клиент (WhatsApp)] …" / "[Da Vinci Bot] …") render as messenger bubbles to
-                // match the description chat view; agent replies, internal notes, email replies
-                // (a "via email" badge instead of their 📧 prefix) and what the product wrote
-                // itself (under «System», without its storage marker) keep the avatar layout.
-                const view = agentCommentView(comment)
-                const viaEmail = view.kind === "email"
-                const visibleText = view.text
-                if (view.kind === "chat") {
-                  return (
-                    <div key={comment.id} className="space-y-1.5">
-                      <ChatBubble
-                        sender={view.role === "customer" ? "customer" : "bot"}
-                        label={view.role === "customer"
-                          ? t("chatHistoryCustomer")
-                          : view.role === "operator"
-                            ? t("chatHistoryOperator")
-                            : t("chatHistoryAssistant")}
-                        channel={view.channel}
-                        text={view.text}
-                        footer={formatDate(comment.createdAt, locale)}
-                      />
-                      {comment.attachments?.map(attachment => isInlineImage(attachment.mimeType) ? (
-                        // A customer's photo shows itself, as in the inbox; a click opens it full size.
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ml-11 mt-1 block w-fit max-w-sm overflow-hidden rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                          data-testid="ticket-comment-image"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`} alt={attachment.originalName} loading="lazy" decoding="async" className="max-h-60 object-contain" />
-                        </a>
-                      ) : (
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ml-11 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{attachment.originalName}</span>
-                          <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )
-                }
-                return (
-                  <div key={comment.id} className={`flex gap-3 rounded-lg px-3 py-2 ${comment.isInternal ? "bg-amber-50/70 dark:bg-amber-950/20" : viaEmail ? "bg-blue-50/60 dark:bg-blue-950/20" : ""}`}>
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium flex-shrink-0">
-                      {getInitials(comment.userName || tc("system"))}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-sm font-medium ${comment.isInternal ? "text-amber-700 dark:text-amber-400" : viaEmail ? "text-sky-700 dark:text-sky-400" : ""}`}>
-                          {comment.userName || tc("system")}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt, locale)}</span>
-                        {comment.isInternal && (
-                          <Badge variant="outline" className="text-xs h-4 border-amber-400 text-amber-600">
-                            <Lock className="h-2.5 w-2.5 mr-0.5" /> {t("internalBadge")}
-                          </Badge>
-                        )}
-                        {viaEmail && (
-                          <Badge variant="outline" className="text-xs h-4 border-sky-400 text-sky-600">
-                            ✉ {t("viaEmailBadge")}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-sm mt-1 text-muted-foreground whitespace-pre-wrap">{visibleText}</p>
-                      {comment.attachments?.map(attachment => isInlineImage(attachment.mimeType) ? (
-                        // A customer's photo shows itself, as in the inbox; a click opens it full size.
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 mt-1 block w-fit max-w-sm overflow-hidden rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                          data-testid="ticket-comment-image"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`} alt={attachment.originalName} loading="lazy" decoding="async" className="max-h-60 object-contain" />
-                        </a>
-                      ) : (
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{attachment.originalName}</span>
-                          <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-
-              {/* Comment input area */}
-              <div className="space-y-3 border-t pt-4">
-                {ticket.status === "closed" && (
-                  <div data-testid="ticket-closed-state" role="status" className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                    <span>{t("closedComposerHint")}</span>
-                    <Button data-testid="ticket-reopen" size="sm" variant="outline" className="h-11 sm:h-9" disabled={updatingStatus} onClick={() => void handleReopen()}>
-                      {updatingStatus ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                      {t("reopenTicket")}
-                    </Button>
-                  </div>
-                )}
-                {draftRecovered && newComment.trim() && (
-                  <p role="status" className="text-xs text-muted-foreground">{t("draftRecovered")}</p>
-                )}
-                <div className="flex w-fit rounded-full border bg-card p-0.5" role="group" aria-label={t("messageVisibility")}>
-                  <button
-                    data-testid="ticket-compose-reply"
-                    type="button"
-                    aria-pressed={!isInternal}
-                    onClick={() => setIsInternal(false)}
-                    disabled={sending || ticket.status === "closed"}
-                    className={`h-11 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${!isInternal ? "crm-choice-selected" : "text-muted-foreground hover:bg-muted"}`}
-                  >
-                    <Send className="mr-1.5 inline h-3.5 w-3.5" />{t("replyBtn")}
-                  </button>
-                  <button
-                    data-testid="ticket-compose-internal"
-                    type="button"
-                    aria-pressed={isInternal}
-                    onClick={() => setIsInternal(true)}
-                    disabled={sending || ticket.status === "closed"}
-                    className={`h-11 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${isInternal ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200" : "text-muted-foreground hover:bg-muted"}`}
-                  >
-                    <Lock className="mr-1.5 inline h-3.5 w-3.5" />{t("internalNote")}
-                  </button>
-                </div>
-                <label htmlFor="ticket-comment-composer" className="sr-only">
-                  {isInternal ? t("internalNotePlaceholder") : t("replyPlaceholder")}
-                </label>
-                <Textarea
-                  id="ticket-comment-composer"
-                  data-testid="ticket-comment-composer"
-                  ref={commentRef}
-                  value={newComment}
-                  onChange={e => setNewComment(e.target.value)}
-                  placeholder={isInternal ? t("internalNotePlaceholder") : t("replyPlaceholder")}
-                  rows={4}
-                  disabled={sending || ticket.status === "closed"}
-                  aria-describedby={sendError ? "ticket-send-error" : isInternal ? "ticket-internal-note-hint" : "ticket-reply-audience-hint"}
-                  className={isInternal ? "border-amber-300 bg-amber-50/30 focus-visible:ring-amber-300/30 dark:border-amber-900 dark:bg-amber-950/10" : "bg-background"}
-                />
-
-                <div className="space-y-2" aria-busy={attachmentUploading || attachmentLoading}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      ref={attachmentInputRef}
-                      id="ticket-attachment-input"
-                      data-testid="ticket-attachment-input"
-                      type="file"
-                      className="peer sr-only"
-                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv"
-                      disabled={attachmentUploading || ticket.status === "closed" || draftAttachmentIds.length >= 10}
-                      onChange={event => {
-                        const file = event.target.files?.[0]
-                        if (file) void handleUploadAttachment(file)
-                      }}
-                    />
-                    <label
-                      htmlFor="ticket-attachment-input"
-                      aria-disabled={attachmentUploading || ticket.status === "closed" || draftAttachmentIds.length >= 10}
-                      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring/30 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:min-h-9"
-                    >
-                      {attachmentUploading
-                        ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-                        : <Paperclip className="h-3.5 w-3.5" />}
-                      {attachmentUploading ? t("attachmentUploading") : t("attachFile")}
-                    </label>
-                    <span className="text-xs text-muted-foreground">{t("attachmentHint")}</span>
-                  </div>
-
-                  {composerAttachments.length > 0 && (
-                    <ul className="grid gap-1.5" aria-label={t("draftAttachments")}>
-                      {composerAttachments.map(attachment => (
-                        <li key={attachment.id} className="flex min-h-11 items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs">
-                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                          <a
-                            href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="min-w-0 flex-1 truncate underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                          >
-                            {attachment.originalName}
-                          </a>
-                          <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
-                          {!attachment.commentId && attachment.uploadedBy === session?.user?.id && (
-                            <button
-                              type="button"
-                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                              aria-label={`${t("removeAttachment")}: ${attachment.originalName}`}
-                              disabled={attachmentUploading}
-                              onClick={() => void handleRemoveAttachment(attachment.id)}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {attachmentLoading && draftAttachmentIds.length > 0 && (
-                    <p role="status" className="text-xs text-muted-foreground">{t("attachmentLoading")}</p>
-                  )}
-                  {!attachmentLoading && draftAttachmentIds.length > composerAttachments.length && (
-                    <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{t("attachmentUnavailable")}</p>
-                  )}
-                  {attachmentError && (
-                    <div data-testid="ticket-attachment-error" role="alert" className="flex flex-col gap-2 rounded-md border border-red-200 bg-red-50/60 p-2.5 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
-                      <span>{attachmentError}</span>
-                      <div className="flex gap-2">
-                        {failedAttachment && (
-                          <Button data-testid="ticket-retry-attachment" type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={attachmentUploading} onClick={() => void handleUploadAttachment(failedAttachment)}>
-                            {t("retryAttachment")}
-                          </Button>
-                        )}
-                        {!failedAttachment && (
-                          <Button type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={attachmentLoading} onClick={() => void fetchAttachments()}>
-                            {t("retry")}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {sendError && (
-                  <div id="ticket-send-error" role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 p-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
-                    <span>{sendError}</span>
-                    {ticket.status !== "closed" && <Button data-testid="ticket-retry-send" type="button" size="sm" variant="outline" className="h-11 sm:h-9" disabled={sending || attachmentUploading || !newComment.trim()} onClick={() => void handleSendComment()}>{t("retrySend")}</Button>}
-                  </div>
-                )}
-
-                {/* Reply buttons row */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    data-testid="ticket-send-message"
-                    size="sm"
-                    onClick={() => void handleSendComment()}
-                    disabled={sending || attachmentUploading || !newComment.trim() || ticket.status === "closed"}
-                    className="h-11 sm:h-9"
-                  >
-                    {sending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="h-3.5 w-3.5 mr-1" />}
-                    {isInternal ? t("addInternalNote") : t("replyBtn")}
-                  </Button>
-
-                  <div className="mx-1 h-6 border-l" />
-
-                  {supportAiEnabled && ticket.status !== "closed" && (
-                    <>
-                      {/* Da Vinci language selector */}
-                      <select
-                        value={aiLang}
-                        onChange={e => setAiLang(e.target.value)}
-                        aria-label={t("aiLanguage")}
-                        className="h-11 rounded-md border border-input bg-background px-2 text-xs sm:h-9"
-                      >
-                        <option value="ru">{t("languageRussian")}</option>
-                        <option value="az">{t("languageAzerbaijani")}</option>
-                        <option value="en">{t("languageEnglish")}</option>
-                      </select>
-
-                      {/* Da Vinci buttons */}
-                      <Button
-                        data-tour-id="ticket-ai-draft"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAiAction("reply")}
-                        disabled={aiLoading !== null}
-                        className="h-11 text-foreground sm:h-9"
-                      >
-                        {aiLoading === "reply" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Bot className="h-3.5 w-3.5 mr-1" />}
-                        {t("aiReply")}
-                      </Button>
-                      <Button
-                        data-tour-id="ticket-ai-summary"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAiAction("summary")}
-                        disabled={aiLoading !== null}
-                        className="h-11 text-foreground sm:h-9"
-                      >
-                        {aiLoading === "summary" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <FileText className="h-3.5 w-3.5 mr-1" />}
-                        {t("aiSummary")}
-                      </Button>
-                      <Button
-                        data-tour-id="ticket-ai-steps"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAiAction("steps")}
-                        disabled={aiLoading !== null}
-                        className="h-11 text-foreground sm:h-9"
-                      >
-                        {aiLoading === "steps" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Zap className="h-3.5 w-3.5 mr-1" />}
-                        {t("aiSteps")}
-                      </Button>
-                    </>
-                  )}
-                </div>
-
-                {!supportAiEnabled && (
-                  <div
-                    data-testid="ticket-ai-state"
-                    data-state={!orgId || supportAiLoading ? "loading" : supportAiStateError ? "unavailable" : !supportAiHasLoaded ? "loading" : "disabled"}
-                    className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-                  >
-                    <span role="status">{!orgId || supportAiLoading ? t("aiStateLoading") : supportAiStateError ? t("aiStateUnavailable") : !supportAiHasLoaded ? t("aiStateLoading") : t("aiStateDisabled")}</span>
-                    {supportAiStateError && (
-                      <Button data-testid="ticket-ai-retry-state" type="button" size="sm" variant="ghost" className="h-11 px-2 sm:h-8" disabled={supportAiLoading} onClick={() => void reloadSupportAi()}>
-                        <RefreshCw className="h-3.5 w-3.5" /> {t("retry")}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {aiError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{aiError}</p>}
-
-                {isInternal ? (
-                  <p id="ticket-internal-note-hint" className="text-xs text-amber-700 dark:text-amber-300">{t("internalNoteHint")}</p>
-                ) : (
-                  <p id="ticket-reply-audience-hint" data-testid="ticket-reply-audience-hint" className="text-xs text-muted-foreground">
-                    {(ticket.tags || []).includes("whatsapp") ? t("replyAudienceWhatsapp") : t("replyAudiencePortal")}
-                  </p>
-                )}
-
-                {/* Da Vinci Result display */}
-                {aiResult && (
-                  <div className="rounded-lg border border-border bg-muted/50 p-3">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Bot className="h-4 w-4 text-foreground" />
-                      <span className="text-xs font-medium text-foreground">
-                        {aiResult.type === "summary" ? t("aiSummaryLabel") : t("aiStepsLabel")}
-                      </span>
-                      <button type="button" aria-label={tc("close")} onClick={() => setAiResult(null)} className="ml-auto flex h-11 w-11 items-center justify-center rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-8 sm:w-8">✕</button>
-                    </div>
-                    <p className="text-sm whitespace-pre-wrap">{aiResult.text}</p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Inline actions: Status + Reassign */}
           <Card className="order-3">
             <CardContent className="space-y-3 p-4">
               <p className="text-xs text-muted-foreground">{t("fullControlsSaveHint")}</p>
@@ -1867,9 +1603,6 @@ export default function TicketDetailPage() {
               </div>
             </CardContent>
           </Card>
-        </div>
-
-        {/* Sidebar */}
         <details data-testid="ticket-secondary-context" className="self-start rounded-xl border bg-card lg:sticky lg:top-24">
           <summary data-testid="ticket-secondary-context-toggle" className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
             {t("secondaryContext")}<span className="text-xs font-normal text-muted-foreground">{t("expandDetails")}</span>
@@ -2278,32 +2011,32 @@ export default function TicketDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Related KB Articles */}
-          {kbArticles.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <BookOpen className="h-3.5 w-3.5" /> {t("kbArticles")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {kbArticles.slice(0, 3).map(article => (
-                    <Link
-                      key={article.id}
-                      href={`/knowledge-base/${article.id}`}
-                      className="block rounded-lg p-2 transition-colors hover:bg-muted/50 motion-reduce:transition-none"
-                    >
-                      <p className="text-sm font-medium line-clamp-1">{article.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-1">{article.category || t("generalCategory")}</p>
-                    </Link>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          <CaseArticles articles={kbArticles} />
           </div>
         </details>
+            </div>
+          </details>
+        </div>
+
+        <aside className="grid gap-4 max-lg:sm:grid-cols-2">
+          <CaseTime time={deskTime(ticket, Date.now())} priority={priorityLabel(ticket.priority)} urgent={ticket.priority === "critical" || ticket.priority === "urgent"} />
+          <CasePeople people={users} assigned={ticket.assignedTo} assignedName={ticket.assigneeName} busy={updatingAssignee} mayWrite={!done} onGive={(id) => void giveTo(id)} onFind={() => void handleAutoAssign()} />
+          <CaseHelper loading={aiLoading} result={aiResult} error={aiError} onSummary={() => void handleAiAction("summary")} onSteps={() => void handleAiAction("steps")} onClose={() => setAiResult(null)} state={supportAiEnabled ? null : (
+                  <div
+                    data-testid="ticket-ai-state"
+                    data-state={!orgId || supportAiLoading ? "loading" : supportAiStateError ? "unavailable" : !supportAiHasLoaded ? "loading" : "disabled"}
+                    className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                  >
+                    <span role="status">{!orgId || supportAiLoading ? t("aiStateLoading") : supportAiStateError ? t("aiStateUnavailable") : !supportAiHasLoaded ? t("aiStateLoading") : t("aiStateDisabled")}</span>
+                    {supportAiStateError && (
+                      <Button data-testid="ticket-ai-retry-state" type="button" size="sm" variant="ghost" className="h-11 px-2 sm:h-8" disabled={supportAiLoading} onClick={() => void reloadSupportAi()}>
+                        <RefreshCw className="h-3.5 w-3.5" /> {t("retry")}
+                      </Button>
+                    )}
+                  </div>
+          )} />
+          <CaseCustomer name={customerLabel} href={ticket.contactId ? `/contacts/${ticket.contactId}` : null} email={ticket.requesterEmail} phone={ticket.requesterPhone} company={ticket.companyName} before={(customerContext?.recentTickets ?? []).filter((item) => item.id !== ticket.id).map((item) => ({ id: item.id, subject: item.subject, href: ticketDetailHref(item.id, returnTo) }))} />
+        </aside>
       </div>
 
       <ConvertToComplaintDialog

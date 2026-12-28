@@ -12,12 +12,14 @@ import { CircleHelp, Download, Plus, Search } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { FIELD, PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
+import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { cents } from "@/lib/finance/open-items"
 import { groupOrder, matches, OWED_GROUPS, PAY_GROUPS, type PayBucket, type PayGroup, type PayRow } from "@/lib/finance/pay/board"
 import type { PayBoardAnswer } from "@/lib/finance/pay/store"
 import { useFinanceAccess } from "@/lib/finance/hooks"
 import { usePageJob } from "@/lib/client/page-job"
 import { cn } from "@/lib/utils"
+import { BooksStrip } from "../books-strip"
 import { FirstPayment } from "./first-payment"
 import { askPay, PAY_API, usePayWords } from "./kit"
 import { MonthlyPayments } from "./monthly-view"
@@ -33,7 +35,7 @@ const STEP = 25
 
 export function PayBoard() {
   const words = usePayWords()
-  const { t, locale, money } = words
+  const { t, books, locale, money } = words
   const router = useRouter()
   const params = useSearchParams()
   const { canWrite, canDelete } = useFinanceAccess()
@@ -124,6 +126,7 @@ export function PayBoard() {
             </div>
           )}
         </div>
+        {board.books && board.books.count > 0 && view !== "monthly" && <BooksStrip testId="pay-books" title={books("pay.more", { count: board.books.count, sum: money(board.books.amount, "AZN") })} text={books("pay.moreText")} act={books("panel.act")} href={BOOKS_PLACES.debts} />}
         {view === "payments" && <RuleStrip rule={board.rule} currency={board.currency} mayRule={board.mayRule} onSaved={() => void read()} />}
         <section className={cn(PANEL, "px-1.5 pb-2.5 pt-1.5 @[760px]:px-2")}>
           {view === "monthly" ? <MonthlyPayments canWrite={canWrite} canDelete={canDelete} onChanged={() => void read()} />

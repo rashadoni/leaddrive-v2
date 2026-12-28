@@ -14,6 +14,7 @@ import { loadToday } from "@/lib/finance/overview-store"
 import { loadAsked, loadUnseenEQaime } from "@/lib/finance/pay/store"
 import { organizationToday } from "@/lib/finance/today"
 import { loadVat, vatEnabled } from "@/lib/finance/vat/store"
+import { billsInBooks, debtsOnlyInBooks, paymentsBooksWaitFor, stillOwed } from "@/lib/invoices/books-link"
 import type { FinancePanel, PanelFigures, Sum, TodoItem } from "./panel-types"
 
 /** A bill is «to pay» from a week before its day. */
@@ -41,7 +42,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
   await markOverdue(orgId, today)
   const soon = new Date(today.getTime() + SOON_DAYS * DAY_MS)
 
-  const [standing, desk, bank, vatOn, late, pay, agree, funds, eqaime, unseen, monthly, recurring, anyInvoice, anyBill, anyOrder] = await Promise.all([
+  const [standing, desk, bank, vatOn, late, pay, agree, funds, eqaime, unseen, monthly, recurring, anyInvoice, anyBill, anyOrder, held, onlyThere, toTake] = await Promise.all([
     loadToday(orgId, today),
     loadCashNow(orgId, org?.settings, (at) => organizationToday(org?.settings, at).today),
     loadBank(orgId, "todo", null),
@@ -50,7 +51,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
       where: { ...openInvoicesWhere(orgId), dueDate: { lt: today }, balanceDue: { gt: 0 } },
       select: { balanceDue: true, currency: true, companyId: true, contactId: true, recipientName: true, company: { select: { name: true } }, contact: { select: { fullName: true } } },
     }),
-    prisma.bill.findMany({ where: { ...openBillsWhere(orgId), dueDate: { lte: soon }, balanceDue: { gt: 0 } }, select: { vendorName: true, balanceDue: true, currency: true, dueDate: true } }),
+    prisma.bill.findMany({ where: { ...openBillsWhere(orgId), dueDate: { lte: soon }, balanceDue: { gt: 0 } }, select: { id: true, vendorName: true, balanceDue: true, currency: true, dueDate: true } }),
     loadAsked(orgId, now),
     prisma.fund.findMany({ where: { organizationId: orgId, isActive: true }, select: { currentBalance: true, currency: true } }),
     prisma.eQaimeInvoice.aggregate({ where: { organizationId: orgId }, _count: { _all: true }, _max: { portalSyncedAt: true } }),
@@ -60,7 +61,12 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
     prisma.invoice.findFirst({ where: { organizationId: orgId }, select: { id: true } }),
     prisma.bill.findFirst({ where: { organizationId: orgId }, select: { id: true } }),
     prisma.paymentOrder.findFirst({ where: { organizationId: orgId }, select: { id: true } }),
+    billsInBooks(orgId),
+    debtsOnlyInBooks(orgId),
+    paymentsBooksWaitFor(orgId),
   ])
+  const taken: { paymentDate: Date; amount: unknown; currency: string; invoice: { recipientName: string | null; company: { name: string } | null } }[] = toTake.size > 0
+    ? await prisma.invoicePayment.findMany({ where: { organizationId: orgId, id: { in: [...toTake.keys()] } }, orderBy: { paymentDate: "asc" }, select: { paymentDate: true, amount: true, currency: true, invoice: { select: { recipientName: true, company: { select: { name: true } } } } } }) : []
   const vat = vatOn ? await loadVat(orgId, {}, now) : null
 
   const inDesk = (currency: string) => (desk?.currency === currency ? desk.amount : null)
@@ -78,9 +84,9 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
   const cash = standing.figures.find((one) => one.currency === own.currency)?.cash ?? null
 
   type Late = { balanceDue: unknown; currency: string; companyId: string | null; contactId: string | null; recipientName: string | null; company: { name: string } | null; contact: { fullName: string } | null }
-  type Pay = { vendorName: string; balanceDue: unknown; currency: string; dueDate: Date | null }
+  type Pay = { id: string; vendorName: string; balanceDue: unknown; currency: string; dueDate: Date | null }
   const lateParts = (late as Late[]).map((row) => ({ key: row.companyId ?? row.contactId ?? row.recipientName ?? "", who: row.company?.name ?? row.contact?.fullName ?? row.recipientName, amount: decimalToNumber(row.balanceDue), currency: row.currency.toUpperCase() }))
-  const payParts = (pay as Pay[]).map((row) => ({ who: row.vendorName, amount: decimalToNumber(row.balanceDue), currency: row.currency.toUpperCase(), late: row.dueDate! < today }))
+  const payParts = (pay as Pay[]).map((row) => ({ who: row.vendorName, amount: stillOwed(decimalToNumber(row.balanceDue), held.get(row.id)), currency: row.currency.toUpperCase(), late: row.dueDate! < today })).filter((row) => row.amount > 0)
   // Those past their day are what is said; with none of them — what is due this week.
   const pressing = payParts.some((row) => row.late) ? payParts.filter((row) => row.late) : payParts
   const waiting = bank.accounts.reduce((total: number, account: { waiting: number }) => total + account.waiting, 0)
@@ -91,6 +97,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
   if (lateParts.length > 0) todo.push({ kind: "late", count: new Set(lateParts.map((row) => row.key)).size, sums: sumsOf(lateParts), top: largest(lateParts) })
   if (payParts.length > 0) todo.push({ kind: "pay", count: payParts.length, late: payParts.filter((row) => row.late).length, sums: sumsOf(pressing), top: largest(pressing) })
   if (agree.length > 0) todo.push({ kind: "agree", count: agree.length, sums: sumsOf(agree.map((row) => ({ who: row.party, ...row }))), top: agree[0].party })
+  if (taken.length > 0) todo.push({ kind: "take", count: taken.length, year: day(taken[0].paymentDate).slice(0, 4), sums: sumsOf(taken.map((row) => ({ who: null, amount: decimalToNumber(row.amount), currency: row.currency.toUpperCase() }))), top: largest(taken.map((row) => ({ who: row.invoice.company?.name ?? row.invoice.recipientName, amount: decimalToNumber(row.amount), currency: row.currency }))) })
   if (question) todo.push({ kind: "vat", count: question.questions.length, month: question.month, days: Math.round((Date.parse(question.due) - today.getTime()) / DAY_MS) })
 
   const open = (side: "receivables" | "payables") => standing.figures.reduce((total, one) => total + one[side].aging.reduce((sum, bucket) => sum + bucket.count, 0), 0)
@@ -98,6 +105,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
     today: day(today), currency: own.currency, figures: own, others: figures.filter((one) => one !== own && (one.cash !== null || one.owed.total > 0 || one.owe.total > 0)),
     statement: { on: cash?.on ? day(cash.on) : null, unknown: cash?.unknown.length ?? 0, desk: inDesk(own.currency) !== null },
     todo,
+    books: onlyThere && { waiting: bank.books?.waiting ?? 0, owe: onlyThere.owe, owed: onlyThere.owed },
     tiles: {
       receivables: { open: open("receivables") },
       recurring: { count: recurring },

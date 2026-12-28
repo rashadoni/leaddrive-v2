@@ -68,9 +68,18 @@ export async function GET() {
     productCategories = [...new Set(catStrings)].sort()
   }
 
+  // The kinds of request the company itself shows its customers; none — the page offers the four built-in ones.
+  const categories = await prisma.ticketCategory.findMany({
+    where: { organizationId: user.organizationId, isActive: true, isPortalVisible: true, parentId: null, scope: { in: ["ticket", "both"] } },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { slug: true, name: true },
+    take: 12,
+  })
+
   return NextResponse.json({
     success: true,
     data: {
+      categories,
       features: { complaints_register: complaintsEnabled, loyalty: loyaltyEnabled, supportAi: supportAiEnabled, documents: documentsEnabled },
       brands,
       productCategories,

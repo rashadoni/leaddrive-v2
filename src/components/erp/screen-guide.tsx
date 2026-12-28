@@ -64,6 +64,18 @@ export const GUIDES = {
   returns: ["reversal", "count", "accounting/refund"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
+  opening: ["opening", "documents", "count"],
+  openingSuppliers: ["receive", "vat", "accounting/bank"],
+  openingCustomers: ["sale", "accounting/in", "vat"],
+  openingMoney: ["accounting/bank", "accounting/cash", "accounting/vatacc"],
+  openingBudget: ["accounting/tax", "documents", "vat"],
+  openingVat: ["receive", "documents", "accounting/tax"],
+  // Card 042a: the balances beside the previous program, the VAT a person decides on, the work begun.
+  openingCheck: ["documents", "count", "manual"],
+  openingQuestions: ["receive", "vat", "documents"],
+  openingStart: ["draft", "count", "organization"],
+  // Card 044: the closing of a month.
+  monthClose: ["documents", "count", "accounting/term"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

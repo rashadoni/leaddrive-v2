@@ -34,7 +34,8 @@ const MAIN_KEY = "erpMainWarehouseId"
 /** The warehouse the program makes for a company that has none (rule B-208a, before it is seen). */
 const FIRST_ID = "warehouse-main"
 
-async function orgDay(orgId: string): Promise<{ today: string; language: string }> {
+/** Today by the calendar of the company, and its language. */
+export async function orgDay(orgId: string): Promise<{ today: string; language: string }> {
   const org = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   return { today: day(organizationToday(org?.settings, new Date()).today) as string, language: typeof settings.language === "string" ? settings.language : "az" }

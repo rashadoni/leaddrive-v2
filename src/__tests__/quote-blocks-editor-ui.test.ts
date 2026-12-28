@@ -6,7 +6,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // Who is looking: the catalog list offers «put on sale» only to someone who may change the catalog.
-const viewer = { role: "admin" }
+const viewer: { role: string; plan?: string; modules?: Record<string, boolean> } = { role: "admin" }
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: viewer }, status: "authenticated" }) }))
 
 import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
@@ -330,5 +330,52 @@ describe("the quote page in blocks", () => {
     expect(container.querySelector(`input[placeholder="${q.addPlaceholder}"]`)).toBeNull()
     expect(section(o.block.month)!.querySelector<HTMLInputElement>(`[aria-label="${q.qty}"]`)!.disabled).toBe(true)
     expect(buttonIn(section(o.block.month)!, q.removeLine).disabled).toBe(true)
+  })
+})
+
+// The real price of a discount (owner 2026-12-27, docs/mockups/owner-money): what it asks for in sales, seen by who sees purchase prices.
+describe("the price of a discount", () => {
+  const note = () => tidy(container.querySelector('[data-testid="discount-cost"]')?.textContent)
+  const LINES = [
+    { id: "k1", productId: "camera", productName: "Камера", quantity: "20", unitPrice: "250", billingPeriod: "once" },
+    { id: "k2", productId: "work", productName: "Монтаж", quantity: "20", unitPrice: "40", billingPeriod: "once" },
+  ].map(editorLineOf)
+  let asked: string[] = []
+  const prices = (of: Record<string, number>) => vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (String(url).includes("/costs?")) asked.push(String(url)); return new Response(JSON.stringify({ success: true, data: String(url).includes("/costs?") ? of : [] }), { status: 200 }) }))
+  beforeEach(() => { asked = []; viewer.modules = { procurement: true, sales: true } })
+  afterEach(() => { delete viewer.modules })
+  const whole = () => container.querySelector('[data-testid="quote-whole-discount"]')!
+
+  it("says how much more has to be sold, and turns red when nothing is left", async () => {
+    prices({ camera: 150, work: 24 })
+    await render(LINES)
+    expect(asked).toEqual(["/api/v1/procurement/products/costs?ids=camera%2Cwork&currency=AZN"])
+    expect(note()).toContain("Маржа 40%, прибыль 2 320,00 AZN")
+    await click(buttonIn(whole(), "10%"))
+    expect(note()).toContain("нужно продать на 33% больше")
+    expect(note()).toContain("Скидка стоит 580,00 AZN. Прибыль 1 740,00 AZN вместо 2 320,00 AZN.")
+    await type(container.querySelector<HTMLInputElement>('[data-testid="quote-whole-discount-own"]')!, "45")
+    expect(note()).toContain("С такой скидкой вы теряете 290,00 AZN")
+    expect(asked).toHaveLength(1)
+  })
+
+  it("a line without a purchase price is named instead of a guess; none at all — no note", async () => {
+    prices({ camera: 150 })
+    await render(LINES)
+    expect(note()).toContain("нет закупочной цены (Монтаж)")
+    prices({})
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render(LINES)
+    expect(note()).toBe("")
+  })
+
+  it("a seller neither sees it nor asks for the prices; nor does a company without «Закупки»", async () => {
+    prices({ camera: 150, work: 24 })
+    viewer.role = "sales"
+    await render(LINES)
+    viewer.role = "admin"; viewer.modules = { procurement: false }
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render(LINES)
+    expect([note(), asked]).toEqual(["", []])
   })
 })

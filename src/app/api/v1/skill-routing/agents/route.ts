@@ -19,6 +19,8 @@ const bulkUpdateSchema = z.object({
   mode: z.enum(["add", "remove"]),
 }).strict()
 
+const availabilitySchema = z.object({ agentId: z.string().min(1), isAvailable: z.boolean() }).strict()
+
 async function listRoutingAgents(orgId: string) {
   return prisma.user.findMany({
     where: {
@@ -137,5 +139,30 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
   } catch (error) {
     console.error("[skill routing agents] PATCH error:", error)
     return NextResponse.json({ error: "Failed to update routing skills.", code: "ROUTING_BULK_FAILED" }, { status: 500 })
+  }
+})
+
+/** «İşdədir»: a manager says that somebody is at work or away; that person says it on the agent's desktop. */
+export const PUT = withRlsSessionAuth(async (req, auth) => {
+  if (!checkPermission(auth.role, "tickets", "write") || !canManageSkillRouting(auth.role)) {
+    return NextResponse.json({ error: "Forbidden", code: "ROUTING_WRITE_FORBIDDEN" }, { status: 403 })
+  }
+  const parsed = availabilitySchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request.", code: "ROUTING_AVAILABILITY_INVALID" }, { status: 400 })
+  }
+  const { agentId, isAvailable } = parsed.data
+  const where = { id: agentId, organizationId: auth.orgId, role: { in: [...ROUTABLE_AGENT_ROLES] }, platformSupport: false }
+  try {
+    const agent = await prisma.user.findFirst({ where, select: { name: true, isAvailable: true } })
+    if (!agent) return NextResponse.json({ error: "Agent not found.", code: "ROUTING_AGENT_NOT_FOUND" }, { status: 404 })
+    if (agent.isAvailable !== isAvailable) {
+      await prisma.user.updateMany({ where, data: { isAvailable } })
+      await logAudit(auth.orgId, "routing_availability_updated", "user", agentId, agent.name, { userId: auth.userId, oldValue: { isAvailable: agent.isAvailable }, newValue: { isAvailable } })
+    }
+    return NextResponse.json({ success: true, data: { id: agentId, isAvailable } })
+  } catch (error) {
+    console.error("[skill routing agents] PUT error:", error)
+    return NextResponse.json({ error: "Failed to update availability.", code: "ROUTING_AVAILABILITY_FAILED" }, { status: 500 })
   }
 })

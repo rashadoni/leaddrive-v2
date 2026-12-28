@@ -1,0 +1,1442 @@
+{
+ "home": {
+  "entities": [
+   {
+    "id": "firm",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "home": {
+   "legalEntityId": "firm",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "openingOn": "2026-12-31",
+   "today": "2026-12-28",
+   "costFrom": "2023-12-01",
+   "goodsOn": "2026-12-31",
+   "sections": [
+    {
+     "section": "suppliers",
+     "id": "d1",
+     "state": "posted",
+     "lines": 2,
+     "debts": 2,
+     "advances": 0,
+     "total": "17700.00",
+     "debtTotal": "17700.00",
+     "advanceTotal": "0.00"
+    },
+    {
+     "section": "customers",
+     "id": "d2",
+     "state": "posted",
+     "lines": 3,
+     "debts": 2,
+     "advances": 1,
+     "total": "47200.00",
+     "debtTotal": "41300.00",
+     "advanceTotal": "5900.00"
+    },
+    {
+     "section": "vat",
+     "id": "d3",
+     "state": "posted",
+     "lines": 2,
+     "debts": 0,
+     "advances": 0,
+     "total": "2700.00",
+     "debtTotal": "0.00",
+     "advanceTotal": "0.00"
+    },
+    {
+     "section": "advances_vat",
+     "id": "d4",
+     "state": "posted",
+     "lines": 1,
+     "debts": 0,
+     "advances": 0,
+     "total": "900.00",
+     "debtTotal": "0.00",
+     "advanceTotal": "0.00"
+    },
+    {
+     "section": "money",
+     "id": "d5",
+     "state": "posted",
+     "lines": 3,
+     "debts": 0,
+     "advances": 0,
+     "total": "66650.00",
+     "debtTotal": "0.00",
+     "advanceTotal": "0.00"
+    },
+    {
+     "section": "budget",
+     "id": "d6",
+     "state": "posted",
+     "lines": 1,
+     "debts": 0,
+     "advances": 0,
+     "total": "1340.50",
+     "debtTotal": "0.00",
+     "advanceTotal": "0.00"
+    }
+   ],
+   "goods": {
+    "documents": [
+     {
+      "id": "d7",
+      "number": "NT00-000001",
+      "state": "posted"
+     }
+    ],
+    "items": 1,
+    "warehouses": 1,
+    "total": "48200.00",
+    "posted": "48200.00",
+    "uncosted": false
+   },
+   "table": [
+    {
+     "code": "1",
+     "name": "Uzunmüddətli aktivlər",
+     "group": true,
+     "depth": 0,
+     "section": null,
+     "debit": "0.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "11",
+     "name": "Torpaq, tikili və avadanlıqlar",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "0.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "111",
+     "name": "Torpaq, tikili və avadanlıqların dəyəri",
+     "group": true,
+     "depth": 2,
+     "section": null,
+     "debit": "0.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "2",
+     "name": "Qısamüddətli aktivlər",
+     "group": true,
+     "depth": 0,
+     "section": null,
+     "debit": "159750.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "20",
+     "name": "Ehtiyatlar",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "48200.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "205",
+     "name": "Mallar",
+     "group": true,
+     "depth": 2,
+     "section": "goods",
+     "debit": "48200.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "205.01",
+     "name": "Anbarlarda olan mallar",
+     "group": false,
+     "depth": 3,
+     "section": "goods",
+     "debit": "48200.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "21",
+     "name": "Qısamüddətli debitor borcları",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "42200.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "211",
+     "name": "Alıcılar və sifarişçilərin qısamüddətli debitor borcları",
+     "group": true,
+     "depth": 2,
+     "section": "customers",
+     "debit": "41300.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "211.01",
+     "name": "Alıcıların qısamüddətli debitor borcları (manatla)",
+     "group": false,
+     "depth": 3,
+     "section": "customers",
+     "debit": "41300.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "217",
+     "name": "Digər qısamüddətli debitor borcları",
+     "group": true,
+     "depth": 2,
+     "section": null,
+     "debit": "900.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "217.АВ",
+     "name": "Avanslar və qabaqcadan edilmiş ödənişlər üzrə ƏDV",
+     "group": true,
+     "depth": 3,
+     "section": "advances_vat",
+     "debit": "900.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "22",
+     "name": "Pul vəsaitləri və onların ekvivalentləri",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "66650.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "221",
+     "name": "Kassa",
+     "group": true,
+     "depth": 2,
+     "section": "money",
+     "debit": "1850.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "221.01",
+     "name": "Təşkilatın kassası",
+     "group": false,
+     "depth": 3,
+     "section": "money",
+     "debit": "1850.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "223",
+     "name": "Bank hesablaşma hesabları",
+     "group": true,
+     "depth": 2,
+     "section": "money",
+     "debit": "64800.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "223.01",
+     "name": "Hesablaşma hesabları",
+     "group": false,
+     "depth": 3,
+     "section": "money",
+     "debit": "64800.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "24",
+     "name": "Sair qısamüddətli aktivlər",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "2700.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "241",
+     "name": "Əvəzləşdirilən vergilər",
+     "group": true,
+     "depth": 2,
+     "section": null,
+     "debit": "2700.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "241.03",
+     "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV",
+     "group": false,
+     "depth": 3,
+     "section": "vat",
+     "debit": "2700.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "243",
+     "name": "Verilmiş qısamüddətli avanslar",
+     "group": true,
+     "depth": 2,
+     "section": "suppliers",
+     "debit": "0.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "243.01",
+     "name": "Verilmiş qısamüddətli avanslar (manatla)",
+     "group": false,
+     "depth": 3,
+     "section": "suppliers",
+     "debit": "0.00",
+     "credit": "0.00"
+    },
+    {
+     "code": "5",
+     "name": "Qısamüddətli öhdəliklər",
+     "group": true,
+     "depth": 0,
+     "section": null,
+     "debit": "0.00",
+     "credit": "24940.50"
+    },
+    {
+     "code": "52",
+     "name": "Vergi və sair məcburi ödənişlər üzrə öhdəliklər",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "0.00",
+     "credit": "1340.50"
+    },
+    {
+     "code": "521",
+     "name": "Vergi öhdəlikləri",
+     "group": true,
+     "depth": 2,
+     "section": null,
+     "debit": "0.00",
+     "credit": "1340.50"
+    },
+    {
+     "code": "521.02",
+     "name": "Əlavə dəyər vergisi",
+     "group": false,
+     "depth": 3,
+     "section": "budget",
+     "debit": "0.00",
+     "credit": "1340.50"
+    },
+    {
+     "code": "53",
+     "name": "Qısamüddətli kreditor borcları",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "0.00",
+     "credit": "17700.00"
+    },
+    {
+     "code": "531",
+     "name": "Malsatan və podratçılara qısamüddətli kreditor borcları",
+     "group": true,
+     "depth": 2,
+     "section": "suppliers",
+     "debit": "0.00",
+     "credit": "17700.00"
+    },
+    {
+     "code": "531.01",
+     "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+     "group": false,
+     "depth": 3,
+     "section": "suppliers",
+     "debit": "0.00",
+     "credit": "17700.00"
+    },
+    {
+     "code": "54",
+     "name": "Sair qısamüddətli öhdəliklər",
+     "group": true,
+     "depth": 1,
+     "section": null,
+     "debit": "0.00",
+     "credit": "5900.00"
+    },
+    {
+     "code": "543",
+     "name": "Alınmış qısamüddətli avanslar",
+     "group": true,
+     "depth": 2,
+     "section": "customers",
+     "debit": "0.00",
+     "credit": "5900.00"
+    },
+    {
+     "code": "543.01",
+     "name": "Alınmış avanslar üzrə hesablaşmalar",
+     "group": false,
+     "depth": 3,
+     "section": "customers",
+     "debit": "0.00",
+     "credit": "5900.00"
+    }
+   ],
+   "totals": {
+    "debit": "159750.00",
+    "credit": "24940.50",
+    "difference": "134809.50"
+   },
+   "paymentsWait": 1
+  },
+  "mayWrite": true
+ },
+ "sections": {
+  "suppliers": {
+   "document": {
+    "id": "d1",
+    "section": "suppliers",
+    "number": "NT00-000001",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": "d8",
+      "debtKind": "debt",
+      "counterpartyId": "supplier",
+      "contractId": "d9",
+      "paperNumber": "214",
+      "paperDate": "2026-11-12",
+      "vatKind": "vat18",
+      "includesVat": true,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "11800.00",
+      "vat": "0.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "vatWaits": true,
+      "counterpartyName": "Kofe İdxal MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000001",
+      "used": false
+     },
+     {
+      "settlementDocumentId": "d10",
+      "debtKind": "debt",
+      "counterpartyId": "p19",
+      "contractId": "d11",
+      "paperNumber": "87",
+      "paperDate": "2026-12-03",
+      "vatKind": "vat18",
+      "includesVat": true,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "5900.00",
+      "vat": "0.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "vatWaits": true,
+      "counterpartyName": "Qablaşdırma Servis MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000002",
+      "used": false
+     }
+    ],
+    "total": "17700.00",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:35.654Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "customers": {
+   "document": {
+    "id": "d2",
+    "section": "customers",
+    "number": "NT00-000003",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": "d12",
+      "debtKind": "debt",
+      "counterpartyId": "customer",
+      "contractId": "d13",
+      "paperNumber": "302",
+      "paperDate": "2026-11-18",
+      "vatKind": "vat18",
+      "includesVat": true,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "23600.00",
+      "vat": "0.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "vatWaits": false,
+      "counterpartyName": "Mağaza Şərq MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000003",
+      "used": false
+     },
+     {
+      "settlementDocumentId": "d14",
+      "debtKind": "debt",
+      "counterpartyId": "p20",
+      "contractId": "d15",
+      "paperNumber": "318",
+      "paperDate": "2026-12-05",
+      "vatKind": "vat18",
+      "includesVat": true,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "17700.00",
+      "vat": "0.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "vatWaits": false,
+      "counterpartyName": "Kafe Nar MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000004",
+      "used": false
+     },
+     {
+      "settlementDocumentId": "d16",
+      "debtKind": "advance",
+      "counterpartyId": "p21",
+      "contractId": "d17",
+      "paperNumber": "",
+      "paperDate": "2026-12-24",
+      "vatKind": "vat18",
+      "includesVat": true,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "5900.00",
+      "vat": "0.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "vatWaits": true,
+      "counterpartyName": "Bərəkət Market",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000005",
+      "used": false
+     }
+    ],
+    "total": "47200.00",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:35.861Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "vat": {
+   "document": {
+    "id": "d3",
+    "section": "vat",
+    "number": "NT00-000002",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": "d8",
+      "debtKind": null,
+      "counterpartyId": "supplier",
+      "contractId": "d9",
+      "paperNumber": "214",
+      "paperDate": "2026-11-12",
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": "goods",
+      "vatAccount": "241.03",
+      "vatRate": "18",
+      "amount": "10000.00",
+      "vat": "1800.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "Kofe İdxal MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000001",
+      "used": false
+     },
+     {
+      "settlementDocumentId": "d10",
+      "debtKind": null,
+      "counterpartyId": "p19",
+      "contractId": "d11",
+      "paperNumber": "87",
+      "paperDate": "2026-12-03",
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": "goods",
+      "vatAccount": "241.03",
+      "vatRate": "18",
+      "amount": "5000.00",
+      "vat": "900.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "Qablaşdırma Servis MMC",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000002",
+      "used": false
+     }
+    ],
+    "total": "2700.00",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:35.687Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "advances_vat": {
+   "document": {
+    "id": "d4",
+    "section": "advances_vat",
+    "number": "NT00-000004",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": "d16",
+      "debtKind": null,
+      "counterpartyId": "p21",
+      "contractId": "d17",
+      "paperNumber": "",
+      "paperDate": "2026-12-24",
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": "217.АВ",
+      "vatRate": "18",
+      "amount": "5900.00",
+      "vat": "900.00",
+      "place": null,
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "Bərəkət Market",
+      "contractName": "Müqaviləsiz",
+      "cardNumber": "NT00-000005",
+      "used": false
+     }
+    ],
+    "total": "900.00",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:35.899Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "sales_vat": {
+   "document": {
+    "id": null,
+    "section": "sales_vat",
+    "number": "",
+    "date": "2026-12-31T23:59:59",
+    "state": null,
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [],
+    "total": "0.00",
+    "commands": [
+     "write",
+     "post"
+    ],
+    "updatedAt": ""
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "money": {
+   "document": {
+    "id": "d5",
+    "section": "money",
+    "number": "NT00-000005",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": null,
+      "debtKind": null,
+      "counterpartyId": null,
+      "contractId": null,
+      "paperNumber": "",
+      "paperDate": null,
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "62400.00",
+      "vat": "0.00",
+      "place": "bank",
+      "bankAccountId": "kb-firm",
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "",
+      "contractName": "",
+      "cardNumber": "",
+      "used": false
+     },
+     {
+      "settlementDocumentId": null,
+      "debtKind": null,
+      "counterpartyId": null,
+      "contractId": null,
+      "paperNumber": "",
+      "paperDate": null,
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "2400.00",
+      "vat": "0.00",
+      "place": "bank",
+      "bankAccountId": "dep-firm",
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "",
+      "contractName": "",
+      "cardNumber": "",
+      "used": false
+     },
+     {
+      "settlementDocumentId": null,
+      "debtKind": null,
+      "counterpartyId": null,
+      "contractId": null,
+      "paperNumber": "",
+      "paperDate": null,
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "1850.00",
+      "vat": "0.00",
+      "place": "cash",
+      "bankAccountId": null,
+      "budgetKind": null,
+      "takesPaymentId": null,
+      "counterpartyName": "",
+      "contractName": "",
+      "cardNumber": "",
+      "used": false
+     }
+    ],
+    "total": "66650.00",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:36.008Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  },
+  "budget": {
+   "document": {
+    "id": "d6",
+    "section": "budget",
+    "number": "NT00-000006",
+    "date": "2026-12-31T23:59:59",
+    "state": "posted",
+    "legalEntityId": "firm",
+    "legalEntityName": "Nümunə Ticarət MMC",
+    "openingOn": "2026-12-31",
+    "comment": "",
+    "authorName": "",
+    "lines": [
+     {
+      "settlementDocumentId": null,
+      "debtKind": null,
+      "counterpartyId": null,
+      "contractId": null,
+      "paperNumber": "",
+      "paperDate": null,
+      "vatKind": null,
+      "includesVat": false,
+      "wholeVat": false,
+      "itemKind": null,
+      "vatAccount": null,
+      "vatRate": null,
+      "amount": "1340.50",
+      "vat": "0.00",
+      "place": "owed",
+      "bankAccountId": null,
+      "budgetKind": "tax",
+      "takesPaymentId": null,
+      "counterpartyName": "",
+      "contractName": "",
+      "cardNumber": "",
+      "used": false
+     }
+    ],
+    "total": "1340.50",
+    "commands": [
+     "write",
+     "post",
+     "unpost",
+     "mark"
+    ],
+    "updatedAt": "2026-12-27T20:32:36.212Z"
+   },
+   "choice": {
+    "bankAccounts": [
+     {
+      "id": "kb-firm",
+      "name": "Kapital Bank",
+      "number": "AZ77AIIB38060019447300934417",
+      "kind": "settlement"
+     },
+     {
+      "id": "abb-firm",
+      "name": "ABB",
+      "number": "AZ10IBAZ38090019447300934422",
+      "kind": "settlement"
+     },
+     {
+      "id": "dep-firm",
+      "name": "Dövlət Xəzinədarlığı",
+      "number": "AZ55CTRE00000000000009876543",
+      "kind": "vat_deposit"
+     }
+    ],
+    "vatAccounts": [
+     {
+      "code": "241.01",
+      "name": "Əvəzləşdirilən əlavə dəyər vergisi"
+     },
+     {
+      "code": "241.02",
+      "name": "Əldə edilmiş qeyri-maddi aktivlər üzrə ƏDV"
+     },
+     {
+      "code": "241.03",
+      "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV"
+     },
+     {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV"
+     },
+     {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV"
+     },
+     {
+      "code": "241.06",
+      "name": "Ödənilmiş maddi qiymətlilər üzrə aksizlər"
+     },
+     {
+      "code": "241.07",
+      "name": "0% dərəcəsi ilə satılan mallar üzrə ƏDV (ixrac)"
+     },
+     {
+      "code": "241.08",
+      "name": "Əsas vəsaitlərin inşası üzrə ƏDV"
+     },
+     {
+      "code": "241.09",
+      "name": "Satış dəyərinin azaldılması üzrə ƏDV"
+     },
+     {
+      "code": "241.10",
+      "name": "Gömrük İttifaqından idxal edildikdə ödənilən ƏDV"
+     }
+    ],
+    "accounts": {
+     "supplier": "531.01",
+     "advanceOut": "243.01",
+     "customer": "211.01",
+     "advanceIn": "543.01",
+     "cash": "221.01"
+    },
+    "bankAccountCodes": {
+     "kb-firm": "223.01",
+     "abb-firm": "223.01",
+     "dep-firm": "223.01"
+    },
+    "inputVat": {
+     "goods": "241.03",
+     "materials": "241.03",
+     "services": "241.04"
+    }
+   },
+   "mayWrite": true
+  }
+ },
+ "payments": [
+  {
+   "id": "d18",
+   "invoiceNumber": "INV-2026-0042",
+   "counterpartyId": "customer",
+   "counterpartyName": "Mağaza Şərq MMC",
+   "date": "2026-12-20",
+   "amount": "1180.00",
+   "includesVat": true
+  }
+ ]
+}

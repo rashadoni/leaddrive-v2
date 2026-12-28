@@ -26,7 +26,7 @@ export function PayHero({ board, canWrite, bucket, onBucket, onDone }: { board: 
   const [main, ...others] = board.dues
   const asks = canWrite ? board.rows.filter((row) => row.group === "ask" && !row.own) : []
   const waiting = board.rows.filter((row) => row.group === "ask")
-  const ready = main ? board.rows.filter((row) => (row.group === "late" || row.group === "week") && row.currency === main.currency) : []
+  const ready = main ? board.rows.filter((row) => (row.group === "late" || row.group === "week") && !row.books && row.currency === main.currency) : []
   const director = board.mayRule && asks.length > 0
   if (!main) {
     return (

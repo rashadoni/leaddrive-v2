@@ -1,4 +1,5 @@
 "use client"
+import type { ExpenseAnswerWord, ExpensePage } from "@/lib/finance/bank-statement/expenses-store"
 import type { BillFormField, BillReadGap, BillReadValues } from "@/lib/finance/bill-read"
 import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -451,6 +452,21 @@ export function useBank(view: "todo" | "done", account: string | null) {
     queryKey: ["finance", "bank", orgId, view, account],
     queryFn: () => apiFetch<BankData>(`/api/finance/bank?${params}`, orgId),
     enabled: !!orgId,
+  })
+}
+
+/** «Xərclərə nəzər»: the expenses worth a look (lib/finance/bank-statement/expenses). */
+export function useExpenses() {
+  const orgId = useOrgId()
+  return useQuery({ queryKey: ["finance", "bank-expenses", orgId], queryFn: () => apiFetch<ExpensePage>("/api/finance/bank/expenses", orgId), enabled: !!orgId })
+}
+
+export function useAnswerExpense() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { key: string; answer: ExpenseAnswerWord | null }) => apiFetch<void>("/api/finance/bank/expenses", orgId, { method: "PUT", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance", "bank-expenses"] }),
   })
 }
 

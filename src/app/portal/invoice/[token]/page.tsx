@@ -12,8 +12,8 @@
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useParams, useSearchParams } from "next/navigation"
-import { CheckCircle2, CircleAlert, Clock, CreditCard, Loader2, Lock, RefreshCw, XCircle } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { CheckCircle2, CircleAlert, Clock, CreditCard, Download, Loader2, Lock, RefreshCw, XCircle } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
 
 interface PublicInvoice {
@@ -36,7 +36,8 @@ interface PublicInvoice {
   onlinePayment: { available: true; amount: number; currency: string } | { available: false; reason: string }
 }
 
-const INTL_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-US" }
+// en-GB: a day before the month, as everywhere in the country — «01/12/2027» of the 12th of January read as the 1st of December.
+const INTL_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 
 export default function PublicInvoicePage() {
   return (
@@ -128,6 +129,7 @@ function PublicInvoice() {
             payError={payError}
             money={money}
             date={date}
+            pdfUrl={`/api/v1/public/invoices/${encodeURIComponent(token)}/pdf`}
             onPay={() => void pay()}
             onRefresh={() => void load()}
           />
@@ -138,7 +140,7 @@ function PublicInvoice() {
 }
 
 function InvoiceBody({
-  invoice, returned, paying, payError, money, date, onPay, onRefresh,
+  invoice, returned, paying, payError, money, date, pdfUrl, onPay, onRefresh,
 }: {
   invoice: PublicInvoice
   returned: string | null
@@ -146,6 +148,7 @@ function InvoiceBody({
   payError: string
   money: (value: number) => string
   date: (value: string | null) => string
+  pdfUrl: string
   onPay: () => void
   onRefresh: () => void
 }) {
@@ -253,6 +256,10 @@ function InvoiceBody({
           )}
         </div>
       )}
+
+      <a href={pdfUrl} download className={buttonVariants({ variant: "outline", className: "min-h-12 w-full text-base" })} data-testid="invoice-pdf">
+        <Download className="h-5 w-5" aria-hidden="true" />{t("downloadPdf")}
+      </a>
     </div>
   )
 }

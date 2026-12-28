@@ -12,7 +12,7 @@ const day = (text: string) => new Date(`${text}T00:00:00.000Z`)
 const TODAY = day("2026-12-30")
 const row = (key: string, over: Partial<PayRow> = {}): PayRow => ({
   key: `bill-${key}`, kind: "bill", number: key.toUpperCase(), title: "Xidmət", party: { companyId: `c-${key}`, name: `Şirkət ${key}`, phone: null }, currency: "AZN", total: 100, paid: 0, balance: 100, dueDate: null, day: "2026-12-01",
-  source: "hand", group: "later", late: null, bucket: 3, consent: { state: "none", by: null, at: null, reason: null }, own: false, payment: null, ...over,
+  source: "hand", group: "later", late: null, bucket: 3, consent: { state: "none", by: null, at: null, reason: null }, own: false, payment: null, books: null, ...over,
 })
 
 describe("the week and the group", () => {

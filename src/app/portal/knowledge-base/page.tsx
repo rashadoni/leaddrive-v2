@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDate } from "@/lib/format-date"
+import { Picture } from "@/components/support/desk/parts"
+import { kindPicture } from "@/lib/ticketing/desk"
 import { sanitizeRichHtml } from "@/lib/sanitize"
 
 interface KbArticle {
@@ -140,7 +142,7 @@ export default function PortalKnowledgeBasePage() {
       <header>
         <div className="flex items-center gap-2">
           <BookOpen className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-xl font-semibold tracking-tight">{t("knowledgeBase")}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{t("knowledgeBase")}</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{t("findAnswers")}</p>
       </header>
@@ -198,7 +200,7 @@ export default function PortalKnowledgeBasePage() {
           {articles.length > 0 && <Button data-testid="portal-knowledge-clear-filters" variant="outline" className="mt-4 min-h-11" onClick={resetFilters}>{t("clearArticleFilters")}</Button>}
         </div>
       ) : (
-        <div data-testid="portal-knowledge-list" className="divide-y rounded-xl border bg-card">
+        <div data-testid="portal-knowledge-list" className="grid gap-3 sm:grid-cols-2">
           {filtered.map((article) => (
             <button
               key={article.id}
@@ -206,12 +208,12 @@ export default function PortalKnowledgeBasePage() {
               data-testid="portal-knowledge-article-row"
               data-article-id={article.id}
               onClick={() => void viewArticle(article.id)}
-              className="flex min-h-20 w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors motion-reduce:transition-none first:rounded-t-xl last:rounded-b-xl hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-20 w-full items-start gap-3 rounded-[20px] border bg-card p-4 text-left outline-none transition-colors hover:border-orange-600 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
-              <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <Picture name={kindPicture(article.category?.name, article.title)} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{article.title}</span>
-                <span className="mt-1 line-clamp-2 text-xs text-muted-foreground">{article.content.replace(/<[^>]*>/g, "")}</span>
+                <span className="block text-base font-bold leading-snug">{article.title}</span>
+                <span className="mt-1 line-clamp-2 text-sm text-muted-foreground">{article.content.replace(/<[^>]*>/g, "")}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   {article.category && <span>{article.category.name}</span>}
                   <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" />{t("viewCount", { count: article.viewCount })}</span>

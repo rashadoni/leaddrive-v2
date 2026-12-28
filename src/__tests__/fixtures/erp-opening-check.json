@@ -1,0 +1,329 @@
+{
+ "differs": {
+  "legalEntityId": "firm",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "openingOn": "2026-12-31",
+  "startsOn": "2027-01-01",
+  "state": "setup",
+  "startedBy": "",
+  "startedAt": null,
+  "rows": [
+   {
+    "account": "205.01",
+    "name": "Anbarlarda olan mallar",
+    "thing": "goods",
+    "side": "has",
+    "old": "48200.00",
+    "entered": "48200.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "211.01",
+    "name": "Alıcıların qısamüddətli debitor borcları (manatla)",
+    "thing": "customers",
+    "side": "has",
+    "old": "41300.00",
+    "entered": "41300.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "217.АВ",
+    "name": "Avanslar və qabaqcadan edilmiş ödənişlər üzrə ƏDV",
+    "thing": "splitVat",
+    "side": "has",
+    "old": "900.00",
+    "entered": "900.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "221.01",
+    "name": "Təşkilatın kassası",
+    "thing": "cash",
+    "side": "has",
+    "old": "1850.00",
+    "entered": "1850.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "223.01",
+    "name": "Hesablaşma hesabları",
+    "thing": "bank",
+    "side": "has",
+    "old": "65300.00",
+    "entered": "64800.00",
+    "difference": "-500.00"
+   },
+   {
+    "account": "241.03",
+    "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV",
+    "thing": "inputVat",
+    "side": "has",
+    "old": "3870.00",
+    "entered": "3420.00",
+    "difference": "-450.00"
+   },
+   {
+    "account": "521.02",
+    "name": "Əlavə dəyər vergisi",
+    "thing": "budget",
+    "side": "owes",
+    "old": "-1340.50",
+    "entered": "-1340.50",
+    "difference": "0.00"
+   },
+   {
+    "account": "531.01",
+    "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+    "thing": "suppliers",
+    "side": "owes",
+    "old": "-17700.00",
+    "entered": "-17700.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "543.01",
+    "name": "Alınmış avanslar üzrə hesablaşmalar",
+    "thing": "advanceIn",
+    "side": "owes",
+    "old": "-5900.00",
+    "entered": "-5900.00",
+    "difference": "0.00"
+   }
+  ],
+  "others": [
+   {
+    "account": "111.01",
+    "name": "Binalar",
+    "balance": "35000.00"
+   },
+   {
+    "account": "533.01",
+    "name": "Əmək haqqı",
+    "balance": "-4200.00"
+   }
+  ],
+  "more": [
+   {
+    "account": "243.01",
+    "name": "Verilmiş qısamüddətli avanslar (manatla)",
+    "thing": "advanceOut",
+    "side": "has",
+    "old": null,
+    "entered": "0.00",
+    "difference": "0.00"
+   }
+  ],
+  "counts": {
+   "compared": 9,
+   "agreed": 7,
+   "differences": 2
+  },
+  "questions": [
+   {
+    "key": "d1",
+    "kind": "paid",
+    "settlementDocumentId": "d1",
+    "account": "241.03",
+    "amount": "720.00",
+    "counterpartyName": "Kofe İdxal MMC",
+    "paperNumber": "198",
+    "paperDate": "2026-10-09",
+    "old": "0.00",
+    "entered": "720.00",
+    "decision": null,
+    "month": null,
+    "authorName": "",
+    "decidedAt": ""
+   },
+   {
+    "key": "241.03",
+    "kind": "gap",
+    "settlementDocumentId": null,
+    "account": "241.03",
+    "amount": "450.00",
+    "counterpartyName": "",
+    "paperNumber": "",
+    "paperDate": null,
+    "old": "3870.00",
+    "entered": "3420.00",
+    "decision": null,
+    "month": null,
+    "authorName": "",
+    "decidedAt": ""
+   }
+  ],
+  "fingerprint": "e054bc5baecd2cfc162f93478df5c47cef9d28129a5fd1177b175c1c66087e8d",
+  "signature": null,
+  "drafts": 0,
+  "hasBalances": true,
+  "total": "160470.00",
+  "trial": {
+   "total": 0,
+   "earlier": 0,
+   "groups": []
+  },
+  "kept": {
+   "items": 148,
+   "companies": 36,
+   "contracts": 5
+  }
+ },
+ "signed": {
+  "legalEntityId": "firm",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "openingOn": "2026-12-31",
+  "startsOn": "2027-01-01",
+  "state": "setup",
+  "startedBy": "",
+  "startedAt": null,
+  "rows": [
+   {
+    "account": "205.01",
+    "name": "Anbarlarda olan mallar",
+    "thing": "goods",
+    "side": "has",
+    "old": "48200.00",
+    "entered": "48200.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "211.01",
+    "name": "Alıcıların qısamüddətli debitor borcları (manatla)",
+    "thing": "customers",
+    "side": "has",
+    "old": "41300.00",
+    "entered": "41300.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "217.АВ",
+    "name": "Avanslar və qabaqcadan edilmiş ödənişlər üzrə ƏDV",
+    "thing": "splitVat",
+    "side": "has",
+    "old": "900.00",
+    "entered": "900.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "221.01",
+    "name": "Təşkilatın kassası",
+    "thing": "cash",
+    "side": "has",
+    "old": "1850.00",
+    "entered": "1850.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "223.01",
+    "name": "Hesablaşma hesabları",
+    "thing": "bank",
+    "side": "has",
+    "old": "64800.00",
+    "entered": "64800.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "241.03",
+    "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV",
+    "thing": "inputVat",
+    "side": "has",
+    "old": "3420.00",
+    "entered": "3420.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "521.02",
+    "name": "Əlavə dəyər vergisi",
+    "thing": "budget",
+    "side": "owes",
+    "old": "-1340.50",
+    "entered": "-1340.50",
+    "difference": "0.00"
+   },
+   {
+    "account": "531.01",
+    "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+    "thing": "suppliers",
+    "side": "owes",
+    "old": "-17700.00",
+    "entered": "-17700.00",
+    "difference": "0.00"
+   },
+   {
+    "account": "543.01",
+    "name": "Alınmış avanslar üzrə hesablaşmalar",
+    "thing": "advanceIn",
+    "side": "owes",
+    "old": "-5900.00",
+    "entered": "-5900.00",
+    "difference": "0.00"
+   }
+  ],
+  "others": [],
+  "more": [
+   {
+    "account": "243.01",
+    "name": "Verilmiş qısamüddətli avanslar (manatla)",
+    "thing": "advanceOut",
+    "side": "has",
+    "old": null,
+    "entered": "0.00",
+    "difference": "0.00"
+   }
+  ],
+  "counts": {
+   "compared": 9,
+   "agreed": 9,
+   "differences": 0
+  },
+  "questions": [
+   {
+    "key": "d2",
+    "kind": "paid",
+    "settlementDocumentId": "d2",
+    "account": "241.03",
+    "amount": "720.00",
+    "counterpartyName": "Kofe İdxal MMC",
+    "paperNumber": "198",
+    "paperDate": "2026-10-09",
+    "old": "0.00",
+    "entered": "720.00",
+    "decision": "take",
+    "month": "2027-01",
+    "authorName": "Leyla Məmmədova",
+    "decidedAt": "2027-01-04T10:12:00"
+   }
+  ],
+  "fingerprint": "806edf105bd1d5e42245623aa2203be7ce61f83d956c8b8a1c04b76d7df1823c",
+  "signature": {
+   "signedBy": "Leyla Məmmədova",
+   "signedAt": "2027-01-04T10:12:00",
+   "reason": "Bank qalığı yanvarda düzəldəcək",
+   "compared": 9,
+   "differences": 0,
+   "holds": true
+  },
+  "drafts": 0,
+  "hasBalances": true,
+  "total": "160470.00",
+  "trial": {
+   "total": 4,
+   "earlier": 0,
+   "groups": [
+    {
+     "group": "receipts",
+     "count": 3
+    },
+    {
+     "group": "money",
+     "count": 1
+    }
+   ]
+  },
+  "kept": {
+   "items": 148,
+   "companies": 36,
+   "contracts": 5
+  }
+ }
+}

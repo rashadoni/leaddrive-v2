@@ -1,0 +1,523 @@
+{
+ "open": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "none"
+    },
+    {
+     "month": "2026-10",
+     "state": "none"
+    },
+    {
+     "month": "2026-11",
+     "state": "none"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 2
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-09",
+    "2026-10",
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "before": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-08",
+   "months": [
+    {
+     "month": "2026-05",
+     "state": "none"
+    },
+    {
+     "month": "2026-06",
+     "state": "none"
+    },
+    {
+     "month": "2026-07",
+     "state": "none"
+    },
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 1
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [],
+   "run": null
+  }
+ },
+ "under": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-12",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "done"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 2
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-12"
+   ],
+   "run": null
+  }
+ },
+ "done": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "done"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "done",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "cmy6dx6vs000sfln6e93ql2wl",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 2,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [],
+   "run": null
+  }
+ },
+ "repeat": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "repeat"
+    },
+    {
+     "month": "2026-11",
+     "state": "repeat"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "repeat",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "repeat",
+     "changedFrom": "2026-10-14",
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "repeat",
+     "changedFrom": "2026-10-14",
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "cmy6dx7bv0013fln6x9bpgkm0",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 2,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": "2026-10",
+   "toClose": [
+    "2026-10",
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "failed": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "failed"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "failed",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "failed",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": [
+      {
+       "id": "cmy6dx7up001gfln6geop4g3w",
+       "code": "PRICE_REQUIRED",
+       "date": "2026-11-14T12:00:00",
+       "kind": "surplus",
+       "number": "NT00-000005"
+      },
+      {
+       "id": "cmy6dx7w8001hfln6m49emspe",
+       "code": "PRICE_REQUIRED",
+       "date": "2026-11-16T12:00:00",
+       "kind": "surplus",
+       "number": "NT00-000006"
+      }
+     ]
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "cmy6dx7ts001ffln6ye6p1rmi",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 1,
+    "repeat": 0,
+    "failed": 1,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "busy": {
+  "now": "2026-12-28T10:12:00",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "repeat"
+    },
+    {
+     "month": "2026-11",
+     "state": "repeat"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "repeat",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "repeat",
+     "changedFrom": "2026-10-02",
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "repeat",
+     "changedFrom": "2026-10-02",
+     "executedAt": "2026-12-28T10:12:00",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "cmy6e1hw0000afldsklogivsb",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 2,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": "2026-10",
+   "toClose": [
+    "2026-10",
+    "2026-11"
+   ],
+   "run": {
+    "month": "2026-11",
+    "authorName": "Rauf Əliyev",
+    "mine": false,
+    "done": 25,
+    "total": 31
+   }
+  }
+ }
+}

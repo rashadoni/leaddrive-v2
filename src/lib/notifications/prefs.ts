@@ -118,6 +118,8 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   "call_quality.dispute",
   // The weekly report a manager switched on for these very people (src/lib/call-quality/weekly-report-run.ts).
   "call_quality.weekly_report",
+  // Monday's letter about the money ahead, switched on for these very people (src/lib/finance/forecast/letter-run.ts).
+  "cash_forecast.weekly",
   // The same of social monitoring (src/lib/social/report/mail.ts).
   "social.weekly_report",
   // «Narazı yazı çıxanda kimə deyək»: these very people were named to be told (src/lib/social/complaints.ts).

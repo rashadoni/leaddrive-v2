@@ -1,47 +1,42 @@
 "use client"
 
 /**
- * S6 CPQ — Quote detail / editor page (slice-3 piece-1).
+ * The quote card (owner 2026-12-27: «так же обнови карточку КП», the look of the task and the ticket cards):
+ * the dark band says how the quote stands and what to do now (`components/cpq/card`), under it stand the
+ * offer itself, who it is for, the history and the versions. Rare steps are in «More».
  *
- * Shows a single quote with: header (number+version+status+deal),
- * legal status-transition buttons (per state machine), line items
- * editor with add/edit/delete, quote-level discount input, notes,
- * and a conditionally-rendered `rejectedReason` field (only shown
- * when status === "rejected" or transitioning to it — the encrypt
- * round-trip happens at the route via `softDecryptForTenantBound`
- * so this page just sees plaintext).
- *
- * Save = PATCH with the full line-items array (atomic REPLACE,
- * same contract as slice-2 route). Delete = DELETE cascade.
- *
- * Transitions are hard-coded here per the `QUOTE_TRANSITIONS` graph
- * — see `src/lib/cpq/types.ts`. If the graph changes, the UI must
- * be revised too. (Slice-4 could fetch allowed transitions from
- * the server to remove duplication.)
+ * Save = PATCH with the full line-items array (atomic REPLACE). The steps a person marks — agreed, refused,
+ * expired — follow `QUOTE_TRANSITIONS`, which the route enforces; «sent» and «viewed» the CRM marks itself.
  */
 import { useEffect, useRef, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { useLocale, useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
-import { QuoteVersions } from "@/components/cpq/quote-versions"
+import { QuoteHero, type QuoteEnd } from "@/components/cpq/card/quote-hero"
+import { bandActs, quoteGroup } from "@/components/cpq/card/model"
+import { Block } from "@/components/tasks/card/kit"
+import { localDay } from "@/components/invoices/board/kit"
+import { MoreActions } from "@/components/record-actions/record-actions"
+import { QuoteVersions, useNewVersion } from "@/components/cpq/quote-versions"
 import { QuoteSendPanel } from "@/components/cpq/quote-send-panel"
-import { QuoteDeliveryStrip, QuoteHistory, lastOf, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
+import { QuoteHistory, QuoteQuestionAnswer, unansweredQuestions, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
 import { checkPermission, type Role } from "@/lib/permissions"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Clock, FileText } from "lucide-react"
+import { Textarea } from "@/components/ui/textarea"
+import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { ArrowLeft, CalendarX2, Check, Download, ExternalLink, Loader2, Save, ThumbsDown, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { QUOTE_TRANSITIONS, type QuoteStatus } from "@/lib/cpq/types"
 import { HelpButton } from "@/components/help/help-button"
 import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
 import { quoteAddressee, quoteBuyerName, quoteCustomerChoiceOf, quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
-import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, vatForCustomer, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
+import { editorBlocks, editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, vatForCustomer, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
+import { quoteClientPath } from "@/lib/cpq/client-quote"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 // Re-export under local alias to keep the rest of the file unchanged.
@@ -110,50 +105,6 @@ interface Quote {
   spawnedContract?: { id: string; contractNumber: string; title: string } | null
 }
 
-const STATUS_TINT: Record<Status, string> = {
-  draft: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  sent: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  viewed: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300",
-  accepted: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  expired: "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500",
-}
-
-// Single source of truth — `QUOTE_TRANSITIONS` from `src/lib/cpq/types.ts`.
-// The route layer enforces this server-side via `transitionQuote()`; this
-// import keeps the UI's "show only legal next states" hint in lock-step.
-const TRANSITIONS = QUOTE_TRANSITIONS
-
-// Transition-target labels are resolved inside the component via
-// `t("actions.markAs.<status>")` (i18n). `draft` is unreachable as a
-// transition target (per QUOTE_TRANSITIONS none of
-// `sent|viewed|accepted|rejected|expired` lead back to `draft`), so it
-// has no entry in the `actions.markAs` group and is never rendered.
-
-const TRANSITION_ICON: Record<Status, React.ElementType> = {
-  draft: ArrowLeft,
-  sent: Send,
-  viewed: Eye,
-  accepted: CheckCircle2,
-  rejected: XCircle,
-  expired: Clock,
-}
-
-/**
- * The order the next steps stand in, the customer's «yes» first (owner 2026-12-05: accepting took three
- * clicks and the red «Reject» was the loudest button in the row). «Rejected» and «expired» are quiet.
- * «Sent» and «viewed» are not steps a person marks: the quote is sent from «Отправить клиенту», and the
- * customer's own page says when it was opened (owner 2026-12-06).
- */
-const TRANSITION_ORDER: Status[] = ["accepted", "rejected", "expired"]
-const TRANSITION_VARIANT: Partial<Record<Status, "default" | "outline" | "ghost">> = { accepted: "default", rejected: "ghost", expired: "ghost" }
-
-/** «05.12.2026, 20:17» in the CRM's own language — not the browser's English «Dec 05, 2026, 08:17 PM». */
-function fmtDateTime(d: string | null, locale: string): string {
-  if (!d) return "—"
-  return new Date(d).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
-}
-
 /** The save body of what the page holds — what «Save» sends, and what tells the page it has unsaved changes. */
 function editBodyOf(input: { notes: string; validUntil: string; lines: EditorLine[]; customer: QuoteCustomerChoice | null; customerName: string; terms: EditorTerms }): Record<string, unknown> {
   return {
@@ -169,11 +120,12 @@ function editBodyOf(input: { notes: string; validUntil: string; lines: EditorLin
 
 export default function QuoteDetailPage() {
   const t = useTranslations("quotesDetail")
-  const locale = useLocale()
+  const tb = useTranslations("quoteBlocks")
   const params = useParams()
   const router = useRouter()
   const { data: session } = useSession()
-  const canWriteOffers = checkPermission((((session?.user as { role?: string } | undefined)?.role) || "viewer") as Role, "offers", "write")
+  const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
+  const canWriteOffers = checkPermission(role, "offers", "write"), canDelete = checkPermission(role, "offers", "delete")
   const quoteId = params.id as string
   const orgId = session?.user?.organizationId
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -182,9 +134,10 @@ export default function QuoteDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [transitioning, setTransitioning] = useState<Status | null>(null)
-  const [pendingRejection, setPendingRejection] = useState(false)
-  const [rejectionReason, setRejectionReason] = useState("")
-  const [acceptOpen, setAcceptOpen] = useState(false)
+  /** The end being asked about in the band; it belongs to the status it was asked at. */
+  const [asking, setAsking] = useState<QuoteEnd | null>(null)
+  const [answering, setAnswering] = useState(false)
+  const { busy: versioning, createVersion } = useNewVersion(quoteId)
   const [sendOpen, setSendOpen] = useState(false)
   /** What was last loaded or saved, as the save body — the page knows whether anything is unsaved. */
   const [savedBody, setSavedBody] = useState("")
@@ -243,7 +196,7 @@ export default function QuoteDetailPage() {
   }, [quote, canWriteOffers])
 
   const editBody = editBodyOf({ notes, validUntil, lines, customer, customerName, terms })
-  const dirty = quote !== null && TRANSITIONS[quote.status].length > 0 && savedBody !== "" && JSON.stringify(editBody) !== savedBody
+  const dirty = quote !== null && QUOTE_TRANSITIONS[quote.status].length > 0 && savedBody !== "" && JSON.stringify(editBody) !== savedBody
 
   async function handleSave() {
     if (!quote) return
@@ -266,26 +219,15 @@ export default function QuoteDetailPage() {
     }
   }
 
-  async function handleTransition(to: Status) {
+  /** A rejected quote carries a reason (the band asks for it); the route keeps it encrypted. */
+  async function handleTransition(to: QuoteEnd, reason: string) {
     if (!quote) return
-    // Rejected transition needs a reason — show inline input.
-    if (to === "rejected" && !pendingRejection) {
-      setPendingRejection(true)
-      return
-    }
-    // Audit requirement: a rejected quote MUST carry a reason. Empty
-    // reason defeats the encrypt round-trip's purpose (we'd store an
-    // unjustified rejection in the audit trail).
-    if (to === "rejected" && !rejectionReason.trim()) {
-      toast.error(t("toast.rejectionReasonRequired"))
-      return
-    }
     setTransitioning(to)
     try {
       // What is typed and not yet saved goes with the step: the customer agreed to what is on the screen.
       const body: Record<string, unknown> = { ...(dirty ? editBody : {}), status: to }
       if (to === "rejected") {
-        body.rejectedReason = rejectionReason.trim()
+        body.rejectedReason = reason
       }
       const res = await fetch(`/api/v1/quotes/${quoteId}`, {
         method: "PATCH",
@@ -295,10 +237,7 @@ export default function QuoteDetailPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || `${t("toast.transitionFailed")} (${res.status})`)
       toast.success(t("toast.transitioned", { status: t(`status.${to}` as never) }))
-      // Slice-3 piece-4: PATCH to `accepted` auto-spawns a draft
-      // Contract — surface it with an actionable toast so the rep can
-      // jump straight to finalising the contract instead of hunting
-      // for it in /contracts.
+      // Accepting makes a draft contract: the toast leads straight to it, and so does the band.
       if (data.spawnedContract) {
         const c = data.spawnedContract
         toast.success(t("toast.contractCreated", { number: c.contractNumber }), {
@@ -310,8 +249,7 @@ export default function QuoteDetailPage() {
           duration: 8000,
         })
       }
-      setPendingRejection(false)
-      setRejectionReason("")
+      setAsking(null)
       await fetchQuote()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("toast.transitionFailed"))
@@ -359,98 +297,86 @@ export default function QuoteDetailPage() {
     )
   }
 
-  const allowed = TRANSITION_ORDER.filter((to) => TRANSITIONS[quote.status].includes(to))
-  const isTerminal = allowed.length === 0
+  const isTerminal = QUOTE_TRANSITIONS[quote.status].length === 0
   const buyer = quoteBuyerName(quote)
   const addressee = quoteAddressee(quote)
   const history = quote.history ?? []
-  const onItsWay = quote.status === "sent" || quote.status === "viewed"
-  const canSend = canWriteOffers && (quote.status === "draft" || onItsWay)
-  // Who said «yes» on the quote's own page — the banner names them.
-  const acceptedBy = quote.status === "accepted" ? lastOf(history, "accepted") : null
-  const acceptedByClient = acceptedBy && !acceptedBy.userName ? [acceptedBy.personName, acceptedBy.personTitle].filter(Boolean).join(", ") : ""
+  const canSend = canWriteOffers && !isTerminal
+  const blocks = editorBlocks(lines, terms)
+  const questions = isTerminal ? [] : unansweredQuestions(history)
+  const hasClient = customer !== null || customerName.trim() !== ""
+  const shown = bandActs(quoteGroup({ status: quote.status, validUntil: quote.validUntil, lineCount: lines.length, hasClient, questions: questions.length }, localDay()), { contract: !!quote.spawnedContract, write: canWriteOffers })
+  const goTo = (selector: string) => {
+    const field = document.querySelector<HTMLElement>(selector)
+    field?.scrollIntoView({ block: "center" })
+    field?.focus({ preventScroll: true })
+  }
+  const ask = (end: QuoteEnd) => { setAsking(end); document.querySelector("[data-testid=quote-hero]")?.scrollIntoView({ block: "nearest" }) }
 
   return (
-    <div className="container mx-auto space-y-6 py-6">
-      {/* Header: what the quote is, who it is for, and the next step */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => router.push("/quotes")} className="mb-2 -ml-2">
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            {t("allQuotes")}
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4 py-4" data-testid="quote-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => router.push("/quotes")} aria-label={t("allQuotes")} title={t("allQuotes")}>
+            <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-semibold">{quote.quoteNumber}</h1>
-            {quote.version > 1 && <span className="text-muted-foreground">v{quote.version}</span>}
-            <Badge className={STATUS_TINT[quote.status]}>{t(`status.${quote.status}` as never)}</Badge>
-            <MadeThrough type="quote" id={quote.id} />
-          </div>
-          {(buyer || quote.deal) && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {buyer && <span className="font-medium text-foreground">{buyer}</span>}
-              {buyer && addressee && addressee !== buyer && <span data-testid="quote-addressee"> · {addressee}</span>}
-              {buyer && quote.deal && " · "}
-              {quote.deal && (
-                <>
-                  {t("linkedToDeal")}{" "}
-                  <Link href={`/deals/${quote.deal.id}`} className="hover:text-foreground hover:underline">
-                    {quote.deal.name}
-                  </Link>
-                </>
-              )}
-            </p>
-          )}
+          <h1 className="text-xl font-semibold">{quote.quoteNumber}</h1>
+          {quote.version > 1 && <span className="text-muted-foreground">{t("card.version", { n: quote.version })}</span>}
+          <MadeThrough type="quote" id={quote.id} />
         </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* A draft's next step is to send it; once it is on its way the strip below offers «send again». */}
-          {canSend && quote.status === "draft" && (
-            <Button size="sm" onClick={() => setSendOpen(true)} disabled={sendOpen} data-testid="quote-send-open">
-              <Send className="h-4 w-4 mr-1" />
-              {t("send.open")}
-            </Button>
-          )}
-          {allowed.map((to) => {
-            const Icon = TRANSITION_ICON[to]
-            return (
-              <Button
-                key={to}
-                variant={to === "accepted" && quote.status === "draft" && canSend ? "outline" : TRANSITION_VARIANT[to] ?? "outline"}
-                size="sm"
-                className={to === "rejected" ? "text-destructive hover:text-destructive" : undefined}
-                onClick={() => (to === "accepted" ? setAcceptOpen(true) : handleTransition(to))}
-                disabled={transitioning !== null}
-                data-testid={`quote-step-${to}`}
-              >
-                {transitioning === to ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                ) : (
-                  <Icon className="h-4 w-4 mr-1" />
-                )}
-                {t(`actions.markAs.${to}` as never)}
-              </Button>
-            )
-          })}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.open(`/api/v1/quotes/${quoteId}/pdf`, "_blank", "noopener,noreferrer")}
-            title={t("actions.pdfTitle")}
-          >
-            <Download className="h-4 w-4 mr-1" />
-            {t("actions.pdf")}
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpButton slug="quote-detail" variant="label" className="max-[640px]:h-11 max-[640px]:!rounded-xl max-[640px]:px-3 max-[640px]:[&_svg]:mr-1" />
+          <Button variant="outline" className="h-11 rounded-xl max-[640px]:px-3" onClick={() => window.open(`/api/v1/quotes/${quoteId}/pdf`, "_blank", "noopener,noreferrer")} title={t("actions.pdfTitle")}>
+            <Download className="mr-1 h-4 w-4" /> {t("actions.pdf")}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(true)} className="text-destructive hover:text-destructive" aria-label={t("actions.delete")} title={t("actions.delete")}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-          <HelpButton slug="quote-detail" variant="label" />
+          <MoreActions
+            className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3"
+            items={[
+              ...(quote.trackingToken && quote.status !== "draft" ? [{ id: "page", icon: <ExternalLink />, label: t("delivery.clientPage"), sub: t("card.pageText"), onClick: () => { window.open(quoteClientPath(quote.trackingToken!), "_blank", "noopener,noreferrer") } }] : []),
+              ...(canSend && !shown.includes("agreed") ? [{ id: "agreed", icon: <Check />, label: t("card.agreed"), sub: t("card.agreedText"), testId: "quote-more-accepted", onClick: () => ask("accepted") }] : []),
+              ...(canSend && !shown.includes("refused") ? [{ id: "refused", icon: <ThumbsDown />, label: t("card.refused"), sub: t("card.refusedText"), testId: "quote-more-rejected", onClick: () => ask("rejected") }] : []),
+              ...(canSend ? [{ id: "expired", icon: <CalendarX2 />, label: t("card.expire"), sub: t("card.expireSub"), testId: "quote-more-expired", onClick: () => ask("expired") }] : []),
+              ...(canDelete ? [{ id: "delete", icon: <Trash2 />, label: t("actions.delete"), sub: t("card.deleteText"), danger: true, testId: "quote-more-delete", onClick: () => setDeleteOpen(true) }] : []),
+            ]}
+          />
         </div>
       </div>
 
-      {/* The quote on its way: sent how, opened or not, and the way to send it again */}
-      {onItsWay && (
-        <QuoteDeliveryStrip quote={quote} history={history} canSend={canSend && !sendOpen} onSendAgain={() => setSendOpen(true)} onAnswered={fetchQuote} />
-      )}
+      <QuoteHero
+        quote={quote}
+        history={history}
+        buyer={buyer}
+        about={(addressee && addressee !== buyer) || quote.deal ? (
+          <>
+            {addressee && addressee !== buyer && <span data-testid="quote-addressee">{addressee}</span>}
+            {addressee && addressee !== buyer && quote.deal && " · "}
+            {quote.deal && <>{t("linkedToDeal")} <Link href={`/deals/${quote.deal.id}`} className="font-medium text-[#fff8f2] underline decoration-white/40 underline-offset-2 hover:decoration-white">{quote.deal.name}</Link></>}
+          </>
+        ) : null}
+        total={blocks.contractValue}
+        totalLabel={!blocks.hasRecurring ? t("card.sum") : terms.termMonths ? tb("forMonths", { months: terms.termMonths }) : tb("forFirstYear")}
+        lineCount={lines.length}
+        hasClient={hasClient}
+        canWrite={canWriteOffers}
+        sending={sendOpen}
+        busy={transitioning !== null || versioning}
+        asking={asking}
+        onAsk={setAsking}
+        onEnd={(end, reason) => void handleTransition(end, reason)}
+        onAct={(act) => {
+          if (act === "send" || act === "again") setSendOpen(true)
+          else if (act === "answer") setAnswering(true)
+          else if (act === "version") void createVersion()
+          else goTo(act === "lines" ? "#quote-add-line input" : act === "client" ? "#quote-customer" : "#vu")
+        }}
+      />
+
+      {questions.map((question, index) => (
+        <QuoteQuestionAnswer
+          key={`${question.id}-${index === 0 && answering}`} quoteId={quoteId} question={question} canAnswer={canSend} startOpen={index === 0 && answering}
+          onAnswered={async () => { setAnswering(false); await fetchQuote() }}
+        />
+      ))}
 
       {sendOpen && canSend && (
         <QuoteSendPanel
@@ -461,97 +387,33 @@ export default function QuoteDetailPage() {
         />
       )}
 
-      {/* Accepted: the contract it made, for good — not only in a toast that is gone in eight seconds */}
-      {quote.status === "accepted" && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-3 dark:border-green-900 dark:bg-green-950/20" data-testid="quote-accepted-banner">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm">
-            {acceptedByClient
-              ? t("acceptedBannerBy", { date: fmtDateTime(quote.acceptedAt, locale), who: acceptedByClient })
-              : t("acceptedBanner", { date: fmtDateTime(quote.acceptedAt, locale) })}{" "}
-            {quote.spawnedContract ? t("acceptedBannerContract", { number: quote.spawnedContract.contractNumber }) : t("acceptedBannerNoContract")}
-          </p>
-          {quote.spawnedContract && (
-            <Button asChild size="sm">
-              <Link href={`/contracts/${quote.spawnedContract.id}`}>
-                <FileText className="h-4 w-4 mr-1" /> {t("toast.viewContract")}
-              </Link>
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* Pending rejection input — shown only when rejecting */}
-      {pendingRejection && (
-        <div className="border rounded-lg p-4 bg-red-50 dark:bg-red-950/20 space-y-2">
-          <Label htmlFor="rejectreason">{t("rejection.label")}</Label>
-          <textarea
-            id="rejectreason"
-            className="w-full border rounded p-2 text-sm bg-background"
-            rows={3}
-            value={rejectionReason}
-            onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder={t("rejection.placeholder")}
-          />
-          <div className="flex items-center gap-2">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => handleTransition("rejected")}
-              disabled={transitioning !== null || !rejectionReason.trim()}
-            >
-              {t("rejection.confirm")}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => { setPendingRejection(false); setRejectionReason("") }}>
-              {t("rejection.cancel")}
-            </Button>
-            {!rejectionReason.trim() && (
-              <span className="text-xs text-muted-foreground">{t("rejection.required")}</span>
-            )}
+      {/* Who it is for and until when — one row, so the offer itself starts on the first screen */}
+      <Block title={t("card.who")} testId="quote-who">
+        <div className="grid gap-4 @[760px]:grid-cols-3">
+          <div className="min-w-0">
+            <Label htmlFor="quote-customer">{t("customer")}</Label>
+            <QuoteCustomerPicker
+              id="quote-customer"
+              value={customer}
+              onChange={(next) => {
+                setCustomer(next)
+                // A company pays VAT on top, a private person none (owner 2026-12-13); a deal with no company leaves it as it is.
+                const vat = vatForCustomer(next)
+                if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
+              }}
+              disabled={isTerminal}
+            />
+          </div>
+          <div className="min-w-0">
+            <Label htmlFor="quote-customer-name">{t("customerName")}</Label>
+            <Input id="quote-customer-name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t("customerNamePlaceholder")} maxLength={200} disabled={isTerminal} />
+          </div>
+          <div className="min-w-0">
+            <Label htmlFor="vu">{t("field.validUntil")}</Label>
+            <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} />
           </div>
         </div>
-      )}
-
-      {/* Existing rejection reason display (decrypted by route) */}
-      {quote.status === "rejected" && quote.rejectedReason && !pendingRejection && (
-        <div className="border rounded-lg p-4 bg-red-50/40 dark:bg-red-950/10">
-          <Label className="text-xs uppercase tracking-wide text-muted-foreground">{t("rejection.displayLabel")}</Label>
-          <p className="mt-1 text-sm">{quote.rejectedReason}</p>
-        </div>
-      )}
-
-      {/* Who it is for and until when — one row, so the offer itself starts on the first screen */}
-      <div className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-3">
-        <div className="min-w-0">
-          <Label htmlFor="quote-customer">{t("customer")}</Label>
-          <QuoteCustomerPicker
-            id="quote-customer"
-            value={customer}
-            onChange={(next) => {
-              setCustomer(next)
-              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal with no company leaves it as it is.
-              const vat = vatForCustomer(next)
-              if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
-            }}
-            disabled={isTerminal}
-          />
-        </div>
-        <div className="min-w-0">
-          <Label htmlFor="quote-customer-name">{t("customerName")}</Label>
-          <Input
-            id="quote-customer-name"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder={t("customerNamePlaceholder")}
-            maxLength={200}
-            disabled={isTerminal}
-          />
-        </div>
-        <div className="min-w-0">
-          <Label htmlFor="vu">{t("field.validUntil")}</Label>
-          <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} />
-        </div>
-      </div>
+      </Block>
 
       {/* The offer itself: lines in blocks, the totals and the terms beside them */}
       <QuoteBlocksEditor
@@ -562,37 +424,21 @@ export default function QuoteDetailPage() {
         currency={quote.currency}
         disabled={isTerminal}
         accepted={quote.status === "accepted" ? { contract: quote.spawnedContract ?? null } : null}
-      >
-        {/* Lifecycle timestamps */}
-        <div className="border-t pt-3 mt-3 space-y-1 text-xs text-muted-foreground">
-          <div>{t("timeline.created")}: {fmtDateTime(quote.createdAt, locale)}</div>
-          {quote.sentAt && <div>{t("timeline.sent")}: {fmtDateTime(quote.sentAt, locale)}</div>}
-          {quote.viewedAt && <div>{t("timeline.viewed")}: {fmtDateTime(quote.viewedAt, locale)}</div>}
-          {quote.acceptedAt && <div>{t("timeline.accepted")}: {fmtDateTime(quote.acceptedAt, locale)}</div>}
-          {quote.rejectedAt && <div>{t("timeline.rejected")}: {fmtDateTime(quote.rejectedAt, locale)}</div>}
-          {quote.validUntil && <div>{t("timeline.validUntil")}: {fmtDateTime(quote.validUntil, locale)}</div>}
+      />
+
+      <div className="grid min-w-0 items-start gap-4 @[900px]:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 gap-4">
+          <Block title={<label htmlFor="notes">{t("field.notes")}</label>} testId="quote-notes">
+            <Textarea id="notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("field.notesPlaceholder")} disabled={isTerminal} />
+          </Block>
+          <QuoteHistory history={history} />
         </div>
-      </QuoteBlocksEditor>
-
-      <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-        <Label htmlFor="notes">{t("field.notes")}</Label>
-        <textarea
-          id="notes"
-          className="w-full border rounded p-2 text-sm bg-background"
-          rows={3}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder={t("field.notesPlaceholder")}
-          disabled={isTerminal}
-        />
+        <div className="grid min-w-0 gap-4">
+          {/* Versions of this offer (docs/sales-procurement/README.md, task 5.1) */}
+          <QuoteVersions quoteId={quoteId} canWrite={canWriteOffers} />
+          <AdvisorRecordWidget entityType="quote" entityId={quote.id} orgId={orgId ? String(orgId) : undefined} title={t("card.advisor")} />
+        </div>
       </div>
-
-      <QuoteHistory history={history} />
-
-      {/* Versions of this offer (docs/sales-procurement/README.md, task 5.1) */}
-      <QuoteVersions quoteId={quoteId} canWrite={canWriteOffers} />
-
-      <AdvisorRecordWidget entityType="quote" entityId={quote.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />
 
       {/* Unsaved changes: «Save» stands where the hand is, at the bottom of the screen, while there is anything to save */}
       {dirty && (
@@ -607,16 +453,6 @@ export default function QuoteDetailPage() {
           </Button>
         </div>
       )}
-
-      <ConfirmDialog
-        open={acceptOpen}
-        onOpenChange={setAcceptOpen}
-        onConfirm={async () => { await handleTransition("accepted"); setAcceptOpen(false) }}
-        title={t("acceptDialog.title")}
-        description={t("acceptDialog.description")}
-        confirmLabel={t("acceptDialog.confirm")}
-        confirmVariant="default"
-      />
 
       <DeleteConfirmDialog
         open={deleteOpen}

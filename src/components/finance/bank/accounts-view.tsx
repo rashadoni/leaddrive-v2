@@ -2,6 +2,8 @@
 
 /** The company's own accounts with what is on them, the cash desk a person counts, and the statements uploaded. */
 import { useState } from "react"
+import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { CreditCard, EllipsisVertical, FileText, Loader2, Pencil, Plus, Power, Star, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -11,10 +13,12 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { typedNumber } from "@/lib/clm/contract-documents"
 import { CURRENCY_SYMBOLS, defaultCurrencyCode } from "@/lib/currency"
+import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { useBankAccounts, useDeleteBankAccount, useDeleteStatement, useSaveCashDesk, useUpdateBankAccount } from "@/lib/finance/hooks"
 import { cents } from "@/lib/finance/open-items"
 import type { BankAccount, BankData } from "@/lib/finance/types"
 import { cn } from "@/lib/utils"
+import { useBooksOpen } from "../books-strip"
 import { BankAccountDialog } from "./account-dialog"
 import { isOld, MONEY_TONE, useBankWords } from "./kit"
 
@@ -24,6 +28,8 @@ const ICON = "grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[#f7f
 export function AccountsView({ data, canWrite, canDelete, onUpload, onAccount }: { data: BankData; canWrite: boolean; canDelete: boolean; onUpload: (account: string) => void; onAccount: (id: string) => void }) {
   const words = useBankWords()
   const { t, money, day } = words
+  const books = useTranslations("financeBooks")
+  const booksOpen = useBooksOpen()
   // The board knows the open accounts; the closed ones and the numbers of each are the list's own.
   const { data: all } = useBankAccounts()
   const update = useUpdateBankAccount()
@@ -57,10 +63,11 @@ export function AccountsView({ data, canWrite, canDelete, onUpload, onAccount }:
                 <span className="block text-[13.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{account.accountNumber || account.bankName}</span>
               </button>
               {!account.isActive ? state("off", t("acc.closed"), account.currency)
-                : shown?.balanceOn ? state(old ? "wait" : "good", t(old ? "acc.stale" : "acc.fresh"), day(shown.balanceOn)) : state("wait", t("acc.none"), account.currency)}
+                : shown?.balanceOn ? state(old ? "wait" : "good", t(old ? "acc.stale" : "acc.fresh"), shown.inBooks ? books("bank.account", { day: day(shown.balanceOn) }) : day(shown.balanceOn)) : state("wait", t("acc.none"), shown?.inBooks ? books("bank.kept") : account.currency)}
               {sum(shown?.amount == null ? "—" : money(shown.amount, account.currency))}
               <div className="order-3 flex items-center justify-end gap-1 @[760px]:order-none">
-                {canWrite && account.isActive && <Button variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")} data-testid="account-upload" onClick={() => onUpload(account.id)}>{t("acc.upload")}</Button>}
+                {account.isActive && shown?.inBooks && booksOpen && <Button asChild variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")}><Link href={BOOKS_PLACES.statement} data-testid="account-there">{t("acc.upload")}</Link></Button>}
+                {canWrite && account.isActive && !shown?.inBooks && <Button variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")} data-testid="account-upload" onClick={() => onUpload(account.id)}>{t("acc.upload")}</Button>}
                 {canWrite && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-9 shrink-0 !rounded-xl" aria-label={`${t("acc.more")}: ${account.accountName}`} data-testid="account-more"><EllipsisVertical aria-hidden /></Button></DropdownMenuTrigger>
@@ -80,9 +87,10 @@ export function AccountsView({ data, canWrite, canDelete, onUpload, onAccount }:
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <span className={ICON}><img src="/icons/accounting/cash.svg" alt="" className="h-7 w-7" /></span>
           <button type="button" onClick={() => onAccount("cash")} className="group min-w-[33%] flex-1 basis-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><b className="block text-[15.5px] font-semibold leading-snug underline-offset-4 group-hover:underline">{t("acc.desk")}</b><span className="block text-[13.5px] leading-snug text-muted-foreground">{t("acc.cash")}</span></button>
-          {data.desk ? state("good", t("acc.counted", { day: day(data.desk.countedAt) }), t("acc.moves")) : state("off", t("acc.notCounted"), t("acc.byHand"))}
+          {data.desk?.inBooks ? state("good", books("bank.desk"), books("bank.deskText")) : data.desk ? state("good", t("acc.counted", { day: day(data.desk.countedAt) }), t("acc.moves")) : state("off", t("acc.notCounted"), t("acc.byHand"))}
           {sum(data.desk ? money(data.desk.amount, data.desk.currency) : "—")}
-          {canWrite && <Button variant="outline" className={ROW_BUTTON} aria-expanded={counting} data-testid="desk-count" onClick={() => setCounting(!counting)}>{t(counting ? "close" : "acc.count")}</Button>}
+          {data.desk?.inBooks ? booksOpen && <Button asChild variant="outline" className={ROW_BUTTON}><Link href={BOOKS_PLACES.cash} data-testid="desk-there">{t("open")}</Link></Button>
+            : canWrite && <Button variant="outline" className={ROW_BUTTON} aria-expanded={counting} data-testid="desk-count" onClick={() => setCounting(!counting)}>{t(counting ? "close" : "acc.count")}</Button>}
         </div>
         {counting && <CountDesk desk={data.desk} onDone={() => setCounting(false)} />}
         {canWrite && <div className="px-2 pt-3 @[760px]:px-3.5"><Button variant="outline" className="h-11 !rounded-xl text-[15px]" data-testid="account-add" onClick={() => setEditing("new")}><Plus aria-hidden />{t("acc.add")}</Button></div>}

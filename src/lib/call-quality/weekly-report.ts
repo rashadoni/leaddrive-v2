@@ -92,18 +92,18 @@ export function reportWeek(now: Date, zone: string, back: number): ReportWeek {
 }
 
 /** Whether the letters leave now: Monday morning by the organization's clock, for a report that was on before nine. */
-export function reportIsDue(settings: WeeklyReportSettings, now: Date, zone: string): boolean {
+export function reportIsDue(settings: WeeklyReportSettings, now: Date, zone: string, from = REPORT_HOUR): boolean {
   if (!settings.enabled) return false
   const { day, hour } = zoneDay(now, zone)
-  if (day !== mondayOf(day) || hour < REPORT_HOUR || hour >= REPORT_LAST_HOUR) return false
-  return !settings.enabledAt || Date.parse(settings.enabledAt) < localDateTimeToUtc(`${day}T0${REPORT_HOUR}:00`, zone).getTime()
+  if (day !== mondayOf(day) || hour < from || hour >= REPORT_LAST_HOUR) return false
+  return !settings.enabledAt || Date.parse(settings.enabledAt) < localDateTimeToUtc(`${day}T0${from}:00`, zone).getTime()
 }
 
 /** The day of the next letter: this Monday until nine, the following one after. */
-export function nextReportDay(now: Date, zone: string): string {
+export function nextReportDay(now: Date, zone: string, from = REPORT_HOUR): string {
   const { day, hour } = zoneDay(now, zone)
   const monday = mondayOf(day)
-  return day === monday && hour < REPORT_HOUR ? monday : addDays(monday, 7)
+  return day === monday && hour < from ? monday : addDays(monday, 7)
 }
 
 /* ── What the letter holds ── */

@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-25"
+  "exported": "2026-12-28"
  },
  "rules": [
   {
@@ -76,7 +76,18 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
-   "status": "in_progress",
+   "status": "done",
+   "done": {
+    "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "parts",
+    "parts": [
+     "008",
+     "042a"
+    ]
+   },
    "parts_done": {
     "008": {
      "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
@@ -88,6 +99,18 @@
      ],
      "run_id": "50788131287",
      "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+    },
+    "042a": {
+     "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+     "date": "2026-12-28",
+     "card": "042a",
+     "branch": "erp/042a-opening-check-and-trial-reset",
+     "tests": [
+      "the balances beside the previous program, on a real Postgres u1-A-03#042a: «Сбросить пробные данные» takes the documents and all they wrote; the directories, the rules and the policy stay, and an invo",
+      "the balances beside the previous program, on a real Postgres u1-A-03#042a: the work begins once, after the signature — with the trial erased or kept — and nothing erases the books of a working organiz"
+     ],
+     "run_id": "52185912435",
+     "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
     }
    }
   },
@@ -605,6 +628,18 @@
    "blocked_by": [],
    "text_hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
    "status": "done",
+   "done": {
+    "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
@@ -640,18 +675,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -688,6 +711,18 @@
    "blocked_by": [],
    "text_hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
    "status": "done",
+   "done": {
+    "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
@@ -724,18 +759,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -1409,6 +1432,17 @@
    "blocked_by": [],
    "text_hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
    "status": "done",
+   "done": {
+    "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "023",
+     "036"
+    ]
+   },
    "parts_done": {
     "023": {
      "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
@@ -1433,17 +1467,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "023",
-     "036"
-    ]
    }
   },
   {
@@ -1970,6 +1993,17 @@
    "blocked_by": [],
    "text_hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
    "status": "done",
+   "done": {
+    "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "039"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
@@ -1995,17 +2029,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "039"
-    ]
    }
   },
   {
@@ -2067,7 +2090,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f258dbdb618d0ab196355a1a7118ee170fef2698a3816b6bcc4c38d104a8e70a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f258dbdb618d0ab196355a1a7118ee170fef2698a3816b6bcc4c38d104a8e70a",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u1-A-76: each account of the previous program stands beside what was entered; the program evens nothing, and an account it does not keep is",
+     "the balances beside the previous program, on a real Postgres u1-A-76: without a signature the work does not begin; it says who and when, asks why of a difference, and falls with the first change",
+     "the balances beside the previous program, on a real Postgres u1-A-76: the turnover sheet of the previous program is read by its closing balances; another table says what it lacks, and the comparison i"
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "А-77",
@@ -2078,7 +2115,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bb2cc93cfe626f53402ffb67c83a00b0f21490770474b731ea03ba868e4378aa",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bb2cc93cfe626f53402ffb67c83a00b0f21490770474b731ea03ba868e4378aa",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-77: the assistant is of one organization and one day; until the day is said nothing is entered"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-77а",
@@ -2089,7 +2138,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0fa4f5c6d348d15f85f2be89f05caa7fe867d73dfc9ee4126b575ed750f14da5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0fa4f5c6d348d15f85f2be89f05caa7fe867d73dfc9ee4126b575ed750f14da5",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-77a: only the last day of a month can be the day of the balances"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-78",
@@ -2100,7 +2161,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3446a9690c9182155ff44771fb59947809f3cdd41435887a9162b94a0ba78573",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3446a9690c9182155ff44771fb59947809f3cdd41435887a9162b94a0ba78573",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-78: what is entered stands on its account and on the groups above it; the two totals differ and nothing is stopped",
+     "the opening balances, on a real Postgres u1-A-78: another day carries every document of the balances with it, the goods too"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-79",
@@ -2111,7 +2185,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1e62755d04ec636d4dc3a12bd7cb122ec36f0b43f0929f4f2b62a3ebb1d79018",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1e62755d04ec636d4dc3a12bd7cb122ec36f0b43f0929f4f2b62a3ebb1d79018",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-79: each unpaid invoice and each advance is a row of its own, and a payment closes the invoice it is of"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-80",
@@ -2122,7 +2208,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bcfbca58d28c464f105192237e14a2c09eb2cd162b68bda86ae7a3928b808867",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bcfbca58d28c464f105192237e14a2c09eb2cd162b68bda86ae7a3928b808867",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-80: the program makes the document of settlement of each row; the row a payment stands on cannot be taken away"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-81",
@@ -2133,7 +2231,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-   "status": "in_progress",
+   "status": "done",
+   "done": {
+    "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "025",
+     "042"
+    ]
+   },
    "parts_done": {
     "017": {
      "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
@@ -2158,6 +2268,17 @@
      ],
      "run_id": "51634649426",
      "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+    },
+    "042": {
+     "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u1-A-81#042: the money of each account and of the cash desk, and the debt to the budget by the kind of the payment"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
    }
   },
@@ -2194,7 +2315,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b47c0490a19663fd719707d9b1e28d797d0f3c03bb2c154f17f8a66850c5901a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b47c0490a19663fd719707d9b1e28d797d0f3c03bb2c154f17f8a66850c5901a",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-83: 5 900,00 owed and 900,00 of VAT are two entries on one document of settlement; the month takes the VAT when the invoice is paid",
+     "the opening balances, on a real Postgres u1-A-83: «Вид списания оплаты» is asked of every row; without the tick nothing is taken out, and the switch of the simple look writes and removes the row of th"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-84",
@@ -2205,7 +2339,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eb7eece8537783e108c389274d6e6c0d9bb7c8603bdaa04dc1166d6a5c2af4ca",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eb7eece8537783e108c389274d6e6c0d9bb7c8603bdaa04dc1166d6a5c2af4ca",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-84: the VAT of an advance is 18/118 of the sum entered: 1 000,00 is 152,54 on 217.АВ"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-85",
@@ -2216,7 +2362,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3cbf14050abfa5bd9c9d3ea93fedb2f58d5df6ea8b40e2e4a2881ba613da5009",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3cbf14050abfa5bd9c9d3ea93fedb2f58d5df6ea8b40e2e4a2881ba613da5009",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "tests",
+    "tests": [
+     "the opening balances, on a real Postgres u1-A-85: a buyer's advance stands on 543.01; its VAT goes back when the goods are sold",
+     "the opening balances, on a real Postgres u1-A-85: «Это полная оплата НДС» calls the whole debt VAT; the VAT of sales needs the number and the day of its invoice and writes no entries"
+    ],
+    "run_id": "52178277561",
+    "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
+   }
   },
   {
    "id": "А-86",
@@ -2227,7 +2386,18 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
-   "status": "in_progress",
+   "status": "done",
+   "done": {
+    "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "042"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
@@ -2239,6 +2409,17 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "042": {
+     "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u1-A-86#042: every balance stands against 000 on the last second of the day; what 000 has left is the difference of the assistant"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
    }
   },
@@ -2795,6 +2976,18 @@
    "blocked_by": [],
    "text_hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
    "status": "done",
+   "done": {
+    "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "015",
+     "034",
+     "040"
+    ]
+   },
    "parts_done": {
     "015": {
      "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
@@ -2832,18 +3025,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "015",
-     "034",
-     "040"
-    ]
    }
   },
   {
@@ -2973,6 +3154,17 @@
    "blocked_by": [],
    "text_hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
    "status": "done",
+   "done": {
+    "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
@@ -2996,17 +3188,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -3752,7 +3933,7 @@
    "slug": "u2-B-502",
    "title": "«Корректировка стоимости номенклатуры» в закрытии месяца",
    "mark": "as_1c",
-   "slice": 5,
+   "slice": "later",
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1630e04cdddd1a4ff5eda4cf60aa53002cd8a380b97356563448d810a4ddebda",
@@ -3763,7 +3944,7 @@
    "slug": "u2-B-503",
    "title": "Дата, округление и знак проводок корректировки стоимости",
    "mark": "to_look",
-   "slice": 5,
+   "slice": "later",
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "3dfc42fba05c973742639f22fc2c252b52d2de209b231d0446f47c072a6b7a88",
@@ -3774,7 +3955,7 @@
    "slug": "u2-B-504",
    "title": "Копеечный остаток стоимости при нулевом количестве",
    "mark": "to_look",
-   "slice": 5,
+   "slice": "later",
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "48db5dfc28de8ecf85f118b5e86c24de5a318a033edc5f3b8edaefab34fcfe4d",
@@ -4660,6 +4841,17 @@
    "blocked_by": [],
    "text_hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
    "status": "done",
+   "done": {
+    "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
@@ -4684,17 +4876,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -4707,6 +4888,17 @@
    "blocked_by": [],
    "text_hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
    "status": "done",
+   "done": {
+    "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
@@ -4730,17 +4922,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "040"
-    ]
    }
   },
   {
@@ -5885,6 +6066,17 @@
    "blocked_by": [],
    "text_hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
    "status": "done",
+   "done": {
+    "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "036"
+    ]
+   },
    "parts_done": {
     "024": {
      "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
@@ -5908,17 +6100,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "024",
-     "036"
-    ]
    }
   },
   {
@@ -5931,6 +6112,17 @@
    "blocked_by": [],
    "text_hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
    "status": "done",
+   "done": {
+    "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "034"
+    ]
+   },
    "parts_done": {
     "024": {
      "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
@@ -5955,17 +6147,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "024",
-     "034"
-    ]
    }
   },
   {
@@ -6312,6 +6493,17 @@
    "blocked_by": [],
    "text_hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
    "status": "done",
+   "done": {
+    "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
@@ -6335,17 +6527,6 @@
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
-   },
-   "done": {
-    "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
-    "date": "2026-12-26",
-    "card": "035",
-    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "035"
-    ]
    }
   },
   {
@@ -6358,6 +6539,17 @@
    "blocked_by": [],
    "text_hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
    "status": "done",
+   "done": {
+    "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
@@ -6381,17 +6573,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "034"
-    ]
    }
   },
   {
@@ -6473,6 +6654,17 @@
    "blocked_by": [],
    "text_hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
    "status": "done",
+   "done": {
+    "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
@@ -6496,17 +6688,6 @@
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
-   },
-   "done": {
-    "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
-    "date": "2026-12-26",
-    "card": "035",
-    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "035"
-    ]
    }
   },
   {
@@ -6984,7 +7165,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50dbc50e5a5ce6d04a08a60bf629843897648ad01287182b43cfb2340b7c6955",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "50dbc50e5a5ce6d04a08a60bf629843897648ad01287182b43cfb2340b7c6955",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u3-I-09: of each sum a person says «зачесть в этом месяце» or «уже подано»; the first month takes it once, and what was filed is never offe"
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "О-03",
@@ -6995,7 +7188,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6bfb11c7d5e98f5d350ad30719819e28a9814c37071fef8c7c5ea2406d79cc35",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6bfb11c7d5e98f5d350ad30719819e28a9814c37071fef8c7c5ea2406d79cc35",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u3-O-03: the balances of 241.03, 241.04 and 217.АВ the invoices make are compared with those of the accounts, and what differs waits for a "
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "К-01",
@@ -7007,6 +7212,17 @@
    "blocked_by": [],
    "text_hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
    "status": "done",
+   "done": {
+    "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "034"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
@@ -7031,17 +7247,6 @@
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
-   },
-   "done": {
-    "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
-    "date": "2026-12-26",
-    "card": "034",
-    "branch": "erp/034-payment-vat-amount-and-budget",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "034"
-    ]
    }
   },
   {
@@ -7148,6 +7353,17 @@
    "blocked_by": [],
    "text_hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
    "status": "done",
+   "done": {
+    "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "040"
+    ]
+   },
    "parts_done": {
     "019": {
      "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
@@ -7173,17 +7389,6 @@
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
-   },
-   "done": {
-    "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
-    "date": "2026-12-27",
-    "card": "040",
-    "branch": "erp/040-goods-returns-and-receipt-correction",
-    "kind": "parts",
-    "parts": [
-     "019",
-     "040"
-    ]
    }
   },
   {
@@ -7478,6 +7683,17 @@
    "blocked_by": [],
    "text_hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
    "status": "done",
+   "done": {
+    "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
+   },
    "parts_done": {
     "016": {
      "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
@@ -7504,17 +7720,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "016",
-     "036"
-    ]
    }
   },
   {
@@ -7550,6 +7755,17 @@
    "blocked_by": [],
    "text_hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
    "status": "done",
+   "done": {
+    "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
+   },
    "parts_done": {
     "016": {
      "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
@@ -7574,17 +7790,6 @@
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
-   },
-   "done": {
-    "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
-    "date": "2026-12-26",
-    "card": "036",
-    "branch": "erp/036-crm-invoices-debt-adjustment-export",
-    "kind": "parts",
-    "parts": [
-     "016",
-     "036"
-    ]
    }
   },
   {
@@ -7738,7 +7943,18 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
-   "status": "in_progress",
+   "status": "done",
+   "done": {
+    "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "036",
+     "042"
+    ]
+   },
    "parts_done": {
     "036": {
      "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
@@ -7751,6 +7967,17 @@
      ],
      "run_id": "51874068833",
      "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+    },
+    "042": {
+     "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+     "date": "2026-12-27",
+     "card": "042",
+     "branch": "erp/042-opening-balances-assistant",
+     "tests": [
+      "the opening balances, on a real Postgres u3-CH-08#042: a payment the CRM took before the day becomes the buyer's advance by a row of the balances, and the invoice's first sale is posted"
+     ],
+     "run_id": "52178277561",
+     "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
    }
   },
@@ -7970,6 +8197,20 @@
    "blocked_by": [],
    "text_hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
    "status": "done",
+   "done": {
+    "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015",
+     "016",
+     "026",
+     "037"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
@@ -8035,20 +8276,6 @@
      "run_id": "51925614754",
      "sha": "05bfeb577d130825089726199762d2eae8d20c88"
     }
-   },
-   "done": {
-    "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
-    "date": "2026-12-26",
-    "card": "037",
-    "branch": "erp/037-debt-and-cash-reports-print",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "015",
-     "016",
-     "026",
-     "037"
-    ]
    }
   },
   {
@@ -8233,6 +8460,17 @@
    "blocked_by": [],
    "text_hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
    "status": "done",
+   "done": {
+    "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "039"
+    ]
+   },
    "parts_done": {
     "035": {
      "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
@@ -8256,17 +8494,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "035",
-     "039"
-    ]
    }
   },
   {
@@ -8349,6 +8576,18 @@
    "blocked_by": [],
    "text_hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
    "status": "done",
+   "done": {
+    "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+    "date": "2026-12-27",
+    "card": "039",
+    "branch": "erp/039-vat-offset-and-month-vat",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034",
+     "039"
+    ]
+   },
    "parts_done": {
     "026": {
      "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
@@ -8384,18 +8623,6 @@
      "run_id": "52117754297",
      "sha": "15c9f0950e25655301bcf18bd87c4c03ed3ed1f9"
     }
-   },
-   "done": {
-    "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
-    "date": "2026-12-27",
-    "card": "039",
-    "branch": "erp/039-vat-offset-and-month-vat",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "034",
-     "039"
-    ]
    }
   },
   {
@@ -8729,7 +8956,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c4bf21c3c4dab4e84f0b7cbbde80d323a442df0e74d63942d7836f19c1deda2f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c4bf21c3c4dab4e84f0b7cbbde80d323a442df0e74d63942d7836f19c1deda2f",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.1, u4-D-5.3: the month has its operations in the order they are carried out; there is no adjustment of goods where no goods are",
+     "«Закрытие месяца» u4-D-5.1, u4-D-5.8: the form of the program — the state, the operations in their order, the counts, and the menu of each: what is not carried out can only be carried out"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.2",
@@ -8740,7 +8980,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "abe3e7751000edd8cf2b74ad0c98f1f3509e72d19aba0ae3cdb4423f42a71a10",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "abe3e7751000edd8cf2b74ad0c98f1f3509e72d19aba0ae3cdb4423f42a71a10",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.2: «Выполнено», «Не выполнено», «Необходимо повторить» and «Выполнено с ошибками» are counted, and make the state of the month",
+     "«Закрытие месяца» u4-D-5.2: names each document that was refused, the reason, and opens it"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.3",
@@ -8751,7 +9004,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b5a8986f0f52e51fca6efac3314c8824e3d288f19ac8d4883469acc496163156",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b5a8986f0f52e51fca6efac3314c8824e3d288f19ac8d4883469acc496163156",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.1, u4-D-5.3: the month has its operations in the order they are carried out; there is no adjustment of goods where no goods are"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.4",
@@ -8762,7 +9027,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0744e0272016ea20769d661c4ef0188b0e44317dd540ac10d66b0cd6549515a7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0744e0272016ea20769d661c4ef0188b0e44317dd540ac10d66b0cd6549515a7",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.4: by FIFO «Корректировка стоимости» is carried out and gives no entry; its document stands on the last second of the month, and the month's own are n"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.4а",
@@ -8772,8 +9049,20 @@
    "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "c4f57f18b0f8a5f09458268272bca67bf429a0e0588bd896f994f9d649d9c869",
-   "status": "not_started"
+   "text_hash": "d5c363408dee3cb6bcfeeda60d0302d77818281603dc803829693c8591f38ce7",
+   "status": "done",
+   "done": {
+    "hash": "d5c363408dee3cb6bcfeeda60d0302d77818281603dc803829693c8591f38ce7",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.4a: what the client's own program closes is not done here: the income and the cost of January stay on their accounts, and no tax is counted"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.6",
@@ -8784,7 +9073,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "76643e32458d479cfbf8abf0a00773048ce2736aef6c79ec7ff45a55ec600abc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "76643e32458d479cfbf8abf0a00773048ce2736aef6c79ec7ff45a55ec600abc",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.6: a document entered late makes its month and those after it «Необходимо повторить» from its own month; the recount goes through them in their order",
+     "«Закрытие месяца» u4-D-5.6: a month a late document changed asks to be closed again, from the day of that document",
+     "«Закрытие месяца» u4-D-5.6, u4-D-7.16: the form says from which month the recount is needed, and that there are no calculation sheets"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.7",
@@ -8795,7 +9098,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "20b2540376469831eb5c23e0f922fe156e387142f355bd6b122f8d00b432ac25",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "20b2540376469831eb5c23e0f922fe156e387142f355bd6b122f8d00b432ac25",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.7: pressed again without a new document, the closing adds nothing; what is done stays with who did it"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.8",
@@ -8806,7 +9121,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e92b95cff13adc6e2b1ff3574de765b35be7cd1c6cc228901c3cc0d0e952ea0b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e92b95cff13adc6e2b1ff3574de765b35be7cd1c6cc228901c3cc0d0e952ea0b",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.8: an operation is carried out and cancelled by itself; cancelled, it has no entries to show and keeps its number",
+     "«Закрытие месяца» u4-D-5.1, u4-D-5.8: the form of the program — the state, the operations in their order, the counts, and the menu of each: what is not carried out can only be carried out"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.9",
@@ -9457,7 +9785,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eb49bd39eb854390a02b8b86e619dd3a7a39e281a722ec88708a1740aed53025",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eb49bd39eb854390a02b8b86e619dd3a7a39e281a722ec88708a1740aed53025",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-7.16, u4-D-7.17: the report is a sheet of the lists of operations and changes nothing; there is no calculation sheet of the adjustment",
+     "«Закрытие месяца» u4-D-5.6, u4-D-7.16: the form says from which month the recount is needed, and that there are no calculation sheets"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-7.17",
@@ -9468,7 +9809,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97963368e2dd243d83dae4d6f56808d2bfe4aeb8e44a2eed168885611a513914",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "97963368e2dd243d83dae4d6f56808d2bfe4aeb8e44a2eed168885611a513914",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-7.16, u4-D-7.17: the report is a sheet of the lists of operations and changes nothing; there is no calculation sheet of the adjustment"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-7.18",

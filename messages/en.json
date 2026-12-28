@@ -801,8 +801,12 @@
     "accountingCashBook": "A sheet for every day, two copies in the PDF",
     "accountingVat": "How much VAT to pay and which VAT to take off",
     "warehouseReturns": "A buyer brought goods back, goods go back to a supplier, or the price changed",
+    "productProfit": "Which goods earn and which are sold at a loss",
+    "cashForecast": "Will the money last 13 weeks and which week is hard",
     "wePay": "Whom, when and how much to pay, and whether the money is enough",
-    "financeBank": "The bank statement, money in and out, your accounts"
+    "accountingOpening": "Bring balances and debts over from the previous program",
+    "financeBank": "The bank statement, money in and out, your accounts",
+    "accountingMonth": "Close a month: what was entered late is counted again"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1465,11 +1469,15 @@
     "accountingCashBook": "Cash book",
     "accountingVat": "VAT of the month",
     "warehouseReturns": "Returns and price changes",
+    "productProfit": "Profit by product",
+    "cashForecast": "Cash forecast",
     "wePay": "We pay",
     "wePayFormer": "Payables, payment orders",
+    "accountingOpening": "Opening balances",
     "financeBank": "Bank",
     "financeFormer": "Finance overview",
-    "financeBankFormer": "Payments, bank statement, bank accounts"
+    "financeBankFormer": "Payments, bank statement, bank accounts",
+    "accountingMonth": "Month close"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -3669,12 +3677,87 @@
     "syncNotConnected": "Google Calendar not connected. Go to Settings?",
     "syncFailed": "Failed to sync to Google Calendar",
     "sortNameDesc": "Name Z → A",
-    "sortStatus": "By Status"
+    "sortStatus": "By Status",
+    "card": {
+      "change": "Edit",
+      "list": "Tasks",
+      "what": "What to do",
+      "details": "Details",
+      "files": "Files",
+      "due": "Due",
+      "answers": "Responsible",
+      "nobody": "Nobody",
+      "none": "Not set",
+      "helpers": "Helping",
+      "addHelper": "Add",
+      "kind": "Kind",
+      "kindTask": "Task",
+      "source": "Source",
+      "about": "Linked to",
+      "pickLink": "Choose a customer or a deal",
+      "openLink": "Open",
+      "notStarted": "Not started yet",
+      "done": "Done",
+      "off": "Cancelled",
+      "offText": "Kept in the history. It can be brought back.",
+      "late": "{days, plural, one {# day} other {# days}} overdue",
+      "daysLeft": "{days, plural, one {# day} other {# days}} left",
+      "dueToday": "due today",
+      "dueWas": "It was due on {day}.",
+      "checksLeft": "{count, plural, one {# item} other {# items}} left in the checklist.",
+      "nextCheck": "Next in the checklist: {title}",
+      "checksDone": "The checklist is done, you can finish",
+      "startWithDue": "{until}. Start it, and your colleagues will see that you have begun.",
+      "startText": "Start it, and your colleagues will see that you have begun.",
+      "noDue": "No due date",
+      "doneOn": "Finished on {day}",
+      "doneInTime": "in time",
+      "doneLate": "{days, plural, one {# day} other {# days}} late",
+      "finish": "Finish",
+      "start": "Start",
+      "write": "Write",
+      "moveDue": "Move the date",
+      "setDue": "Set a date",
+      "back": "Bring back",
+      "undo": "Undo",
+      "checks": "Checklist items",
+      "checksOf": "{done} of {total}",
+      "lateBy": "Overdue by",
+      "untilDue": "Until due",
+      "today": "Today",
+      "age": "Age of the task",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "way": "Stages of the task",
+      "dueAsk": "Which day should it be?",
+      "tomorrow": "Tomorrow",
+      "in3": "In 3 days",
+      "inWeek": "In a week",
+      "save": "Save",
+      "cancel": "Cancel",
+      "next": "next",
+      "checksEmpty": "Split the task into steps to see how much is left.",
+      "checksFolded": "Done: {count, plural, one {# item} other {# items}}",
+      "firstCheck": "The first step…",
+      "add": "Add",
+      "earlier": "Show {count} earlier",
+      "system": "System",
+      "writeTeam": "Write to the team…",
+      "todayAt": "today, {time}",
+      "yesterdayAt": "yesterday, {time}",
+      "toCalendar": "Add to calendar",
+      "tourText": "What is where on the card",
+      "callOff": "Cancel the task",
+      "callOffText": "Stays in the history, can be brought back",
+      "deleteText": "Leaves every list and board",
+      "madeBy": "Created by {name}, {day}",
+      "madeOn": "Created {day}",
+      "changed": "changed {when}"
+    }
   },
   "tickets": {
     "title": "Requests",
-    "subtitle": "Support ticket management with SLA tracking",
-    "newTicket": "New Ticket",
+    "subtitle": "Who is waiting for an answer and how much time is left",
+    "newTicket": "New request",
     "viewLabel": "Ticket workspace view",
     "statusFilters": "Filter tickets by status",
     "newQueue": "New requests",
@@ -6204,9 +6287,9 @@
     "newArticle": "New Article",
     "deleteArticle": "Delete Article",
     "searchPlaceholder": "Search articles...",
-    "articles": "articles",
+    "articles": "{count, plural, one {article} other {articles}}",
     "publishedArticles": "published",
-    "draftArticles": "drafts",
+    "draftArticles": "{count, plural, one {draft} other {drafts}}",
     "views": "views",
     "filterAll": "All",
     "filterPublished": "Published",
@@ -8409,28 +8492,28 @@
       "sidebarDesc": "Customer, Sale, Money and History stay closed until you need them. Each says what is inside, and a click opens it in place."
     },
     "tickets": {
-      "listTitle": "Priority Dashboard",
-      "listDesc": "Focus on red SLA badges first — those are breached. Then yellow. AI auto-assigns new tickets to the best available agent.",
-      "slaTitle": "Don't Let It Go Red",
-      "slaDesc": "Yellow = approaching. Red = breached, escalates to management. AI auto-responds at 50% SLA if nobody has.",
-      "kanbanTitle": "Your Workflow",
-      "kanbanDesc": "Kanban groups tickets by status. Too many in 'waiting'? Follow up with customers. Drag to change status.",
-      "newTitle": "AI Helps You Start",
-      "newDesc": "Type a subject like 'payment not working' — AI sets category to 'billing' and priority to 'high'. It's right 90% of the time."
+      "listTitle": "Start here",
+      "listDesc": "The customer who has waited longest is always first: what they wrote and how much time is left. Answer or take it with one press.",
+      "slaTitle": "Do we keep our word?",
+      "slaDesc": "The ring shows how many open requests are on time. A green bar: there is time, orange: under two hours, red: late.",
+      "kanbanTitle": "Three views",
+      "kanbanDesc": "Cards, the list and the board show the same requests. On the board, drag a card to change its status.",
+      "newTitle": "Did a customer call?",
+      "newDesc": "Write the request down yourself. Only the subject is required."
     },
     "ticketDetail": {
-      "headerTitle": "Time is Ticking",
-      "headerDesc": "SLA timer counts down to your deadline. If it goes red, the ticket auto-escalates to management. Respond now to reset the clock.",
-      "aiDraftTitle": "Don't Start from Scratch",
-      "aiDraftDesc": "AI drafts a reply from your KB + similar resolved tickets. Edit, personalize, send. Saves 5-10 min per ticket.",
-      "aiSummaryTitle": "Catch Up in Seconds",
-      "aiSummaryDesc": "Long conversation? Click for a 2-sentence summary instead of reading 20 messages. Perfect when picking up someone else's ticket.",
-      "aiStepsTitle": "Resolution Roadmap",
-      "aiStepsDesc": "AI suggests concrete steps: check settings, verify config, test from different browser. Follow the list to resolve systematically.",
-      "commentsTitle": "Public vs Private",
-      "commentsDesc": "IMPORTANT: Public comments go to the customer! Use Internal for team discussions. Wrong choice = customer sees internal notes.",
-      "macrosTitle": "One Click, Five Actions",
-      "macrosDesc": "'Escalate L2' = priority + reassign + note in one click. Set up yours in Settings > Macros."
+      "headerTitle": "Who it is and from where",
+      "headerDesc": "The number of the request, the customer and where they wrote from. The four steps below show where the matter stands.",
+      "aiDraftTitle": "Do not start from nothing",
+      "aiDraftDesc": "Da Vinci prepares a draft of the answer. Read it, correct it and send it yourself.",
+      "aiSummaryTitle": "A long conversation?",
+      "aiSummaryDesc": "Da Vinci tells it briefly. Handy when you take over somebody else's request.",
+      "aiStepsTitle": "What to do next?",
+      "aiStepsDesc": "Da Vinci suggests the next steps. The decision is yours.",
+      "commentsTitle": "What the customer sees",
+      "commentsDesc": "The customer sees what you write «To the customer». «A note to the team» is yellow and only for colleagues.",
+      "macrosTitle": "One press, several steps",
+      "macrosDesc": "Things you do often are tiles. A press first shows what will change."
     },
     "leads": {
       "listTitle": "Focus on What Converts",
@@ -8833,8 +8916,8 @@
       "newDesc": "Set role, skills, and max tickets. They'll receive daily AI briefings if admin/manager role."
     },
     "slaPolicies": {
-      "headerTitle": "Set Response Standards",
-      "headerDesc": "Define first response and resolution times per priority. Breaches trigger escalation rules (notifications, priority bump, reassignment)."
+      "headerTitle": "When we answer the customer",
+      "headerDesc": "Each priority has its own deadline. Change it with − and +, the example follows at once. Below is what happens when it is late."
     },
     "macros": {
       "headerTitle": "One-Click Actions",
@@ -8953,8 +9036,8 @@
       "kpisDesc": "Renewal reminders, overdue renewals, pending approval, and where approval waits most — the step holding the most contracts right now."
     },
     "skillRouting": {
-      "headerTitle": "Skill Routing",
-      "headerDesc": "Choose a queue and review the agents whose skills match it. On smaller screens, use the Queues and Agents tabs.",
+      "headerTitle": "Who does what",
+      "headerDesc": "Choose a kind of request and the page says who gets it. The cards of people are marked with what they do.",
       "agentsTitle": "Agent Skills",
       "agentsDesc": "Tick the chips for what each agent handles — it saves instantly. Chips come from the queue skills, so there's no free-text drift.",
       "queuesTitle": "Queues",
@@ -9986,8 +10069,8 @@
     "newDeal": "New Deal",
     "editLead": "Edit Lead",
     "newLead": "New Lead",
-    "editTicket": "Edit Ticket",
-    "newTicket": "New Ticket",
+    "editTicket": "Edit request",
+    "newTicket": "New request",
     "editTask": "Edit Task",
     "newTask": "New Task",
     "editContract": "Edit Contract",
@@ -10251,7 +10334,7 @@
     "responsibleDepartmentPlaceholder": "e.g. Quality Control Dept",
     "convertFailed": "Failed to convert",
     "convertToComplaint": "Convert to Complaint Registry",
-    "convertToComplaintDesc": "This ticket will appear in the Complaint Registry section with industry fields. Subject, description, status and replies will be preserved.",
+    "convertToComplaintDesc": "The request will also stand in the register of complaints. Its subject, description, status and replies are kept.",
     "productionArea": "Production area",
     "complaintObjectDetail": "Complaint object 2",
     "convertAiHint": "If Risk or Department are left empty, AI will try to suggest based on the description.",
@@ -11934,6 +12017,8 @@
         "payLate": "{count, plural, one {# of your payments is late} other {# of your payments are late}}",
         "payDue": "{count, plural, one {# payment is due this week} other {# payments are due this week}}",
         "agree": "{count, plural, one {# payment waits for a consent} other {# payments wait for a consent}}",
+        "take": "{count, plural, one {# customer payment is} other {# customer payments are}} not in the books",
+        "takeText": "{sum} in all. Until they are brought in, the debt stands there.",
         "vat": "{count, plural, one {# question on VAT} other {# questions on VAT}}",
         "vatDays": "{days, plural, one {# day to the declaration} other {# days to the declaration}}",
         "vatToday": "Today is the last day of the declaration",
@@ -11975,6 +12060,8 @@
         "pay": "We pay",
         "monthly": "Paid every month",
         "bank": "Bank",
+        "forecast": "Cash forecast",
+        "forecastText": "13 weeks ahead",
         "funds": "Funds",
         "eqaime": "E-qaimə",
         "risks": "Tax risks",
@@ -12349,6 +12436,8 @@
         "STATEMENT_NOT_FOUND": "This statement no longer exists.",
         "other": "That did not work. Please try again.",
         "INVOICE_IN_BOOKS": "Money for this invoice is received in “Accounting”: open its “Bank” page.",
+        "LINE_IN_BOOKS": "The statement of this account is checked in Accounting: answer it there.",
+        "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
         "PAYMENT_IN_BOOKS": "This payment is a document of “Accounting”: cancel it there."
       }
     },
@@ -12729,6 +12818,7 @@
       "OVER_BALANCE": "This is more than is left on the bill. Left to pay: {left}.",
       "CURRENCY_DIFFERS": "The bill is in {currency}, so the payment must be in it too.",
       "ORDER_WAITS": "There is already an order for this money: {number}. Carry it out or cancel it, or the bill is paid twice.",
+      "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
       "ANOTHER_ORDER": "This bill already has the order {number}, and what is left is not enough for another one.",
       "PAYMENT_OF_ORDER": "This payment was made by the order {number}. Take the order back in «Payments», and it comes off.",
       "STATUS_CHANGED": "Somebody has already changed this order. Reload the page.",
@@ -19707,7 +19797,7 @@
     "retry": "Try again",
     "refresh": "Refresh queue",
     "agentFallback": "Agent",
-    "nextAction": "Next priority",
+    "nextAction": "Main thing now",
     "overdue": "Overdue",
     "due": "Due {date}",
     "openNext": "Open next ticket",
@@ -19717,14 +19807,15 @@
     "queueCount": "Showing {shown} of {total} assigned tickets",
     "avgResponse": "Avg Response",
     "avgResolution": "Avg resolution",
-    "resolutionRate": "Resolution rate",
-    "slaCompliance": "SLA compliance",
-    "csat": "CSAT",
+    "resolutionRate": "Resolved",
+    "slaCompliance": "On time",
+    "csat": "Customer rating",
     "myPerformance": "My performance",
     "rollingPeriod": "Tickets assigned to you and created in the last {days} days",
     "updatedAt": "Updated {date}",
     "unavailableMetric": "No data",
-    "sampleSize": "Sample: {count}",
+    "sampleDeadlines": "from {count, plural, one {# deadline} other {# deadlines}}",
+    "sampleSize": "from {count, plural, one {# request} other {# requests}}",
     "durationSeconds": "{count} sec",
     "durationMinutes": "{count} min",
     "durationHoursMinutes": "{hours} h {minutes} min",
@@ -19746,7 +19837,7 @@
     "openTicket": "Open ticket",
     "openTicketNamed": "Open ticket: {subject}",
     "teamAnalytics": "Team analytics",
-    "teamAnalyticsHint": "Management-only comparison is kept outside the personal work queue.",
+    "teamAnalyticsHint": "The team's figures are on a page of their own.",
     "openTeamAnalytics": "Open team analytics",
     "priority": {
       "critical": "Critical",
@@ -23969,7 +24060,7 @@
     "installationHistory": "Decision history",
     "installationSaved": "Decision saved",
     "riskNotificationTitle": "Attendance mark needs review",
-    "riskNotificationBody": "Open your available findings in MTM.",
+    "riskNotificationBody": "Open your available findings in «Personnel».",
     "riskReadOnly": "You can view this finding. A supervisor with write access makes the decision.",
     "riskSelectTeam": "Department",
     "riskSelectEmployee": "Employee",
@@ -24206,7 +24297,7 @@
     "kindsClose": "Collapse day types",
     "kindsTitle": "Day types",
     "kindsIntro": "Codes and names for timesheets, reports and requests. Adapt them to your company rules.",
-    "kindsPayHint": "Pay is not set by default. Set it by company rules; salaries are not calculated here.",
+    "kindsPayHint": "Pay is not set by default. Set it by company rules. Salaries are calculated on the «Pay» page.",
     "kindsLoading": "Loading day types…",
     "kindsLoadError": "Couldn't load the day types. Refresh the page.",
     "kindsAccessUnavailable": "Attendance access has changed. Data is hidden; refresh the page.",
@@ -24670,7 +24761,7 @@
     "hrInactive": "Inactive",
     "hrAllEmployees": "All employees",
     "hrNormalScope": "Standard access scope",
-    "hrGrantUnavailable": "Granting this permission requires access to the MTM module.",
+    "hrGrantUnavailable": "«Personnel» is not open to this person yet. First open it on their card in «Settings → Users».",
     "hrInactiveHint": "This user is inactive. New access cannot be granted; an existing grant can be revoked.",
     "hrGrant": "Grant access",
     "hrRevoke": "Revoke access",
@@ -33112,8 +33203,69 @@
     }
   },
   "quotesDetail": {
-    "acceptedBanner": "The customer agreed on {date}.",
-    "acceptedBannerBy": "The customer agreed on {date} — {who}.",
+    "card": {
+      "noClient": "No customer named",
+      "version": "version {n}",
+      "who": "Who it is for and until when",
+      "sum": "Quote amount",
+      "advisor": "Risk by Da Vinci",
+      "emptyText": "There is not a single line in the quote yet: add a product or a service.",
+      "clientText": "Pick a company, a person or a deal.",
+      "overText": "It was valid until {day}. Set a new date so the customer can answer.",
+      "expiredText": "It can no longer be changed or sent. To come back to it, make a new version.",
+      "openedLine": "{count, plural, one {Opened # time} other {Opened # times}}, last — {when}.",
+      "markedBy": "Marked by {name}",
+      "because": "Reason: {reason}",
+      "state": {
+        "empty": "Add what you are offering",
+        "client": "Say who the quote is for",
+        "ready": "Ready to send to the customer",
+        "question": "The customer asked a question",
+        "over": "The quote is past its last day",
+        "sent": "Sent, not opened by the customer yet",
+        "opened": "The customer opened it, waiting for an answer",
+        "accepted": "The customer agreed",
+        "rejected": "The customer declined",
+        "expired": "The quote is closed: its time ran out"
+      },
+      "stage": {
+        "draft": "Draft",
+        "sent": "Sent",
+        "viewed": "Opened by customer",
+        "end": "Customer's answer",
+        "accepted": "Agreed",
+        "rejected": "Declined",
+        "expired": "Time ran out"
+      },
+      "way": "The way of the quote",
+      "addLines": "Add a line",
+      "pickClient": "Pick the customer",
+      "extend": "Extend the date",
+      "agreed": "Customer agreed",
+      "refused": "Customer declined",
+      "expire": "Close: time ran out",
+      "newVersion": "Make a new version",
+      "refuseAsk": "Why did the customer decline?",
+      "refuseText": "Only your staff see the reason; the customer is never shown it. The quote does not change after that.",
+      "refusePlaceholder": "For example: too expensive, chose another supplier",
+      "refuseYes": "Record the refusal",
+      "expireAsk": "Close the quote?",
+      "expireText": "It can no longer be changed or sent. To come back to it, make a new version.",
+      "expireYes": "Yes, close it",
+      "validUntil": "Valid until",
+      "noTerm": "No end date",
+      "daysLeft": "{days, plural, one {# more day} other {# more days}}",
+      "lastDay": "today is the last day",
+      "passed": "{days, plural, one {# day ago} other {# days ago}}",
+      "lines": "Lines",
+      "opens": "Customer opened",
+      "times": "{count, plural, one {# time} other {# times}}",
+      "pageText": "What the customer sees by the link",
+      "agreedText": "The CRM makes a contract draft",
+      "refusedText": "Write down why",
+      "expireSub": "When the quote is no longer relevant",
+      "deleteText": "Deleted with all its lines"
+    },
     "send": {
       "error_DEAL_NOT_FOUND": "This deal is no longer open. Choose another one or send without a deal.",
       "dealUpdated": "The deal «{name}» was updated",
@@ -33179,19 +33331,14 @@
       "answerHint": "The answer appears on the customer's page under the question; if the quote went by e-mail, the customer gets a letter too.",
       "answerPlaceholder": "Your answer to the customer",
       "answerButton": "Answer",
-      "questionsWaiting": "{count, plural, one {The customer asked a question — waiting for an answer} other {The customer asked # questions — waiting for an answer}}",
       "questionFrom": "Question — {name}",
       "question": "The customer's question",
-      "sent": "Sent",
       "how_email": "By e-mail to {to}",
       "how_whatsapp": "By WhatsApp, {to}",
       "how_link": "As a link",
       "how_manual": "Marked by hand",
-      "opened": "Opened by the customer",
       "openedNever": "Not yet",
       "openedYes": "Yes",
-      "openedTimes": "{count, plural, one {# time} other {# times}}, last — {when}",
-      "answer": "The customer's answer",
       "waiting": "The customer has not answered yet — we will remind you after 3 days",
       "waitingReminded": "No answer yet — you have been reminded",
       "clientPage": "The customer's page",
@@ -33276,12 +33423,7 @@
       }
     },
     "rejection": {
-      "label": "Rejection reason (encrypted)",
-      "placeholder": "Why was this quote rejected?",
-      "confirm": "Confirm rejection",
-      "cancel": "Cancel",
-      "required": "Reason is required.",
-      "displayLabel": "Rejection reason"
+      "cancel": "Cancel"
     },
     "lineItems": {
       "title": "Line items",
@@ -33331,7 +33473,6 @@
       "saveFailed": "Failed to save",
       "transitioned": "Quote marked as {status}",
       "transitionFailed": "Status change failed",
-      "rejectionReasonRequired": "A rejection reason is required (it is stored encrypted)",
       "contractCreated": "Draft contract {number} created",
       "contractCreatedDesc": "Click to open the new contract",
       "viewContract": "View contract",
@@ -35586,6 +35727,7 @@
       "contract_monthly_invoice": "Monthly contract invoice drafted",
       "mtm_attendanceCertificate_asked": "Personnel: an employee asks for a certificate",
       "mtm_attendanceDeadline_near": "Personnel: a deadline is near",
+      "cash_forecast_weekly": "The week's money letter is ready",
       "bill_consent_asked": "A payment waits for consent",
       "bill_consent_answered": "A payment agreed to or refused"
     },
@@ -40329,7 +40471,7 @@
     "monthOpenTimesheet": "Open in the timesheet",
     "monthUnavailable": "This month's totals can't be counted right now. Open the timesheet.",
     "employeeParticipationHint": "Turn off if the person doesn't need to mark attendance. From the next day; the account stays.",
-    "employeeNotFound": "Employee not found. They may have become an MTM field agent or been removed.",
+    "employeeNotFound": "Employee not found. They may have been moved to «Route & Field» or removed.",
     "employeeLoadFailed": "Couldn't open the employee. Refresh the page.",
     "employeeSaveFailed": "Couldn't save. Refresh the page and try again.",
     "employeeDateInvalid": "This date can't be recorded: check it against the history.",
@@ -40379,7 +40521,7 @@
     "employeeCardSaved": "Saved",
     "employeeCardHistory": "Employment history",
     "addEmployeeHireHint": "You can leave it empty and record it later in the card.",
-    "addEmployeeEmailTaken": "This email is already taken — by a program user or an MTM agent.",
+    "addEmployeeEmailTaken": "This email is already taken: by a program user or a «Route & Field» agent.",
     "addEmployeePhoneTaken": "This number is already used by an existing account. Review that account before adding an employee.",
     "addEmployeePhoneProfile": "This number is listed on the profile for {name}.",
     "addEmployeeIdentityTimeHint": "If this is the same person, connect the profile “{name}” to Time. The position, department, section and hire date entered here will be saved to a separate employee card. Their apps will share the same password.",
@@ -40629,6 +40771,7 @@
     "balanceDue": "Amount due",
     "payButton": "Pay {amount} {currency} by card",
     "paying": "Opening the bank's payment page…",
+    "downloadPdf": "Download PDF",
     "secureNote": "You pay on Kapital Bank's secure page. {seller} does not see your card details.",
     "paidTitle": "Invoice paid",
     "paidOn": "Paid on {date}. Thank you!",
@@ -44267,6 +44410,156 @@
           "text": "The debt to the supplier stays the same: you pay it with the VAT."
         },
         "trouble": "Written off by mistake? Open the document, press “More” and undo the posting: the VAT can be taken off again."
+      },
+      "opening": {
+        "one": {
+          "name": "Choose the day",
+          "text": "The balances are of the last day of a month. From the next morning you work here."
+        },
+        "two": {
+          "name": "Enter six things",
+          "text": "Goods, money, debts, VAT and the debt to the budget. In any order, part by part."
+        },
+        "three": {
+          "name": "Check with the previous program",
+          "text": "The sums here and there on that day must be the same."
+        },
+        "trouble": "Entered it wrong? Open the section, correct it and save again: the books follow."
+      },
+      "openingSuppliers": {
+        "one": {
+          "name": "Each invoice on its own",
+          "text": "Enter only what is not paid yet, VAT included."
+        },
+        "two": {
+          "name": "VAT inside the sum",
+          "text": "If the invoice has VAT, it is taken out by itself. Choose «No VAT» when the invoice has none."
+        },
+        "three": {
+          "name": "«VAT is not taken off yet»",
+          "text": "On: the VAT is taken off when you pay. Turn it off if it was taken off in the previous program."
+        },
+        "trouble": "A mistake? Correct the row and press «Save the changes». An invoice that is being paid cannot be removed until the payment is undone."
+      },
+      "openingCustomers": {
+        "one": {
+          "name": "Each sale on its own",
+          "text": "Enter only what is not paid to you yet."
+        },
+        "two": {
+          "name": "Who paid ahead",
+          "text": "Enter that money as an advance: it comes off the first sale."
+        },
+        "three": {
+          "name": "VAT on the advance",
+          "text": "If it was charged in the previous program, leave the mark on."
+        },
+        "trouble": "A mistake? Correct the row and press «Save the changes»."
+      },
+      "openingMoney": {
+        "one": {
+          "name": "Take the bank statement",
+          "text": "You need the closing balance of that day for each account."
+        },
+        "two": {
+          "name": "Count the cash desk",
+          "text": "Enter the cash that was there in the evening."
+        },
+        "three": {
+          "name": "VAT deposit account apart",
+          "text": "The money there is yours too, but it pays only VAT."
+        },
+        "trouble": "An account is missing? Add it in «Money settings» and come back."
+      },
+      "openingBudget": {
+        "one": {
+          "name": "Open the last VAT declaration",
+          "text": "See how much is to be paid and how much you have paid."
+        },
+        "two": {
+          "name": "Enter the difference",
+          "text": "Not paid: «We owe». Paid more: «We overpaid»."
+        },
+        "three": {
+          "name": "The first month starts from it",
+          "text": "«VAT of the month» adds the new VAT to it."
+        },
+        "trouble": "Interest and fines are entered in the «Sheet» look: they have rows of their own there."
+      },
+      "openingVat": {
+        "one": {
+          "name": "This list gathers itself",
+          "text": "The VAT comes here from suppliers’ invoices and customers’ advances."
+        },
+        "two": {
+          "name": "It is changed in the debts",
+          "text": "Open the invoice and turn «VAT is not taken off yet» on or off."
+        },
+        "three": {
+          "name": "Taken off in the month of payment",
+          "text": "The invoice is paid through the bank, and its VAT is in «VAT of the month»."
+        },
+        "trouble": "Another rate or VAT account? Open the «Sheet» look."
+      },
+      "openingCheck": {
+        "one": {
+          "name": "Open the trial balance of the old program",
+          "text": "You need the trial balance of the day of the balances. Write the figures or load the Excel file."
+        },
+        "two": {
+          "name": "Find what does not agree",
+          "text": "On the right you see what is missing and where to correct it."
+        },
+        "three": {
+          "name": "Sign",
+          "text": "The program remembers who checked and when."
+        },
+        "trouble": "It does not agree and you know why? Sign with the difference and say why."
+      },
+      "openingQuestions": {
+        "one": {
+          "name": "Look at the invoice",
+          "text": "It was paid before the work here began, and its VAT was not taken."
+        },
+        "two": {
+          "name": "Check the tax return",
+          "text": "If this VAT is in it already, it must not be taken again."
+        },
+        "three": {
+          "name": "Press the answer",
+          "text": "The program takes the sum itself or asks about it no more."
+        },
+        "trouble": "A mistake? Press “Undo” under the answer and choose again."
+      },
+      "openingStart": {
+        "one": {
+          "name": "Decide about the trial documents",
+          "text": "Erase them or keep them: the program does not choose."
+        },
+        "two": {
+          "name": "Check what stays",
+          "text": "Goods, companies, contracts and rules are never erased."
+        },
+        "three": {
+          "name": "Begin to work",
+          "text": "From this day every document is real."
+        },
+        "trouble": "Still learning? Take your time: you may try as long as you like."
+      },
+      "monthClose": {
+        "one": {
+          "name": "Enter every document of the month",
+          "text": "Receipts, sales, payments: all written and posted. Then close the month."
+        },
+        "two": {
+          "name": "Press “Close”",
+          "text": "If something was entered late, the cost in the documents after it is counted again. Earlier open months are closed together with this one."
+        },
+        "three": {
+          "name": "Watch the row of months",
+          "text": "Enter a document in a closed month and it says “close again”. It does not recount by itself, you press the button."
+        },
+        "trouble": "The month closed with errors? Open the document from the list, correct it and close the month again."
       }
     },
     "start": {
@@ -44961,12 +45254,12 @@
           "form": "See the accounts"
         },
         "opening": {
-          "name": "Opening stock",
-          "done": "Written",
-          "waits": "Not written yet",
+          "name": "Opening balances",
+          "done": "Entered",
+          "waits": "Not entered yet",
           "question": "What do you start the books with?",
-          "text": "The goods on your shelves on the first day: which warehouse, how many and at what cost. Without them the first sale takes the balance below zero. Loaded once from a table.",
-          "form": "Write the opening stock"
+          "text": "Goods, money, debts, VAT and the debt to the budget at the end of the day before you start. They are brought over from the previous program once.",
+          "form": "Open the balances"
         }
       },
       "debts": {
@@ -45563,7 +45856,10 @@
         "customer_return": "return from a buyer",
         "supplier_return": "return to a supplier",
         "receipt_correction": "price change",
-        "vat_writeoff": "VAT write-off"
+        "vat_writeoff": "VAT write-off",
+        "opening_balance": "opening balances",
+        "settlement": "an old debt",
+        "month_operation": "closing operation"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -45881,7 +46177,10 @@
         "customer_return": "What did this return write to the books?",
         "supplier_return": "What did this return write to the books?",
         "receipt_correction": "What did the new price write to the books?",
-        "vat_writeoff": "What did the VAT write-off write to the books?"
+        "vat_writeoff": "What did the VAT write-off write to the books?",
+        "opening_balance": "What did the opening balances write into the books?",
+        "settlement": "What did this invoice write into the books?",
+        "month_operation": "What did this operation write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -45904,7 +46203,10 @@
         "customer_return": "Return from a buyer",
         "supplier_return": "Return to a supplier",
         "receipt_correction": "Price change",
-        "vat_writeoff": "VAT write-off"
+        "vat_writeoff": "VAT write-off",
+        "opening_balance": "Opening balances",
+        "settlement": "An invoice before the books began",
+        "month_operation": "Closing operation"
       },
       "groups": {
         "sale_revenue": {
@@ -46126,6 +46428,51 @@
           "name": "VAT written off",
           "short": "VAT written off",
           "means": "this VAT will not be taken off, it went to expenses"
+        },
+        "opening_supplier": {
+          "name": "Debt to suppliers",
+          "short": "debt",
+          "means": "we have not paid these invoices yet"
+        },
+        "opening_supplierAdvance": {
+          "name": "Our advances",
+          "short": "advance",
+          "means": "we paid ahead, the goods have not come yet"
+        },
+        "opening_customer": {
+          "name": "Debt of customers",
+          "short": "debt",
+          "means": "these sales are not paid to us yet"
+        },
+        "opening_customerAdvance": {
+          "name": "Customers’ advances",
+          "short": "advance",
+          "means": "they paid us ahead, the goods are not sold yet"
+        },
+        "opening_inputVat": {
+          "name": "VAT of suppliers",
+          "short": "VAT",
+          "means": "we take it off when we pay"
+        },
+        "opening_splitVat": {
+          "name": "VAT on advances",
+          "short": "VAT on the advance",
+          "means": "already charged to the budget"
+        },
+        "opening_money": {
+          "name": "Money",
+          "short": "balance",
+          "means": "the journal starts from this sum"
+        },
+        "opening_budget": {
+          "name": "Debt to the budget",
+          "short": "debt",
+          "means": "VAT of past months, not paid yet"
+        },
+        "opening_budgetOver": {
+          "name": "Overpaid to the budget",
+          "short": "overpayment",
+          "means": "makes the next month smaller"
         }
       },
       "budget": {
@@ -46231,7 +46578,16 @@
         "return_advance": "Advance by the correction",
         "return_restore": "VAT restored",
         "vat_restore": "VAT restored",
-        "vat_writeoff": "VAT written off"
+        "vat_writeoff": "VAT written off",
+        "opening_supplier": "Balances of the section: Settlements with suppliers",
+        "opening_supplierAdvance": "Balances of the section: Settlements with suppliers",
+        "opening_customer": "Balances of the section: Settlements with customers",
+        "opening_customerAdvance": "Balances of the section: Settlements with customers",
+        "opening_inputVat": "Balances of the section: VAT on purchases",
+        "opening_splitVat": "Balances of the section: VAT on advances received",
+        "opening_money": "Balances of the section: Money",
+        "opening_budget": "Balances of the section: VAT settlements with the budget",
+        "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46345,7 +46701,8 @@
           "short": "VAT of the advance",
           "means": "from the deposit account"
         }
-      }
+      },
+      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted."
     },
     "own": {
       "ask": {
@@ -46562,7 +46919,10 @@
         "customer_return": "Return from a buyer reversed",
         "supplier_return": "Return to a supplier reversed",
         "receipt_correction": "Price change reversed",
-        "vat_writeoff": "VAT write-off taken back"
+        "vat_writeoff": "VAT write-off taken back",
+        "opening_balance": "Opening balances taken back",
+        "settlement": "An old debt taken back",
+        "month_operation": "Closing operation taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46582,7 +46942,10 @@
         "customer_return": "Return from {party} reversed",
         "supplier_return": "Return to {party} reversed",
         "receipt_correction": "Price change reversed: {party}",
-        "vat_writeoff": "VAT write-off taken back: {party}"
+        "vat_writeoff": "VAT write-off taken back: {party}",
+        "opening_balance": "Opening balances taken back",
+        "settlement": "An old debt taken back: {party}",
+        "month_operation": "Closing operation taken back"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -46882,7 +47245,10 @@
         "customer_return": "a buyer brought goods back",
         "supplier_return": "goods returned to the supplier",
         "receipt_correction": "the supplier changed the price",
-        "vat_writeoff": "VAT was written off to expenses"
+        "vat_writeoff": "VAT was written off to expenses",
+        "opening_balance": "opening balances entered",
+        "settlement": "an invoice before the books began",
+        "month_operation": "The month was closed"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -48828,6 +49194,685 @@
         "debit": "Debit account",
         "article": "Article"
       }
+    },
+    "opening": {
+      "title": "Opening balances",
+      "backToBooks": "Accounting",
+      "organization": "Organization",
+      "noOrganization": "Add your organization first.",
+      "addOrganization": "Add an organization",
+      "changeDay": "Change the day",
+      "readOnly": "The accountant enters the balances.",
+      "noDay": "First choose the day your books begin.",
+      "chooseDay": "Choose the day",
+      "entered": "entered",
+      "drafted": "draft",
+      "notEntered": "not entered",
+      "enter": "Enter",
+      "open": "Open",
+      "uncosted": "The quantities are in, the cost is not: the month the cost is counted from is not chosen yet.",
+      "uncostedLink": "Choose the month",
+      "paymentsWait": "{count, plural, one {# payment was taken in the CRM before this day and is not entered yet.} other {# payments were taken in the CRM before this day and are not entered yet.}}",
+      "writes": "What goes into the books?",
+      "next": "What happens next?",
+      "debit": "Debit",
+      "credit": "Credit",
+      "wrong": "{count, plural, one {# place is left to fill in, it is marked.} other {# places are left to fill in, they are marked.}}",
+      "draft": "Save a draft",
+      "saveChanges": "Save the changes",
+      "day": {
+        "title": "Which day do the books begin?",
+        "text": "What was before that day you bring over from your previous program.",
+        "other": "Another month",
+        "otherText": "the 1st",
+        "balancesOn": "We enter the balances of this day",
+        "balancesText": "{day}, end of the day",
+        "workFrom": "We start working here",
+        "workText": "{day}, in the morning",
+        "why": "The books always begin on the 1st: VAT is counted by the month. Change the day later, and the balances you entered move with it.",
+        "begin": "Begin on 1 {month}",
+        "move": "Move to 1 {month}",
+        "keep": "Leave as it is"
+      },
+      "prepare": {
+        "title": "What to have ready?",
+        "text": "All of it is in your previous program",
+        "goods": "Stock of goods",
+        "goodsText": "warehouse, quantity, cost",
+        "debts": "Unpaid invoices",
+        "debtsText": "your debts and your customers’ debts",
+        "money": "Bank and cash desk",
+        "moneyText": "how much money at the end of the day",
+        "vat": "VAT",
+        "vatText": "not taken off and not paid yet"
+      },
+      "things": {
+        "goods": "Goods in stock",
+        "money": "Money in the bank and cash desk",
+        "customers": "Owed to us",
+        "suppliers": "We owe",
+        "vat": "VAT not taken off yet",
+        "budget": "Debt to the budget",
+        "goodsText": "{items, plural, one {# item} other {# items}}, {places, plural, one {# warehouse} other {# warehouses}}",
+        "goodsNone": "warehouse, quantity, cost",
+        "places": "{count, plural, one {# place} other {# places}}",
+        "moneyNone": "accounts and the cash desk",
+        "customersNone": "each unpaid sale on its own",
+        "suppliersNone": "each unpaid invoice on its own",
+        "vatNone": "entered together with the debts",
+        "budgetText": "VAT of past months, not paid yet",
+        "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+        "advances": {
+          "ours": "{count, plural, one {# advance paid} other {# advances paid}}",
+          "theirs": "{count, plural, one {# advance received} other {# advances received}}",
+          "plain": "{count, plural, one {# advance} other {# advances}}"
+        }
+      },
+      "balance": {
+        "title": "What we have and what we owe?",
+        "has": "We have",
+        "owes": "We owe",
+        "difference": "Difference",
+        "text": "If everything is entered, this is the company’s own money. The difference does not stop the work.",
+        "less": "You owe more than you have. Check that everything is entered. The difference does not stop the work."
+      },
+      "excel": {
+        "title": "All at once from Excel",
+        "text": "Put the goods and debts into the sample file, the program reads it itself.",
+        "goods": "Goods",
+        "suppliers": "What we owe",
+        "customers": "What we are owed"
+      },
+      "assistant": {
+        "title": "Opening balances assistant",
+        "organization": "Organization",
+        "day": "Date of the balances",
+        "enterSales": "Enter VAT on sales",
+        "state": "State",
+        "net": "Amount without VAT",
+        "allVat": "VAT on sales",
+        "salesText": "Sales whose VAT is not charged yet. They give no entries, the row is only for counting the VAT.",
+        "enter": "Enter the balance of the account",
+        "find": "Account or name",
+        "whole": "The whole chart",
+        "noSection": "This account has no form of its own. Its balance is entered by hand against account 000.",
+        "byHand": "Enter by hand",
+        "account": "Account",
+        "name": "Name",
+        "debit": "Balance Dr",
+        "credit": "Balance Cr",
+        "nothing": "Nothing found",
+        "total": "Total (balance)",
+        "difference": "The difference is {sum}. It does not stop the work.",
+        "tabs": {
+          "accounts": "Main accounts of the chart",
+          "sales": "VAT on sales"
+        }
+      },
+      "debts": {
+        "file": "Load from Excel",
+        "post": "Enter the balances: {sum}",
+        "postPlain": "Enter the balances",
+        "nobody": "No company chosen",
+        "edit": "Change",
+        "used": "is being paid already: cannot be removed",
+        "remove": "Remove",
+        "leftToPay": "Left to pay",
+        "leftToGet": "Left to receive",
+        "advanceSum": "Advance",
+        "vatInside": "VAT inside",
+        "vat18Plain": "VAT 18%",
+        "vatNone": "No VAT",
+        "vatWhole": "All of it is VAT",
+        "vatWaits": "VAT is not taken off yet",
+        "vatInBudget": "VAT on the advance is already charged",
+        "supplier": "Supplier",
+        "buyer": "Customer",
+        "number": "Invoice No.",
+        "advanceNumber": "Payment No.",
+        "date": "Dated",
+        "contract": "Contract",
+        "pickContract": "Choose a contract",
+        "done": "Done",
+        "paper": {
+          "invoice": "no invoice number",
+          "invoiceNumber": "invoice No. {number}",
+          "invoiceDay": "invoice of {day}",
+          "invoiceNumberDay": "invoice No. {number} of {day}",
+          "advance": "advance",
+          "advanceNumber": "advance No. {number}",
+          "advanceDay": "advance of {day}",
+          "advanceNumberDay": "advance No. {number} of {day}"
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount",
+          "supplier": "Choose the supplier",
+          "buyer": "Choose the customer",
+          "contract": "There are several contracts: choose which",
+          "later": "The date is after the day of the balances"
+        },
+        "suppliers": {
+          "title": "Whom do we owe?",
+          "text": "each unpaid invoice on its own",
+          "empty": "Add each invoice you have not paid in full. If you paid a supplier ahead, add the advance.",
+          "debts": "We will pay",
+          "advances": "We paid ahead",
+          "addDebt": "Add an invoice",
+          "addAdvance": "We paid ahead",
+          "total": "We owe in all",
+          "next": {
+            "pay": "You pay the invoice",
+            "payText": "It closes the debt of No. {number} exactly.",
+            "payPlain": "Each payment finds its own invoice.",
+            "vat": "The VAT is taken off by itself",
+            "vatText": "In the month of the payment {sum} goes to the offset.",
+            "vatPlain": "In the month of the payment it goes to the offset, if «VAT is not taken off yet» is on.",
+            "advance": "The advance goes to the receipt",
+            "advanceText": "Receive goods from {party}, and {sum} comes off the debt."
+          },
+          "writes": {
+            "debts": "Debt to suppliers",
+            "advances": "Our advances",
+            "vat": "VAT to take off"
+          }
+        },
+        "customers": {
+          "title": "Who owes us?",
+          "text": "each unpaid sale on its own",
+          "empty": "Add each sale that is not paid in full. If a customer paid ahead, add the advance.",
+          "debts": "They will pay us",
+          "advances": "Paid us ahead",
+          "addDebt": "Add a sale",
+          "addAdvance": "Add an advance",
+          "total": "Owed to us in all",
+          "next": {
+            "pay": "The money comes, the debt closes",
+            "payText": "Each payment finds its own invoice.",
+            "advance": "The advance goes to the sale by itself",
+            "advanceText": "Sell goods to {party}, and {sum} comes off.",
+            "advancePlain": "Sell goods to that customer, and the advance comes off."
+          },
+          "writes": {
+            "debts": "Debt of customers",
+            "advances": "Advance received",
+            "vat": "VAT on the advance"
+          }
+        }
+      },
+      "crm": {
+        "title": "Payments taken in the CRM before this day",
+        "text": "The goods of these invoices are not sold in the books yet. Enter the payment as an advance, and the first sale by the invoice takes it off.",
+        "of": "by invoice {number}, {day}",
+        "take": "Enter as an advance"
+      },
+      "load": {
+        "title": "Debts from an Excel table",
+        "text": "Download the sample, fill in the debts and advances, load the file. The rows come to this screen, you check them and press «Enter the balances».",
+        "close": "Close",
+        "blank": "Sample file",
+        "pick": "Load a file",
+        "taken": "{count, plural, =0 {No row was read} one {# row read} other {# rows read}}",
+        "bad": "{count, plural, one {# row was not read} other {# rows were not read}}",
+        "noParty": "No such company? Add it and load the file again.",
+        "parties": "Open the counterparties"
+      },
+      "money": {
+        "title": "How much money was there?",
+        "text": "on each account and in the cash desk at the end of the day",
+        "bank": "Bank",
+        "account": "bank account",
+        "deposit": "VAT deposit account",
+        "cash": "Cash desk",
+        "cashText": "cash",
+        "more": "An account is missing?",
+        "none": "There is no bank account here yet.",
+        "addAccount": "Add a bank account",
+        "post": "Enter the balances: {sum}",
+        "postPlain": "Enter the balances",
+        "total": "Money in all",
+        "next": {
+          "journal": "The money journal starts from this sum",
+          "journalText": "What comes in is added to it and what is paid is taken off.",
+          "check": "Check with the bank statement",
+          "checkText": "The balance here must be the bank’s balance of that day."
+        },
+        "writes": {
+          "bank": "Money in the bank",
+          "deposit": "VAT deposit account",
+          "cash": "Money in the cash desk"
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount"
+        }
+      },
+      "budget": {
+        "title": "How much do we owe the budget?",
+        "text": "VAT of the past months",
+        "which": "A debt or an overpayment",
+        "owed": "We owe",
+        "overpaid": "We overpaid",
+        "owedText": "VAT of the past months’ declarations that you have not paid yet.",
+        "overpaidText": "You paid the budget more than you owed. This sum makes the next month smaller.",
+        "sum": "Amount",
+        "others": "{count, plural, one {# more row is entered in the table: interest or a fine.} other {# more rows are entered in the table: interest or a fine.}}",
+        "post": "Enter the balance: {sum}",
+        "postPlain": "Enter the balance",
+        "next": {
+          "month": "Goes into «VAT of the month»",
+          "monthText": "The first month starts from this sum.",
+          "pay": "Pay the tax, the debt closes",
+          "payText": "A payment to the budget comes off this debt."
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount"
+        }
+      },
+      "vat": {
+        "title": "Which VAT is not taken off yet?",
+        "text": "it is entered together with the debts",
+        "input": {
+          "title": "VAT of suppliers",
+          "text": "It is taken off in the month you pay the invoice through the bank.",
+          "none": "Nothing yet. Turn on «VAT is not taken off yet» at a supplier’s invoice, and its VAT comes here.",
+          "open": "Open «Whom do we owe?»"
+        },
+        "advances": {
+          "title": "VAT on customers’ advances",
+          "text": "It is charged already. When you sell the goods, it is not charged again.",
+          "none": "There are no advances with VAT.",
+          "open": "Open «Who owes us?»"
+        },
+        "next": {
+          "month": "Goes to the offset of the month",
+          "monthText": "«VAT of the month» finds the invoice as soon as you pay it.",
+          "sale": "You sell goods to a customer with an advance",
+          "saleText": "The VAT of the advance moves to that sale."
+        },
+        "writes": {
+          "input": "VAT to take off",
+          "advances": "VAT on advances"
+        }
+      },
+      "sheet": {
+        "nothing": "No rows yet",
+        "cardLater": "the program makes it",
+        "noContract": "Without a contract",
+        "cash": "Cash desk",
+        "sections": {
+          "suppliers": "Settlements with suppliers",
+          "customers": "Settlements with customers",
+          "vat": "VAT on purchases",
+          "advances_vat": "VAT on advances received",
+          "sales_vat": "VAT on sales",
+          "money": "Money",
+          "budget": "VAT settlements with the budget"
+        },
+        "notes": {
+          "sales_vat": "Sales whose VAT is not charged yet. The row gives no entries: it is only for counting the VAT. The balance of account 217.АВ of such sales is entered by hand.",
+          "advances_vat": "VAT already charged on customers’ advances. The VAT of unpaid sales on account 217.АВ is not here: it is entered by hand."
+        },
+        "add": {
+          "suppliers": {
+            "debt": "Debt (531)",
+            "advance": "Advance (243)"
+          },
+          "customers": {
+            "debt": "Debt (211)",
+            "advance": "Advance (543)"
+          }
+        },
+        "columns": {
+          "account": "Account",
+          "counterparty": "Counterparty",
+          "contract": "Contract",
+          "settlement": "Settlement document",
+          "paperNumber": "Number",
+          "paperDate": "Date",
+          "vatKind": "VAT of the payment",
+          "debit": "Balance Dr",
+          "credit": "Balance Cr",
+          "includesVat": "Includes VAT (18%)",
+          "wholeVat": "This is the whole VAT",
+          "itemKind": "Kind of goods",
+          "vatAccount": "VAT account",
+          "net": "Amount without VAT",
+          "vatRate": "VAT %",
+          "vat": "VAT",
+          "advance": "Advance",
+          "advanceVat": "VAT 18/118",
+          "place": "Where the money is",
+          "sum": "Amount",
+          "budgetKind": "Kind of payment",
+          "way": "Debt or overpayment"
+        },
+        "total": {
+          "debit": "Total Dr",
+          "credit": "Total Cr",
+          "sum": "Total"
+        },
+        "vatKinds": {
+          "vat18": "With VAT 18%",
+          "vat0": "With VAT 0%",
+          "exempt": "Exempt from VAT"
+        },
+        "budgetKinds": {
+          "tax": "Tax",
+          "interest": "Interest",
+          "fine": "Fine"
+        },
+        "ways": {
+          "owed": "Debt",
+          "overpaid": "Overpayment"
+        },
+        "problems": {
+          "required": "Fill in",
+          "later": "After the day of the balances",
+          "twice": "This place is in the table already",
+          "whole": "Check the amount",
+          "number": "Type a number"
+        }
+      },
+      "begin": {
+        "enter": "Enter the balances",
+        "check": "Check against the old program",
+        "start": "Begin to work"
+      },
+      "check": {
+        "title": "Do the figures agree?",
+        "text": "Take the trial balance of {day} from the old program and write its figures here.",
+        "load": "Load from Excel",
+        "loaded": "{count, plural, one {# account} other {# accounts}} read",
+        "empty": "There are no balances here yet. Enter them in the first step. If the firm is new and has none, just sign the check.",
+        "has": "What do we have?",
+        "owes": "What do we owe?",
+        "old": "In the old program",
+        "here": "Entered here",
+        "difference": "Difference",
+        "account": "account {code}",
+        "add": "Add another account",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "others": "{count, plural, one {The old program has # more account we do not keep here yet.} other {The old program has # more accounts we do not keep here yet.}}",
+        "show": "Show",
+        "hide": "Hide",
+        "notNumber": "Not a number",
+        "unsaid": "enter the figure",
+        "agrees": "agrees",
+        "less": "less here",
+        "over": "more here",
+        "allAgree": "Everything agrees",
+        "agreed": "{agreed} of {compared} agree",
+        "missing": "{name}: {sum} is missing here",
+        "extra": "{name}: {sum} too much here",
+        "decided": "You have already decided what to do about it.",
+        "decide": "Decide",
+        "questions": "{count, plural, one {# sum of VAT needs your decision} other {# sums of VAT need your decision}}",
+        "questionsText": "The money is paid, the VAT is not taken yet.",
+        "sign": "Sign the check",
+        "signText": "You may sign with a difference too, then you say why. The program evens nothing by itself.",
+        "signNew": "There are no balances and nothing to compare. Sign if the firm is new.",
+        "signButton": "The balances are checked",
+        "signWithReason": "Sign with the difference",
+        "why": "Why does it not agree?",
+        "whyExample": "For example: the bank corrects the balance in January",
+        "chief": "The chief accountant or the administrator signs.",
+        "void": "The balances changed after they were signed. Check them again and sign anew.",
+        "signed": "The balances are checked",
+        "signedWith": "Signed with a difference in {count, plural, one {# account} other {# accounts}}:",
+        "signedText": "Change a balance and the signature goes: you check again.",
+        "toStart": "Next: begin to work",
+        "print": "Print the sheet",
+        "stops": {
+          "drafts": "{count, plural, one {# section is still a draft.} other {# sections are still drafts.}} Put it into the books first.",
+          "open": "Open the balances",
+          "vat": "First decide what to do with the VAT of the old program.",
+          "numbers": "One of the fields is not a number. Correct it."
+        },
+        "things": {
+          "goods": "Goods in stock",
+          "cash": "Cash desk",
+          "bank": "Bank account",
+          "deposit": "VAT deposit account",
+          "customers": "Buyers owe us",
+          "inputVat": "VAT not taken yet",
+          "splitVat": "VAT of the advances",
+          "advanceOut": "We paid in advance",
+          "suppliers": "We owe the suppliers",
+          "advanceIn": "Advances of the buyers",
+          "budget": "VAT owed to the budget"
+        },
+        "hints": {
+          "goods": "Check the quantities and the cost of the goods.",
+          "cash": "Count what was in the cash desk that evening.",
+          "bank": "Look at the closing balance of that day in the bank statement.",
+          "deposit": "Look at the balance of the deposit account on the tax portal.",
+          "customers": "A sale or its payment is probably missing.",
+          "inputVat": "One invoice is probably missing.",
+          "splitVat": "Check the advances of the buyers and the VAT in them.",
+          "advanceOut": "Check the advances you paid to the suppliers.",
+          "suppliers": "An invoice or its payment is probably missing.",
+          "advanceIn": "Check who paid you in advance.",
+          "budget": "Compare with the last VAT return.",
+          "other": "The balance of this account is entered by hand."
+        },
+        "go": {
+          "goods": "Open the goods",
+          "cash": "Open the money",
+          "bank": "Open the money",
+          "deposit": "Open the money",
+          "customers": "Open the debts of buyers",
+          "advanceIn": "Open the advances",
+          "suppliers": "Open our debts",
+          "advanceOut": "Open the advances",
+          "budget": "Open the budget"
+        },
+        "sheet": {
+          "title": "Comparison of the balances",
+          "account": "Account",
+          "name": "Name",
+          "old": "By the old program",
+          "here": "Entered",
+          "debit": "Dt",
+          "credit": "Kt",
+          "difference": "Difference",
+          "total": "Total",
+          "add": "Add an account"
+        },
+        "voidBy": "The earlier signature: {name}."
+      },
+      "questions": {
+        "back": "The check against the old program",
+        "title": "What to do with this VAT?",
+        "text": "Sums from the old program that you decide on",
+        "none": "There are no such sums: nothing to decide.",
+        "done": "Back to the check",
+        "why": "What does it mean?",
+        "take": "Take it in {month}",
+        "takeText": "The sum goes into the VAT of that month and makes the tax smaller.",
+        "filed": "Already in a tax return",
+        "filedText": "The program will not take this sum again. The same VAT does not go twice.",
+        "gap": "A difference without an invoice",
+        "gapFigures": "account {account}: was {old}, entered {here}",
+        "paper": "invoice No. {number} of {day}",
+        "paperNoDay": "invoice No. {number}",
+        "noPaper": "invoice without a number",
+        "paidText": "The money is paid, but the old program did not take the VAT.",
+        "gapText": "The old program has this sum, your invoices do not.",
+        "gapOver": "Your invoices have more VAT than the old program had.",
+        "addInvoice": "Add the invoice",
+        "fixInvoices": "Correct the invoices",
+        "leave": "Leave as entered",
+        "said": "Decided by {name}, {day}",
+        "undo": "Undo",
+        "chief": "The chief accountant or the administrator decides."
+      },
+      "start": {
+        "noTrial": "There are no trial documents",
+        "noTrialText": "There is nothing to erase: you begin on a clean sheet.",
+        "trial": "{count, plural, one {There is # trial document here. What to do with it?} other {There are # trial documents here. What to do with them?}}",
+        "trialText": "They were made while you were learning.",
+        "erase": "Erase, it was a trial",
+        "eraseText": "You begin on a clean sheet",
+        "keep": "Keep, they are real",
+        "keepText": "All of them stay in the books",
+        "earlier": "{count, plural, one {# document stands before the first day. It changes the balances you checked.} other {# documents stand before the first day. They change the balances you checked.}}",
+        "goes": "Goes",
+        "stays": "Stays",
+        "goesDocuments": "{count, plural, one {# document and its entries} other {# documents and their entries}}",
+        "goesMoves": "what they moved: goods, money and debts",
+        "staysBalances": "the balances of {day}",
+        "staysTrial": "{count, plural, one {# document made while learning} other {# documents made while learning}}",
+        "staysDirectories": "{items, plural, one {# item} other {# items}}, {companies, plural, one {# company} other {# companies}}, {contracts, plural, one {# contract} other {# contracts}}",
+        "staysRules": "the bank accounts and the rules of the books",
+        "from": "Work begins on {day}",
+        "balances": "The balances are entered",
+        "balancesNone": "No balances yet.",
+        "newFirm": "A new firm, no balances.",
+        "checked": "The balances are checked",
+        "checkedNone": "Not signed yet.",
+        "checkedVoid": "The balances changed after the signature.",
+        "goThere": "Open",
+        "start": "Begin to work",
+        "eraseAndStart": "Erase and begin to work",
+        "needsSign": "First sign the check of the balances.",
+        "needsChoice": "Choose what to do with the trial documents.",
+        "noWayBack": "Once you begin to work, everything can no longer be erased at once.",
+        "sure": "Are you sure?",
+        "sureStart": "Begin to work? There is no way back to the trial.",
+        "sureErase": "{count, plural, one {Erase # document and begin to work?} other {Erase # documents and begin to work?}} This cannot be taken back.",
+        "sureTrial": "{count, plural, one {Erase # trial document?} other {Erase # trial documents?}} The opening balances stay. The documents cannot be brought back.",
+        "sureAll": "Erase everything: {count, plural, =0 {} one {# trial document and } other {# trial documents and }}the balances you entered? You will have to enter the balances again.",
+        "yesStart": "Yes, begin",
+        "yesErase": "Yes, erase",
+        "no": "Cancel",
+        "more": "More",
+        "eraseTrial": "Erase the trial documents, keep the balances",
+        "eraseAll": "Erase everything with the balances",
+        "nothingToErase": "There is nothing to erase yet.",
+        "chief": "The chief accountant or the administrator begins the work.",
+        "working": "Working since {day}",
+        "startedBy": "Begun by {name}, {moment}",
+        "groups": {
+          "receipts": "{count, plural, one {receipt} other {receipts}}",
+          "sales": "{count, plural, one {sale} other {sales}}",
+          "money": "{count, plural, one {payment} other {payments}}",
+          "stock": "{count, plural, one {stock document} other {stock documents}}",
+          "entries": "{count, plural, one {manual entry} other {manual entries}}",
+          "other": "{count, plural, one {other document} other {other documents}}"
+        },
+        "today": {
+          "receipt": "Goods came",
+          "receiptText": "Record a receipt",
+          "sale": "Goods sold",
+          "saleText": "Record a sale",
+          "bank": "Money in the bank",
+          "bankText": "Record a payment or a statement"
+        },
+        "balancesTodo": "Enter the balances",
+        "checkedTodo": "Check the balances"
+      }
+    },
+    "monthClose": {
+      "back": "Accounting",
+      "title": "Month close",
+      "organization": "Organization",
+      "noOrganization": "First add an organization in “Companies”.",
+      "states": {
+        "done": "closed",
+        "repeat": "close again",
+        "failed": "has errors",
+        "skipped": "passed over",
+        "none": "open",
+        "goes": "goes on",
+        "before": "no books"
+      },
+      "did": {
+        "done": "done",
+        "repeat": "again",
+        "failed": "error",
+        "skipped": "passed over",
+        "none": "waits",
+        "goes": "waits"
+      },
+      "counts": "What happens when you close {whom}?",
+      "counted": "What is counted for {of}",
+      "operations": {
+        "repost": {
+          "name": "Documents entered late",
+          "text": "If there are any, the cost in the documents after them is counted again",
+          "done": "Every document is counted in the order of its day"
+        },
+        "cost_adjustment": {
+          "name": "Cost of goods",
+          "text": "By FIFO it is counted already, the program only checks it",
+          "done": "Counted by FIFO, nothing to correct"
+        }
+      },
+      "late": "A document of {day} was entered later",
+      "refused": "{count, plural, one {# document was not posted} other {# documents were not posted}}",
+      "elsewhere": "Salaries, depreciation and the profit tax are still counted by the old program.",
+      "problem": "{kind} No. {number}, {day}",
+      "open": "Open",
+      "closing": "Closing {whom}",
+      "closingText": "It takes a few seconds.",
+      "progress": "{done} of {total} counted",
+      "busy": "{name} is closing it now",
+      "lookAgain": "Look again",
+      "isClosed": "{month} is closed",
+      "report": "Open the report",
+      "isOpen": "{month} is open",
+      "isOpenText": "Every document of the month is entered? Close it.",
+      "goesOn": "{month} is not over yet",
+      "goesOnText": "If you close it now, a new document will ask you to close it again.",
+      "isAhead": "{month} has not begun yet",
+      "isAheadText": "It is too early to close it.",
+      "again": "Close {whom} again",
+      "againText": "A document of {day} was entered after the month had been closed. Everything after it is counted again.",
+      "withErrors": "{month} is closed with errors",
+      "withErrorsText": "Open the document, correct it and close the month again.",
+      "stopped": "The count stopped halfway: {done} of {total} are done.",
+      "together": "{count, plural, one {{months} is closed together with it.} other {# more months are closed together with it: {months}.}}",
+      "fromTo": "from {from} to {to}",
+      "close": "Close {whom}",
+      "closeAgain": "Close {whom} again",
+      "goOn": "Go on",
+      "readOnly": "The chief accountant closes the month.",
+      "mistake": "If you find a mistake later",
+      "mistakeText": "Correct the document. The month itself will say “close again”, and you press the button once more.",
+      "sheet": {
+        "close": "Carry out the month close",
+        "report": "Report on the operations carried out",
+        "calculations": "Calculation sheets",
+        "noCalculations": "These operations have no calculation sheets. “Show entries” opens the figures.",
+        "month": "Month",
+        "state": "State:",
+        "states": {
+          "done": "Carried out",
+          "repeat": "To be repeated",
+          "failed": "Carried out with errors",
+          "skipped": "Passed over",
+          "none": "Not carried out"
+        },
+        "recount": "A recount is needed from the period: {month}",
+        "operations": {
+          "repost": "Documents of the month posted again",
+          "cost_adjustment": "Adjustment of the cost of goods"
+        },
+        "entries": "Show entries",
+        "run": "Carry out the operation",
+        "cancel": "Cancel the operation",
+        "nothing": "The operation is not carried out yet"
+      },
+      "checkedAgain": "It is checked once more",
+      "reasons": {
+        "PRICE_REQUIRED": "The document has no price of the goods"
+      },
+      "noBooks": "There were no books in {at}",
+      "noBooksText": "The books here begin in {month}.",
+      "noBooksYet": "A month can be closed once the first document is posted."
     }
   },
   "erpSettings": {
@@ -49322,7 +50367,29 @@
       "VAT_OFFSET_EXISTS": "This month has its offset already. Refresh the page.",
       "VAT_OFFSET_TWICE": "One invoice stands in the table twice.",
       "VAT_OFFSET_NO_VAT": "The books have no VAT of this invoice: it was taken back. Leave it out of the table.",
-      "SOURCE_NOT_POSTED": "The receipt is not posted. Post it first."
+      "SOURCE_NOT_POSTED": "The receipt is not posted. Post it first.",
+      "OPENING_DAY_REQUIRED": "First choose the day of the balances.",
+      "OPENING_ROW": "Fill in the marked places.",
+      "OPENING_ROW_USED": "This invoice is being paid or closed by another document. Undo that document first.",
+      "CRM_PAYMENT_LATER": "This payment was taken after the day of the balances. It is entered as a payment, not as a balance.",
+      "OPENING_EMPTY": "It is empty so far. Add at least one row.",
+      "BALANCES_CHANGED": "The balances changed while you were looking. Look again and sign.",
+      "VAT_UNDECIDED": "First decide what to do with the VAT of the old program.",
+      "REASON_REQUIRED": "Say why it does not agree.",
+      "OPENING_DRAFTS": "Some balances are still drafts. Put them into the books first.",
+      "VAT_QUESTION_CHANGED": "The sum has changed. Look at it again.",
+      "VAT_TAKE_NEEDS_INVOICE": "Only the VAT of an invoice can be taken. Add the invoice first.",
+      "VAT_TAKEN_ALREADY": "This VAT is already taken in “VAT of the month”. Take that back first.",
+      "TRIAL_CHANGED": "The number of documents changed while you were looking. Check again.",
+      "WORKS_ALREADY": "The firm works already: its documents cannot be erased at once.",
+      "BALANCES_NOT_SIGNED": "First sign the check of the balances.",
+      "STATEMENT_NO_COLUMNS": "The columns “Debit” and “Credit” were not found. A trial balance is needed.",
+      "STATEMENT_NO_ACCOUNTS": "No account was found in the table. The numbers of the accounts must stand in the first column.",
+      "MONTH_BUSY": "Somebody else is closing this month now. Wait a few minutes.",
+      "MONTH_AHEAD": "This month has not begun yet.",
+      "MONTH_OPERATION_ABSENT": "This month has no such operation.",
+      "MONTH_ORDER": "Carry out the operation above it first.",
+      "MONTH_OPERATION_NOT_DONE": "This operation is not carried out, so it has no entries."
     }
   },
   "dealFiles": {
@@ -52467,7 +53534,7 @@
       "worked": "Worked",
       "workedValue": "{days} days · {hours}",
       "lateCount": "Late",
-      "lateValue": "{count} times · {minutes} min",
+      "lateValue": "{count, plural, one {# time} other {# times}} · {minutes} min",
       "absent": "Absent",
       "none": "none",
       "leave": "Leave / sick",
@@ -52867,7 +53934,10 @@
         "badBankCode": "The bank code is wrong",
         "badSwift": "The SWIFT code is wrong",
         "badDate": "The date is wrong: write it as 25.12.2026",
-        "onlyManats": "Only manat accounts for now"
+        "onlyManats": "Only manat accounts for now",
+        "unknownParty": "There is no such company among the counterparties",
+        "unknownDebtKind": "Write «debt» or «advance»",
+        "yesOrNo": "Write «yes» or «no»"
       },
       "missingColumns": "The table has no required columns: {columns}"
     },
@@ -53098,7 +54168,10 @@
       "customer_return": "Return from a buyer",
       "supplier_return": "Return to a supplier",
       "receipt_correction": "Receipt correction",
-      "vat_writeoff": "VAT write-off"
+      "vat_writeoff": "VAT write-off",
+      "opening_balance": "Opening balances",
+      "settlement": "Settlement document",
+      "month_operation": "Closing operation"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -53175,7 +54248,16 @@
       "return_advance": "Advance by the correction",
       "return_restore": "VAT restored",
       "vat_restore": "VAT restored",
-      "vat_writeoff": "VAT written off"
+      "vat_writeoff": "VAT written off",
+      "opening_supplier": "Balances of the section: Settlements with suppliers",
+      "opening_supplierAdvance": "Balances of the section: Settlements with suppliers",
+      "opening_customer": "Balances of the section: Settlements with customers",
+      "opening_customerAdvance": "Balances of the section: Settlements with customers",
+      "opening_inputVat": "Balances of the section: VAT on purchases",
+      "opening_splitVat": "Balances of the section: VAT on advances received",
+      "opening_money": "Balances of the section: Money",
+      "opening_budget": "Balances of the section: VAT settlements with the budget",
+      "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -53454,7 +54536,10 @@
       "customer_return": "Return of goods from a buyer",
       "supplier_return": "Return of goods to a supplier",
       "receipt_correction": "Receipt correction",
-      "vat_writeoff": "VAT write-off"
+      "vat_writeoff": "VAT write-off",
+      "opening_balance": "Opening balances",
+      "settlement": "Settlement document",
+      "month_operation": "Closing operation"
     },
     "operations": {
       "goods": "Goods (invoice)",
@@ -54196,6 +55281,91 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
     }
   },
+  "payrollBooks": {
+    "loading": "Loading…",
+    "failed": "It did not open.",
+    "retry": "Try again",
+    "notSaved": "Not saved. Try again.",
+    "noUnit": "No department",
+    "left": "{count, plural, one {Asked once. # department left} other {Asked once. # departments left}}",
+    "ask": "What does this department do: {unit}?",
+    "askAbout": "It decides which expense the department's pay goes to. You can change it later.",
+    "kind": {
+      "sales": "Sells",
+      "making": "Makes things",
+      "office": "Runs the company, office work"
+    },
+    "expense": {
+      "sales": "Selling expense",
+      "making": "Production cost",
+      "office": "Administrative expense"
+    },
+    "totals": {
+      "expense": "Cost to the company with insurance",
+      "people": "Owed to employees, with what was given before",
+      "state": "Owed to the state: tax and insurance"
+    },
+    "companyUnknown": "{count, plural, one {For # person the accountant counts the company's insurance} other {For # people the accountant counts the company's insurance}}. It is not in these lines.",
+    "fileAbout": "The first sheet holds the lines to load, the second the sums to check. Show the file to your accountant before the first load into 1C.",
+    "names": "Add a sheet with each employee",
+    "namesWarn": "The file will show salaries. Give it only to the accountant.",
+    "download": "Download the Excel file",
+    "linesShow": "Show the lines",
+    "linesHide": "Hide the lines",
+    "unitsAgain": "Change departments",
+    "accounts": "Change accounts",
+    "accountsAbout": "The accounts are from the standard chart. If your accountant uses others, write them here. An empty field brings the standard one back.",
+    "accountName": "1C calls this account: {name}",
+    "accountWrong": "An account is written like 533 or 533.01",
+    "save": "Save accounts",
+    "cancel": "Cancel",
+    "table": {
+      "debit": "Debit",
+      "credit": "Credit",
+      "what": "For what",
+      "sum": "Sum"
+    },
+    "line": {
+      "salary": "Salary",
+      "addition": "Stand-in addition",
+      "leave": "Leave pay",
+      "sick": "Sick pay, company's part",
+      "other": "Other paid absence",
+      "trip": "Business trip days",
+      "overtime": "Overtime",
+      "offday": "Work on a day off",
+      "night": "Night work",
+      "bonus": "Bonus",
+      "extra": "Other pay",
+      "adjust": "Correction of an earlier month",
+      "writ": "Deductions by writ",
+      "socialCompany": "Social insurance, company",
+      "unemploymentCompany": "Unemployment insurance, company",
+      "medicalCompany": "Medical insurance, company",
+      "incomeTax": "Income tax",
+      "socialPeople": "Social insurance, employees",
+      "unemploymentPeople": "Unemployment insurance, employees",
+      "medicalPeople": "Medical insurance, employees",
+      "held": "Other deductions from employees"
+    },
+    "account": {
+      "salesPay": "Pay of those who sell",
+      "salesInsurance": "Insurance of those who sell",
+      "makingPay": "Production pay",
+      "makingInsurance": "Production insurance",
+      "officePay": "Office pay",
+      "officeInsurance": "Office insurance",
+      "people": "Owed to employees",
+      "incomeTax": "Income tax",
+      "social": "Social insurance",
+      "unemploymentPeople": "Unemployment, employees",
+      "unemploymentCompany": "Unemployment, company",
+      "medicalPeople": "Medical, employees",
+      "medicalCompany": "Medical, company",
+      "writ": "Writs, alimony",
+      "held": "Other deductions"
+    }
+  },
   "personnelPayroll": {
     "pageTitle": "Pay",
     "managersOnly": "This page is for HR and administrators.",
@@ -54337,6 +55507,8 @@
       "done": "Approved: {month}. The slips are with the employees."
     },
     "payout": {
+      "books": "For the books and 1C",
+      "booksAbout": "Ready lines, an Excel file",
       "title": "Approved: {month}. Now the money and the papers",
       "by": "{name}, {date}",
       "bank": "The bank’s list",
@@ -56214,7 +57386,7 @@
     "app": {
       "title": "Hand the app out",
       "text": "Each signs in with their number; the code comes by WhatsApp.",
-      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Type your number, the code comes by WhatsApp\n3. Mark when you get to work",
+      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Open it and type the company: {company}\n3. Type your number, the code comes by WhatsApp\n4. Mark when you get to work",
       "send": "Open the text in WhatsApp",
       "sendText": "You choose the group and send it",
       "print": "Print the leaflet",
@@ -56528,6 +57700,229 @@
     "undo": "Undo",
     "showAll": "All ({count})",
     "failed": "That did not work. Refresh the page."
+  },
+  "serviceDesk": {
+    "how": "How does it work?",
+    "someone": "A customer",
+    "nobody": "Nobody is on it yet",
+    "view": {
+      "cards": "Cards"
+    },
+    "time": {
+      "days": "{n} d",
+      "hours": "{n} h",
+      "minutes": "{n} min",
+      "left": "{time} left",
+      "over": "Late by {time}",
+      "done": "Solved",
+      "none": "No deadline"
+    },
+    "home": {
+      "main": "The main thing now",
+      "answer": "Answer",
+      "takeMine": "I will take it",
+      "take": "Take",
+      "yours": "It is yours",
+      "next": "Next",
+      "calm": "All is well",
+      "nobodyWaits": "Nobody is waiting for an answer",
+      "promise": "The promised time",
+      "noOpen": "There are no open requests.",
+      "keptLabel": "{kept} of {open} open requests are on time",
+      "kept": "On time: {kept}.",
+      "late": "Late: {n}.",
+      "search": "A request, a customer or a number",
+      "found": "Found: {n}",
+      "notFound": "No such request was found.",
+      "empty": "There is nothing here.",
+      "clear": "Clear the search",
+      "open": "Open",
+      "edit": "{number}: edit",
+      "more": "{n} more",
+      "team": "The team",
+      "holds": "{n, plural, =0 {free} one {# request} other {# requests}}",
+      "whoDoesWhat": "Who does what"
+    },
+    "shelf": {
+      "first": "These first",
+      "us": "Waiting for our answer",
+      "them": "We wait for the customer",
+      "done": "Solved"
+    },
+    "channel": {
+      "agent": "Written by a colleague",
+      "email": "Email",
+      "portal": "Portal",
+      "whatsapp": "WhatsApp",
+      "web_chat": "Website chat",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "telegram": "Telegram",
+      "hotline": "A call"
+    },
+    "case": {
+      "path": "The request's way",
+      "step": {
+        "came": "Came in",
+        "taken": "Taken",
+        "answered": "Answered",
+        "solved": "Solved"
+      },
+      "solve": "Solved",
+      "reopen": "Open again",
+      "noWords": "The customer wrote no details.",
+      "system": "System",
+      "onlyTeam": "Only the team sees it",
+      "toCustomer": "To the customer",
+      "toTeam": "A note to the team",
+      "send": "Send",
+      "saveNote": "Save the note",
+      "letDraft": "Let Da Vinci write",
+      "time": "Time",
+      "timeSays": {
+        "good": "This much is left to solve it.",
+        "warn": "Little is left. Answer now.",
+        "bad": "The promised time has passed.",
+        "done": "The matter is closed.",
+        "none": "This request has no deadline."
+      },
+      "who": "Who is on it",
+      "find": "Find the right person",
+      "tellShort": "Tell it briefly",
+      "whatNext": "What do I do?",
+      "customer": "The customer",
+      "before": "Earlier requests",
+      "quick": "With one press",
+      "asComplaint": "Record as a complaint",
+      "asComplaintHint": "It goes to the register, you choose the risk",
+      "more": "More",
+      "helper": "Da Vinci"
+    },
+    "complaints": {
+      "subtitle": "The most dangerous one is on top",
+      "look": "View",
+      "cards": "Cards",
+      "table": "Table",
+      "done": "Solved",
+      "empty": "There are no complaints here.",
+      "solve": "Solved",
+      "raise": "Pass to a manager",
+      "raised": "Passed to a manager",
+      "more": "{n} more",
+      "how": "Every complaint has a number and a risk. The higher the risk, the higher it stands. The register can be saved as an Excel file.",
+      "shelf": {
+        "high": "High risk",
+        "medium": "Medium risk",
+        "low": "Low risk"
+      }
+    },
+    "complaint": {
+      "q1": "What happened?",
+      "q2": "How serious is it?",
+      "q3": "Who looks into it?",
+      "said": "Write it as the customer said it",
+      "product": "Which product is it about?",
+      "risk": {
+        "high": "Health, fire, the law",
+        "medium": "Damage, money, a delay",
+        "low": "Displeasure, a suggestion"
+      },
+      "department": "Department (optional)",
+      "otherDepartment": "Another department",
+      "back": "Back",
+      "next": "Continue",
+      "write": "Record the complaint"
+    },
+    "deadlines": {
+      "title": "When do we answer the customer?",
+      "subtitle": "Change a figure and the example follows at once",
+      "look": "View",
+      "tiles": "Simple",
+      "table": "Table",
+      "when": {
+        "critical": "Money is lost, there is danger",
+        "high": "The customer cannot wait",
+        "medium": "An ordinary question",
+        "low": "No hurry"
+      },
+      "none": "No deadline is set. Such a request has no time to be late for.",
+      "start": "Set a deadline",
+      "first": "First answer",
+      "solve": "Solution",
+      "less": "{what}: less",
+      "more": "{what}: more",
+      "order": "The solution cannot come before the first answer.",
+      "example": "Example: a request written at 10:00",
+      "wrote": "wrote",
+      "answered": "answer",
+      "solved": "solved",
+      "nextDay": "+{days} d, {clock}",
+      "workHours": "Only working hours are counted.",
+      "save": "Save",
+      "undo": "As it was",
+      "failed": "It was not saved. Try again.",
+      "late": "What happens when it is late?",
+      "lateNone": "Nothing yet. Write a rule, so that somebody hears of it.",
+      "lateMore": "Change the rules",
+      "how": "Time runs at night and at weekends too. To count only working hours, choose a working calendar in the Table view. A new deadline is for new requests.",
+      "rule": {
+        "before": "{duration} before the solution is due",
+        "firstAt": "When the first answer is late",
+        "firstAfter": "{duration} after the first answer was due",
+        "solveAt": "When the solution is late",
+        "solveAfter": "{duration} after the solution was due",
+        "notify": "{target} are told",
+        "manager": "the managers",
+        "admin": "the administrators",
+        "increase_priority": "the priority of the request goes up",
+        "reassign": "the request goes to another colleague",
+        "whole": "{trigger} — {action}."
+      }
+    },
+    "who": {
+      "title": "Who does what?",
+      "subtitle": "A request goes to the one who knows",
+      "try": "Try it",
+      "question": "Who gets a request like this?",
+      "one_of": "One of them: whoever has the time and has solved more of these.",
+      "anybody": "Nobody knows this, so it goes to the freest one at work. Below, mark who does it.",
+      "by_hand": "Nobody. In this queue you hand requests out yourself",
+      "nobody": "Nobody. There is no one at work now",
+      "failed": "The change was not saved.",
+      "now": "{n, plural, =0 {Free now} one {# request now} other {# requests now}}",
+      "here": "At work",
+      "away": "Away",
+      "switch": "{name}: at work",
+      "knowsNothing": "Nothing is marked yet",
+      "more": "Queues and detailed settings",
+      "kind": {
+        "general": "General",
+        "technical": "Technical",
+        "billing": "Payment",
+        "feature_request": "A suggestion",
+        "complaint": "A complaint"
+      },
+      "no_queue": "Somebody knows this, but there is no queue for such requests, so it goes to the freest one at work.",
+      "makeQueue": "Make a queue, so that it goes to them"
+    },
+    "portal": {
+      "hello": "Hello, {name}!",
+      "helloNoName": "Hello!",
+      "what": "What can we help with?",
+      "back": "Back",
+      "ready": "The answer may be here",
+      "helped": "That helped, thank you",
+      "noAnswer": "Is the answer not here?",
+      "tell": "What happened?",
+      "placeholder": "Tell us in your own words what happened",
+      "path": "The way of your request",
+      "step": {
+        "sent": "Sent",
+        "looked": "Being looked at",
+        "answered": "Answered",
+        "solved": "Solved"
+      }
+    }
   },
   "invoiceBoard": {
     "title": "Invoices",
@@ -56932,6 +58327,52 @@
       "lineMore": "Add details or a discount"
     }
   },
+  "financeBooks": {
+    "name": "Accounting",
+    "accountant": "The accountant does this",
+    "bank": {
+      "title": "The statement is checked in Accounting",
+      "waits": "{count, plural, one {# movement waits} other {# movements wait}} for an answer there. Here you only see them.",
+      "act": "Open the statement",
+      "fresh": "{count, plural, one {# movement waits} other {# movements wait}} for an answer",
+      "thereText": "What the money is for is written in one place, in the books. Here you see all the money that came and went.",
+      "thereClosed": "The accountant writes in the books what the money is for. Here you see all the money that came and went.",
+      "desk": "The cash desk is in the books",
+      "deskText": "Accounting counts what is left",
+      "account": "{day}, checked in the books",
+      "kept": "Checked in the books"
+    },
+    "money": {
+      "notTaken": "Not in the books",
+      "waits": "Waits for an answer in the books",
+      "written": "Written in the books",
+      "toTake": "Not in the books",
+      "answer": "Answer",
+      "take": "Bring in"
+    },
+    "panel": {
+      "title": "What is left in Accounting",
+      "waits": "{count, plural, one {# bank movement waits} other {# bank movements wait}} for an answer.",
+      "owe": "By delivery notes that have no bill here you owe {sum}.",
+      "owed": "By such notes customers owe you {sum}.",
+      "apart": "These debts are not in the figures above.",
+      "act": "Open the debts"
+    },
+    "pay": {
+      "there": "To be paid in Accounting",
+      "paid": "Paid in Accounting, {day}",
+      "act": "Go to payment",
+      "cardAct": "Pay in Accounting",
+      "cardWrite": "Write the payment in Accounting",
+      "paidThere": "The payment is written not here but in Accounting.",
+      "open": "Open the document",
+      "card": "This bill is taken into the books: receipt {number}. Its debt is kept there, and the payment is written there too.",
+      "cardPaid": "The payment is written in Accounting, receipt {number}.",
+      "unheard": "The books still show a debt of {sum} on this bill: write the payment there too.",
+      "more": "Accounting has {count, plural, one {# more debt} other {# more debts}} to suppliers: {sum}",
+      "moreText": "These are received delivery notes that have no bill here. They are not in the sum above."
+    }
+  },
   "bankBoard": {
     "title": "Bank",
     "back": "Finance",
@@ -56958,6 +58399,7 @@
     "view": {
       "questions": "Questions",
       "money": "Money in and out",
+      "expenses": "Expense check",
       "accounts": "Accounts"
     },
     "hero": {
@@ -57147,6 +58589,7 @@
       "openInvoice": "Open the invoice",
       "openBill": "Open the bill",
       "openOrder": "Open the order",
+      "openPaper": "Open the document",
       "wrong": "It is wrong, check again",
       "takeBack": "Take the payment back",
       "sure": "The payment will be deleted and the debt will return.",
@@ -57168,6 +58611,323 @@
       "nodateSub": "Marked paid, no payment written",
       "skipped": "Left out",
       "own": "Between your accounts, not counted"
+    }
+  },
+  "bankExpenses": {
+    "loading": "Loading",
+    "failed": "The expenses could not be read.",
+    "again": "Again",
+    "notSaved": "Your answer was not saved. Try again.",
+    "noBank": "A bank statement is needed to look at expenses. Press “Upload a statement” above.",
+    "hero": {
+      "over": "We looked through 12 months of statements",
+      "look": "{count, plural, one {# expense} other {# expenses}} to look at",
+      "done": "All looked at",
+      "clean": "No suspicious expenses",
+      "yours": "We only point. What to do is up to you.",
+      "monthly": "Leaves every month",
+      "none": "None",
+      "payments": "{count, plural, one {# payment} other {# payments}}",
+      "back": "To ask back",
+      "asked": "{count, plural, one {# payment} other {# payments}}"
+    },
+    "double": {
+      "title": "One payment sent twice?",
+      "sum": "{sum}",
+      "sameDay": "On {day} the same sum left twice to the same payee for the same purpose.",
+      "days": "On {from} and {to} the same sum left to the same payee for the same purpose.",
+      "act": "I will ask it back",
+      "fine": "Both are right"
+    },
+    "dearer": {
+      "title": "Got dearer",
+      "sum": "+{sum} a month",
+      "text": "It was {was} for {months, plural, one {# month} other {# months}}, now {now}: up {percent}%. That is {year} a year.",
+      "act": "I will talk to them",
+      "fine": "I know, it is right"
+    },
+    "monthly": {
+      "title": "Leaves every month. Needed?",
+      "sum": "{sum} a month",
+      "text": "It has left for {months, plural, one {# month} other {# months}}, {total} in all. There is no document. The bank does not know whether you use it; you do.",
+      "act": "Not needed, I will cancel",
+      "fine": "Needed"
+    },
+    "regular": {
+      "title": "Payments every month",
+      "found": "Found in the statements",
+      "when": "About day {day}, for {months, plural, one {# month} other {# months}}"
+    },
+    "answered": {
+      "title": "You answered",
+      "undo": "Undo"
+    }
+  },
+  "productProfit": {
+    "title": "Profit by product",
+    "loading": "Loading",
+    "failed": "The report could not be opened.",
+    "closed": "This report is for those who see what goods cost.",
+    "again": "Again",
+    "more": "{count, plural, one {# more product} other {# more products}}",
+    "guide": {
+      "name": "How does it work?",
+      "sum": "Sales less cost",
+      "sumText": "Both figures come from posted documents, without VAT.",
+      "rent": "No rent or salaries",
+      "rentText": "Only the goods themselves are counted here.",
+      "unknown": "When there is no cost",
+      "unknownText": "The product stands apart; its profit is not made up."
+    },
+    "period": {
+      "name": "Period",
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "This quarter",
+      "year": "This year"
+    },
+    "hero": {
+      "over": "{from} – {to}, {count, plural, one {# product} other {# products}}",
+      "empty": "Nothing to count for this period",
+      "emptyText": "A product appears here once a sale is posted.",
+      "losing": "{name} is sold at a loss",
+      "losingText": "One sells for <b>{price}</b> and costs <b>{cost}</b>.",
+      "fine": "Every product earns",
+      "fineText": "Nothing is sold at a loss.",
+      "profit": "Total profit",
+      "share": "{percent}% of sales",
+      "loss": "Loss",
+      "products": "{count, plural, one {# product} other {# products}}"
+    },
+    "order": {
+      "name": "Order",
+      "profit": "By profit",
+      "losing": "At a loss",
+      "sold": "Best selling"
+    },
+    "row": {
+      "margin": "margin {percent}%",
+      "why": "Why?",
+      "close": "Close",
+      "sales": "Sales",
+      "cost": "Cost",
+      "price": "Average price",
+      "each": "On one piece",
+      "keep": "To lose nothing the price without VAT must be at least <b>{price}</b>.",
+      "left": "Of every 100 ₼ of sales {percent} ₼ is left."
+    },
+    "unknown": {
+      "title": "{count, plural, one {# product has} other {# products have}} no cost",
+      "text": "Their profit is not counted. Once the purchase and the cost are entered, they appear above.",
+      "go": "Open the cost"
+    },
+    "file": {
+      "product": "Product",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "sales": "Sales without VAT",
+      "cost": "Cost",
+      "profit": "Profit",
+      "margin": "Margin, %"
+    }
+  },
+  "discountCost": {
+    "plain": "Margin {percent}%, profit {profit}",
+    "below": "Sold below the purchase price: a loss of {sum}",
+    "more": "To earn the same you need to sell {percent}% more",
+    "cut": "The discount costs {off}. Profit {profit} instead of {before}.",
+    "loss": "With this discount you lose {sum}",
+    "gone": "With this discount no profit is left",
+    "unknown": "{count, plural, one {# line has} other {# lines have}} no purchase price ({names}), so the price of the discount is not counted.",
+    "hidden": "Only those who see purchase prices see this. The customer does not."
+  },
+  "cashForecast": {
+    "title": "Cash forecast",
+    "toLetter": "Monday letter",
+    "loading": "Loading…",
+    "failed": "The forecast could not be read.",
+    "again": "Read again",
+    "weekSpan": "{from} – {to}",
+    "chart": "Money left at the end of each of the 13 weeks",
+    "weekEnds": "{week}: ends with {sum}",
+    "habit": "usually pays {days, plural, one {# day} other {# days}} late",
+    "allWeek": "During the week",
+    "before": "Previous week",
+    "after": "Next week",
+    "quiet": "Nothing comes in or goes out this week.",
+    "showAll": "Show all: {count}",
+    "reserve": "Reserve",
+    "reserveLine": "Reserve {sum}",
+    "reserveLess": "Lower the reserve",
+    "reserveMore": "Raise the reserve",
+    "reserveFailed": "The reserve was not saved.",
+    "stale": "The latest statement is of {day}. The forecast does not see all the money after it.",
+    "upload": "Upload a new statement",
+    "legend": {
+      "enough": "Enough",
+      "low": "Below the reserve",
+      "short": "Short"
+    },
+    "view": {
+      "weeks": "By week",
+      "plan": "What if…"
+    },
+    "week": {
+      "start": "At the start",
+      "in": "Comes in",
+      "out": "Goes out",
+      "end": "At the end"
+    },
+    "source": {
+      "invoice": "Invoice",
+      "recurring": "Recurring invoice",
+      "contract": "Contract",
+      "bill": "Supplier",
+      "order": "Payment order",
+      "monthly": "Every month",
+      "salary": "Salaries",
+      "tax": "Taxes",
+      "sales": "New sales",
+      "spending": "Usual spending"
+    },
+    "expected": {
+      "salary": "Expected: the average of recent months",
+      "tax": "Expected: the average of recent months",
+      "sales": "Expected: the 3-month average, no document yet",
+      "spending": "Expected: the 3-month average, no bill yet"
+    },
+    "currency": "Currency",
+    "hero": {
+      "now": "On the accounts now",
+      "statement": "Statement: {day}",
+      "later": "In 13 weeks",
+      "shortOver": "The hardest week: {week}",
+      "lowOver": "The thinnest week: {week}",
+      "enoughOver": "The next 13 weeks",
+      "short": "{sum} will be missing",
+      "low": "{sum} will be left",
+      "enough": "The money lasts every week",
+      "enoughText": "The least left: <b>{sum}</b>, {week}.",
+      "act": "Count a step below and the columns change at once.",
+      "first": "The money first runs short in the week of <b>{day}</b>."
+    },
+    "leftOut": {
+      "accounts": "Accounts with no statement are not counted: {names}.",
+      "undated": "Payments with no due day are not counted: {count}, {sum}."
+    },
+    "noBank": {
+      "title": "The forecast begins with a bank statement",
+      "why": "Only the bank knows how much is on the accounts. Upload the latest statement and the 13 weeks are counted at once.",
+      "go": "Upload a statement"
+    },
+    "guide": {
+      "name": "How it works",
+      "bank": "It begins with the bank",
+      "bankText": "It takes the balance of the latest statement. The fresher it is, the closer the forecast.",
+      "documents": "Documents stand on their day",
+      "documentsText": "Invoices, contracts, suppliers and monthly payments. Salaries, taxes and usual sales come from the last 3 months and are marked ≈.",
+      "debts": "A late debt is not counted",
+      "debtsText": "Until the money comes we do not rely on it. «Count» shows what happens if it is collected and writes nothing."
+    },
+    "steps": {
+      "title": "What can be done?",
+      "none": "The money lasts, nothing needs doing now.",
+      "collect": "Collect a debt",
+      "collectWhy": "{who}: {sum}, {days, plural, one {# day} other {# days}} late",
+      "move": "Agree another day to pay",
+      "moveWhy": "{who}: {sum}, {to} instead of {from}",
+      "count": "Count",
+      "counted": "Counted",
+      "openInvoice": "Open the invoice",
+      "openPayment": "Open the payment"
+    },
+    "sales": {
+      "title": "Count expected sales too",
+      "why": "The 3-month average. No documents yet."
+    },
+    "plan": {
+      "title": "What are you planning?",
+      "kind": {
+        "branch": "Open a branch",
+        "loan": "Take a loan",
+        "hire": "Hire someone"
+      },
+      "when": "When?",
+      "months": "months",
+      "number": "Type a number",
+      "field": {
+        "branch": {
+          "once": "One-time cost",
+          "monthly": "Monthly cost (rent, salaries)",
+          "brings": "Expected monthly income"
+        },
+        "hire": {
+          "once": "One-time cost",
+          "monthly": "Full monthly cost (with taxes)",
+          "brings": "How much will they bring a month?"
+        },
+        "loan": {
+          "once": "Loan amount",
+          "rate": "Yearly rate",
+          "months": "Term",
+          "brings": "How much more will this money earn a month?"
+        }
+      },
+      "payment": "Monthly payment: {sum}",
+      "interest": "Interest over the whole term: {sum}",
+      "secondMonth": "Income is counted from the second month: the costs come first.",
+      "empty": "Type the figures",
+      "emptyWhy": "Three scenarios appear here: as you expect, better and worse.",
+      "usual": "If it goes as you expect",
+      "never": "Does not pay back",
+      "back": "Pays back in {months, plural, one {# month} other {# months}}",
+      "monthly": "{sum} more a month",
+      "short": "The money first runs short in the week of {day}, by {sum} at most.",
+      "badShort": "In the bad scenario the money runs short in the week of {day}, by {sum} at most.",
+      "already": "Even without this step {sum} is missing.",
+      "enough": "Even in the bad scenario the money lasts 13 weeks.",
+      "chart": "13 weeks in three scenarios",
+      "zero": "line: 0",
+      "case": {
+        "good": "Good, income {percent}%",
+        "usual": "Usual, income {percent}%",
+        "bad": "Bad, income {percent}%"
+      },
+      "year": "{sum} in a year",
+      "nothingWritten": "This calculation changes nothing: no payment is made and nothing is written to the books."
+    },
+    "letter": {
+      "title": "The week's money",
+      "subject": "The week's money, {day}",
+      "short": "Attention: {sum} will be missing in the week {week}.",
+      "low": "{sum} will be left in the week {week}, below the reserve.",
+      "enough": "The money lasts the next 13 weeks. The least left is {sum}, {week}.",
+      "owed": "Owed to us, late",
+      "owedNote": "{count, plural, one {# invoice} other {# invoices}}, the oldest {days, plural, one {# day} other {# days}}",
+      "late": "We are late with",
+      "lateNote": "{count, plural, one {# payment} other {# payments}}",
+      "look": "Found in expenses",
+      "lookDouble": "One looks like a double payment",
+      "lookNote": "In Bank, “Expense check”",
+      "double": "Check the double payment: {who}, {sum}",
+      "decide": "Decide this week",
+      "stale": "Upload a new bank statement: the latest is of {day}",
+      "collect": "Collect a debt: {who}, {sum}, {days, plural, one {# day} other {# days}} late",
+      "move": "Agree another day to pay: {who}, {sum}, {day}",
+      "open": "Open the forecast",
+      "when": "Every Monday at 8 in the morning",
+      "switch": "Send the letter",
+      "on": "Next letter: {day}",
+      "off": "Goes to nobody now",
+      "to": "To whom?",
+      "someone": "At least one person must stay. To stop the letter, switch it off.",
+      "sendMe": "Send it to me now",
+      "sent": "Sent: {email}",
+      "sentShort": "Sent to you",
+      "notSent": "The letter did not go. Try again a little later.",
+      "saved": "Saved",
+      "notSaved": "Not saved",
+      "same": "The figures are those of the screen. The letter goes only to people who may open Finance."
     }
   },
   "payBoard": {
@@ -57596,6 +59356,7 @@
       "WHOLE_ONLY": "An order is paid whole, not in parts.",
       "NEEDS_APPROVAL": "This sum needs a consent first.",
       "ORDER_WAITS": "Order {number} holds this money, close it first.",
+      "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
       "ANOTHER_ORDER": "There is order {number} for this bill already.",
       "BILL_PAID": "This bill is paid already.",
       "BILL_CANCELLED": "This bill is cancelled.",

@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format-date"
 import { CopyPlus, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Block } from "@/components/tasks/card/kit"
 
 interface Line { productName: string; quantity: string; unitPrice: string; lineTotal: string }
 interface Version { id: string; version: number; status: string; currency: string; totalAmount: string; createdAt: string; lineItems: Line[] }
@@ -20,13 +21,33 @@ interface Version { id: string; version: number; status: string; currency: strin
 const num = (value: string) => Number(value)
 const money = (value: string | number, currency: string) => `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
 
+/** «New version» — a fresh draft copied from this quote; the reader is taken to it. */
+export function useNewVersion(quoteId: string) {
+  const t = useTranslations("quotesDetail.versions")
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const createVersion = async () => {
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/v1/quotes/${quoteId}/versions`, { method: "POST" })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) { toast.error(t("failed")); return }
+      toast.success(t("created", { n: body.data.version }))
+      router.push(`/quotes/${body.data.id}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, createVersion }
+}
+
 export function QuoteVersions({ quoteId, canWrite }: { quoteId: string; canWrite: boolean }) {
   const t = useTranslations("quotesDetail.versions")
   const locale = useLocale()
   const router = useRouter()
   const [versions, setVersions] = useState<Version[]>([])
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const { busy, createVersion } = useNewVersion(quoteId)
   const [left, setLeft] = useState<string>("")
   const [right, setRight] = useState<string>("")
 
@@ -44,19 +65,6 @@ export function QuoteVersions({ quoteId, canWrite }: { quoteId: string; canWrite
   }, [quoteId])
 
   useEffect(() => { void load() }, [load])
-
-  const createVersion = async () => {
-    setBusy(true)
-    try {
-      const res = await fetch(`/api/v1/quotes/${quoteId}/versions`, { method: "POST" })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) { toast.error(t("failed")); return }
-      toast.success(t("created", { n: body.data.version }))
-      router.push(`/quotes/${body.data.id}`)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const diff = useMemo(() => {
     const a = versions.find((v) => v.id === left)
@@ -78,11 +86,11 @@ export function QuoteVersions({ quoteId, canWrite }: { quoteId: string; canWrite
   if (loading) return <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
 
   return (
-    <div className="space-y-3 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("title")}</h2>
-        {canWrite && <Button size="sm" variant="outline" disabled={busy} onClick={createVersion}><CopyPlus className="mr-1 h-4 w-4" />{t("new")}</Button>}
-      </div>
+    <Block
+      title={t("title")} testId="quote-versions"
+      side={canWrite && <Button size="sm" variant="outline" disabled={busy} onClick={createVersion}><CopyPlus className="mr-1 h-4 w-4" />{t("new")}</Button>}
+    >
+      <div className="space-y-3">
       <ul className="space-y-1 text-sm">
         {versions.map((v) => (
           <li key={v.id} className="flex flex-wrap items-center justify-between gap-2">
@@ -105,7 +113,7 @@ export function QuoteVersions({ quoteId, canWrite }: { quoteId: string; canWrite
             </select>
           </div>
           {diff && (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <tbody>
                 {diff.rows.filter((row) => row.kind !== "same").map((row) => (
                   <tr key={row.name} className="border-t">
@@ -123,11 +131,12 @@ export function QuoteVersions({ quoteId, canWrite }: { quoteId: string; canWrite
                   <td className="py-1 text-right tabular-nums">{money(diff.a.totalAmount, diff.a.currency)} → {money(diff.b.totalAmount, diff.b.currency)}</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
           )}
           {diff && diff.rows.every((row) => row.kind === "same") && <p className="text-xs text-muted-foreground">{t("noChanges")}</p>}
         </div>
       )}
-    </div>
+      </div>
+    </Block>
   )
 }

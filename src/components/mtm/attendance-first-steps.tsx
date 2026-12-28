@@ -313,7 +313,7 @@ function AppStep({ setup, reload, onDone, onSkip }: StepProps) {
   const latest = useRef(reload)
   useEffect(() => { latest.current = reload })
   useEffect(() => startVisibleInterval(() => void latest.current(), 30_000), [])
-  const message = a("message", { url: `${TIME_APP_ORIGIN}/time` })
+  const message = a("message", { url: `${TIME_APP_ORIGIN}/time`, company: setup.companySlug })
   const finish = async () => {
     setBusy(true); setProblem(null)
     try { if (!(await ask(`${API}/setup`, { shared: true })).ok) { setProblem(t("failed")); return } await onDone() }

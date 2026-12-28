@@ -19,10 +19,11 @@ import {
 
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
+import { RULE_PICTURE, RuleSentence } from "@/components/support/desk/desk-deadlines"
+import { PANEL, Picture } from "@/components/support/desk/parts"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -80,20 +81,6 @@ function draftFromRule(rule: EscalationRule): EscalationRuleDraft {
 function localInputValue(date: Date) {
   const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
   return shifted.toISOString().slice(0, 16)
-}
-
-function RuleSentence({ draft }: { draft: EscalationRuleDraft }) {
-  const t = useTranslations("escalationRules")
-  const duration = t(`duration.${draft.offsetUnit}`, { count: draft.offsetValue })
-  const trigger = draft.triggerType === "resolution_warning"
-    ? t("sentenceBefore", { duration })
-    : draft.triggerType === "first_response_breach"
-      ? t("sentenceAfterFirstResponse", { duration })
-      : t("sentenceAfterResolution", { duration })
-  const action = draft.actionType === "notify"
-    ? t("sentenceNotify", { target: t(`targets.${draft.actionTarget}`) })
-    : t(`sentenceActions.${draft.actionType}`)
-  return <span>{t("sentence", { trigger, action, level: draft.level })}</span>
 }
 
 function RuleFormDialog({ open, mode, sourceRule, rules, onOpenChange, onSaved }: {
@@ -311,11 +298,11 @@ export default function EscalationSettingsPage() {
       {!loading && !error && <div className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_12rem]" data-testid="escalation-rules-filters"><label className="relative"><span className="sr-only">{t("searchRules")}</span><Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchRules")} className="min-h-11 pl-9" data-testid="escalation-rules-search" /></label><Select aria-label={t("filterRules")} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RuleStatusFilter)} className="min-h-11" data-testid="escalation-rules-filter"><option value="all">{t("filterAll")}</option><option value="active">{t("filterActive")}</option><option value="inactive">{t("filterInactive")}</option><option value="conflict">{t("filterConflict")}</option></Select></div>}
 
       {loading ? <div aria-busy="true" className="space-y-2 rounded-xl border p-3" data-testid="escalation-rules-loading">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-20 animate-pulse rounded-lg bg-muted/30 motion-reduce:animate-none" />)}</div> : error ? <div role="alert" className="flex min-h-64 flex-col items-center justify-center rounded-xl border p-6 text-center" data-testid="escalation-rules-error" data-retryable={errorRetryable ? "true" : "false"}><AlertCircle className="h-8 w-8 text-destructive" /><h2 className="mt-3 text-base font-semibold">{t("loadFailedTitle")}</h2><p className="mt-1 text-sm text-muted-foreground">{error}</p>{errorRetryable && <Button variant="outline" className="mt-4 min-h-11" onClick={() => void fetchRules()} data-testid="escalation-rules-retry"><RotateCcw />{t("retry")}</Button>}</div> : rules.length === 0 ? <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border p-6 text-center" data-testid="escalation-rules-empty"><AlertTriangle className="h-8 w-8 text-muted-foreground" /><h2 className="mt-3 text-base font-semibold">{t("noRules")}</h2><p className="mt-1 max-w-md text-sm text-muted-foreground">{t("noRulesDesc")}</p>{canWrite && <Button className="mt-4 min-h-11" onClick={() => openForm("create")} data-testid="escalation-rule-create-first"><Plus />{t("createFirstRule")}</Button>}</div> : visibleRules.length === 0 ? <div className="rounded-xl border p-8 text-center" data-testid="escalation-rules-filter-empty"><p className="text-sm font-medium">{t("noRuleResults")}</p><Button variant="ghost" className="mt-2 min-h-11" onClick={() => { setQuery(""); setStatusFilter("all") }} data-testid="escalation-rules-reset-filters">{t("resetFilters")}</Button></div> : (
-        <section aria-label={t("rulesList")} className="divide-y rounded-xl border bg-card" data-tour-id="escalation-list" data-testid="escalation-rules-list">
+        <section aria-label={t("rulesList")} className="grid gap-3" data-tour-id="escalation-list" data-testid="escalation-rules-list">
           {visibleRules.map((rule) => {
             const draft = draftFromRule(rule)
             const conflict = conflictIds.has(rule.id)
-            return <article key={rule.id} className="grid gap-3 p-3 lg:grid-cols-[4rem_minmax(0,1fr)_auto] lg:items-center" data-testid="escalation-rule-row" data-rule-id={rule.id} data-conflict={conflict ? "true" : "false"}><div><Badge variant="outline">L{rule.level}</Badge></div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-sm font-semibold">{rule.name}</h2><span className="text-xs text-muted-foreground">{rule.isActive ? t("active") : t("inactive")}</span>{conflict && <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="h-3.5 w-3.5" />{t("conflict")}</span>}</div><p className="mt-1 text-sm text-muted-foreground"><RuleSentence draft={draft} /></p></div><div className="flex flex-wrap items-center gap-1">{canWrite && <label className="flex min-h-11 items-center gap-2 px-2 text-xs"><Switch checked={rule.isActive} onCheckedChange={() => void toggleRule(rule)} disabled={savingId === rule.id} aria-label={rule.isActive ? t("disableNamed", { name: rule.name }) : t("enableNamed", { name: rule.name })} className="h-6 w-11" data-testid="escalation-rule-toggle" />{savingId === rule.id && <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}</label>}{canWrite && <><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("editNamed", { name: rule.name })} onClick={() => openForm("edit", rule)} data-testid="escalation-rule-edit"><Pencil /></Button><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("duplicateNamed", { name: rule.name })} onClick={() => openForm("duplicate", rule)} data-testid="escalation-rule-duplicate"><Copy /></Button><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("deleteNamed", { name: rule.name })} onClick={() => setDeleteRule(rule)} data-testid="escalation-rule-delete"><Trash2 /></Button></>}</div></article>
+            return <article key={rule.id} className={`${PANEL} grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center`} data-testid="escalation-rule-row" data-rule-id={rule.id} data-conflict={conflict ? "true" : "false"}><Picture name={RULE_PICTURE[rule.triggerType]} /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-lg font-bold">{rule.name}</h2><span className="text-xs text-muted-foreground">{rule.isActive ? t("active") : t("inactive")} · {t("levelOption", { level: rule.level })}</span>{conflict && <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="h-3.5 w-3.5" />{t("conflict")}</span>}</div><p className="mt-1 text-[15px] text-muted-foreground"><RuleSentence draft={draft} /></p></div><div className="flex flex-wrap items-center gap-1">{canWrite && <label className="flex min-h-11 items-center gap-2 px-2 text-xs"><Switch checked={rule.isActive} onCheckedChange={() => void toggleRule(rule)} disabled={savingId === rule.id} aria-label={rule.isActive ? t("disableNamed", { name: rule.name }) : t("enableNamed", { name: rule.name })} className="h-6 w-11" data-testid="escalation-rule-toggle" />{savingId === rule.id && <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}</label>}{canWrite && <><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("editNamed", { name: rule.name })} onClick={() => openForm("edit", rule)} data-testid="escalation-rule-edit"><Pencil /></Button><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("duplicateNamed", { name: rule.name })} onClick={() => openForm("duplicate", rule)} data-testid="escalation-rule-duplicate"><Copy /></Button><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t("deleteNamed", { name: rule.name })} onClick={() => setDeleteRule(rule)} data-testid="escalation-rule-delete"><Trash2 /></Button></>}</div></article>
           })}
         </section>
       )}

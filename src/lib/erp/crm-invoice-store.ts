@@ -130,6 +130,39 @@ export async function readInvoiceWork(orgId: string, invoiceId: string): Promise
   }
 }
 
+// Payments taken before the books begin (card 042, rule CH-08)
+
+/** By the evening of a day, in manats, from a company, and in no document of the books. */
+const beforeBooks = (orgId: string, on: string) => ({
+  organizationId: orgId, erpDocumentId: null, amount: { gt: 0 }, paymentDate: { lt: new Date(Date.parse(`${on}T00:00:00Z`) + 86_400_000) }, invoice: { currency: BOOK_CURRENCY, companyId: { not: null } },
+})
+export const countWaitingPayments = (orgId: string, on: string): Promise<number> => prisma.invoicePayment.count({ where: beforeBooks(orgId, on) })
+export interface WaitingPayment { id: string; invoiceNumber: string; counterpartyId: string; counterpartyName: string; date: string; amount: string; includesVat: boolean }
+const PAYMENTS_SHOWN = 200
+/** Each may be an advance of the buyer among the opening balances, if the goods were not given yet: a person says which. */
+export async function waitingPayments(orgId: string, on: string): Promise<WaitingPayment[]> {
+  const rows: { id: string; amount: unknown; paymentDate: Date; invoice: { invoiceNumber: string; companyId: string; includeVat: boolean; taxAmount: unknown; company: { name: string } | null } }[] = await prisma.invoicePayment.findMany({
+    where: beforeBooks(orgId, on), select: { id: true, amount: true, paymentDate: true, invoice: { select: { invoiceNumber: true, companyId: true, includeVat: true, taxAmount: true, company: { select: { name: true } } } } }, orderBy: { paymentDate: "desc" }, take: PAYMENTS_SHOWN,
+  })
+  return rows.map((row) => ({
+    id: row.id, invoiceNumber: row.invoice.invoiceNumber, counterpartyId: row.invoice.companyId, counterpartyName: row.invoice.company?.name ?? "", date: row.paymentDate.toISOString().slice(0, 10), amount: money(row.amount),
+    includesVat: row.invoice.includeVat && units(money(row.invoice.taxAmount)) > 0n,
+  }))
+}
+/** The payments the rows of the balances name: whose they are, how much, and which document has them already. */
+export async function namedPayments(orgId: string, ids: readonly string[]): Promise<{ id: string; invoiceId: string; counterpartyId: string | null; date: string; amount: string; documentId: string | null }[]> {
+  if (!ids.length) return []
+  const rows: { id: string; amount: unknown; paymentDate: Date; invoiceId: string; erpDocumentId: string | null; invoice: { companyId: string | null } }[] = await prisma.invoicePayment.findMany({
+    where: { organizationId: orgId, id: { in: [...ids] } }, select: { id: true, amount: true, paymentDate: true, invoiceId: true, erpDocumentId: true, invoice: { select: { companyId: true } } },
+  })
+  return rows.map((row) => ({ id: row.id, invoiceId: row.invoiceId, counterpartyId: row.invoice.companyId, date: row.paymentDate.toISOString().slice(0, 10), amount: money(row.amount), documentId: row.erpDocumentId }))
+}
+/** Ties each payment to the card of its row, and lets go the ones the cards had before. */
+export async function tiePayments(tx: Tx, orgId: string, cards: readonly string[], pairs: readonly { paymentId: string; documentId: string }[]): Promise<void> {
+  if (cards.length) await tx.invoicePayment.updateMany({ where: { organizationId: orgId, erpDocumentId: { in: [...cards] } }, data: { erpDocumentId: null } })
+  for (const { paymentId, documentId } of pairs) await tx.invoicePayment.updateMany({ where: { organizationId: orgId, id: paymentId }, data: { erpDocumentId: documentId } })
+}
+
 /** What follows once the books and the CRM are committed together. */
 export type InvoiceEffect = { removed: NonNullable<Awaited<ReturnType<typeof removeInvoicePaymentInTx>>> } | { recorded: Extract<RecordInvoicePaymentOutcome, { kind: "created" }> }
 /**

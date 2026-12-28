@@ -78,6 +78,18 @@ export default function FinanceBillsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="«Mühasibat» da işləyirsə">
+        <HelpStep n={1}>
+          <p>Hesab uçota qəbul edilibsə, onun borcu orada aparılır və ödənişi də orada yazılır. Sətirdə <HelpKey>«Mühasibat»da ödənilir</HelpKey> yazılır, kartdakı <HelpKey>«Mühasibat»da ödə</HelpKey> düyməsi hazır doldurulmuş ödənişi açır.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Orada yazılan ödənişi burada təkrar yazmaq lazım deyil: qalıq özü azalır.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Əvvəlcə burada ödənilmiş, sonra uçota qəbul edilmiş hesabın kartı uçotda hələ nə qədər borc göründüyünü deyir.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="security">Ödənişləri «Maliyyə» açıq olan işçilər görür. Administrator, menecer və maliyyəçi əlavə edir və ödənişi qeyd edir. Silmək və yazılmış ödənişi geri götürmək yalnız administratorun əlindədir. Fayllar şifrələnmiş saxlanılır.</HelpCallout>
     </div>
   )

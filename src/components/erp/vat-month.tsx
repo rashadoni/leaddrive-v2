@@ -5,15 +5,16 @@
  * line; which of the suppliers' VAT is taken off it, gathered by the program; what will not be taken and why. «Таблица» is
  * «Взаимозачет НДС» of the program with its columns.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Loader2, NotebookText, Plus, Trash2, Undo2 } from "lucide-react"
+import { ArrowLeft, ChevronDown, Loader2, NotebookText, Plus, Trash2, Undo2 } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { DEBTS_PAGE } from "@/components/erp/debt-report"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { ledgerAddress } from "@/components/erp/ledger-state"
+import { MonthStrip } from "@/components/erp/month-strip"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
@@ -112,34 +113,27 @@ const STATE_TONE: Record<MonthState, string> = { posted: "text-emerald-700 dark:
 /** The strip of months: where the offset is posted, and where it waits. */
 function Months({ month, now, onPick }: { month: VatMonth; now: string; onPick: (month: string) => void }) {
   const t = useTranslations("erpWork.vatMonth")
-  const word = useMonthWords(now)
-  const strip = useRef<HTMLDivElement>(null)
-  // On a phone the strip is wider than the screen: the open month is brought into it.
-  useEffect(() => {
-    const box = strip.current, on = box?.querySelector<HTMLElement>("[aria-pressed=true]")
-    if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 56
-  }, [])
-  const first = month.months[0].month, last = month.months[month.months.length - 1].month
-  const arrow = (to: string, name: "earlier" | "later", icon: ReactNode) => <button type="button" onClick={() => onPick(to)} className={cn("inline-flex min-h-8 items-center gap-1 rounded-lg text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} data-testid={`vat-${name}`}>{icon}</button>
-  return (
-    <div>
-      <div ref={strip} className="flex gap-2.5 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1" data-testid="vat-months">
-        {month.months.map((one) => (
-          <button key={one.month} type="button" aria-pressed={one.month === month.month} onClick={() => { if (one.month !== month.month) onPick(one.month) }} data-testid={`month-${one.month}`} data-state={one.state}
-            className={cn("min-h-16 min-w-0 flex-1 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-w-32", one.month === month.month ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 hover:border-border")}>
-            <b className="block break-words leading-snug">{word(one.month, "name", true)}</b><span className={cn("text-sm font-semibold", STATE_TONE[one.state])}>{t(`states.${one.state}`)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="mt-1.5 flex justify-between gap-3">
-        {arrow(monthBy(first, -1), "earlier", <><ChevronLeft className="size-4" aria-hidden /> {t("earlier")}</>)}
-        {last < now.slice(0, 7) && arrow(monthBy(last, 1), "later", <>{t("later")} <ChevronRight className="size-4" aria-hidden /></>)}
-      </div>
-    </div>
-  )
+  return <MonthStrip months={month.months.map((one) => ({ month: one.month, state: one.state, text: t(`states.${one.state}`), tone: STATE_TONE[one.state] }))} month={month.month} now={now} onPick={onPick} testId="vat" />
 }
 
 const reportOf = (month: VatMonth, report: AccountReport, account: string) => ledgerAddress(report, { from: `${month.month}-01`, to: month.on, organization: month.legalEntityId, settings: { ...NO_SETTINGS, account } })
+
+/** One line of tiles stands only where every sum fits its tile: on a narrower page the same figures go one under another.
+ *  Whole class names, so that the styles of every step are built. */
+const IN_LINE = [
+  { from: 56, box: "@[56rem]:flex-row @[56rem]:gap-2.5", tile: "@[56rem]:block", term: "@[56rem]:flex-1", due: "@[56rem]:flex-[1.3]", sign: "@[56rem]:block", inside: "@[56rem]:hidden" },
+  { from: 66, box: "@[66rem]:flex-row @[66rem]:gap-2.5", tile: "@[66rem]:block", term: "@[66rem]:flex-1", due: "@[66rem]:flex-[1.3]", sign: "@[66rem]:block", inside: "@[66rem]:hidden" },
+  { from: 78, box: "@[78rem]:flex-row @[78rem]:gap-2.5", tile: "@[78rem]:block", term: "@[78rem]:flex-1", due: "@[78rem]:flex-[1.3]", sign: "@[78rem]:block", inside: "@[78rem]:hidden" },
+  { from: 90, box: "@[90rem]:flex-row @[90rem]:gap-2.5", tile: "@[90rem]:block", term: "@[90rem]:flex-1", due: "@[90rem]:flex-[1.3]", sign: "@[90rem]:block", inside: "@[90rem]:hidden" },
+] as const
+
+/** How wide the page has to be, in rem, for these sums in one line: a digit takes 0.65rem, in the last tile 0.76rem, a tile keeps 1.75rem for its edges. */
+export function lineOfTiles(sums: string[], due: string) {
+  const longest = Math.max(...sums.map((sum) => sum.length))
+  const tile = Math.max(longest * 0.65 + 1.75, (due.length * 0.76 + 1.75) / 1.3)
+  const needs = tile * (sums.length + 1.3) + sums.length * 1.95 + 2.5
+  return IN_LINE.find((one) => one.from >= needs + 0.5) ?? IN_LINE[IN_LINE.length - 1]
+}
 
 /** The sum of the month in one line, by the entries of 521.02 (rule I-01); what a person wrote by hand stands apart. */
 function Equation({ month, equation, now, posted }: { month: VatMonth; equation: ReturnType<typeof monthEquation>; now: string; posted: boolean }) {
@@ -156,19 +150,21 @@ function Equation({ month, equation, now, posted }: { month: VatMonth; equation:
     ...(isZero(equation.other) ? [] : [{ key: "other", sign: negative(equation.other) ? "−" as const : "+" as const, name: t("other"), sum: plain(equation.other), report: ["card", "521.02"] as [AccountReport, string] }]),
   ]
   const over = negative(equation.due)
-  const cell = "flex min-w-0 items-baseline justify-between gap-3 rounded-2xl px-3.5 py-3 @[56rem]:block"
-  const sign = (text: string, key: string) => <span key={key} aria-hidden className="hidden self-center text-center text-xl font-bold text-muted-foreground @[56rem]:block">{text}</span>
+  const total = manat(plain(equation.due))
+  const line = lineOfTiles(terms.map((one) => figure(one.sum)), total)
+  const cell = cn("flex min-w-0 items-baseline justify-between gap-3 rounded-2xl px-3.5 py-3", line.tile)
+  const sign = (text: string, key: string) => <span key={key} aria-hidden className={cn("hidden self-center text-center text-xl font-bold text-muted-foreground", line.sign)}>{text}</span>
   return (
-    <div className="flex flex-col gap-2 @[56rem]:flex-row @[56rem]:gap-2.5" data-testid="vat-equation">
+    <div className={cn("flex flex-col gap-2", line.box)} data-testid="vat-equation">
       {terms.flatMap((one) => [
         ...(one.sign ? [sign(one.sign, `${one.key}-sign`)] : []),
-        <Link key={one.key} href={reportOf(month, ...one.report)} className={cn(cell, "transition-colors hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[56rem]:flex-1", one.good ? "bg-emerald-600/12" : "bg-muted/60")} data-testid={`sum-${one.key}`}>
-          <span className="block text-sm leading-snug text-muted-foreground"><span className="@[56rem]:hidden" aria-hidden>{one.sign ? `${one.sign} ` : ""}</span>{one.name}</span><b className={cn("block whitespace-nowrap text-xl font-extrabold tabular-nums", one.good && "text-emerald-800 dark:text-emerald-300")}>{figure(one.sum)}</b>
+        <Link key={one.key} href={reportOf(month, ...one.report)} className={cn(cell, "transition-colors hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", line.term, one.good ? "bg-emerald-600/12" : "bg-muted/60")} data-testid={`sum-${one.key}`}>
+          <span className="block text-sm leading-snug text-muted-foreground"><span className={line.inside} aria-hidden>{one.sign ? `${one.sign} ` : ""}</span>{one.name}</span><b className={cn("block whitespace-nowrap text-xl font-extrabold tabular-nums", one.good && "text-emerald-800 dark:text-emerald-300")}>{figure(one.sum)}</b>
         </Link>,
       ])}
       {sign("=", "equals")}
-      <Link href={reportOf(month, "card", "521.02")} className={cn(cell, "transition-colors hover:ring-2 hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[56rem]:flex-[1.3]", over ? "bg-emerald-600/12" : "bg-primary/10")} data-testid="sum-due">
-        <span className="block text-sm leading-snug text-muted-foreground">{t(over ? "over" : "due")}</span><b className={cn("block whitespace-nowrap text-2xl font-extrabold tabular-nums", over ? "text-emerald-800 dark:text-emerald-300" : GO)}>{manat(plain(equation.due))}</b>
+      <Link href={reportOf(month, "card", "521.02")} className={cn(cell, "transition-colors hover:ring-2 hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", line.due, over ? "bg-emerald-600/12" : "bg-primary/10")} data-testid="sum-due">
+        <span className="block text-sm leading-snug text-muted-foreground">{t(over ? "over" : "due")}</span><b className={cn("block whitespace-nowrap text-2xl font-extrabold tabular-nums", over ? "text-emerald-800 dark:text-emerald-300" : GO)}>{total}</b>
       </Link>
     </div>
   )

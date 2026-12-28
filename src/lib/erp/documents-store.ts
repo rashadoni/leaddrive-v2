@@ -647,6 +647,15 @@ async function advancesOf(tx: Tx, orgId: string, side: "supplier" | "customer", 
 const namedAdvances = async (db: Tx, orgId: string, documentId: string): Promise<{ documentId: string; amount: string }[]> =>
   ((await db.erpDocumentAdvance.findMany({ where: { organizationId: orgId, documentId }, orderBy: { lineNo: "asc" } })) as { advanceDocumentId: string; amount: unknown }[]).map((row) => ({ documentId: row.advanceDocumentId, amount: decimal(row.amount, SCALE.money) }))
 
+/** «Дата ввода остатков» was changed (rule A-78): the opening stock goes to the new day, a posted one with its quantities and its cost. */
+export async function moveOpeningStock(tx: Tx, orgId: string, userId: string, id: string, date: string, now: string): Promise<void> {
+  const locked = await lockDocument(tx, orgId, "opening", id)
+  const year = Number(date.slice(0, 4))
+  const renumber = locked.numberYear === year ? {} : { number: await nextNumber(tx, orgId, locked.legalEntityId, "opening", year), numberYear: year }
+  await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, date: asWallClock(date), updatedAt: new Date() } })
+  if (locked.state === "posted") await postLocked(tx, orgId, userId, "opening", id, now)
+}
+
 /** The storno of what the locked document has in force; it is left not posted (rule D-1.4). */
 async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, locked: Locked, to: "draft" | "marked", now: string): Promise<number> {
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { date: true } })) as { date: Date }

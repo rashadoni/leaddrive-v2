@@ -769,6 +769,13 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     as("finance")
     expect((await json(await GET(request(url, "GET"), ctx(product.id)))).body.data.purchasePrice).toBe(45.5)
 
+    // Several at once, for the price of a discount in a quote: the prices of one currency, for who sees them.
+    const { GET: several } = await import("@/app/api/v1/procurement/products/costs/route")
+    const ask = async (currency: string) => json(await several(request(`${API}/products/costs?ids=${product.id},no-such&currency=${currency}`, "GET"), undefined as never))
+    expect((await ask("AZN")).body.data).toEqual({ [product.id]: 45.5 })
+    expect((await ask("USD")).body.data).toEqual({})
+    expect((await ask("manat")).status).toBe(400)
+
     // A client company is not a supplier; another tenant's product is not found.
     as("procurement")
     const client = await bypass(() => prisma.company.create({ data: { organizationId: BUYER, name: "Some Bank" } }))

@@ -24,7 +24,7 @@ vi.mock("next-intl", async (importOriginal) => {
     },
   }
 })
-const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin", orgModules: { finance: true, vat_declaration: true } } }, status: "authenticated" }
+const session = { data: { user: { id: "u-1", organizationId: "org-1", role: "admin", modules: {} as Record<string, boolean>, orgModules: { finance: true, vat_declaration: true } } }, status: "authenticated" }
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
 const place = vi.hoisted(() => ({ search: "", pushed: [] as string[], replaced: [] as string[] }))
 vi.mock("next/navigation", () => {
@@ -51,6 +51,7 @@ const panel = (over: Partial<PanelData> = {}): PanelData => ({
     { kind: "bank", count: 214, sure: 6 }, { kind: "late", count: 4, sums: [{ currency: "AZN", amount: 16116.5 }, { currency: "USD", amount: 200 }], top: "Xəzər MMC" },
     { kind: "pay", count: 3, late: 1, sums: [{ currency: "AZN", amount: 1416 }], top: "Çap MMC" }, { kind: "agree", count: 1, sums: [{ currency: "AZN", amount: 5900 }], top: "Texno MMC" }, { kind: "vat", count: 3, month: "2026-12", days: 23 },
   ],
+  books: null,
   tiles: {
     receivables: { open: 6 }, recurring: { count: 4 }, payables: { open: 0 }, monthly: { count: 0 }, bank: { accounts: 2, desk: true }, funds: { count: 3, sums: [{ currency: "AZN", amount: 12400 }] },
     eqaime: { count: 80, unchecked: 2, readAt: "2026-12-27T10:00:00.000Z" }, vat: { month: "2026-12", sum: 0, state: "questions", questions: 3, due: "2027-01-20", setUp: true },
@@ -70,7 +71,7 @@ let answers: Record<string, unknown>
 let asked: string[]
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  place.search = ""; place.pushed.length = 0; place.replaced.length = 0; asked = []; session.data.user.role = "admin"
+  place.search = ""; place.pushed.length = 0; place.replaced.length = 0; asked = []; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = { "/api/finance/panel": panel(), "/api/finance/money/year": year() }
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => { const url = new URL(String(input), "http://localhost"); asked.push(url.pathname + url.search); const data = answers[url.pathname]; return new Response(JSON.stringify({ data: data ?? null }), { status: data === undefined ? 500 : 200 }) }))
@@ -222,5 +223,30 @@ describe("the former addresses", () => {
     place.search = "tab=funds"
     await show(FinancePage)
     expect(find("funds")).toBeTruthy()
+  })
+})
+
+describe("beside «Mühasibat»", () => {
+  const b = az.financeBooks
+  it("what waits in the books and the debts only they know of are said under the figures, never in them", async () => {
+    session.data.user.modules = { accounting: true }
+    answers["/api/finance/panel"] = panel({ books: { waiting: 3, owe: { count: 4, amount: 18430.6 }, owed: { count: 2, amount: 5200 } }, todo: [{ kind: "take", count: 2, year: "2026", sums: [{ currency: "AZN", amount: 1770 }], top: "Sahil MMC" }] })
+    await show()
+    expect(text("panel-books")).toContain("3 bank əməliyyatı cavab gözləyir. Burada hesabı olmayan qaimələr üzrə 18 430,60 ₼ borcunuz var. Belə qaimələr üzrə müştərilər sizə 5 200,00 ₼ borcludur. Bu borclar yuxarıdakı rəqəmlərə daxil deyil.")
+    expect(find("panel-books-go")!.getAttribute("href")).toBe("/accounting/bank/statement")
+    expect(text("today-owe")).toContain("−11 983 ₼")
+    expect(find("todo-take")!.querySelector("a")!.getAttribute("href")).toBe("/finance/bank?view=money&side=take&period=2026")
+    expect(text("todo-take")).toContain("Müştərilərin 2 ödənişi uçota düşməyibCəmi 1 770,00 ₼.")
+  })
+
+  it("with nothing waiting there, nothing is said; debts alone lead to the debts", async () => {
+    session.data.user.modules = { accounting: true }
+    answers["/api/finance/panel"] = panel({ books: { waiting: 0, owe: { count: 0, amount: 0 }, owed: { count: 0, amount: 0 } } })
+    await show()
+    expect(find("panel-books")).toBeNull()
+    await act(async () => { root.unmount() })
+    answers["/api/finance/panel"] = panel({ books: { waiting: 0, owe: { count: 1, amount: 118 }, owed: { count: 0, amount: 0 } } })
+    await show()
+    expect([find("panel-books-go")!.getAttribute("href"), find("panel-books-go")!.textContent]).toEqual(["/accounting/contracts", b.panel.act])
   })
 })

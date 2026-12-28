@@ -64,6 +64,15 @@ export default function FinanceoverviewHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="If Accounting works too">
+        <HelpStep n={1}>
+          <p>Money written in the books is in these figures once, nothing is to be repeated. The <HelpKey>What is left in Accounting</HelpKey> line says what waits there and which debts are seen only there.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Open the statement</HelpKey> leads to the movements that wait for an answer, <HelpKey>Open the debts</HelpKey> leads to the debts.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
           <li>The CRM has no exchange rates, so currencies are never added: another currency is written beside, press it and the panel switches to it.</li>

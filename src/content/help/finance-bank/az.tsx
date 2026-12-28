@@ -79,6 +79,17 @@ export default function FinanceBankHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Xərclərə necə baxmalı">
+        <HelpStep n={1}>
+          <p>Yuxarıda <HelpKey>Xərclərə nəzər</HelpKey> vərəqini açın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">CRM son 12 ayın çıxarışlarından baxmağa dəyən xərcləri göstərir: eyni ödəniş iki dəfə gedib, hər aylıq ödəniş bahalaşıb, sənədi olmayan məbləğ hər ay çıxır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Hər kartda cavab seçin: nə edəcəksiniz, ya da xərc düzdür.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Cavab yadda qalır və kart aşağı keçir. <HelpKey>Geri al</HelpKey> onu qaytarır. CRM özü heç nəyi ləğv etmir və geri istəmir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Səhvi necə düzəltməli">
         <HelpStep n={1}>
           <p>Cavabdan dərhal sonra ekranın aşağısındakı mesajda <HelpKey>Geri al</HelpKey> düyməsini basın.</p>
@@ -87,6 +98,18 @@ export default function FinanceBankHelpAz() {
         <HelpStep n={2}>
           <p>Sonra bunu administrator edir: <HelpKey>Gələn və gedən pul</HelpKey> siyahısında ödənişi açır və <HelpKey>Səhvdir, yenidən yoxla</HelpKey> basır.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Əllə yazılmış ödənişdə düymənin adı <HelpKey>Ödənişi geri al</HelpKey> olur.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="«Mühasibat» da işləyirsə">
+        <HelpStep n={1}>
+          <p>Hesabı uçot aparırsa, onun çıxarışına yalnız «Mühasibat»da cavab verilir: eyni əməliyyat iki dəfə yazılmır. <HelpKey>Çıxarışı aç</HelpKey> düyməsi ora aparır. Burada bütün gələn və gedən pul yenə görünür.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Uçota düşməyib</HelpKey> filtri müştərinin burada yazılmış, amma uçota düşməmiş ödənişlərini göstərir, məsələn, kartla ödənişi. <HelpKey>Uçota gətir</HelpKey> düyməsi hazır doldurulmuş sənədi açır.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Uçotun aparmadığı hesablar, məsələn, dollar hesabı, əvvəlki kimi burada yoxlanılır.</p>
         </HelpStep>
       </HelpSection>
 

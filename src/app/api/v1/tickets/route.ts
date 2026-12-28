@@ -2,11 +2,13 @@ import type { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
-import { getFieldPermissions, filterEntityFields } from "@/lib/field-filter"
+import { getFieldPermissions, filterEntityFields, isFieldVisible } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { createTicketCommand } from "@/lib/crm-commands/ticket/create-ticket"
+import { deskTurn } from "@/lib/ticketing/desk"
+import { portalCommentView, portalDescriptionView } from "@/lib/ticketing/portal-ticket-view"
 import { TicketingValidationError } from "@/lib/ticketing/category-service"
 import {
   parseTicketListParams,
@@ -22,13 +24,14 @@ type TicketListRow = Prisma.TicketGetPayload<{
     contact: { select: { id: true; fullName: true; email: true; phone: true } }
   }
 }>
+type LastWordRow = { ticketId: string; comment: string; userId: string | null }
 type CompanyNameRow = { id: string; name: string }
 type UserNameRow = { id: string; name: string | null; email: string | null }
 
 export const GET = withRls(async (req, { orgId, session }) => {
   const role = session?.role || "admin"
 
-  const { status, companyId, page, limit, scope, query, withCounts } = parseTicketListParams(new URL(req.url).searchParams)
+  const { status, companyId, page, limit, scope, query, withCounts, withTurn } = parseTicketListParams(new URL(req.url).searchParams)
 
   try {
     const userId = session?.userId || ""
@@ -107,6 +110,25 @@ export const GET = withRls(async (req, { orgId, session }) => {
         : Promise.resolve([] as UserNameRow[]),
     ]) as [CompanyNameRow[], UserNameRow[]]
 
+    const fieldPerms = await getFieldPermissions(orgId, role, "ticket")
+    // The last word everybody sees, one per request: what the customer waits for, and whose turn it is.
+    const lastWords = withTurn && ticketRows.length > 0
+      ? await prisma.ticketComment.findMany({
+          where: { ticketId: { in: ticketRows.map((t: TicketListRow) => t.id) }, isInternal: false },
+          orderBy: [{ ticketId: "asc" }, { createdAt: "desc" }],
+          distinct: ["ticketId"],
+          select: { ticketId: true, comment: true, userId: true },
+        }) as LastWordRow[]
+      : []
+    const lastWordOf = new Map(lastWords.map((row) => [row.ticketId, portalCommentView(row)]))
+    const turnOf = (t: TicketListRow) => {
+      if (!withTurn) return {}
+      const last = lastWordOf.get(t.id) ?? null
+      // The description may be hidden from this role: then its words are not repeated under another name.
+      const text = last?.text || (isFieldVisible(fieldPerms, role, "description") ? portalDescriptionView(t.description).description : "") || ""
+      return { turn: deskTurn(t.status, last), lastWord: text.trim().slice(0, 240) || null }
+    }
+
     const companyMap = Object.fromEntries(companies.map((c) => [c.id, c.name]))
     const userMap = Object.fromEntries(users.map((u) => [u.id, u.name || u.email]))
 
@@ -119,9 +141,9 @@ export const GET = withRls(async (req, { orgId, session }) => {
       requesterName: t.requesterName || t.contact?.fullName || t.contact?.email || t.contact?.phone || null,
       requesterEmail: t.requesterEmail || t.contact?.email || null,
       requesterPhone: t.requesterPhone || t.contact?.phone || null,
+      ...turnOf(t),
     }))
 
-    const fieldPerms = await getFieldPermissions(orgId, role, "ticket")
     const filteredTickets = tickets.map((t: Record<string, unknown>) => filterEntityFields(t, fieldPerms, role))
 
     return NextResponse.json({

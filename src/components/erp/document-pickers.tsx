@@ -55,7 +55,7 @@ export function ItemPicker({ kind, organization = "", line, disabled, invalid, o
 }
 
 /** «Контрагент»: a search through the companies, as «Контрагенты» finds them — by name or VÖEN. */
-export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = true }: { form: Pick<Form, "counterpartyName">; disabled: boolean; invalid: boolean; onPick: (party: { id: string; name: string }) => void; /** The found name stays in the field; where the chosen one stands on a card of its own, the field is free again. */ keeps?: boolean }) {
+export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = true, id = "document-counterparty", label }: { form: Pick<Form, "counterpartyName">; disabled: boolean; invalid: boolean; onPick: (party: { id: string; name: string }) => void; /** Several stand on one screen: each has an id of its own, and a name where no label is. */ id?: string; label?: string; /** The found name stays in the field; where the chosen one stands on a card of its own, the field is free again. */ keeps?: boolean }) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [query, setQuery] = useState(form.counterpartyName)
@@ -80,7 +80,7 @@ export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = tr
   }
   return (
     <div className="relative mt-1.5">
-      <Input id="document-counterparty" value={query} disabled={disabled} onChange={(event) => search(event.target.value)} placeholder={t("head.pickCounterparty")}
+      <Input id={id} aria-label={label} value={query} disabled={disabled} onChange={(event) => search(event.target.value)} placeholder={t("head.pickCounterparty")}
         className={cn(invalid && PROBLEM_FIELD)} data-testid="document-counterparty" autoComplete="off" />
       {found && (
         <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-md" data-testid="counterparty-results">

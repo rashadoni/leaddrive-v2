@@ -16,8 +16,13 @@ import { SetupHelperInvite } from "@/components/setup-helper/setup-helper-invite
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { Button } from "@/components/ui/button"
+import { useLocale } from "next-intl"
+import { sumText } from "@/components/invoices/board/kit"
+import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { useFinanceAccess, useFinancePanel } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
+import type { FinancePanel as PanelData } from "@/lib/finance/panel-types"
+import { BooksStrip } from "../books-strip"
 import { FirstMoney } from "./first-money"
 import { MoneyMonths } from "./money-months"
 import { MoneyToday } from "./money-today"
@@ -57,9 +62,24 @@ export function FinancePanel() {
       {data && (data.empty ? <FirstMoney canWrite={canWrite} /> : <>
         <MoneyToday data={data} canWrite={canWrite} onCurrency={setCurrency} />
         <PanelTodo todo={data.todo} canWrite={canWrite} director={canDelete} />
+        <InBooks books={data.books} />
         <MoneyMonths year={year} currency={currency ?? data.currency} onYear={setYear} onOpen={(query) => router.push(`/finance/bank?${query}`)} />
         <PanelWall data={data} />
       </>)}
     </div>
   )
+}
+
+/** What the accounting has that is in no figure above: the bank's lines to be answered there and the debts by delivery notes. */
+function InBooks({ books }: { books: PanelData["books"] }) {
+  const t = useTranslations("financeBooks")
+  const locale = useLocale()
+  if (!books || (books.waiting === 0 && books.owe.count === 0 && books.owed.count === 0)) return null
+  const sum = (amount: number) => sumText(amount, "AZN", locale)
+  const debts = books.owe.count + books.owed.count > 0
+  const text = [
+    books.waiting > 0 && t("panel.waits", { count: books.waiting }), books.owe.count > 0 && t("panel.owe", { sum: sum(books.owe.amount) }),
+    books.owed.count > 0 && t("panel.owed", { sum: sum(books.owed.amount) }), debts && t("panel.apart"),
+  ].filter(Boolean).join(" ")
+  return <BooksStrip testId="panel-books" title={t("panel.title")} text={text} act={t(books.waiting > 0 ? "bank.act" : "panel.act")} href={books.waiting > 0 ? BOOKS_PLACES.statement : BOOKS_PLACES.debts} />
 }

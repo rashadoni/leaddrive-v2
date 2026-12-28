@@ -8,6 +8,7 @@ import { Choice, fieldClass, HERO, Labelled, LIGHT, phoneText, QUIET } from "@/c
 import { consentState } from "@/lib/finance/pay/board"
 import type { PayCard } from "@/lib/finance/pay/card"
 import { cn } from "@/lib/utils"
+import { useBooksOpen } from "../books-strip"
 import { usePayWords } from "./kit"
 import { PayNow } from "./pay-now"
 
@@ -20,7 +21,8 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
   onConsent: (answer: ConsentPress, reason?: string) => Promise<void>; onSend: () => Promise<void>; onRestore: () => Promise<void>
 }) {
   const words = usePayWords()
-  const { t, money, day } = words
+  const { t, money, day, books } = words
+  const booksOpen = useBooksOpen()
   const [busy, setBusy] = useState(false)
   const { row, supplier } = card
   const { group, late, consent } = row
@@ -57,28 +59,31 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
   const mark = (icon: React.ReactNode) => (busy ? <Loader2 className="animate-spin" aria-hidden /> : icon)
   const press = (id: string, icon: React.ReactNode, act: () => void, main = false, pressed?: boolean) => <button key={id} type="button" className={cn(main ? LIGHT : QUIET, main && "max-[480px]:w-full", !main && "max-[480px]:flex-1")} data-testid={`card-${id}`} disabled={busy} aria-expanded={pressed} onClick={act}>{main ? mark(icon) : icon}{t(`act.${id}`)}</button>
   const call = card.requisites.phone && !card.requisites.phone.includes("*") ? <a key="call" href={`tel:${card.requisites.phone.replace(/[^\d+]/g, "")}`} className={cn(QUIET, "max-[480px]:flex-1")}><Phone aria-hidden /><span className="max-[480px]:hidden">{phoneText(card.requisites.phone)}</span><span className="min-[481px]:hidden">{t("act.call")}</span></a> : null
-  const payIt = press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
-  const buttons = !canWrite ? [call] : {
+  // Its debt is kept in the accounting: it is paid there, and one paid here is still to be written there.
+  const unheard = group === "paid" && !!row.books && row.books.left > 0
+  const there = row.books && booksOpen ? <Link key="there" href={row.books.payHref} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-pay-there"><Landmark aria-hidden />{books(unheard ? "pay.cardWrite" : "pay.cardAct")}</Link> : null
+  const payIt = row.books ? there : press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
+  const buttons = !canWrite ? [there && (["late", "week", "later"].includes(group) || unheard) ? there : null, call] : {
     late: () => [payIt, call], week: () => [payIt, call], later: () => [payIt, call],
     ask: () => (answers ? [press("agree", <Check aria-hidden />, () => void once(() => onConsent("yes")), true), press("refuse", <X aria-hidden />, () => onForm("refuse"), false, form === "refuse"), call] : [press("remind", <Bell aria-hidden />, () => void once(() => onConsent("remind")), true), call]),
     new: () => [
       row.kind === "order" ? press("send", <Send aria-hidden />, () => void once(onSend), true) : <Link key="check" href={edit} className={LIGHT} data-testid="card-check"><Eye aria-hidden />{t("act.checkAdd")}</Link>,
       row.kind === "order" ? <Link key="fix" href={edit} className={QUIET}><Pencil aria-hidden />{t("edit")}</Link> : null,
     ],
-    paid: () => [<Link key="again" href={`/finance/pay/new?copy=${row.key}`} className={LIGHT}><Copy aria-hidden />{t("more.again")}</Link>],
+    paid: () => [unheard ? there : null, <Link key="again" href={`/finance/pay/new?copy=${row.key}`} className={unheard && there ? QUIET : LIGHT}><Copy aria-hidden />{t("more.again")}</Link>],
     no: () => [<Link key="fix" href={edit} className={LIGHT} data-testid="card-fix"><Pencil aria-hidden />{t("act.fixSend")}</Link>, answers ? press("back", <RotateCcw aria-hidden />, () => void once(() => onConsent("back"))) : null],
     off: () => [row.kind === "bill" ? press("restore", <RotateCcw aria-hidden />, () => void once(onRestore), true) : null],
   }[group]()
 
   const paidWhole = group === "paid"
-  const step = group === "no" || group === "new" || group === "off" ? 0 : group === "ask" ? 1 : paidWhole ? (last?.confirmed ? 4 : 3) : 2
+  const step = group === "no" || group === "new" || group === "off" ? 0 : group === "ask" ? 1 : paidWhole ? (last?.confirmed || (row.books && row.payment?.confirmed) ? 4 : 3) : 2
   // The order in the way says «no consent needed» only when the rule says so.
   const needed = row.kind === "order" || consentState({ total: row.total, currency: row.currency, approvedAt: null, refusedAt: null }, card.rule, card.own) === "asked" || consent.state !== "none"
   const way = [
     { id: "came", sub: day(row.day) },
     { id: needed ? "consent" : "noConsent", sub: consent.state === "given" && consent.at ? day(consent.at) : "" },
-    { id: "payment", sub: paidWhole && last ? day(last.at) : row.paid > 0 ? t("way.inParts") : "" },
-    { id: "bank", sub: paidWhole && last?.confirmed ? day(last.confirmed.at) : "" },
+    { id: "payment", sub: paidWhole && (last || row.payment) ? day(last?.at ?? row.payment!.at) : row.paid > 0 ? t("way.inParts") : "" },
+    { id: "bank", sub: paidWhole && last?.confirmed ? day(last.confirmed.at) : paidWhole && !last && row.payment?.confirmed ? day(row.payment.at) : "" },
   ]
   return (
     <section className={HERO} data-testid="card-hero" data-group={group}>
@@ -93,6 +98,7 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
             : <>
               <h2 className="mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="card-state">{title}</h2>
               {sub && <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]" data-testid="card-sub">{sub}</p>}
+              {row.books && <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]" data-testid="card-books">{unheard ? books("pay.unheard", { sum: money(row.books.left, row.currency) }) : books(group === "paid" ? "pay.cardPaid" : "pay.card", { number: row.books.number })}</p>}
               {buttons.some(Boolean) && <div className="mt-2 flex flex-wrap gap-2.5">{buttons}</div>}
             </>}
         </div>

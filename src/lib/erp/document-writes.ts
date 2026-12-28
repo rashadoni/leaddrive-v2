@@ -22,17 +22,22 @@ export const asWallClock = (text: string) => new Date(`${text}.000Z`)
  * from 1 (rules A-66, A-68).
  */
 export async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, kind: BookKind | MoneyKind, year: number): Promise<string> {
+  return (await nextNumbers(tx, orgId, legalEntityId, kind, year, 1))[0]
+}
+/** So many numbers at once, in a row: the cards of a loaded table of debts (card 042). */
+export async function nextNumbers(tx: Tx, orgId: string, legalEntityId: string, kind: BookKind | MoneyKind, year: number, count: number): Promise<string[]> {
+  if (count < 1) return []
   const entity: { prefix: string } | null = await tx.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { prefix: true } })
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_document_number:${orgId}:${legalEntityId}:${kind}:${year}`}))`
   const counter: { last: number } = await tx.erpDocumentCounter.upsert({
     where: { organizationId_legalEntityId_kind_year: { organizationId: orgId, legalEntityId, kind, year } },
-    create: { organizationId: orgId, legalEntityId, kind, year, last: 1 },
-    update: { last: { increment: 1 } },
+    create: { organizationId: orgId, legalEntityId, kind, year, last: count },
+    update: { last: { increment: count } },
     select: { last: true },
   })
   if (counter.last > 999999) throw new ErpRefusal("NUMBERS_RUN_OUT", 409)
-  return documentNumber(entity.prefix, counter.last, kind)
+  return Array.from({ length: count }, (_, index) => documentNumber(entity.prefix, counter.last - count + 1 + index, kind))
 }
 
 /** A press of the same key gets the same answer: the document as that press left it. */

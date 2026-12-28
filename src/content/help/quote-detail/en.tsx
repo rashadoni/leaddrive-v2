@@ -361,6 +361,10 @@ export default function quotedetailHelpEn() {
         </p>
       </HelpCallout>
 
+      <HelpCallout kind="tip">
+        <p><strong>The price of a discount.</strong> To those who see purchase prices CRM says under the discount of the whole quote how many percent more has to be sold to earn the same and what is left of the profit. If a product has no purchase price, this is not counted. The customer sees it neither on the page nor in the PDF.</p>
+      </HelpCallout>
+
       <HelpCallout kind="security">
         <p>
           The quote, its lines and the linked deal belong only to your organization. The rejection

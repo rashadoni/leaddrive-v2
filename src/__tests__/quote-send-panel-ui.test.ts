@@ -17,12 +17,12 @@ vi.mock("next-intl", () => ({
 }))
 
 import { QuoteSendPanel } from "@/components/cpq/quote-send-panel"
-import { QuoteDeliveryStrip, QuoteHistory, lastOf, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
+import { QuoteHistory, QuoteQuestionAnswer, lastOf, unansweredQuestions, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
 
 /**
  * «Отправить клиенту» on the quote card and what the card says afterwards (owner 2026-12-06, mock «КП
- * клиенту по ссылке» — «Давай»): a letter, the manager's own WhatsApp or the link alone; the strip
- * «sent / opened / answer» and the history. The real components in jsdom; the server is `fetch`, and
+ * клиенту по ссылке» — «Давай»): a letter, the manager's own WhatsApp or the link alone; the
+ * customer's question with its answer and the history (the band — `quote-card-ui.test.tsx`). The real components in jsdom; the server is `fetch`, and
  * what the panel sent it is read back. The routes themselves are in `quote-client-link-postgres.test.ts`.
  */
 const SEND = "/api/v1/quotes/q-1/send"
@@ -344,35 +344,13 @@ describe("the quote card after sending", () => {
     row({ kind: "accepted", personName: "Elçin Əliyev", personTitle: "Direktor", at: "2026-12-10T08:00:00.000Z" }),
   ]
 
-  it("the strip says how the last sending went, how many times it was opened and that the answer is awaited", async () => {
-    const onSendAgain = vi.fn()
-    await act(async () => root.render(createElement(QuoteDeliveryStrip, {
-      quote: { status: "viewed", sentAt: "2026-12-06T10:00:00.000Z", viewCount: 3, lastViewedAt: "2026-12-07T12:00:00.000Z", silenceRemindedAt: null, trackingToken: "0b7f6c1e-2a34-4d56-8e9f-0123456789ab" },
-      history,
-      canSend: true,
-      onSendAgain,
-    })))
-    expect(lastOf(history, "sent")!.channel).toBe("email")
-    expect(q("quote-delivery-sent")!.textContent).toContain('how_email{"to":"elchin@example.com"}')
-    expect(q("quote-delivery-opened")!.textContent).toContain('"count":3')
-    // A question nobody answered is what the strip says, not «waiting».
-    expect(q("quote-delivery-answer")!.textContent).toBe('questionsWaiting{"count":1}')
-    expect(container.querySelector('a[href="/q/0b7f6c1e-2a34-4d56-8e9f-0123456789ab"]')!.getAttribute("target")).toBe("_blank")
-    await click(q("quote-send-again"))
-    expect(onSendAgain).toHaveBeenCalledTimes(1)
-  })
-
-  it("the customer's question stands on the strip; «Ответить» sends the answer, and the card reads the quote again (2026-12-11)", async () => {
+  it("the customer's question stands under the band; «Ответить» sends the answer, and the card reads the quote again (2026-12-11)", async () => {
     const asked = row({ id: "ev-q1", kind: "question", personName: "Elçin", body: "Niyə bahadır?", at: "2026-12-06T11:05:00.000Z" })
     const onAnswered = vi.fn()
-    const strip = (rows: QuoteHistoryRow[]) => root.render(createElement(QuoteDeliveryStrip, {
-      quote: { id: "q-1", status: "viewed", sentAt: "2026-12-06T10:00:00.000Z", viewCount: 1, lastViewedAt: null, silenceRemindedAt: null, trackingToken: null },
-      history: rows,
-      canSend: true,
-      onSendAgain: () => {},
-      onAnswered,
-    }))
-    await act(async () => strip([row({ kind: "sent", channel: "email", recipient: "elchin@example.com" }), asked]))
+    const sentRow = row({ kind: "sent", channel: "email", recipient: "elchin@example.com" })
+    expect(lastOf(history, "sent")!.channel).toBe("email")
+    expect(unansweredQuestions([sentRow, asked])).toEqual([asked])
+    await act(async () => root.render(createElement(QuoteQuestionAnswer, { quoteId: "q-1", question: asked, canAnswer: true, onAnswered })))
     expect(q("quote-question-text")!.textContent).toBe("«Niyə bahadır?»")
     await click(q("quote-question-answer"))
     // An empty answer is not sent.
@@ -386,43 +364,20 @@ describe("the quote card after sending", () => {
     expect(toasts.success).toHaveBeenCalledWith('answeredEmail{"to":"elchin@example.com"}')
     expect(onAnswered).toHaveBeenCalledTimes(1)
 
-    // Answered: the strip is back to waiting for the customer's decision, and offers no second answer.
-    await act(async () => strip([asked, row({ kind: "answer", answerToId: "ev-q1", body: "Quraşdırma daxildir.", userName: "Aynur" })]))
-    expect(q("quote-question")).toBeNull()
-    expect(q("quote-delivery-answer")!.textContent).toBe("waiting")
+    // Answered: nothing is left to answer.
+    expect(unansweredQuestions([asked, row({ kind: "answer", answerToId: "ev-q1", body: "Quraşdırma daxildir.", userName: "Aynur" })])).toEqual([])
   })
 
   it("a quote sent by WhatsApp: the answer is on the page, and the ready message waits for the manager's press", async () => {
     const onAnswered = vi.fn()
-    await act(async () => root.render(createElement(QuoteDeliveryStrip, {
-      quote: { id: "q-1", status: "viewed", sentAt: null, viewCount: 1, lastViewedAt: null, silenceRemindedAt: null, trackingToken: null },
-      history: [row({ id: "ev-q2", kind: "question", body: "Endirim olar?" })],
-      canSend: true,
-      onSendAgain: () => {},
-      onAnswered,
-    })))
-    await click(q("quote-question-answer"))
+    // «Ответить» was pressed in the band: the field is open already.
+    await act(async () => root.render(createElement(QuoteQuestionAnswer, { quoteId: "q-1", question: row({ id: "ev-q2", kind: "question", body: "Endirim olar?" }), canAnswer: true, startOpen: true, onAnswered })))
     await type('[data-testid="quote-question-answer-text"]', "Bəli, 5 %.")
     reply("POST /api/v1/quotes/q-1/answers", 200, { success: true, data: { link: "x", emailedTo: null, emailFailed: false, whatsappUrl: "https://wa.me/994501234567?text=x" } })
     await click(q("quote-question-answer-send"))
     const wa = container.querySelector('[data-testid="quote-question-whatsapp"]') as HTMLAnchorElement
     expect(wa.getAttribute("href")).toBe("https://wa.me/994501234567?text=x")
     expect(onAnswered).not.toHaveBeenCalled()
-  })
-
-  it("never opened, reminded, and a reader without the right to send gets no button", async () => {
-    await act(async () => root.render(createElement(QuoteDeliveryStrip, {
-      quote: { status: "sent", sentAt: "2026-12-06T10:00:00.000Z", viewCount: 0, lastViewedAt: null, silenceRemindedAt: "2026-12-09T10:00:00.000Z", trackingToken: null },
-      history: [],
-      canSend: false,
-      onSendAgain: () => {},
-    })))
-    // Marked sent by hand before the link existed: nothing is claimed about a channel.
-    expect(q("quote-delivery-sent")!.textContent).toContain("how_manual")
-    expect(q("quote-delivery-opened")!.textContent).toBe("openedNever")
-    expect(q("quote-delivery-strip")!.textContent).toContain("waitingReminded")
-    expect(q("quote-send-again")).toBeNull()
-    expect(container.querySelector("a")).toBeNull()
   })
 
   it("the history tells each thing that happened, in order, with who did it", async () => {

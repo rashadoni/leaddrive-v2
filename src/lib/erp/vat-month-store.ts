@@ -15,6 +15,7 @@ import { BUDGET_VAT } from "@/lib/erp/money-books"
 import { fillOffset, offsetOfMonth, type OffsetCard, type OffsetRow } from "@/lib/erp/vat-offset-store"
 import { writtenOffIn, type WrittenOff } from "@/lib/erp/vat-writeoff-store"
 import { lastDayOf, monthsAround, monthState, offsetMoment, vatWaiting, type MonthFigures, type MonthState } from "@/lib/erp/vat-offset"
+import { vatRegister } from "@/lib/erp/vat-register"
 
 const units = (text: string) => toUnits(text, SCALE.money)
 const money = (value: string) => fromUnits(units(value), SCALE.money)
@@ -58,11 +59,11 @@ async function statesOf(orgId: string, legalEntityId: string, months: readonly s
   const left = (await prisma.$queryRaw`
     SELECT to_char(m."on", 'YYYY-MM') AS "month", EXISTS (
              SELECT 1 FROM (
-               SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", ${sum("charged", true)} - ${sum("written", false)} AS "charged", ${sum("written", false)} AS "written", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
-                      COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
-                 FROM "erp_vat_events" v JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
-                WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized', 'written')
-                GROUP BY v."settlementDocumentId") q
+               SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", CASE WHEN d."kind" = 'settlement' THEN ${sum("claimed", true)} ELSE ${sum("charged", true)} END - ${sum("written", false)} AS "charged", CASE WHEN d."kind" = 'settlement' THEN 1 ELSE ${sum("written", false)} END AS "written", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
+                      d."kind" = 'receipt' AND COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
+                 FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
+                WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized', 'written', 'claimed')
+                GROUP BY v."settlementDocumentId", d."kind") q
               WHERE CASE WHEN q."changed" THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") <> 0 WHEN q."written" <> 0 THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") > 0 ELSE q."paid" > q."taken" AND q."paidEver" > q."takenEver" END) AS "left"
       FROM unnest(ARRAY[${Prisma.join(months.map(lastDayOf))}]::date[]) m("on")`) as { month: string; left: boolean }[]
   const leftOf = new Map(left.map((one) => [one.month, one.left]))
@@ -92,12 +93,15 @@ async function figuresOf(orgId: string, legalEntityId: string, month: string, sp
 
 /** The invoices whose VAT is not paid on the day: with a debt still, or paid in a way the program does not take. */
 async function waitingOf(orgId: string, legalEntityId: string, on: string): Promise<{ waits: WaitingVat; lost: WaitingVat }> {
+  /** Of an invoice of the days before the books the VAT to be taken is its opening balance, not what is inside its debt (rule A-83). */
+  const charged = Prisma.sql`CASE v."event" WHEN CASE d."kind" WHEN 'settlement' THEN 'claimed' ELSE 'charged' END THEN v."vat" WHEN 'written' THEN -v."vat" END`
   const rows = (await prisma.$queryRaw`
-    SELECT d."id", d."number", d."date", d."incomingNumber", COALESCE(c."name", '') AS "counterpartyName", v."charged"::text AS "chargedVat", v."paid"::text AS "paidVat", COALESCE(s."debt", 0)::text AS "debt", COALESCE(s."cash", 0)::text AS "cash"
-      FROM (SELECT "settlementDocumentId" AS "id", COALESCE(SUM(CASE "event" WHEN 'charged' THEN "vat" WHEN 'written' THEN -"vat" END), 0) AS "charged", COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0) AS "paid" FROM "erp_vat_events"
-             WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} AND "side" = 'purchase' AND "event" IN ('charged', 'paid', 'written') AND "date" < ${on}::date + 1
-             GROUP BY 1 HAVING COALESCE(SUM(CASE "event" WHEN 'charged' THEN "vat" WHEN 'written' THEN -"vat" END), 0) > COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0)) v
-      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = v."id" AND d."state" = 'posted' AND d."kind" = 'receipt'
+    SELECT d."id", d."kind", d."number", d."date", COALESCE(NULLIF(d."paperNumber", ''), d."incomingNumber") AS "incomingNumber", COALESCE(c."name", '') AS "counterpartyName", v."charged"::text AS "chargedVat", v."paid"::text AS "paidVat", COALESCE(s."debt", 0)::text AS "debt", COALESCE(s."cash", 0)::text AS "cash"
+      FROM (SELECT v."settlementDocumentId" AS "id", COALESCE(SUM(${charged}), 0) AS "charged", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0) AS "paid"
+              FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
+             WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'written', 'claimed') AND v."date" < ${on}::date + 1
+             GROUP BY 1 HAVING COALESCE(SUM(${charged}), 0) > COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)) v
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = v."id"
       LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
       LEFT JOIN LATERAL (SELECT SUM(x."amount") AS "debt", SUM(-x."amount") FILTER (WHERE w."kind" = 'cash_out') AS "cash" FROM "erp_settlements" x JOIN "erp_documents" w ON w."organizationId" = x."organizationId" AND w."id" = x."documentId"
                           WHERE x."organizationId" = d."organizationId" AND x."settlementDocumentId" = d."id" AND x."side" = 'supplier' AND x."debtKind" = 'debt' AND x."date" < ${on}::date + 1) s ON true`) as {

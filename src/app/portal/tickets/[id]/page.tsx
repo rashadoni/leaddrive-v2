@@ -16,7 +16,6 @@ import {
   Upload,
   WifiOff,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format-date"
@@ -25,6 +24,8 @@ import {
   portalReplyDraftKey,
   serializePortalReplyDraft,
 } from "@/lib/ticketing/portal-ticket-draft"
+import { ParcelPath, RateFace } from "@/components/support/desk/portal-parts"
+import { customerStep } from "@/lib/ticketing/portal-answers"
 import { isPublicTicketStatus, isTerminalTicketStatus, publicSlaPhase } from "@/lib/ticketing/portal-ticket-presentation"
 
 interface Attachment {
@@ -382,20 +383,15 @@ export default function PortalTicketDetailPage() {
 
       {!online && <div data-testid="portal-ticket-offline" className="flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm" role="status"><WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t("offlineDraftSaved")}</div>}
 
-      <header className="rounded-lg border bg-background p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="bg-muted/30">{statusLabel(ticket.status)}</Badge>
-          <span className="font-mono text-xs text-muted-foreground">{ticket.ticketNumber}</span>
+      <header className="grid gap-4 rounded-[22px] border bg-card p-4 sm:p-6">
+        <div>
+          <h1 className="text-balance text-2xl font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere]">{ticket.subject}</h1>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span>{ticket.ticketNumber}</span><span>{statusLabel(ticket.status)}</span><span>{categoryLabel(ticket)}</span><time dateTime={ticket.createdAt}>{formatDateTime(ticket.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })}</time></p>
         </div>
-        <h1 className="mt-2 text-xl font-semibold leading-7 tracking-tight">{ticket.subject}</h1>
-        <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-          <div><dt className="text-muted-foreground">{t("createdLabel")}</dt><dd className="mt-0.5">{formatDateTime(ticket.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })}</dd></div>
-          <div><dt className="text-muted-foreground">{t("categoryLabel")}</dt><dd className="mt-0.5">{categoryLabel(ticket)}</dd></div>
-          {sla.kind !== "none" && <div className="sm:col-span-2"><dt className="text-muted-foreground">{t("serviceTarget")}</dt><dd className="mt-0.5">{sla.kind === "complete" ? t("slaComplete") : t(sla.kind === "firstResponse" ? "firstResponseTarget" : "resolutionTarget", { date: formatDateTime(sla.dueAt, locale, { dateStyle: "medium", timeStyle: "short" }) })}</dd></div>}
-        </dl>
-        {ticket.description && <p className="mt-4 whitespace-pre-wrap border-t pt-4 text-sm leading-6">{ticket.description}</p>}
+        <ParcelPath step={customerStep({ status: ticket.status }, ticket.comments.some((comment) => comment.isAgent))} />
+        {sla.kind !== "none" && sla.kind !== "complete" && <p className="text-[15px]">{t(sla.kind === "firstResponse" ? "firstResponseTarget" : "resolutionTarget", { date: formatDateTime(sla.dueAt, locale, { dateStyle: "medium", timeStyle: "short" }) })}</p>}
         {!ticket.description && ticket.descriptionOrigin && (
-          <p data-testid="portal-ticket-origin" className="mt-4 border-t pt-4 text-sm leading-6 text-muted-foreground">
+          <p data-testid="portal-ticket-origin" className="text-sm leading-6 text-muted-foreground">
             {ticket.descriptionOrigin === "whatsapp"
               ? t("ticketOriginWhatsapp")
               : ticket.descriptionOrigin === "website_chat"
@@ -405,19 +401,24 @@ export default function PortalTicketDetailPage() {
         )}
       </header>
 
-      <section data-testid="portal-ticket-conversation" className="rounded-lg border bg-background" aria-labelledby="portal-conversation-title">
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <h2 id="portal-conversation-title" className="text-sm font-semibold">{t("conversationTitle", { count: ticket.comments.length })}</h2>
+      <section data-testid="portal-ticket-conversation" className="rounded-[22px] border bg-card" aria-labelledby="portal-conversation-title">
+        <div className="flex items-center justify-between px-4 pt-4 sm:px-6 sm:pt-5">
+          <h2 id="portal-conversation-title" className="text-lg font-bold">{t("conversationTitle", { count: ticket.comments.length })}</h2>
           {refreshing && <span className="text-xs text-muted-foreground" role="status">{t("updating")}</span>}
         </div>
-        <div className="space-y-4 p-4">
+        <div className="space-y-4 p-4 sm:p-6">
+          {ticket.description && (
+            <article data-testid="portal-ticket-own-words" data-author="customer" className="flex justify-end">
+              <p className="max-w-[92%] whitespace-pre-wrap rounded-2xl rounded-tr bg-orange-50 px-4 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere] sm:max-w-[78%] dark:bg-orange-500/10">{ticket.description}</p>
+            </article>
+          )}
           {ticket.comments.length === 0 && !ticket.chatTranscript?.length && <p className="py-4 text-center text-sm text-muted-foreground">{t("noMessages")}</p>}
           {ticket.chatTranscript?.map((entry, index) => {
             const fromSupport = entry.author !== "customer"
             return (
               <article key={`website-chat-${index}`} data-testid="portal-ticket-website-chat-message" data-author={entry.author} className={`flex ${fromSupport ? "justify-start" : "justify-end"}`}>
                 <div className="max-w-[92%] sm:max-w-[78%]">
-                  <div className={`rounded-lg border px-3 py-2.5 text-sm ${fromSupport ? "bg-muted/30" : "bg-background"}`}>
+                  <div className={`rounded-2xl px-4 py-2.5 text-[15px] [overflow-wrap:anywhere] ${fromSupport ? "rounded-tl bg-muted/70" : "rounded-tr bg-orange-50 dark:bg-orange-500/10"}`}>
                     <p className="whitespace-pre-wrap leading-6">{entry.text}</p>
                   </div>
                   <p className={`mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground ${fromSupport ? "justify-start" : "justify-end"}`}><span>{fromSupport ? t("websiteChatSupport") : entry.authorName}</span><span>{t("commentViaChannel", { channel: t("websiteChatChannel") })}</span><time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })}</time></p>
@@ -428,7 +429,7 @@ export default function PortalTicketDetailPage() {
           {ticket.comments.map((comment) => (
             <article key={comment.id} data-author={comment.author ?? (comment.isAgent ? "agent" : "customer")} className={`flex ${comment.isAgent ? "justify-start" : "justify-end"}`}>
               <div className="max-w-[92%] sm:max-w-[78%]">
-                <div className={`rounded-lg border px-3 py-2.5 text-sm ${comment.isAgent ? "bg-muted/30" : "bg-background"}`}>
+                <div className={`rounded-2xl px-4 py-2.5 text-[15px] [overflow-wrap:anywhere] ${comment.isAgent ? "rounded-tl bg-muted/70" : "rounded-tr bg-orange-50 dark:bg-orange-500/10"}`}>
                   <p className="whitespace-pre-wrap leading-6">{comment.comment}</p>
                   {comment.attachments?.length > 0 && (
                     <div className="mt-2 space-y-1.5 border-t pt-2">
@@ -448,7 +449,7 @@ export default function PortalTicketDetailPage() {
           ))}
 
           <div className="border-t pt-4">
-            <h3 id="portal-ticket-reply-title" className="text-sm font-medium">{terminal ? t("reopenWithReply") : t("writeReply")}</h3>
+            <h3 id="portal-ticket-reply-title" className="text-base font-bold">{terminal ? t("reopenWithReply") : t("writeReply")}</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">{terminal ? t("reopenHelp") : t("replyDraftHelp")}</p>
             {(sendError || uploadError) && <p data-testid="portal-ticket-mutation-error" className="mt-3 rounded-md border px-3 py-2 text-sm text-destructive" role="alert">{sendError || uploadError}</p>}
             {sendSuccess && <p data-testid="portal-ticket-send-success" className="mt-3 rounded-md border px-3 py-2 text-sm" role="status">{sendSuccess}</p>}
@@ -467,7 +468,7 @@ export default function PortalTicketDetailPage() {
               rows={3}
               maxLength={5000}
               disabled={sending}
-              className="mt-3 min-h-24 resize-y"
+              className="mt-3 min-h-24 resize-y rounded-2xl text-base"
             />
             {draftAttachments.length > 0 && (
               <ul className="mt-2 space-y-1.5" aria-label={t("draftAttachments")}>
@@ -510,21 +511,18 @@ export default function PortalTicketDetailPage() {
       </section>
 
       {canRate && (
-        <section className="rounded-lg border bg-background p-4" aria-labelledby="portal-rating-title">
-          <h2 id="portal-rating-title" className="text-sm font-semibold">{t("rateSupport")}</h2>
+        <section className="rounded-[22px] border bg-card p-4 sm:p-6" aria-labelledby="portal-rating-title">
+          <h2 id="portal-rating-title" className="text-lg font-bold">{t("rateSupport")}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t("rateSupportHelp")}</p>
           {csatError && <p className="mt-3 text-sm text-destructive" role="alert">{csatError}</p>}
-          <fieldset className="mt-3 flex flex-wrap gap-1">
+          <fieldset className="mt-4 grid grid-cols-5 gap-1 sm:max-w-lg">
             <legend className="sr-only">{t("rateSupport")}</legend>
             {[1, 2, 3, 4, 5].map((rating) => (
-              <label key={rating} className="cursor-pointer">
+              <label key={rating} data-testid={`portal-rate-${rating}`} className="cursor-pointer">
                 <input type="radio" name="portal-csat" value={rating} checked={csatRating === rating} onChange={() => setCsatRating(rating)} className="peer sr-only" aria-label={`${rating} — ${ratingLabels[rating - 1]}`} />
-                <span className="grid h-11 w-11 place-items-center rounded-md outline-none hover:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-ring motion-reduce:transition-none">
-                  <Star className={`h-6 w-6 ${rating <= csatRating ? "fill-current" : "text-muted-foreground"}`} aria-hidden="true" />
-                </span>
+                <span className={`grid min-h-11 justify-items-center gap-1.5 rounded-2xl py-2 text-center text-[11px] font-semibold leading-tight sm:p-2 sm:text-[13px] transition-opacity hover:bg-muted peer-checked:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-ring motion-reduce:transition-none ${csatRating && csatRating !== rating ? "opacity-50" : ""}`}><RateFace rating={rating} />{ratingLabels[rating - 1]}</span>
               </label>
             ))}
-            {csatRating > 0 && <span className="self-center px-2 text-sm text-muted-foreground">{ratingLabels[csatRating - 1]}</span>}
           </fieldset>
           <Textarea aria-label={t("ratingCommentPlaceholder")} value={csatComment} onChange={(event) => setCsatComment(event.target.value)} placeholder={t("ratingCommentPlaceholder")} rows={2} className="mt-3 min-h-20 resize-y" maxLength={2000} />
           <Button className="mt-3 min-h-11" onClick={() => void handleSubmitCsat()} disabled={csatRating === 0 || csatSending}>{csatSending ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Star aria-hidden="true" />}{csatSending ? t("chatSubmitting") : t("chatSubmitRating")}</Button>
@@ -532,8 +530,9 @@ export default function PortalTicketDetailPage() {
       )}
 
       {csatSent && ticket.satisfactionRating && (
-        <section className="rounded-lg border bg-background p-4" aria-label={t("yourRating")}>
-          <p className="text-sm"><span className="text-muted-foreground">{t("yourRating")}:</span> <span className="font-medium">{ticket.satisfactionRating}/5 — {ratingLabels[ticket.satisfactionRating - 1]}</span></p>
+        <section className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[22px] border bg-card p-4 sm:p-6" aria-label={t("yourRating")}>
+          <RateFace rating={ticket.satisfactionRating} />
+          <p className="text-[15px]"><span className="text-muted-foreground">{t("yourRating")}:</span> <span className="font-medium">{ticket.satisfactionRating}/5 — {ratingLabels[ticket.satisfactionRating - 1]}</span></p>
           {ticket.satisfactionComment && <p className="mt-1 text-sm text-muted-foreground">{ticket.satisfactionComment}</p>}
         </section>
       )}

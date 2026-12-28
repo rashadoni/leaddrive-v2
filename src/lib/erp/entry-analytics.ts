@@ -55,6 +55,8 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       // «Статья затрат» or «Прочие доходы и расходы»: the document keeps one of them, its own list knows which.
       case "costItems": case "otherIncomeExpenses": return facts.costItemId
       case "bankAccounts": return role === "money" && place && place !== CASH_DESK ? place : null
+      // «Вид платежа в бюджет» of an opening balance (rule A-81): the document keeps it where an article stands.
+      case "budgetPaymentKinds": return facts.kind.startsWith("opening.budget") ? facts.costItemId : null
       case "cashFlowItems": return role === "money" ? facts.cashFlowItemId ?? null : null
       default: return null
     }

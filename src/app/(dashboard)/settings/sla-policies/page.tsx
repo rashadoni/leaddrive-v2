@@ -17,6 +17,8 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
+import { DeadlineTiles, LateRules } from "@/components/support/desk/desk-deadlines"
+import { HowItWorks, Segments } from "@/components/support/desk/parts"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { SlaPolicyForm } from "@/components/sla-policy-form"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
@@ -60,6 +62,7 @@ async function localizedError(response: Response, fallback: string, inUse: strin
 export default function SlaPoliciesPage() {
   const { data: session } = useSession()
   const t = useTranslations("slaPolicyUi")
+  const td = useTranslations("serviceDesk.deadlines")
   const orgId = session?.user?.organizationId
   const role = (session?.user?.role || "viewer") as Role
   const canWrite = checkPermission(role, "settings", "write")
@@ -72,6 +75,7 @@ export default function SlaPoliciesPage() {
   const [loadErrorRetryable, setLoadErrorRetryable] = useState(true)
   const [actionError, setActionError] = useState("")
   const [actionErrorRetryable, setActionErrorRetryable] = useState(true)
+  const [look, setLook] = useState<"tiles" | "table">("tiles")
   const [showForm, setShowForm] = useState(false)
   const [editData, setEditData] = useState<SlaPolicy>()
   const [deleteTarget, setDeleteTarget] = useState<SlaPolicy>()
@@ -149,6 +153,22 @@ export default function SlaPoliciesPage() {
     toast.success(t("deletedToast"))
   }
 
+  const saveDeadline = async (priority: SlaPolicyPriority, policy: { id: string } | undefined, hours: { first: number; solve: number }) => {
+    const body = { firstResponseHours: hours.first, resolutionHours: hours.solve }
+    const response = await fetch(policy ? `/api/v1/sla-policies/${policy.id}` : "/api/v1/sla-policies", {
+      method: policy ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(policy ? body : { ...body, name: priorityLabel(priority), priority, businessHoursOnly: false, isActive: true }),
+    }).catch(() => null)
+    if (!response?.ok) {
+      toast.error(response?.status === 403 ? t("permissionDenied") : td("failed"))
+      return false
+    }
+    await fetchPolicies(true)
+    toast.success(t("savedToast"))
+    return true
+  }
+
   const missingLabels = coverage.missing.map(priorityLabel).join(", ")
   const conflictLabels = coverage.conflicts.map(priorityLabel).join(", ")
 
@@ -158,20 +178,22 @@ export default function SlaPoliciesPage() {
     <SupportPageShell
       data-testid="sla-policies-workspace"
       data-state={workspaceState}
-      title={<span data-tour-id="sla-header">{t("title")}</span>}
-      description={<>{t("description")}{!canWrite && <span className="mt-1 block text-xs">{t("readOnlyHint")}</span>}</>}
+      title={<span data-tour-id="sla-header">{td("title")}</span>}
+      description={<>{td("subtitle")}{!canWrite && <span className="mt-1 block text-xs">{t("readOnlyHint")}</span>}</>}
       leading={<Clock className="h-5 w-5" aria-hidden="true" />}
       utilities={<><TourReplayButton tourId="slaPolicies" /><HelpButton slug="sla-policies" /></>}
-      actions={canWrite ? <Button data-testid="sla-policies-create" className="min-h-11 px-4 sm:shrink-0" onClick={startCreate}><Plus />{t("addPolicy")}</Button> : undefined}
+      actions={canWrite && look === "table" ? <Button data-testid="sla-policies-create" className="min-h-11 px-4 sm:shrink-0" onClick={startCreate}><Plus />{t("addPolicy")}</Button> : undefined}
     >
 
-      <section aria-label={t("summaryLabel")} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y py-2 text-xs text-muted-foreground">
+      <Segments label={td("look")} value={look} onChange={setLook} options={[{ key: "tiles", label: td("tiles") }, { key: "table", label: td("table") }]} />
+
+      {look === "table" && <section aria-label={t("summaryLabel")} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y py-2 text-xs text-muted-foreground">
         <span><strong className="font-semibold text-foreground">{policies.length}</strong> {t("totalPolicies")}</span>
         <span><strong className="font-semibold text-foreground">{coverage.active}</strong> {t("activePolicies")}</span>
         <span><strong className="font-semibold text-foreground">{coverage.covered.length}/4</strong> {t("prioritiesCovered")}</span>
         {coverage.missing.length > 0 && <span><strong className="font-semibold text-foreground">{coverage.missing.length}</strong> {t("coverageGaps")}</span>}
         {coverage.conflicts.length > 0 && <span><strong className="font-semibold text-destructive">{coverage.conflicts.length}</strong> {t("activeConflicts")}</span>}
-      </section>
+      </section>}
 
       {coverage.conflicts.length > 0 && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
@@ -179,7 +201,7 @@ export default function SlaPoliciesPage() {
           <div><p className="font-medium">{t("conflictTitle")}</p><p className="mt-0.5 text-muted-foreground">{t("conflictDescription", { priorities: conflictLabels })}</p></div>
         </div>
       )}
-      {coverage.missing.length > 0 && policies.length > 0 && (
+      {look === "table" && coverage.missing.length > 0 && policies.length > 0 && (
         <div className="flex items-start gap-2 rounded-lg border bg-muted/20 p-3 text-sm">
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
           <div><p className="font-medium">{t("gapTitle")}</p><p className="mt-0.5 text-muted-foreground">{t("gapDescription", { priorities: missingLabels })}</p></div>
@@ -193,7 +215,15 @@ export default function SlaPoliciesPage() {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label={t("matrixLabel")}>
+      {look === "tiles" && !loading && !loadError && (
+        <>
+          <DeadlineTiles policies={policies} mayWrite={canWrite} priorityLabel={priorityLabel} onSave={saveDeadline} />
+          <LateRules />
+          <HowItWorks><p>{td("how")}</p></HowItWorks>
+        </>
+      )}
+
+      {(look === "table" || loading || loadError) && <section className="overflow-hidden rounded-xl border bg-card" aria-label={t("matrixLabel")}>
         {loading ? (
           <div data-testid="sla-policies-loading" aria-busy="true" className="divide-y">
             {[0, 1, 2, 3].map((index) => <div key={index} className="h-20 animate-pulse bg-muted/30 motion-reduce:animate-none" />)}
@@ -257,7 +287,7 @@ export default function SlaPoliciesPage() {
             </div>
           </>
         )}
-      </section>
+      </section>}
 
       <SlaPolicyForm
         open={showForm}

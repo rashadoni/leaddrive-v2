@@ -2,19 +2,22 @@
 
 /** Under the document of a payment: what was paid and whether the bank confirms it, what is known of it, what happened. */
 import type { ReactNode } from "react"
+import Link from "next/link"
 import { Ban, CalendarDays, Check, FileText, HandCoins, Landmark, Phone, Tag, User, X } from "lucide-react"
 import { PANEL, phoneText } from "@/components/invoices/board/kit"
 import { CardWidget } from "@/components/invoices/card/card-widgets"
 import type { PayCard, PayCardPayment } from "@/lib/finance/pay/card"
 import { formatDateTime } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
+import { useBooksOpen } from "../books-strip"
 import { LINK, usePayWords } from "./kit"
 
 export function PaymentsWidget({ card, canDelete, onTakeBack }: { card: PayCard; canDelete: boolean; onTakeBack: (payment: PayCardPayment) => void }) {
-  const { t, money, day } = usePayWords()
+  const { t, books, money, day } = usePayWords()
+  const booksOpen = useBooksOpen()
   return (
     <CardWidget testId="card-payments" icon="/icons/accounting/pay.svg" title={t("paid.title")}>
-      {card.payments.length === 0 ? <p className="text-[14.5px] text-muted-foreground">{t("paid.none")}</p> : (
+      {card.payments.length === 0 ? <p className="text-[14.5px] text-muted-foreground">{card.row.books && card.row.paid > 0 ? books("pay.paidThere") : t("paid.none")}{card.row.books && card.row.paid > 0 && booksOpen && <> <Link href={card.row.books.href} className={LINK} data-testid="paid-there">{books("pay.open")}</Link></>}</p> : (
         <ul className="divide-y">
           {card.payments.map((payment) => (
             <li key={payment.id} className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5" data-testid="card-payment">

@@ -20,6 +20,8 @@ import {
 
 import { DataTable } from "@/components/data-table"
 import { HelpButton } from "@/components/help/help-button"
+import { ComplaintCards, type DeskComplaint } from "@/components/support/desk/desk-complaints"
+import { Segments, useNow } from "@/components/support/desk/parts"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -31,6 +33,8 @@ import {
   complaintScrollStorageKey,
 } from "@/lib/complaints/workspace-state"
 
+import { checkPermission, type Role } from "@/lib/permissions"
+import { toast } from "sonner"
 import { complaintDeadlineState } from "@/lib/complaints/deadline-state"
 
 type ComplaintRow = {
@@ -84,6 +88,7 @@ const localeMap: Record<string, string> = { ru: "ru-RU", en: "en-US", az: "az-AZ
 
 export default function ComplaintsPage() {
   const t = useTranslations("complaints")
+  const td = useTranslations("serviceDesk.complaints")
   const locale = useLocale()
   const dateLocale = localeMap[locale] || "en-US"
   const router = useRouter()
@@ -105,6 +110,11 @@ export default function ComplaintsPage() {
     riskLevel: searchParams.get("riskLevel") || "",
     status: searchParams.get("status") || "",
   }))
+  // A link with filters is a link to the table: the cards have shelves instead.
+  const [look, setLook] = useState<"cards" | "table">(() => (["brand", "productCategory", "riskLevel", "status"].some((key) => searchParams.get(key)) ? "table" : "cards"))
+  const now = useNow()
+  const mayWrite = checkPermission((session?.user?.role || "viewer") as Role, "tickets", "write")
+  const [savingId, setSavingId] = useState<string | null>(null)
   const [requestFilters, setRequestFilters] = useState(filters)
 
   const registryPath = useMemo(() => {
@@ -188,6 +198,21 @@ export default function ComplaintsPage() {
       sessionStorage.setItem(complaintScrollStorageKey(registryPath), String(scrollTop))
     } catch {}
     router.push(childHref(path))
+  }
+
+  async function changeStatus(id: string, status: "resolved" | "escalated") {
+    if (savingId) return
+    setSavingId(id)
+    try {
+      const res = await fetch(`/api/v1/complaints/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ status }) })
+      if (!res.ok) throw new Error(res.status === 403 ? t("actionPermissionError") : t("actionError"))
+      toast.success(t("statusChanged"))
+      await fetchRows()
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : t("actionError"))
+    } finally {
+      setSavingId(null)
+    }
   }
 
   async function handleExport() {
@@ -319,7 +344,7 @@ export default function ComplaintsPage() {
       data-testid="complaints-workspace"
       width="fluid"
       title={t("title")}
-      description={t("pageDescription")}
+      description={td("subtitle")}
       leading={<MessageSquareWarning className="h-5 w-5" aria-hidden="true" />}
       utilities={<HelpButton slug="complaints" variant="icon" />}
       actions={<>
@@ -346,13 +371,12 @@ export default function ComplaintsPage() {
         </>}
     >
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-y py-2 text-xs text-muted-foreground" aria-label={t("registrySummary")}>
-        <span><strong className="text-sm text-foreground">{total}</strong> {t("statTotal")}</span>
-        <span aria-hidden="true">·</span>
-        <span>{t("shownCount", { count: rows.length })}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Segments label={td("look")} value={look} onChange={(next) => { if (next === "cards") setFilters((held) => ({ ...held, brand: "", productCategory: "", riskLevel: "", status: "" })); setLook(next) }} options={[{ key: "cards", label: td("cards") }, { key: "table", label: td("table") }]} />
+        <p className="text-sm text-muted-foreground" aria-label={t("registrySummary")}><strong className="text-foreground">{total}</strong> {t("statTotal")}{total > rows.length && <> · {t("shownCount", { count: rows.length })}</>}</p>
       </div>
 
-      <div className="sticky top-16 z-20 space-y-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <div className={look === "table" ? "sticky top-16 z-20 space-y-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85" : "space-y-2"}>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -365,7 +389,7 @@ export default function ComplaintsPage() {
               className="h-11 pl-9 sm:h-9"
             />
           </div>
-          <Popover>
+          {look === "table" && <Popover>
             <PopoverTrigger asChild>
               <Button data-testid="complaints-filter-trigger" variant="outline" size="sm" className="h-11 shrink-0 sm:h-9" aria-label={t("filters")}>
                 <Filter className="h-4 w-4" />{t("filters")}
@@ -383,7 +407,7 @@ export default function ComplaintsPage() {
               <label className="grid gap-1 text-xs"><span>{t("colStatus")}</span><select className="h-11 rounded-md border bg-background px-3 text-sm sm:h-9" value={filters.status} onChange={event => setFilters(current => ({ ...current, status: event.target.value }))}><option value="">{t("filterAllStatuses")}</option><option value="open">{t("statusOpen")}</option><option value="in_progress">{t("statusInProgress")}</option><option value="resolved">{t("statusResolved")}</option><option value="closed">{t("statusClosed")}</option><option value="escalated">{t("statusEscalated")}</option></select></label>
               <Button type="button" variant="outline" size="sm" className="h-11 w-full sm:h-9" disabled={activeFilters.length === 0} onClick={clearFilters}>{t("resetFilters")}</Button>
             </PopoverContent>
-          </Popover>
+          </Popover>}
         </div>
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -417,6 +441,8 @@ export default function ComplaintsPage() {
             <Button size="sm" className="h-11 sm:h-9" onClick={() => openChild("/complaints/new")}><Plus className="h-4 w-4" />{t("createShort")}</Button>
           </div>
         </div>
+      ) : look === "cards" ? (
+        <ComplaintCards rows={rows as DeskComplaint[]} now={now} mayWrite={mayWrite} savingId={savingId} riskLabel={riskLabel} onOpen={(id) => openChild(`/complaints/${id}`)} onStatus={(id, status) => void changeStatus(id, status)} />
       ) : (
         <div data-testid="complaints-results" className="relative">
           {refreshing && <div role="status" className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border bg-background px-2 py-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />{t("refreshing")}</div>}

@@ -101,13 +101,13 @@
     --support-text-page-compact: 1.125rem;
   }
 
-  .support-page-shell :where(button, a, [role="button"]).bg-primary,
+  .support-page-shell :where(button, a, [role="button"]).bg-primary:not([data-crm-accent]),
   .support-ai-search .ai-search-btn {
     background-color: hsl(var(--crm-action, 20 92% 38%)) !important;
     color: hsl(var(--crm-action-foreground, 0 0% 100%));
   }
 
-  .support-page-shell :where(button, a, [role="button"]).bg-primary:hover,
+  .support-page-shell :where(button, a, [role="button"]).bg-primary:not([data-crm-accent]):hover,
   .support-ai-search .ai-search-btn:hover {
     background-color: hsl(var(--crm-action-hover, 20 92% 32%)) !important;
   }

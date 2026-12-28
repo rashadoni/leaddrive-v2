@@ -38,7 +38,7 @@ export default function FinanceBillsHelpEn() {
 
       <HelpSection title="Bills that came by e-qaimə">
         <HelpStep n={1}>
-          <p>The group <HelpKey>To check</HelpKey> holds suppliers' e-invoices nobody has looked at. Press <HelpKey>Check</HelpKey>.</p>
+          <p>The group <HelpKey>To check</HelpKey> holds suppliers&apos; e-invoices nobody has looked at. Press <HelpKey>Check</HelpKey>.</p>
           <HelpCallout kind="see" label="What you'll see">The fields are filled in from the e-invoice. If this purchase is in the list already, CRM says so and offers to tie the e-invoice to that bill, so the debt is not written twice.</HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -46,7 +46,7 @@ export default function FinanceBillsHelpEn() {
       <HelpSection title="The manager's consent">
         <HelpStep n={1}>
           <p>Below the list it says from which sum a consent is needed. An administrator changes it.</p>
-          <HelpCallout kind="see" label="What you'll see">A payment of such a sum waits for the manager's answer, and the manager is notified. Without a consent no payment is recorded.</HelpCallout>
+          <HelpCallout kind="see" label="What you&apos;ll see">A payment of such a sum waits for the manager&apos;s answer, and the manager is notified. Without a consent no payment is recorded.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>The manager presses <HelpKey>I agree</HelpKey> or <HelpKey>Refuse</HelpKey>. A refusal needs a reason.</p>
@@ -56,7 +56,7 @@ export default function FinanceBillsHelpEn() {
 
       <HelpSection title="How to pay">
         <HelpStep n={1}>
-          <p>Press <HelpKey>Pay</HelpKey> in the row. Copy the supplier's account number and send the money in your own bank.</p>
+          <p>Press <HelpKey>Pay</HelpKey> in the row. Copy the supplier&apos;s account number and send the money in your own bank.</p>
           <HelpCallout kind="see" label="What you'll see">CRM does not send money from the bank, it records the payment.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -64,7 +64,7 @@ export default function FinanceBillsHelpEn() {
           <HelpCallout kind="see" label="What you'll see">You can pay in parts: the rest stays in the list. A payment recorded by mistake is taken back by an administrator.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>To pay several, press <HelpKey>Pay this week's</HelpKey>. <HelpKey>List for the bank</HelpKey> is an Excel file with the account numbers.</p>
+          <p>To pay several, press <HelpKey>Pay this week&apos;s</HelpKey>. <HelpKey>List for the bank</HelpKey> is an Excel file with the account numbers.</p>
           <HelpCallout kind="see" label="What you'll see">Once you upload the bank statement, CRM finds the payment in it and says that the bank confirmed it.</HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -75,6 +75,18 @@ export default function FinanceBillsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p><HelpKey>Every month</HelpKey>: payments that are created by themselves. The switch on the right stops and resumes one.</p>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="If Accounting works too">
+        <HelpStep n={1}>
+          <p>When a bill has been taken into the books, its debt is kept there and its payment is written there. The row says <HelpKey>To be paid in Accounting</HelpKey>, and <HelpKey>Pay in Accounting</HelpKey> on the card opens a payment that is already filled in.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>A payment written there is not to be repeated here: what is left goes down by itself.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>If a bill was paid here first and taken into the books later, its card says how much the books still show as owed.</p>
         </HelpStep>
       </HelpSection>
 

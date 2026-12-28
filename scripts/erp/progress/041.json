@@ -1,0 +1,20 @@
+{
+ "key": "041",
+ "kind": "gate",
+ "state": {
+  "confirmations": [
+   {
+    "role": "owner",
+    "date": "2026-12-27",
+    "record": "292ed2194fa56b88d5007cd8cfa795b00cb62769c45e2578ca7494f7df2c5329"
+   }
+  ],
+  "history": [
+   {
+    "date": "2026-12-27",
+    "what": "gate",
+    "role": "owner"
+   }
+  ]
+ }
+}

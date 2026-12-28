@@ -1219,7 +1219,7 @@ pgDescribe("MTM office employees on real PostgreSQL", () => {
         VALUES ('setup-rule', ${org}, '2026-10-01', 'Asia/Baku', '09:00', '18:00', 60, 10, ARRAY[0,6]::int[], 'setup-admin')`
       return id
     })
-    expect(await read()).toMatchObject({ phase: "first", employees: 1, inApp: 0, people: [{ name: "Fictional setup person", inApp: false }] })
+    expect(await read()).toMatchObject({ phase: "first", companySlug: org, employees: 1, inApp: 0, people: [{ name: "Fictional setup person", inApp: false }] })
     expect(await left()).toEqual(["marking", "app"])
 
     // The two answers without data, through the page's own route: by whoever runs the section, and nothing else.

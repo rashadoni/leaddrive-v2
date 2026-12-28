@@ -55,6 +55,17 @@ export default function FinanceBankHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="How to check the expenses">
+        <HelpStep n={1}>
+          <p>Open the <HelpKey>Expense check</HelpKey> tab at the top.</p>
+          <HelpCallout kind="see" label="What you will see">CRM points at expenses of the last 12 months of statements worth a look: one payment sent twice, a monthly one that got dearer, a sum with no document that leaves every month.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>On each card choose an answer: what you will do, or that the expense is right.</p>
+          <HelpCallout kind="see" label="What you will see">The answer is remembered and the card moves down. <HelpKey>Undo</HelpKey> returns it. CRM itself cancels nothing and asks nothing back.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Money in and out">
         <HelpStep n={1}>
           <p>Open <HelpKey>Money in and out</HelpKey> and pick a month, an account or the cash desk.</p>
@@ -87,6 +98,18 @@ export default function FinanceBankHelpEn() {
         <HelpStep n={2}>
           <p>Later the administrator does it: opens the payment in <HelpKey>Money in and out</HelpKey> and presses <HelpKey>It is wrong, check again</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">For a payment written by hand the button is called <HelpKey>Take the payment back</HelpKey>.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="If Accounting works too">
+        <HelpStep n={1}>
+          <p>When the books keep an account, its statement is answered only in Accounting, so one movement is never written twice. <HelpKey>Open the statement</HelpKey> takes you there. All the money that came and went is still seen here.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>The <HelpKey>Not in the books</HelpKey> filter shows customers&apos; payments written here that the books do not have, a card payment for example. <HelpKey>Bring in</HelpKey> opens a document that is already filled in.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Accounts the books do not keep, a dollar one for example, are checked here as before.</p>
         </HelpStep>
       </HelpSection>
 

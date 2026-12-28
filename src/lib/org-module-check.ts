@@ -31,8 +31,9 @@ export function orgFieldsHaveModule(org: OrgModuleFields | null | undefined, id:
   )
 }
 
-export async function organizationHasModule(orgId: string, id: ModuleId): Promise<boolean> {
-  const org = await prisma.organization.findUnique({
+/** Inside a transaction pass its `db`: a second connection asked for by each of several transactions at once is never given (2026-12-27). */
+export async function organizationHasModule(orgId: string, id: ModuleId, db: Pick<typeof prisma, "organization"> = prisma): Promise<boolean> {
+  const org = await db.organization.findUnique({
     where: { id: orgId },
     select: { plan: true, addons: true, features: true, modules: true },
   })

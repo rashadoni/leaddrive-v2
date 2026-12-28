@@ -12,9 +12,12 @@ name: Publish recorded help videos
 # site serves from is only read.
 #
 # A film made outside «Record Personnel video lessons» (one with a conversation in
-# it, say) comes from a draft release: only people who can write to the repository
-# see a draft, so the film stays behind the login. What may come that way is named
-# beforehand, byte for byte, in scripts/help-videos/brought-films.sha256 on main.
+# it, say) comes sealed: this run makes its own key pair, shows the public half as
+# the artifact films-key and waits for the branch claude/sealed-films-<run id> with
+# one file, films.cms (scripts/help-videos/sealed-films.sh). The repository is
+# public and the film is not: only this machine opens the file, and the key goes
+# with it. What may come that way is named beforehand, byte for byte, in
+# scripts/help-videos/brought-films.sha256 on main.
 #
 # It stands in the deploy's own queue, so the set cannot change under it. One
 # place waits in that queue: start it only when no release is waiting there, or
@@ -24,23 +27,22 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films. Leave empty for brought films"
+        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films, and a film made again is taken from the run named later. Leave empty for brought films"
         required: false
         default: ""
         type: string
-      brought_release:
-        description: "Tag of the draft release with the films of scripts/help-videos/brought-films.sha256, instead of run_id"
+      brought:
+        description: "The films of scripts/help-videos/brought-films.sha256, sealed to this run's key, instead of run_id"
         required: false
-        default: ""
-        type: string
+        default: false
+        type: boolean
       version:
         description: "New HELP_VIDEO_ASSET_VERSION, e.g. 20261223-personnel-reports"
         required: true
         type: string
 
 permissions:
-  # Write, because GitHub shows a draft release to nothing less. Nothing here writes to the repository.
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -55,7 +57,7 @@ jobs:
     environment: production
     env:
       RUN_ID: ${{ inputs.run_id }}
-      BROUGHT: ${{ inputs.brought_release }}
+      BROUGHT: ${{ inputs.brought }}
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -70,9 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::films are published from main only"; exit 1; }
-          if [ -n "$BROUGHT" ]; then
-            [ -z "$RUN_ID" ] || { echo "::error::either run_id or brought_release, not both"; exit 1; }
-            [[ "$BROUGHT" =~ ^films-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::brought_release must look like films-name"; exit 1; }
+          if [ "$BROUGHT" = true ]; then
+            [ -z "$RUN_ID" ] || { echo "::error::either run_id or brought, not both"; exit 1; }
           else
             [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,4}$ ]] || { echo "::error::run_id must be a number, or up to five of them"; exit 1; }
           fi
@@ -82,19 +83,36 @@ jobs:
             said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .conclusion] | join(" ")')"
             [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::$run is not a finished recording from main: $said"; exit 1; }
           done
+      - name: A key for the brought films
+        if: inputs.brought
+        run: bash scripts/help-videos/sealed-films.sh key "$RUNNER_TEMP/films-key"
+      - name: Show its public half
+        if: inputs.brought
+        uses: actions/upload-artifact@v4
+        with:
+          name: films-key
+          path: ${{ runner.temp }}/films-key/public.pem
+          if-no-files-found: error
+          retention-days: 1
       - name: The films and the set they make
         run: |
           set -euo pipefail
           mkdir films
-          if [ -n "$BROUGHT" ]; then
-            [ "$(gh release view "$BROUGHT" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$BROUGHT is not a draft: a published release would show the films to everyone"; exit 1; }
-            gh release download "$BROUGHT" --dir films
+          if [ "$BROUGHT" = true ]; then
+            # Ten minutes, not more: releases wait in the same queue.
+            sealed="repos/$GITHUB_REPOSITORY/contents/films.cms?ref=claude/sealed-films-$GITHUB_RUN_ID" came=
+            for _ in $(seq 60); do
+              if gh api -H "Accept: application/vnd.github.raw" "$sealed" > "$RUNNER_TEMP/films.cms" 2>/dev/null; then came=1; break; fi
+              sleep 10
+            done
+            [ -n "$came" ] || { echo "::error::no sealed films came in ten minutes"; exit 1; }
+            bash scripts/help-videos/sealed-films.sh open "$RUNNER_TEMP/films-key" "$RUNNER_TEMP/films.cms" films
             node scripts/help-videos/brought-films.mjs films
           fi
           for run in $RUN_ID; do
             gh run download "$run" --name films --dir "films-$run"
-            # The same film in two runs is a question for a person, not for this script.
-            for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || { echo "::error::${film##*/} is in two of the runs"; exit 1; }; mv -- "$film" films/; done
+            # A film made again is in two of the runs: the person who named them put the better take last.
+            for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || echo "AGAIN ${film##*/}: the one of $run is taken"; mv -f -- "$film" films/; done
           done
           ls -l films
           node scripts/help-videos/next-manifest.mjs films > masters.sha256

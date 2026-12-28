@@ -423,6 +423,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
   // The statement, the payments that came and went, the accounts (owner 2026-12-27, docs/mockups/finance-bank).
   { module: "finance", href: "/finance/bank", icon: Landmark, tKey: "financeBank", searchKeys: ["financeBankFormer"], group: "Finance", permissionScope: "finance" },
+  // Will the money last the next thirteen weeks (owner 2026-12-27, docs/mockups/owner-money).
+  { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
   // subscriptions nobody can create, the profitability and the price list of one IT company, and the sales plan by
   // departments nobody can add. Their pages, data and gates stay; they open by address.
@@ -514,6 +516,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
   // ERP card 039: how much VAT a month owes, and «Взаимозачет НДС» of it.
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 044: «Закрытие месяца».
+  { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
@@ -549,10 +553,14 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/accounts", icon: Waypoints, tKey: "accountingAccountRules", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/access", icon: UsersRound, tKey: "accountingAccess", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  // «Помощник ввода остатков» (ERP card 042): what an organization had and owed on the evening before its books begin.
+  { module: "accounting", href: "/accounting/settings/opening", icon: Scale, tKey: "accountingOpening", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // «Параметры учёта → НДС → Способ расчёта НДС» (ERP card 014).
   { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", searchKeys: ["reportsFormer"], group: "Analytics" },
   { module: "analytics", href: "/reports/sales", icon: BarChart3, tKey: "reportsSales", group: "Analytics", partOf: "/reports" },
+  // The figures are the books' own, so the page goes with «Mühasibat» and its rights; it stands where one looks at results.
+  { module: "accounting", href: "/reports/products", icon: PackageSearch, tKey: "productProfit", group: "Analytics", permissionScope: "accounting" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
   { module: "analytics", href: "/ai-command-center", icon: Brain, tKey: "aiCenter", group: "Analytics", addon: "ai" },

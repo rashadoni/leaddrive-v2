@@ -39,6 +39,8 @@ const scratch = vi.hoisted(() => {
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
+const portal = vi.hoisted(() => ({ user: null as Record<string, string> | null }))
+vi.mock("@/lib/portal-auth", async (importOriginal) => ({ ...(await importOriginal<object>()), getPortalUser: async () => portal.user }))
 const claude = vi.hoisted(() => ({ prompts: [] as string[], says: null as string | null, thinking: null as (() => Promise<unknown>) | null }))
 vi.mock("@/lib/ai/gateway", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -58,7 +60,7 @@ const OTHER = "org-card-other"
 /** No Finance, no marketing, no meetings: what is not there must not be asked about. */
 const PLAIN = "org-card-plain"
 const MIGRATION = "prisma/migrations/20270321090000_lead_contact_link/migration.sql"
-const TENANT_TABLES = ["contacts", "leads", "audit_logs", "deals", "quotes", "invoices", "tasks", "tickets", "call_logs", "channel_messages", "social_conversations", "survey_responses", "bookings", "contracts", "loyalty_accounts", "activities", "email_logs"]
+const TENANT_TABLES = ["contacts", "leads", "audit_logs", "deals", "quotes", "invoices", "tasks", "tickets", "call_logs", "channel_messages", "social_conversations", "survey_responses", "bookings", "contracts", "loyalty_accounts", "activities", "email_logs", "ticket_categories"]
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string): string {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -485,4 +487,50 @@ CREATE POLICY tenant_isolation ON "${table}"
     as("sales", ORG, { hiddenModules: ["sales"] })
     expect(JSON.stringify(await rows("", "az"))).not.toMatch(/NEGOTIATION|Yay məktəbi/)
   })
+
+  it("the Service Desk: whose turn a request is, a colleague at work, and the kinds the portal shows", async () => {
+    const tickets = (await import("@/app/api/v1/tickets/route")).GET
+    const agents = await import("@/app/api/v1/skill-routing/agents/route")
+    await bypass(async () => {
+      const ticket = (id: string, organizationId: string, data: Json = {}) => prisma.ticket.create({ data: { id, organizationId, ticketNumber: id, subject: id, description: `Söz: ${id}`, status: "open", category: "delivery", ...data } })
+      const said = (ticketId: string, comment: string, userId: string | null, minutes: number, isInternal = false) => prisma.ticketComment.create({ data: { ticketId, comment, userId, isInternal, createdAt: ago(0, minutes) } })
+      for (const id of ["desk-new", "desk-ours", "desk-theirs", "desk-note"]) await ticket(id, ORG)
+      await ticket("desk-foreign", OTHER)
+      await said("desk-ours", "Baxırıq", `admin-${ORG}`, 30)
+      await said("desk-ours", "Hələ gəlməyib", null, 10)
+      await said("desk-theirs", "Sabah gətiririk", `admin-${ORG}`, 10)
+      // A note for colleagues is not an answer: the customer still waits, and its words do not leave the team's page.
+      await said("desk-note", "Kuryer gecikir, müştəriyə demə", `admin-${ORG}`, 5, true)
+      const kind = (id: string, organizationId: string, data: Json = {}) => prisma.ticketCategory.create({ data: { id, organizationId, slug: id, name: id, ...data } })
+      await kind("delivery", ORG, { sortOrder: 2 })
+      await kind("warranty", ORG, { sortOrder: 1 })
+      await kind("inner", ORG, { isPortalVisible: false })
+      await kind("complaints-only", ORG, { scope: "complaint" })
+      await kind("foreign", OTHER)
+    })
+    as("admin")
+    const list = async (query: string): Promise<Record<string, Json>> => Object.fromEntries((await (await tickets(new NextRequest(`http://localhost:3000/api/v1/tickets?limit=50${query}`))).json()).data.tickets.map((row: Json) => [row.id, row]))
+    const rows = await list("&turn=1")
+    expect(rows["desk-foreign"]).toBeUndefined()
+    expect(rows["desk-new"]).toMatchObject({ turn: "us", lastWord: "Söz: desk-new" })
+    expect(rows["desk-ours"]).toMatchObject({ turn: "us", lastWord: "Hələ gəlməyib" })
+    expect(rows["desk-theirs"]).toMatchObject({ turn: "them", lastWord: "Sabah gətiririk" })
+    expect(rows["desk-note"]).toMatchObject({ turn: "us", lastWord: "Söz: desk-note" })
+    // Whoever does not ask does not pay for it.
+    expect((await list(""))["desk-new"]).not.toHaveProperty("turn")
+
+    const put = (body: Json) => agents.PUT(new NextRequest("http://localhost:3000/api/v1/skill-routing/agents", { method: "PUT", body: JSON.stringify(body) }))
+    const atWork = async (id: string) => (await bypass(() => prisma.user.findFirst({ where: { id }, select: { isAvailable: true } })) as Json).isAvailable
+    expect((await put({ agentId: `manager-${ORG}`, isAvailable: false })).status).toBe(200)
+    expect(await atWork(`manager-${ORG}`)).toBe(false)
+    expect((await put({ agentId: `manager-${OTHER}`, isAvailable: false })).status).toBe(404)
+    expect(await atWork(`manager-${OTHER}`)).toBe(true)
+    as("sales")
+    expect((await put({ agentId: `manager-${ORG}`, isAvailable: true })).status).toBe(403)
+    expect(await atWork(`manager-${ORG}`)).toBe(false)
+
+    portal.user = { contactId: "c-sebnem", organizationId: ORG }
+    const config = await (await (await import("@/app/api/v1/public/portal-config/route")).GET()).json()
+    expect(config.data.categories).toEqual([{ slug: "warranty", name: "warranty" }, { slug: "delivery", name: "delivery" }])
+  }, 60_000)
 })

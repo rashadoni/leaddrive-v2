@@ -66,7 +66,7 @@ export const ENTRIES_LIMIT = 20_000
 const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
-const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost",
+const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver", "writeoff.cost", "requisition.cost",
   "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
@@ -86,7 +86,7 @@ const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
 const withDocument = (orgId: string) => Prisma.sql`
   JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = x."documentId"
   LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
-  LEFT JOIN "erp_documents" i ON x."kind" IN ('vat.offset', 'vat.restore') AND i."organizationId" = d."organizationId" AND i."id" = x."settlementDocumentId"
+  LEFT JOIN "erp_documents" i ON (x."kind" IN ('vat.offset', 'vat.restore') OR x."kind" LIKE 'opening.%' AND x."kind" <> 'opening.goods') AND i."organizationId" = d."organizationId" AND i."id" = x."settlementDocumentId"
   LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = x."itemId"`
 const KNOWN = Prisma.sql`x."kind", x."itemId", p."nomenclatureGroupId" AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(NULLIF(x."layerId", ''), o."id", d."id") ELSE x."layerId" END AS "batchId",
   x."costItemId", x."vatRate", COALESCE(i."counterpartyId", d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",

@@ -20,13 +20,13 @@ import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { useMonthInside, useMonthName } from "@/components/erp/month-field"
 import { useMonthWords } from "@/components/erp/vat-month-parts"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, OPENING_PAGE } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 const RULES = ["organization", "cost", "vat", "chart", "opening"] as const
 type Rule = (typeof RULES)[number]
 const RULE_PAGE: Record<Rule, string> = {
-  organization: "/accounting/settings/organizations", cost: "/accounting/cost", vat: "/accounting/settings/taxes", chart: "/accounting/settings/chart", opening: "/warehouse/opening-stock",
+  organization: "/accounting/settings/organizations", cost: "/accounting/cost", vat: "/accounting/settings/taxes", chart: "/accounting/settings/chart", opening: OPENING_PAGE,
 }
 const RULE_PICTURE: Record<Rule, string> = { organization: "organization", cost: "cost", vat: "vat", chart: "chart", opening: "opening" }
 
@@ -188,7 +188,6 @@ function Debts({ data, query }: { data: AccountingSummary; query: string }) {
 /** «Uçotun qaydaları»: how each rule is said now; a press tells what it means and leads to its form. */
 function Rules({ data }: { data: AccountingSummary }) {
   const t = useTranslations("erpWork.accounting.rules")
-  const modules = useOrgModules()
   const [open, setOpen] = useState<Rule | null>(null)
   const monthInside = useMonthInside()
   const { organization, valuation, vatPayer, accounts, opening, costFrom } = data.rules
@@ -201,8 +200,6 @@ function Rules({ data }: { data: AccountingSummary }) {
     opening: { ready: opening, text: t(opening ? "opening.done" : "opening.waits") },
   }
   const ready = RULES.filter((one) => said[one].ready).length
-  /** The opening stock lives in «Склад»: who does not have it is not led there. */
-  const reachable = (rule: Rule) => rule !== "opening" || modules.has("warehouse")
   return (
     <Block title={t("title")} side={<Tag tone={ready === RULES.length ? "good" : "hot"} testId="rules-ready">{t("ready", { count: ready, all: RULES.length })}</Tag>} testId="panel-rules" className="@container">
       <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-5">
@@ -220,7 +217,7 @@ function Rules({ data }: { data: AccountingSummary }) {
           <h3 className="text-xl font-extrabold leading-snug">{t(`${open}.question`)}</h3>
           <p className="mt-1 max-w-3xl text-muted-foreground">{t(`${open}.text`)}</p>
           {open === "cost" && <Cost chosen={valuation} />}
-          {reachable(open) && <Button asChild variant="outline" className="mt-4 min-h-11 bg-card"><Link href={RULE_PAGE[open]} data-testid="rule-form">{t(open === "cost" && !costFrom ? "cost.begin" : `${open}.form`)}</Link></Button>}
+          <Button asChild variant="outline" className="mt-4 min-h-11 bg-card"><Link href={RULE_PAGE[open]} data-testid="rule-form">{t(open === "cost" && !costFrom ? "cost.begin" : `${open}.form`)}</Link></Button>
         </div>
       )}
     </Block>

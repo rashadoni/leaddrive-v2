@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { BOOK_PAGES, documentDateText, ofAccounting } from "@/lib/erp/documents"
+import { BOOK_PAGES, documentDateText, MONTH_OPERATION_KIND, ofAccounting } from "@/lib/erp/documents"
 import { contentWord } from "@/lib/erp/entry-analytics"
 import { isMoneyKind } from "@/lib/erp/money-documents"
 import { DEPOSIT_VAT_ACCOUNT } from "@/lib/erp/payments"
@@ -37,11 +37,14 @@ const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K exten
 const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset"] as const satisfies readonly EntryKind[]
 /** What follows an invoice (card 040): a return, a correction, and the offset of a month that gives the VAT back. */
 const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", "return.supplierVat", "return.difference", "return.debt", "return.advance", "return.restore", "vat.restore", "vat.writeoff"] as const satisfies readonly EntryKind[]
+/** What an organization began with (card 042): the debts, their VAT, the money, the budget. */
+const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...AFTER, ...MONEY, "manual"]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...AFTER, ...MONEY, ...OPENED, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
-  "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
+  "surplus.goods": "surplus", "opening.goods": "opening", "opening.supplier": "party", "opening.supplierAdvance": "accounting/term", "opening.customer": "sale", "opening.customerAdvance": "accounting/term", "opening.inputVat": "vat", "opening.splitVat": "vat", "opening.money": "accounting/bank", "opening.budget": "accounting/tax", "opening.budgetOver": "accounting/tax",
+  "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
   "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
   "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
@@ -315,7 +318,7 @@ export function DocumentEntriesPage() {
             </div>
             <LookSwitch look={look} onChange={setLook} />
           </div>
-          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : data.twin ? "emptyTwin" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
+          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : document.kind === MONTH_OPERATION_KIND ? "emptyMonth" : data.twin ? "emptyTwin" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
           {missing.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/10 p-4" data-testid="entries-wait">
               <p className="min-w-0 flex-1 basis-56 leading-snug"><b>{t("waitTitle")}</b> {t("waitText")}</p>

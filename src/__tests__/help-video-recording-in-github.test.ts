@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { checkBrought } from "../../scripts/help-videos/brought-films.mjs"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { EVENING, filmPlan, MORNING, sectionOf } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING, OWNER_MONEY, SEEDS, sectionOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -57,13 +57,49 @@ describe("films made outside the recording workflow", () => {
     expect(() => checkBrought("oops\n", [])).toThrow(/cannot read/)
   })
 
-  it("comes only from a draft, which people outside the repository cannot see", () => {
+  it("comes sealed: only the run that made the key opens it, and the bytes are checked before anything is published", () => {
+    const root = mkdtempSync(join(tmpdir(), "sealed-"))
+    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe" })
+    try {
+      const at = (name: string) => join(root, name)
+      mkdirSync(at("made"))
+      writeFileSync(at("made/x.az.VOICE.mp4"), "the film nobody outside may see")
+      tool("key", at("run")); tool("key", at("other"))
+      tool("seal", at("run/public.pem"), at("made"), at("films.cms"))
+      expect(readFileSync(at("films.cms"), "latin1")).not.toMatch(/nobody outside|x\.az\.VOICE/)
+      expect(() => tool("open", at("other"), at("films.cms"), at("stolen"))).toThrow()
+      tool("open", at("run"), at("films.cms"), at("films"))
+      expect(readdirSync(at("films"))).toEqual(["x.az.VOICE.mp4"])
+      expect(readFileSync(at("films/x.az.VOICE.mp4"), "utf8")).toBe("the film nobody outside may see")
+      expect(readdirSync(at("run"))).toEqual(["public.pem"])
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it("the run shows only the public half of its key", () => {
     const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
-    const draft = workflow.indexOf("--json isDraft"), download = workflow.indexOf("gh release download"), check = workflow.indexOf("brought-films.mjs films")
-    expect(draft).toBeGreaterThan(0)
-    expect(download).toBeGreaterThan(draft)
-    expect(check).toBeGreaterThan(download)
+    const open = workflow.indexOf("sealed-films.sh open"), check = workflow.indexOf("brought-films.mjs films"), upload = workflow.indexOf("Upload as a new version")
+    expect(open).toBeGreaterThan(0)
+    expect(check).toBeGreaterThan(open)
+    expect(upload).toBeGreaterThan(check)
+    expect([...workflow.matchAll(/^ +path: (.*)$/gm)].map((found) => found[1])).toEqual(["${{ runner.temp }}/films-key/public.pem"])
+    expect(workflow).toContain("contents: read")
     expect(workflow).toContain("persist-credentials: false")
+  })
+})
+
+describe("a film made again", () => {
+  it("is taken from the run named later, and the log says so", () => {
+    const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
+    const loop = /for film in "films-\$run"\/\*; do .*; done/.exec(workflow)![0]
+    const root = mkdtempSync(join(tmpdir(), "films-"))
+    for (const [run, text] of [["1", "first take"], ["2", "second take"]] as const) {
+      mkdirSync(join(root, `films-${run}`)); writeFileSync(join(root, `films-${run}`, "x.az.VOICE.mp4"), text)
+    }
+    mkdirSync(join(root, "films"))
+    const said = execFileSync("bash", ["-euo", "pipefail", "-c", `for run in 1 2; do ${loop}; done`], { cwd: root, encoding: "utf8" })
+    expect(readFileSync(join(root, "films", "x.az.VOICE.mp4"), "utf8")).toBe("second take")
+    expect(said.trim()).toBe("AGAIN x.az.VOICE.mp4: the one of 2 is taken")
+    rmSync(root, { recursive: true, force: true })
   })
 })
 
@@ -161,15 +197,23 @@ describe("the narration", () => {
     }
     tool("edge-tts", `echo "$@" >> "${asked}"; for last; do :; done; echo sound > "$last"`)
     tool("ffprobe", "echo 60")
+    // The free voice leaves a second of silence after its last word: every phrase is cut to what is said.
+    tool("ffmpeg", `for last; do :; done; echo "cut $*" > "$last"`)
     execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "ru", "personnel-reports"], { env: { NODE_ENV: "test", PATH: bin }, stdio: "pipe" })
     const calls = readFileSync(asked, "utf8").trim().split("\n")
     expect(calls).toHaveLength(7)
     for (const call of calls) expect(call).toMatch(/^--voice ru-RU-SvetlanaNeural --rate=\+25% --file \S+scene-0\d\.mp3\.txt --write-media \S+scene-0\d\.mp3\.part$/)
     expect(readdirSync(made).sort()).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `scene-0${n}.mp3`))
+    for (const file of readdirSync(made)) expect(readFileSync(join(made, file), "utf8")).toMatch(/^cut .*silenceremove=\S+,areverse,silenceremove=\S+,areverse /)
   })
 })
 
 describe("who films what", () => {
+  it("waits for the run that is filming instead of stopping it: it is another session's work", () => {
+    const flow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    expect(flow).toMatch(/\nconcurrency:\n {2}group: record-personnel-lessons-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/)
+  })
+
   const every = async () => Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-"))
 
   it("gives every lesson of every language to one machine, and no machine more than it can film in an hour", async () => {
@@ -183,7 +227,7 @@ describe("who films what", () => {
   // «Maliyyə» (2026-12-27): its company lives by the day the films are set on, so its machines are given the hour too.
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
-    const lessons = all.filter((name) => sectionOf(name) === "finance")
+    const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
     expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
     expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 5, 5, 5, 5])
@@ -198,6 +242,18 @@ describe("who films what", () => {
 
   // «Günü başlat» pressed at half past two is a lesson about being five hours late.
   // Read at half past two, a report says that everybody is hours short of today.
+  // The forecast, the letter, the expenses, the discount and the profit (owner 2026-12-27) add to an example what its other films must not find there.
+  it("films the owner's money in a run of its own, with what its films add to the example", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    for (const slug of OWNER_MONEY) expect(all).toContain(slug)
+    const five = OWNER_MONEY.filter((slug) => sectionOf(slug) === "finance")
+    expect(filmPlan(five.join(" "), "az,ru,en").include.map((one) => one.lessons)).toEqual(Array(3).fill(five.join(" ")))
+    expect(filmPlan("warehouse-profit", "az").include).toHaveLength(1)
+    expect(() => filmPlan("finance finance-forecast", "az")).toThrow("run of their own")
+    const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
+    expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale"].map(more)).toEqual(["finance", "warehouse", "", ""])
+  })
+
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {
     const lessons = await every()
     for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)
@@ -207,6 +263,9 @@ describe("who films what", () => {
       expect(parts.size).toBe(1)
       expect([one.clock < "09:00" ? "morning" : one.clock > "18:00" ? "evening" : "day"]).toEqual([...parts])
     }
+    // Only a morning sets the machine's clock back to a day of its own: the other companies are made at the hour it is.
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"), turned = /if \[\[ (.+?) \]\]; then sudo date/.exec(workflow)![1]
+    for (const [slug, seed] of Object.entries(SEEDS)) { expect(lessons).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
   })
 })
 
