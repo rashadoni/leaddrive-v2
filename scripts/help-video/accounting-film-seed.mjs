@@ -138,6 +138,7 @@ if (stage === "books") {
   await sale(inMonth(2, 24), "16:20", "Dəniz Otel MMC", [["Qəhvə dənəli 1 kq", 80], ["Qara çay 100 q", 60]]);
   await offset(2);
   await close(2);
+  await api("PUT", `${A}/ban`, { legalEntityId, section: "", scope: "all", until: lastOf(2) });
 
   // The last month: everything an accountant meets before closing it.
   await rent(inMonth(1, 5));
@@ -184,5 +185,13 @@ if (stage === "books") {
   const rows = [[day(5), 1291.51, 0, "Dəniz Otel MMC", "1907788991", "Müqavilə 5/26 üzrə, qəhvə"], [day(4), 0, 1250, "Kofe İdxal MMC", "1402233441", "Müqavilə 12 üzrə ödəniş"], [day(3), 0, 4.5, "Nümunə Bank ASC", "", "Köçürmə haqqı"], [day(2), 806.36, 0, "Sahil Kafe MMC", "1705566771", "Müqavilə 31, qalıq borc"]];
   const text = [["Hesab", "AZ95NUMN38060019447300934417"], ["Əvvəlki qalıq", plain(before)], ["Tarix", "Mədaxil", "Məxaric", "Qarşı tərəf", "VÖEN", "Təyinat"], ...rows.map(([on, came, went, who, voen, about]) => [slash(on), came ? plain(came) : "", went ? plain(went) : "", who, voen, about]), ["Son qalıq", plain(rows.reduce((sum, [, came, went]) => sum + came - went, before))]].map((row) => row.join(";")).join("\r\n");
   writeFileSync(join(FILES, "bank-cixarisi.csv"), `\uFEFF${text}\r\n`);
+}
+// ── The previous program's figures of the last month. The cash is typed in the film; the computers of that month are not kept here, so the debt and its VAT differ. ──
+if (stage === "books") {
+  const place = { legalEntityId, month: monthOf(1) }, { compare } = await api("GET", `${A}/month/compare?organization=${legalEntityId}&month=${place.month}`);
+  const more = { "531.01": -1180, "241.03": 180 };
+  const rows = compare.rows.filter((row) => row.account !== "221.01" && Object.values(row.here).some((sum) => Number(sum) !== 0))
+    .map(({ account, here }) => ({ account, line: "said", opening: null, debit: null, credit: null, closing: (Number(here.closing) + (more[account] ?? 0)).toFixed(2) }));
+  await api("PUT", `${A}/month/compare`, { ...place, rows });
 }
 console.log(JSON.stringify({ stage, legalEntityId, today: TODAY, began: BEGAN }));

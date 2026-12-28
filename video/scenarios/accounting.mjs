@@ -34,6 +34,8 @@ const DEBTOR = (name) => `[data-testid^='debts-party-']:has-text('${name}')`;
 const BILL = (name) => `${tid("eqaime-rows")} [data-testid^='eqaime-']:has-text('${name}')`;
 /** A draft opens in its steps, at the check: the button that posts it. */
 const POST_DRAFT = `${tid("document-post")}, ${tid("command-post")}, ${tid("step-post")}`;
+/** What the express check found, the first of it. */
+const FOUND = `${tid("express-found")} li[data-state='look'], ${tid("express-found")} li[data-state='error'], ${tid("express-found")} li[data-state='stops']`;
 const SOLD = (name) => `[data-testid^='invoice-']:has-text('${name}')`;
 const PERSON = (name) => `${tid("access-list")} button:has-text('${name}')`;
 
@@ -407,6 +409,138 @@ export default {
           "Нашли ошибку позже — не страшно: её исправляют документом нового месяца. Можно и открыть закрытый месяц, про это отдельный урок.",
           "If you find a mistake later, do not worry: it is corrected by a document of the new month. A closed month can also be opened, and there is a separate lesson about that."),
         do: async (p, l, h) => { await show(p, h, tid("ban-dates")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── A closed month with a mistake in it ──────────────────────────────────
+  "accounting-month-open": {
+    route: "/accounting/month", title: v("Bağlı ayda səhv tapdıq", "Нашли ошибку в закрытом месяце", "A Mistake in a Closed Month"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid(`month-${BEFORE}`),
+        voice: v("Bağlı ayda səhv çıxdı: bir mədaxil yazılmayıb. Yuxarıda həmin ayı seçirik. O bağlıdır, sənədlərini dəyişmək qadağandır.",
+          "В закрытом месяце нашлась ошибка: не записан один приход. Выбираем этот месяц вверху. Он закрыт, менять его документы запрещено.",
+          "A mistake turned up in a closed month: one receipt was not written. We choose that month at the top. It is closed, and its documents may not be changed."),
+        do: async (p, l, h) => { await h.holdUntil(0.44); await press(p, h, tid(`month-${BEFORE}`)); await h.sleep(900); await h.holdUntil(0.66); await press(p, h, tid("step-ban")); await waitFor(p, tid("ban-title")); await show(p, h, tid("ban-title")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Ayı açmağa tələsməyin. Sağda daha asan yollar var: qiymət səhvdirsə, düzəliş yazın, sənəd bütövlükdə səhvdirsə, ləğv edin. Hər ikisi yeni ayda yazılır.",
+          "Не спешите открывать месяц. Справа есть пути проще: ошибка в цене — запишите корректировку, неверен весь документ — отмените его. И то и другое пишется новым месяцем.",
+          "Do not hurry to open the month. On the right there are easier ways: a wrong price takes a correction, a wholly wrong document is cancelled. Both are written in the new month."),
+        do: async (p, l, h) => { await press(p, h, tid("ban-open")); await waitFor(p, tid("open-instead")); await h.holdUntil(0.5); await show(p, h, tid("instead-price")); await h.holdUntil(0.72); await show(p, h, tid("instead-whole")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bizdə isə mal həqiqətən keçən ay gəlib, ona görə açırıq. Proqram nəyi yenidən edəcəyinizi qabaqcadan deyir: hansı ayları bağlamaq və qadağanı qaytarmaq.",
+          "А у нас товар действительно пришёл в том месяце, поэтому открываем. Программа заранее говорит, что придётся повторить: какие месяцы закрыть и вернуть запрет.",
+          "In our case the goods really came in that month, so we open it. The program says beforehand what will have to be done again: which months to close, and the ban to put back."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.46); await show(p, h, tid("open-again")); await h.holdUntil(0.84); await show(p, h, tid("open-stays")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Səbəbi yazmaq məcburidir: kim, nə vaxt və niyə açıb, bu, burada həmişəlik qalır. Yazırıq və ayı açırıq.",
+          "Причину написать обязательно: кто, когда и почему открыл, остаётся здесь навсегда. Пишем и открываем месяц.",
+          "The reason is required: who opened it, when and why stays here for good. We write it and open the month."),
+        do: async (p, l, h) => { await type(p, h, "#open-reason", l === "ru" ? "Не записан приход от Kofe İdxal" : l === "en" ? "A receipt from Kofe İdxal was not written" : "Kofe İdxal-dan bir mədaxil yazılmayıb", 0.66); await h.holdUntil(0.84); await press(p, h, tid("open-run")); await waitFor(p, tid("month-run")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Ay açıqdır. Qaiməni öz tarixi ilə yazırıq, sonra buraya qayıdıb «Bağla» basırıq. Proqram dəyişəndən sonrakı sənədləri özü yenidən hesablayır.",
+          "Месяц открыт. Записываем накладную её датой, возвращаемся сюда и нажимаем «Закрыть». Документы после изменения программа пересчитает сама.",
+          "The month is open. We write the invoice with its own date, come back here and press Close. The program counts the documents after the change again by itself."),
+        do: async (p, l, h) => { await show(p, h, tid("month-state")); await h.holdUntil(0.52); await press(p, h, tid("month-run")); await p.locator(`${tid("month-now")} ${tid("month-report")}`).first().waitFor({ timeout: 40000 }).catch(() => missing("month-report")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Sonda qadağanı geri qoyuruq. Vergi bəyannaməsi artıq göndərilibsə və ƏDV dəyişibsə, dəqiqləşdirilmiş bəyannamə göndərməyi unutmayın.",
+          "В конце возвращаем запрет. Если декларация уже отправлена, а НДС изменился, не забудьте отправить уточнённую.",
+          "At the end we put the ban back. If the tax declaration has already been filed and the VAT has changed, do not forget to file a corrected one."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("step-ban")); await waitFor(p, tid("ban-set")); await press(p, h, tid("ban-set")); await waitFor(p, tid("ban-title")); await h.holdUntil(0.6); await show(p, h, tid("ban-title")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── The month beside the previous program ────────────────────────────────
+  "accounting-compare": {
+    route: "/accounting/month/compare", title: v("Ayı köhnə proqramla tutuşdururuq", "Сверяем месяц с прежней программой", "The Month Beside the Previous Program"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("compare-title"),
+        voice: v("Keçidin ilk aylarını iki proqramda aparırlar. Hər ayın sonunda bir sual qalır: rəqəmlər düz gəlirmi? Bu səhifə məhz buna cavab verir.",
+          "Первые месяцы перехода ведут в двух программах. В конце каждого остаётся один вопрос: сходятся ли цифры? На него и отвечает эта страница.",
+          "The first months of moving over are kept in two programs. At the end of each one question is left: do the figures agree? This page answers it."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("compare-month")]); await h.holdUntil(0.58); await show(p, h, tid("compare-row-205.01")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Solda köhnə proqramın rəqəmi, yanında buradakı. Kassanı yazırıq: 850 manat. Düz gəlir. Əl ilə yazmaq istəmirsinizsə, dövriyyə cədvəlini fayl kimi yükləyin.",
+          "Слева цифра прежней программы, рядом здешняя. Пишем кассу: 850 манатов. Сходится. Не хотите набирать руками — загрузите оборотную ведомость файлом.",
+          "On the left is the figure of the previous program, beside it the one from here. We type the cash: 850 manats. It agrees. If you would rather not type, load the turnover sheet as a file."),
+        do: async (p, l, h) => { await h.holdUntil(0.22); await type(p, h, tid("said-221.01-closing"), "850", 0.42); await p.keyboard.press("Tab"); await h.holdUntil(0.6); await show(p, h, tid("state-221.01")); await h.holdUntil(0.76); await top(p); await show(p, h, `label:has(${tid("compare-file")})`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bir sətir narıncıdır: təchizatçılara borc köhnə proqramda 1180 manat çoxdur. Səbəbi sağda axtarırıq. Şirkət həmin ay kompüter alıb, belə alış isə burada hələ aparılmır.",
+          "Одна строка оранжевая: долг поставщикам в прежней программе на 1180 манатов больше. Причину ищем справа. Фирма купила компьютеры, а такие покупки здесь пока не ведутся.",
+          "One row is orange: the debt to suppliers is 1180 manats more in the previous program. We look for the reason on the right. The company bought computers that month, and such purchases are not kept here yet."),
+        do: async (p, l, h) => { await show(p, h, tid("state-531.01")); await h.holdUntil(0.5); await show(p, h, tid("where-531.01")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Məbləği yazırıq: borcda 1180, ƏDV-də 180. Fərq izah olundu, sətirlər yaşıllaşdı. İzahı olmayan fərqi isə hesabın kartında sənəd-sənəd axtarırlar.",
+          "Пишем сумму: в долге 1180, в НДС 180. Разница объяснена, строки позеленели. А необъяснимую разницу ищут в карточке счёта, документ за документом.",
+          "We write the sum: 1180 in the debt, 180 in the VAT. The difference is explained and the rows turn green. A difference with no explanation is looked for in the account's card, document by document."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("outside-531.01")); await type(p, h, `${tid("where-531.01")} input`, "1180", 0.24); await p.keyboard.press("Tab"); await h.sleep(700);
+          await press(p, h, tid("outside-241.03")); await type(p, h, `${tid("where-241.03")} input`, "180", 0.48); await p.keyboard.press("Tab"); await h.holdUntil(0.6); await show(p, h, tid("state-531.01")); await h.holdUntil(0.95);
+        },
+      },
+      {
+        voice: v("ƏDV bəyannaməsini göndərmisinizsə, gününü və məbləğini burada qeyd edin. Ay sonradan açılsa, proqram bunu xatırladacaq.",
+          "Если декларация по НДС отправлена, отметьте здесь день и сумму. Если месяц потом откроют, программа об этом напомнит.",
+          "If the VAT declaration has been filed, note its day and its sum here. If the month is opened later, the program will remind you of it."),
+        do: async (p, l, h) => { await show(p, h, tid("compare-filing")); await h.holdUntil(0.4); await type(p, h, tid("filing-sum"), "406,80", 0.6); await press(p, h, tid("filing-save")); await waitFor(p, tid("filing-said")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Hamısı düz gəlir, baş mühasib imzalayır. Bundan sonra malı, pulu, borcları və ƏDV-ni yalnız burada aparırsınız. Rəqəm dəyişsə, imza özü götürülür.",
+          "Всё сходится, и главный бухгалтер подписывает. Дальше товар, деньги, долги и НДС ведутся только здесь. Если цифра изменится, подпись снимется сама.",
+          "Everything agrees, and the chief accountant signs. From now on the goods, the money, the debts and the VAT are kept only here. If a figure changes, the signature is taken off by itself."),
+        do: async (p, l, h) => { await show(p, h, tid("compare-sign")); await h.holdUntil(0.26); await press(p, h, tid("sign-run")); await waitFor(p, tid("compare-signed")); await h.holdUntil(0.6); await show(p, h, tid("compare-signed")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── Twenty questions to the books, in one press ──────────────────────────
+  "accounting-express": {
+    route: "/accounting/reports/express", title: v("Ekspress-yoxlama: uçotda hər şey qaydasındadırmı?", "Экспресс-проверка: всё ли в порядке в учёте?", "Express Check: Is Everything in Order?"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("express-title"),
+        voice: v("Mühasib hər səhər eyni şeyləri yoxlayır: bir sənəd qalmayıb ki, bank düz gəlir, ƏDV yerindədir? Burada bunu proqram edir. «Yoxla» basırıq.",
+          "Бухгалтер каждое утро проверяет одно и то же: не остался ли документ, сходится ли банк, на месте ли НДС. Здесь это делает программа. Нажимаем «Проверить».",
+          "An accountant checks the same things every morning: is a document left over, does the bank agree, is the VAT in place. Here the program does it. We press Check."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("express-questions")); await h.holdUntil(0.74); await top(p); await press(p, h, tid("express-run")); await waitFor(p, tid("express-count"), 40000); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Yuxarıda neçə yerə baxmalı olduğunuz yazılıb. Hər sətir nə tapıldığını adi sözlə deyir və yanında düymə var. Qalanlar yaşıldır, onları saymağa ehtiyac yoxdur.",
+          "Вверху написано, в скольких местах посмотреть. Каждая строка простыми словами говорит, что нашлось, и рядом стоит кнопка. Остальное зелёное, перебирать его не нужно.",
+          "At the top it says how many places to look at. Every row says in plain words what was found, with a button beside it. The rest is green, and there is no need to go through it."),
+        do: async (p, l, h) => { await show(p, h, tid("express-count")); await h.holdUntil(0.36); await show(p, h, FOUND); await h.holdUntil(0.7); await show(p, h, tid("express-fine-show")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Məsələn, nömrəsi yazılmayan e-qaimələr. Düymə məhz onları açır: nömrəni yazırsınız, qayıdıb yenidən yoxlayırsınız.",
+          "Например, э-гайме без номера. Кнопка открывает именно их: вписываете номер, возвращаетесь и проверяете снова.",
+          "For example, e-invoices without a number. The button opens exactly those: you write the number, come back and check again."),
+        do: async (p, l, h) => { await show(p, h, tid("express-eqaime")); await h.holdUntil(0.46); await press(p, h, tid("express-go-eqaime")); await h.sleep(1200); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bunu hər gün əl ilə etmək lazım deyil. «Hər gecə yoxla» açıq olsa, proqram gecə özü yoxlayır və yeni nəsə tapsa, baş mühasibə yazır.",
+          "Делать это каждый день руками не нужно. Включите «Проверять каждую ночь»: программа проверит сама и, если найдёт новое, напишет главному бухгалтеру.",
+          "There is no need to do this by hand every day. With Check every night on, the program checks by itself and writes to the chief accountant if it finds anything new."),
+        do: async (p, l, h) => { await open(p, "/accounting/reports/express"); await waitFor(p, tid("express-nightly")); await h.holdUntil(0.36); await press(p, h, tid("express-nightly")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bir yoxlama sizə aid deyilsə, «Nəyi yoxlamağı seç» basın və işarəsini götürün. Siyahını bir dəfə qurursunuz, sonra hər səhər bir baxış kifayətdir.",
+          "Если какая-то проверка вам не нужна, нажмите «Выбрать, что проверять» и снимите отметку. Настраивается один раз, а потом каждое утро хватает одного взгляда.",
+          "If some check does not concern you, press Choose what to check and take its mark off. You set the list once, and then one look every morning is enough."),
+        do: async (p, l, h) => { await h.holdUntil(0.16); await press(p, h, tid("express-choose")); await waitFor(p, tid("express-list")); await show(p, h, tid("express-list")); await h.holdUntil(0.6); await show(p, h, tid("express-count")); await h.holdUntil(0.95); },
       },
     ],
   },
