@@ -22,8 +22,9 @@ for film in "$dir"/*.VOICE.mp4; do
   sha256sum "$film" "$poster" | sed -E 's# .*/# #; s#^#SHA #'
   # Anything quiet for 2.5 s is a hole in the lesson; a rehearsal is silent by nature.
   if [ -z "$silent" ]; then
-    holes="$(ffmpeg -hide_banner -i "$film" -af silencedetect=noise=-40dB:d=2.5 -f null - 2>&1 | grep -c silence_start || true)"
-    echo "QUIET $name: $holes"
+    quiet="$(ffmpeg -hide_banner -i "$film" -af silencedetect=noise=-40dB:d=2.5 -f null - 2>&1 | grep -oE 'silence_(start|duration): [0-9.]+' || true)"
+    holes="$(grep -c silence_start <<<"$quiet" || true)"
+    echo "QUIET $name: $holes$(sed -E 's/silence_start:/ at/; s/silence_duration:/ for/' <<<"$quiet" | tr -d '\n')"
     [ "$holes" = 0 ] || { echo "::error::$name has $holes silent stretch(es)"; bad=1; }
   fi
   frozen="$(ffmpeg -hide_banner -i "$film" -vf freezedetect=n=-60dB:d=8 -map 0:v -f null - 2>&1 | grep -oE 'freeze_(start|duration): [0-9.]+' | paste -sd' ' || true)"

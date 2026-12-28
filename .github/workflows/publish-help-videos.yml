@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films. Leave empty for brought films"
+        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films, and a film made again is taken from the run named later. Leave empty for brought films"
         required: false
         default: ""
         type: string
@@ -93,8 +93,8 @@ jobs:
           fi
           for run in $RUN_ID; do
             gh run download "$run" --name films --dir "films-$run"
-            # The same film in two runs is a question for a person, not for this script.
-            for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || { echo "::error::${film##*/} is in two of the runs"; exit 1; }; mv -- "$film" films/; done
+            # A film made again is in two of the runs: the person who named them put the better take last.
+            for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || echo "AGAIN ${film##*/}: the one of $run is taken"; mv -f -- "$film" films/; done
           done
           ls -l films
           node scripts/help-videos/next-manifest.mjs films > masters.sha256

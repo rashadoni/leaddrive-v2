@@ -27674,6 +27674,51 @@ model ErpVatDecision {
   @@map("erp_vat_decisions")
 }
 
+/// «Закрытие месяца» (ERP card 044): what was carried out for a month of an organization. "seen" — the postings it saw; one that came later and is dated in the
+/// month or before it makes the operation «Необходимо повторить». "repost" has no document of its own.
+model ErpMonthOperation {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  /// repost | cost_adjustment
+  operation      String
+  /// done | failed | cancelled
+  state          String
+  documentId     String?
+  seen           Unsupported("pg_snapshot")?
+  problems       Json     @default("[]")
+  authorId       String   @default("")
+  authorName     String   @default("")
+  executedAt     DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, month, operation])
+  @@map("erp_month_operations")
+}
+
+/// The closing that is going on: one of an organization at a time (ERP card 044).
+model ErpMonthRun {
+  organizationId String
+  legalEntityId  String
+  id             String
+  month          DateTime  @db.Date
+  operation      String?
+  from           DateTime? @db.Timestamp(0)
+  after          Json?
+  seen           Unsupported("pg_snapshot")?
+  written        Int       @default(0)
+  done           Int       @default(0)
+  total          Int       @default(0)
+  pass           Int       @default(1)
+  problems       Json      @default("[]")
+  authorId       String    @default("")
+  authorName     String    @default("")
+  startedAt      DateTime  @default(now())
+  touchedAt      DateTime  @default(now())
+
+  @@id([organizationId, legalEntityId])
+  @@map("erp_month_runs")
+}
+
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
 model ErpAdjustmentLine {
   organizationId       String
@@ -27780,6 +27825,7 @@ model ErpPosting {
 
   @@id([organizationId, id])
   @@unique([organizationId, documentId, postingNo], map: "erp_postings_document_no_key")
+  @@index([organizationId, createdAt], map: "erp_postings_created_idx")
   @@map("erp_postings")
 }
 

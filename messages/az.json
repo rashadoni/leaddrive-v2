@@ -805,7 +805,8 @@
     "cashForecast": "Pul 13 həftə çatırmı, hansı həftə çətindir",
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı",
     "accountingOpening": "Qalıqları və borcları köhnə proqramdan köçürmək",
-    "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız"
+    "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
+    "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1475,7 +1476,8 @@
     "accountingOpening": "Başlanğıc qalıqlar",
     "financeBank": "Bank",
     "financeFormer": "Maliyyə icmalı",
-    "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları"
+    "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları",
+    "accountingMonth": "Ayın bağlanması"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -24054,7 +24056,7 @@
     "installationHistory": "Qərar tarixçəsi",
     "installationSaved": "Qərar saxlanıldı",
     "riskNotificationTitle": "İş günü qeydi yoxlanmalıdır",
-    "riskNotificationBody": "Əlçatan qeydləri MTM-də açın.",
+    "riskNotificationBody": "Əlçatan qeydləri «Kadr uçotu»nda açın.",
     "riskReadOnly": "Siz bu qeydi görə bilərsiniz. Qərarı səlahiyyətli rəhbər verir.",
     "riskSelectTeam": "Şöbə",
     "riskSelectEmployee": "Əməkdaş",
@@ -24291,7 +24293,7 @@
     "kindsClose": "Gün növlərini yığ",
     "kindsTitle": "Gün növləri",
     "kindsIntro": "Tabel, hesabat və müraciətlər üçün kodlar və adlar. Onları şirkətin qaydalarına uyğunlaşdırın.",
-    "kindsPayHint": "Ödəniş ilkin olaraq təyin edilməyib. Şirkət qaydalarına görə seçin; burada əməkhaqqı hesablanmır.",
+    "kindsPayHint": "Ödəniş ilkin olaraq təyin edilməyib. Şirkət qaydalarına görə seçin. Maaş «Əmək haqqı» səhifəsində hesablanır.",
     "kindsLoading": "Gün növləri yüklənir…",
     "kindsLoadError": "Gün növlərini yükləmək alınmadı. Səhifəni yeniləyin.",
     "kindsAccessUnavailable": "Uçota giriş dəyişib. Məlumatlar gizlədilib; səhifəni yeniləyin.",
@@ -24755,7 +24757,7 @@
     "hrInactive": "Qeyri-aktivdir",
     "hrAllEmployees": "Bütün əməkdaşlar",
     "hrNormalScope": "Adi giriş dairəsi",
-    "hrGrantUnavailable": "Bu hüququ vermək üçün MTM moduluna giriş tələb olunur.",
+    "hrGrantUnavailable": "Bu adama «Kadr uçotu» açıq deyil. Əvvəlcə onu «Parametrlər → İstifadəçilər»də, adamın kartında açın.",
     "hrInactiveHint": "İstifadəçi qeyri-aktivdir. Yeni hüquq vermək olmaz, mövcud hüququ ləğv etmək olar.",
     "hrGrant": "Giriş ver",
     "hrRevoke": "Girişi ləğv et",
@@ -40465,7 +40467,7 @@
     "monthOpenTimesheet": "Tabeldə aç",
     "monthUnavailable": "Ayın yekunlarını indi hesablamaq olmur. Tabeli açın.",
     "employeeParticipationHint": "Əməkdaşın qeyd etməsinə ehtiyac yoxdursa, söndürün. Növbəti gündən; hesab saxlanılır.",
-    "employeeNotFound": "Əməkdaş tapılmadı. Ola bilsin, MTM agentlərinə keçirilib və ya silinib.",
+    "employeeNotFound": "Əməkdaş tapılmadı. Ola bilsin, «Marşrut & Sahə»yə keçirilib və ya silinib.",
     "employeeLoadFailed": "Əməkdaşı açmaq alınmadı. Səhifəni yeniləyin.",
     "employeeSaveFailed": "Yadda saxlamaq alınmadı. Səhifəni yeniləyin və yenidən cəhd edin.",
     "employeeDateInvalid": "Bu tarixi qeyd etmək olmaz: tarixçə ilə yoxlayın.",
@@ -40515,7 +40517,7 @@
     "employeeCardSaved": "Yadda saxlanıldı",
     "employeeCardHistory": "Əmək tarixçəsi",
     "addEmployeeHireHint": "Boş saxlamaq və sonra kartda qeyd etmək olar.",
-    "addEmployeeEmailTaken": "Bu email artıq istifadə olunur — proqram istifadəçisi və ya MTM agenti.",
+    "addEmployeeEmailTaken": "Bu email artıq istifadə olunur: proqram istifadəçisi və ya «Marşrut & Sahə» agenti.",
     "addEmployeePhoneTaken": "Nömrə artıq mövcud hesabda istifadə olunur. Əməkdaş əlavə etməzdən əvvəl həmin hesabı yoxlamaq lazımdır.",
     "addEmployeePhoneProfile": "Nömrə «{name}» profilində göstərilib.",
     "addEmployeeIdentityTimeHint": "Bu həmin şəxsdirsə, «{name}» profilini Time-a qoşun. Formadakı vəzifə, departament, şöbə və işə qəbul tarixi ayrıca əməkdaş kartında saxlanacaq. Parol onun tətbiqləri üçün ümumi qalacaq.",
@@ -44538,6 +44540,21 @@
           "text": "Bu gündən bütün sənədlər əsldir."
         },
         "trouble": "Hələ öyrənirsiniz? Tələsməyin: istədiyiniz qədər sınaya bilərsiniz."
+      },
+      "monthClose": {
+        "one": {
+          "name": "Ayın sənədlərini yazıb bitirin",
+          "text": "Mədaxil, satış, ödəniş: hamısı yazılıb keçirilsin. Sonra ayı bağlayın."
+        },
+        "two": {
+          "name": "«Bağla» düyməsini basın",
+          "text": "Gec yazılan sənəd varsa, ondan sonrakıların maya dəyəri yenidən hesablanır. Əvvəlki açıq aylar da birlikdə bağlanır."
+        },
+        "three": {
+          "name": "Aylar zolağına baxın",
+          "text": "Bağlanmış aya sənəd yazılsa, orada «yenidən bağlayın» yazılır. Ay özü dəyişmir, düyməni siz basırsınız."
+        },
+        "trouble": "Ay səhvlə bağlandı? Siyahıdakı sənədi açın, səhvi düzəldin və ayı yenidən bağlayın."
       }
     },
     "start": {
@@ -45836,7 +45853,8 @@
         "receipt_correction": "qiymət dəyişikliyi",
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "başlanğıc qalıqlar",
-        "settlement": "köhnə borc"
+        "settlement": "köhnə borc",
+        "month_operation": "reqlament əməliyyatı"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46156,7 +46174,8 @@
         "receipt_correction": "Yeni qiymət uçota nə yazıb?",
         "vat_writeoff": "ƏDV-nin silinməsi uçota nə yazdı?",
         "opening_balance": "Başlanğıc qalıqlar uçota nə yazdı?",
-        "settlement": "Bu qaimə uçota nə yazdı?"
+        "settlement": "Bu qaimə uçota nə yazdı?",
+        "month_operation": "Bu əməliyyat uçota nə yazdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -46181,7 +46200,8 @@
         "receipt_correction": "Qiymət dəyişikliyi",
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "Başlanğıc qalıqlar",
-        "settlement": "Uçotdan əvvəlki qaimə"
+        "settlement": "Uçotdan əvvəlki qaimə",
+        "month_operation": "Reqlament əməliyyatı"
       },
       "groups": {
         "sale_revenue": {
@@ -46676,7 +46696,8 @@
           "short": "avansın ƏDV-si",
           "means": "depozit hesabından"
         }
-      }
+      },
+      "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır."
     },
     "own": {
       "ask": {
@@ -46895,7 +46916,8 @@
         "receipt_correction": "Qiymət dəyişikliyi ləğv olunub",
         "vat_writeoff": "ƏDV silinməsi ləğv olunub",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
-        "settlement": "Köhnə borc ləğv olunub"
+        "settlement": "Köhnə borc ləğv olunub",
+        "month_operation": "Reqlament əməliyyatı ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46917,7 +46939,8 @@
         "receipt_correction": "{party}: qiymət dəyişikliyi ləğv olunub",
         "vat_writeoff": "ƏDV silinməsi ləğv olunub: {party}",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
-        "settlement": "Köhnə borc ləğv olunub: {party}"
+        "settlement": "Köhnə borc ləğv olunub: {party}",
+        "month_operation": "Reqlament əməliyyatı ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47219,7 +47242,8 @@
         "receipt_correction": "təchizatçı qiyməti dəyişib",
         "vat_writeoff": "ƏDV xərcə silinib",
         "opening_balance": "başlanğıc qalıqlar yazılıb",
-        "settlement": "uçotdan əvvəlki qaimə"
+        "settlement": "uçotdan əvvəlki qaimə",
+        "month_operation": "Ay bağlanıb"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -49745,6 +49769,105 @@
         "balancesTodo": "Qalıqları yazın",
         "checkedTodo": "Qalıqları yoxlayın"
       }
+    },
+    "monthClose": {
+      "back": "Mühasibat",
+      "title": "Ayın bağlanması",
+      "organization": "Təşkilat",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "states": {
+        "done": "bağlanıb",
+        "repeat": "yenidən bağlayın",
+        "failed": "səhv var",
+        "skipped": "buraxılıb",
+        "none": "açıqdır",
+        "goes": "davam edir",
+        "before": "uçot olmayıb"
+      },
+      "did": {
+        "done": "hazırdır",
+        "repeat": "yenidən",
+        "failed": "səhv var",
+        "skipped": "buraxılıb",
+        "none": "gözləyir",
+        "goes": "gözləyir"
+      },
+      "counts": "{month} bağlananda nə olacaq?",
+      "counted": "{ofFirst} hesabı",
+      "operations": {
+        "repost": {
+          "name": "Gec yazılan sənədlər",
+          "text": "Varsa, onlardan sonrakı sənədlərin maya dəyəri yenidən hesablanacaq",
+          "done": "Bütün sənədlər günlərin sırası ilə hesablanıb"
+        },
+        "cost_adjustment": {
+          "name": "Malların maya dəyəri",
+          "text": "FİFO ilə o, artıq hesablanıb, yalnız yoxlanacaq",
+          "done": "FİFO ilə hesablanıb, düzəliş lazım deyil"
+        }
+      },
+      "late": "{day} tarixli sənəd sonradan yazılıb",
+      "refused": "{count, plural, one {# sənəd keçirilmədi} other {# sənəd keçirilmədi}}",
+      "elsewhere": "Əməkhaqqını, amortizasiyanı və mənfəət vergisini hələ köhnə proqram hesablayır.",
+      "problem": "{kind} № {number}, {day}",
+      "open": "Aç",
+      "closing": "{month} bağlanır",
+      "closingText": "Bir neçə saniyə çəkir.",
+      "progress": "{total} sənəddən {done}-i hesablanıb",
+      "busy": "İndi {name} bağlayır",
+      "lookAgain": "Yenidən bax",
+      "isClosed": "{month} bağlanıb",
+      "report": "Hesabatı aç",
+      "isOpen": "{month} açıqdır",
+      "isOpenText": "Ayın bütün sənədləri yazılıbsa, bağlayın.",
+      "goesOn": "{month} hələ davam edir",
+      "goesOnText": "İndi bağlasanız, yeni sənəddən sonra yenidən bağlamalı olacaqsınız.",
+      "isAhead": "{month} hələ başlamayıb",
+      "isAheadText": "Onu bağlamaq hələ tezdir.",
+      "again": "Ayı yenidən bağlayın",
+      "againText": "{day} tarixli sənəd ay bağlanandan sonra yazılıb. Ondan sonrakı hər şey yenidən hesablanacaq.",
+      "withErrors": "{month} səhvlə bağlanıb",
+      "withErrorsText": "Sənədi açıb düzəldin və ayı yenidən bağlayın.",
+      "stopped": "Hesablama yarımçıq qalıb: {total} sənəddən {done}-i hazırdır.",
+      "together": "{count, plural, one {Onunla birlikdə bağlanacaq: {months}.} other {Onunla birlikdə daha # ay bağlanacaq: {months}.}}",
+      "fromTo": "{from} başlayaraq, {to} daxil olmaqla",
+      "close": "{whomFirst} bağla",
+      "closeAgain": "{whomFirst} yenidən bağla",
+      "goOn": "Davam et",
+      "readOnly": "Ayı baş mühasib bağlayır.",
+      "mistake": "Sonradan səhv tapsanız",
+      "mistakeText": "Sənədi düzəldin. Ay özü «yenidən bağlayın» deyəcək, siz isə düyməni basacaqsınız.",
+      "sheet": {
+        "close": "Ayın bağlanmasını yerinə yetir",
+        "report": "Əməliyyatların icra edilməsi haqqında hesabat",
+        "calculations": "Arayışlar - hesablaşmalar",
+        "noCalculations": "Bu əməliyyatların arayış-hesablaması yoxdur. Rəqəmləri «Yazılışları göstər» açır.",
+        "month": "Ay",
+        "state": "Vəziyyət:",
+        "states": {
+          "done": "Yerinə yetirilib",
+          "repeat": "Təkrar etmək lazımdır",
+          "failed": "Xətalarla yerinə yetirilib",
+          "skipped": "Buraxılıb",
+          "none": "Yerinə yetirilməyib"
+        },
+        "recount": "Yenidən hesablama tələb olunur, başlanğıc dövr: {month}",
+        "operations": {
+          "repost": "Ay ərzində sənədlərin təkrar keçirilməsi",
+          "cost_adjustment": "Nomenklaturanın dəyərinin düzəlişi"
+        },
+        "entries": "Yazılışları göstər",
+        "run": "Əməliyyatı yerinə yetir",
+        "cancel": "Əməliyyatı ləğv et",
+        "nothing": "Əməliyyat hələ yerinə yetirilməyib"
+      },
+      "checkedAgain": "Bir daha yoxlanacaq",
+      "reasons": {
+        "PRICE_REQUIRED": "Sənəddə malın qiyməti yazılmayıb"
+      },
+      "noBooks": "{atFirst} uçot aparılmayıb",
+      "noBooksText": "Burada uçot {month} başlayır.",
+      "noBooksYet": "İlk sənədi keçirəndən sonra ayı bağlamaq olar."
     }
   },
   "erpSettings": {
@@ -50256,7 +50379,12 @@
       "WORKS_ALREADY": "Firma artıq işləyir: sənədlərini birdən silmək olmaz.",
       "BALANCES_NOT_SIGNED": "Əvvəlcə qalıqların yoxlamasını imzalayın.",
       "STATEMENT_NO_COLUMNS": "Cədvəldə «Debet» və «Kredit» sütunları tapılmadı. Dövriyyə-saldo cədvəli lazımdır.",
-      "STATEMENT_NO_ACCOUNTS": "Cədvəldə heç bir hesab tapılmadı. Hesabların nömrələri birinci sütunda olmalıdır."
+      "STATEMENT_NO_ACCOUNTS": "Cədvəldə heç bir hesab tapılmadı. Hesabların nömrələri birinci sütunda olmalıdır.",
+      "MONTH_BUSY": "Bu ayı indi başqa əməkdaş bağlayır. Bir neçə dəqiqə gözləyin.",
+      "MONTH_AHEAD": "Bu ay hələ başlamayıb.",
+      "MONTH_OPERATION_ABSENT": "Bu ayda belə əməliyyat yoxdur.",
+      "MONTH_ORDER": "Əvvəlcə bundan qabaqkı əməliyyatı yerinə yetirin.",
+      "MONTH_OPERATION_NOT_DONE": "Bu əməliyyat yerinə yetirilməyib, ona görə yazılışı yoxdur."
     }
   },
   "dealFiles": {
@@ -54037,7 +54165,8 @@
       "receipt_correction": "Daxil olmanın düzəlişi",
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
-      "settlement": "Hesablaşma sənədi"
+      "settlement": "Hesablaşma sənədi",
+      "month_operation": "Reqlament əməliyyatı"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -54404,7 +54533,8 @@
       "receipt_correction": "Daxil olmanın düzəlişi",
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
-      "settlement": "Kontragentlə hesablaşma sənədi"
+      "settlement": "Kontragentlə hesablaşma sənədi",
+      "month_operation": "Reqlament əməliyyatı"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

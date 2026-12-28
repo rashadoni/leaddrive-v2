@@ -805,7 +805,8 @@
     "cashForecast": "Will the money last 13 weeks and which week is hard",
     "wePay": "Whom, when and how much to pay, and whether the money is enough",
     "accountingOpening": "Bring balances and debts over from the previous program",
-    "financeBank": "The bank statement, money in and out, your accounts"
+    "financeBank": "The bank statement, money in and out, your accounts",
+    "accountingMonth": "Close a month: what was entered late is counted again"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1475,7 +1476,8 @@
     "accountingOpening": "Opening balances",
     "financeBank": "Bank",
     "financeFormer": "Finance overview",
-    "financeBankFormer": "Payments, bank statement, bank accounts"
+    "financeBankFormer": "Payments, bank statement, bank accounts",
+    "accountingMonth": "Month close"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -24058,7 +24060,7 @@
     "installationHistory": "Decision history",
     "installationSaved": "Decision saved",
     "riskNotificationTitle": "Attendance mark needs review",
-    "riskNotificationBody": "Open your available findings in MTM.",
+    "riskNotificationBody": "Open your available findings in «Personnel».",
     "riskReadOnly": "You can view this finding. A supervisor with write access makes the decision.",
     "riskSelectTeam": "Department",
     "riskSelectEmployee": "Employee",
@@ -24295,7 +24297,7 @@
     "kindsClose": "Collapse day types",
     "kindsTitle": "Day types",
     "kindsIntro": "Codes and names for timesheets, reports and requests. Adapt them to your company rules.",
-    "kindsPayHint": "Pay is not set by default. Set it by company rules; salaries are not calculated here.",
+    "kindsPayHint": "Pay is not set by default. Set it by company rules. Salaries are calculated on the «Pay» page.",
     "kindsLoading": "Loading day types…",
     "kindsLoadError": "Couldn't load the day types. Refresh the page.",
     "kindsAccessUnavailable": "Attendance access has changed. Data is hidden; refresh the page.",
@@ -24759,7 +24761,7 @@
     "hrInactive": "Inactive",
     "hrAllEmployees": "All employees",
     "hrNormalScope": "Standard access scope",
-    "hrGrantUnavailable": "Granting this permission requires access to the MTM module.",
+    "hrGrantUnavailable": "«Personnel» is not open to this person yet. First open it on their card in «Settings → Users».",
     "hrInactiveHint": "This user is inactive. New access cannot be granted; an existing grant can be revoked.",
     "hrGrant": "Grant access",
     "hrRevoke": "Revoke access",
@@ -40469,7 +40471,7 @@
     "monthOpenTimesheet": "Open in the timesheet",
     "monthUnavailable": "This month's totals can't be counted right now. Open the timesheet.",
     "employeeParticipationHint": "Turn off if the person doesn't need to mark attendance. From the next day; the account stays.",
-    "employeeNotFound": "Employee not found. They may have become an MTM field agent or been removed.",
+    "employeeNotFound": "Employee not found. They may have been moved to «Route & Field» or removed.",
     "employeeLoadFailed": "Couldn't open the employee. Refresh the page.",
     "employeeSaveFailed": "Couldn't save. Refresh the page and try again.",
     "employeeDateInvalid": "This date can't be recorded: check it against the history.",
@@ -40519,7 +40521,7 @@
     "employeeCardSaved": "Saved",
     "employeeCardHistory": "Employment history",
     "addEmployeeHireHint": "You can leave it empty and record it later in the card.",
-    "addEmployeeEmailTaken": "This email is already taken — by a program user or an MTM agent.",
+    "addEmployeeEmailTaken": "This email is already taken: by a program user or a «Route & Field» agent.",
     "addEmployeePhoneTaken": "This number is already used by an existing account. Review that account before adding an employee.",
     "addEmployeePhoneProfile": "This number is listed on the profile for {name}.",
     "addEmployeeIdentityTimeHint": "If this is the same person, connect the profile “{name}” to Time. The position, department, section and hire date entered here will be saved to a separate employee card. Their apps will share the same password.",
@@ -44542,6 +44544,21 @@
           "text": "From this day every document is real."
         },
         "trouble": "Still learning? Take your time: you may try as long as you like."
+      },
+      "monthClose": {
+        "one": {
+          "name": "Enter every document of the month",
+          "text": "Receipts, sales, payments: all written and posted. Then close the month."
+        },
+        "two": {
+          "name": "Press “Close”",
+          "text": "If something was entered late, the cost in the documents after it is counted again. Earlier open months are closed together with this one."
+        },
+        "three": {
+          "name": "Watch the row of months",
+          "text": "Enter a document in a closed month and it says “close again”. It does not recount by itself, you press the button."
+        },
+        "trouble": "The month closed with errors? Open the document from the list, correct it and close the month again."
       }
     },
     "start": {
@@ -45840,7 +45857,8 @@
         "receipt_correction": "price change",
         "vat_writeoff": "VAT write-off",
         "opening_balance": "opening balances",
-        "settlement": "an old debt"
+        "settlement": "an old debt",
+        "month_operation": "closing operation"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46160,7 +46178,8 @@
         "receipt_correction": "What did the new price write to the books?",
         "vat_writeoff": "What did the VAT write-off write to the books?",
         "opening_balance": "What did the opening balances write into the books?",
-        "settlement": "What did this invoice write into the books?"
+        "settlement": "What did this invoice write into the books?",
+        "month_operation": "What did this operation write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46185,7 +46204,8 @@
         "receipt_correction": "Price change",
         "vat_writeoff": "VAT write-off",
         "opening_balance": "Opening balances",
-        "settlement": "An invoice before the books began"
+        "settlement": "An invoice before the books began",
+        "month_operation": "Closing operation"
       },
       "groups": {
         "sale_revenue": {
@@ -46680,7 +46700,8 @@
           "short": "VAT of the advance",
           "means": "from the deposit account"
         }
-      }
+      },
+      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted."
     },
     "own": {
       "ask": {
@@ -46899,7 +46920,8 @@
         "receipt_correction": "Price change reversed",
         "vat_writeoff": "VAT write-off taken back",
         "opening_balance": "Opening balances taken back",
-        "settlement": "An old debt taken back"
+        "settlement": "An old debt taken back",
+        "month_operation": "Closing operation taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46921,7 +46943,8 @@
         "receipt_correction": "Price change reversed: {party}",
         "vat_writeoff": "VAT write-off taken back: {party}",
         "opening_balance": "Opening balances taken back",
-        "settlement": "An old debt taken back: {party}"
+        "settlement": "An old debt taken back: {party}",
+        "month_operation": "Closing operation taken back"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47223,7 +47246,8 @@
         "receipt_correction": "the supplier changed the price",
         "vat_writeoff": "VAT was written off to expenses",
         "opening_balance": "opening balances entered",
-        "settlement": "an invoice before the books began"
+        "settlement": "an invoice before the books began",
+        "month_operation": "The month was closed"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -49749,6 +49773,105 @@
         "balancesTodo": "Enter the balances",
         "checkedTodo": "Check the balances"
       }
+    },
+    "monthClose": {
+      "back": "Accounting",
+      "title": "Month close",
+      "organization": "Organization",
+      "noOrganization": "First add an organization in “Companies”.",
+      "states": {
+        "done": "closed",
+        "repeat": "close again",
+        "failed": "has errors",
+        "skipped": "passed over",
+        "none": "open",
+        "goes": "goes on",
+        "before": "no books"
+      },
+      "did": {
+        "done": "done",
+        "repeat": "again",
+        "failed": "error",
+        "skipped": "passed over",
+        "none": "waits",
+        "goes": "waits"
+      },
+      "counts": "What happens when you close {whom}?",
+      "counted": "What is counted for {of}",
+      "operations": {
+        "repost": {
+          "name": "Documents entered late",
+          "text": "If there are any, the cost in the documents after them is counted again",
+          "done": "Every document is counted in the order of its day"
+        },
+        "cost_adjustment": {
+          "name": "Cost of goods",
+          "text": "By FIFO it is counted already, the program only checks it",
+          "done": "Counted by FIFO, nothing to correct"
+        }
+      },
+      "late": "A document of {day} was entered later",
+      "refused": "{count, plural, one {# document was not posted} other {# documents were not posted}}",
+      "elsewhere": "Salaries, depreciation and the profit tax are still counted by the old program.",
+      "problem": "{kind} No. {number}, {day}",
+      "open": "Open",
+      "closing": "Closing {whom}",
+      "closingText": "It takes a few seconds.",
+      "progress": "{done} of {total} counted",
+      "busy": "{name} is closing it now",
+      "lookAgain": "Look again",
+      "isClosed": "{month} is closed",
+      "report": "Open the report",
+      "isOpen": "{month} is open",
+      "isOpenText": "Every document of the month is entered? Close it.",
+      "goesOn": "{month} is not over yet",
+      "goesOnText": "If you close it now, a new document will ask you to close it again.",
+      "isAhead": "{month} has not begun yet",
+      "isAheadText": "It is too early to close it.",
+      "again": "Close {whom} again",
+      "againText": "A document of {day} was entered after the month had been closed. Everything after it is counted again.",
+      "withErrors": "{month} is closed with errors",
+      "withErrorsText": "Open the document, correct it and close the month again.",
+      "stopped": "The count stopped halfway: {done} of {total} are done.",
+      "together": "{count, plural, one {{months} is closed together with it.} other {# more months are closed together with it: {months}.}}",
+      "fromTo": "from {from} to {to}",
+      "close": "Close {whom}",
+      "closeAgain": "Close {whom} again",
+      "goOn": "Go on",
+      "readOnly": "The chief accountant closes the month.",
+      "mistake": "If you find a mistake later",
+      "mistakeText": "Correct the document. The month itself will say “close again”, and you press the button once more.",
+      "sheet": {
+        "close": "Carry out the month close",
+        "report": "Report on the operations carried out",
+        "calculations": "Calculation sheets",
+        "noCalculations": "These operations have no calculation sheets. “Show entries” opens the figures.",
+        "month": "Month",
+        "state": "State:",
+        "states": {
+          "done": "Carried out",
+          "repeat": "To be repeated",
+          "failed": "Carried out with errors",
+          "skipped": "Passed over",
+          "none": "Not carried out"
+        },
+        "recount": "A recount is needed from the period: {month}",
+        "operations": {
+          "repost": "Documents of the month posted again",
+          "cost_adjustment": "Adjustment of the cost of goods"
+        },
+        "entries": "Show entries",
+        "run": "Carry out the operation",
+        "cancel": "Cancel the operation",
+        "nothing": "The operation is not carried out yet"
+      },
+      "checkedAgain": "It is checked once more",
+      "reasons": {
+        "PRICE_REQUIRED": "The document has no price of the goods"
+      },
+      "noBooks": "There were no books in {at}",
+      "noBooksText": "The books here begin in {month}.",
+      "noBooksYet": "A month can be closed once the first document is posted."
     }
   },
   "erpSettings": {
@@ -50260,7 +50383,12 @@
       "WORKS_ALREADY": "The firm works already: its documents cannot be erased at once.",
       "BALANCES_NOT_SIGNED": "First sign the check of the balances.",
       "STATEMENT_NO_COLUMNS": "The columns “Debit” and “Credit” were not found. A trial balance is needed.",
-      "STATEMENT_NO_ACCOUNTS": "No account was found in the table. The numbers of the accounts must stand in the first column."
+      "STATEMENT_NO_ACCOUNTS": "No account was found in the table. The numbers of the accounts must stand in the first column.",
+      "MONTH_BUSY": "Somebody else is closing this month now. Wait a few minutes.",
+      "MONTH_AHEAD": "This month has not begun yet.",
+      "MONTH_OPERATION_ABSENT": "This month has no such operation.",
+      "MONTH_ORDER": "Carry out the operation above it first.",
+      "MONTH_OPERATION_NOT_DONE": "This operation is not carried out, so it has no entries."
     }
   },
   "dealFiles": {
@@ -54041,7 +54169,8 @@
       "receipt_correction": "Receipt correction",
       "vat_writeoff": "VAT write-off",
       "opening_balance": "Opening balances",
-      "settlement": "Settlement document"
+      "settlement": "Settlement document",
+      "month_operation": "Closing operation"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -54408,7 +54537,8 @@
       "receipt_correction": "Receipt correction",
       "vat_writeoff": "VAT write-off",
       "opening_balance": "Opening balances",
-      "settlement": "Settlement document"
+      "settlement": "Settlement document",
+      "month_operation": "Closing operation"
     },
     "operations": {
       "goods": "Goods (invoice)",

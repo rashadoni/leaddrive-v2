@@ -67,6 +67,22 @@ describe("films made outside the recording workflow", () => {
   })
 })
 
+describe("a film made again", () => {
+  it("is taken from the run named later, and the log says so", () => {
+    const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
+    const loop = /for film in "films-\$run"\/\*; do .*; done/.exec(workflow)![0]
+    const root = mkdtempSync(join(tmpdir(), "films-"))
+    for (const [run, text] of [["1", "first take"], ["2", "second take"]] as const) {
+      mkdirSync(join(root, `films-${run}`)); writeFileSync(join(root, `films-${run}`, "x.az.VOICE.mp4"), text)
+    }
+    mkdirSync(join(root, "films"))
+    const said = execFileSync("bash", ["-euo", "pipefail", "-c", `for run in 1 2; do ${loop}; done`], { cwd: root, encoding: "utf8" })
+    expect(readFileSync(join(root, "films", "x.az.VOICE.mp4"), "utf8")).toBe("second take")
+    expect(said.trim()).toBe("AGAIN x.az.VOICE.mp4: the one of 2 is taken")
+    rmSync(root, { recursive: true, force: true })
+  })
+})
+
 describe("the voice and the camera", () => {
   it("each machine is given the voice of the very lessons it films", () => {
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
@@ -161,15 +177,23 @@ describe("the narration", () => {
     }
     tool("edge-tts", `echo "$@" >> "${asked}"; for last; do :; done; echo sound > "$last"`)
     tool("ffprobe", "echo 60")
+    // The free voice leaves a second of silence after its last word: every phrase is cut to what is said.
+    tool("ffmpeg", `for last; do :; done; echo "cut $*" > "$last"`)
     execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "ru", "personnel-reports"], { env: { NODE_ENV: "test", PATH: bin }, stdio: "pipe" })
     const calls = readFileSync(asked, "utf8").trim().split("\n")
     expect(calls).toHaveLength(7)
     for (const call of calls) expect(call).toMatch(/^--voice ru-RU-SvetlanaNeural --rate=\+25% --file \S+scene-0\d\.mp3\.txt --write-media \S+scene-0\d\.mp3\.part$/)
     expect(readdirSync(made).sort()).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `scene-0${n}.mp3`))
+    for (const file of readdirSync(made)) expect(readFileSync(join(made, file), "utf8")).toMatch(/^cut .*silenceremove=\S+,areverse,silenceremove=\S+,areverse /)
   })
 })
 
 describe("who films what", () => {
+  it("waits for the run that is filming instead of stopping it: it is another session's work", () => {
+    const flow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    expect(flow).toMatch(/\nconcurrency:\n {2}group: record-personnel-lessons-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/)
+  })
+
   const every = async () => Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-"))
 
   it("gives every lesson of every language to one machine, and no machine more than it can film in an hour", async () => {
