@@ -4,6 +4,8 @@ const ALLOWED_DEMO_REQUEST_ORIGINS = new Set([
   // verified. CORS compares the exact page origin, not the eventual target.
   "https://www.leaddrivecrm.org",
   "https://new.leaddrivecrm.org",
+  // The same site under its short address, opened there without a redirect (owner, 2026-12-28).
+  "https://leaddrive.app",
   // biznesdoktoru.az — the owner's agency site that sells the same products
   // (owner, 2026-11-18): its «Demo istəyirəm» form posts here too.
   "https://biznesdoktoru.az",
