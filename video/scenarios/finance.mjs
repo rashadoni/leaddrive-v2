@@ -353,12 +353,12 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("monthly-skip")); await h.holdUntil(0.62); await h.moveTo([tid("monthly-stop")]); await h.holdUntil(0.95); },
       },
       {
-        route: "/invoices?view=monthly", ready: tid("monthly-raise"),
         voice: v("Qiymətləri hamıya birdən qaldırmaq üçün siyahıya qayıdırıq. Faizi və ayı seçirik, hər müştərinin əvvəlki və yeni məbləği görünür. İstəsəniz, müştərilərə məktub da gedir. Tətbiq edirik.",
           "Чтобы поднять цены сразу всем, возвращаемся к списку. Выбираем процент и месяц: у каждого клиента видны прежняя и новая сумма. Если хотите, клиентам уйдёт и письмо. Применяем.",
           "To raise prices for everybody at once, we go back to the list. We choose the per cent and the month: each customer shows the old sum and the new one. If you wish, a letter goes to the customers too. We apply it."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.14); await press(p, h, tid("monthly-raise")); await waitFor(p, tid("raise")); await h.holdUntil(0.4); await show(p, h, `${tid("raise")} label >> nth=1`);
+          await top(p); await h.holdUntil(0.06); await press(p, h, tid("monthly-back")); await waitFor(p, tid("monthly-raise"), 15000);
+          await h.holdUntil(0.24); await press(p, h, tid("monthly-raise")); await waitFor(p, tid("raise")); await h.holdUntil(0.4); await show(p, h, `${tid("raise")} label >> nth=1`);
           await h.holdUntil(0.66); await show(p, h, tid("raise-tell")); await h.holdUntil(0.88); await press(p, h, tid("raise-go")); await h.holdUntil(0.98);
         },
       },
