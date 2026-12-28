@@ -21,9 +21,9 @@ export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(l
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
- * finance-more-film-seed.mjs. Films that need different things are filmed on different machines of one run.
+ * finance-more-film-seed.mjs, and the two of the workshop — workshop-film-seed.mjs. Films that need different things are filmed on different machines of one run.
  */
-export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds" }
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "warehouse-production": "workshop", "warehouse-output-cost": "made" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
@@ -40,7 +40,7 @@ export function filmPlan(lessons, languages) {
   const parts = [], section = sectionOf(all[0])
   if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
   if (new Set(all.map((one) => OWNER_MONEY.includes(one))).size > 1) throw new Error("the films about the owner's money are filmed in a run of their own")
-  if (section === "warehouse") parts.push({ name: "warehouse", clock: "", lessons: all })
+  if (section === "warehouse") for (const more of new Set(all.map((one) => MORE[one]))) parts.push({ name: parts.length ? `warehouse-${parts.length + 1}` : "warehouse", clock: "", lessons: all.filter((one) => MORE[one] === more) })
   else if (section === "finance" || section === "accounting") {
     for (const more of new Set(all.map((one) => MORE[one]))) {
       const same = all.filter((one) => MORE[one] === more)

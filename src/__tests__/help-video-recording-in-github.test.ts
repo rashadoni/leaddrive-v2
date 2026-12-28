@@ -315,6 +315,16 @@ describe("who films what", () => {
     expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale", "finance-e-qaime", "finance-whatsapp"].map(more)).toEqual(["finance", "warehouse", "", "", "eqaime", "whatsapp"])
   })
 
+  // The orders of the workshop, and its boxes already received (ERP cards 047a, 047b): each film has a state of its own.
+  it("films the workshop on machines of its own, with its orders added to the warehouse's example", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    expect(all).toEqual(expect.arrayContaining(["warehouse-production", "warehouse-output-cost"]))
+    expect(filmPlan("warehouse-sales warehouse-production warehouse-output-cost", "az").include.map((one) => one.lessons)).toEqual(["warehouse-sales", "warehouse-production", "warehouse-output-cost"])
+    const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
+    expect(["warehouse-production", "warehouse-output-cost"].map(more)).toEqual(["workshop", "made"])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('workshop|made) node scripts/help-video/workshop-film-seed.mjs "$SITE" "$more"')
+  })
+
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {
     const lessons = await every()
     for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)

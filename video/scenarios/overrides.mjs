@@ -52,6 +52,7 @@ import inboxSections from "./inbox-sections.mjs";
 import finance from "./finance.mjs";
 import ownerMoney from "./owner-money.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
+import workshop from "./workshop.mjs";
 import accounting from "./accounting.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
@@ -1076,6 +1077,7 @@ export default {
   ...finance,
   ...ownerMoney,
   ...warehouseAccounting,
+  ...workshop,
   ...accounting,
   ...eventsSurveys,
   ...personCards,
