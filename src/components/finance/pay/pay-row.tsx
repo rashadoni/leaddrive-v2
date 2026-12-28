@@ -9,16 +9,18 @@ import { Button } from "@/components/ui/button"
 import { Face } from "@/components/invoices/board/kit"
 import { rowClass, ROW_BUTTON } from "@/components/invoices/board/invoice-row"
 import type { PayAccount, PayRow } from "@/lib/finance/pay/board"
+import type { EnvelopeOf } from "@/lib/finance/envelopes/plan"
 import type { PayRequisites } from "@/lib/finance/pay/store"
 import { cn } from "@/lib/utils"
 import { useBooksOpen } from "../books-strip"
 import { askPay, PAY_API, PAY_TONE, pagePath, payState, Requisites, usePayWords } from "./kit"
 import { NoAccountYet } from "./requisites-form"
+import { envelopeOfRow, SetAside } from "../funds/pay-from"
 import { PayNow } from "./pay-now"
 
 const WARM = "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
 
-export function PayRowView({ row, first, open, canWrite, director, accounts, card, onOpen, onDone }: {
+export function PayRowView({ row, first, open, canWrite, director, accounts, envelopes, card, onOpen, onDone }: {
   row: PayRow
   first: boolean
   /** The payment's form stands under the row. */
@@ -27,6 +29,7 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
   /** An administrator: a refused payment is theirs to take back, not to put right. */
   director: boolean
   accounts: readonly PayAccount[]
+  envelopes: readonly EnvelopeOf[]
   card: PayRequisites | null
   onOpen: (open: boolean) => void
   onDone: () => void
@@ -49,6 +52,8 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
     } catch (error) { toast.error(words.refusal(error)) } finally { setBusy(false) }
   }
 
+  // Money was set aside for it: said under it before anybody asks whether there is enough.
+  const kept = ["late", "week", "later", "ask"].includes(row.group) && !row.books ? envelopeOfRow(row, envelopes) : null
   const look = <Button asChild variant="outline" className={ROW_BUTTON}><Link href={href}><Eye aria-hidden />{t("act.open")}</Link></Button>
   const payable = row.group === "late" || row.group === "week" || row.group === "later"
   const button = payable && row.books ? (booksOpen ? <Button asChild variant="outline" className={ROW_BUTTON}><Link href={row.books.payHref} data-testid="row-pay-there"><Landmark aria-hidden />{words.books("pay.act")}</Link></Button> : look)
@@ -82,10 +87,11 @@ export function PayRowView({ row, first, open, canWrite, director, accounts, car
         </div>
         {button}
       </div>
+      {!open && kept && <div className="-mt-1 mb-2 px-2 @[760px]:pl-[72px]"><SetAside envelope={kept} sum={row.balance} /></div>}
       {open && payable && !row.books && (
         <div className="mx-1 mb-2.5 mt-0.5 rounded-2xl bg-muted/60 p-4 @container @[760px]:mx-2 @[760px]:p-5">
           <div className="grid gap-x-9 gap-y-5 @[720px]:grid-cols-2">
-            <PayNow row={row} accounts={accounts} onClose={() => onOpen(false)} onDone={() => { onOpen(false); onDone() }} />
+            <PayNow row={row} accounts={accounts} envelopes={envelopes} onClose={() => onOpen(false)} onDone={() => { onOpen(false); onDone() }} />
             <div><p className="mb-1 text-sm font-semibold text-muted-foreground">{t("requisites.title")}</p><Requisites card={card} row={row} missing={<NoAccountYet companyId={row.party.companyId} payKey={row.key} onSaved={onDone} />} /></div>
           </div>
         </div>

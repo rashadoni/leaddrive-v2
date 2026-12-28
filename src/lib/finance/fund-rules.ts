@@ -19,10 +19,9 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
-import { AggregateVersionConflictError, isUniqueConstraintError } from "@/lib/event-platform"
 import { organizationToday } from "@/lib/finance/today"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
-import { FundChangedConcurrentlyError, recordFundMovementInTx } from "@/lib/finance/fund-movement"
+import { moveFundOnce, recordFundMovementInTx } from "@/lib/finance/fund-movement"
 
 export const PERCENT_RULE = "revenue_percentage"
 export const MONTHLY_RULE = "fixed_monthly"
@@ -36,7 +35,7 @@ export const FROM_MONTH = "rule_month"
 export const PAYMENT_TAKEN_BACK = "rule_reversal"
 /** A month further back than this is not paid in any more: a rule that was off that long starts again from now. */
 export const MAX_MONTHS_BACK = 12
-const PAYMENTS_PER_RUN = 500
+const PAYMENTS_PAGE = 500
 /** A payment deleted later than this after its share went in keeps the share: the fund has long lived with it. */
 const TAKE_BACK_WITHIN_DAYS = 366
 
@@ -129,27 +128,6 @@ export interface FundRulesRun {
 
 type Rule = { id: string; name: string; fundId: string; triggerType: string; percentage: number | null; fixedAmount: number | null; activeSince: Date }
 
-/**
- * One movement in its own transaction (one movement of a fund per transaction — fund-movement.ts). A key already
- * written means another run counted it: nothing to do. A fund another writer moved at the same instant is asked again.
- * A new writer of a fund's money does the same: `runWithTenant`, not the bypass.
- */
-async function moveOnce(orgId: string, work: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<boolean> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      // Always as the organization itself, never under the all-organizations bypass the finance job runs in: the
-      // projection's policy knows only `app.org_id` (migration 20260901100000_fund_event_source_pilot), and the
-      // commit check, reading it as the application, would not find the row and refuse the movement.
-      return await runWithTenant(orgId, () => prisma.$transaction(work)) as boolean
-    } catch (error) {
-      if (isUniqueConstraintError(error)) return false
-      if (error instanceof AggregateVersionConflictError || error instanceof FundChangedConcurrentlyError) continue
-      throw error
-    }
-  }
-  return false
-}
-
 /** Every rule of the organization's active funds, once: what payments and months owe, and what deleted payments take back. */
 export async function runFundRules(orgId: string, now: Date = new Date()): Promise<FundRulesRun> {
   const run: FundRulesRun = { deposits: 0, takenBack: 0 }
@@ -178,13 +156,22 @@ export async function runFundRules(orgId: string, now: Date = new Date()): Promi
 }
 
 async function payInShares(orgId: string, rule: Rule, currency: string, lang: Lang): Promise<number> {
-  const payments = await prisma.invoicePayment.findMany({
-    where: { organizationId: orgId, currency, createdAt: { gte: rule.activeSince } },
-    select: { id: true, amount: true, invoice: { select: { invoiceNumber: true } } },
-    orderBy: { createdAt: "asc" },
-    take: PAYMENTS_PER_RUN,
-  })
-  if (payments.length === 0) return 0
+  let deposits = 0
+  // Every payment since the rule is on, page by page: read as one page, the 501st payment and all after it were never counted.
+  for (let last: string | null = null; ;) {
+    const payments: { id: string; amount: Prisma.Decimal; invoice: { invoiceNumber: string } }[] = await prisma.invoicePayment.findMany({
+      where: { organizationId: orgId, currency, createdAt: { gte: rule.activeSince } },
+      select: { id: true, amount: true, invoice: { select: { invoiceNumber: true } } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: PAYMENTS_PAGE, ...(last ? { cursor: { id: last }, skip: 1 } : {}),
+    })
+    if (payments.length > 0) deposits += await payInShare(orgId, rule, payments, lang)
+    if (payments.length < PAYMENTS_PAGE) return deposits
+    last = payments[payments.length - 1].id
+  }
+}
+
+async function payInShare(orgId: string, rule: Rule, payments: readonly { id: string; amount: Prisma.Decimal; invoice: { invoiceNumber: string } }[], lang: Lang): Promise<number> {
   const counted = new Set((await prisma.fundTransaction.findMany({
     where: { organizationId: orgId, relatedType: FROM_PAYMENT, relatedId: { in: payments.map((payment) => `${rule.id}:${payment.id}`) } },
     select: { relatedId: true },
@@ -195,7 +182,7 @@ async function payInShares(orgId: string, rule: Rule, currency: string, lang: La
     if (counted.has(key)) continue
     const share = shareOf(payment.amount, rule.percentage!)
     if (!share) continue
-    const moved = await moveOnce(orgId, async (tx) => {
+    const moved = await moveFundOnce(orgId, async (tx) => {
       // The payment may have been deleted between the read and now: no share of what is not there.
       const still = await tx.invoicePayment.findFirst({ where: { id: payment.id, organizationId: orgId }, select: { id: true } })
       if (!still) return false
@@ -222,7 +209,7 @@ async function payInMonths(orgId: string, rule: Rule, orgSettings: unknown, now:
   for (const month of months) {
     const key = `${rule.id}:${month}`
     if (paid.has(key)) continue
-    const moved = await moveOnce(orgId, async (tx) => {
+    const moved = await moveFundOnce(orgId, async (tx) => {
       await recordFundMovementInTx(tx, {
         orgId, fundId: rule.fundId, type: "auto_allocation", amount: new Prisma.Decimal(String(rule.fixedAmount)).toFixed(4),
         description: movementText.month(lang, rule.name, month),
@@ -263,7 +250,7 @@ async function takeBackDeletedPayments(orgId: string, now: Date, lang: Lang): Pr
   for (const share of gone) {
     if (back.has(share.relatedId)) continue
     const ruleName = ruleNames.get(share.relatedId!.split(":")[0]) ?? (share.description ?? "").split(":")[0]
-    const moved = await moveOnce(orgId, async (tx) => {
+    const moved = await moveFundOnce(orgId, async (tx) => {
       const fund = await tx.fund.findFirst({ where: { id: share.fundId, organizationId: orgId, isActive: true }, select: { currentBalance: true } })
       if (!fund) return false
       const owed = new Prisma.Decimal(String(share.amount))

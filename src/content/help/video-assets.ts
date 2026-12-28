@@ -261,7 +261,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "finance-forecast",
       "finance-what-if",
       "finance-letter",
-      "finance-funds",
+      // «finance-funds» showed «Fondlar», which became «Ayrılmış pul» (2026-12-28): it returns with the film of the new screen.
     ],
   },
   { slug: "finance-cycle-client", routes: [] },

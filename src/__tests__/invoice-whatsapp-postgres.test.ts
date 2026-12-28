@@ -369,6 +369,18 @@ pgDescribe("reminders from the company's own WhatsApp number on a real Postgres"
     expect((await answer(card(request("/api/v1/invoices/d"), id("d")))).body.data).toMatchObject({ whatsapp: true, reminders: [{ channel: "whatsapp", status: "sent", byItself: false }] })
   })
 
+  it("a customer a person gave time to stands unticked in «remind the late ones» until the day comes", async () => {
+    await working()
+    const since = new Date(Date.now() - 3_600_000)
+    const said = async (key: string, reminderPlan: Record<string, unknown>) => {
+      await invoice(key, { reminderPlan: { days: [3], since: since.toISOString(), ...reminderPlan } })
+      await bypass(() => prisma.invoiceReminder.create({ data: { organizationId: ORG, invoiceId: key, sentBy: "u", channel: "whatsapp", status: "read", createdAt: new Date(Date.now() - 5 * DAY), repliedAt: new Date(since.getTime() - 60_000) } }))
+    }
+    await said("a", { on: true, again: iso(due(3)) }); await said("b", { on: false }); await said("c", { on: true, again: iso(due(0)) })
+    const { rows } = (await answer(late(request("/api/v1/invoices/remind"), {}))).body.data
+    expect(Object.fromEntries(rows.map((row: { id: string; answered: boolean; putOff: string | null }) => [row.id, [row.answered, row.putOff]]))).toEqual({ a: [false, iso(due(3))], b: [false, "never"], c: [false, null] })
+  })
+
   it("the page counts what arrived and what was paid after it; who may not read the inbox sees no words", async () => {
     await working()
     await invoice("a"); await invoice("b")

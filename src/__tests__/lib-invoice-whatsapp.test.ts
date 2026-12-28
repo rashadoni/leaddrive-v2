@@ -3,7 +3,7 @@
  * what the invoice says, who gets a letter instead and why, how a person's word moves the plan, and what it costs.
  */
 import { describe, expect, it } from "vitest"
-import { duePlanDay, heldByAnswer, nextPlanDay, readReminderPlan } from "@/lib/invoices/reminder-plan"
+import { duePlanDay, heldByAnswer, nextPlanDay, putOff, readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { costWords } from "@/lib/invoices/whatsapp/price"
 import { letterReason, readWhatsappSetting, readyLocales, wayOf, whatsappState, type ReminderSender, type TextRow, type WrittenInvoice } from "@/lib/invoices/whatsapp/sender"
 import { kindOf, reminderSentence, REMINDER_LOCALES, TEXT_KINDS, textBody, textDefinition } from "@/lib/invoices/whatsapp/texts"
@@ -97,6 +97,17 @@ describe("a person's word moves the plan", () => {
     expect(heldByAnswer(plan, "2026-12-18T10:00:00.000Z")).toBe(true)
     expect(heldByAnswer({ ...plan, since: "2026-12-18T11:00:00.000Z" }, "2026-12-18T10:00:00.000Z")).toBe(false)
     expect(heldByAnswer({ ...plan, since: "2026-12-18T09:00:00.000Z" }, new Date("2026-12-18T10:00:00.000Z"))).toBe(true)
+  })
+
+  it("what a person said after the answer keeps the customer out of one press over all the late ones", () => {
+    const [plan, replied, since] = [readReminderPlan({ on: true, days: [3] }), "2026-12-28T06:24:00.000Z", "2026-12-28T07:00:00.000Z"]
+    expect(putOff({ ...plan, since, again: "2026-12-31" }, replied, "2026-12-28")).toBe("2026-12-31")
+    // The day has come: they are written to as before.
+    expect(putOff({ ...plan, since, again: "2026-12-31" }, replied, "2026-12-31")).toBeNull()
+    expect(putOff({ ...plan, on: false, since }, replied, "2026-12-28")).toBe("never")
+    // Answered again after that, or never answered: there is nothing said yet.
+    expect(putOff({ ...plan, since, again: "2026-12-31" }, "2026-12-29T06:00:00.000Z", "2026-12-29")).toBeNull()
+    expect(putOff({ ...plan, on: false }, null, "2026-12-28")).toBeNull()
   })
   it("what is stored and unreadable is dropped, not guessed", () => {
     expect(readReminderPlan({ on: true, days: [3], skip: ["3"], again: "soon", since: 5 })).toEqual({ on: true, days: [3] })

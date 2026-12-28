@@ -1,4 +1,6 @@
 /** One payment of «Biz ödəyirik» with everything its page shows (docs/mockups/we-pay). Inside the tenant scope of the route. */
+import type { EnvelopeOf } from "@/lib/finance/envelopes/plan"
+import { envelopesToPayFrom } from "@/lib/finance/envelopes/store"
 import { prisma } from "@/lib/prisma"
 import { loadAccountsNow } from "@/lib/finance/accounts-now"
 import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
@@ -28,6 +30,8 @@ export interface PayCard {
   rule: PayApproval
   approver: string | null
   accounts: PayAccount[]
+  /** Money set aside that it may be taken from. */
+  envelopes: EnvelopeOf[]
   requisites: PayRequisites
   files: { id: string; name: string; mime: string; size: number }[]
   eqaime: PayCardEQaime | null
@@ -73,7 +77,7 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
   const scene = await payScene(orgId, now)
   await markOverdue(orgId, scene.today)
   const admins: { id: string; name: string | null; email: string }[] = await prisma.user.findMany({ where: { organizationId: orgId, role: "admin", isActive: true }, select: { id: true, name: true, email: true }, take: 2 })
-  const base = { today: dayOf(scene.today), own: scene.own, rule: scene.rule, approver: admins.length === 1 ? admins[0].name || admins[0].email : null, accounts: await loadAccountsNow(orgId) }
+  const base = { today: dayOf(scene.today), own: scene.own, rule: scene.rule, approver: admins.length === 1 ? admins[0].name || admins[0].email : null, accounts: await loadAccountsNow(orgId), envelopes: await envelopesToPayFrom(orgId, dayOf(scene.today)) }
   const requisitesOf = async (party: PayRow["party"]) => [...(await loadRequisites(reader, [party])).values()][0]
   const yearStart = new Date(Date.UTC(scene.today.getUTCFullYear(), 0, 1))
   const toSupplier = async (row: PayRow, billId: string | null) => {

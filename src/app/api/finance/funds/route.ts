@@ -9,13 +9,12 @@ import { kafkaFundBalances, readFundBalanceSource, withBalanceOrigin } from "@/l
 import {
   AggregateVersionConflictError,
   IdempotencyConflictError,
-  appendDomainEvent,
-  eventProducerVersion,
   findCommandReceipt,
   hashCanonicalJson,
   isUniqueConstraintError,
   storeCommandReceipt,
 } from "@/lib/event-platform"
+import { openFundInTx } from "@/lib/finance/fund-write"
 import { withRlsAuth } from "@/lib/with-rls"
 
 const COMMAND_TYPE = "finance.OpenFund.v1"
@@ -118,64 +117,9 @@ export const POST = withRlsAuth(
         const existingReceipt = await findCommandReceipt(tx, receiptIdentity)
         if (existingReceipt) return existingReceipt
 
-        // Suppress the rollback-compatibility triggers: this artifact writes
-        // state, canonical event and projection in this same transaction.
-        await tx.$executeRawUnsafe("SET LOCAL app.event_source_write = 'on'")
-        await tx.$executeRawUnsafe("SET LOCAL app.event_projection_write = 'on'")
-        const created = await tx.fund.create({
-          data: {
-            organizationId: auth.orgId,
-            name,
-            description: normalizedCommand.description,
-            targetAmount: exactTarget,
-            currency,
-            color: normalizedCommand.color,
-            createdBy: auth.userId,
-          },
-        })
-        const appended = await appendDomainEvent(tx, {
-          organizationId: auth.orgId,
-          domain: "finance",
-          aggregateType: "fund",
-          aggregateId: created.id,
-          expectedVersion: 0,
-          eventType: "finance.fund-opened.v1",
-          source: "urn:leaddrive:finance",
-          dataSchema: "urn:leaddrive:schema:finance.fund-opened:v1",
-          classification: "confidential",
-          subjectRef: `fund/${created.id}`,
-          correlationId,
-          causationId: commandId,
-          commandId,
-          producer: "finance-api",
-          producerVersion: eventProducerVersion(),
-          data: {
-            fundId: created.id,
-            currency,
-            openingBalance: "0.0000",
-            targetAmount: normalizedCommand.targetAmount,
-            name,
-            description: normalizedCommand.description,
-            color: normalizedCommand.color,
-            isActive: true,
-            legacyBootstrap: false,
-          },
-          occurredAt: created.createdAt,
-        })
-        await tx.fundBalanceProjection.create({
-          data: {
-            organizationId: auth.orgId,
-            fundId: created.id,
-            projectionVersion: 1,
-            buildKey: `live-${created.id}`,
-            status: "active",
-            balance: 0,
-            currency,
-            aggregateVersion: appended.aggregateVersion,
-            lastEventId: appended.eventId,
-            evidence: { source: "live-command", eventId: appended.eventId },
-            promotedAt: new Date(),
-          },
+        const { fund: created, ...appended } = await openFundInTx(tx, {
+          orgId: auth.orgId, name, description: normalizedCommand.description, targetAmount: exactTarget, currency,
+          color: normalizedCommand.color, createdBy: auth.userId, commandId, correlationId,
         })
         const normalizedFund = normalizeFundRow(created)
         const receiptFund = {

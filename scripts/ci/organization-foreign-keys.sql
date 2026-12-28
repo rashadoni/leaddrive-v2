@@ -275,6 +275,7 @@ BEGIN
     'form_submissions',
     'formula_validation_rules',
     'fund_balance_projections',
+    'fund_plans',
     'fund_rules',
     'fund_transactions',
     'funds',

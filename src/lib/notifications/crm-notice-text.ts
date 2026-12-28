@@ -585,6 +585,18 @@ export function upcomingDeadlinesNotice(input: { toPay: number; awaiting: number
   })
 }
 
+type EnvelopeShortWords = { name: string; lack: number; currency: string; days: number }
+
+/** Money set aside will not be enough by its day (src/lib/finance/envelopes/notice.ts). */
+export function envelopeShortNotice(one: EnvelopeShortWords): NoticeText {
+  const lack = (locale: Locale) => sumIn(locale, one.lack, one.currency)
+  return say({
+    az: { title: `«${one.name}» üçün ayrılan pul çatmır`, message: `${lack("az")} çatmır, ${one.days > 0 ? `${daysIn.az(one.days)} qalıb` : "son gün bu gündür"}` },
+    ru: { title: `Не хватает отложенного: «${one.name}»`, message: `Не хватает ${lack("ru")}, ${one.days > 0 ? `осталось ${daysIn.ru(one.days)}` : "срок сегодня"}` },
+    en: { title: `Not enough set aside: “${one.name}”`, message: `${lack("en")} missing, ${one.days > 0 ? `${daysIn.en(one.days)} left` : "due today"}` },
+  })
+}
+
 type PaymentOrderWords = { number: string; counterparty: string; amount: number; currency: string; state: "executed" | "pending" }
 
 export function paymentOrderNotice(order: PaymentOrderWords): NoticeText {
@@ -678,6 +690,13 @@ export function upcomingDeadlinesLetter(input: { toPay: FinanceDue[]; awaiting: 
       groups: [...group(TO_PAY[locale], input.toPay), ...group(AWAITING[locale], input.awaiting)],
       open: OPEN_IN_CRM[locale],
     }
+  }
+}
+
+export function envelopeShortLetter(one: EnvelopeShortWords): FinanceLetterText {
+  return (locale) => {
+    const { title, message } = envelopeShortNotice(one)(locale)
+    return { subject: `${title}: ${message}`, title, groups: [{ lines: [{ icon: "💰", text: message }] }], open: OPEN_IN_CRM[locale] }
   }
 }
 

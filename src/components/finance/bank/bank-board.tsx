@@ -21,6 +21,7 @@ import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { useBank, useExpenses, useFinanceAccess } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
 import { BooksStrip, useBooksOpen } from "../books-strip"
+import { BankEnvelopeAsks } from "../funds/asks"
 import { AccountsView } from "./accounts-view"
 import { BankHero, type HeroMode } from "./bank-hero"
 import { useBankWords } from "./kit"
@@ -37,7 +38,7 @@ export function BankBoard() {
   const books = useTranslations("financeBooks")
   const params = useSearchParams()
   const { canWrite, canDelete } = useFinanceAccess()
-  const { data, isError, refetch } = useBank("todo", null)
+  const { data, isError, refetch, dataUpdatedAt } = useBank("todo", null)
   const booksOpen = useBooksOpen()
   // Every account is kept in the accounting: its statement is uploaded and answered there, and nothing is asked here.
   const there = !!data && data.accounts.length > 0 && data.accounts.every((account) => account.inBooks)
@@ -106,6 +107,7 @@ export function BankBoard() {
         <BankHero data={data} sure={sure} asks={asks.length} mode={mode} canWrite={canWrite} onMode={setMode} onAnswer={() => go({ view: "questions" })}
           there={there || (sure.length + asks.length === 0 && (data.books?.waiting ?? 0) > 0)} booksOpen={booksOpen} onDoubt={(ids) => setDoubted((now) => new Set([...now, ...ids]))} onAccount={(id) => go({ view: "money", account: id, currency: null, category: null, side: null, period: null })} />
         {data.books && data.books.waiting > 0 && sure.length + asks.length > 0 && <BooksStrip testId="bank-books" title={books("bank.title")} text={books("bank.waits", { count: data.books.waiting })} act={books("bank.act")} href={BOOKS_PLACES.statement} />}
+        <BankEnvelopeAsks stamp={dataUpdatedAt} canWrite={canWrite} />
         <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 justify-self-start rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:grid max-[640px]:w-full max-[640px]:grid-cols-2 dark:bg-muted">
           {views.map((id) => (
             <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => go({ view: id, ...(id === "money" ? {} : { account: null, currency: null, category: null, side: null, period: null }) })}

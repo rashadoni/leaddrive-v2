@@ -17,6 +17,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { BillPaymentRefused, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
 import { billRefused } from "@/lib/finance/bill-http"
 import { BillError, createBill, recordBillPaymentInTx, takeBillPaymentOff, updateBill, type BillFields, type NewBill } from "@/lib/finance/bill-store"
+import { giveBackSoon, ofBillPayment, ofOrder as ofCarriedOrder, takeForPayment } from "@/lib/finance/envelopes/actions"
 import { alongEQaime, billOfEQaime, EQaimeBillError } from "@/lib/finance/e-qaime-bill"
 import { consentState, readKey, readPayApproval, type ConsentState, type PayApproval } from "@/lib/finance/pay/board"
 import { startMonthly } from "@/lib/finance/pay/monthly"
@@ -205,7 +206,9 @@ export async function savePayApproval(orgId: string, userId: string | null, from
 // ─── The money ───────────────────────────────────────────────────────────────
 
 /** `place` — one of our accounts, «cash», or null: nobody said. An order is paid whole: its `amount` may be left out. */
-export interface PayMoney { amount: string | number | null; place: string | null; date: string; reference?: string | null }
+export interface PayMoney { amount: string | number | null; place: string | null; date: string; reference?: string | null; /** The envelope of «Ayrılmış pul» it was kept in. */ envelope?: string | null }
+/** What the envelope gave for it, and what is left there. */
+export type TakenFrom = Awaited<ReturnType<typeof takeForPayment>>
 
 /**
  * A bill's payment by hand asks for the consent first; an administrator who pays has given it. `beside`: the orders that
@@ -231,7 +234,7 @@ const dayOf = (text: string): Date => {
 }
 
 /** «Ödədim, yaz». The answer names the payment, so that it can be taken back at once. */
-export async function recordPay(actor: PayActor, key: string, money: PayMoney): Promise<{ paymentId: string }> {
+export async function recordPay(actor: PayActor, key: string, money: PayMoney): Promise<{ paymentId: string; taken: TakenFrom }> {
   const { kind, id } = target(key)
   const date = dayOf(money.date)
   const [cash, bankAccountId] = money.place === "cash" ? [true, null] : [false, money.place]
@@ -245,7 +248,7 @@ export async function recordPay(actor: PayActor, key: string, money: PayMoney): 
     await notifyBillPaymentRecorded({
       id: applied.bill.id, billNumber: applied.bill.billNumber, vendorName: applied.bill.vendorName, paymentAmount: decimalToNumber(applied.payment.amount), remainingBalance: applied.balanceDue.toNumber(), currency: applied.payment.currency,
     }, actor.orgId)
-    return { paymentId: applied.payment.id }
+    return { paymentId: applied.payment.id, taken: await take(actor, money, ofBillPayment(applied.payment.id), decimalToNumber(applied.payment.amount)) }
   }
   const order = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$executeRaw`SELECT 1 FROM "payment_orders" WHERE "id" = ${id} AND "organizationId" = ${actor.orgId} FOR UPDATE`
@@ -266,11 +269,19 @@ export async function recordPay(actor: PayActor, key: string, money: PayMoney): 
     return (await executePaymentOrderInTx(tx, { orgId: actor.orgId, orderId: id, at: date, userId: actor.userId })).order
   })
   await notifyPaymentOrderExecuted({ id: order.id, orderNumber: order.orderNumber, counterpartyName: order.counterpartyName, amount: order.amount, currency: order.currency, purpose: order.purpose }, actor.orgId)
-  return { paymentId: id }
+  return { paymentId: id, taken: await take(actor, money, ofCarriedOrder(order.id, order.executedAt ?? date), order.amount) }
 }
+const take = (actor: PayActor, money: PayMoney, head: string, amount: number): Promise<TakenFrom> =>
+  money.envelope ? takeForPayment({ orgId: actor.orgId, userId: actor.userId, admin: admin(actor) }, money.envelope, head, amount) : Promise.resolve(null)
 
 /** «Geri al»: the payment is off the bill, or the order is no longer carried out. An administrator's. */
 export async function takePayBack(actor: PayActor, key: string, paymentId: string): Promise<void> {
+  await takeOff(actor, key, paymentId)
+  // What was taken for it returns to its envelope.
+  giveBackSoon(actor.orgId)
+}
+
+async function takeOff(actor: PayActor, key: string, paymentId: string): Promise<void> {
   const { kind, id } = target(key)
   if (kind === "order") { await undoPaymentOrder(actor.orgId, actor.userId, id); return }
   try {
@@ -297,7 +308,7 @@ async function each(keys: readonly string[], act: (key: string) => Promise<{ pay
   return result
 }
 export const agreeToMany = (actor: PayActor, keys: readonly string[]) => each(keys, (key) => answerConsent(actor, key, "yes", null))
-export const payMany = (actor: PayActor, keys: readonly string[], money: Omit<PayMoney, "amount">) => each(keys, (key) => recordPay(actor, key, { ...money, amount: null }))
+export const payMany = (actor: PayActor, keys: readonly string[], money: Omit<PayMoney, "amount" | "envelope">) => each(keys, (key) => recordPay(actor, key, { ...money, amount: null }))
 
 // ─── Writing one ─────────────────────────────────────────────────────────────
 

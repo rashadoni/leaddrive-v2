@@ -17,7 +17,7 @@ import type { Locale } from "@/i18n/routing"
 import { sendEmail } from "@/lib/email"
 import { APP_URL } from "@/lib/domains"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
-import {
+import { envelopeShortLetter, envelopeShortNotice,
   billPaymentLetter,
   billPaymentNotice,
   overduePaymentsLetter,
@@ -162,6 +162,15 @@ export async function notifyUpcomingDeadlines(bills: FinanceDue[], invoices: Fin
       text: upcomingDeadlinesNotice({ toPay: bills.length, awaiting: invoices.length }),
       type: "info", kind: "finance.deadlines", entityType: "finance",
     },
+  })
+}
+
+/** An envelope that will not be full by its day: told once a day it is due (src/lib/finance/envelopes/notice.ts). */
+export async function notifyEnvelopeShort(one: { id: string; name: string; lack: number; currency: string; days: number }, orgId: string) {
+  await sendToChannels(orgId, {
+    category: (settings) => settings.advance,
+    letter: envelopeShortLetter(one), icon: "💰", path: financeNoticePath("fund", one.id)!,
+    bell: { text: envelopeShortNotice(one), type: "warning", kind: "fund.short", entityType: "fund", entityId: one.id },
   })
 }
 

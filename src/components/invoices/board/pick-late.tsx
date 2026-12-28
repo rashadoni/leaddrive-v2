@@ -28,7 +28,7 @@ const reach = (row: LateRow) => row.way === "whatsapp" || !!row.customer.email
 
 export function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const words = useInvoiceWords()
-  const { t, money, locale } = words
+  const { t, money, day, locale } = words
   const say = useTranslations("invoiceWhatsapp")
   const [whom, setWhom] = useState<WhomToRemind | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
@@ -42,7 +42,7 @@ export function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () 
   useEffect(() => {
     let live = true
     askInvoices<WhomToRemind>(URL).then(
-      (answer) => { if (live) { setWhom(answer); setPicked(new Set(answer.rows.filter((row) => reach(row) && !row.answered).map((row) => row.id))) } },
+      (answer) => { if (live) { setWhom(answer); setPicked(new Set(answer.rows.filter((row) => reach(row) && !row.answered && !row.putOff).map((row) => row.id))) } },
       (error) => { if (live) { toast.error(words.refusal(error)); close.current() } },
     )
     return () => { live = false }
@@ -110,7 +110,7 @@ export function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () 
 
   const chosen = whom?.rows.filter((row) => picked.has(row.id)) ?? []
   const messages = chosen.filter((row) => row.way === "whatsapp").length
-  const how = (row: LateRow) => (row.answered ? t("bulk.answered") : row.way === "whatsapp" ? "WhatsApp" : !row.customer.email ? t("bulk.noEmail") : whom?.working ? `${t("bulk.letter")}${row.why ? `: ${say(`why.${row.why}`)}` : ""}` : row.customer.email)
+  const how = (row: LateRow) => (row.answered ? t("bulk.answered") : row.putOff ? (row.putOff === "never" ? t("bulk.never") : t("bulk.later", { day: day(row.putOff) })) : row.way === "whatsapp" ? "WhatsApp" : !row.customer.email ? t("bulk.noEmail") : whom?.working ? `${t("bulk.letter")}${row.why ? `: ${say(`why.${row.why}`)}` : ""}` : row.customer.email)
   return (
     <div className="grid content-start gap-3" data-testid="pick-late">
       <p className="text-[#dcc9ba]"><b className="font-semibold text-[#fff8f2]">{t("bulk.who")}</b> {t(whom?.working ? "bulk.whatWhatsapp" : "bulk.what")}</p>
@@ -125,7 +125,7 @@ export function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () 
                 <span className="col-[2/-1] flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13.5px] text-[#dcc9ba]">
                   <span className="shrink-0">{t("state.late", { days: row.late ?? 0 })},</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {!row.answered && row.way === "whatsapp" && <img src="/icons/documents/whatsapp.svg" alt="" className="h-[18px] w-[18px]" />}
+                  {!row.answered && !row.putOff && row.way === "whatsapp" && <img src="/icons/documents/whatsapp.svg" alt="" className="h-[18px] w-[18px]" />}
                   <span className="min-w-0 [overflow-wrap:anywhere]">{how(row)}</span>
                 </span>
               </label>

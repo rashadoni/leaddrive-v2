@@ -68,10 +68,10 @@ const board = (over: Partial<PayBoardAnswer> = {}): PayBoardAnswer => ({
   today: "2026-12-28", currency: "AZN", rows: [LATE, ASK, WEEK, USD, NEW, PAID, NO],
   dues: [{ currency: "AZN", total: 10800, count: 3, late: 4800, lateCount: 1, buckets: [4800, 6000, 0, 0] }, { currency: "USD", total: 320, count: 1, late: 0, lateCount: 0, buckets: [0, 0, 320, 0] }],
   accounts: [{ id: "acc-1", name: "Nümunə Bank ··4821", currency: "AZN", amount: 6000, on: "2026-12-26" }, { id: "acc-2", name: "Dollar hesabı", currency: "USD", amount: null, on: null }],
-  money: { cash: 6000, on: "2026-12-26", unknown: [], left: -4800, shortOn: "2026-12-30" }, rule: 1000, mayRule: true, approver: "Kamal Əliyev", requisites: { "c-late": CARD }, empty: false, earlier: true, truncated: false, books: null, ...over,
+  money: { cash: 6000, on: "2026-12-26", unknown: [], left: -4800, shortOn: "2026-12-30" }, rule: 1000, mayRule: true, approver: "Kamal Əliyev", requisites: { "c-late": CARD }, empty: false, earlier: true, truncated: false, books: null, envelopes: [], ...over,
 })
 const card = (of: PayRow, over: Partial<PayCard> = {}): PayCard => ({
-  row: of, version: "2026-12-20T00:00:00.000Z", today: "2026-12-28", own: "AZN", rule: 1000, approver: "Kamal Əliyev", accounts: board().accounts, requisites: CARD, files: [], eqaime: null, payments: [], history: [{ at: "2026-12-01T08:00:00.000Z", kind: "came", by: "Aynur", note: null, amount: null }],
+  row: of, version: "2026-12-20T00:00:00.000Z", today: "2026-12-28", own: "AZN", rule: 1000, approver: "Kamal Əliyev", accounts: board().accounts, requisites: CARD, envelopes: [], files: [], eqaime: null, payments: [], history: [{ at: "2026-12-01T08:00:00.000Z", kind: "came", by: "Aynur", note: null, amount: null }],
   category: null, notes: null, addedBy: "Aynur Həsənova", addedAt: "2026-12-01T08:00:00.000Z", issueDate: "2026-12-01", monthlyId: null, supplier: { year: 1180, last: { amount: 1180, at: "2026-11-05" } }, ...over,
 })
 
@@ -200,6 +200,23 @@ describe("the list", () => {
     await act(async () => said[0].action!.onClick())
     await settle()
     expect(sent.at(-1)).toMatchObject({ method: "DELETE", path: "/api/finance/pay/bill-late/payments/p-1" })
+  })
+
+  it("says the money is set aside, takes it from the envelope with the payment, and from another only when pressed", async () => {
+    const kept = [{ id: "f-late", name: "Şirkət late", kind: "other" as const, currency: "AZN", sum: 3000, due: null }, { id: "f-tax", name: "Vergilər", kind: "tax" as const, currency: "AZN", sum: 900, due: null }]
+    answers["GET /api/finance/pay"] = board({ envelopes: kept })
+    answers["POST /api/finance/pay/bill-late/payments"] = { paymentId: "p-1", taken: { name: "Şirkət late", amount: 3000, left: 0 } }
+    answers["POST /api/finance/pay/bill-week/payments"] = { paymentId: "p-2", taken: null }
+    await show(PayBoard)
+    expect([...document.querySelectorAll('[data-testid="set-aside"]')].map((one) => text(one))).toEqual(["3 000 ₼ «Şirkət late» zərfindədir, 1 800 ₼ sərbəst puldan gedəcək."])
+    await press(at("row-pay", payRow("bill-late")))
+    await press(at("pay-go"))
+    expect(sent[0]).toMatchObject({ path: "/api/finance/pay/bill-late/payments", body: { amount: 4800, envelope: "f-late" } })
+    await press(at("row-pay", payRow("bill-week")))
+    expect(at("pay-envelope")).toBeNull()
+    await press(at("pay-envelope-open"))
+    await press(at("pay-go"))
+    expect(sent.at(-1)!.body).not.toHaveProperty("envelope")
   })
 
   it("says that an account is short, and a refusal in words where it was asked", async () => {
