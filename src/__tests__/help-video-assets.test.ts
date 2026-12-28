@@ -183,16 +183,19 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     const wizard = getHelpVideoForPath("/contracts/new", "az")!
     expect(getHelpVideoPlaylist(wizard, "az", wizard).map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
   })
-  it("the finance overview plays both whole cycles and then every tab; recurring invoices play their own film", () => {
+  it("the finance panel plays both whole ways and then every screen; the screens with an address play their own film", () => {
     // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы».
-    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "finance-receivables", "finance-bills", "finance-payment-orders", "finance-bank", "finance-funds", "finance-recurring"]
+    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "invoices", "finance-receivables", "finance-recurring", "finance-bills", "finance-payment-orders", "finance-bank", "finance-funds"]
     for (const locale of LOCALES) {
       const overview = getHelpVideoForPath("/finance", locale)!
       expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)
       for (const film of path) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(30)
     }
     expect(getHelpVideoForPath("/invoices/recurring", "az")?.slug).toBe("finance-recurring")
-    expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri ilə tam dövrə")
+    for (const [at, slugs] of Object.entries({ "/invoices": ["invoices", "finance-receivables", "finance-recurring"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank"] })) {
+      expect(getHelpVideoPlaylist(getHelpVideoForPath(at, "az")!, "az").map((film) => film.slug), at).toEqual(slugs)
+    }
+    expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri: hesabdan pula qədər")
     expect(formatHelpVideoTitle("finance-bank", "ru")).toBe("Выписка банка")
   })
   it("«Söhbət analitikası»: the queue, a call's card and the operators are one list, opened from either screen", () => {
@@ -423,10 +426,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-service-desk",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-finance-all",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261228-service-desk",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261228-finance-all",
     )
   })
 
