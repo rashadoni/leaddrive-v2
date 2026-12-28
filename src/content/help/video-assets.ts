@@ -236,12 +236,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
   },
   { slug: "portal-users", routes: ["/settings/portal-users"] },
   { slug: "settings-voip", routes: ["/settings/voip"] },
-  // The invoices have three films of one address: a new invoice, who owes us, and what repeats every month.
-  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring"] },
+  // The invoices have four films of one address: a new invoice, who owes us, what repeats every month, the reminders in WhatsApp.
+  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring", "finance-whatsapp"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
   // Finance (filmed anew 2026-12-28 on its new screens and a made-up advertising firm). The panel — the module's first
-  // item — plays the whole path: a customer's way and a supplier's way first, then each screen. «Biz ödəyirik» and «Bank»
-  // have addresses of their own; the funds are still a tab of /finance, so their film is found from this list.
+  // item — plays the whole path: a customer's way and a supplier's way first, then each screen, the settings last.
   {
     slug: "finance",
     routes: ["/finance"],
@@ -253,15 +252,18 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "invoices",
       "finance-receivables",
       "finance-recurring",
+      "finance-whatsapp",
       "finance-bills",
       "finance-payment-orders",
       "finance-bank",
       "finance-bank-many",
       "finance-expenses",
+      "finance-funds",
+      "finance-e-qaime",
       "finance-forecast",
       "finance-what-if",
       "finance-letter",
-      // «finance-funds» showed «Fondlar», which became «Ayrılmış pul» (2026-12-28): it returns with the film of the new screen.
+      "finance-settings",
     ],
   },
   { slug: "finance-cycle-client", routes: [] },
@@ -271,8 +273,10 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-payment-orders", routes: [] },
   { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-bank-many", "finance-expenses"] },
   { slug: "finance-bank-many", routes: [] },
-  { slug: "finance-funds", routes: [] },
+  { slug: "finance-funds", routes: ["/finance/funds", "/finance/funds/*"], helpSlugs: ["finance-funds"] },
+  { slug: "finance-e-qaime", routes: ["/finance/e-qaime", "/finance/e-qaime/*"], helpSlugs: ["finance-e-qaime"] },
   { slug: "finance-recurring", routes: ["/invoices/recurring"] },
+  { slug: "finance-whatsapp", routes: ["/invoices/whatsapp"], helpSlugs: ["invoice-whatsapp"] },
   // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
   // the expense check inside «Bank», the price of a discount inside a quote, profit by product.
   { slug: "finance-forecast", routes: ["/finance/forecast"], more: ["finance-what-if", "finance-letter"] },
@@ -545,7 +549,9 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-payment-orders": "The Director's Consent",
   "finance-bank": "The Bank Statement",
   "finance-bank-many": "One Transfer, Several Invoices",
-  "finance-funds": "Funds",
+  "finance-funds": "Money Set Aside",
+  "finance-e-qaime": "E-qaimə: Answer, Pay, Check",
+  "finance-whatsapp": "Payment Reminders in WhatsApp",
   "finance-recurring": "The Same Invoice Every Month",
   "finance-forecast": "Cash Forecast",
   "finance-what-if": "What If…",
@@ -981,7 +987,10 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-payment-orders": { az: "Rəhbərin razılığı", ru: "Согласие руководителя" },
   "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
   "finance-bank-many": { az: "Bir köçürmə, bir neçə hesab", ru: "Один перевод за несколько счетов" },
-  "finance-funds": { az: "Fondlar", ru: "Фонды" },
+  "finance-funds": { az: "Ayrılmış pul", ru: "Отложенные деньги" },
+  "finance-e-qaime": { az: "E-qaimə: cavab, ödəniş, yoxlama", ru: "E-qaimə: ответ, оплата, проверка" },
+  "finance-whatsapp": { az: "WhatsApp ilə ödəniş xatırlatmaları", ru: "Напоминания об оплате в WhatsApp" },
+  "finance-settings": { az: "Maliyyə parametrləri", ru: "Настройки финансов" },
   "finance-recurring": { az: "Hər ay eyni hesab", ru: "Один и тот же счёт каждый месяц" },
 }
 
