@@ -150,7 +150,7 @@ export interface GoodsGlance { documents: { id: string; number: string; state: D
 export interface OpeningHome {
   legalEntityId: string; legalEntityName: string; openingOn: string | null; today: string; costFrom: string | null
   /** The day the goods entered before stand on, when no day is chosen yet. */ goodsOn: string | null
-  sections: SectionGlance[]; goods: GoodsGlance; table: AssistantRow[]; totals: { debit: string; credit: string; difference: string }
+  sections: SectionGlance[]; goods: GoodsGlance; table: AssistantRow[]; /** What stands on each account itself, not folded: 217.АВ has an account under it and is written to all the same. */ entered: { account: string; debit: string; credit: string }[]; totals: { debit: string; credit: string; difference: string }
   /** Payments the CRM took before the day and no document has yet (rule CH-08). */ paymentsWait: number
 }
 interface Entered { documentId: string; account: string; debit: string; credit: string }
@@ -193,7 +193,7 @@ export async function readOpeningHome(orgId: string, legalEntityId: string): Pro
       documents: goods.map(({ id, number, state }) => ({ id, number, state })), items: new Set(stock.map((row) => row.itemId)).size, warehouses: new Set(stock.flatMap((row) => row.warehouseId ?? [])).size, total: sum(stock), posted: worth,
       uncosted: units(worth) > 0n && !entered.some((one) => posted.has(one.documentId)),
     },
-    table: assistantTable(chart, entered), totals: assistantTotals(entered), paymentsWait,
+    table: assistantTable(chart, entered), entered: entered.map(({ account, debit, credit }) => ({ account, debit, credit })), totals: assistantTotals(entered), paymentsWait,
   }
 }
 
@@ -263,7 +263,7 @@ export function openingMoney(section: OpeningSection, head: { legalEntityId: str
 
 interface Context { orgId: string; userId: string; legalEntityId: string; openingOn: string; now: string; invoiceOf: ReadonlyMap<string, string> }
 /** Two people at one organization's balances queue: a row of debts and its row of the VAT are written together. */
-const hold = async (tx: Tx, orgId: string, legalEntityId: string) => {
+export const holdOpening = async (tx: Tx, orgId: string, legalEntityId: string) => {
   await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'")
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_opening:${orgId}:${legalEntityId}`}))`
 }
@@ -384,7 +384,7 @@ export async function writeOpening(orgId: string, userId: string, section: Openi
   let id = ""
   try {
     await inTransaction(async (tx: Tx) => {
-      await hold(tx, orgId, legalEntityId)
+      await holdOpening(tx, orgId, legalEntityId)
       const head = await headOf(tx, orgId, legalEntityId, section)
       if ((head?.updatedAt.toISOString() ?? "") !== input.updatedAt) throw new ErpRefusal("DOCUMENT_STALE", 409)
       const before = head ? await linesOf(tx, orgId, head.id) : []
@@ -435,7 +435,7 @@ export async function pressOpening(orgId: string, userId: string, section: Openi
   const [stood, now] = await Promise.all([readOpening(orgId, legalEntityId, section), organizationNow(orgId)])
   try {
     await inTransaction(async (tx: Tx) => {
-      await hold(tx, orgId, legalEntityId)
+      await holdOpening(tx, orgId, legalEntityId)
       const head = await headOf(tx, orgId, legalEntityId, section)
       if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
       if (action === "post") {
@@ -477,7 +477,7 @@ export async function writeOpeningDay(orgId: string, userId: string, legalEntity
   const [entity, now] = await Promise.all([entityOf(orgId, legalEntityId), organizationNow(orgId)])
   const before = dayOf(entity.openingOn)
   await inTransaction(async (tx: Tx) => {
-    await hold(tx, orgId, legalEntityId)
+    await holdOpening(tx, orgId, legalEntityId)
     await tx.erpLegalEntity.updateMany({ where: { organizationId: orgId, id: legalEntityId }, data: { openingOn: asDay(openingOn), updatedAt: new Date() } })
     const context: Context = { orgId, userId, legalEntityId, openingOn, now, invoiceOf: new Map() }
     const year = Number(openingOn.slice(0, 4))

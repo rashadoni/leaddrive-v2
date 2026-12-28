@@ -44497,6 +44497,51 @@
           "text": "The invoice is paid through the bank, and its VAT is in «VAT of the month»."
         },
         "trouble": "Another rate or VAT account? Open the «Sheet» look."
+      },
+      "openingCheck": {
+        "one": {
+          "name": "Open the trial balance of the old program",
+          "text": "You need the trial balance of the day of the balances. Write the figures or load the Excel file."
+        },
+        "two": {
+          "name": "Find what does not agree",
+          "text": "On the right you see what is missing and where to correct it."
+        },
+        "three": {
+          "name": "Sign",
+          "text": "The program remembers who checked and when."
+        },
+        "trouble": "It does not agree and you know why? Sign with the difference and say why."
+      },
+      "openingQuestions": {
+        "one": {
+          "name": "Look at the invoice",
+          "text": "It was paid before the work here began, and its VAT was not taken."
+        },
+        "two": {
+          "name": "Check the tax return",
+          "text": "If this VAT is in it already, it must not be taken again."
+        },
+        "three": {
+          "name": "Press the answer",
+          "text": "The program takes the sum itself or asks about it no more."
+        },
+        "trouble": "A mistake? Press “Undo” under the answer and choose again."
+      },
+      "openingStart": {
+        "one": {
+          "name": "Decide about the trial documents",
+          "text": "Erase them or keep them: the program does not choose."
+        },
+        "two": {
+          "name": "Check what stays",
+          "text": "Goods, companies, contracts and rules are never erased."
+        },
+        "three": {
+          "name": "Begin to work",
+          "text": "From this day every document is real."
+        },
+        "trouble": "Still learning? Take your time: you may try as long as you like."
       }
     },
     "start": {
@@ -49504,6 +49549,205 @@
           "whole": "Check the amount",
           "number": "Type a number"
         }
+      },
+      "begin": {
+        "enter": "Enter the balances",
+        "check": "Check against the old program",
+        "start": "Begin to work"
+      },
+      "check": {
+        "title": "Do the figures agree?",
+        "text": "Take the trial balance of {day} from the old program and write its figures here.",
+        "load": "Load from Excel",
+        "loaded": "{count, plural, one {# account} other {# accounts}} read",
+        "empty": "There are no balances here yet. Enter them in the first step. If the firm is new and has none, just sign the check.",
+        "has": "What do we have?",
+        "owes": "What do we owe?",
+        "old": "In the old program",
+        "here": "Entered here",
+        "difference": "Difference",
+        "account": "account {code}",
+        "add": "Add another account",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "others": "{count, plural, one {The old program has # more account we do not keep here yet.} other {The old program has # more accounts we do not keep here yet.}}",
+        "show": "Show",
+        "hide": "Hide",
+        "notNumber": "Not a number",
+        "unsaid": "enter the figure",
+        "agrees": "agrees",
+        "less": "less here",
+        "over": "more here",
+        "allAgree": "Everything agrees",
+        "agreed": "{agreed} of {compared} agree",
+        "missing": "{name}: {sum} is missing here",
+        "extra": "{name}: {sum} too much here",
+        "decided": "You have already decided what to do about it.",
+        "decide": "Decide",
+        "questions": "{count, plural, one {# sum of VAT needs your decision} other {# sums of VAT need your decision}}",
+        "questionsText": "The money is paid, the VAT is not taken yet.",
+        "sign": "Sign the check",
+        "signText": "You may sign with a difference too, then you say why. The program evens nothing by itself.",
+        "signNew": "There are no balances and nothing to compare. Sign if the firm is new.",
+        "signButton": "The balances are checked",
+        "signWithReason": "Sign with the difference",
+        "why": "Why does it not agree?",
+        "whyExample": "For example: the bank corrects the balance in January",
+        "chief": "The chief accountant or the administrator signs.",
+        "void": "The balances changed after they were signed. Check them again and sign anew.",
+        "signed": "The balances are checked",
+        "signedWith": "Signed with a difference in {count, plural, one {# account} other {# accounts}}:",
+        "signedText": "Change a balance and the signature goes: you check again.",
+        "toStart": "Next: begin to work",
+        "print": "Print the sheet",
+        "stops": {
+          "drafts": "{count, plural, one {# section is still a draft.} other {# sections are still drafts.}} Put it into the books first.",
+          "open": "Open the balances",
+          "vat": "First decide what to do with the VAT of the old program.",
+          "numbers": "One of the fields is not a number. Correct it."
+        },
+        "things": {
+          "goods": "Goods in stock",
+          "cash": "Cash desk",
+          "bank": "Bank account",
+          "deposit": "VAT deposit account",
+          "customers": "Buyers owe us",
+          "inputVat": "VAT not taken yet",
+          "splitVat": "VAT of the advances",
+          "advanceOut": "We paid in advance",
+          "suppliers": "We owe the suppliers",
+          "advanceIn": "Advances of the buyers",
+          "budget": "VAT owed to the budget"
+        },
+        "hints": {
+          "goods": "Check the quantities and the cost of the goods.",
+          "cash": "Count what was in the cash desk that evening.",
+          "bank": "Look at the closing balance of that day in the bank statement.",
+          "deposit": "Look at the balance of the deposit account on the tax portal.",
+          "customers": "A sale or its payment is probably missing.",
+          "inputVat": "One invoice is probably missing.",
+          "splitVat": "Check the advances of the buyers and the VAT in them.",
+          "advanceOut": "Check the advances you paid to the suppliers.",
+          "suppliers": "An invoice or its payment is probably missing.",
+          "advanceIn": "Check who paid you in advance.",
+          "budget": "Compare with the last VAT return.",
+          "other": "The balance of this account is entered by hand."
+        },
+        "go": {
+          "goods": "Open the goods",
+          "cash": "Open the money",
+          "bank": "Open the money",
+          "deposit": "Open the money",
+          "customers": "Open the debts of buyers",
+          "advanceIn": "Open the advances",
+          "suppliers": "Open our debts",
+          "advanceOut": "Open the advances",
+          "budget": "Open the budget"
+        },
+        "sheet": {
+          "title": "Comparison of the balances",
+          "account": "Account",
+          "name": "Name",
+          "old": "By the old program",
+          "here": "Entered",
+          "debit": "Dt",
+          "credit": "Kt",
+          "difference": "Difference",
+          "total": "Total",
+          "add": "Add an account"
+        },
+        "voidBy": "The earlier signature: {name}."
+      },
+      "questions": {
+        "back": "The check against the old program",
+        "title": "What to do with this VAT?",
+        "text": "Sums from the old program that you decide on",
+        "none": "There are no such sums: nothing to decide.",
+        "done": "Back to the check",
+        "why": "What does it mean?",
+        "take": "Take it in {month}",
+        "takeText": "The sum goes into the VAT of that month and makes the tax smaller.",
+        "filed": "Already in a tax return",
+        "filedText": "The program will not take this sum again. The same VAT does not go twice.",
+        "gap": "A difference without an invoice",
+        "gapFigures": "account {account}: was {old}, entered {here}",
+        "paper": "invoice No. {number} of {day}",
+        "paperNoDay": "invoice No. {number}",
+        "noPaper": "invoice without a number",
+        "paidText": "The money is paid, but the old program did not take the VAT.",
+        "gapText": "The old program has this sum, your invoices do not.",
+        "gapOver": "Your invoices have more VAT than the old program had.",
+        "addInvoice": "Add the invoice",
+        "fixInvoices": "Correct the invoices",
+        "leave": "Leave as entered",
+        "said": "Decided by {name}, {day}",
+        "undo": "Undo",
+        "chief": "The chief accountant or the administrator decides."
+      },
+      "start": {
+        "noTrial": "There are no trial documents",
+        "noTrialText": "There is nothing to erase: you begin on a clean sheet.",
+        "trial": "{count, plural, one {There is # trial document here. What to do with it?} other {There are # trial documents here. What to do with them?}}",
+        "trialText": "They were made while you were learning.",
+        "erase": "Erase, it was a trial",
+        "eraseText": "You begin on a clean sheet",
+        "keep": "Keep, they are real",
+        "keepText": "All of them stay in the books",
+        "earlier": "{count, plural, one {# document stands before the first day. It changes the balances you checked.} other {# documents stand before the first day. They change the balances you checked.}}",
+        "goes": "Goes",
+        "stays": "Stays",
+        "goesDocuments": "{count, plural, one {# document and its entries} other {# documents and their entries}}",
+        "goesMoves": "what they moved: goods, money and debts",
+        "staysBalances": "the balances of {day}",
+        "staysTrial": "{count, plural, one {# document made while learning} other {# documents made while learning}}",
+        "staysDirectories": "{items, plural, one {# item} other {# items}}, {companies, plural, one {# company} other {# companies}}, {contracts, plural, one {# contract} other {# contracts}}",
+        "staysRules": "the bank accounts and the rules of the books",
+        "from": "Work begins on {day}",
+        "balances": "The balances are entered",
+        "balancesNone": "No balances yet.",
+        "newFirm": "A new firm, no balances.",
+        "checked": "The balances are checked",
+        "checkedNone": "Not signed yet.",
+        "checkedVoid": "The balances changed after the signature.",
+        "goThere": "Open",
+        "start": "Begin to work",
+        "eraseAndStart": "Erase and begin to work",
+        "needsSign": "First sign the check of the balances.",
+        "needsChoice": "Choose what to do with the trial documents.",
+        "noWayBack": "Once you begin to work, everything can no longer be erased at once.",
+        "sure": "Are you sure?",
+        "sureStart": "Begin to work? There is no way back to the trial.",
+        "sureErase": "{count, plural, one {Erase # document and begin to work?} other {Erase # documents and begin to work?}} This cannot be taken back.",
+        "sureTrial": "{count, plural, one {Erase # trial document?} other {Erase # trial documents?}} The opening balances stay. The documents cannot be brought back.",
+        "sureAll": "Erase everything: {count, plural, =0 {} one {# trial document and } other {# trial documents and }}the balances you entered? You will have to enter the balances again.",
+        "yesStart": "Yes, begin",
+        "yesErase": "Yes, erase",
+        "no": "Cancel",
+        "more": "More",
+        "eraseTrial": "Erase the trial documents, keep the balances",
+        "eraseAll": "Erase everything with the balances",
+        "nothingToErase": "There is nothing to erase yet.",
+        "chief": "The chief accountant or the administrator begins the work.",
+        "working": "Working since {day}",
+        "startedBy": "Begun by {name}, {moment}",
+        "groups": {
+          "receipts": "{count, plural, one {receipt} other {receipts}}",
+          "sales": "{count, plural, one {sale} other {sales}}",
+          "money": "{count, plural, one {payment} other {payments}}",
+          "stock": "{count, plural, one {stock document} other {stock documents}}",
+          "entries": "{count, plural, one {manual entry} other {manual entries}}",
+          "other": "{count, plural, one {other document} other {other documents}}"
+        },
+        "today": {
+          "receipt": "Goods came",
+          "receiptText": "Record a receipt",
+          "sale": "Goods sold",
+          "saleText": "Record a sale",
+          "bank": "Money in the bank",
+          "bankText": "Record a payment or a statement"
+        },
+        "balancesTodo": "Enter the balances",
+        "checkedTodo": "Check the balances"
       }
     }
   },
@@ -50004,7 +50248,19 @@
       "OPENING_ROW": "Fill in the marked places.",
       "OPENING_ROW_USED": "This invoice is being paid or closed by another document. Undo that document first.",
       "CRM_PAYMENT_LATER": "This payment was taken after the day of the balances. It is entered as a payment, not as a balance.",
-      "OPENING_EMPTY": "It is empty so far. Add at least one row."
+      "OPENING_EMPTY": "It is empty so far. Add at least one row.",
+      "BALANCES_CHANGED": "The balances changed while you were looking. Look again and sign.",
+      "VAT_UNDECIDED": "First decide what to do with the VAT of the old program.",
+      "REASON_REQUIRED": "Say why it does not agree.",
+      "OPENING_DRAFTS": "Some balances are still drafts. Put them into the books first.",
+      "VAT_QUESTION_CHANGED": "The sum has changed. Look at it again.",
+      "VAT_TAKE_NEEDS_INVOICE": "Only the VAT of an invoice can be taken. Add the invoice first.",
+      "VAT_TAKEN_ALREADY": "This VAT is already taken in “VAT of the month”. Take that back first.",
+      "TRIAL_CHANGED": "The number of documents changed while you were looking. Check again.",
+      "WORKS_ALREADY": "The firm works already: its documents cannot be erased at once.",
+      "BALANCES_NOT_SIGNED": "First sign the check of the balances.",
+      "STATEMENT_NO_COLUMNS": "The columns “Debit” and “Credit” were not found. A trial balance is needed.",
+      "STATEMENT_NO_ACCOUNTS": "No account was found in the table. The numbers of the accounts must stand in the first column."
     }
   },
   "dealFiles": {

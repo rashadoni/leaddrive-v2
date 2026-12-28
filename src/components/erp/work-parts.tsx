@@ -120,16 +120,16 @@ export function PlacesLegend({ places }: { places: readonly { id: string; name: 
 }
 
 /** The steps of a document: what is behind can be pressed, what is ahead waits. */
-export function StepsBar<S extends string>({ steps, at, reached, onGo }: { steps: readonly { key: S; name: string }[]; at: S; /** How far the person has been. */ reached: number; onGo: (key: S) => void }) {
+export function StepsBar<S extends string>({ steps, at, reached, onGo, finished }: { steps: readonly { key: S; name: string }[]; at: S; /** Which are really done, when being behind does not say it. */ finished?: readonly S[]; /** How far the person has been. */ reached: number; onGo: (key: S) => void }) {
   const now = steps.findIndex((one) => one.key === at)
   return (
     <ol className="mb-5 flex gap-2" data-testid="document-steps">
       {steps.map((one, index) => {
-        const done = index < now
+        const done = finished ? finished.includes(one.key) && index !== now : index < now
         return (
           <li key={one.key} className="min-w-0 flex-1">
             <button type="button" onClick={() => onGo(one.key)} disabled={index > reached} aria-current={index === now ? "step" : undefined} data-testid={`step-${one.key}`}
-              className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[0.95rem] font-semibold leading-tight max-sm:gap-1 max-sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.78rem]",
+              className={cn("flex h-full min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[0.95rem] font-semibold leading-tight max-sm:gap-1 max-sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.78rem]",
                 index === now ? "bg-primary/10 text-orange-800 dark:text-orange-300" : done ? "bg-emerald-600/12 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
               {done && <Check className="size-4 shrink-0 max-sm:size-3.5" aria-hidden />}{one.name}
             </button>

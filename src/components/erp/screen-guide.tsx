@@ -70,6 +70,10 @@ export const GUIDES = {
   openingMoney: ["accounting/bank", "accounting/cash", "accounting/vatacc"],
   openingBudget: ["accounting/tax", "documents", "vat"],
   openingVat: ["receive", "documents", "accounting/tax"],
+  // Card 042a: the balances beside the previous program, the VAT a person decides on, the work begun.
+  openingCheck: ["documents", "count", "manual"],
+  openingQuestions: ["receive", "vat", "documents"],
+  openingStart: ["draft", "count", "organization"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -14,6 +14,7 @@ import { BUDGET_VAT, factOf, NO_MONEY, type MoneyLines } from "@/lib/erp/money-b
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
 import { divideOffset, lastDayOf, lineLeft, netOfTaken, offsetCommands, offsetMoment, offsetTotal, type OffsetCommand, type OffsetInput, type OffsetLine, type RegisterSums } from "@/lib/erp/vat-offset"
+import { vatRegister } from "@/lib/erp/vat-register"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -46,10 +47,10 @@ export async function readRegister(db: Tx, orgId: string, asked: { legalEntityId
            CASE WHEN ${opened} THEN ${sum("vat", "claimed")} ELSE ${sum("vat", "charged")} END AS "chargedVat", ${opened} AS "opened", ${sum("amount", "paid")} AS "paid", ${sum("vat", "paid")} AS "paidVat",
            ${sum("amount", "recognized")} AS "taken", ${sum("vat", "recognized")} AS "takenVat", ${sum("vat", "paid", true)} AS "paidVatEver", ${sum("vat", "recognized", true)} AS "takenVatEver", ${sum("amount", "written", true)} AS "written", ${sum("vat", "written", true)} AS "writtenVat",
            NOT ${opened} AND COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < ${asked.on}::date + 1), false) AS "changed",
-           ${asked.since ? Prisma.sql`COALESCE(BOOL_OR(v."event" = 'paid' AND v."vat" > 0 AND v."date" < ${asked.on}::date + 1 AND p."createdAt" > ${asked.since}), false)` : Prisma.sql`false`} AS "late"
-      FROM "erp_vat_events" v
+           ${asked.since ? Prisma.sql`COALESCE(BOOL_OR(v."event" = 'paid' AND v."vat" > 0 AND v."date" < ${asked.on}::date + 1 AND COALESCE(p."createdAt", v."saidAt") > ${asked.since}), false)` : Prisma.sql`false`} AS "late"
+      FROM ${vatRegister(orgId)}
       JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
-      ${asked.since ? Prisma.sql`JOIN "erp_postings" p ON p."organizationId" = v."organizationId" AND p."id" = v."postingId"` : Prisma.empty}
+      ${asked.since ? Prisma.sql`LEFT JOIN "erp_postings" p ON p."organizationId" = v."organizationId" AND p."id" = v."postingId"` : Prisma.empty}
      WHERE v."organizationId" = ${orgId} AND v."side" = 'purchase' AND v."legalEntityId" = ${asked.legalEntityId} AND v."event" IN ('charged', 'paid', 'recognized', 'written', 'claimed')
        ${asked.ids ? Prisma.sql`AND v."settlementDocumentId" IN (${Prisma.join([...asked.ids])})` : Prisma.empty}
      GROUP BY v."settlementDocumentId", d."date", d."number", d."kind"
@@ -106,7 +107,7 @@ export async function pickInvoices(orgId: string, asked: { legalEntityId: string
     SELECT d."id" FROM "erp_documents" d LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
      WHERE d."organizationId" = ${orgId} AND d."kind" IN ('receipt', 'settlement') AND d."state" = 'posted' AND d."legalEntityId" = ${asked.legalEntityId} AND d."date" < ${asked.on}::date + 1
        AND (c."name" ILIKE ${like} OR d."number" ILIKE ${like} OR d."incomingNumber" ILIKE ${like} OR d."paperNumber" ILIKE ${like})
-       AND EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."id" AND v."side" = 'purchase' AND v."event" IN (CASE d."kind" WHEN 'settlement' THEN 'claimed' ELSE 'charged' END, 'recognized', 'written')
+       AND EXISTS (SELECT 1 FROM ${vatRegister(orgId)} WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."id" AND v."side" = 'purchase' AND v."event" IN (CASE d."kind" WHEN 'settlement' THEN 'claimed' ELSE 'charged' END, 'recognized', 'written')
                     HAVING SUM(CASE WHEN v."event" IN ('charged', 'claimed') THEN v."vat" ELSE -v."vat" END) > 0)
      ORDER BY d."date" DESC, d."number" DESC LIMIT ${PICKED}`) as { id: string }[]).map((row) => row.id)
   const [register, invoices] = [await readRegister(prisma, orgId, { ...asked, ids }), await invoicesOf(orgId, ids, asked.on)]

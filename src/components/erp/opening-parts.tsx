@@ -3,14 +3,15 @@
 /** The pieces the screens of «Ввод остатков» share (ERP card 042; the owner's pictures docs/mockups/erp-opening-balances): the way back, the head, what comes after, what is written. */
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ChevronDown, Loader2, NotebookText, Trash2, Undo2 } from "lucide-react"
 import { entriesAddress } from "@/components/erp/document-entries"
-import { homePage, type OpeningWork } from "@/components/erp/opening-state"
+import { checkPage, homePage, startPage, type OpeningWork } from "@/components/erp/opening-state"
 import { figure, GO } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
 import { GuideButton, GuidePanel, useScreenGuide, type GuideId } from "@/components/erp/screen-guide"
-import { Block, Picture, Tag, useDays, type PictureFolder } from "@/components/erp/work-parts"
+import { Block, Picture, StepsBar, Tag, useDays, type PictureFolder } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +40,16 @@ export function SectionHead({ picture, from, title, text, looks, guide, tag }: {
       {opened.open && <GuidePanel guide={opened} />}
     </>
   )
+}
+
+export type BeginStep = "enter" | "check" | "start"
+/** From the previous program to the work here (card 042a): the balances, the comparison, the start. Each can be looked at at any time. */
+export function BeginSteps({ at, organization, finished }: { at: BeginStep; organization: string; finished: readonly BeginStep[] }) {
+  const t = useTranslations("erpWork.opening.begin")
+  const router = useRouter()
+  const pages: Record<BeginStep, string> = { enter: homePage(organization), check: checkPage(organization), start: startPage(organization) }
+  const steps = (["enter", "check", "start"] as const).map((key, index) => ({ key, name: `${index + 1}. ${t(key)}` }))
+  return <div className="-mb-5"><StepsBar steps={steps} at={at} reached={2} finished={finished} onGo={(key) => { if (key !== at) router.push(pages[key]) }} /></div>
 }
 
 /** «Что запишется в учёт?»: each balance and its two accounts, 000 on the other side. A side that has nothing is not shown. */

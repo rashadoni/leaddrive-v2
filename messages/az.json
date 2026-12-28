@@ -44493,6 +44493,51 @@
           "text": "Qaimə bankla ödənilib və onun ƏDV-si «Ayın ƏDV-si»nə düşüb."
         },
         "trouble": "Başqa dərəcə və ya başqa ƏDV hesabı lazımdır? «Cədvəl» görünüşünü açın."
+      },
+      "openingCheck": {
+        "one": {
+          "name": "Köhnə proqramın cədvəlini açın",
+          "text": "Qalıqlar günü üçün dövriyyə-saldo cədvəli lazımdır. Rəqəmləri yazın və ya Excel yükləyin."
+        },
+        "two": {
+          "name": "Harada düz gəlmədiyini tapın",
+          "text": "Sağda nəyin çatmadığı və harada düzəldiləcəyi görünür."
+        },
+        "three": {
+          "name": "İmzalayın",
+          "text": "Proqram kimin nə vaxt yoxladığını yadda saxlayacaq."
+        },
+        "trouble": "Düz gəlmir və səbəbini bilirsiniz? Fərqlə imzalayın və səbəbini yazın."
+      },
+      "openingQuestions": {
+        "one": {
+          "name": "Qaiməyə baxın",
+          "text": "O, burada işə başlamazdan əvvəl ödənilib, ƏDV-si isə əvəzləşməmiş qalıb."
+        },
+        "two": {
+          "name": "Bəyannaməni yoxlayın",
+          "text": "Bu ƏDV artıq oradadırsa, onu ikinci dəfə əvəzləşdirmək olmaz."
+        },
+        "three": {
+          "name": "Cavabı basın",
+          "text": "Proqram məbləği özü əvəzləşdirəcək və ya bir daha soruşmayacaq."
+        },
+        "trouble": "Səhv etdiniz? Cavabın altında «Geri götür» basın və yenidən seçin."
+      },
+      "openingStart": {
+        "one": {
+          "name": "Sınaq sənədləri ilə nə edəcəyinizi seçin",
+          "text": "Silmək və ya saxlamaq: proqram özü seçmir."
+        },
+        "two": {
+          "name": "Nəyin qalacağını yoxlayın",
+          "text": "Mallar, şirkətlər, müqavilələr və qaydalar heç vaxt silinmir."
+        },
+        "three": {
+          "name": "İşə başlayın",
+          "text": "Bu gündən bütün sənədlər əsldir."
+        },
+        "trouble": "Hələ öyrənirsiniz? Tələsməyin: istədiyiniz qədər sınaya bilərsiniz."
       }
     },
     "start": {
@@ -49500,6 +49545,205 @@
           "whole": "Məbləği yoxlayın",
           "number": "Rəqəm yazın"
         }
+      },
+      "begin": {
+        "enter": "Qalıqları yazın",
+        "check": "Köhnə proqramla tutuşdurun",
+        "start": "İşə başlayın"
+      },
+      "check": {
+        "title": "Rəqəmlər düz gəlirmi?",
+        "text": "Köhnə proqramdan {day} üçün dövriyyə-saldo cədvəlini götürün və rəqəmlərini yazın.",
+        "load": "Excel-dən yüklə",
+        "loaded": "{count} hesab oxundu",
+        "empty": "Burada hələ qalıq yoxdur. Onları birinci addımda yazın. Firma yenidirsə və qalığı yoxdursa, yoxlamanı sadəcə imzalayın.",
+        "has": "Nəyimiz var?",
+        "owes": "Nə borcumuz var?",
+        "old": "Köhnə proqramda",
+        "here": "Buraya yazılıb",
+        "difference": "Fərq",
+        "account": "hesab {code}",
+        "add": "Daha bir hesab əlavə et",
+        "saving": "Yadda saxlanılır…",
+        "saved": "Yadda saxlanıldı",
+        "others": "Köhnə proqramda daha {count} hesab var, onları burada hələ aparmırıq.",
+        "show": "Göstər",
+        "hide": "Gizlət",
+        "notNumber": "Rəqəm deyil",
+        "unsaid": "rəqəmi yazın",
+        "agrees": "düz gəlir",
+        "less": "burada azdır",
+        "over": "burada çoxdur",
+        "allAgree": "Hamısı düz gəlir",
+        "agreed": "{compared} rəqəmdən {agreed} düz gəlir",
+        "missing": "{name}: burada {sum} çatmır",
+        "extra": "{name}: burada {sum} artıqdır",
+        "decided": "Bununla nə edəcəyinizi artıq demisiniz.",
+        "decide": "Qərar ver",
+        "questions": "{count} ƏDV məbləği üzrə qərarınız lazımdır",
+        "questionsText": "Pul ödənilib, ƏDV isə hələ əvəzləşməyib.",
+        "sign": "Yoxlamanı imzalayın",
+        "signText": "Fərqlə də imzalamaq olar, onda səbəbini yazacaqsınız. Proqram özü heç nəyi düzəltmir.",
+        "signNew": "Qalıq yoxdur, tutuşdurmağa heç nə yoxdur. Firma yenidirsə, imzalayın.",
+        "signButton": "Qalıqlar yoxlanıb",
+        "signWithReason": "Fərqlə imzala",
+        "why": "Niyə düz gəlmir?",
+        "whyExample": "Məsələn: bank qalığı yanvarda düzəldəcək",
+        "chief": "Baş mühasib və ya administrator imzalayır.",
+        "void": "Qalıqlar imzadan sonra dəyişib. Bir də yoxlayın və yenidən imzalayın.",
+        "signed": "Qalıqlar yoxlanıb",
+        "signedWith": "{count} hesabda fərqlə imzalanıb:",
+        "signedText": "Qalığı dəyişsəniz, imza götürüləcək və yenidən yoxlayacaqsınız.",
+        "toStart": "İşə başlayaq",
+        "print": "Vərəqi çap et",
+        "stops": {
+          "drafts": "{count} bölmə hələ qaralamadır. Əvvəlcə onu uçota yazın.",
+          "open": "Qalıqları aç",
+          "vat": "Əvvəlcə köhnə proqramın ƏDV-si ilə nə edəcəyinizi seçin.",
+          "numbers": "Xanalardan birində rəqəm yoxdur. Düzəldin."
+        },
+        "things": {
+          "goods": "Anbardakı mal",
+          "cash": "Kassa",
+          "bank": "Hesablaşma hesabı",
+          "deposit": "ƏDV depozit hesabı",
+          "customers": "Alıcılar bizə borcludur",
+          "inputVat": "Əvəzləşməmiş ƏDV",
+          "splitVat": "Avansların ƏDV-si",
+          "advanceOut": "Əvvəlcədən ödəmişik",
+          "suppliers": "Təchizatçılara borcluyuq",
+          "advanceIn": "Alıcıların avansları",
+          "budget": "Büdcəyə ƏDV borcu"
+        },
+        "hints": {
+          "goods": "Malın sayını və dəyərini yoxlayın.",
+          "cash": "Həmin günün axşamı kassada nə qədər olduğunu sayın.",
+          "bank": "Bankın çıxarışında həmin günün sonundakı qalığa baxın.",
+          "deposit": "Vergi portalında depozit hesabının qalığına baxın.",
+          "customers": "Yəqin bir satış və ya onun ödənişi yazılmayıb.",
+          "inputVat": "Yəqin bir qaimə yazılmayıb.",
+          "splitVat": "Alıcıların avanslarını və içindəki ƏDV-ni yoxlayın.",
+          "advanceOut": "Təchizatçılara verdiyiniz avansları yoxlayın.",
+          "suppliers": "Yəqin bir qaimə və ya onun ödənişi yazılmayıb.",
+          "advanceIn": "Kimin əvvəlcədən ödədiyini yoxlayın.",
+          "budget": "Son ƏDV bəyannaməsi ilə tutuşdurun.",
+          "other": "Bu hesabın qalığı əl ilə yazılır."
+        },
+        "go": {
+          "goods": "Malları aç",
+          "cash": "Pulu aç",
+          "bank": "Pulu aç",
+          "deposit": "Pulu aç",
+          "customers": "Alıcıların borclarını aç",
+          "advanceIn": "Avansları aç",
+          "suppliers": "Borclarımızı aç",
+          "advanceOut": "Avansları aç",
+          "budget": "Büdcəyə borcu aç"
+        },
+        "sheet": {
+          "title": "Qalıqların tutuşdurulması",
+          "account": "Hesab",
+          "name": "Ad",
+          "old": "Köhnə proqramın məlumatı",
+          "here": "Daxil edilib",
+          "debit": "Dt",
+          "credit": "Kt",
+          "difference": "Fərq",
+          "total": "Yekun",
+          "add": "Hesab əlavə et"
+        },
+        "voidBy": "Əvvəlki imza: {name}."
+      },
+      "questions": {
+        "back": "Köhnə proqramla tutuşdurma",
+        "title": "Bu ƏDV ilə nə edək?",
+        "text": "Köhnə proqramdan qalan, qərarı siz verdiyiniz məbləğlər",
+        "none": "Belə məbləğ yoxdur: qərar lazım deyil.",
+        "done": "Tutuşdurmaya qayıt",
+        "why": "Bu nə deməkdir?",
+        "take": "{first} əvəzləşdir",
+        "takeText": "Məbləğ həmin ayın ƏDV əvəzləşdirilməsinə düşəcək və vergini azaldacaq.",
+        "filed": "Artıq bəyannamədə verilib",
+        "filedText": "Proqram bu məbləği bir daha əvəzləşdirməyəcək. Eyni ƏDV iki dəfə getməz.",
+        "gap": "Qaiməsi olmayan fərq",
+        "gapFigures": "hesab {account}: köhnədə {old}, burada {here}",
+        "paper": "qaimə № {number}, {day}",
+        "paperNoDay": "qaimə № {number}",
+        "noPaper": "nömrəsiz qaimə",
+        "paidText": "Pul ödənilib, amma köhnə proqramda ƏDV əvəzləşməyib.",
+        "gapText": "Köhnə proqramda bu məbləğ var, yazdığınız qaimələrdə yoxdur.",
+        "gapOver": "Qaimələrdə ƏDV köhnə proqramdakından çoxdur.",
+        "addInvoice": "Qaiməni əlavə et",
+        "fixInvoices": "Qaimələri düzəlt",
+        "leave": "Yazıldığı kimi qalsın",
+        "said": "Qərar: {name}, {day}",
+        "undo": "Geri götür",
+        "chief": "Qərarı baş mühasib və ya administrator verir."
+      },
+      "start": {
+        "noTrial": "Sınaq sənədi yoxdur",
+        "noTrialText": "Silməyə heç nə yoxdur: təmiz vərəqdən başlayırsınız.",
+        "trial": "Burada {count} sınaq sənədi var. Onlarla nə edək?",
+        "trialText": "Öyrəndiyiniz vaxt yaranıblar.",
+        "erase": "Sil, bu, sınaq idi",
+        "eraseText": "İşə təmiz başlayacaqsınız",
+        "keep": "Saxla, bunlar əsl sənədlərdir",
+        "keepText": "Hamısı uçotda qalacaq",
+        "earlier": "{count} sənəd başlanğıc günündən əvvələ yazılıb. Onlar yoxladığınız qalıqları dəyişəcək.",
+        "goes": "Silinəcək",
+        "stays": "Qalacaq",
+        "goesDocuments": "{count} sənəd və onların yazılışları",
+        "goesMoves": "bu sənədlərin mal, pul və borc hərəkəti",
+        "staysBalances": "{day} üçün qalıqlar",
+        "staysTrial": "{count} öyrənmə vaxtı yaranan sənəd",
+        "staysDirectories": "{items} mal, {companies} şirkət, {contracts} müqavilə",
+        "staysRules": "bank hesabları və uçotun qaydaları",
+        "from": "{day}: işə başlayırıq",
+        "balances": "Qalıqlar yazılıb",
+        "balancesNone": "Hələ qalıq yoxdur.",
+        "newFirm": "Yeni firma, qalıq yoxdur.",
+        "checked": "Qalıqlar yoxlanıb",
+        "checkedNone": "Hələ imzalanmayıb.",
+        "checkedVoid": "İmzadan sonra qalıqlar dəyişib.",
+        "goThere": "Aç",
+        "start": "İşə başla",
+        "eraseAndStart": "Sil və işə başla",
+        "needsSign": "Əvvəlcə qalıqların yoxlamasını imzalayın.",
+        "needsChoice": "Sınaq sənədləri ilə nə edəcəyinizi seçin.",
+        "noWayBack": "İşə başlayandan sonra hamısını birdən silmək olmayacaq.",
+        "sure": "Əminsiniz?",
+        "sureStart": "İşə başlayaq? Sınaq rejiminə qayıtmaq olmayacaq.",
+        "sureErase": "{count} sənədi silib işə başlayaq? Bunu geri qaytarmaq olmayacaq.",
+        "sureTrial": "{count} sınaq sənədini silək? Başlanğıc qalıqlar qalacaq. Sənədləri geri qaytarmaq olmayacaq.",
+        "sureAll": "Hamısını silək: {count, plural, =0 {} other {# sınaq sənədi və }}yazdığınız qalıqlar? Qalıqları yenidən yazmalı olacaqsınız.",
+        "yesStart": "Bəli, başla",
+        "yesErase": "Bəli, sil",
+        "no": "Ləğv et",
+        "more": "Daha çox",
+        "eraseTrial": "Sınaq sənədlərini sil, qalıqlar qalsın",
+        "eraseAll": "Hamısını qalıqlarla birlikdə sil",
+        "nothingToErase": "Hələ silməyə heç nə yoxdur.",
+        "chief": "İşi baş mühasib və ya administrator başlayır.",
+        "working": "{day} tarixindən işləyirik",
+        "startedBy": "İşə başlayan: {name}, {moment}",
+        "groups": {
+          "receipts": "gəliş",
+          "sales": "satış",
+          "money": "ödəniş",
+          "stock": "anbar sənədi",
+          "entries": "əl ilə yazı",
+          "other": "başqa sənəd"
+        },
+        "today": {
+          "receipt": "Mal gəldi",
+          "receiptText": "Gəlişi yazın",
+          "sale": "Mal satdıq",
+          "saleText": "Satışı yazın",
+          "bank": "Bankdakı pul",
+          "bankText": "Ödənişi və ya çıxarışı yazın"
+        },
+        "balancesTodo": "Qalıqları yazın",
+        "checkedTodo": "Qalıqları yoxlayın"
       }
     }
   },
@@ -50000,7 +50244,19 @@
       "OPENING_ROW": "İşarələnmiş yerləri doldurun.",
       "OPENING_ROW_USED": "Bu qaimə artıq ödənilir və ya başqa sənədlə bağlanır. Əvvəlcə həmin sənədi ləğv edin.",
       "CRM_PAYMENT_LATER": "Bu ödəniş qalıqlar günündən sonra qəbul edilib. Onu qalıq kimi yox, ödəniş kimi yazırlar.",
-      "OPENING_EMPTY": "Hələ boşdur. Ən azı bir sətir əlavə edin."
+      "OPENING_EMPTY": "Hələ boşdur. Ən azı bir sətir əlavə edin.",
+      "BALANCES_CHANGED": "Siz baxarkən qalıqlar dəyişib. Bir də baxın və imzalayın.",
+      "VAT_UNDECIDED": "Əvvəlcə köhnə proqramın ƏDV-si ilə nə edəcəyinizi seçin.",
+      "REASON_REQUIRED": "Niyə düz gəlmədiyini yazın.",
+      "OPENING_DRAFTS": "Qalıqların bir hissəsi hələ qaralamadır. Əvvəlcə onları uçota yazın.",
+      "VAT_QUESTION_CHANGED": "Məbləğ dəyişib. Ona bir də baxın.",
+      "VAT_TAKE_NEEDS_INVOICE": "Yalnız qaiməsi olan ƏDV-ni əvəzləşdirmək olar. Əvvəlcə onu əlavə edin.",
+      "VAT_TAKEN_ALREADY": "Bu ƏDV «Ayın ƏDV-si»ndə artıq əvəzləşib. Əvvəlcə o əvəzləşdirməni ləğv edin.",
+      "TRIAL_CHANGED": "Siz baxarkən sənədlərin sayı dəyişib. Bir də yoxlayın.",
+      "WORKS_ALREADY": "Firma artıq işləyir: sənədlərini birdən silmək olmaz.",
+      "BALANCES_NOT_SIGNED": "Əvvəlcə qalıqların yoxlamasını imzalayın.",
+      "STATEMENT_NO_COLUMNS": "Cədvəldə «Debet» və «Kredit» sütunları tapılmadı. Dövriyyə-saldo cədvəli lazımdır.",
+      "STATEMENT_NO_ACCOUNTS": "Cədvəldə heç bir hesab tapılmadı. Hesabların nömrələri birinci sütunda olmalıdır."
     }
   },
   "dealFiles": {

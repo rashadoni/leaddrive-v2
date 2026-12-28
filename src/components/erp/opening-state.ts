@@ -18,9 +18,13 @@ import type { OpeningCard, OpeningChoice, OpeningHome, ShownLine } from "@/lib/e
 
 export const sectionPage = (section: OpeningSection, organization: string) => `${OPENING_PAGE}/${section}?organization=${encodeURIComponent(organization)}`
 export const homePage = (organization: string) => `${OPENING_PAGE}?organization=${encodeURIComponent(organization)}`
+/** The second and the third step (card 042a). */
+export const checkPage = (organization: string) => `${OPENING_PAGE}/check?organization=${encodeURIComponent(organization)}`
+export const vatQuestionsPage = (organization: string) => `${OPENING_PAGE}/check/vat?organization=${encodeURIComponent(organization)}`
+export const startPage = (organization: string) => `${OPENING_PAGE}/start?organization=${encodeURIComponent(organization)}`
 export const typed = (sum: string) => (isSum(sum) ? formatFigure(sum, SCALE.money) : "")
 
-export interface HomeRead { entities: { id: string; name: string }[]; home: OpeningHome | null; mayWrite: boolean }
+export interface HomeRead { entities: { id: string; name: string }[]; home: OpeningHome | null; trial: { state: "setup" | "live"; signed: boolean } | null; mayWrite: boolean }
 export function useOpeningHome(organization: string) {
   const problemText = useErpProblem()
   const [read, setRead] = useState<{ of: string; data: HomeRead } | null>(null)
@@ -39,8 +43,8 @@ export function useOpeningHome(organization: string) {
     setBusy(true)
     setFailed("")
     try {
-      const { home } = await erpRequest<{ home: OpeningHome }>("/opening", { method: "PUT", body: { legalEntityId: data.home.legalEntityId, openingOn } })
-      setRead({ of: organization, data: { ...data, home } })
+      const { home, trial } = await erpRequest<Pick<HomeRead, "trial"> & { home: OpeningHome }>("/opening", { method: "PUT", body: { legalEntityId: data.home.legalEntityId, openingOn } })
+      setRead({ of: organization, data: { ...data, home, trial } })
       return true
     } catch (error) { setFailed(problemText(error)); return false } finally { setBusy(false) }
   }
