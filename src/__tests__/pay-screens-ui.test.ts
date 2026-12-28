@@ -202,6 +202,23 @@ describe("the list", () => {
     expect(sent.at(-1)).toMatchObject({ method: "DELETE", path: "/api/finance/pay/bill-late/payments/p-1" })
   })
 
+  it("says the money is set aside, takes it from the envelope with the payment, and from another only when pressed", async () => {
+    const kept = [{ id: "f-late", name: "Şirkət late", kind: "other" as const, currency: "AZN", sum: 3000, due: null }, { id: "f-tax", name: "Vergilər", kind: "tax" as const, currency: "AZN", sum: 900, due: null }]
+    answers["GET /api/finance/pay"] = board({ envelopes: kept })
+    answers["POST /api/finance/pay/bill-late/payments"] = { paymentId: "p-1", taken: { name: "Şirkət late", amount: 3000, left: 0 } }
+    answers["POST /api/finance/pay/bill-week/payments"] = { paymentId: "p-2", taken: null }
+    await show(PayBoard)
+    expect([...document.querySelectorAll('[data-testid="set-aside"]')].map((one) => text(one))).toEqual(["3 000 ₼ «Şirkət late» zərfindədir, 1 800 ₼ sərbəst puldan gedəcək."])
+    await press(at("row-pay", payRow("bill-late")))
+    await press(at("pay-go"))
+    expect(sent[0]).toMatchObject({ path: "/api/finance/pay/bill-late/payments", body: { amount: 4800, envelope: "f-late" } })
+    await press(at("row-pay", payRow("bill-week")))
+    expect(at("pay-envelope")).toBeNull()
+    await press(at("pay-envelope-open"))
+    await press(at("pay-go"))
+    expect(sent.at(-1)!.body).not.toHaveProperty("envelope")
+  })
+
   it("says that an account is short, and a refusal in words where it was asked", async () => {
     answers["GET /api/finance/pay"] = board({ accounts: [{ id: "acc-1", name: "Hesab", currency: "AZN", amount: 1000, on: "2026-12-26" }] })
     refuse = { path: "/api/finance/pay/bill-late/payments", status: 409, body: { code: "NEEDS_APPROVAL" } }

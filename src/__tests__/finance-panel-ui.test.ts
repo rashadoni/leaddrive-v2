@@ -205,6 +205,23 @@ describe("the sections", () => {
   })
 })
 
+describe("what of the money is free", () => {
+  it("stands under the sum and leads to the money set aside; more set aside than there is — is said so; nothing known — nothing said", async () => {
+    answers["/api/finance/panel"] = panel({ free: { setAside: 7860, left: 6200 } })
+    await show()
+    expect(text("today-free")).toBe("Bundan sərbəst6 200,00 ₼7 860 ₼ ayrılıb")
+    expect(find("today-free")!.getAttribute("href")).toBe("/finance/funds")
+    await act(async () => { root.unmount() })
+    answers["/api/finance/panel"] = panel({ free: { setAside: 7860, left: -2800 } })
+    await show()
+    expect(text("today-free")).toBe("Bundan sərbəst−2 800,00 ₼ayrılan pul 2 800 ₼ çoxdur")
+    await act(async () => { root.unmount() })
+    answers["/api/finance/panel"] = panel({ free: null })
+    await show()
+    expect(find("today-free")).toBeNull()
+  })
+})
+
 describe("the former addresses", () => {
   it("lead to the screens the tabs became; what stayed a tab stays", async () => {
     const goes = async (search: string) => { place.search = search; place.replaced.length = 0; await show(FinancePage); const to = place.replaced[0] ?? null; await act(async () => { root.unmount() }); return to }

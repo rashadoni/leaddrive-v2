@@ -354,6 +354,16 @@ describe("the questions", () => {
     })
   })
 
+  it("asks about an envelope the bank's payment was kept in, and only of those who may answer", async () => {
+    answers["GET /api/finance/envelopes/asks"] = [{ lineId: "l-1", envelopeId: "f-tax", envelope: "Vergilər", sum: 1840, take: 1840, currency: "AZN", on: "2026-12-27", who: "Dövlət Vergi Xidməti", category: "tax", what: null }]
+    await show("/finance/bank")
+    expect(container.textContent!.replace(/\s+/g, " ")).toContain("1 840,00 ₼ «Vergilər» zərfindən götürülsün?")
+    answers["GET /api/finance/envelopes/asks"] = []
+    await press(container.querySelector('[data-testid="ask-keep"]'))
+    expect(sent.at(-1)).toMatchObject({ method: "POST", path: "/api/finance/envelopes/asks/l-1", body: { answer: "keep" } })
+    expect(container.querySelector('[data-testid="ask-keep"]')).toBeNull()
+  })
+
   it("a reader sees the questions and answers nothing", async () => {
     session.data.user.role = "viewer"
     await show()

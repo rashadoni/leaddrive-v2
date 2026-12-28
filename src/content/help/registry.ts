@@ -103,6 +103,7 @@ export type HelpSlug =
   | "product-profit"
   | "finance-bank"
   | "finance-e-qaime"
+  | "finance-funds"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -1479,6 +1480,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./finance-e-qaime/en")),
       ru: lazy(() => import("./finance-e-qaime/ru")),
       az: lazy(() => import("./finance-e-qaime/az")),
+    },
+  },
+  "finance-funds": {
+    title: { en: "Money set aside", ru: "Отложенные деньги", az: "Ayrılmış pul" },
+    subtitle: {
+      en: "How much money is really free, and what is kept for taxes, salaries and purchases.",
+      ru: "Сколько денег на самом деле свободно и что отложено на налоги, зарплату и покупки.",
+      az: "Nə qədər pul həqiqətən sərbəstdir, vergiyə, maaşa və alışa nə ayrılıb.",
+    },
+    content: {
+      en: lazy(() => import("./finance-funds/en")),
+      ru: lazy(() => import("./finance-funds/ru")),
+      az: lazy(() => import("./finance-funds/az")),
     },
   },
   "finance-bank": {
