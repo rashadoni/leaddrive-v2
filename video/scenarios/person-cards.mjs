@@ -126,9 +126,9 @@ export default {
       },
       {
         voice: v(
-          "Narıncı blok indi nə etmək lazım olduğunu və səbəbini deyir. Şəbnəm sorğuda ondan üç bal verib. «Zəng et» basın.",
-          "Оранжевый блок говорит, что сделать сейчас и почему. Шабнам поставила в опросе три из десяти. Нажмите «Позвонить».",
-          "The orange block says what to do now, and why. This client gave you three out of ten in a survey. Press «Call»."),
+          "Tünd zolaqda iri hərflərlə ən vacib xəbər, yanında isə görüləcək iş durur. Şəbnəm sorğuda on baldan üç verib. Açıq rəngli «Zəng et» düyməsini basın.",
+          "В тёмной полосе крупно написано самое важное, а светлая кнопка подсказывает, что сделать. Шабнам поставила в опросе три из десяти. Нажмите «Позвонить».",
+          "The dark band says the most important thing in large letters, and the light button tells you what to do. This client gave you three out of ten in a survey. Press «Call»."),
         do: async (p, l, h) => {
           await h.holdUntil(0.2);
           await h.moveTo([`${T("card-step")} h2`]);
