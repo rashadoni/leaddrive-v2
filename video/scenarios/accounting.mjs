@@ -64,8 +64,8 @@ export default {
           "Потом долги. Каждую неоплаченную накладную записываем отдельно: чья она, номер, дата и сколько осталось. НДС программа выделяет сама.",
           "Then the debts. Every unpaid invoice is written separately: whose it is, its number, its date and how much is left. The program works out the VAT itself."),
         do: async (p, l, h) => {
-          await open(p, "/accounting/settings/opening/suppliers"); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
-          await type(p, h, tid("document-counterparty"), "Kofe", 0.4); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Kofe İdxal MMC')`);
+          await press(p, h, tid("opening-back")); await waitFor(p, tid("open-suppliers")); await press(p, h, tid("open-suppliers")); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
+          await type(p, h, tid("document-counterparty"), "Kofe", 0.4); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Kofe İdxal MMC') >> nth=0`);
           await type(p, h, tid("debt-number"), "214", 0.62); await p.locator(tid("debt-date")).fill(`${LAST}-18`).catch(() => missing("debt-date")); await type(p, h, tid("debt-amount"), "3540", 0.86); await h.holdUntil(0.96);
         },
       },
@@ -80,7 +80,7 @@ export default {
           "Второй шаг — сверка. Берём из прежней программы оборотно-сальдовую ведомость и пишем её цифры рядом. Совпавшая строка становится зелёной, а если есть разница, видно какая.",
           "The second step is the check. We take the trial balance from the previous program and type its figures beside ours. A row that agrees turns green; if there is a difference, it says how much."),
         do: async (p, l, h) => {
-          await open(p, "/accounting/settings/opening/check"); await waitFor(p, tid("check-list")); await h.holdUntil(0.3);
+          await top(p); await press(p, h, tid("opening-back")); await waitFor(p, tid("step-check")); await press(p, h, tid("step-check")); await waitFor(p, tid("check-list")); await h.holdUntil(0.34);
           await type(p, h, tid("check-old-221.01"), "350", 0.42); await type(p, h, tid("check-old-223.01"), "24000", 0.56); await type(p, h, tid("check-old-241.03"), "540", 0.7); await type(p, h, tid("check-old-531.01"), "3540", 0.86); await p.locator(tid("check-old-531.01")).blur().catch(() => {}); await h.holdUntil(0.94);
         },
       },
@@ -201,6 +201,63 @@ export default {
           "Ниже — сверка с банком: сколько осталось в банке и сколько будет в программе. Если цифры равны, ничего не забыто.",
           "Below is the comparison with the bank: how much is left in the bank and how much the program will have. If the figures are the same, nothing was forgotten."),
         do: async (p, l, h) => { await show(p, h, tid("statement-meets")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── Debts: who owes us, whom we owe, and the act two sides sign ────────────
+  "accounting-debts": {
+    route: "/accounting/reports/debts", title: v("Kim bizə borcludur, biz kimə borcluyuq", "Кто должен нам и кому должны мы", "Who Owes Us and Whom We Owe"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("debts-figures"),
+        voice: v("Bu səhifə bir suala cavab verir: bizə kim borcludur? Cəmi üç min yeddi yüz doxsan altı manat. Bunun iki min altı yüz əlli beş manatının vaxtı artıq keçib.",
+          "Эта страница отвечает на один вопрос: кто нам должен? Всего три тысячи семьсот девяносто шесть манатов. Из них у двух тысяч шестисот пятидесяти пяти срок уже прошёл.",
+          "This page answers one question: who owes us? Three thousand seven hundred ninety-six manats in all, and two thousand six hundred fifty-five of them are already late."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("debts-whole")]); await h.holdUntil(0.62); await h.moveTo([tid("debts-late")]); await h.holdUntil(0.94); },
+      },
+      {
+        voice: v("Sütunlar borcun nə qədər gecikdiyini göstərir: bir həftəyə qədər, iki həftəyə qədər, bir aya qədər. Borc sağa getdikcə, onu almaq çətinləşir.",
+          "Столбцы показывают, насколько опаздывает долг: до недели, до двух, до месяца. Чем правее долг, тем труднее его получить.",
+          "The columns show how late the debt is: up to a week, two weeks, a month. The further right it stands, the harder it is to collect."),
+        do: async (p, l, h) => { await show(p, h, tid("debts-ages")); await h.holdUntil(0.34); await h.moveTo([tid("debts-age-0")]); await h.holdUntil(0.5); await h.moveTo([tid("debts-age-1")]); await h.holdUntil(0.66); await h.moveTo([tid("debts-age-2")]); await h.holdUntil(0.94); },
+      },
+      {
+        voice: v("«Kimə zəng edək?» — yalnız gecikənlər qalır, telefonları ilə birlikdə. Zəng etdiniz, pul gəldi — «Ödənişi qəbul et» həmin alıcının ödənişini açır.",
+          "«Кому позвонить?» — остаются только опоздавшие, вместе с телефонами. Позвонили, деньги пришли — «Принять оплату» открывает платёж этого покупателя.",
+          "Whom to call: only the late ones remain, with their telephones. You called and the money came: Take the payment opens a payment of that customer."),
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("debts-call")); await h.holdUntil(0.4); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-phone-']`); await h.holdUntil(0.72); await show(p, h, `${DEBTOR("Bağ Restoranı")} [data-testid^='debts-pay-']`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bütün siyahıya qayıdırıq və alıcının adına basırıq: hansı qaimə ödənilməyib, ödəniş günü nə vaxt idi və neçə gün gecikir.",
+          "Возвращаемся к полному списку и нажимаем на имя покупателя: какая накладная не оплачена, какой был срок и на сколько дней он прошёл.",
+          "We go back to the whole list and press the customer's name: which invoice is not paid, when it was due and how many days late it is."),
+        do: async (p, l, h) => { await press(p, h, tid("debts-all")); await h.holdUntil(0.3); await press(p, h, `${DEBTOR("Bağ Restoranı")} button >> nth=0`); await h.holdUntil(0.5); await show(p, h, "[data-testid^='debts-paper-'] >> nth=0"); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Biz borcluyuq» eyni səhifəni o biri tərəfdən göstərir: hansı təchizatçıya, hansı qaimə üzrə və nə vaxta qədər ödəməliyik.",
+          "«Мы должны» показывает то же с другой стороны: какому поставщику, по какой накладной и до какого дня надо заплатить.",
+          "We owe shows the same from the other side: which supplier, for which invoice and by which day we have to pay."),
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("debts-side-supplier")); await waitFor(p, tid("debts-supplier")); await h.holdUntil(0.45); await press(p, h, `${DEBTOR("Kofe İdxal")} button >> nth=0`); await h.holdUntil(0.66); await show(p, h, "[data-testid^='debts-paper-'] >> nth=0"); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("İl sonunda iki şirkət borcu tutuşdurub akt imzalayır. Üzləşmə aktında alıcını seçirik: əvvəldə nə qədər idi, nə qədər mal verdik, nə qədər ödədi və nə qaldı.",
+          "В конце года две компании сверяют долг и подписывают акт. В акте сверки выбираем покупателя: сколько было вначале, сколько товара отдали, сколько он оплатил и что осталось.",
+          "At the end of the year two companies compare the debt and sign an act. We choose the customer: how much there was, how much we delivered, how much was paid and what is left."),
+        do: async (p, l, h) => { await open(p, "/accounting/reconciliations/new"); await waitFor(p, tid("party-pick")); await h.holdUntil(0.4); await press(p, h, `${tid("party-pick")} button:has-text('Sahil Kafe') >> nth=0`); await waitFor(p, tid("act-flow")); await show(p, h, tid("act-flow")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Onların rəqəmi fərqlidirsə, onu yazırıq: proqram fərqi göstərir, akt isə hər iki rəqəmlə çap olunur. Akt borcu dəyişmir, o, yalnız tutuşdurmaqdır.",
+          "Если их цифра другая, пишем её: программа покажет разницу, а акт напечатается с обеими цифрами. Долг акт не меняет, это только сверка.",
+          "If their figure is different, we type it: the program shows the difference and the act is printed with both. The act does not change the debt, it only compares."),
+        do: async (p, l, h) => { await type(p, h, tid("act-theirs"), "1200", 0.24); await h.holdUntil(0.34); await show(p, h, tid("act-difference")); await h.holdUntil(0.6); await show(p, h, tid("act-paper")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Aktı saxla», sonra möhürlü və ya möhürsüz PDF. Çap edib qarşı tərəfə göndərirsiniz.",
+          "«Сохранить акт», потом PDF с печатью или без. Печатаете и отправляете другой стороне.",
+          "Save the act, then a PDF with the stamp or without. You print it and send it to the other side."),
+        do: async (p, l, h) => { await press(p, h, tid("act-save")); await h.sleep(1200); await h.holdUntil(0.5); await show(p, h, tid("print-stamped")); await h.holdUntil(0.7); await h.moveTo([tid("print-plain")]); await h.holdUntil(0.95); },
       },
     ],
   },

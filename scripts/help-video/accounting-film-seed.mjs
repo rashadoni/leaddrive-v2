@@ -84,8 +84,10 @@ items["Ofis icarəsi"] = (service.item ?? service).id;
 const houses = await api("GET", `${W}/warehouses`);
 const main = (houses.warehouses ?? houses.items ?? houses)[0].id;
 const parties = {}, contracts = {};
+// Numbers nobody has: the code is followed by zeroes.
+const PHONES = { "Sahil Kafe MMC": "+994 50 000 31 31", "Bağ Restoranı MMC": "+994 55 000 18 18", "Dəniz Otel MMC": "+994 12 000 05 26" };
 for (const [name, voen, kind, number] of [["Kofe İdxal MMC", "1402233441", "supplier", "12"], ["Çay Evi MMC", "1604455661", "supplier", "7"], ["Mərkəz Plaza MMC", "1908899001", "supplier", "44-İ"], ["Sahil Kafe MMC", "1705566771", "customer", "31"], ["Bağ Restoranı MMC", "1806677881", "customer", "18"], ["Dəniz Otel MMC", "1907788991", "customer", "5/26"]]) {
-  const party = await api("POST", `${W}/counterparties`, { name, voen, phone: "" });
+  const party = await api("POST", `${W}/counterparties`, { name, voen, phone: PHONES[name] ?? "" });
   parties[name] = (party.counterparty ?? party).id;
   const contract = await api("POST", `${W}/contracts`, { kind, legalEntityId, counterpartyId: parties[name], number, date: `${Number(TODAY.slice(0, 4))}-01-12`, validTo: null, signed: true, dueSet: true, dueDays: 30 });
   contracts[name] = (contract.contract ?? contract).id;
