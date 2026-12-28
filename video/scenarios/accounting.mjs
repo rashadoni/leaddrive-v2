@@ -70,7 +70,7 @@ export default {
         ready: tid("opening-state"),
         voice: v("Sonra borclar. Ödəmədiyimiz hər qaimə ayrıca yazılır: kimindir, nömrəsi, tarixi və nə qədər qalıb. ƏDV-ni proqram özü ayırır.",
           "Потом долги. Каждую неоплаченную накладную записываем отдельно: чья она, номер, дата и сколько осталось. НДС программа выделяет сама.",
-          "Then the debts. Every unpaid invoice is written separately: whose it is, its number, its date and how much is left. The program works out the VAT itself."),
+          "Then the debts. Every unpaid invoice is written separately. We find the supplier by name and choose it, then type what stands on the invoice: its number, its date and how much we still have to pay. The program works out the VAT itself."),
         do: async (p, l, h) => {
           await press(p, h, tid("opening-back")); await waitFor(p, tid("open-suppliers")); await press(p, h, tid("open-suppliers")); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
           await type(p, h, tid("document-counterparty"), "Kofe", 0.4); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Kofe İdxal MMC') >> nth=0`);
@@ -103,7 +103,7 @@ export default {
         voice: v("Üçüncü addım başlamaqdır. Bu düyməyə qədər proqram sınaq rejimindədir: sınaq sənədlərini silmək olar. Başlayandan sonra hamısını birdən silmək olmayacaq, ona görə tələsməyin.",
           "Третий шаг — начало работы. До этой кнопки программа в пробном режиме: пробные документы можно стереть. После начала стереть всё разом уже нельзя, поэтому не спешите.",
           "The third step is to begin. Until this button the program is on trial: trial documents can be erased. After it, everything cannot be erased at once any more, so take your time."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("start-fates")); await h.holdUntil(0.58); await show(p, h, tid("start-note")); await h.holdUntil(0.88); await press(p, h, tid("start-press")); await press(p, h, tid("start-yes")); },
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("start-fates")); await h.holdUntil(0.58); await show(p, h, tid("start-note")); await h.holdUntil(0.76); await press(p, h, tid("start-press")); await press(p, h, tid("start-yes")); },
       },
       {
         ready: tid("start-working"),
