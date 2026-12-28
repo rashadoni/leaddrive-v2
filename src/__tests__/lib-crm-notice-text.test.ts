@@ -125,6 +125,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   moneyWeeklyNotice: [[notices.moneyWeeklyNotice("short"), []], [notices.moneyWeeklyNotice("low"), []], [notices.moneyWeeklyNotice("enough"), []]],
   envelopeShortNotice: [5, 0].map((days) => [notices.envelopeShortNotice({ name: "Nur", lack: 900, currency: "AZN", days }), ["Nur", "900 AZN", days ? "5" : ""]]),
   expressFoundNotice: [[notices.expressFoundNotice({ organization: "Nur", month: "2026-11", count: 3 }), ["Nur", "2026", "3"]]],
+  supplyOrderNotice: [[notices.supplyOrderNotice({ count: 1, names: ["Dənəli kofe"] }), ["1", "Dənəli kofe"]], [notices.supplyOrderNotice({ count: 5, names: ["Kofe", "Çay", "Qutu", "Fincan", "Şəkər"] }), ["5", "Kofe", "Çay", "Qutu", "2"]]],
   expressMissedNotice: [[notices.expressMissedNotice({ organization: "Nur", last: "2026-11-26" }), ["Nur", "26"]], [notices.expressMissedNotice({ organization: "Nur", last: null }), ["Nur"]]],
   socialWeeklyReportNotice: [[notices.socialWeeklyReportNotice({ period: "14.12 – 20.12.2026", total: 61, bad: 9 }), ["14.12 – 20.12.2026", "61", "9"]]],
   socialComplaintNotice: [

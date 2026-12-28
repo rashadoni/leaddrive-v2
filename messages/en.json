@@ -35518,7 +35518,8 @@
       "Media Cloud": "Media Cloud",
       "Energy & Utilities": "Energy & Utilities",
       "Settings": "Settings",
-      "Accounting": "Accounting"
+      "Accounting": "Accounting",
+      "Warehouse": "Warehouse"
     },
     "groupDesc": {
       "CRM": "Tasks, deals, leads, contacts, companies",
@@ -35540,7 +35541,8 @@
       "Public Sector": "Citizen service events",
       "Media Cloud": "Media and subscription events",
       "Energy & Utilities": "Meter and service events",
-      "Settings": "System configuration events"
+      "Settings": "System configuration events",
+      "Warehouse": "Goods that have to be ordered"
     },
     "kinds": {
       "social_complaint": "A new unhappy post about a brand",
@@ -35649,7 +35651,8 @@
       "bill_consent_asked": "A payment waits for consent",
       "bill_consent_answered": "A payment agreed to or refused",
       "erp_express_check_found": "The check of the books found something new",
-      "erp_express_check_missed": "The night check of the books did not run"
+      "erp_express_check_missed": "The night check of the books did not run",
+      "erp_supply_order": "Goods have to be ordered"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",

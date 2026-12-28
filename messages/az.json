@@ -35514,7 +35514,8 @@
       "Media Cloud": "Media Buludu",
       "Energy & Utilities": "Enerji və Kommunal",
       "Settings": "Tənzimləmələr",
-      "Accounting": "Mühasibat"
+      "Accounting": "Mühasibat",
+      "Warehouse": "Anbar"
     },
     "groupDesc": {
       "CRM": "Tapşırıqlar, sövdələşmələr, lidlər, kontaktlar, şirkətlər",
@@ -35536,7 +35537,8 @@
       "Public Sector": "Vətəndaş xidmətləri hadisələri",
       "Media Cloud": "Media və abunəlik hadisələri",
       "Energy & Utilities": "Sayğac və xidmət hadisələri",
-      "Settings": "Sistem konfiqurasiya hadisələri"
+      "Settings": "Sistem konfiqurasiya hadisələri",
+      "Warehouse": "Sifariş veriləsi mal"
     },
     "kinds": {
       "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
@@ -35645,7 +35647,8 @@
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
       "bill_consent_answered": "Ödənişə razılıq və ya imtina",
       "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
-      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi"
+      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi",
+      "erp_supply_order": "Mal sifariş olunmalıdır"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",

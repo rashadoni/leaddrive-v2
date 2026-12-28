@@ -35518,7 +35518,8 @@
       "Media Cloud": "Медиа",
       "Energy & Utilities": "Энергетика и ЖКУ",
       "Settings": "Настройки",
-      "Accounting": "Бухгалтерия"
+      "Accounting": "Бухгалтерия",
+      "Warehouse": "Склад"
     },
     "groupDesc": {
       "CRM": "Задачи, сделки, лиды, контакты, компании",
@@ -35540,7 +35541,8 @@
       "Public Sector": "Обслуживание граждан",
       "Media Cloud": "Медиа и подписки",
       "Energy & Utilities": "Счётчики и обслуживание",
-      "Settings": "Системные настройки"
+      "Settings": "Системные настройки",
+      "Warehouse": "Товар, который пора заказать"
     },
     "kinds": {
       "social_complaint": "Найдена новая недовольная запись о бренде",
@@ -35649,7 +35651,8 @@
       "bill_consent_asked": "Платёж ждёт согласия",
       "bill_consent_answered": "Согласие или отказ по платежу",
       "erp_express_check_found": "Проверка учёта нашла новое",
-      "erp_express_check_missed": "Ночная проверка учёта не прошла"
+      "erp_express_check_missed": "Ночная проверка учёта не прошла",
+      "erp_supply_order": "Пора заказать товар"
     },
     "saveError": "Не удалось сохранить — попробуйте ещё раз",
     "emailTitle": "Письма на почту",

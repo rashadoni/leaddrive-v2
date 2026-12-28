@@ -6,6 +6,7 @@ import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATI
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
 import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
+import { SUPPLY_NOTICE_ENTITY, SUPPLY_NOTICE_URL } from "@/lib/notifications/erp-supply-notice"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -121,6 +122,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
   if (notification.entityType === PERSONNEL_HIRING_NOTIFICATION_ENTITY) return personnelHiringNotificationUrl(notification.entityId)
   if (notification.entityType === EXPRESS_NOTICE_ENTITY) return expressNoticeUrl(notification.entityId)
+  if (notification.entityType === SUPPLY_NOTICE_ENTITY) return SUPPLY_NOTICE_URL
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
   const finance = financeNoticePath(notification.entityType, notification.entityId)
