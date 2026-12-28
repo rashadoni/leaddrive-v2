@@ -3897,6 +3897,127 @@
    }
   },
   {
+   "id": "B-491",
+   "slug": "u2-B-491",
+   "title": "«Отчёт производства за смену»: шапка и список",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "131e2bbbac726bd3280d38df02c7da48274225fecd996c29a7e5b40104089861",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-492",
+   "slug": "u2-B-492",
+   "title": "Отчёт производства: закладка «Продукция»",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "161955ca5627af37a9a5cab7e60beac16c2e04bd7f8e132c8bbf921e0496612d",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-493",
+   "slug": "u2-B-493",
+   "title": "Отчёт производства: закладка «Материалы» и «Заполнить»",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1a1d41d8c1bee81e290971d16461d861a6c683fd6f7e7ff76102804420f2053c",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-494",
+   "slug": "u2-B-494",
+   "title": "Отчёт производства: возвратные отходы",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "11784c070b92b9dd1d2d07e26703eb5da1cc7e22008684f365b5b78046e3528d",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-495",
+   "slug": "u2-B-495",
+   "title": "Когда отчёт производства не проводится",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "5da89cf8cf87dd07e218c08da091bc22b8aa4a8eb7d92dadc9693f8f03fb2ee4",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-496",
+   "slug": "u2-B-496",
+   "title": "Проводки отчёта производства",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "771bb95565a7238e9ce18cbb944077bc756ab45cce0e7af01fef371ade364f94",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-497",
+   "slug": "u2-B-497",
+   "title": "Готовое на складе до конца месяца: плановая цена",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1f2fef62a0128fab44e0a8b750a9baad5385f7a502ec2be80db2d7c929d33fd0",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-498",
+   "slug": "u2-B-498",
+   "title": "Какую плановую цену предлагает программа",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b5a7177b90ad0714bfd623622a873f8d22d7dc022939d70990910c49f4b98029",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-499",
+   "slug": "u2-B-499",
+   "title": "Состав изделия из модуля «Производство»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d67778ae7c3251a1564b15458538caa0f483225677f731ef2b0ba0a05e912bec",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-499а",
+   "slug": "u2-B-499a",
+   "title": "Заказ цеха и склад",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7ef04b36d0deee1a1c0b7e13b9896282417507fbbc05a2a08ed069043f435c0e",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-499б",
+   "slug": "u2-B-499b",
+   "title": "Материала не хватает: четыре хода",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "eba44d2e0f88464287ec5bdeaddd937c65f45a96fde4e7b63a03608ea6d2ed9f",
+   "status": "in_progress"
+  },
+  {
    "id": "B-501",
    "slug": "u2-B-501",
    "title": "Стоимость расхода «По средней» при проведении",
@@ -4008,6 +4129,105 @@
     "run_id": "51634649426",
     "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
    }
+  },
+  {
+   "id": "B-511",
+   "slug": "u2-B-511",
+   "title": "Фактическая стоимость выпуска при закрытии месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
+   "status": "not_started"
+  },
+  {
+   "id": "B-511а",
+   "slug": "u2-B-511a",
+   "title": "Материал, у которого названо изделие",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
+   "status": "not_started"
+  },
+  {
+   "id": "B-512",
+   "slug": "u2-B-512",
+   "title": "Доля разницы у проданного готового",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
+   "status": "not_started"
+  },
+  {
+   "id": "B-513",
+   "slug": "u2-B-513",
+   "title": "Незавершённое производство на конец месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
+   "status": "not_started"
+  },
+  {
+   "id": "B-514",
+   "slug": "u2-B-514",
+   "title": "Затраты группы без выпуска",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
+   "status": "not_started"
+  },
+  {
+   "id": "B-515",
+   "slug": "u2-B-515",
+   "title": "Затраты цеха без номенклатурной группы",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
+   "status": "not_started"
+  },
+  {
+   "id": "B-516",
+   "slug": "u2-B-516",
+   "title": "Справки «Себестоимость выпущенной продукции» и «Калькуляция»",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
+   "status": "not_started"
+  },
+  {
+   "id": "B-517",
+   "slug": "u2-B-517",
+   "title": "Изделие, ушедшее в другое изделие",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
+   "status": "not_started"
+  },
+  {
+   "id": "B-518",
+   "slug": "u2-B-518",
+   "title": "Возврат готового изделия после закрытия месяца",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
+   "status": "not_started"
   },
   {
    "id": "B-704",
@@ -7487,6 +7707,17 @@
    "blocked_by": [],
    "text_hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
    "status": "done",
+   "done": {
+    "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "parts",
+    "parts": [
+     "040",
+     "045"
+    ]
+   },
    "parts_done": {
     "040": {
      "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
@@ -7512,17 +7743,6 @@
      "run_id": "52233200818",
      "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
     }
-   },
-   "done": {
-    "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
-    "date": "2026-12-28",
-    "card": "045",
-    "branch": "erp/045-pre-close-checks",
-    "kind": "parts",
-    "parts": [
-     "040",
-     "045"
-    ]
    }
   },
   {
@@ -8873,6 +9093,18 @@
    "blocked_by": [],
    "text_hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
    "status": "done",
+   "done": {
+    "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "parts",
+    "parts": [
+     "027",
+     "045",
+     "048"
+    ]
+   },
    "parts_done": {
     "027": {
      "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
@@ -8907,18 +9139,6 @@
      "run_id": "52258671922",
      "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
     }
-   },
-   "done": {
-    "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
-    "date": "2026-12-28",
-    "card": "048",
-    "branch": "erp/048-express-check-and-1c-reconciliation",
-    "kind": "parts",
-    "parts": [
-     "027",
-     "045",
-     "048"
-    ]
    }
   },
   {
@@ -9407,6 +9627,39 @@
     "run_id": "52233200818",
     "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
    }
+  },
+  {
+   "id": "D-5.16",
+   "slug": "u4-D-5.16",
+   "title": "Операция стоимости выпуска в списке закрытия",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
+   "status": "not_started"
+  },
+  {
+   "id": "D-5.17",
+   "slug": "u4-D-5.17",
+   "title": "Проверка «Выпуск и расходы цеха»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
+   "status": "not_started"
+  },
+  {
+   "id": "D-5.18",
+   "slug": "u4-D-5.18",
+   "title": "Зарплата цеха и износ оборудования вручную",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
+   "status": "not_started"
   },
   {
    "id": "D-5.10.1",
