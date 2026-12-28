@@ -25,7 +25,7 @@ import { removeStatementFiles, storeStatementFile } from "./files"
 import { DAY_WINDOW, isSure, RECORDED, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion, withoutBillsOfOrders } from "./match"
 import { lineKeys } from "./line-key"
 import { rememberedAnswer, type PastAnswer } from "./memory"
-import { AZ_IBAN, compactAccount, StatementReadError } from "./model"
+import { accountIn, compactAccount, StatementReadError } from "./model"
 import { readStatementFile } from "./read"
 import { docKey, fits, inOrder, isOwn, suggestSplit, type SplitWhy } from "./split"
 
@@ -292,7 +292,7 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
     const vendor = bill?.vendor ?? null
     out.push({
       kind: row.status === "approved" ? "order" : "executedOrder", id: row.id, number: row.orderNumber, party: row.counterpartyName,
-      partyTaxId: card?.voen ?? vendor?.voen ?? null, partyAccount: card?.bankAccount ?? vendor?.bankAccount ?? AZ_IBAN.exec(compactAccount(row.bankDetails))?.[0] ?? null,
+      partyTaxId: card?.voen ?? vendor?.voen ?? null, partyAccount: card?.bankAccount ?? vendor?.bankAccount ?? accountIn(row.bankDetails),
       amount: row.amount, currency: row.currency, day: row.executedAt ? day(row.executedAt) : null, title: row.orderNumber, about: row.purpose,
       billId: row.billId, billNumber: bill?.billNumber ?? null,
     })

@@ -30,9 +30,9 @@ function cellText(value: ExcelJS.CellValue): string {
   return String(value)
 }
 
-function parseCsv(text: string): string[][] {
+function parseCsv(text: string, given?: string): string[][] {
   const firstLine = text.slice(0, text.indexOf("\n") === -1 ? text.length : text.indexOf("\n"))
-  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ","
+  const delimiter = given ?? ((firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",")
   const rows: string[][] = []
   let row: string[] = []
   let field = ""
@@ -55,7 +55,8 @@ function parseCsv(text: string): string[][] {
   return rows
 }
 
-export async function readSpreadsheet(fileName: string, bytes: Buffer): Promise<Sheet> {
+/** `delimiter`: how the cells of a CSV are divided, when the caller knows better than its first line. */
+export async function readSpreadsheet(fileName: string, bytes: Buffer, delimiter?: string): Promise<Sheet> {
   if (bytes.length > MAX_IMPORT_BYTES) throw new SpreadsheetError("TOO_BIG", "The file is larger than 5 MB")
   const lower = fileName.toLowerCase()
   let table: string[][]
@@ -74,7 +75,7 @@ export async function readSpreadsheet(fileName: string, bytes: Buffer): Promise<
       table.push(values.map((value) => cellText(value as ExcelJS.CellValue).trim()))
     })
   } else if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
-    table = parseCsv(bytes.toString("utf8").replace(/^﻿/, "")).map((row) => row.map((cell) => cell.trim()))
+    table = parseCsv(bytes.toString("utf8").replace(/^﻿/, ""), delimiter).map((row) => row.map((cell) => cell.trim()))
   } else {
     throw new SpreadsheetError("TYPE", "Only .xlsx and .csv files are read")
   }
