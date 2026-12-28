@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-finance-all"
+const HELP_VIDEO_ASSET_VERSION = "20261228-finance-many"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -254,6 +254,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "finance-bills",
       "finance-payment-orders",
       "finance-bank",
+      "finance-bank-many",
       "finance-expenses",
       "finance-forecast",
       "finance-what-if",
@@ -266,7 +267,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-receivables", routes: [] },
   { slug: "finance-bills", routes: ["/finance/pay", "/finance/pay/new", "/finance/pay/*"], helpSlugs: ["finance-bills"], more: ["finance-payment-orders"] },
   { slug: "finance-payment-orders", routes: [] },
-  { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-expenses"] },
+  { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-bank-many", "finance-expenses"] },
+  { slug: "finance-bank-many", routes: [] },
   { slug: "finance-funds", routes: [] },
   { slug: "finance-recurring", routes: ["/invoices/recurring"] },
   // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
@@ -492,6 +494,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-bills": "What We Pay",
   "finance-payment-orders": "The Director's Consent",
   "finance-bank": "The Bank Statement",
+  "finance-bank-many": "One Transfer, Several Invoices",
   "finance-funds": "Funds",
   "finance-recurring": "The Same Invoice Every Month",
   "finance-forecast": "Cash Forecast",
@@ -896,6 +899,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-bills": { az: "Biz ödəyirik", ru: "Мы платим" },
   "finance-payment-orders": { az: "Rəhbərin razılığı", ru: "Согласие руководителя" },
   "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
+  "finance-bank-many": { az: "Bir köçürmə, bir neçə hesab", ru: "Один перевод за несколько счетов" },
   "finance-funds": { az: "Fondlar", ru: "Фонды" },
   "finance-recurring": { az: "Hər ay eyni hesab", ru: "Один и тот же счёт каждый месяц" },
 }
