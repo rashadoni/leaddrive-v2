@@ -16,6 +16,8 @@ vi.mock("@/lib/prisma", () => ({
     invoiceReminder: { findMany: vi.fn(async () => []) },
     journeyEnrollment: { count: vi.fn(async () => 0) },
     $transaction: vi.fn(),
+    // The invoice's row under the lock: what is paid on it now.
+    $queryRaw: vi.fn(async () => [{ paidAmount: 0, status: "sent", paidAt: null }]),
   },
 }))
 vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn() }))
