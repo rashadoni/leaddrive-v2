@@ -44,7 +44,7 @@ import { FinancePanel } from "@/components/finance/panel/finance-panel"
 const w = az.finance.panel
 const panel = (over: Partial<PanelData> = {}): PanelData => ({
   today: "2026-12-28", currency: "AZN", figures: { currency: "AZN", cash: 14060, owed: { total: 20206.5, late: 16116.5 }, owe: { total: 11983, late: 1416 } },
-  others: [{ currency: "USD", cash: 3400, owed: { total: 200, late: 0 }, owe: { total: 0, late: 0 } }], statement: { on: "2026-12-28", unknown: 0, desk: true },
+  others: [{ currency: "USD", cash: 3400, owed: { total: 200, late: 0 }, owe: { total: 0, late: 0 } }], free: null, statement: { on: "2026-12-28", unknown: 0, desk: true },
   todo: [
     { kind: "bank", count: 214, sure: 6 }, { kind: "late", count: 4, sums: [{ currency: "AZN", amount: 16116.5 }, { currency: "USD", amount: 200 }], top: "Xəzər MMC" },
     { kind: "pay", count: 3, late: 1, sums: [{ currency: "AZN", amount: 1416 }], top: "Çap MMC" }, { kind: "agree", count: 1, sums: [{ currency: "AZN", amount: 5900 }], top: "Texno MMC" }, { kind: "vat", count: 3, month: "2026-12", days: 23 },
