@@ -60722,7 +60722,7 @@
       "hand": "{sum} lazımdır",
       "handText": "Son günə bir həftə qalmış CRM nə qədər çatmadığını xatırladacaq.",
       "intime": "Hamısı yığılacaq: {day}",
-      "someday": "{month}: {sum} olacaq",
+      "someday": "{sum} yığılacaq: {month}",
       "past": "Bu gün artıq keçib",
       "need": "Lazımdır {sum}",
       "pace": "Son ödənişlərə görə ayda orta hesabla {sum} gəlir, ondan {share} ayrılacaq.",

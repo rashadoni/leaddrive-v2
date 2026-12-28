@@ -91,7 +91,7 @@ beforeEach(() => {
   window.history.replaceState = (...args) => { replaceState(...args); window.dispatchEvent(new Event("address")) }
   sent = []; asked = []; refuse = null; said.length = 0; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = {
-    "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
+    "GET /api/finance/envelopes/asks": [], "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
     "GET /api/finance/bank-accounts": [{ id: "a1", accountName: "Hesab a1", bankName: "Nümunə Bank", accountNumber: "AZ21-a1", currency: "AZN", isDefault: true, isActive: true }, { id: "a9", accountName: "Köhnə", bankName: "Başqa Bank", currency: "AZN", isDefault: false, isActive: false }],
     "POST /api/finance/bank/lines/sure": { done: 1, confirmed: ["s1"], skipped: [] },
   }

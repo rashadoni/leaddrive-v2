@@ -59,7 +59,7 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
   today: string; hints: EnvelopeHints; pace: Record<string, Pace>; currencies: readonly string[]; before?: EnvelopeView; asked?: EnvelopeKind | null; back: string
 }) {
   const words = useEnvelopeWords()
-  const { t, round, day, by, month } = words
+  const { t, round, by, monthIn } = words
   const router = useRouter()
   const ids = useId()
   const perDayOf = (currency: string) => pace[currency]?.perDay ?? 0
@@ -127,13 +127,13 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <section className={card}>
           <h2 className="text-[18px] font-bold tracking-tight">{t("form.what")}</h2>
-          <div role="group" aria-label={t("form.what")} className="grid grid-cols-2 gap-2 @[560px]:grid-cols-4">
+          <div className="@container"><div role="group" aria-label={t("form.what")} className="grid grid-cols-2 gap-2 @[560px]:grid-cols-4">
             {ENVELOPE_KINDS.map((kind) => (
-              <button key={kind} type="button" data-crm-color-role="toggle" data-testid={`form-kind-${kind}`} aria-pressed={form.kind === kind} onClick={() => pick(kind)} className={cn("flex min-h-[60px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[14.5px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", form.kind === kind ? "border-orange-700 bg-orange-50 text-orange-800 dark:border-orange-400 dark:bg-orange-500/15 dark:text-orange-300" : "bg-card hover:border-foreground/40")}>
-                <KindIcon kind={kind} className="h-8 w-8" /><span className="min-w-0 [overflow-wrap:anywhere]">{t(`kind.${kind}`)}</span>
+              <button key={kind} type="button" data-crm-color-role="toggle" data-testid={`form-kind-${kind}`} aria-pressed={form.kind === kind} onClick={() => pick(kind)} className={cn("flex min-h-[60px] items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[14px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", form.kind === kind ? "border-orange-700 bg-orange-50 text-orange-800 dark:border-orange-400 dark:bg-orange-500/15 dark:text-orange-300" : "bg-card hover:border-foreground/40")}>
+                <KindIcon kind={kind} className="h-7 w-7" /><span className="min-w-0 break-words">{t(`kind.${kind}`)}</span>
               </button>
             ))}
-          </div>
+          </div></div>
           {named && <Labelled label={t("form.name")} htmlFor={`${ids}-name`} problem={problems.name}><input id={`${ids}-name`} data-testid="form-name" value={form.name} maxLength={200} placeholder={t("form.nameHint")} aria-invalid={!!problems.name} onChange={(event) => set({ name: event.target.value })} className={fieldClass(false, !!problems.name)} /></Labelled>}
         </section>
 
@@ -149,7 +149,7 @@ function EnvelopeForm({ today, hints, pace, currencies, before, asked, back }: {
           )}
           {known && currency === currencies[0] && (
             <p className="flex items-start gap-2.5 rounded-xl bg-muted/70 px-3.5 py-2.5 text-[14.5px] leading-snug" data-testid="form-hint"><Info className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
-              <span>{form.kind === "tax" ? t("form.taxHint", { month: month(hints.tax!.month).toLocaleLowerCase(words.locale), sum: round(known.sum, currency), day: by(known.due) }) : t("form.salaryHint", { sum: round(known.sum, currency), day: hints.salary!.day })}
+              <span>{form.kind === "tax" ? t("form.taxHint", { month: monthIn(hints.tax!.month), sum: round(known.sum, currency), day: by(known.due) }) : t("form.salaryHint", { sum: round(known.sum, currency), day: hints.salary!.day })}
                 {(goal !== known.sum || form.dueOn !== known.due) && <> <button type="button" data-testid="form-take-hint" className="rounded font-semibold text-orange-800 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300" onClick={() => set({ goal: plain(known.sum), dueOn: known.due })}>{t("form.takeHint")}</button></>}</span>
             </p>
           )}
@@ -189,7 +189,7 @@ function Forecast({ form, goal, monthly, due, sum, pace, today, slider, onPercen
   form: Form; goal: number; monthly: number; due: string | null; sum: number; pace: Pace | null; today: string; slider: number; onPercent: (percent: number) => void; onMonthly: (sum: number) => void
 }) {
   const words = useEnvelopeWords()
-  const { t, round, day, by, month } = words
+  const { t, round, day, by, monthIn } = words
   const { currency, how, percent } = form
   const perDay = pace?.perDay ?? 0
   const rules = useMemo(() => (how === "share" ? [{ share: percent / 100, monthly: null, active: true }] : how === "monthly" && monthly > 0 ? [{ share: null, monthly, active: true }] : []), [how, percent, monthly])
@@ -204,7 +204,7 @@ function Forecast({ form, goal, monthly, due, sum, pace, today, slider, onPercen
     : state.id === "full" ? t("state.full")
     : state.id === "intime" ? t("fore.intime", { day: day(state.on) })
     : state.id === "short" ? t("state.short", { day: by(due!), sum: round(state.lack, currency) })
-    : state.id === "someday" ? t("fore.someday", { month: month(state.on!, true).toLocaleLowerCase(words.locale), sum: round(goal, currency) })
+    : state.id === "someday" ? t("fore.someday", { month: monthIn(state.on!, true), sum: round(goal, currency) })
     : state.id === "past" ? t("fore.past") : t("state.never", { sum: round(state.missing, currency) })
   useEffect(() => { const timer = setTimeout(() => setSaid(title), 500); return () => clearTimeout(timer) }, [title])
   const points = ready && how !== "hand" && !(how === "share" && perDay <= 0) && state.id !== "past" ? forecastPoints(aim, perDay, today) : []
@@ -214,7 +214,7 @@ function Forecast({ form, goal, monthly, due, sum, pace, today, slider, onPercen
       <p className="text-[#dcc9ba]">{t(how === "hand" ? "fore.byHand" : "fore.title")}</p>
       <h2 className="text-balance text-[23px] font-bold leading-tight tracking-tight @[1010px]:text-[26px]" data-testid="form-outcome">{title}</h2>
       <p className="sr-only" aria-live="polite">{said}</p>
-      {points.length > 0 && <Bars dark goal={goal} goalText={t("fore.need", { sum: round(goal, currency) })} text={(amount) => round(Math.round(amount), currency).replace(/\u00a0[^\u00a0]*$/, "")} bars={points.map((point) => ({ key: point.on, label: day(point.on).replace(/ \d{4}.*$/, ""), sum: point.sum, colour: point.sum >= goal - 0.5 ? "#6fd39d" : "#ff9b4a" }))} />}
+      {points.length > 0 && <Bars dark goal={goal} goalText={t("fore.need", { sum: round(goal, currency) })} text={(amount) => round(Math.round(amount), currency).replace(/\u00a0[^\u00a0]*$/, "")} bars={points.map((point) => ({ key: point.on, label: day(point.on), short: `${Number(point.on.slice(8, 10))} ${words.monthShort(point.on)}`, sum: point.sum, colour: point.sum >= goal - 0.5 ? "#6fd39d" : "#ff9b4a" }))} />}
       <p className="text-[14.5px] leading-snug text-[#dcc9ba]">{how === "hand" ? t("fore.handText") : how === "share" ? (perDay > 0 ? t("fore.pace", { sum: round(Math.round(pace!.monthly), currency), share: round(Math.round(pace!.monthly * percent / 100), currency) }) : t("fore.noPaceText")) : monthly > 0 ? t("rule.monthly", { sum: round(monthly, currency) }) : t("fore.monthlyEmpty")}</p>
       {enough !== null && (how === "monthly" || enough <= Math.max(slider, 60)) && <button type="button" className={cn(QUIET, "justify-self-start max-[480px]:w-full")} data-testid="form-enough" onClick={() => (how === "share" ? onPercent(enough) : onMonthly(enough))}>{how === "share" ? t("fore.makePercent", { percent: enough }) : t("fore.makeMonthly", { sum: round(enough, currency) })}</button>}
     </section>

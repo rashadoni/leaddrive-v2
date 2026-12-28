@@ -159,7 +159,8 @@ export function envelopeFor<T extends EnvelopeOf>(payment: PaymentWords, envelop
   const said = (Object.keys(WORDS) as EnvelopeKind[]).filter((kind) => kind === payment.category || WORDS[kind]!.test(text))
   // «Maaş mükafatı»: the narrower word wins over the bank's «salary».
   const kind = said.find((one) => one === "bonus" || one === "leave") ?? said[0]
-  const fits = open.filter((one) => named(one.name))
+  // An envelope called by its kind («Maaş») is found by the kind: its name says nothing more.
+  const fits = open.filter((one) => !WORDS[one.kind]?.test(foldText(one.name)) && named(one.name))
   const pick = fits.length > 0 ? fits : open.filter((one) => one.kind === kind)
   return [...pick].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || b.sum - a.sum)[0] ?? null
 }

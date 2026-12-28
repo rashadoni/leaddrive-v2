@@ -39,18 +39,18 @@ export function EnvelopePage({ id }: { id: string }) {
 
 function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWrite: boolean; canDelete: boolean; onDone: () => void }) {
   const words = useEnvelopeWords()
-  const { t, money: exact, round, by, day, month } = words
+  const { t, money: exact, round, by, day, month, monthIn } = words
   const { envelope, today, pace } = data
   const { currency, sum, goal, due } = envelope
   const [form, setForm] = useState<Direction | null>(null)
   const colour = paint([envelope]).get(envelope.id)!
   const state = stateOf(envelope, pace.perDay, today)
   const said = words.state(envelope, state)
-  const missing = goal ? cents(Math.max(0, goal - sum)) : 0
+  const missing = goal && data.open ? cents(Math.max(0, goal - sum)) : 0
   const bars: Bar[] = [
-    ...data.past.map((one) => ({ key: one.on, label: month(one.on), sum: one.sum, colour })),
+    ...data.past.map((one) => ({ key: one.on, label: month(one.on), short: words.monthShort(one.on), sum: one.sum, colour })),
     { key: "today", label: t("today"), sum, colour },
-    ...(data.open && due && due > today ? [{ key: due, label: t("card.about", { day: day(due).replace(/ \d{4}.*$/, "") }), sum: cents(sum + addedBy(envelope.rules, pace.perDay, today, due)), colour, pale: true }] : []),
+    ...(data.open && due && due > today ? [{ key: due, label: t("card.about", { day: day(due) }), short: `≈ ${Number(due.slice(8, 10))} ${words.monthShort(due)}`, sum: cents(sum + addedBy(envelope.rules, pace.perDay, today, due)), colour, pale: true }] : []),
   ]
   return (
     <>
@@ -80,7 +80,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
       <EnvelopeAsks asks={data.asks} canWrite={canWrite} onDone={onDone} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @[860px]:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          {goal && bars.length > 1 && <section className={cn(PANEL, "grid gap-2 p-4 @[760px]:p-5")} data-testid="envelope-past"><h2 className="text-[18px] font-bold tracking-tight">{t("card.filled")}</h2><Bars bars={bars} goal={goal} goalText={t("fore.need", { sum: round(goal, currency) })} text={(amount) => round(Math.round(amount), currency).replace(/\u00a0[^\u00a0]*$/, "")} /></section>}
+          {goal && bars.some((bar) => bar.sum > 0) && <section className={cn(PANEL, "grid gap-2 p-4 @[760px]:p-5")} data-testid="envelope-past"><h2 className="text-[18px] font-bold tracking-tight">{t("card.filled")}</h2><Bars bars={bars} goal={goal} goalText={t("fore.need", { sum: round(goal, currency) })} text={(amount) => round(Math.round(amount), currency).replace(/\u00a0[^\u00a0]*$/, "")} /></section>}
           <Moves moves={data.moves} currency={currency} today={today} />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -88,7 +88,7 @@ function Card({ data, canWrite, canDelete, onDone }: { data: EnvelopeCard; canWr
           {data.open && envelope.kind === "tax" && data.hints.tax && currency === "AZN" && (
             <section className={cn(PANEL, "grid gap-2 p-4 @[760px]:p-5")} data-testid="envelope-hint">
               <h2 className="flex items-center gap-3 text-[18px] font-bold tracking-tight"><KindIcon kind="tax" />{t("card.howMuch")}</h2>
-              <p className="text-[15px] leading-snug">{t.rich("card.taxText", { month: month(data.hints.tax.month).toLocaleLowerCase(words.locale), sum: round(data.hints.tax.sum, currency), day: by(data.hints.tax.due), b: (chunk) => <b className="whitespace-nowrap font-semibold">{chunk}</b> })}</p>
+              <p className="text-[15px] leading-snug">{t.rich("card.taxText", { month: monthIn(data.hints.tax.month), sum: round(data.hints.tax.sum, currency), day: by(data.hints.tax.due), b: (chunk) => <b className="whitespace-nowrap font-semibold">{chunk}</b> })}</p>
               {canWrite && goal !== data.hints.tax.sum && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href={`${FUNDS_PATH}/${envelope.id}/edit`}>{t("card.changeGoal")}</Link></Button>}
             </section>
           )}
@@ -115,7 +115,7 @@ function RuleCard({ data, canWrite, onDone }: { data: EnvelopeCard; canWrite: bo
     <section className={cn(PANEL, "grid gap-3 p-4 @[760px]:p-5")} data-testid="envelope-rules">
       <h2 className="flex items-center gap-3 text-[18px] font-bold tracking-tight">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/documents/change.svg" alt="" className="h-9 w-9" />{t("card.byItself")}
+        <img src="/icons/accounting/swap.svg" alt="" className="h-9 w-9" />{t("card.byItself")}
       </h2>
       {shown.length === 0 && <p className="text-[15px] text-muted-foreground">{t("card.noRule")}</p>}
       {shown.map((rule) => (

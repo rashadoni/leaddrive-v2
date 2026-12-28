@@ -5,12 +5,11 @@
  * «Bank» and «Ayrılmış pul» show the same questions.
  */
 import { useEffect, useState } from "react"
-import Link from "next/link"
 import { Check, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import type { EnvelopeAsk } from "@/lib/finance/envelopes/types"
-import { askFunds, FUNDS_PATH, useEnvelopeWords } from "./kit"
+import { askFunds, useEnvelopeWords } from "./kit"
 import { undoNow } from "./move-form"
 
 /** So many at once; the rest come up as these are answered. */
@@ -59,7 +58,6 @@ export function EnvelopeAsks({ asks, canWrite, onDone }: { asks: readonly Envelo
 
 /** The same questions on «Bank»: read again whenever what the bank says changed there (`stamp`). */
 export function BankEnvelopeAsks({ stamp, canWrite }: { stamp: number; canWrite: boolean }) {
-  const { t } = useEnvelopeWords()
   const [asks, setAsks] = useState<EnvelopeAsk[]>([])
   const [turn, setTurn] = useState(0)
   useEffect(() => {
@@ -69,5 +67,5 @@ export function BankEnvelopeAsks({ stamp, canWrite }: { stamp: number; canWrite:
     return () => { live = false }
   }, [stamp, turn, canWrite])
   if (asks.length === 0) return null
-  return <div className="grid gap-2"><EnvelopeAsks asks={asks} canWrite={canWrite} onDone={() => setTurn((now) => now + 1)} /><Link href={FUNDS_PATH} className="justify-self-start rounded px-1 text-sm font-semibold text-orange-800 underline-offset-4 hover:underline dark:text-orange-300">{t("title")}</Link></div>
+  return <EnvelopeAsks asks={asks} canWrite={canWrite} onDone={() => setTurn((now) => now + 1)} />
 }

@@ -108,7 +108,6 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "finance/pay/[id]": "pending",
   "finance/e-qaime/[id]": "pending",
   "finance/funds/[id]": "pending",
-  "finance/funds/[id]/edit": "pending",
   // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
   "contracts/templates/[id]": "config",
   // An organization the books are kept for: its requisites and signatures.

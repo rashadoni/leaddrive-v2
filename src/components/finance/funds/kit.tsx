@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { dayText, sumText } from "@/components/invoices/board/kit"
 import { stateOf, type EnvelopeAim, type EnvelopeKind, type EnvelopeRule, type EnvelopeState } from "@/lib/finance/envelopes/plan"
 import type { MoveHow } from "@/lib/finance/envelopes/types"
+import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { monthName } from "../bank/money-feed"
 
@@ -38,22 +39,26 @@ export async function askFunds<T = unknown>(path: string, method: "GET" | "POST"
 
 /** Only the latest question is answered on the screen: a slow answer to the previous one is not laid over it. */
 export function useFunds<T>(path: string) {
-  const [data, setData] = useState<T | null>(null)
+  // With its address: what was read of one envelope is never shown as another.
+  const [held, setHeld] = useState<{ path: string; data: T } | null>(null)
   const [failed, setFailed] = useState<false | "missing" | "failed">(false)
   const latest = useRef(0)
   const read = useCallback(async () => {
     const mine = ++latest.current
     try {
       const answer = await askFunds<T>(path)
-      if (mine === latest.current) { setData(answer); setFailed(false) }
+      if (mine === latest.current) { setHeld({ path, data: answer }); setFailed(false) }
     } catch (error) { if (mine === latest.current) setFailed(error instanceof EnvelopeRefused && error.status === 404 ? "missing" : "failed") }
   }, [path])
   useEffect(() => { void read() }, [read])
-  return { data, failed, read }
+  return { data: held?.path === path ? held.data : null, failed, read }
 }
 
 /** «20 yanvara»: by which day — Azerbaijani says it with an ending of its own. */
 const AZ_BY = ["yanvara", "fevrala", "marta", "aprelə", "maya", "iyuna", "iyula", "avqusta", "sentyabra", "oktyabra", "noyabra", "dekabra"]
+
+/** «2028-ci il», «2030-cu il»: the ending follows how the last digit is said. */
+const inYear = (value: string) => `${value.slice(0, 4)}-${({ "0": "cu", "3": "cü", "4": "cü", "6": "cı", "9": "cu" } as Record<string, string>)[value[3]] ?? "ci"} il`
 
 export function useEnvelopeWords() {
   const t = useTranslations("setAside")
@@ -61,16 +66,18 @@ export function useEnvelopeWords() {
   const money = (amount: number, currency: string) => sumText(amount, currency, locale)
   /** Whole sums lose their zeros: an envelope is measured in hundreds. */
   const round = (amount: number, currency: string) => money(amount, currency).replace(/[.,]00(?=\u00a0)/, "")
-  const day = (value: string | null | undefined) => dayText(value, locale)
-  const by = (value: string) => {
-    if (locale !== "az") return day(value)
-    const year = Number(value.slice(0, 4))
-    return `${year === new Date().getFullYear() ? "" : `${year}-ci il `}${Number(value.slice(8, 10))} ${AZ_BY[Number(value.slice(5, 7)) - 1]}`
-  }
+  /** A day of these months needs no year: in December «20 yanvar» is the one that comes. */
+  const near = (value: string) => Math.abs(new Date(value).getTime() - Date.now()) < 300 * 86_400_000
+  const day = (value: string | null | undefined) => (value ? dayText(value, locale).replace(near(value) ? /,? \d{4}.*$/ : /\s*г\.$/, "") : "")
+  const by = (value: string) => (locale === "az" ? `${near(value) ? "" : `${inYear(value)} `}${Number(value.slice(8, 10))} ${AZ_BY[Number(value.slice(5, 7)) - 1]}` : day(value))
   const month = (id: string, withYear = false) => monthName(id, locale, withYear)
+  /** Under a narrow column: «iyl», «янв». */
+  const monthShort = (id: string) => formatDate(`${id.slice(0, 7)}-01T00:00:00.000Z`, locale, { month: "short", timeZone: "UTC" }).replace(".", "").slice(0, 3)
+  /** Inside a sentence: with a small letter, but not in English. */
+  const monthIn = (id: string, withYear = false) => (locale === "en" ? month(id, withYear) : month(id, withYear).toLocaleLowerCase(locale))
   const percent = (share: number) => new Intl.NumberFormat(locale === "en" ? "en" : "ru", { maximumFractionDigits: 1 }).format(share * 100)
   return {
-    t, locale, money, round, day, by, month, percent,
+    t, locale, money, round, day, by, month, monthIn, monthShort, percent,
     /** How it stands, and the one thing worth adding to it. */
     state: (aim: EnvelopeAim & { currency: string }, state: EnvelopeState): { title: string; sub: string } => {
       const sum = (amount: number) => round(amount, aim.currency)
@@ -79,7 +86,7 @@ export function useEnvelopeWords() {
         case "full": return { title: t("state.full"), sub: aim.due ? t("state.ready", { day: by(aim.due) }) : "" }
         case "intime": return { title: t("state.intime", { day: day(state.on) }), sub: until }
         case "short": return { title: t("state.short", { day: by(aim.due!), sum: sum(state.lack) }), sub: state.lack < state.missing ? t("state.byItself", { sum: sum(aim.goal! - state.lack), goal: sum(aim.goal!) }) : until }
-        case "someday": return { title: t("state.someday", { month: month(state.on!, true).toLocaleLowerCase(locale) }), sub: until }
+        case "someday": return { title: t("state.someday", { month: monthIn(state.on!, true) }), sub: until }
         case "never": return { title: t("state.never", { sum: sum(state.missing) }), sub: t("state.neverText") }
         case "past": return { title: t("state.past", { sum: sum(state.missing) }), sub: t("state.pastText", { day: day(aim.due) }) }
         case "aimless": return { title: t("state.aimless"), sub: t("state.aimlessText") }
@@ -90,7 +97,7 @@ export function useEnvelopeWords() {
     how: (how: MoveHow, currency: string): string => {
       switch (how.kind) {
         case "share": return t("how.share", { who: how.who ?? how.number, sum: round(how.sum, currency), percent: percent(how.percent / 100) })
-        case "month": return t("how.month", { month: how.month ? month(how.month, true).toLocaleLowerCase(locale) : "" })
+        case "month": return t("how.month", { month: how.month ? monthIn(how.month, true) : "" })
         case "hand": return how.mine ? t("how.you") : how.by ? t("how.person", { name: how.by }) : t("how.hand")
         case "bank": return [t("how.bank", { day: day(how.on) }), how.who ?? (how.category && t.has(`bankWord.${how.category}`) ? t(`bankWord.${how.category}`) : null)].filter(Boolean).join(": ")
         case "paid": return `${how.what}, ${how.who}`
@@ -122,21 +129,21 @@ export function StateLine({ aim, perDay, today }: { aim: EnvelopeAim & { currenc
   )
 }
 
-export interface Bar { key: string; label: string; sum: number; colour: string; pale?: boolean }
+export interface Bar { key: string; label: string; /** Where the columns are narrow. */ short?: string; sum: number; colour: string; pale?: boolean }
 /** Columns against the sum that is needed: what was in the envelope, or what a new one will hold. */
 export function Bars({ bars, goal, goalText, dark, text }: { bars: readonly Bar[]; goal: number; goalText: string; dark?: boolean; text: (sum: number) => string }) {
   const top = Math.max(goal, ...bars.map((bar) => bar.sum), 0.01)
   const height = (sum: number) => `${(Math.max(0, sum) / top) * 100}%`
   return (
     <div className="relative" data-testid="envelope-bars">
-      <div className="grid items-end gap-1.5 pt-6 @[420px]:gap-2.5" style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}>
+      <div className="grid items-start gap-1.5 pt-6 @[420px]:gap-2.5" style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}>
         {bars.map((bar) => (
           <div key={bar.key} className="grid justify-items-center gap-1.5 text-center">
             <span className="relative block h-[150px] w-full">
               <span className="absolute inset-x-0 bottom-0 mx-auto block max-w-[70px] rounded-b-[4px] rounded-t-[9px] transition-[height] duration-500 motion-reduce:transition-none" style={{ height: height(bar.sum), minHeight: 5, background: bar.colour, opacity: bar.pale ? 0.5 : 1 }} />
               <b className={cn("absolute inset-x-0 z-[1] mx-auto w-fit whitespace-nowrap rounded-[5px] px-1 text-[12px] font-semibold leading-[18px] tabular-nums @[420px]:text-[13.5px]", dark ? "bg-[#2f2018] text-[#fff8f2]" : "bg-card")} style={{ bottom: `calc(${height(bar.sum)} + 5px)` }}>{text(bar.sum)}</b>
             </span>
-            <small className={cn("min-h-[2.5em] text-[11.5px] leading-tight @[420px]:text-[12.5px]", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{bar.label}</small>
+            <small className={cn("min-h-[2.5em] text-[11.5px] leading-tight @[420px]:text-[12.5px]", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{bar.short ? <><span className="@[620px]:hidden">{bar.short}</span><span className="hidden @[620px]:inline">{bar.label}</span></> : bar.label}</small>
           </div>
         ))}
       </div>

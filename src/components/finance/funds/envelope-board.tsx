@@ -59,17 +59,16 @@ export function EnvelopeBoardPage() {
             <EnvelopeTile key={one.id} envelope={one} colour={colours.get(one.id)!} money={moneyOf(one.currency)} perDay={paceOf(one.currency)} today={data.today} canWrite={canWrite}
               form={form?.id === one.id ? form.direction : null} onForm={(direction) => setForm(direction && { id: one.id, direction })} onDone={done} />
           ))}
-        </div>
-        <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4", canWrite && "@[860px]:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]")}>
-          <Moves moves={data.moves} names={names} currency={data.money[0].currency} today={data.today} />
+          {/* What is left of the last row: no hole beside a lonely envelope. */}
           {canWrite && (
-            <section className="grid gap-3 rounded-[22px] border-2 border-dashed p-4 @[760px]:p-5" data-testid="funds-more">
+            <section className={cn("grid content-start gap-3 rounded-[22px] border-2 border-dashed p-4 @[760px]:p-5", data.envelopes.length % 2 === 0 && "@[600px]:col-span-2", ["@[960px]:col-span-3", "@[960px]:col-span-2", "@[960px]:col-span-1"][data.envelopes.length % 3])} data-testid="funds-more">
               <h2 className="text-[18px] font-bold tracking-tight">{t("more")}</h2>
               <Kinds kinds={unused} small />
               <p className="text-[14.5px] leading-snug text-muted-foreground">{t("stays")}</p>
             </section>
           )}
         </div>
+        <Moves moves={data.moves} names={names} currency={data.money[0].currency} today={data.today} />
       </>)}
       {data && data.closed.length > 0 && (
         <section className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 text-[14.5px] text-muted-foreground" data-testid="funds-closed">{t("closed")}
@@ -105,7 +104,7 @@ function Cut({ money, envelopes, colours }: { money: FreeMoney; envelopes: reado
   const grow = (sum: number) => ({ flexGrow: Math.max(sum, 0.01), flexBasis: 0 })
   return (
     <div className="flex flex-col gap-1 @[620px]:min-h-[74px] @[620px]:flex-row" role="group" aria-label={t("hero.cut")} data-testid="funds-cut">
-      {named.map((one) => <Link key={one.id} href={`${FUNDS_PATH}/${one.id}`} className={cn(piece, "transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white")} style={{ ...grow(one.sum), background: colours.get(one.id) }}>{inside(one.name, one.sum)}</Link>)}
+      {named.map((one) => <Link key={one.id} title={one.name} href={`${FUNDS_PATH}/${one.id}`} className={cn(piece, "transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white")} style={{ ...grow(one.sum), background: colours.get(one.id) }}>{inside(one.name, one.sum)}</Link>)}
       {rest.length > 0 && <div className={cn(piece, "bg-[#c6b8ab]")} style={grow(rest.reduce((sum, one) => sum + one.sum, 0))}>{inside(t("hero.rest", { count: rest.length }), cents(rest.reduce((sum, one) => sum + one.sum, 0)))}</div>}
       {free > 0 && <div className={cn(piece, "order-first bg-[#fff8f1] @[620px]:order-none")} style={grow(free)}>{inside(t("hero.freePiece"), free)}</div>}
     </div>
@@ -131,9 +130,9 @@ function FreeHero({ data, colours, canWrite, perDay, onDone }: { data: EnvelopeB
   const source = [own.on && t("hero.on", { day: day(own.on) }), own.unknown > 0 && t("hero.unknown", { count: own.unknown })].filter(Boolean).join(" ")
   return (
     <section className={HERO} data-testid="funds-hero">
-      <div className="grid gap-5 p-4 @[760px]:p-7">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-4 @[760px]:p-7">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <div className="grid min-w-0 gap-1.5">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
             <p className="text-[#dcc9ba]">{t(free === null ? "hero.aside" : "hero.free")}</p>
             <strong className={cn("whitespace-nowrap text-[38px] font-bold leading-none tracking-[-0.035em] tabular-nums @[1010px]:text-[48px]", free !== null && free < 0 && "text-[#ffb3a8]")} data-testid="funds-free">{exact(free ?? setAside, currency)}</strong>
             <p className="max-w-[62ch] text-[#dcc9ba]">{free === null ? t("hero.noBank") : free < 0 ? t.rich("hero.over", { cash: round(cash!, currency), aside: round(setAside, currency), b: strong }) : t.rich("hero.of", { cash: round(cash!, currency), aside: round(setAside, currency), b: strong })}</p>
@@ -141,7 +140,7 @@ function FreeHero({ data, colours, canWrite, perDay, onDone }: { data: EnvelopeB
             {data.money.slice(1).map((one) => <p key={one.currency} className="text-[#dcc9ba]" data-testid={`funds-${one.currency}`}>{one.free === null ? t("hero.otherAside", { currency: one.currency, sum: exact(one.setAside, one.currency) }) : t("hero.other", { currency: one.currency, sum: exact(one.free, one.currency), aside: exact(one.setAside, one.currency) })}</p>)}
           </div>
           {free === null && canWrite ? <Link href="/finance/bank?job=bank-statement" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="funds-upload"><Upload aria-hidden />{t("hero.upload")}</Link>
-            : add && <button type="button" className={cn(LIGHT, "max-w-full max-[480px]:w-full")} data-testid="funds-add" disabled={busy} onClick={() => void press()}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowDown aria-hidden />}<span className="min-w-0 [overflow-wrap:anywhere]">{t("hero.add", { sum: round(add.lack, add.envelope.currency), name: add.envelope.name })}</span></button>}
+            : add && <button type="button" className={cn(LIGHT, "h-auto max-w-full py-2 max-[480px]:w-full")} data-testid="funds-add" disabled={busy} onClick={() => void press()}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowDown aria-hidden />}<span className="min-w-0 [overflow-wrap:anywhere]">{t("hero.add", { sum: round(add.lack, add.envelope.currency), name: add.envelope.name })}</span></button>}
         </div>
         <Cut money={own} envelopes={data.envelopes} colours={colours} />
       </div>

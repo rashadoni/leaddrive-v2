@@ -32,7 +32,7 @@ export function EnvelopeTile({ envelope, colour, money, perDay, today, canWrite,
   return (
     <section className={cn(PANEL, "grid grid-cols-[minmax(0,1fr)] content-start gap-3 p-4 @[760px]:p-5")} data-testid="envelope" data-envelope={envelope.id}>
       <h2 className="text-[18px] font-bold leading-tight tracking-tight">
-        <Link href={`${FUNDS_PATH}/${envelope.id}`} className="-m-1 flex items-center gap-3 rounded-xl p-1 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><KindIcon kind={envelope.kind} /><span className="min-w-0 [overflow-wrap:anywhere]">{envelope.name}</span></Link>
+        <Link href={`${FUNDS_PATH}/${envelope.id}`} className="flex items-center gap-3 rounded-xl underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><KindIcon kind={envelope.kind} /><span className="min-w-0 [overflow-wrap:anywhere]">{envelope.name}</span></Link>
       </h2>
       <p className="flex flex-wrap items-baseline gap-x-2"><strong className="whitespace-nowrap text-[27px] font-bold leading-none tracking-tight tabular-nums" data-testid="envelope-sum">{round(sum, currency)}</strong>{goal && <span className="whitespace-nowrap text-[15px] font-medium text-muted-foreground tabular-nums">{t("of", { sum: round(goal, currency) })}</span>}</p>
       <Fill envelope={envelope} colour={colour} />
