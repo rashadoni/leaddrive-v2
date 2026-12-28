@@ -31,7 +31,7 @@ import {
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
   Globe, Globe2, Hash, LayoutGrid, SearchCheck, Reply, Scale,
-  CreditCard, BellRing, Lock,
+  CreditCard, BellRing, Lock, LockOpen,
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
@@ -518,6 +518,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/month/open", icon: LockOpen, tKey: "accountingMonthOpen", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/money", icon: Landmark, tKey: "accountingMonthMoney", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },

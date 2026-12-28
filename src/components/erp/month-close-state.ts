@@ -46,7 +46,7 @@ export function useMonthClose(document?: string) {
     setFailed("")
     setAsked(to)
   }
-  const send = async (body: { action: "close" } | { action: "run" | "cancel"; operation: MonthOperation }) => {
+  const send = async (body: { action: "close" | "cancel_month" } | { action: "run" | "cancel"; operation: MonthOperation }) => {
     const month = answer?.month
     if (!month || busy) return
     setBusy(true)
@@ -67,7 +67,7 @@ export function useMonthClose(document?: string) {
   }
   return {
     answer, failed, busy, progress, choose, read,
-    close: () => void send({ action: "close" }), run: (operation: MonthOperation) => void send({ action: "run", operation }), cancel: (operation: MonthOperation) => void send({ action: "cancel", operation }),
+    close: () => void send({ action: "close" }), cancelMonth: () => void send({ action: "cancel_month" }), run: (operation: MonthOperation) => void send({ action: "run", operation }), cancel: (operation: MonthOperation) => void send({ action: "cancel", operation }),
   }
 }
 export const reportAddress = (month: Pick<MonthClose, "legalEntityId" | "month">) => `/api/v1/accounting/month/report?${new URLSearchParams({ [ORGANIZATION_PARAM]: month.legalEntityId, month: month.month })}`

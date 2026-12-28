@@ -809,7 +809,8 @@
     "accountingMonth": "Close a month: what was entered late is counted again",
     "accountingMonthMoney": "Compare the statement balance with the books",
     "accountingBooksCheck": "Compare goods, money and debts with the accounts",
-    "accountingChangeBan": "Up to which day documents do not change"
+    "accountingChangeBan": "Up to which day documents do not change",
+    "accountingMonthOpen": "Move the ban date back and open the month for changes"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1483,7 +1484,8 @@
     "accountingMonth": "Month close",
     "accountingMonthMoney": "Bank and cash of a month",
     "accountingBooksCheck": "Do the books agree",
-    "accountingChangeBan": "Change ban dates"
+    "accountingChangeBan": "Change ban dates",
+    "accountingMonthOpen": "Open a closed month"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44614,6 +44616,21 @@
           "text": "A document of a closed day can be opened and printed, not changed. The e-qaimə number can be entered."
         },
         "trouble": "Found a mistake in a closed month? Move the date back and write why: who opened it and why stays here."
+      },
+      "monthOpen": {
+        "one": {
+          "name": "Does it have to be opened?",
+          "text": "Many mistakes are put right by a document of the new month, without opening the old one. The ways are on the right."
+        },
+        "two": {
+          "name": "Write the reason and open",
+          "text": "The ban date moves to the day before the month, its closing is cancelled. The documents stay."
+        },
+        "three": {
+          "name": "Put it right and close again",
+          "text": "Enter a missed document on its own day. Then close this month and the later ones and set the ban again."
+        },
+        "trouble": "Opened by mistake? If nothing was changed, close the month and set the ban again: the figures stay as they were."
       }
     },
     "start": {
@@ -49921,7 +49938,8 @@
         "cancel": "Cancel the operation",
         "nothing": "The operation is not carried out yet",
         "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
-        "ban": "Change ban dates"
+        "ban": "Change ban dates",
+        "cancelMonth": "Cancel the month close"
       },
       "checkedAgain": "It is checked once more",
       "reasons": {
@@ -50172,7 +50190,56 @@
         "accounts": "{month}: a document has no account. Set the account.",
         "books": "{month}: goods, money or debts do not agree with the accounts."
       },
-      "who": "Who may change it?"
+      "who": "Who may change it?",
+      "open": "Open {whom} again"
+    },
+    "monthOpen": {
+      "back": "Month close",
+      "title": "Open {whom} again?",
+      "banned": "Changes up to {day} are banned",
+      "notBanned": "There is no ban on this month: its documents can be changed as it is.",
+      "filed": "The return for {whom} was filed on {day}: VAT {sum}. If the VAT changes, a corrected one will be needed.",
+      "again": "Will have to be done again",
+      "stays": "Will not change",
+      "close": "close {whom}",
+      "ban": "ban changes up to {day}",
+      "corrected": "file a corrected VAT return, if it is filed already and the VAT of {of} changes",
+      "correctedFiled": "file a corrected VAT return, if the VAT of {of} changes",
+      "numbers": "numbers and dates of documents",
+      "earlier": "{before} and the months before it",
+      "why": "Why are you opening it?",
+      "whyExample": "For example: a receipt of goods was not entered",
+      "open": "Open {whom}",
+      "cancel": "Cancel",
+      "readOnly": "A closed month is opened by the chief accountant.",
+      "instead": "You can also leave it closed",
+      "ways": {
+        "price": {
+          "name": "A wrong price or quantity",
+          "text": "Enter a correction or a return in the new month."
+        },
+        "whole": {
+          "name": "The whole document is wrong",
+          "text": "Reverse it with a date of the new month."
+        },
+        "debt": {
+          "name": "A payment stands on the wrong invoice",
+          "text": "Move it with a debt adjustment."
+        }
+      },
+      "opened": "Who opened months?",
+      "nobody": "Nobody yet.",
+      "document": {
+        "title": "Changes up to {day} are banned",
+        "number": "The number and the date of the e-qaimə can be entered.",
+        "nothing": "The document can be opened and printed, not changed.",
+        "open": "Open {whom}",
+        "ask": "The month is opened by the chief accountant.",
+        "eqaime": "E-qaimə number",
+        "from": "Date",
+        "save": "Save the number"
+      },
+      "whyFirst": "Write the reason first."
     }
   },
   "erpSettings": {

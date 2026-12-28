@@ -1,9 +1,11 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { documentPatchSchema, isWarehouseKind } from "@/lib/erp/documents"
 import { bankAccounts, readDocument, writeDocument } from "@/lib/erp/documents-store"
+import { closedFor } from "@/lib/erp/change-ban-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { invoicesOpen, seenBy } from "@/lib/erp/sale-invoice-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
+import { effectiveProfile } from "@/lib/erp/profiles"
 import { mayWriteKind, rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 
 type Ctx = { params: Promise<{ kind: string; id: string }> }
@@ -16,8 +18,10 @@ export const GET = withRlsAuth<Ctx>("warehouse", "read", (_req, auth, { params }
   const [document, legalEntities, mayInvoices] = await Promise.all([readDocument(orgId, kind, id), listLegalEntities(orgId), kind === "sale" && invoicesOpen(auth)])
   const banks = await bankAccounts(orgId, legalEntities.map((one) => one.id))
   const mayWrite = mayWriteKind(rightsOf(auth), kind)
+  // Of a closed day only the number of its e-qaimə is written (card 047, rule E-07).
+  const until = mayWrite ? await closedFor(orgId, document, { userId: auth.userId, closes: ["administrator", "chief"].includes(effectiveProfile(auth.role, auth.erpProfile) ?? "") }) : null
   return ok({
-    document: { ...(await seenBy(auth, document)), commands: mayWrite ? document.commands : [] },
+    document: { ...(await seenBy(auth, document)), commands: mayWrite && !until ? document.commands : [] }, closed: until && { until, mayOpen: rightsOf(auth).settings },
     legalEntities: legalEntities.map(({ id: entityId, name }) => ({ id: entityId, name, bankAccount: banks.get(entityId) ?? "" })), mayWrite, invoicesOpen: mayInvoices,
   })
 }))

@@ -38,6 +38,7 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
       actions={(
         <div className="flex flex-wrap gap-2" data-testid="month-commands">
           {answer.mayClose && <Button disabled={held || !month.toClose.includes(month.month)} onClick={work.close} data-testid="command-close">{work.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {s("close")}</Button>}
+          {answer.mayClose && <Button variant="outline" disabled={held || !month.operations.some((one) => one.operation !== "repost" && one.state !== "none")} onClick={work.cancelMonth} data-testid="command-cancel"><Undo2 className="size-4" aria-hidden /> {s("cancelMonth")}</Button>}
           <Button asChild variant="outline"><a href={reportAddress(month)} target="_blank" rel="noreferrer" data-testid="command-report"><Printer className="size-4" aria-hidden /> {s("report")}</a></Button>
           <Button asChild variant="outline"><Link href={`${BAN_PAGE}?${new URLSearchParams({ [ORGANIZATION_PARAM]: month.legalEntityId })}`} data-testid="command-ban"><LockKeyhole className="size-4" aria-hidden /> {s("ban")}</Link></Button>
           <Button variant="outline" aria-expanded={calculations} onClick={() => setCalculations((before) => !before)} data-testid="command-calculations"><FileText className="size-4" aria-hidden /> {s("calculations")}</Button>
