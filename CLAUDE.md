@@ -3984,6 +3984,9 @@ has expired», и об этом не сказал никто: нашли слу�
   ушло в пуш, а не строку в `notifications`. Образец — «a late supplier reaches its people» в
   `procurement-orders-postgres.test.ts`.
 - Письмом закупки не уведомляют: `notifyProcurement` его не просит.
+- **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
+  только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
+  (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 
