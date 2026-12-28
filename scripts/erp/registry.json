@@ -4361,6 +4361,94 @@
    "status": "not_started"
   },
   {
+   "id": "B-621",
+   "slug": "u2-B-621",
+   "title": "Отложенное и свободное",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "29c714d5acf30f275885922bc1c0e10e99df3c57a19ebf7e34458f742737dcbc",
+   "status": "not_started"
+  },
+  {
+   "id": "B-622",
+   "slug": "u2-B-622",
+   "title": "По чему откладывают",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "394887ce00f443fb2ffb5eb07e3e080efbb396c6a286cf5edb02b351f0cb2e1b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-623",
+   "slug": "u2-B-623",
+   "title": "До какого дня",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4185d6e8f674cca5208dc4450611f4bb0953d4dcdfb269dacbd4717e04238b3f",
+   "status": "not_started"
+  },
+  {
+   "id": "B-624",
+   "slug": "u2-B-624",
+   "title": "Чужое не продаётся",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "cc6d7a68259017287f08a0dd2d68fe710ee8488f2dcfe36c0ca41bcc05bc2477",
+   "status": "not_started"
+  },
+  {
+   "id": "B-625",
+   "slug": "u2-B-625",
+   "title": "Своя продажа берёт отложенное",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e7f7edefeff83f2c0bfc173c26dcdfdfd09a5842ea023ef85b74549495b7fc3a",
+   "status": "not_started"
+  },
+  {
+   "id": "B-626",
+   "slug": "u2-B-626",
+   "title": "Продлить, отпустить, напомнить",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "65755b40e1e9f4cb0101b4c22b6e083da1d25cd2f8143dd3fd1f299993205923",
+   "status": "not_started"
+  },
+  {
+   "id": "B-627",
+   "slug": "u2-B-627",
+   "title": "Кому отложено и оплаченный счёт",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ec4b8cc8739caa971554b96b3757ba4b34984ed12c8b8e25f04bd73efa1f3a29",
+   "status": "not_started"
+  },
+  {
+   "id": "B-628",
+   "slug": "u2-B-628",
+   "title": "Запас без отложенного и права",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
+   "status": "not_started"
+  },
+  {
    "id": "B-501",
    "slug": "u2-B-501",
    "title": "Стоимость расхода «По средней» при проведении",
