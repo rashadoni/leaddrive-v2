@@ -46,6 +46,7 @@
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
 import personnelPapers from "./personnel-papers.mjs";
+import personnelHiring from "./personnel-hiring.mjs";
 import personnelStart from "./personnel-start.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
@@ -1069,7 +1070,7 @@ export default {
   ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
-  ...personnelPapers,
+  ...personnelPapers, ...personnelHiring,
   ...personnelStart,
   ...mcpConnect,
   ...inboxSections,
