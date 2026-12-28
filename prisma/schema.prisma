@@ -28067,7 +28067,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment | output_cost
+  /// repost | cost_adjustment | wear | output_cost
   operation      String
   /// done | failed | cancelled
   state          String
@@ -28077,6 +28077,7 @@ model ErpMonthOperation {
   authorId       String   @default("")
   authorName     String   @default("")
   executedAt     DateTime @default(now())
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, legalEntityId, month, operation])
   @@map("erp_month_operations")
@@ -28138,6 +28139,49 @@ model ErpUnfinishedWork {
 
   @@id([organizationId, legalEntityId, month, account, itemGroupId])
   @@map("erp_unfinished_work")
+}
+
+/// «Оборудование» (ERP card 047h): a thing the company works with. The id is of the document that took it into the books; what it costs is what that document wrote.
+model ErpAsset {
+  organizationId String
+  id             String
+  legalEntityId  String
+  name           String
+  /// machine | vehicle | computer | building | other
+  kind           String
+  responsible    String   @default("")
+  itemId         String?
+  quantity       Decimal  @default(1) @db.Decimal(15, 3)
+  cost           Decimal  @default(0) @db.Decimal(18, 2)
+  openedWear     Decimal  @default(0) @db.Decimal(18, 2)
+  costAccount    String
+  wearAccount    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId], map: "erp_assets_legal_entity_idx")
+  @@map("erp_assets")
+}
+
+/// How the thing wears out and whose expense that is, from a month on (ERP card 047h).
+model ErpAssetTerm {
+  organizationId String
+  assetId        String
+  fromMonth      DateTime @db.Date
+  /// balance | linear
+  method         String
+  percent        Decimal  @db.Decimal(5, 2)
+  /// making | office | sales
+  place          String
+  costAccount    String
+  itemGroupId    String   @default("")
+  authorId       String   @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, assetId, fromMonth])
+  @@map("erp_asset_terms")
 }
 
 /// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.

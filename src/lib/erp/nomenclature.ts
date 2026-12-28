@@ -8,9 +8,9 @@ import { WAREHOUSE_KINDS_NOW, WAREHOUSE_LIMITS, type WarehouseKind } from "@/lib
 
 /** «Виды номенклатуры». The first version works with goods and services; materials are shown and not used. */
 /** «Məhsul» — what the workshop makes (card 047a): it stands on 204.01, and a report of production gives the kind to an item by itself. */
-export const ITEM_KINDS = ["goods", "materials", "services", "product"] as const
+export const ITEM_KINDS = ["goods", "materials", "services", "product", "equipment"] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
-export const USED_KINDS: readonly ItemKind[] = ["goods", "services", "product"]
+export const USED_KINDS: readonly ItemKind[] = ["goods", "services", "product", "equipment"]
 
 /** «% НДС»: 18 %, 0 % and «Без НДС»; Russia's 20 % does not come along. */
 export const VAT_RATES = ["18", "0", "none"] as const
@@ -50,6 +50,7 @@ const KIND_WORDS: Record<ItemKind, readonly string[]> = {
   materials: ["Materiallar", "Material", "Материалы", "Материал", "Materials"],
   services: ["Xidmətlər", "Xidmət", "Услуги", "Услуга", "Services", "Service"],
   product: ["Məhsul", "Hazır məhsul", "Məhsullar", "Продукция", "Готовая продукция", "Finished goods", "Products"],
+  equipment: ["Avadanlıq", "Avadanlıqlar", "Оборудование", "Equipment"],
 }
 const RATE_WORDS: Record<VatRate, readonly string[]> = {
   "18": ["18%", "18", "18 %", "0.18"],

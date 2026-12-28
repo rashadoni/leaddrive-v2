@@ -6,9 +6,10 @@
 import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { bringWear, takeBackWear } from "@/lib/erp/assets-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-writes"
-import { MONTH_OPERATION_KIND, PRODUCTION_KIND, type StockKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type StockKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, partOfClosing, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
 import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
@@ -97,7 +98,13 @@ async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<Kep
                WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'),
              CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${costsOfWorkshop} l
                WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'
-                 AND NOT EXISTS (SELECT 1 FROM "erp_documents" w WHERE w."organizationId" = p."organizationId" AND w."id" = p."documentId" AND w."kind" = ${MONTH_OPERATION_KIND})) END,
+                 AND NOT EXISTS (SELECT 1 FROM "erp_documents" w WHERE w."organizationId" = p."organizationId" AND w."id" = p."documentId" AND w."kind" = ${MONTH_OPERATION_KIND}
+                                 -- The wear counts too — unless this very closing wrote it before the operation (card 047h).
+                                 AND (w."operation" IS DISTINCT FROM 'wear' OR p."txid" = o."txid"))) END,
+             CASE WHEN o."operation" = 'wear' THEN (SELECT MIN(w."date") FROM "erp_postings" p JOIN "erp_documents" w ON w."organizationId" = p."organizationId" AND w."id" = p."documentId" AND w."kind" IN (${ASSET_IN_KIND}, ${ASSET_OUT_KIND})
+               WHERE p."organizationId" = o."organizationId" AND ${later} AND w."legalEntityId" = o."legalEntityId" AND w."date" < o."month" + interval '1 month') END,
+             CASE WHEN o."operation" = 'wear' THEN (SELECT MIN(t."fromMonth")::timestamp FROM "erp_asset_terms" t JOIN "erp_assets" a ON a."organizationId" = t."organizationId" AND a."id" = t."assetId" AND a."legalEntityId" = o."legalEntityId"
+               WHERE t."organizationId" = o."organizationId" AND t."fromMonth" <= o."month" AND t."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(t."txid", o."seen")) END,
              CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(u."month")::timestamp FROM "erp_unfinished_work" u
                WHERE u."organizationId" = o."organizationId" AND u."legalEntityId" = o."legalEntityId" AND u."month" = o."month" AND u."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(u."txid", o."seen")) END
            ), 'YYYY-MM-DD') END AS "changedFrom"
@@ -106,24 +113,25 @@ async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<Kep
 }
 
 /** The first month of the books, the first one goods stand in with a cost — before it there is nothing to adjust (rule D-5.3) — and the first one something was made in. */
-interface Beginnings { books: string | null; goods: string | null; output: string | null }
+interface Beginnings { books: string | null; goods: string | null; output: string | null; /** The first month a thing wears out in. */ wear: string | null }
 async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promise<Beginnings> {
   const [[row], costFrom] = (await Promise.all([
     db.$queryRaw`
-      SELECT (SELECT to_char(MIN(CASE WHEN d."kind" IN ('opening', 'opening_balance', 'settlement') THEN d."date" + interval '1 day' ELSE d."date" END), 'YYYY-MM') FROM "erp_documents" d
+      SELECT (SELECT to_char(MIN(CASE WHEN d."kind" IN ('opening', 'opening_balance', 'settlement') OR d."kind" = ${ASSET_IN_KIND} AND d."operation" = 'owned' THEN d."date" + interval '1 day' ELSE d."date" END), 'YYYY-MM') FROM "erp_documents" d
                WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" <> ${MONTH_OPERATION_KIND}) AS "books",
              (SELECT to_char(MIN(m."date"), 'YYYY-MM') FROM "wh_stock_moves" m WHERE m."organizationId" = ${orgId} AND m."legalEntityId" = ${legalEntityId}) AS "goods",
-             (SELECT to_char(MIN(d."date"), 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${PRODUCTION_KIND}) AS "output"`,
+             (SELECT to_char(MIN(d."date"), 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${PRODUCTION_KIND}) AS "output",
+             (SELECT to_char(MIN(d."date") + interval '1 month', 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${ASSET_IN_KIND}) AS "wear"`,
     readCostFrom(db, orgId),
   ])) as [Beginnings[], string | null]
   const cost = costFrom?.slice(0, 7) ?? null
   const costed = (month: string | null) => (month && cost ? (month > cost ? month : cost) : null)
-  return { books: row.books, goods: costed(row.goods), output: costed(row.output) }
+  return { books: row.books, goods: costed(row.goods), output: costed(row.output), wear: row.wear }
 }
 
 const makes = (month: string, begins: Pick<Beginnings, "output">) => begins.output !== null && begins.output <= month
 /** What the list of a month is made of: there is no adjustment of goods where no goods are (rule D-5.3), and nothing to count where nothing is made (rule D-5.16). */
-const listOf = (month: string, begins: Beginnings): MonthOperation[] => MONTH_OPERATIONS.filter((one) => (one === "repost" ? true : one === "output_cost" ? makes(month, begins) : begins.goods !== null && begins.goods <= month))
+const listOf = (month: string, begins: Beginnings): MonthOperation[] => MONTH_OPERATIONS.filter((one) => (one === "repost" ? true : one === "output_cost" ? makes(month, begins) : one === "wear" ? begins.wear !== null && begins.wear <= month : begins.goods !== null && begins.goods <= month))
 
 function operationsOf(month: string, begins: Beginnings, kept: readonly KeptRow[], clock: (at: Date) => string): MonthOperationRow[] {
   return listOf(month, begins).map((operation) => {
@@ -295,17 +303,21 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
       // What an earlier part of this very closing has carried out stays as it came out: refused documents of it are not «done» because this part met none.
       if (kept.some((one) => one.month === month && one.executedAt >= stands.startedAt)) continue
       const list = operationsOf(month, begins, kept, clock).filter((one) => waits(one.state) && (!asked.operation || (one.operation === asked.operation && (month === asked.month || asked.operation === "repost"))))
-      for (const { operation } of list) {
+      const todo = list.map((one) => one.operation)
+      // What wore out in the workshop is a cost of what it made: the wear written anew asks for the output cost anew, in the same press.
+      if (!asked.operation && todo.includes("wear") && makes(month, begins) && !todo.includes("output_cost")) todo.push("output_cost")
+      for (const operation of todo) {
         const document = operation === "repost" ? null : await documentOf(tx, orgId, by.id, asked.legalEntityId, month, operation)
         if (document) documents.push({ ...document, month })
         const failed: MonthProblem[] = operation === "repost" ? run.problems.filter((one) => one.date.slice(0, 7) === month) : operation === "output_cost" && document
           ? (await bringOutputCost(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((one) => ({ id: one.id, kind: PRODUCTION_KIND, number: "", name: one.name, date: lastDayOf(month), code: one.code })) : []
+        if (operation === "wear" && document) await bringWear(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))
         failures += failed.length
         await tx.$executeRaw`
           INSERT INTO "erp_month_operations" ("organizationId", "legalEntityId", "month", "operation", "state", "documentId", "seen", "problems", "authorId", "authorName", "executedAt")
           VALUES (${orgId}, ${asked.legalEntityId}, ${first(month)}::date, ${operation}, ${failed.length ? "failed" : "done"}, ${document?.id ?? null}, ${now.seen}::pg_snapshot, ${JSON.stringify(failed)}::jsonb, ${by.id}, ${by.name}, CURRENT_TIMESTAMP)
           ON CONFLICT ("organizationId", "legalEntityId", "month", "operation") DO UPDATE SET "state" = EXCLUDED."state", "documentId" = EXCLUDED."documentId", "seen" = EXCLUDED."seen", "problems" = EXCLUDED."problems",
-            "authorId" = EXCLUDED."authorId", "authorName" = EXCLUDED."authorName", "executedAt" = EXCLUDED."executedAt"`
+            "authorId" = EXCLUDED."authorId", "authorName" = EXCLUDED."authorName", "executedAt" = EXCLUDED."executedAt", "txid" = pg_current_xact_id()`
       }
       if (list.length) names.push(month)
     }
@@ -378,6 +390,8 @@ export async function cancelIn(tx: Tx, orgId: string, by: Closer, asked: { legal
   // Its entries go with it: what was made stands at the planned price again (rule D-5.16).
   const counted = rows.find((row) => row.operation === "output_cost")?.documentId
   if (counted) await takeBackOutputCost(tx, orgId, by.id, counted, { legalEntityId: asked.legalEntityId, month: asked.month }, (await organizationClock(orgId))(new Date()))
+  const worn = rows.find((row) => row.operation === "wear")?.documentId
+  if (worn) await takeBackWear(tx, orgId, by.id, worn, { month: asked.month }, (await organizationClock(orgId))(new Date()))
   if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
   await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
   return rows.map((row) => row.operation)

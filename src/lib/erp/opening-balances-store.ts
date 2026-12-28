@@ -8,6 +8,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { CASH_DESK, accountFor } from "@/lib/erp/account-rules"
 import { ensureAccountRules, readRulesInForce } from "@/lib/erp/account-rules-store"
 import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { moveOwnedThings } from "@/lib/erp/assets-store"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import { readChart } from "@/lib/erp/chart-store"
 import { contractFor, createContract, readContracts } from "@/lib/erp/contracts-store"
@@ -489,6 +490,7 @@ export async function writeOpeningDay(orgId: string, userId: string, legalEntity
     }
     const goods: { id: string }[] = await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: "opening", legalEntityId, state: { not: "marked" } }, select: { id: true }, orderBy: [{ date: "asc" }, { number: "asc" }] })
     for (const one of goods) await moveOpeningStock(tx, orgId, userId, one.id, openingMoment(openingOn), now)
+    await moveOwnedThings(tx, orgId, userId, legalEntityId, openingMoment(openingOn), now)
   })
   if (before !== openingOn) await logAudit(orgId, "update", "erp_legal_entity", legalEntityId, entity.name, { oldValue: { openingOn: before }, newValue: { openingOn }, userId })
   return readOpeningHome(orgId, legalEntityId)

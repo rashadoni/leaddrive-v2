@@ -32,6 +32,9 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   | "opening.supplier" | "opening.supplierAdvance" | "opening.customer" | "opening.customerAdvance" | "opening.inputVat" | "opening.splitVat" | "opening.money" | "opening.budget" | "opening.budgetOver"
   // «Отчёт производства за смену» (card 047a, rule B-496): what was made — at the planned sum, the materials that went into it, and what came back, with a minus.
   | "production.output" | "production.material" | "production.waste"
+  // «Оборудование» (card 047h): a thing off the warehouse and into the books, or back when it is to be sold; one that was there before the books, with its
+  // wear; the wear of a month; what was worn and what was not when it leaves. `otherDocumentId` — the thing, `placeAccount` — the account on the credit.
+  | "asset.taken" | "asset.back" | "asset.opening" | "asset.openingWear" | "asset.wear" | "asset.wearOff" | "asset.rest"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
