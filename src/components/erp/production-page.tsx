@@ -192,7 +192,7 @@ function Made({ work, one }: { work: ProductionWork; one: ProductionWork["produc
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/60 p-4" data-testid="production-made">
         <Badge name={name || "?"} />
         <div className="min-w-0 flex-1 basis-56"><h2 className="break-words text-xl font-extrabold leading-tight">{name}</h2><p className="text-sm leading-snug text-muted-foreground">{order && first ? t(some(order.handed) ? "leftText" : "orderText", { left, ordered: withUnit(order.ordered, order.unit || row.unit) }) : t("freeText")}</p>
-          {!naming && row.itemId && !(order && some(order.handed)) && <button type="button" onClick={() => setNaming(true)} className={cn("min-h-8 text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} data-testid="made-rename">{t("another")}</button>}</div>
+          {!naming && row.itemId && !(order && some(order.handed)) && <button type="button" onClick={() => setNaming(true)} className={cn("min-h-8 text-left text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} data-testid="made-rename">{t("another")}</button>}</div>
         <span className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end"><Quantity value={row.quantity} label={`${t("howMany")}: ${name}`} invalid={problem === "quantity"} onChange={(quantity) => work.changeProduct(row.key, { quantity })} testId="production-quantity" /><span className="min-w-8 text-muted-foreground">{row.unit}</span></span>
       </div>
       {(naming || !row.itemId) && <div className="space-y-2" data-testid="made-name"><p className="font-semibold">{t("whatIsIt", { name: work.frame.source?.name ?? "" })}</p><GoodsSearch label={t("find")} makes="product" testId="made-find" onPick={take} onClose={row.itemId ? () => setNaming(false) : undefined} /></div>}
@@ -215,7 +215,7 @@ function Materials({ work }: { work: ProductionWork }) {
   const { materials, waste, frame } = work
   const composed = materials.some((one) => one.row.line)
   return (
-    <section className={cn(BLOCK, "space-y-3")} data-testid="production-materials">
+    <section className={cn(BLOCK, "@container space-y-3")} data-testid="production-materials">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-xl font-extrabold leading-tight">{t("title")}</h2><p className="text-sm text-muted-foreground">{t(composed ? "filled" : "empty")}</p></div>
       {!materials.length && !frame.source?.composition.length && modules.has("manufacturing") && <p className="rounded-xl bg-muted/60 p-3.5 text-sm" data-testid="no-composition">{t("noComposition")} <Link href="/manufacturing/specs" className={cn("font-semibold hover:underline", GO)}>{t("writeComposition")}</Link></p>}
       {materials.length > 0 && <ul className="divide-y border-y">{materials.map((one) => <li key={one.row.key}><Material work={work} one={one} /></li>)}</ul>}
@@ -244,14 +244,14 @@ function Material({ work, one }: { work: ProductionWork; one: ProductionWork["ma
   const swapped = row.line && row.itemName && row.line.itemId && row.line.itemId !== row.itemId
   return (
     <div className="space-y-2.5 py-3.5" data-testid={`material-${row.itemId ?? row.line?.name ?? row.key}`}>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 @[44rem]:grid-cols-[auto_minmax(0,1fr)_minmax(9rem,12rem)_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 @[30rem]:grid-cols-[auto_minmax(0,1fr)_auto] @[44rem]:grid-cols-[auto_minmax(0,1fr)_minmax(9rem,12rem)_auto]">
         <Badge name={name || "?"} size="sm" />
         <span className="min-w-0"><b className="block break-words leading-snug">{name}</b><span className="block text-sm text-muted-foreground">{swapped ? t("instead", { name: row.line!.name }) : norm !== null ? t("norm", { quantity: withUnit(norm, row.unit) }) : t("own")}</span>
-          {row.line ? row.itemId && <button type="button" className={cn("min-h-8 text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} aria-expanded={naming} onClick={() => setNaming(!naming)} data-testid={`material-replace-${row.itemId}`}>{t("replace")}<span className="sr-only">: {name}</span></button>
-            : <button type="button" className={cn("min-h-8 text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} onClick={() => work.remove("materials", row.key)} data-testid={`material-remove-${row.itemId ?? row.key}`}>{t("remove")}<span className="sr-only">: {name}</span></button>}</span>
-        {held !== null ? <span className="space-y-1 @max-[44rem]:col-span-2"><span className="flex justify-between gap-2 text-sm text-muted-foreground"><span>{t("onStock")}</span><b className={cn("tabular-nums", lack ? "text-red-700 dark:text-red-300" : "text-foreground")}>{withUnit(held, row.unit)}</b></span><StockBar needed={quantity ?? "0"} stock={held} /></span>
-          : <Button type="button" variant="outline" className="min-h-11 border-primary/60 @max-[44rem]:col-span-2" onClick={() => setNaming(true)} data-testid={`material-name-${row.line?.name ?? row.key}`}>{t("name")}</Button>}
-        <span className="flex items-center justify-end gap-2 @max-[44rem]:col-span-2"><Quantity value={row.quantity} label={`${t("went")}: ${name}`} invalid={problem === "quantity"} onChange={(value) => work.changeMaterial(row.key, { quantity: value, byHand: true })} testId={`material-quantity-${row.itemId ?? row.key}`} /><span className="min-w-8 text-sm text-muted-foreground">{row.unit}</span>
+          {row.line ? row.itemId && <button type="button" className={cn("min-h-8 text-left text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} aria-expanded={naming} onClick={() => setNaming(!naming)} data-testid={`material-replace-${row.itemId}`}>{t("replace")}<span className="sr-only">: {name}</span></button>
+            : <button type="button" className={cn("min-h-8 text-left text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} onClick={() => work.remove("materials", row.key)} data-testid={`material-remove-${row.itemId ?? row.key}`}>{t("remove")}<span className="sr-only">: {name}</span></button>}</span>
+        {held !== null ? <span className="space-y-1 @max-[44rem]:order-last @max-[44rem]:col-span-full"><span className="flex justify-between gap-2 text-sm text-muted-foreground"><span>{t("onStock")}</span><b className={cn("tabular-nums", lack ? "text-red-700 dark:text-red-300" : "text-foreground")}>{withUnit(held, row.unit)}</b></span><StockBar needed={quantity ?? "0"} stock={held} /></span>
+          : <Button type="button" variant="outline" className="min-h-11 border-primary/60 @max-[44rem]:order-last @max-[44rem]:col-span-full" onClick={() => setNaming(true)} data-testid={`material-name-${row.line?.name ?? row.key}`}>{t("name")}</Button>}
+        <span className="flex items-center justify-end gap-2 @max-[30rem]:col-span-full"><Quantity value={row.quantity} label={`${t("went")}: ${name}`} invalid={problem === "quantity"} onChange={(value) => work.changeMaterial(row.key, { quantity: value, byHand: true })} testId={`material-quantity-${row.itemId ?? row.key}`} /><span className="min-w-8 text-sm text-muted-foreground">{row.unit}</span>
         </span>
       </div>
       {open && <GoodsSearch label={t(row.itemId ? "findInstead" : "findName", { name: row.line?.name ?? name })} makes="goods" testId="name-material" onClose={() => setNaming(false)} onPick={(item) => { setNaming(false); work.nameMaterial(row.key, item) }} />}
@@ -312,9 +312,9 @@ function Shortage({ work }: { work: ProductionWork }) {
     router.push(`${BOOK_PAGES.transfer}/${document.id}`)
   })
   return (
-    <section className={cn(BLOCK, "space-y-4 border-2", work.has("short") ? "border-destructive" : "border-primary/60")} data-testid={work.has("short") ? "problem-short" : "production-short"}>
+    <section className={cn(BLOCK, "@container space-y-4 border-2", work.has("short") ? "border-destructive" : "border-primary/60")} data-testid={work.has("short") ? "problem-short" : "production-short"}>
       <div><h2 className="text-xl font-extrabold leading-tight">{t("title")}</h2><p className="text-muted-foreground">{short.map((one) => t("lacks", { name: nameOf(one.itemId), quantity: withUnit(one.missing, unitOf(one.itemId)) })).join(" · ")}</p></div>
-      <div className={cn("grid gap-2.5 @[36rem]:grid-cols-2", choices === 3 && "@[52rem]:grid-cols-3")}>
+      <div className={cn("grid gap-2.5 @[32rem]:grid-cols-2", choices === 3 && "@[48rem]:grid-cols-3")}>
         {partly && made && <Tile picture="count" name={t("part", { count: withUnit(enough, made.unit) })} text={t(order ? "partOrder" : "partText")} onPress={() => { work.changeProduct(made.key, { quantity: plainQuantity(enough) }); for (const one of work.materials) if (one.row.byHand && one.row.line) work.changeMaterial(one.row.key, { byHand: false, quantity: plainQuantity(fromUnits((toUnits(one.quantity ?? "0", SCALE.quantity) * toUnits(enough, SCALE.quantity)) / (toUnits(work.pieces, SCALE.quantity) || 1n), SCALE.quantity)) }) }} testId="short-part" />}
         {from && <Tile picture="transfer" name={busy === "bring" ? t("wait") : t("bring", { name: from.name })} text={t("bringText", { list: from.lines.map((one) => withUnit(one.quantity, unitOf(one.itemId))).join(", ") })} onPress={() => void bring()} testId="short-bring" />}
         {modules.has("procurement") && (asked ? <Tile picture="draft" name={t("askedName", { number: asked.number })} text={t("askedText")} href={`/procurement/requests/${asked.id}`} testId="short-asked" /> : <Tile picture="draft" name={busy === "ask" ? t("wait") : t("ask")} text={t("askText", { list: short.map((one) => withUnit(one.missing, unitOf(one.itemId))).join(", ") })} onPress={() => void ask()} testId="short-ask" />)}

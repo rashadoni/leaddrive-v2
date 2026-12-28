@@ -87,7 +87,7 @@ function Simple({ home, organization, fresh }: { home: Home; organization: strin
     <div className={cn("space-y-4", !fresh && "opacity-60")}>
       <Block title={t("orders.title")} testId="workshop-orders" side={home.orders.length > shown.length && <Button variant="outline" className="min-h-11" onClick={() => setAll(true)} data-testid="orders-all">{t("orders.all", { count: home.orders.length })}</Button>}>
         {!home.orders.length ? <p className="text-muted-foreground" data-testid="orders-none">{t("orders.none")}</p>
-          : <ul className="grid gap-3 @[42rem]:grid-cols-2 @[66rem]:grid-cols-3">{shown.map((one) => <li key={one.id} className="flex"><OrderCard order={one} home={home} organization={organization} /></li>)}</ul>}
+          : <ul className={cn("grid gap-3", shown.length > 1 && "@[42rem]:grid-cols-2", shown.length > 2 && "@[66rem]:grid-cols-3")}>{shown.map((one) => <li key={one.id} className="flex"><OrderCard order={one} home={home} organization={organization} /></li>)}</ul>}
       </Block>
       <Month home={home} />
       {home.last.length > 0 && <Block title={t("last.title")} testId="production-last"><ul className="divide-y">{home.last.map((one) => <li key={one.id}><Written one={one} /></li>)}</ul></Block>}
