@@ -50876,7 +50876,7 @@
         "nothing": "The accounts are empty this month",
         "unsaid": "{count, plural, one {# account has no figure of the previous program} other {# accounts have no figures of the previous program}}",
         "unsaidText": "Enter the closing balances in the fields or load the trial balance.",
-        "outside": "Bought imports, or something that is not kept here? Enter the sum apart.",
+        "outside": "Bought imports or licences? If they are not kept here, enter the sum apart.",
         "outsideSum": "The sum of what is not kept here",
         "write": "Enter the sum",
         "manual": "The difference comes from entries made by hand. It is not a mistake.",
