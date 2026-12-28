@@ -45568,6 +45568,10 @@
         "label": {
           "name": "Etiket çap et",
           "text": "Ad, qiymət, ştrixkod"
+        },
+        "reserve": {
+          "name": "Müştəri üçün saxla",
+          "text": "Söz verilən mal başqasına getmir"
         }
       }
     },
