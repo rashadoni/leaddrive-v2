@@ -195,6 +195,7 @@ function Expense({ one, now }: { one: OutputExpense; now: string }) {
 function Written({ answer, named }: { answer: OutputAnswer; named: Record<string, string> }) {
   const t = useTranslations("erpWork.outputCost")
   const { view } = answer
+  const monthGoesOn = view.month >= answer.now.slice(0, 7)
   const month = `${MONTH_CLOSE_PAGE}?${new URLSearchParams({ month: view.month, [ORGANIZATION_PARAM]: view.legalEntityId })}`
   if (view.counted?.state === "done" && !view.counted.stale) return (
     <Block className="bg-emerald-600/8" testId="output-written">
@@ -207,7 +208,7 @@ function Written({ answer, named }: { answer: OutputAnswer; named: Record<string
     <Block testId="output-waiting">
       <h2 className="text-lg font-extrabold leading-tight">{t(view.counted?.stale ? "changed" : "waits")}</h2>
       <p className="mt-1.5 text-sm leading-snug text-muted-foreground">{t(view.counted?.stale ? "changedText" : "waitsText")}</p>
-      {answer.mayClose && view.products.length > 0 && <Button asChild variant={view.month >= answer.now.slice(0, 7) ? "outline" : "default"} className="mt-4 min-h-12 w-full whitespace-normal text-base font-semibold"><Link href={month} data-testid="output-close">{t(view.counted?.stale ? "closeAgain" : "close", named)}</Link></Button>}
+      {answer.mayClose && view.products.length > 0 && <Button asChild variant={monthGoesOn ? "outline" : "default"} className="mt-4 min-h-12 w-full whitespace-normal text-base font-semibold"><Link href={month} data-testid="output-close">{t(view.counted?.stale ? "closeAgain" : "close", named)}</Link></Button>}
     </Block>
   )
 }
