@@ -1,4 +1,4 @@
-import { invoiceDefaults } from "@/lib/invoices/defaults"
+import { invoiceDefaults, numberPrefixOf } from "@/lib/invoices/defaults"
 import { prisma } from "@/lib/prisma"
 
 /**
@@ -18,10 +18,12 @@ import { prisma } from "@/lib/prisma"
 export async function generateInvoiceNumber(
   organizationId: string,
   client: { invoice: { findMany: typeof prisma.invoice.findMany }; organization?: { findUnique: typeof prisma.organization.findUnique } } = prisma,
+  /** What the number would be with another beginning: the settings page shows it before it is saved. */
+  typedPrefix?: string,
 ): Promise<string> {
   const year = new Date().getFullYear()
   const org = await client.organization?.findUnique?.({ where: { id: organizationId }, select: { settings: true } }) as { settings: unknown } | null | undefined
-  const prefix = `${invoiceDefaults(org?.settings).numberPrefix}${year}-`
+  const prefix = `${typedPrefix === undefined ? invoiceDefaults(org?.settings).numberPrefix : numberPrefixOf(typedPrefix)}${year}-`
 
   const taken = await client.invoice.findMany({
     where: { organizationId, invoiceNumber: { startsWith: prefix } },

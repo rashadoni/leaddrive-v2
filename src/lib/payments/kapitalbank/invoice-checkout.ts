@@ -26,6 +26,8 @@ import type { InvoiceItem, Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { sheetHex } from "@/lib/invoices/look"
+import { publicLogoPath } from "@/lib/invoices/logo-link"
 import { locales, type Locale } from "@/i18n/routing"
 import { afterInvoicePaymentRecorded, recordInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import {
@@ -60,7 +62,7 @@ export type OnlinePaymentAvailability =
   | { available: true; amount: number; currency: string }
   | { available: false; reason: OnlinePaymentUnavailable }
 
-function appBaseUrl(): string {
+export function appBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "")
 }
 
@@ -143,6 +145,8 @@ export async function publicInvoiceView(orgId: string, invoiceId: string) {
   const onlinePayment = await onlinePaymentAvailability(orgId, invoice)
   return {
     sellerName,
+    // The page is in the company's look, as the sheet and the letter are.
+    logo: publicLogoPath(orgId, invoiceSettings), color: sheetHex(invoiceSettings.accentColor),
     invoiceNumber: invoice.invoiceNumber,
     title: invoice.title,
     status: invoice.status,

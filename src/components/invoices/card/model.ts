@@ -12,7 +12,7 @@ export interface CardInvoice {
   id: string; invoiceNumber: string; title: string | null; status: string; currency: string; documentLanguage: string | null
   issueDate: string; dueDate: string | null; sentAt: string | null; viewedAt: string | null; paidAt: string | null; createdAt: string
   subtotal: number; discountAmount: number; taxRate: number; taxAmount: number; includeVat: boolean; totalAmount: number; paidAmount: number; balanceDue: number
-  paymentTerms: string | null; notes: string | null; recipientEmail: string | null; recipientName: string | null; voen: string | null
+  paymentTerms: string | null; notes: string | null; termsAndConditions?: string | null; footerNote?: string | null; recipientEmail: string | null; recipientName: string | null; voen: string | null
   company: { id: string; name: string; email?: string | null; phone?: string | null } | null
   contact: { id: string; fullName: string; email: string | null; phone: string | null } | null
   deal: { id: string; name: string } | null
@@ -62,5 +62,5 @@ export const cardStage = (invoice: CardInvoice, group: BoardGroup): 0 | 1 | 2 | 
 
 export const sheetOf = (invoice: CardInvoice, customer: string | null): SheetInvoice => ({
   number: invoice.invoiceNumber, language: invoice.documentLanguage, customer, customerVoen: invoice.voen, issueDate: invoice.issueDate, dueDate: invoice.dueDate, currency: invoice.currency,
-  lines: invoice.items, subtotal: invoice.subtotal, discount: invoice.discountAmount, vat: invoice.taxAmount > 0 ? vatPercent(invoice.taxRate) : null, tax: invoice.taxAmount, total: invoice.totalAmount, notes: invoice.notes,
+  lines: invoice.items, subtotal: invoice.subtotal, discount: invoice.discountAmount, vat: invoice.taxAmount > 0 ? vatPercent(invoice.taxRate) : null, tax: invoice.taxAmount, total: invoice.totalAmount, notes: invoice.notes, terms: invoice.termsAndConditions, footer: invoice.footerNote,
 })

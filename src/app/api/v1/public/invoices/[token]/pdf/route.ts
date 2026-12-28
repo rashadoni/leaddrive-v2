@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
-import { invoiceSettingsWithStamp } from "@/lib/company-marks"
+import { invoiceSettingsWithPictures } from "@/lib/company-marks"
 import { generateInvoicePdf, invoicePdfFilename } from "@/lib/invoice-pdf"
 import { findInvoiceByViewToken } from "@/lib/payments/kapitalbank/invoice-checkout"
 
@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
       const org = await prisma.organization.findUnique({ where: { id: found.orgId }, select: { name: true, settings: true } })
       const own = ((org?.settings as Record<string, unknown> | null)?.invoice as Record<string, unknown> | undefined) ?? {}
       const bytes = generateInvoicePdf({
-        invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: org?.name || "", settings: await invoiceSettingsWithStamp(found.orgId, own),
+        invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: org?.name || "", settings: await invoiceSettingsWithPictures(found.orgId, own, true),
       })
       return { bytes, name: invoicePdfFilename(invoice.invoiceNumber) }
     })

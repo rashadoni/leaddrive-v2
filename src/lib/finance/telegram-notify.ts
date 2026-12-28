@@ -34,7 +34,6 @@ import { envelopeShortLetter, envelopeShortNotice,
 } from "@/lib/notifications/crm-notice-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import {
-  financeTelegramTarget,
   readFinanceNotifSettings,
   type FinanceNotifCategory,
   type FinanceNotifSettings,
@@ -42,6 +41,7 @@ import {
 import { financeEmailHtml, financeTelegramText } from "@/lib/finance/notice-letter"
 import { FINANCE_NOTICE_PATHS, financeNoticePath, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { loadFinanceTelegramTarget } from "@/lib/finance/telegram-target"
 
 /**
  * Where the organization wants its finance notices, and the language its chat and its letter are written in. Null when
@@ -90,8 +90,8 @@ async function sendToChannels(orgId: string, notice: FinanceNotice): Promise<voi
   const promises: Promise<unknown>[] = []
 
   // Telegram — the organization's own bot and chat, or nothing at all
-  const telegram = financeTelegramTarget(settings)
-  if (category.channels.includes("telegram") && telegram) {
+  const telegram = category.channels.includes("telegram") ? await loadFinanceTelegramTarget(orgId, settings) : null
+  if (telegram) {
     promises.push(sendFinanceTelegram(telegram, financeTelegramText(words, notice.icon, url)))
   }
 

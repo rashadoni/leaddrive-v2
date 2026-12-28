@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
-import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { readFinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { loadFinanceTelegramTarget } from "@/lib/finance/telegram-target"
 import { financeChatConnectedLetter } from "@/lib/notifications/crm-notice-text"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
@@ -17,7 +18,7 @@ export const POST = withRlsAuth("finance", "write", async (_req, { orgId }) => {
     select: { settings: true },
   })
 
-  const target = financeTelegramTarget(readFinanceNotifSettings(org?.settings))
+  const target = await loadFinanceTelegramTarget(orgId, readFinanceNotifSettings(org?.settings))
   if (!target) {
     return NextResponse.json(
       { error: "Telegram is not configured", code: "telegram_not_configured" },

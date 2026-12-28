@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma"
 import { APP_URL } from "@/lib/domains"
 import { answerCallbackQuery, editMessageText, sendChatAction, sendMessage } from "./bot-api"
 import { decryptBotToken } from "./bot-config"
+import { noteStaffGroup } from "./groups"
 import { consumeLinkToken } from "./linking"
 import { loadStaffActor } from "./actor"
 import { actionPreview, decideAction } from "./actions"
@@ -38,10 +39,15 @@ const T = {
   cancelled: "Ləğv edildi.", expired: "Vaxt keçdi — yenidən yazın.", gone: "Bu artıq aktual deyil.", notYours: "Bu sizin təklifiniz deyil.", failed: "Yaradılmadı",
 }
 
-interface TgUser { id: number; username?: string; is_bot?: boolean }
+interface TgUser { id: number; username?: string; first_name?: string; is_bot?: boolean }
 export interface TelegramUpdate {
   update_id: number
-  message?: { message_id: number; text?: string; chat: { id: number; type: string }; from?: TgUser }
+  message?: {
+    message_id: number; text?: string; chat: { id: number; type: string; title?: string }; from?: TgUser
+    left_chat_member?: TgUser; migrate_to_chat_id?: number
+  }
+  /** The bot itself was added somewhere or taken out of it. */
+  my_chat_member?: { chat: { id: number; type: string; title?: string }; from?: TgUser; new_chat_member?: { status?: string } }
   callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number; type: string } } }
 }
 
@@ -54,6 +60,8 @@ function turnsOf(value: unknown): Turn[] {
 
 export async function handleStaffUpdate(bot: StaffBotRow, update: TelegramUpdate, deps: { now?: Date; agent?: typeof runStaffAgent } = {}): Promise<void> {
   const orgId = bot.organizationId
+  // In a group the bot listens to nobody and answers nothing: it only learns that it is there.
+  if (await noteStaffGroup(bot, update, deps.now ?? new Date())) return
   const token = decryptBotToken(orgId, bot.tokenCiphertext)
   const now = deps.now ?? new Date()
   const agent = deps.agent ?? runStaffAgent

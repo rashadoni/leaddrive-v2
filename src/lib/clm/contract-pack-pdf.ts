@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma"
 import { buildContractPdfFile, buildDocumentPdfFile, type PdfFile } from "@/lib/clm/contract-pdf-files"
 import { NON_COUNTING_INVOICE_STATUSES } from "@/lib/clm/contract-money"
 import { generateInvoicePdf } from "@/lib/invoice-pdf"
-import { invoiceSettingsWithStamp } from "@/lib/company-marks"
+import { invoiceSettingsWithPictures } from "@/lib/company-marks"
 import { mergePdfs } from "@/lib/sign-docs/pdf-file"
 
 /** Far beyond a contract's set; a file of more would be too heavy to open. */
@@ -86,10 +86,10 @@ export async function buildContractPackPdf(orgId: string, contractId: string, op
   if (invoices.length > 0) {
     const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
     const settings = ((organization?.settings ?? {}) as Record<string, unknown>).invoice as Record<string, unknown> | undefined
-    // the stamp as a sent invoice carries it: the set is what the client gets
-    const withStamp = await invoiceSettingsWithStamp(orgId, settings ?? {})
+    // signed as a sent invoice is: the set is what the client gets
+    const signed = await invoiceSettingsWithPictures(orgId, settings ?? {}, true)
     for (const invoice of invoices) {
-      files.push(Buffer.from(generateInvoicePdf({ invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: organization?.name ?? "", settings: withStamp })))
+      files.push(Buffer.from(generateInvoicePdf({ invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: organization?.name ?? "", settings: signed })))
       parts.push({ kind: "invoice", id: invoice.id, signed: false })
     }
   }
