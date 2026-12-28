@@ -19,6 +19,7 @@ import { bookCheck, differenceOf, differs, isBookRole, SHOWN_IN_CHECK, type Book
 import { statementsOnDay, type StatementOnDay } from "@/lib/erp/statement-store"
 import { nameAbouts } from "@/lib/erp/operation-about-store"
 import { organizationClock, organizationNow } from "@/lib/erp/organization-clock"
+import { confirmBy } from "@/lib/erp/returns"
 import { isDay } from "@/lib/erp/stock-reports"
 import { readVatMonth } from "@/lib/erp/vat-month-store"
 import { lastDayOf, monthBy } from "@/lib/erp/vat-offset"
@@ -98,10 +99,11 @@ async function vat(orgId: string, entity: Place, month: string, now: string): Pr
 /** Invoices of returns the buyer has to confirm till the end of the month, or the tax office cancels them (rule E-09); null — nothing went back. */
 async function returns(orgId: string, entity: Place, month: string): Promise<MonthCheck | null> {
   const where = { ...inMonth(orgId, entity.id, month), state: "posted", kind: { in: [...RETURN_KINDS] } }
-  const rows: (GlanceRow & { confirmedOn: Date | null })[] = await prisma.erpDocument.findMany({ where, orderBy: [{ date: "asc" }, { number: "asc" }], select: { ...GLANCE, confirmedOn: true } })
+  const rows: (GlanceRow & { confirmedOn: Date | null; incomingDate: Date | null })[] = await prisma.erpDocument.findMany({ where, orderBy: [{ date: "asc" }, { number: "asc" }], select: { ...GLANCE, confirmedOn: true, incomingDate: true } })
   if (!rows.length) return null
   const open = rows.filter((row) => !row.confirmedOn)
-  return { key: "returns", state: open.length ? "look" : "fine", count: open.length, sum: null, day: open.length ? lastDayOf(month) : null, documents: await glances(orgId, open.slice(0, SHOWN_IN_CHECK)), names: [] }
+  const until = open.map((row) => confirmBy({ incomingDate: row.incomingDate?.toISOString().slice(0, 10) ?? null, date: wallClock(row.date) })).sort()[0] ?? null
+  return { key: "returns", state: open.length ? "look" : "fine", count: open.length, sum: null, day: until, documents: await glances(orgId, open.slice(0, SHOWN_IN_CHECK)), names: [] }
 }
 
 // Bank and cash beside the statement
