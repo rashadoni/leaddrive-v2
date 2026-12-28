@@ -202,9 +202,9 @@ export default {
       },
       {
         voice: v(
-          "Özünüzə tapşırıq yazın və günü seçin. Edəndə dairəyə basın.",
-          "Запишите себе задачу и выберите день. Когда сделаете, нажмите на кружок.",
-          "Write yourself a task and choose the day. When it is done, press the circle."),
+          "Özünüzə tapşırıq yazın və günü seçin. Tapşırıq ümumi siyahınızda da görünəcək. Edəndə dairəyə basın.",
+          "Запишите себе задачу и выберите день. Она появится и в вашем общем списке задач. Когда сделаете, нажмите на кружок.",
+          "Write yourself a task and choose the day. It will also appear in your list of tasks. When it is done, press the circle."),
         do: async (p, l, h) => {
           await show(p, h, T("card-tasks"));
           await write(p, h, "#card-new-task", v("Şənbə dərsindən sonra zəng et", "Позвонить после субботнего урока", "Call after Saturday's lesson")[l], 0.5);

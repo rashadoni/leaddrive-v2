@@ -196,7 +196,7 @@ export default {
           await h.holdUntil(0.35);
           await h.moveTo(["main table tbody tr >> nth=1"]);
           await h.holdUntil(0.85);
-          await press(p, h, "main table tbody tr:has(a[href$='film-kp-r-clinics'])");
+          await press(p, h, "main table a[href$='film-kp-r-clinics']");
           await waitFor(p, T("request-hero"));
         },
       },
@@ -292,11 +292,10 @@ export default {
       },
       {
         voice: v(
-          "Rəhbər eyni kartda məbləği görür və «Təsdiqlə» basır.",
-          "Руководитель видит сумму в этой же карточке и нажимает «Согласовать».",
-          "The manager sees the amount on the same card and presses «Approve»."),
+          "Rəhbər eyni kartda təchizatçını, məbləği və çatdırılma gününü görür və «Təsdiqlə» basır.",
+          "Руководитель видит в этой же карточке поставщика, сумму и день доставки и нажимает «Согласовать».",
+          "The manager sees the supplier, the amount and the delivery day on the same card, and presses «Approve»."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await h.moveTo([T("order-sub")]);
           await h.holdUntil(0.7);
           await press(p, h, ORDER("approve"));
@@ -309,7 +308,6 @@ export default {
           "Теперь отправьте поставщику. PDF заказа приложится к письму сам, а адрес возьмётся из карточки поставщика.",
           "Now send it to the supplier. The PDF of the order is attached to the letter by itself, and the address comes from the supplier's card."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await press(p, h, ORDER("send"));
           await waitFor(p, D("order-send"));
           await h.holdUntil(0.5);
@@ -326,7 +324,6 @@ export default {
           "Когда товар приедет, нажмите «Принять товар». Если приехало всё, хватит одной кнопки. Заказ закроется, а в заявке будет написано, что всё пришло.",
           "When the goods arrive, press «Receive goods». If everything has come, one button is enough. The order closes, and the request says that everything has arrived."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await press(p, h, ORDER("receive"));
           await waitFor(p, D("order-receive"));
           await h.holdUntil(0.35);
@@ -377,11 +374,10 @@ export default {
       },
       {
         voice: v(
-          "Sonra sifarişi təchizatçıya məktubla göndərin: PDF özü əlavə olunur.",
-          "Затем отправьте заказ поставщику письмом: PDF приложится сам.",
-          "Then send the order to the supplier by e-mail: the PDF is attached by itself."),
+          "Sonra sifarişi təchizatçıya məktubla göndərin. PDF özü əlavə olunur, istəsəniz bir neçə söz də yaza bilərsiniz.",
+          "Затем отправьте заказ поставщику письмом. PDF приложится сам, а при желании можно добавить пару слов.",
+          "Then send the order to the supplier by e-mail. The PDF is attached by itself, and you can add a few words if you like."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await press(p, h, ORDER("send"));
           await waitFor(p, D("order-send"));
           if (!await visible(p, "#po-email-to")) await press(p, h, D("order-send-mail"));
@@ -392,11 +388,10 @@ export default {
       },
       {
         voice: v(
-          "Təchizatçı hazırlamağa başlayanda və malı yola salanda bir düymə ilə qeyd edin.",
-          "Когда поставщик начал готовить заказ и когда отправил товар, отметьте это одной кнопкой.",
-          "When the supplier starts making the order and when the goods leave, mark it with one button."),
+          "Kart malın yolunu da göstərir. Təchizatçı hazırlamağa başlayanda və sonra malı yola salanda bunu bir düymə ilə qeyd edin.",
+          "Карточка показывает и путь товара. Когда поставщик начал готовить заказ и когда потом отправил его, отметьте это одной кнопкой.",
+          "The card also shows the way of the goods. When the supplier starts making the order, and later when the goods leave, mark it with one button."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await h.holdUntil(0.25);
           await press(p, h, ORDER("in_production"));
           await waitFor(p, `${T("order-hero")}[data-group='in_production']`);
@@ -407,9 +402,9 @@ export default {
       },
       {
         voice: v(
-          "Təchizatçı gün dəyişirsə, «Daha çox» düyməsində «Müddəti dəyiş» seçin, yeni günü və səbəbi yazın. Satış da bundan xəbər tutacaq.",
-          "Если поставщик перенёс день, выберите в «Ещё» «Изменить срок», впишите новый день и причину. Продажи тоже об этом узнают.",
-          "If the supplier moves the day, choose «Change date» under «More» and write the new day and the reason. Sales will hear about it too."),
+          "Təchizatçı gün dəyişirsə, «Daha çox» düyməsində «Müddəti dəyiş» seçin, yeni günü və səbəbi yazın. Dəyişiklik tarixçədə qalacaq, satış da bundan xəbər tutacaq.",
+          "Если поставщик перенёс день, выберите в «Ещё» «Изменить срок», впишите новый день и причину. Перенос останется в истории, и продажи тоже о нём узнают.",
+          "If the supplier moves the day, choose «Change date» under «More» and write the new day and the reason. The change stays in the history, and sales will hear about it too."),
         do: async (p, l, h) => {
           await toastGone(p);
           await h.holdUntil(0.2);
@@ -424,11 +419,10 @@ export default {
       },
       {
         voice: v(
-          "Mal hissə-hissə gəlibsə, yalnız gələni yazın. Masalar tam gəlib, kreslolardan isə qırx səkkizi.",
-          "Если товар приехал частями, впишите только то, что пришло. Столы приехали все, а кресел пока сорок восемь.",
-          "If the goods come in parts, write only what has come. All the tables are here, and forty-eight of the chairs."),
+          "Mal hissə-hissə gəlibsə, yalnız gələni yazın. Masalar tam gəlib, kreslolardan isə qırx səkkizi. Qalanını kart özü sayacaq.",
+          "Если товар приехал частями, впишите только то, что пришло. Столы приехали все, а кресел пока сорок восемь. Остаток карточка посчитает сама.",
+          "If the goods come in parts, write only what has come. All the tables are here, and forty-eight of the chairs. The card counts the rest by itself."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await press(p, h, ORDER("receive"));
           await waitFor(p, D("order-receive"));
           await write(p, h, "#receive-film-kp-o-decide-0", "6", 0.5);
@@ -444,7 +438,6 @@ export default {
           "Карточка помнит, чего не хватает. Когда придёт остальное, примите и его. Кто, когда и что сделал — всё в истории.",
           "The card remembers what is missing. When the rest comes, receive it too. Who did what and when is all in the history."),
         do: async (p, l, h) => {
-          await toastGone(p);
           await h.moveTo([T("order-sub")]);
           await h.holdUntil(0.35);
           await show(p, h, T("order-line-film-kp-o-decide-1"));
