@@ -8956,7 +8956,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c4bf21c3c4dab4e84f0b7cbbde80d323a442df0e74d63942d7836f19c1deda2f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c4bf21c3c4dab4e84f0b7cbbde80d323a442df0e74d63942d7836f19c1deda2f",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.1, u4-D-5.3: the month has its operations in the order they are carried out; there is no adjustment of goods where no goods are",
+     "«Закрытие месяца» u4-D-5.1, u4-D-5.8: the form of the program — the state, the operations in their order, the counts, and the menu of each: what is not carried out can only be carried out"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.2",
@@ -8967,7 +8980,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "abe3e7751000edd8cf2b74ad0c98f1f3509e72d19aba0ae3cdb4423f42a71a10",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "abe3e7751000edd8cf2b74ad0c98f1f3509e72d19aba0ae3cdb4423f42a71a10",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.2: «Выполнено», «Не выполнено», «Необходимо повторить» and «Выполнено с ошибками» are counted, and make the state of the month",
+     "«Закрытие месяца» u4-D-5.2: names each document that was refused, the reason, and opens it"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.3",
@@ -8978,7 +9004,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b5a8986f0f52e51fca6efac3314c8824e3d288f19ac8d4883469acc496163156",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b5a8986f0f52e51fca6efac3314c8824e3d288f19ac8d4883469acc496163156",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.1, u4-D-5.3: the month has its operations in the order they are carried out; there is no adjustment of goods where no goods are"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.4",
@@ -8989,7 +9027,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0744e0272016ea20769d661c4ef0188b0e44317dd540ac10d66b0cd6549515a7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0744e0272016ea20769d661c4ef0188b0e44317dd540ac10d66b0cd6549515a7",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.4: by FIFO «Корректировка стоимости» is carried out and gives no entry; its document stands on the last second of the month, and the month's own are n"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.4а",
@@ -9000,7 +9050,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d5c363408dee3cb6bcfeeda60d0302d77818281603dc803829693c8591f38ce7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d5c363408dee3cb6bcfeeda60d0302d77818281603dc803829693c8591f38ce7",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.4a: what the client's own program closes is not done here: the income and the cost of January stay on their accounts, and no tax is counted"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.6",
@@ -9011,7 +9073,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "76643e32458d479cfbf8abf0a00773048ce2736aef6c79ec7ff45a55ec600abc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "76643e32458d479cfbf8abf0a00773048ce2736aef6c79ec7ff45a55ec600abc",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.6: a document entered late makes its month and those after it «Необходимо повторить» from its own month; the recount goes through them in their order",
+     "«Закрытие месяца» u4-D-5.6: a month a late document changed asks to be closed again, from the day of that document",
+     "«Закрытие месяца» u4-D-5.6, u4-D-7.16: the form says from which month the recount is needed, and that there are no calculation sheets"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.7",
@@ -9022,7 +9098,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "20b2540376469831eb5c23e0f922fe156e387142f355bd6b122f8d00b432ac25",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "20b2540376469831eb5c23e0f922fe156e387142f355bd6b122f8d00b432ac25",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.7: pressed again without a new document, the closing adds nothing; what is done stays with who did it"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.8",
@@ -9033,7 +9121,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e92b95cff13adc6e2b1ff3574de765b35be7cd1c6cc228901c3cc0d0e952ea0b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e92b95cff13adc6e2b1ff3574de765b35be7cd1c6cc228901c3cc0d0e952ea0b",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-5.8: an operation is carried out and cancelled by itself; cancelled, it has no entries to show and keeps its number",
+     "«Закрытие месяца» u4-D-5.1, u4-D-5.8: the form of the program — the state, the operations in their order, the counts, and the menu of each: what is not carried out can only be carried out"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-5.9",
@@ -9066,7 +9167,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "09815f5d14703bab6c29d7a773fb2c02082d1b6a474f55493a600507c2164592",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.11",
@@ -9077,7 +9178,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9fe1c2f8a96eb002fdafdd60ddd7e085792791231b3c0843e5413a6988ca81af",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.13",
@@ -9088,7 +9189,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1a9d50c9242d800bad16fd0d5e532695854136920a576af3f063d359a2c53736",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.14",
@@ -9099,7 +9200,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f5d85556f00042d845b45baa9b46f5b4206b6feb17fef936c8a201b299776970",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.15",
@@ -9110,7 +9211,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "27038302ebf56e13c907971e0210e5047897c155b94c9e7339aa7a4f60095e44",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.1",
@@ -9121,7 +9222,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "da0fcf7432e28a529fa0ad0ec71988014d56fa11e1e16c028109e276107ebe8b",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.2",
@@ -9132,7 +9233,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08333e4b3e4705813e0036d852f27019d42d3a3eab94c027499c61f0415c339a",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.3",
@@ -9143,7 +9244,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7e0ad10c8b8c11a566bce6321e993c66f4bc133c4213795ba809adc2abe7b470",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.4",
@@ -9154,7 +9255,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b92198c640aa33f501cc6e3f671660cc296570c681d252ae11e0da2735e0f9dc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.5",
@@ -9165,7 +9266,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "decd824dc1595f31f9f357b8aa85953ed4aa48ba444fcdc6697c6cb7c9474320",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.6",
@@ -9176,7 +9277,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3c12301f500b22fa210858cc5ef3ca1cd83e84c7e2fb7ec5a9dbcf12d927bdec",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.7",
@@ -9187,7 +9288,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "340efbd5b9e6d997fb1b1aaeac88befe3c3dfe6c4b53e7569b8bc508422a5dc0",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.8",
@@ -9198,7 +9299,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1998c9b92f0c29a5e7cfc7c2dc2a863f625f85d40243b5279d20ea8635833f29",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.1",
@@ -9684,7 +9785,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eb49bd39eb854390a02b8b86e619dd3a7a39e281a722ec88708a1740aed53025",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eb49bd39eb854390a02b8b86e619dd3a7a39e281a722ec88708a1740aed53025",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-7.16, u4-D-7.17: the report is a sheet of the lists of operations and changes nothing; there is no calculation sheet of the adjustment",
+     "«Закрытие месяца» u4-D-5.6, u4-D-7.16: the form says from which month the recount is needed, and that there are no calculation sheets"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-7.17",
@@ -9695,7 +9809,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97963368e2dd243d83dae4d6f56808d2bfe4aeb8e44a2eed168885611a513914",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "97963368e2dd243d83dae4d6f56808d2bfe4aeb8e44a2eed168885611a513914",
+    "date": "2026-12-28",
+    "card": "044",
+    "branch": "erp/044-month-close-form-and-cost-adjustment",
+    "kind": "tests",
+    "tests": [
+     "the closing of a month, on a real Postgres u4-D-7.16, u4-D-7.17: the report is a sheet of the lists of operations and changes nothing; there is no calculation sheet of the adjustment"
+    ],
+    "run_id": "52196937871",
+    "sha": "70bd8da2c8865cb7ebf0f8452adb14c06fb3b965"
+   }
   },
   {
    "id": "D-7.18",
