@@ -45,7 +45,7 @@ import {
   type MtmRoutePlannerContextPatch,
 } from "@/lib/mtm/route-planner-context"
 import { formatDate, formatTime } from "@/lib/format-date"
-import { mtmStatusLabel } from "@/lib/mtm/status-labels"
+import { mtmRouteStatusLabel, mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { MtmAgentPeriodView } from "@/components/mtm/agent-period-view"
 import { MtmFilterBar, MtmFilterSearch, MtmFilterSelect } from "@/components/mtm/filter-bar"
 import { isMtmRouteShortOfPlan } from "@/lib/mtm/calendar-day-summary"
@@ -1292,7 +1292,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                       {shortOfPlan ? (
                         <span className="text-xs font-medium text-amber-700 dark:text-amber-300">{t("weekStopsMissed", { count: route.totalPoints - route.visitedPoints })}</span>
                       ) : null}
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${badge.className}`}>{mtmStatusLabel(statusT, "route", route.status)}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${badge.className}`}>{mtmRouteStatusLabel(statusT, route)}</span>
                       {route.changeRequests?.length ? <span className="text-xs text-amber-700 dark:text-amber-300">{t("viewApprovals")}: {route.changeRequests.length}</span> : null}
                       {canEditRoute(route) ? (
                         <span className="flex items-center">

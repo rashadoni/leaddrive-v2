@@ -52,7 +52,11 @@ function Status({ tone, children }: { tone: keyof typeof ZONE_CLASS; children: R
  * approved 2026-12-25). The page owns the period and the team / region / agent
  * filters (`query`); the client's own filters, the rows and the file live here.
  */
-export function ClientVisitsReport({ query, headers, waiting }: { query: string; headers: Record<string, string>; waiting: boolean }) {
+export function ClientVisitsReport({ query, headers, waiting, onRange }: {
+  query: string; headers: Record<string, string>; waiting: boolean
+  /** The days the server read, for the page's date fields (audit 2026-12-28: they stayed «dd.mm.yyyy» here). */
+  onRange?: (range: { from: string; to: string }) => void
+}) {
   const t = useTranslations("mtmReports.clientVisits")
   const tReports = useTranslations("mtmReports")
   const locale = useLocale()
@@ -99,6 +103,7 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
       if (!body?.success) { setFailed(true); return }
       setFailed(false)
       setAnswer(body.data as Answer)
+      if (nextPage === 1 && typeof body.data?.from === "string" && typeof body.data?.to === "string") onRange?.({ from: body.data.from, to: body.data.to })
       setPage(nextPage)
       setRows((before) => (nextPage === 1 ? body.data.rows : [...before, ...body.data.rows]))
       if (nextPage === 1) setOpen(new Set())
@@ -107,6 +112,7 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
     } finally {
       if (read === reads.current) setLoading(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, headers])
 
   useEffect(() => { if (!waiting) void load(1) }, [waiting, load])
@@ -178,17 +184,17 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
         <>
           {/* Six tiles in a row only on a wide screen: at 1440 px their names were cut («Gələnən m…», audit 2026-12-28). */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6" data-testid="mtm-client-visits-tiles">
-            <ColorStatCard label={t("tile.clients")} value={summary.clients} icon={<Stethoscope className="h-4 w-4" />} />
-            <ColorStatCard label={t("tile.visits")} value={summary.visits} icon={<CalendarCheck className="h-4 w-4" />}
+            <ColorStatCard wrapLabel label={t("tile.clients")} value={summary.clients} icon={<Stethoscope className="h-4 w-4" />} />
+            <ColorStatCard wrapLabel label={t("tile.visits")} value={summary.visits} icon={<CalendarCheck className="h-4 w-4" />}
               subValue={`${t("tile.perClient")}: ${summary.perClient}`} />
             <button type="button" className="text-left" onClick={() => setWithoutVisits(true)} data-testid="mtm-client-visits-tile-unvisited">
-              <ColorStatCard label={t("tile.notVisited")} value={summary.notVisited} icon={<UserX className="h-4 w-4" />} hint={t("tile.notVisitedHint")}
+              <ColorStatCard wrapLabel label={t("tile.notVisited")} value={summary.notVisited} icon={<UserX className="h-4 w-4" />} hint={t("tile.notVisitedHint")}
                 className={summary.notVisited > 0 ? "border-amber-300 dark:border-amber-800" : undefined} />
             </button>
-            <ColorStatCard label={t("tile.avg")} value={summary.avgMinutes ?? "—"} icon={<Clock className="h-4 w-4" />} hint={t("tile.avgHint")} />
-            <ColorStatCard label={t("tile.inZone")} value={summary.inZoneShare === null ? "—" : `${summary.inZoneShare}%`} icon={<MapPin className="h-4 w-4" />} hint={t("tile.inZoneHint")}
+            <ColorStatCard wrapLabel label={t("tile.avg")} value={summary.avgMinutes ?? "—"} icon={<Clock className="h-4 w-4" />} hint={t("tile.avgHint")} />
+            <ColorStatCard wrapLabel label={t("tile.inZone")} value={summary.inZoneShare === null ? "—" : `${summary.inZoneShare}%`} icon={<MapPin className="h-4 w-4" />} hint={t("tile.inZoneHint")}
               subValue={t("tile.inZoneOf", { inZone: summary.inZone ?? 0, measured: summary.measured ?? 0, unknown: Math.max(0, summary.visits - (summary.measured ?? 0)) })} />
-            <ColorStatCard label={t("tile.joint")} value={summary.joint} icon={<Handshake className="h-4 w-4" />} hint={t("tile.jointHint")} />
+            <ColorStatCard wrapLabel label={t("tile.joint")} value={summary.joint} icon={<Handshake className="h-4 w-4" />} hint={t("tile.jointHint")} />
           </div>
 
           {answer?.capped ? <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="mtm-client-visits-capped">{t("capped", { count: CLIENT_VISITS_READ_CAP.toLocaleString(locale) })}</p> : null}

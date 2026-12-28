@@ -121,6 +121,26 @@ describe("GET /api/v1/mtm/operations", () => {
     })
   })
 
+  // Audit 2026-12-28: «Alıcılar: 1» named nobody and said nothing of reading.
+  it("names who has not read the last message — a receipt or opening the thread after it counts as read", async () => {
+    vi.mocked(prisma.mtmAgent.findMany).mockResolvedValue([] as never)
+    const sentAt = new Date("2026-12-28T08:00:00.000Z")
+    vi.mocked(prisma.mtmMessageThread.findMany).mockResolvedValue([{
+      id: "thread-2", type: "BROADCAST", subject: "Plan", lastMessageAt: sentAt, createdByUserId: "admin-user",
+      participants: [
+        { role: "MEMBER", lastReadAt: null, agent: { id: "a-1", name: "Aysel", role: "AGENT" } },
+        { role: "MEMBER", lastReadAt: new Date("2026-12-28T09:00:00.000Z"), agent: { id: "a-2", name: "Elnur", role: "AGENT" } },
+        { role: "MEMBER", lastReadAt: new Date("2026-12-27T09:00:00.000Z"), agent: { id: "a-3", name: "Nigar", role: "AGENT" } },
+      ],
+      messages: [{ id: "m-2", senderAgentId: null, senderUserId: "admin-user", senderName: "Admin", body: "Hi", acknowledgementRequired: false, sentAt, attachmentDocument: null,
+        receipts: [{ agentId: "a-1", type: "READ", occurredAt: sentAt }] }],
+    }] as never)
+    vi.mocked(prisma.mtmDocument.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.mtmHrmRequest.findMany).mockResolvedValue([] as never)
+    const body = await (await getOperations(new NextRequest("http://localhost:3000/api/v1/mtm/operations"))).json()
+    expect(body.data.threads[0].reading).toEqual({ total: 3, read: 2, unread: ["Nigar"] })
+  })
+
   it("does not expose HRM data from the mixed endpoint when Workforce is disabled", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
       plan: "enterprise",

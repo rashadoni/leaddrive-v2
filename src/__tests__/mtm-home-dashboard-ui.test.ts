@@ -356,7 +356,7 @@ describe("Zeytun Pharma, Sunday 11 October", () => {
     expect(await readHint(cells(rows[0])[2])).toBe("среда, 7 октября: посещено 1 из 3")
     expect(cells(rows[0])[2].getAttribute("aria-label")).toBe("среда, 7 октября: посещено 1 из 3")
     expect(rows[0].querySelector("[data-testid='mtm-home-team-total']")?.textContent).toBe("2/7")
-    expect(text("mtm-home-team")).toContain("Неделя: 2 визита · с подтверждением по GPS 100%")
+    expect(text("mtm-home-team")).toContain("Неделя: 2 визита · с координатами 100%")
     expect(container.querySelector("[data-testid='mtm-home-team'] a[href='/mtm/analytics?period=thisWeek']")?.textContent).toBe("Открыть результаты")
     expect(container.querySelector("[data-testid='mtm-home-team'] a[href='/mtm/map']")?.textContent).toBe("Открыть карту")
   })
@@ -460,7 +460,7 @@ describe("a working Tuesday with five agents", () => {
     // Seymur: Monday done, today in progress, Wednesday ahead.
     expect(cells(rows[1]).map((cell) => `${cell.getAttribute("data-tone")}:${cell.textContent}`)).toEqual(["full:6/6", "partial:3/8", "upcoming:7", "none:–", "none:–", "off:", "off:"])
     expect(rows[1].querySelector("[data-testid='mtm-home-team-total']")?.textContent).toBe("9/14")
-    expect(text("mtm-home-team")).toContain("Неделя: 31 визит · с подтверждением по GPS 94%")
+    expect(text("mtm-home-team")).toContain("Неделя: 31 визит · с координатами 94%")
   })
 
   it("opens an agent's week from the name and a particular day from its cell", async () => {
