@@ -32,7 +32,7 @@ export function StockView({ board }: { board: MerchBoard }) {
         <div className="ml-auto max-sm:w-full"><StoreSearch value={query} onChange={setQuery} /></div>
       </div>
       {out.length ? (
-        <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900 dark:bg-red-950/40 dark:text-red-200">
+        <p className="mt-4 rounded-xl border border-l-4 border-border border-l-red-600 bg-card px-4 py-3 text-sm">
           <span className="font-semibold">{t("stock.runOut")}</span> {out.slice(0, 5).map((product) => t("stock.runOutIn", { name: product.name, count: product.stores })).join(", ")}
         </p>
       ) : null}
@@ -59,7 +59,7 @@ export function StockView({ board }: { board: MerchBoard }) {
                       <td key={product.id} className="px-2 py-2.5 text-center tabular-nums">
                         {cell ? (
                           <>
-                            <span className={cn("inline-block min-w-11 rounded-lg px-2 py-1 font-bold", cell.quantity === 0 ? "bg-red-700 text-white" : cell.quantity <= LOW ? "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100" : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100")}>
+                            <span className={cn("inline-block min-w-11 text-base font-bold", cell.quantity === 0 ? "text-red-700 dark:text-red-400" : cell.quantity <= LOW ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
                               {cell.quantity === 0 ? t("stock.none") : cell.quantity}
                             </span>
                             <span className="mt-0.5 block text-xs text-muted-foreground">{moved === null ? t("stock.first") : moved === 0 ? t("stock.same") : `${moved > 0 ? "+" : "−"}${Math.abs(moved)}`}</span>

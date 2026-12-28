@@ -54,3 +54,8 @@ export function VinylArt({ condition, count = 3, className }: { condition: Vinyl
     </svg>
   )
 }
+
+/** The counter a picture stands on: part of the drawing the owner approved (2026-12-28), not a status or a notice. */
+export function ArtGround({ kind }: { kind: "stock" | "stands" }) {
+  return <svg aria-hidden="true" className="absolute inset-0 h-full w-full dark:opacity-30" preserveAspectRatio="none" viewBox="0 0 10 10"><rect width="10" height="10" fill={kind === "stock" ? "#FFE3CC" : "#FBE8B4"} /></svg>
+}
