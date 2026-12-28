@@ -1,302 +1,184 @@
 "use client"
 
 /**
- * The invoice a customer opens from its link — e-mail, WhatsApp, or the
- * reminder chain's `{{invoice_pdf_url}}`. Shows what is owed and, when the
- * seller takes card payments, a button to the bank's payment page.
+ * The invoice a customer opens from its link — a letter, WhatsApp, a reminder (docs/mockups/invoice-page). In the company's
+ * own look: what is left to pay, how to pay it, and a place to say «we have paid», «we will pay on this day» or to ask.
  *
  * After the bank, the customer lands back here with `?payment=paid|failed|pending`
  * (set by /api/v1/public/invoices/[token]/kapital-return after it has asked
  * the bank itself).
  */
 import { Suspense, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react"
-import { useLocale, useTranslations } from "next-intl"
+import { Clock, Download, Loader2, RefreshCw, XCircle } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { useParams, useSearchParams } from "next/navigation"
-import { CheckCircle2, CircleAlert, Clock, CreditCard, Download, Loader2, Lock, RefreshCw, XCircle } from "lucide-react"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { formatDate } from "@/lib/format-date"
-import { sheetLetter } from "@/lib/invoices/look"
-import { sheetMoney } from "@/lib/invoices/sheet-words"
-
-interface PublicInvoice {
-  sellerName: string
-  /** The address of the company's logo; empty — its first letter in the company's colour. */
-  logo: string
-  color: string
-  invoiceNumber: string
-  title: string
-  status: string
-  issueDate: string
-  dueDate: string | null
-  paidAt: string | null
-  recipientName: string | null
-  currency: string
-  subtotal: number
-  discountAmount: number
-  taxAmount: number
-  totalAmount: number
-  paidAmount: number
-  balanceDue: number
-  items: { name: string; description: string | null; quantity: number; unitPrice: number; total: number }[]
-  onlinePayment: { available: true; amount: number; currency: string } | { available: false; reason: string }
-}
-
-// en-GB: a day before the month, as everywhere in the country — «01/12/2027» of the 12th of January read as the 1st of December.
-const INTL_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
+import { InvoiceSheet } from "@/components/invoices/invoice-sheet"
+import { Card, MUTED, PAGE, PLAIN, RING, usePageWords } from "@/components/invoices/public/kit"
+import { Questions, Said, Tell } from "@/components/invoices/public/tell"
+import { Ways } from "@/components/invoices/public/ways"
+import type { AnswerKind } from "@/lib/invoices/answers"
+import { sheetHex, sheetLetter } from "@/lib/invoices/look"
+import type { PublicInvoice } from "@/lib/invoices/public-view"
+import { cn } from "@/lib/utils"
 
 export default function PublicInvoicePage() {
-  return (
-    <Suspense fallback={null}>
-      <PublicInvoice />
-    </Suspense>
-  )
+  return <Suspense fallback={null}><CustomerPage /></Suspense>
 }
 
-function PublicInvoice() {
-  const params = useParams<{ token: string }>()
-  const token = params.token
-  const search = useSearchParams()
-  const returned = search.get("payment")
-  const t = useTranslations("onlinePayment")
-  const language = useLocale()
-  const locale = INTL_LOCALE[language] ?? "az-AZ"
+function CustomerPage() {
+  const { token } = useParams<{ token: string }>()
+  const returned = useSearchParams().get("payment")
+  const { t, locale } = usePageWords()
+  const bank = useTranslations("onlinePayment")
   const [invoice, setInvoice] = useState<PublicInvoice | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [missing, setMissing] = useState(false)
+  const [state, setState] = useState<"loading" | "shown" | "missing">("loading")
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState("")
+  const address = `/api/v1/public/invoices/${encodeURIComponent(token)}`
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
-      const response = await fetch(`/api/v1/public/invoices/${encodeURIComponent(token)}`, { cache: "no-store" })
+      const response = await fetch(address, { cache: "no-store" })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok || !body.success) {
-        setMissing(true)
-        return
-      }
-      setMissing(false)
+      if (!response.ok || !body.success) return setState("missing")
       setInvoice(body.data)
+      setState("shown")
     } catch {
-      setMissing(true)
-    } finally {
-      setLoading(false)
+      setState((now) => (now === "shown" ? now : "missing"))
     }
-  }, [token])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  }, [address])
+  useEffect(() => { void load() }, [load])
 
   async function pay() {
     if (paying) return
     setPaying(true)
     setPayError("")
     try {
-      const response = await fetch(`/api/v1/public/invoices/${encodeURIComponent(token)}/checkout`, { method: "POST" })
+      const response = await fetch(`${address}/checkout`, { method: "POST" })
       const body = await response.json().catch(() => ({}))
       if (response.ok && body.success && typeof body.data?.url === "string") {
         window.location.assign(body.data.url)
         return
       }
-      setPayError(response.status === 502 ? t("bankError") : t("noOnlinePayment"))
-      setPaying(false)
+      setPayError(response.status === 502 ? bank("bankError") : bank("noOnlinePayment"))
       void load()
     } catch {
-      setPayError(t("bankError"))
-      setPaying(false)
+      setPayError(bank("bankError"))
     }
+    setPaying(false)
   }
 
-  // The browser has no Azerbaijani numbers either («2,360.00»): written as the invoice itself writes them.
-  const money = (value: number) => sheetMoney(value, language)
-  // format-date renders Azerbaijani without the browser's ICU data, which
-  // some builds lack (they print "2026-10-23").
-  const date = (value: string | null) => (value ? formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric" }) : "—")
-
   return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:py-12">
-      <section className="mx-auto w-full max-w-xl rounded-xl border bg-card p-5 shadow-sm sm:p-7" aria-labelledby="invoice-title">
-        {loading && !invoice ? (
-          <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground" aria-busy="true">
-            <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {t("pageLoading")}
-          </div>
-        ) : missing || !invoice ? (
-          <div className="py-6 text-center" role="alert">
-            <CircleAlert className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden="true" />
-            <h1 id="invoice-title" className="mt-3 text-xl font-semibold">{t("notFoundTitle")}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{t("notFoundDesc")}</p>
-          </div>
-        ) : (
-          <InvoiceBody
-            invoice={invoice}
-            returned={returned}
-            paying={paying}
-            payError={payError}
-            money={money}
-            date={date}
-            pdfUrl={`/api/v1/public/invoices/${encodeURIComponent(token)}/pdf`}
-            onPay={() => void pay()}
-            onRefresh={() => void load()}
-          />
-        )}
-      </section>
+    <main lang={locale} style={{ "--sheet": invoice?.seller.color ?? sheetHex(null) } as CSSProperties} className={cn("@container min-h-screen bg-[var(--pg)] text-base text-[var(--ik)]", PAGE)}>
+      <div className="mx-auto grid w-full max-w-[1180px] gap-3.5 px-3.5 pb-10 pt-4 @[840px]:gap-5 @[840px]:px-[30px] @[840px]:pb-16 @[840px]:pt-[26px]">
+        {invoice
+          ? <Body invoice={invoice} token={token} returned={returned} paying={paying} payError={payError} onPay={() => void pay()} reload={load} />
+          : state === "missing"
+            ? <div role="alert" className="mx-auto mt-10 w-full max-w-lg"><Card title={t("notFoundTitle")}><p className={MUTED}>{t("notFoundText")}</p></Card></div>
+            : <p aria-busy="true" className={cn("flex min-h-[50vh] items-center justify-center gap-2.5", MUTED)}><Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{t("loading")}</p>}
+      </div>
     </main>
   )
 }
 
-function InvoiceBody({
-  invoice, returned, paying, payError, money, date, pdfUrl, onPay, onRefresh,
-}: {
-  invoice: PublicInvoice
-  returned: string | null
-  paying: boolean
-  payError: string
-  money: (value: number) => string
-  date: (value: string | null) => string
-  pdfUrl: string
-  onPay: () => void
-  onRefresh: () => void
-}) {
-  const t = useTranslations("onlinePayment")
-  const isPaid = invoice.status === "paid" || invoice.balanceDue <= 0
-  const isCancelled = invoice.status === "cancelled" || invoice.status === "refunded"
+function Body({ invoice, token, returned, paying, payError, onPay, reload }: { invoice: PublicInvoice; token: string; returned: string | null; paying: boolean; payError: string; onPay: () => void; reload: () => Promise<void> }) {
+  const { t, locale } = usePageWords()
+  const bank = useTranslations("onlinePayment")
+  const off = invoice.status === "cancelled" || invoice.status === "refunded"
+  const paid = !off && (invoice.status === "paid" || invoice.balanceDue <= 0)
+  const { seller, today, word } = invoice
+  /** The form is opened from a card of what was said: which answer it starts with. */
+  const [again, setAgain] = useState<AnswerKind | null>(null)
+  const sent = async () => { await reload(); setAgain(null) }
+  const page = `/portal/invoice/${encodeURIComponent(token)}`
 
   return (
-    <div className="space-y-6" style={{ "--sheet": invoice.color } as CSSProperties} data-testid="public-invoice">
-      <header className="space-y-1">
-        <div className="mb-4 flex items-center gap-3">
-          {invoice.logo
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={invoice.logo} alt="" className="max-h-14 max-w-[160px] rounded-md bg-white object-contain" data-testid="public-invoice-logo" />
-            : <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--sheet)] text-lg font-bold text-white">{sheetLetter(invoice.sellerName)}</span>}
-          <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{invoice.sellerName}</p>
+    <>
+      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5" data-testid="public-invoice">
+        {seller.logo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={seller.logo} alt="" className="max-h-[52px] max-w-[150px] rounded-lg bg-white object-contain" data-testid="public-invoice-logo" />
+          : <span aria-hidden className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[15px] bg-[var(--sheet)] text-[23px] font-extrabold text-white">{sheetLetter(seller.name)}</span>}
+        <div className="min-w-0 flex-[1_1_130px]">
+          <b className="block text-[17px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] @[840px]:text-[19px]">{seller.name}</b>
+          {invoice.customer && <span className={cn("block text-sm [overflow-wrap:anywhere]", MUTED)}>{t("for", { name: invoice.customer })}</span>}
         </div>
-        <h1 id="invoice-title" className="text-2xl font-bold tracking-tight text-[var(--sheet)] dark:text-foreground">{t("invoiceNumber", { number: invoice.invoiceNumber })}</h1>
-        {invoice.title ? <p className="text-sm text-muted-foreground">{invoice.title}</p> : null}
+        <nav aria-label={t("language")} className="flex gap-0.5 rounded-xl bg-[var(--rw)] p-1">
+          {(["az", "ru", "en"] as const).map((one) => <a key={one} href={`${page}?lang=${one}`} hrefLang={one} aria-current={locale === one ? "true" : undefined} className={cn("grid min-h-10 min-w-11 place-items-center rounded-lg px-2.5 text-sm font-semibold uppercase aria-[current=true]:bg-[var(--ik)] aria-[current=true]:text-[var(--pg)]", RING)}>{one}</a>)}
+        </nav>
       </header>
 
-      {/* A paid invoice says so in its own block below; these are for the rest. */}
-      {returned === "failed" && !isPaid ? (
-        <Notice tone="error" icon={<XCircle className="h-5 w-5" aria-hidden="true" />}>{t("paymentFailed")}</Notice>
-      ) : (returned === "pending" || returned === "paid") && !isPaid ? (
-        <Notice tone="warning" icon={<Clock className="h-5 w-5" aria-hidden="true" />}>
-          <span>{t("paymentPending")}</span>
-          <Button variant="outline" size="sm" className="mt-2" onClick={onRefresh}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />{t("refresh")}
-          </Button>
-        </Notice>
-      ) : null}
-
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
-        {invoice.recipientName ? (
-          <div className="col-span-2 sm:col-span-1">
-            <dt className="text-muted-foreground">{t("billedTo")}</dt>
-            <dd className="font-medium">{invoice.recipientName}</dd>
-          </div>
-        ) : null}
-        <div>
-          <dt className="text-muted-foreground">{t("issueDate")}</dt>
-          <dd className="font-medium">{date(invoice.issueDate)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{t("dueDate")}</dt>
-          <dd className="font-medium">{date(invoice.dueDate)}</dd>
-        </div>
-      </dl>
-
-      {invoice.items.length > 0 ? (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b-2 border-[var(--sheet)] text-left text-muted-foreground">
-              <th className="py-2 font-medium">{t("colItem")}</th>
-              <th className="py-2 text-right font-medium">{t("colQty")}</th>
-              <th className="py-2 text-right font-medium">{t("colAmount")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.items.map((item, index) => (
-              <tr key={index} className="border-b last:border-0 align-top">
-                <td className="py-2 pr-3">
-                  <div className="font-medium">{item.name}</div>
-                  {item.description ? <div className="text-xs text-muted-foreground">{item.description}</div> : null}
-                </td>
-                <td className="py-2 text-right tabular-nums">{item.quantity}</td>
-                <td className="py-2 text-right tabular-nums">{money(item.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-
-      <dl className="space-y-1.5 text-sm">
-        {invoice.discountAmount > 0 ? <Row label={t("discount")} value={`−${money(invoice.discountAmount)}`} /> : null}
-        {invoice.taxAmount > 0 ? <Row label={t("tax")} value={money(invoice.taxAmount)} /> : null}
-        <Row label={t("total")} value={`${money(invoice.totalAmount)} ${invoice.currency}`} strong />
-        {invoice.paidAmount > 0 ? <Row label={t("paid")} value={`${money(invoice.paidAmount)} ${invoice.currency}`} /> : null}
-      </dl>
-
-      {isCancelled ? (
-        <Notice tone="neutral" icon={<CircleAlert className="h-5 w-5" aria-hidden="true" />}>{t("cancelledTitle")}</Notice>
-      ) : isPaid ? (
-        <div className="rounded-lg border border-emerald-200 p-4 text-center dark:border-emerald-900">
-          <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" aria-hidden="true" />
-          <p className="mt-2 text-lg font-semibold">{t("paidTitle")}</p>
-          {invoice.paidAt ? <p className="text-sm text-muted-foreground">{t("paidOn", { date: date(invoice.paidAt) })}</p> : null}
-        </div>
-      ) : (
-        <div className="space-y-3 rounded-lg border p-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-muted-foreground">{t("balanceDue")}</span>
-            <span className="text-2xl font-bold tabular-nums">{money(invoice.balanceDue)} {invoice.currency}</span>
-          </div>
-          {invoice.onlinePayment.available ? (
+      <div className="grid items-start gap-3.5 @[840px]:grid-cols-[minmax(0,1fr)_minmax(0,1.18fr)] @[840px]:gap-[22px]">
+        <div className="grid min-w-0 gap-3.5">
+          {/* A paid invoice says so by itself; these are for the rest. */}
+          {!paid && !off && returned === "failed" && <Notice icon={<XCircle aria-hidden className="text-red-600 dark:text-red-300" />}>{bank("paymentFailed")}</Notice>}
+          {!paid && !off && (returned === "pending" || returned === "paid") && (
+            <Notice icon={<Clock aria-hidden className="text-amber-600 dark:text-amber-300" />}>{bank("paymentPending")}<button type="button" className={cn(PLAIN, "mt-2.5")} onClick={() => void reload()}><RefreshCw aria-hidden />{bank("refresh")}</button></Notice>
+          )}
+          <Due invoice={invoice} paid={paid} off={off} />
+          {paid || off ? null : again ? (
             <>
-              <Button className="min-h-12 w-full bg-[var(--sheet)] text-base text-white hover:bg-[var(--sheet)] hover:opacity-90" onClick={onPay} disabled={paying}>
-                {paying
-                  ? <><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("paying")}</>
-                  : <><CreditCard className="h-5 w-5" aria-hidden="true" />{t("payButton", { amount: money(invoice.onlinePayment.amount), currency: invoice.onlinePayment.currency })}</>}
-              </Button>
-              {payError ? <p className="text-sm text-destructive" role="alert">{payError}</p> : null}
-              <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {t("secureNote", { seller: invoice.sellerName })}
-              </p>
+              <Tell key={again} token={token} today={today} start={again} onSent={sent} />
+              <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />
+            </>
+          ) : word ? (
+            <>
+              <Said token={token} today={today} seller={seller.name} word={word} onChange={async () => { await reload(); setAgain(word.kind) }} onAgain={() => setAgain("paid")} />
+              {/* «We have paid»: nothing more to pay by — until the company writes that the money is not there. */}
+              {(word.kind === "later" || word.state === "answered") && <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />}
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">{payError || t("noOnlinePayment")}</p>
+            <>
+              <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />
+              <Tell token={token} today={today} onSent={sent} />
+            </>
           )}
+          {again === "question" && paid && <Tell token={token} today={today} start="question" kinds={["question"]} title={t("say.question")} onSent={sent} />}
+          <Questions seller={seller.name} questions={invoice.questions} onAsk={(paid || word) && !off && !again ? () => setAgain("question") : null} />
         </div>
+        <div className="@container grid min-w-0 gap-3.5">
+          <div className="grid justify-items-center overflow-hidden rounded-[20px] shadow-[0_1px_2px_rgb(40_25_10/0.08),0_24px_40px_-32px_rgb(40_25_10/0.5)] [&>article]:max-w-none [&>article]:shadow-none">
+            <InvoiceSheet
+              seller={seller}
+              invoice={{
+                number: invoice.invoiceNumber, language: locale, customer: invoice.customer, customerVoen: invoice.customerVoen, issueDate: invoice.issueDate, dueDate: invoice.dueDate, currency: invoice.currency,
+                lines: invoice.items, subtotal: invoice.subtotal, discount: invoice.discountAmount, vat: invoice.vat, tax: invoice.taxAmount, total: invoice.totalAmount, notes: invoice.notes, terms: invoice.terms, footer: invoice.footer,
+              }}
+            />
+          </div>
+          <a href={`/api/v1/public/invoices/${encodeURIComponent(token)}/pdf?lang=${locale}`} download className={PLAIN} data-testid="invoice-pdf"><Download aria-hidden />{t("pdf")}</a>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** The big card in the company's colour: what is left and till when. */
+function Due({ invoice, paid, off }: { invoice: PublicInvoice; paid: boolean; off: boolean }) {
+  const { t, money, day } = usePageWords()
+  const due = invoice.dueDate?.slice(0, 10) ?? null
+  const left = due ? Math.round((Date.parse(`${due}T00:00:00.000Z`) - Date.parse(`${invoice.today}T00:00:00.000Z`)) / 86_400_000) : null
+  const part = !paid && !off && invoice.paidAmount > 0 && invoice.totalAmount > 0
+  const big = "text-[38px] font-extrabold leading-[1.1] tracking-[-0.03em] [overflow-wrap:anywhere] @[840px]:text-[44px]"
+  return (
+    <section data-testid="invoice-due" className={cn("grid gap-1.5 rounded-3xl p-5 text-white shadow-[0_24px_40px_-30px_#000] @[840px]:px-[26px] @[840px]:py-6", off ? "bg-[#5b524b]" : "bg-[var(--sheet)]")}>
+      <p>{paid || off ? t("number", { number: invoice.invoiceNumber }) : t("due")}</p>
+      <h1 className={big}>{off ? t("cancelled") : paid ? t("paid") : money(invoice.balanceDue, invoice.currency)}</h1>
+      {part && (
+        <>
+          <span aria-hidden className="mb-0.5 mt-2 block h-[9px] overflow-hidden rounded-full bg-white/25"><i className="block h-full rounded-full bg-white" style={{ width: `${Math.min(100, (invoice.paidAmount / invoice.totalAmount) * 100)}%` }} /></span>
+          <p className="flex flex-wrap justify-between gap-x-3.5 text-[14.5px]"><span>{t("paidPart", { sum: money(invoice.paidAmount, invoice.currency) })}</span><span>{t("wholePart", { sum: money(invoice.totalAmount, invoice.currency) })}</span></p>
+        </>
       )}
-
-      <a href={pdfUrl} download className={buttonVariants({ variant: "outline", className: "min-h-12 w-full text-base" })} data-testid="invoice-pdf">
-        <Download className="h-5 w-5" aria-hidden="true" />{t("downloadPdf")}
-      </a>
-    </div>
+      {off ? <p>{t("cancelledText")}</p>
+        : paid ? <p>{invoice.paidAt ? t("paidOn", { sum: money(invoice.totalAmount, invoice.currency), day: day(invoice.paidAt, invoice.today) }) : money(invoice.totalAmount, invoice.currency)}</p>
+          : left === null || !due ? <p>{t("noDay")}</p>
+            : left < 0 ? <p className="mt-1 justify-self-start rounded-full bg-white px-3.5 py-1 text-[14.5px] font-bold text-[#a3211a]">{t("dueLate", { days: -left })}</p>
+              : <p>{left === 0 ? t("dueToday") : t("dueLeft", { day: day(due, invoice.today), days: left })}</p>}
+    </section>
   )
 }
 
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-3 ${strong ? "text-base font-semibold" : ""}`}>
-      <dt className={strong ? "" : "text-muted-foreground"}>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  )
-}
-
-function Notice({ tone, icon, children }: { tone: "success" | "error" | "warning" | "neutral"; icon: ReactNode; children: ReactNode }) {
-  const edge = {
-    success: "border-l-emerald-500 text-emerald-700 dark:text-emerald-400",
-    error: "border-l-red-500 text-red-700 dark:text-red-400",
-    warning: "border-l-amber-500 text-amber-700 dark:text-amber-400",
-    neutral: "border-l-muted-foreground text-muted-foreground",
-  }[tone]
-  return (
-    <div className={`flex gap-3 rounded-lg border border-l-4 p-3 text-sm ${edge}`} role="status">
-      <span className="shrink-0">{icon}</span>
-      <div className="flex flex-col items-start text-foreground">{children}</div>
-    </div>
-  )
+function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return <Card><div role="status" className="grid grid-cols-[24px_minmax(0,1fr)] gap-3 [&>svg]:h-6 [&>svg]:w-6">{icon}<div className="leading-snug">{children}</div></div></Card>
 }

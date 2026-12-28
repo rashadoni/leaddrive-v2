@@ -26,7 +26,7 @@ export async function askInvoices<T = unknown>(url: string, method: "GET" | "POS
   return answer.data as T
 }
 
-const REFUSALS = new Set(["NOT_OPEN", "NO_EMAIL", "NO_PHONE", "MAIL_NOT_CONNECTED", "MAIL_FAILED", "CONTRACT_NOT_SIGNED", "INVOICE_IN_BOOKS", "PAYMENT_IN_BOOKS", "INVOICE_IN_POSTED_SALE", "OVER_BALANCE", "WHATSAPP_FAILED"])
+const REFUSALS = new Set(["ANSWER_TAKEN", "ANSWER_TEXT", "NOT_OPEN", "NO_EMAIL", "NO_PHONE", "MAIL_NOT_CONNECTED", "MAIL_FAILED", "CONTRACT_NOT_SIGNED", "INVOICE_IN_BOOKS", "PAYMENT_IN_BOOKS", "INVOICE_IN_POSTED_SALE", "OVER_BALANCE", "WHATSAPP_FAILED"])
 
 export function useInvoiceWords() {
   const t = useTranslations("invoiceBoard")

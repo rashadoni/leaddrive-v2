@@ -296,6 +296,7 @@ BEGIN
     'insurance_rating_config',
     'insurance_service_team_members',
     'intent_signal_config',
+    'invoice_answers',
     'invoice_payments',
     'invoice_reminders',
     'invoices',

@@ -46,7 +46,7 @@ import { InvoiceBoard } from "@/components/invoices/board/invoice-board"
 const words = az.invoiceBoard
 const row = (id: string, over: Partial<BoardRow> = {}): BoardRow => ({
   id, number: `INV-${id}`, title: "Xidmət", status: "sent", group: "late", late: 12, age: 1, customer: { key: `c:${id}`, companyId: `c-${id}`, name: `Şirkət ${id}`, person: "Rəna", phone: "+994505550122", email: `${id}@example.az` }, currency: "AZN",
-  total: 100, paid: 0, balance: 100, dueDate: "2026-12-15", issueDate: "2026-12-01", sentAt: "2026-12-01T09:00:00.000Z", viewedAt: null, language: "az", recurring: false, reminded: null, payment: null, ...over,
+  total: 100, paid: 0, balance: 100, dueDate: "2026-12-15", issueDate: "2026-12-01", sentAt: "2026-12-01T09:00:00.000Z", viewedAt: null, language: "az", recurring: false, reminded: null, payment: null, said: null, ...over,
 })
 const LATE = row("a", { total: 2360, paid: 1000, balance: 1360 })
 const WAIT = row("b", { group: "wait", late: -9, age: 0, currency: "USD", viewedAt: "2026-12-20T09:00:00.000Z" })
@@ -110,6 +110,31 @@ describe("the list", () => {
   it("gives each row the one thing to do now", async () => {
     await show()
     expect(["row-remind", "row-pay", "row-send"].map((id) => byId(id)!.textContent)).toEqual([words.act.remind, words.act.pay, words.act.send])
+  })
+
+  it.each([
+    [{ kind: "paid", day: "2026-12-20", passed: false }, "Ödədiyini deyir", "Bankda yoxlayın", "pay"],
+    [{ kind: "later", day: "2026-12-31", passed: false }, "Ödəyəcəyi gün: 31 dekabr", "Müştəri özü yazıb", "pay"],
+    [{ kind: "later", day: "2026-12-20", passed: true }, "Söz verdiyi gün keçib: 20 dekabr", "Müştəri özü yazıb", "remind"],
+    [{ kind: "question", day: null, passed: false }, "Sualı var", "Cavab gözləyir", null],
+  ] as const)("what the customer said on the page comes first: %j", async (word, title, sub, act) => {
+    const late = row("a", { said: word })
+    board = boardOf({ groups: [{ id: "late", count: 1, sums: [{ currency: "AZN", amount: 100 }], rows: [late] }] })
+    await show()
+    const shown = container.querySelector('[data-invoice="a"]')!.textContent!
+    expect(shown).toContain(title.replace(/ (?=dekabr)/, " "))
+    expect(shown).toContain(sub)
+    expect(shown).not.toContain("gün gecikib")
+    // A question is answered on the invoice; who says they have paid is not reminded.
+    expect(byId("row-pay") ? "pay" : byId("row-remind") ? "remind" : null).toBe(act)
+    if (!act) expect(shown).toContain(words.act.open)
+  })
+
+  it("a payment the customer told of starts with their day", async () => {
+    board = boardOf({ groups: [{ id: "late", count: 1, sums: [{ currency: "AZN", amount: 100 }], rows: [row("a", { said: { kind: "paid", day: "2026-12-10", passed: false } })] }] })
+    await show()
+    await press(byId("row-pay"))
+    expect(container.querySelector<HTMLInputElement>("input[type='date']")!.value).toBe("2026-12-10")
   })
 
   it("a reminder goes with the words the person sees; an unchanged address is not sent back", async () => {

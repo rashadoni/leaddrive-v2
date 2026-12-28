@@ -21,7 +21,7 @@ export function useForecastWords() {
     /** Whose money it is and what for: of an expected one the program's own words. */
     item: (item: ForecastItem) => ({
       who: item.who ?? t(`source.${item.source}`),
-      what: [item.who || item.basis === "expected" ? (item.basis === "expected" ? t(`expected.${item.source}`) : item.what) : item.what, item.habit ? t("habit", { days: item.habit }) : null].filter(Boolean).join(", "),
+      what: [item.who || item.basis === "expected" ? (item.basis === "expected" ? t(`expected.${item.source}`) : item.what) : item.what, item.habit ? t("habit", { days: item.habit }) : null, item.named ? t("named") : null].filter(Boolean).join(", "),
     }),
   }
 }
