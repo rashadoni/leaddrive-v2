@@ -617,6 +617,7 @@ describe("the «Organization» filter", () => {
       "accounting/vat/writeoff/[id]": "one of them, of the organization of its receipt",
       "accounting/entries": "the entries of one document, opened from the document itself",
       "accounting/reports": "the questions; each report asks for the organization itself",
+      "warehouse/labels": "a label belongs to an item, and the items are one list for the whole company",
       "accounting/reports/balance": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
       "accounting/reports/account": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
       "accounting/reports/card": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",

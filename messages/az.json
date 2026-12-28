@@ -823,7 +823,8 @@
     "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir",
     "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın",
     "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu",
-    "accountingWages": "Aylar üzrə işçilərə və dövlətə borc"
+    "accountingWages": "Aylar üzrə işçilərə və dövlətə borc",
+    "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1503,7 +1504,8 @@
     "warehouseProduction": "İstehsaldan anbara",
     "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
     "warehouseSupply": "Nə qurtarır?",
-    "accountingWages": "Əmək haqqı"
+    "accountingWages": "Əmək haqqı",
+    "warehouseLabels": "Etiketlər"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44952,6 +44954,21 @@
           "text": "Şöbədən asılıdır: satış, ofis və ya sex. Sexin maaşı məhsulların maya dəyərinə daxil olur."
         },
         "trouble": "Məbləğ düz deyil? Kadrlar ayı yenidən açsın: yazı buradan özü çıxacaq və yeni məbləğlə qayıdacaq."
+      },
+      "labels": {
+        "one": {
+          "name": "Gələn maldan",
+          "text": "Gələn malın səhifəsində «Etiketləri çap et» düyməsini basın: say oradan gəlir."
+        },
+        "two": {
+          "name": "Kağızı seçin",
+          "text": "Etiket printeri üçün lent, adi printer üçün A4 vərəq. Bir vərəqdə 24 etiket."
+        },
+        "three": {
+          "name": "Kodu olmayan mal",
+          "text": "Çap edəndə proqram ona öz kodunuzu verir. Sonra skaner onu tanıyır."
+        },
+        "trouble": "Skaner oxumur? Böyük etiketi seçin: kiçikdə zolaqlar nazik olur. Printerin pəncərəsində ölçü 100 % qalsın."
       }
     },
     "start": {
@@ -45349,7 +45366,8 @@
         "customer_return": "Alıcı malı qaytarıb",
         "supplier_return": "Təchizatçıya qaytar",
         "receipt_correction": "Təchizatçı qiyməti dəyişib",
-        "vat_writeoff": "Bu ƏDV-ni əvəzləşdirmirik"
+        "vat_writeoff": "Bu ƏDV-ni əvəzləşdirmirik",
+        "labels": "Etiketləri çap et"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar",
       "serviceSaid": "{party} xidmət göstərib",
@@ -45357,7 +45375,8 @@
       "serviceAnother": "Daha bir xidmət",
       "howMuchBack": "Neçəsinin qayıtdığını yazacaqsınız",
       "newPrice": "Yalnız yeni qiyməti yazacaqsınız",
-      "vatOff": "ƏDV xərcə yazılır, borc dəyişmir"
+      "vatOff": "ƏDV xərcə yazılır, borc dəyişmir",
+      "labelsText": "Nə qədər gəlibsə, o qədər"
     },
     "feed": {
       "title": "Sənədlər",
@@ -51573,6 +51592,82 @@
         "text": "Adlar və maaşlar Kadrlarda qalır. Onları maaşlar açıq olan şəxs görür.",
         "open": "Kim nə qədər alıb?"
       }
+    },
+    "scan": {
+      "title": "Skaneriniz var? Sadəcə oxudun",
+      "text": "Sətir özü yaranır. Eyni mal bir də oxunsa, bir ədəd artır.",
+      "byCamera": "Kamera ilə",
+      "byHand": "Kodu yaz",
+      "typeHere": "Ştrixkodun rəqəmləri",
+      "add": "Əlavə et",
+      "reading": "Axtarılır",
+      "inDocument": "Sənəddə indi {quantity} {unit}",
+      "notACode": "Bu, ştrixkoda oxşamır",
+      "needsWarehouse": "Əvvəlcə anbarı seçin",
+      "notGoods": "Bu kod anbarda aparılmayan malındır: {name}",
+      "taken": "Bu kod artıq başqa malındır: {name}",
+      "close": "Bağla",
+      "whose": "Bu hansı maldır?",
+      "whoseText": "Bir dəfə göstərin, sonra proqram özü tanıyacaq. Kod: {code}.",
+      "whoseAsk": "Kod: {code}. Malı seçin, sənədə düşəcək. Kodu yadda saxlamaq anbar sənədlərini yazanın işidir.",
+      "readTimes": "{count} dəfə oxundu.",
+      "notNow": "Bu kodu burax",
+      "findItem": "Malın adını yazın",
+      "found": "Tapıldı",
+      "offered": "Tez-tez işlənən, kodu hələ olmayan mallar",
+      "newItem": "Yeni mal yarat",
+      "nothing": "Belə mal tapılmadı.",
+      "cameraHint": "Kodu çərçivəyə salın",
+      "cameraNone": "Bu brauzer kameranı aça bilmir. Kodu əl ilə yazın.",
+      "cameraDenied": "Kameraya icazə verilməyib. Brauzerdə icazə verin və ya kodu əl ilə yazın."
+    },
+    "labels": {
+      "title": "Hansı mala etiket lazımdır?",
+      "text": "Malı oxudun, adını yazın və ya gələn malı seçin.",
+      "ready": "{count} etiket hazırdır",
+      "asCame": "Nə qədər mal gəlibsə, o qədər. Sayı dəyişmək olar.",
+      "asSaid": "Hər maldan neçə etiket lazımdırsa, o qədər yazın.",
+      "look": "Etiketin görünüşü",
+      "howMany": "Neçə etiket?",
+      "willGive": "Kodu yoxdur, çap edəndə yaranacaq",
+      "without": "Çıxar",
+      "paper": "Hansı kağıza?",
+      "name": "Malın adı",
+      "price": "Satış qiyməti",
+      "print": "{count} etiketi çap et",
+      "mayNot": "Etiketi anbar sənədlərini yazan çap edir.",
+      "tooMany": "Bir dəfəyə ən çoxu {most} etiket.",
+      "wrongCount": "Say tam rəqəm olmalıdır, ən çoxu 1000.",
+      "opened": "Etiketlər yeni pəncərədə açıldı, oradan çap edin.",
+      "openAgain": "Bir də aç",
+      "which": "Malı seçin",
+      "more": "Başqa mal da əlavə et",
+      "find": "Malın adını yazın",
+      "nothing": "Belə mal tapılmadı.",
+      "receipts": "Son gələn mallar",
+      "toDocument": "Gələn mala qayıt",
+      "toPanel": "Anbar",
+      "unknownCode": "{code} kodu hələ heç bir malın deyil.",
+      "papers": {
+        "58x40": "lent 58×40",
+        "40x25": "lent 40×25",
+        "a4": "A4 vərəq"
+      }
+    },
+    "codes": {
+      "title": "Ştrixkodlar",
+      "text": "Malın bir neçə kodu ola bilər, bir kod isə yalnız bir malındır.",
+      "none": "Kod hələ yoxdur. Qutunu oxudun və ya öz kodunuzu yaradın.",
+      "own": "Öz kodumuz",
+      "trade": "Zavod kodu",
+      "since": "{day} əlavə olunub",
+      "remove": "Kodu sil",
+      "typeHere": "Ştrixkodun rəqəmləri",
+      "orScan": "Skaner varsa, sadəcə oxudun.",
+      "add": "Əlavə et",
+      "taken": "Bu kod artıq başqa malındır: {name}",
+      "makeOwn": "Öz kodunu yarat",
+      "label": "Etiket çap et"
     }
   },
   "erpSettings": {
@@ -55748,8 +55843,14 @@
       "SUPPLY_RULES": "Rəqəmləri yoxlayın: nəsə düz yazılmayıb",
       "WAGES_OWNED": "Bu yazı Kadrlardan gəlib. Orada ayı yenidən açanda dəyişir.",
       "WAGES_NOT_FOUND": "Mühasibatda belə ay yoxdur.",
-      "WAGES_WRONG": "Ayın məbləğləri düz gəlmir. Kadrlarda «Əmək haqqı» səhifəsini yeniləyin."
-    }
+      "WAGES_WRONG": "Ayın məbləğləri düz gəlmir. Kadrlarda «Əmək haqqı» səhifəsini yeniləyin.",
+      "CODE_INVALID": "Bu, ştrixkoda oxşamır: 4-dən 64-ə qədər rəqəm və ya latın hərfi.",
+      "CODE_TAKEN": "Bu kod artıq başqa malındır.",
+      "CODE_NOT_GOODS": "Bu kodun malı anbarda aparılmır.",
+      "CODES_ENDED": "Öz kodlarınızın nömrələri bitib.",
+      "LABELS_TOO_MANY": "Bir dəfəyə ən çoxu 1000 etiket."
+    },
+    "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },
   "erpReports": {
     "panel": "Panel",

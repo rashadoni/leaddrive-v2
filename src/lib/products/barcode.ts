@@ -70,15 +70,27 @@ export function barsOf(code: string): Bars {
   return said("code128", [START_B, ...values, check, STOP].flatMap((value) => [...CODE_128[value]].map(Number)))
 }
 
+/** The mean of a line around each of its points. */
+function meanOf(line: ArrayLike<number>, near: number): Float64Array {
+  const length = line.length, sums = new Float64Array(length + 1), mean = new Float64Array(length)
+  for (let at = 0; at < length; at += 1) sums[at + 1] = sums[at] + line[at]
+  for (let at = 0; at < length; at += 1) { const from = Math.max(0, at - near), to = Math.min(length, at + near + 1); mean[at] = (sums[to] - sums[from]) / (to - from) }
+  return mean
+}
+/** A line out of focus made sharp again: what stands out of its own neighbourhood stands out more. */
+function sharpened(line: ArrayLike<number>, near: number): Float64Array {
+  const soft = meanOf(meanOf(line, near), near), sharp = new Float64Array(line.length)
+  for (let at = 0; at < line.length; at += 1) sharp[at] = line[at] + 4 * (line[at] - soft[at])
+  return sharp
+}
+
 /** The runs of dark and light along a line of a picture, with their edges found between the points. */
 function runsOf(line: ArrayLike<number>): { widths: number[]; dark: boolean } | null {
   const length = line.length
   if (length < 60) return null
-  const sums = new Float64Array(length + 1)
-  for (let at = 0; at < length; at += 1) sums[at + 1] = sums[at] + line[at]
   // Light falls unevenly: a point is dark beside its own neighbourhood, not beside the whole picture.
-  const near = Math.max(12, Math.round(length / 14))
-  const over = (at: number) => { const from = Math.max(0, at - near), to = Math.min(length, at + near + 1); return line[at] - (sums[to] - sums[from]) / (to - from) }
+  const mean = meanOf(line, Math.max(12, Math.round(length / 14)))
+  const over = (at: number) => line[at] - mean[at]
   const edges: number[] = [0]
   let before = over(0)
   const dark = before < 0
@@ -108,15 +120,23 @@ function digitOf(runs: readonly number[], from: number, bothWays: boolean): { di
   return best && best.off < 1.9 && second - best.off > 0.15 ? best : null
 }
 
-const even = (runs: readonly number[], from: number, count: number, module: number) => runs.slice(from, from + count).every((one) => one > module * 0.4 && one < module * 1.8)
-function eanAt(runs: readonly number[], from: number, half: 4 | 6): string | null {
+const even = (runs: readonly number[], from: number, count: number, unit: number) => runs.slice(from, from + count).every((one) => one > unit * 0.4 && one < unit * 1.8)
+function eanAt(line: readonly number[], start: number, half: 4 | 6): string | null {
   const count = 3 + half * 4 + 5 + half * 4 + 3
-  if (from + count > runs.length) return null
-  const module = runs.slice(from, from + count).reduce((sum, one) => sum + one, 0) / (half * 14 + 11)
-  const middle = from + 3 + half * 4
-  if (!even(runs, from, 3, module) || !even(runs, middle, 5, module) || !even(runs, from + count - 3, 3, module)) return null
+  if (start + count > line.length) return null
+  const unit = line.slice(start, start + count).reduce((sum, one) => sum + one, 0) / (half * 14 + 11)
+  // Ink spreads: each bar is wider than it should be by as much as each space is narrower. The guards say by how much:
+  // all of theirs are one module wide.
+  const part = 3 + half * 4, guards = [0, 1, 2, part, part + 1, part + 2, part + 3, part + 4, count - 3, count - 2, count - 1]
+  const bars = guards.filter((one) => one % 2 === 0), spaces = guards.filter((one) => one % 2 === 1)
+  const wide = (those: number[]) => those.reduce((sum, one) => sum + line[start + one], 0) / those.length
+  const ink = Math.max(-0.6 * unit, Math.min(0.6 * unit, (wide(bars) - wide(spaces)) / 2))
+  const from = start > 0 ? 1 : 0
+  const runs = line.slice(start - from, start + count + 1).map((one, index) => one + ((index - from) % 2 === 0 ? -ink : ink))
+  const middle = from + part
+  if (!even(runs, from, 3, unit) || !even(runs, middle, 5, unit) || !even(runs, from + count - 3, 3, unit)) return null
   // The white around the code: without it this is the inside of another one.
-  if ((from > 1 && runs[from - 1] < module * 2.5) || (from + count < runs.length - 1 && runs[from + count] < module * 2.5)) return null
+  if ((start > 1 && runs[0] < unit * 2.5) || (start + count < line.length - 1 && runs[from + count] < unit * 2.5)) return null
   let left = "", turned = "", right = ""
   for (let one = 0; one < half; one += 1) {
     const found = digitOf(runs, from + 3 + one * 4, half === 6)
@@ -134,6 +154,14 @@ function eanAt(runs: readonly number[], from: number, half: 4 | 6): string | nul
 
 /** An EAN-13, EAN-8 or UPC-A code in one line of a picture (its brightness, point by point), read either way round. */
 export function readBarcodeLine(line: ArrayLike<number>): string | null {
+  // As it is first; then sharper and sharper: how far out of focus the picture is, nobody knows beforehand.
+  for (const near of [0, 1, 2, 3, 5, 8]) {
+    const code = near * 24 > line.length ? null : readSharp(near ? sharpened(line, near) : line)
+    if (code) return code
+  }
+  return null
+}
+function readSharp(line: ArrayLike<number>): string | null {
   const found = runsOf(line)
   if (!found) return null
   for (const back of [false, true]) {
@@ -153,11 +181,11 @@ export function readBarcodePicture(picture: { data: ArrayLike<number>; width: nu
   const seen = new Map<string, number>()
   const line = new Float64Array(width)
   for (const part of [0.5, 0.42, 0.58, 0.34, 0.66, 0.46, 0.54, 0.26, 0.74, 0.38, 0.62]) {
-    const row = Math.min(height - 2, Math.max(1, Math.round(height * part)))
+    const row = Math.min(height - 3, Math.max(2, Math.round(height * part))), rows = [row - 2, row - 1, row, row + 1, row + 2]
     for (let at = 0; at < width; at += 1) {
       let sum = 0
-      for (const y of [row - 1, row, row + 1]) { const point = (y * width + at) * 4; sum += data[point] * 0.3 + data[point + 1] * 0.59 + data[point + 2] * 0.11 }
-      line[at] = sum / 3
+      for (const y of rows) { const point = (y * width + at) * 4; sum += data[point] * 0.3 + data[point + 1] * 0.59 + data[point + 2] * 0.11 }
+      line[at] = sum / rows.length
     }
     const code = readBarcodeLine(line)
     if (!code) continue

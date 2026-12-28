@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, Plus, Search } from "lucide-react"
 import { FieldProblem } from "@/components/contracts/field-problem"
+import { oneMore, ScanStrip, useDocumentScan } from "@/components/erp/document-scan"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { Organizations, Quantity, WarehouseCards } from "@/components/erp/document-steps"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
@@ -158,6 +159,11 @@ function Shelf({ work }: { work: DocumentWork }) {
     setHere((before) => new Set(before).add(keyOf(row)))
     countItems([{ ...row, quantity }])
   }
+  /** A box in the hand, read by its code: one more of it is counted (card 047e, rule B-614). */
+  const scan = useDocumentScan(work, { add: (item, times) => {
+    const row = rows.find((one) => one.id === item.id)
+    count(row ?? { id: item.id, name: item.name, unit: item.unit, accounted: item.stock }, oneMore(row?.quantity, times))
+  } })
   const inView = rows.filter((row) => (words ? foldForSearch(row.name).includes(words)
     : view === "all" ? true : view === "different" ? row.deviation !== null && /[1-9]/.test(row.deviation) : row.deviation === null || here.has(keyOf(row))))
 
@@ -219,6 +225,8 @@ function Shelf({ work }: { work: DocumentWork }) {
         )}
       </section>
       {(failed || notRead) && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed || notRead}</p>}
+
+      {scan.listening && <section className={cn(BLOCK, "pb-1 md:pb-2")}><ScanStrip work={work} scan={scan} held={(itemId) => plainQuantity(readNumber(rows.find((row) => row.id === itemId)?.quantity ?? "") ?? "0")} /></section>}
 
       <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
         {chip("todo", waiting)}{chip("different", less + more)}{chip("all", rows.length)}

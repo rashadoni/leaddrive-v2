@@ -11,6 +11,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { History, Loader2, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { ItemBarcodes } from "@/components/erp/item-barcodes"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
@@ -48,6 +49,8 @@ export function NomenclatureCard({ id }: { id: string | null }) {
   const problemText = useErpProblem()
   const router = useRouter()
   const params = useSearchParams()
+  /** A box was scanned that no item had the code of: the new one gets it (card 047e, rule B-613). */
+  const barcode = id ? "" : params.get("barcode") ?? ""
   const [item, setItem] = useState<Item | null>(null)
   const [form, setForm] = useState<Form>(() => empty(params.get("folder") ?? ""))
   const [fullNameTouched, setFullNameTouched] = useState(false)
@@ -122,6 +125,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
           method: "POST",
           body: { ...fields, vatRate: form.vatRate, price: price ?? 0, purchasePrice: may?.seesCost ? purchase : null },
         })
+        if (barcode) await warehouseRequest("/barcodes", { method: "POST", body: { itemId: made.id, code: barcode } }).catch((error) => toast.error(problemText(error)))
         toast.success(t("saved"))
         router.push(close ? `/warehouse/nomenclature${form.folderId ? `?folder=${form.folderId}` : ""}` : `/warehouse/nomenclature/${made.id}`)
         return
@@ -181,6 +185,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
         </div>
       ) : undefined}>
       {failed && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{failed}</p>}
+      {barcode && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm" data-testid="item-with-code">{t("withCode", { code: barcode })}</p>}
       {item && !item.kindSaid && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{t("fromCrm")}</p>}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form className="space-y-4 rounded-xl border bg-card p-4 md:p-6" onSubmit={(event: FormEvent) => { event.preventDefault(); void save(false) }} data-testid="item-form">
@@ -252,6 +257,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
           <p className="text-xs leading-5 text-muted-foreground">{t("prices.intoDocuments")}</p>
         </aside>}
       </div>
+      {item && item.erpKind !== "services" && <ItemBarcodes itemId={item.id} />}
       {item && <VatHistory open={history} onOpenChange={setHistory} item={item} mayWrite={may.mayWrite} onChange={(vatHistory) => setItem({ ...item, vatHistory, vatRate: currentRate(vatHistory) })} />}
     </SettingsPage>
   )

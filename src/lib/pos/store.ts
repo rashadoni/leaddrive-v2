@@ -14,6 +14,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { containsInsensitive } from "@/lib/list-view"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { giveBarcode, productOfBarcode } from "@/lib/pos/barcodes-store"
 import {
   countCart, countReturn, expectedCashCents, fromCents, readBarcode, readMoney, returnSplit, settlePayment, toCents,
   type CartProblem, type PaymentInput, type PaymentProblem, type PosCartLine, type PosItem, type PosReceiptLine,
@@ -102,14 +103,9 @@ export async function readCatalog(orgId: string, search: string): Promise<{ item
 
 /** The one product a scanned code stands for, or null: an unknown code, or a product no longer at the till. */
 export async function productByBarcode(orgId: string, code: string): Promise<PosItem | null> {
-  const barcode = readBarcode(code)
-  if (!barcode) return null
-  const hit: { productId: string } | null = await prisma.posBarcode.findUnique({
-    where: { organizationId_code: { organizationId: orgId, code: barcode } },
-    select: { productId: true },
-  })
+  const hit = await productOfBarcode(orgId, code)
   if (!hit) return null
-  const row: ProductRow | null = await prisma.product.findFirst({ where: { id: hit.productId, organizationId: orgId, ...AT_THE_TILL }, select: PRODUCT_SELECT })
+  const row: ProductRow | null = await prisma.product.findFirst({ where: { id: hit.id, organizationId: orgId, ...AT_THE_TILL }, select: PRODUCT_SELECT })
   return row ? (await withBarcodes(orgId, [row]))[0] : null
 }
 
@@ -121,28 +117,9 @@ export type BarcodeOutcome =
 
 /** Give a product a barcode. One code — one product: a code another product carries is refused by name. */
 export async function attachBarcode(orgId: string, productId: string, code: unknown): Promise<BarcodeOutcome> {
-  const barcode = readBarcode(code)
-  if (!barcode) return { kind: "bad_code" }
-  const product: ProductRow | null = await prisma.product.findFirst({ where: { id: productId, organizationId: orgId }, select: PRODUCT_SELECT })
-  if (!product) return { kind: "unknown_product" }
-  const standing: { productId: string } | null = await prisma.posBarcode.findUnique({
-    where: { organizationId_code: { organizationId: orgId, code: barcode } },
-    select: { productId: true },
-  })
-  if (standing && standing.productId !== productId) {
-    const other: { name: string } | null = await prisma.product.findFirst({ where: { id: standing.productId, organizationId: orgId }, select: { name: true } })
-    // The product it named is gone: the code is free again.
-    if (other) return { kind: "taken", productName: other.name }
-    await prisma.posBarcode.delete({ where: { organizationId_code: { organizationId: orgId, code: barcode } } })
-  }
-  if (!standing || standing.productId !== productId) {
-    try {
-      await prisma.posBarcode.create({ data: { organizationId: orgId, code: barcode, productId } })
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error
-      // Two presses at once: the other one wrote it. Whose product it is now is read again by the caller's screen.
-    }
-  }
+  const given = await giveBarcode(orgId, productId, code)
+  if (given.kind !== "kept") return given
+  const product: ProductRow = await prisma.product.findFirstOrThrow({ where: { id: productId, organizationId: orgId }, select: PRODUCT_SELECT })
   return { kind: "kept", item: (await withBarcodes(orgId, [product]))[0] }
 }
 
