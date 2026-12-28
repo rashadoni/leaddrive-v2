@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { invoiceInBooks } from "@/lib/invoices/books-link"
+import { removeAnswerFiles } from "@/lib/invoices/answer-files"
 import { loadCardExtras } from "@/lib/invoices/screen-data"
 import { stateAfterNewSum } from "@/lib/invoices/record-invoice-payment"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
@@ -257,6 +258,8 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
   const { id } = await params
 
   try {
+    // The rows go with the invoice, the sealed files do not go by themselves.
+    const files: { fileKey: string | null }[] = await prisma.invoiceAnswer.findMany({ where: { invoiceId: id, organizationId: orgId, fileKey: { not: null } }, select: { fileKey: true } })
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const gone: { contractId: string | null; billingMonth: string | null } | null = await tx.invoice.findFirst({
         where: { id, organizationId: orgId },
@@ -277,6 +280,7 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
         where: { organizationId: orgId, sourceType: { in: ["invoice_payment", "erp_payment"] }, invoiceId: id },
       })
     })
+    await removeAnswerFiles(orgId, files.flatMap((file) => file.fileKey ?? []))
     return NextResponse.json({ success: true })
   } catch (e) {
     // A posted «Реализация» names this invoice: the database keeps it (ERP card 016).

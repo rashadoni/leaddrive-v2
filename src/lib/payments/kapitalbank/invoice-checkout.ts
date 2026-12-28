@@ -22,12 +22,10 @@
  * next attempt.
  */
 import { randomUUID } from "crypto"
-import type { InvoiceItem, Prisma } from "@prisma/client"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { sheetHex } from "@/lib/invoices/look"
-import { publicLogoPath } from "@/lib/invoices/logo-link"
 import { locales, type Locale } from "@/i18n/routing"
 import { afterInvoicePaymentRecorded, recordInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import {
@@ -127,52 +125,6 @@ export async function onlinePaymentAvailability(
   const amount = dueAmount(invoice.balanceDue)
   if (amount < 0.01) return { available: false, reason: "nothing_due" }
   return { available: true, amount, currency: ONLINE_PAYMENT_CURRENCY }
-}
-
-/** What the public invoice page shows. Runs under the invoice's tenant scope. */
-export async function publicInvoiceView(orgId: string, invoiceId: string) {
-  const invoice = await prisma.invoice.findFirst({
-    where: { id: invoiceId, organizationId: orgId },
-    include: { items: { orderBy: { sortOrder: "asc" } } },
-  })
-  if (!invoice) return null
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
-  const settings = (org?.settings ?? {}) as Record<string, unknown>
-  const invoiceSettings = (settings.invoice ?? {}) as Record<string, unknown>
-  const sellerName = (typeof invoiceSettings.companyName === "string" && invoiceSettings.companyName.trim())
-    || org?.name
-    || ""
-  const onlinePayment = await onlinePaymentAvailability(orgId, invoice)
-  return {
-    sellerName,
-    // The page is in the company's look, as the sheet and the letter are.
-    logo: publicLogoPath(orgId, invoiceSettings), color: sheetHex(invoiceSettings.accentColor),
-    invoiceNumber: invoice.invoiceNumber,
-    title: invoice.title,
-    status: invoice.status,
-    issueDate: invoice.issueDate,
-    dueDate: invoice.dueDate,
-    paidAt: invoice.paidAt,
-    recipientName: invoice.recipientName,
-    currency: invoice.currency,
-    documentLanguage: documentLocale(invoice.documentLanguage),
-    subtotal: decimalToNumber(invoice.subtotal),
-    discountAmount: decimalToNumber(invoice.discountAmount),
-    taxAmount: decimalToNumber(invoice.taxAmount),
-    totalAmount: decimalToNumber(invoice.totalAmount),
-    paidAmount: decimalToNumber(invoice.paidAmount),
-    balanceDue: decimalToNumber(invoice.balanceDue),
-    items: invoice.items.map((item: InvoiceItem) => ({
-      name: item.name,
-      description: item.description,
-      quantity: item.quantity,
-      unitPrice: decimalToNumber(item.unitPrice),
-      total: decimalToNumber(item.total),
-    })),
-    onlinePayment: onlinePayment.available
-      ? { available: true as const, amount: onlinePayment.amount, currency: onlinePayment.currency }
-      : { available: false as const, reason: onlinePayment.reason },
-  }
 }
 
 export type StartCheckoutResult =

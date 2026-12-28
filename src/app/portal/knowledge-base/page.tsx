@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDate } from "@/lib/format-date"
+import { ArticleText } from "@/components/support/article-text"
 import { Picture } from "@/components/support/desk/parts"
 import { kindPicture } from "@/lib/ticketing/desk"
-import { sanitizeRichHtml } from "@/lib/sanitize"
+import { articleSummary } from "@/lib/ticketing/article-text"
 
 interface KbArticle {
   id: string
@@ -122,7 +123,7 @@ export default function PortalKnowledgeBasePage() {
               <span>{t("updatedOn", { date: formatDate(selectedArticle.updatedAt, locale, { day: "2-digit", month: "short", year: "numeric" }) })}</span>
             </div>
           </div>
-          <div className="prose prose-sm mt-5 max-w-[72ch] dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(selectedArticle.content) }} />
+          <ArticleText className="mt-5" content={selectedArticle.content} />
           {selectedArticle.tags.length > 0 && (
             <div className="mt-6 flex flex-wrap gap-1.5 border-t pt-4" aria-label={tc("tags")}>
               {selectedArticle.tags.map((tag) => <Badge key={tag} variant="secondary">{tag}</Badge>)}
@@ -213,7 +214,7 @@ export default function PortalKnowledgeBasePage() {
               <Picture name={kindPicture(article.category?.name, article.title)} />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-bold leading-snug">{article.title}</span>
-                <span className="mt-1 line-clamp-2 text-sm text-muted-foreground">{article.content.replace(/<[^>]*>/g, "")}</span>
+                <span className="mt-1 line-clamp-2 text-sm text-muted-foreground">{articleSummary(article.content)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   {article.category && <span>{article.category.name}</span>}
                   <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" />{t("viewCount", { count: article.viewCount })}</span>

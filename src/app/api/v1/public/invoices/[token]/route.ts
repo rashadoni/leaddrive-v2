@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
-import { findInvoiceByViewToken, publicInvoiceView } from "@/lib/payments/kapitalbank/invoice-checkout"
+import { publicInvoiceView } from "@/lib/invoices/public-view"
+import { findInvoiceByViewToken } from "@/lib/payments/kapitalbank/invoice-checkout"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params

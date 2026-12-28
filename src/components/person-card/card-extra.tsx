@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { showBlock } from "./kit"
+import { showBlock, WALL_PANEL } from "./kit"
 
 export interface ExtraPart { id: string; label: string; count?: number; body: () => ReactNode }
 
@@ -22,11 +22,11 @@ export function CardExtra({ parts, open: first, title }: { parts: readonly Extra
         {parts.map((part) => (
           <button
             key={part.id} type="button" data-crm-color-role="toggle" data-testid={`card-extra-${part.id}`} aria-expanded={open === part.id} onClick={() => setOpen(open === part.id ? null : part.id)}
-            className={cn("inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", open === part.id ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30 hover:bg-muted/50")}
+            className={cn("inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", open === part.id ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30 hover:bg-muted/50")}
           >{part.label}{part.count ? <span className="tabular-nums opacity-75">{part.count}</span> : null}<ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open === part.id && "rotate-180")} /></button>
         ))}
       </div>
-      {shown && <div key={shown.id} data-testid="card-extra-open" className="min-w-0 rounded-2xl border bg-card p-4 sm:p-5">{shown.body()}</div>}
+      {shown && <div key={shown.id} data-testid="card-extra-open" className={cn("min-w-0 bg-card", WALL_PANEL)}>{shown.body()}</div>}
     </section>
   )
 }

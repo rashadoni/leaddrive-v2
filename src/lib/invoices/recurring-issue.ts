@@ -12,13 +12,15 @@
  *  - One invoice a day of a schedule: the schedule's row is locked while it is made and the invoice carries its day
  *    (`recurringRunAt`, unique with the schedule) — the job and the button pressed at once make one.
  */
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { planForNewInvoice } from "@/lib/invoices/reminder-default"
+import { invoiceTerms, isoOf, itemsOn, owedDays, readNextPrices } from "@/lib/invoices/schedule"
 import { prisma } from "@/lib/prisma"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
 import { formatMonthYear } from "@/lib/invoice-templates"
 import { organizationToday } from "@/lib/finance/today"
+import { sheetLanguage } from "@/lib/invoices/sheet-words"
 import { sendInvoiceToClient } from "@/lib/invoices/send-invoice"
 import { createNotification } from "@/lib/notifications"
 import { readersLanguages } from "@/lib/notifications/notify-in-language"
@@ -27,93 +29,11 @@ import { checkPermission } from "@/lib/permissions"
 import crypto from "crypto"
 
 export const RECURRING_FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "yearly"] as const
-/** A schedule that stood longer than this many of its days gets only the last of them. */
-export const MAX_RUNS_BACK = 12
 /** An invoice of a day further back than this does not send itself. */
 export const SEND_WITHIN_DAYS = 2
-
-export interface Schedule {
-  startDate: Date
-  frequency: string
-  intervalCount: number
-  /** For month-based schedules: the day of the month, the shorter months taking their last day. */
-  dayOfMonth: number | null
-  endDate: Date | null
-}
+export { invoiceTerms, MAX_RUNS_BACK, nextScheduleDay, owedDays, resumeDay, scheduleDays, type Schedule } from "@/lib/invoices/schedule"
 
 const DAY = 86_400_000
-const utcDay = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()))
-const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-const MONTHS_A_STEP: Record<string, number> = { monthly: 1, quarterly: 3, yearly: 12 }
-/** The longest a step of each schedule can be, in days. */
-const DAYS_A_STEP: Record<string, number> = { daily: 1, weekly: 7, monthly: 31, quarterly: 93, yearly: 366 }
-
-/**
- * The days of a schedule, from its start, up to `until` (inclusive). Counted from the start each time, not from the last
- * day: 31 January, monthly, is then 28 February and 31 March — not 28 March.
- */
-export function scheduleDays(schedule: Schedule, until: Date, limit = 5000): Date[] {
-  const start = utcDay(schedule.startDate)
-  const end = schedule.endDate ? utcDay(schedule.endDate) : null
-  const last = end && end < until ? end : until
-  const step = Math.max(1, schedule.intervalCount || 1)
-  const days: Date[] = []
-  const months = MONTHS_A_STEP[schedule.frequency]
-  for (let k = 0; days.length < limit; k++) {
-    let day: Date
-    if (months) {
-      const total = start.getUTCMonth() + k * step * months
-      const year = start.getUTCFullYear() + Math.floor(total / 12)
-      const month = ((total % 12) + 12) % 12
-      const wanted = schedule.dayOfMonth ?? start.getUTCDate()
-      day = new Date(Date.UTC(year, month, Math.min(wanted, daysIn(year, month))))
-      if (day < start) continue
-    } else {
-      day = new Date(start.getTime() + k * step * (schedule.frequency === "weekly" ? 7 : 1) * DAY)
-    }
-    if (day > last) break
-    days.push(day)
-  }
-  return days
-}
-
-/** The schedule's first day after `after`, or null when it has ended. */
-export function nextScheduleDay(schedule: Schedule, after: Date): Date | null {
-  const horizon = new Date(utcDay(after).getTime() + ((DAYS_A_STEP[schedule.frequency] ?? 31) * Math.max(1, schedule.intervalCount || 1) + 1) * DAY)
-  return scheduleDays(schedule, horizon).find((day) => day > after) ?? null
-}
-
-/**
- * What a schedule owes by `today`: its days from `nextRunDate` on, the newest `MAX_RUNS_BACK` of them, and no more than
- * `left` (what `maxOccurrences` still allows). `next` is the day after the last one owed.
- */
-export function owedDays(schedule: Schedule, nextRunDate: Date | null, today: Date, left: number | null) {
-  const from = utcDay(nextRunDate ?? schedule.startDate)
-  const all = scheduleDays(schedule, today).filter((day) => day >= from)
-  const recent = all.slice(-MAX_RUNS_BACK)
-  const due = left === null ? recent : recent.slice(0, Math.max(0, left))
-  const lastOwed = all.at(-1) ?? null
-  return { due, passedOver: all.length - recent.length, next: nextScheduleDay(schedule, lastOwed ?? new Date(from.getTime() - DAY)) }
-}
-
-/** The day a schedule resumes from when it is turned back on: its first day from today — what came while off is not owed. */
-export function resumeDay(schedule: Schedule, today: Date): Date | null {
-  return nextScheduleDay(schedule, new Date(utcDay(today).getTime() - DAY))
-}
-
-/**
- * A schedule's payment terms as an invoice's. Until 2026-12-15 the schedule form wrote «net_15» while every invoice
- * reads «net15», so its invoices fell to the default 30 days whatever was chosen; a schedule saved so is read here.
- * «net_7» had no invoice spelling at all: it becomes «custom» with its 7 days.
- */
-export function invoiceTerms(raw: string | null | undefined): { paymentTerms: string; paymentTermsDays: number | null } {
-  const terms = (raw ?? "").trim() || "net30"
-  const net = /^net_?(\d{1,3})$/.exec(terms)
-  if (!net) return { paymentTerms: terms, paymentTermsDays: null }
-  const days = Number(net[1])
-  return [15, 30, 45, 60].includes(days) ? { paymentTerms: `net${days}`, paymentTermsDays: null } : { paymentTerms: "custom", paymentTermsDays: days }
-}
-
 
 /**
  * «IT xidmətləri — {month} {year} №{number}» for the invoice of a day, in the organization's language: until
@@ -176,8 +96,10 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
 
     const invoices: Array<{ id: string; invoiceNumber: string; day: Date }> = []
     const terms = invoiceTerms(rec.paymentTerms)
+    // «Qiymət fevraldan»: an invoice has the prices of its own day, also one made late.
+    const change = readNextPrices(rec.nextPrices)
     for (const day of owed.due) {
-      const items = rec.items.map((item) => ({
+      const items = itemsOn(rec.items, change, isoOf(day)).map((item) => ({
         productId: item.productId || undefined,
         name: item.name,
         description: item.description,
@@ -217,6 +139,8 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
           paymentTerms: terms.paymentTerms,
           paymentTermsDays: terms.paymentTermsDays,
           recipientEmail: rec.recipientEmail,
+          // The document in the language its title is already in.
+          documentLanguage: sheetLanguage(language),
           notes: rec.notes,
           termsAndConditions: rec.termsAndConditions,
           viewToken: crypto.randomUUID(),
@@ -226,6 +150,12 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
         select: { id: true, invoiceNumber: true },
       })
       invoices.push({ ...invoice, day })
+    }
+
+    // The day of the new prices has come: they are the schedule's own now.
+    if (change && invoices.some((invoice) => isoOf(invoice.day) >= change.from)) {
+      for (const [id, unitPrice] of Object.entries(change.prices)) await tx.recurringInvoiceItem.updateMany({ where: { id, recurringInvoiceId: rec.id }, data: { unitPrice } })
+      await tx.recurringInvoice.update({ where: { id: rec.id }, data: { nextPrices: Prisma.DbNull } })
     }
 
     const total = rec.totalGenerated + invoices.length

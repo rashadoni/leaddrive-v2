@@ -836,6 +836,22 @@ function isHelpVideoPathBlocked(pathname: string) {
  * English title until theirs are written.
  */
 const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  // «Marşrut & Sahə» by the names of its menu (audit 2026-12-28: «MTM Planograms» on an Azerbaijani screen).
+  "mtm-activity": { az: "Fəaliyyət jurnalı", ru: "Журнал активности" },
+  "mtm-agents": { az: "Agentlər", ru: "Агенты" },
+  "mtm-alerts": { az: "Xəbərdarlıqlar", ru: "Оповещения" },
+  "mtm-analytics": { az: "Analitika", ru: "Аналитика" },
+  "mtm-customers": { az: "Müəssisələr", ru: "Учреждения" },
+  "mtm-leaderboard": { az: "Reytinq", ru: "Рейтинг" },
+  "mtm-map": { az: "Canlı xəritə", ru: "Живая карта" },
+  "mtm-overview": { az: "Panel", ru: "Панель" },
+  "mtm-photos": { az: "Fotolar", ru: "Фотографии" },
+  "mtm-planograms": { az: "Planoqram", ru: "Планограмма" },
+  "mtm-reports": { az: "Hesabatlar", ru: "Отчёты" },
+  "mtm-routes": { az: "Marşrutlar", ru: "Маршруты" },
+  "mtm-settings": { az: "Parametrlər", ru: "Настройки" },
+  "mtm-tasks": { az: "Tapşırıqlar", ru: "Полевые задачи" },
+  "mtm-visits": { az: "Vizitlər", ru: "Визиты" },
   "finance-forecast": { az: "Pul proqnozu", ru: "Прогноз денег" },
   "finance-what-if": { az: "Nə olar, əgər…", ru: "Что будет, если…" },
   "finance-letter": { az: "Bazar ertəsi məktubu", ru: "Письмо по понедельникам" },

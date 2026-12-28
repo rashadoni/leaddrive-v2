@@ -9,6 +9,8 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { maskSignerPhone, signerPhone } from "@/lib/esign/signer-contact"
 import { lateBy } from "@/lib/invoices/board"
+import { holdsReminders } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
 import { loadLateToRemind } from "@/lib/invoices/board-store"
 import { heldByAnswer, nextPlanDay, readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { reminderLocale, type ReminderFacts, type ReminderLocale } from "@/lib/invoices/reminder-words"
@@ -85,6 +87,7 @@ export async function loadWhatsappPage(orgId: string, reader: PageReader, now = 
   const ownPhone = signerPhone(user?.verifiedPhone, sender.country) ?? signerPhone(user?.phone, sender.country)
 
   const since = new Date(now.getTime() - MONTH)
+  const day = sender.today.toISOString().slice(0, 10)
   const [open, went, toRemind] = await Promise.all([
     prisma.invoice.findMany({
       where: { organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, balanceDue: { gt: 0 } }, orderBy: { dueDate: "asc" }, take: 5000,
@@ -94,7 +97,7 @@ export async function loadWhatsappPage(orgId: string, reader: PageReader, now = 
     loadLateToRemind(orgId, now),
   ])
 
-  const day = sender.today.toISOString().slice(0, 10)
+  const stands = await readStandings(orgId, open.map((invoice) => invoice.id), day)
   const today: PageRow[] = [], next: PageRow[] = [], letters: PageRow[] = [], waiting: { row: PageRow; at: Date; conversationId: string | null; planned: boolean }[] = []
   for (const invoice of open) {
     const own = readReminderPlan(invoice.reminderPlan)
@@ -102,7 +105,8 @@ export async function loadWhatsappPage(orgId: string, reader: PageReader, now = 
     if (reply) { waiting.push({ row: rowOf(invoice, sender.today), at: reply.repliedAt!, conversationId: reply.conversationId, planned: own.on }); continue }
     const missed = invoice.reminders[0]
     if (missed?.waProblem && missed.createdAt.getTime() >= now.getTime() - 14 * 86_400_000) letters.push({ ...rowOf(invoice, sender.today), why: letterReason(missed.waProblem), way: missed.channel === "email" && missed.status !== "failed" ? "email" : undefined })
-    if (!own.on || !invoice.dueDate) continue
+    // Who said on the page of the invoice that they have paid, named a day or asked is not written to by itself.
+    if (!own.on || !invoice.dueDate || holdsReminders(stands.get(invoice.id) ?? null)) continue
     const dueOn = invoice.dueDate.toISOString().slice(0, 10)
     const step = nextPlanDay(own, dueOn, day, invoice.reminders.filter((row) => row.planDay !== null && row.dueOn?.toISOString().slice(0, 10) === dueOn).map((row) => row.planDay!))
     if (!step) continue

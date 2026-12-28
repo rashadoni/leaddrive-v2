@@ -369,7 +369,7 @@ jobs:
               more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
               case "$more" in
                 "") ;;
-                eqaime|whatsapp|funds) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
+                eqaime|whatsapp|funds|monthly) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
                 *) node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more" ;;
               esac
               copy film film_ready

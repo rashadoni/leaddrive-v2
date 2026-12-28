@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { procurementNumber } from "@/lib/procurement/numbering"
+import { lateBefore } from "@/lib/procurement/orders"
 import { notifyProcurement, purchasersOf } from "@/lib/procurement/notify"
 import { emitPurchaseOrderOverdue } from "@/lib/procurement/events"
 
@@ -18,7 +19,7 @@ const BATCH = 200
 export async function runProcurementOverdueJob(now = new Date()) {
   return withJobLease({ name: "procurement-overdue", ttlMs: 10 * 60_000 }, () => runWithRlsBypass(async () => {
     const due = await prisma.purchaseOrder.findMany({
-      where: { status: { in: LATE_STATUSES }, expectedDeliveryAt: { lt: now }, overdueAt: null },
+      where: { status: { in: LATE_STATUSES }, expectedDeliveryAt: { lt: lateBefore(now) }, overdueAt: null },
       select: { id: true, organizationId: true, seq: true, expectedDeliveryAt: true, createdById: true, supplier: { select: { name: true } }, deal: { select: { assignedTo: true } }, request: { select: { requestedById: true } } },
       orderBy: { expectedDeliveryAt: "asc" },
       take: BATCH,

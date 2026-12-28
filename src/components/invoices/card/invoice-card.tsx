@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
 import { cn } from "@/lib/utils"
+import { holdsReminders } from "@/lib/invoices/answers"
 import type { InvoiceAct } from "../board/actions"
 import { askInvoices, InvoiceRefused, useInvoiceWords } from "../board/kit"
 import { InvoiceChain } from "../invoice-chain"
@@ -31,7 +32,7 @@ import { CardFacts, CardHistory } from "./card-history"
 import { CardHero } from "./card-hero"
 import type { ReminderChat } from "@/lib/invoices/whatsapp/chat"
 import { ChatWidget, LinkWidget, PaymentsWidget, PlanWidget, type PayLink } from "./card-widgets"
-import { cardAnswer, cardState, sheetOf, type CardInvoice, type CardPayment } from "./model"
+import { cardAnswer, cardStanding, cardState, sheetOf, type CardInvoice, type CardPayment } from "./model"
 
 export function InvoiceCard() {
   const words = useInvoiceWords()
@@ -73,17 +74,19 @@ export function InvoiceCard() {
 
   // «Yoxla və göndər» of the form lands here: the invoice is a draft until its letter is taken. The address forgets it, or a reload would ask again.
   const loaded = !!invoice && typeof invoice === "object"
-  const sendAsked = params?.get("send") === "1"
+  // «Xatırlat» of a late month («Hər ay») lands here the same way.
+  const formAsked = params?.get("send") === "1" ? "send" : params?.get("remind") === "1" ? "remind" : null
   useEffect(() => {
-    if (!sendAsked || !loaded) return
-    if (canWrite) setAct("send")
+    if (!formAsked || !loaded) return
+    if (canWrite) setAct(formAsked)
     window.history.replaceState(null, "", window.location.pathname)
-  }, [sendAsked, loaded, canWrite])
+  }, [formAsked, loaded, canWrite])
 
   if (invoice === null) return <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-72 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>
   if (typeof invoice === "string") return <div className="grid justify-items-center gap-4 py-20 text-center" data-testid="card-none"><p className="text-muted-foreground">{t(invoice === "none" ? "card.none" : "failed")}</p>{invoice === "failed" ? <Button variant="outline" onClick={() => { setInvoice(null); void read() }}>{t("again")}</Button> : <Button asChild variant="outline"><Link href="/invoices">{t("title")}</Link></Button>}</div>
 
   const state = cardState(invoice)
+  const stands = cardStanding(invoice, state.group)
   const answer = cardAnswer(invoice, chat)
   const inBooks = books.data?.work.inBooks === true
   const again = () => { setAct(null); void read(); if (books.data) void books.read() }
@@ -121,7 +124,7 @@ export function InvoiceCard() {
     { id: "delete", label: t(state.group === "draft" ? "more.deleteDraft" : "more.delete"), sub: t("more.deleteText"), icon: <Trash2 />, onClick: () => setAsking("delete"), danger: true, testId: "invoice-delete", hidden: !canDelete },
   ] satisfies (MoreItem & { hidden?: boolean })[]).filter((item) => !("hidden" in item && item.hidden))
   // The page is laid out by its own width: the menu beside it may be open or folded.
-  const plan = <PlanWidget invoice={invoice} state={state} answered={!!answer} canWrite={canWrite} mayForAll={checkPermission((user?.role ?? "viewer") as Role, "settings", "write")} onSaved={() => void read()} />
+  const plan = <PlanWidget invoice={invoice} state={state} answered={!!answer} held={holdsReminders(stands)} canWrite={canWrite} mayForAll={checkPermission((user?.role ?? "viewer") as Role, "settings", "write")} onSaved={() => void read()} />
   const owes = state.group === "late" || state.group === "wait" || state.group === "draft"
 
   return (
@@ -136,7 +139,7 @@ export function InvoiceCard() {
         <MoreActions className="!flex-none max-[640px]:!flex-1" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3" items={more} />
       </div>
 
-      <CardHero invoice={invoice} state={state} answer={answer} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
+      <CardHero invoice={invoice} state={state} stands={stands} answer={answer} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
 
       {invoice.advance && owes && !inBooks && <AdvanceStrip advance={invoice.advance} kind="invoice" id={invoice.id} owed={invoice.balanceDue} draft={state.group === "draft"} canUse={canWrite} onUsed={again} />}
 

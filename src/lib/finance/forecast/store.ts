@@ -7,19 +7,17 @@
  */
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
-import { LINE_SELECT, lineRow } from "@/lib/clm/contract-documents-server"
-import { BILLED_CONTRACT_STATUSES, contractLastBillingDay } from "@/lib/clm/contract-billing"
-import { addMonths, billingMonth, discountsOf, monthDueAt, sectionOf } from "@/lib/clm/payment-schedule"
-import { protocolInvoice } from "@/lib/clm/protocol-invoice"
+import { BILLED_PROTOCOL_SELECT, billedProtocolsWhere, comingContractMonths, type BilledProtocol } from "@/lib/clm/contract-months"
 import { cents, chooseCurrency, codeOf, currenciesOf, daysOverdue, openInvoicesWhere } from "@/lib/finance/open-items"
 import { loadMovements } from "@/lib/finance/overview-store"
 import { OWED_GROUPS } from "@/lib/finance/pay/board"
 import { monthlyDay } from "@/lib/finance/pay/monthly"
 import { loadPayBoard, type PayReader } from "@/lib/finance/pay/store"
 import { organizationToday } from "@/lib/finance/today"
-import { calculateInvoiceTotals, getPaymentTermsDays } from "@/lib/invoice-calculations"
-import { invoiceTerms, scheduleDays } from "@/lib/invoices/recurring-issue"
+import { getPaymentTermsDays } from "@/lib/invoice-calculations"
+import { expectedDay } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
+import { invoiceTerms, itemsOn, readNextPrices, scheduleDays, totalOf, type PricedItem } from "@/lib/invoices/schedule"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import {
   addDays, dayAt, expectedBeyond, FORECAST_WEEKS, habitOf, isoDay, monthDays, monthlyHabit, readReserve, weekOf, weeksFrom,
@@ -60,36 +58,32 @@ async function loadComing(orgId: string, today: Date, until: string, own: string
   const day = isoDay(today)
   type Row = Named & { id: string; invoiceNumber: string; status: string; balanceDue: unknown; currency: string; dueDate: Date | null; issueDate: Date; companyId: string | null; contactId: string | null }
   const invoiceSelect = { id: true, invoiceNumber: true, status: true, balanceDue: true, currency: true, dueDate: true, issueDate: true, companyId: true, contactId: true, ...NAMED } as const
-  const [open, drafts, schedules, protocols]: [Row[], Row[], any[], any[]] = await Promise.all([ // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [open, drafts, schedules, protocols]: [Row[], Row[], any[], BilledProtocol[]] = await Promise.all([ // eslint-disable-line @typescript-eslint/no-explicit-any
     prisma.invoice.findMany({ where: { ...openInvoicesWhere(orgId), balanceDue: { gt: 0 } }, select: invoiceSelect, take: 10_000 }),
     // Made by a contract or a schedule and waiting to be sent: as good as sent while its day is ahead.
     prisma.invoice.findMany({ where: { organizationId: orgId, status: "draft", balanceDue: { gt: 0 }, dueDate: { gte: today }, OR: [{ contractId: { not: null } }, { recurringInvoiceId: { not: null } }] }, select: invoiceSelect, take: 2_000 }),
-    prisma.recurringInvoice.findMany({ where: { organizationId: orgId, isActive: true }, include: { items: { select: { quantity: true, unitPrice: true, discount: true } } }, take: 2_000 }),
-    prisma.contractDocument.findMany({
-      where: { organizationId: orgId, kind: "price_protocol", status: { not: "cancelled" }, contract: { status: { in: BILLED_CONTRACT_STATUSES } } },
-      select: {
-        id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, signedAt: true, billingDay: true, billedMonth: true, paymentDays: true, currency: true,
-        vatRate: true, oneTimeDiscountPct: true, monthlyDiscountPct: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
-        contract: { select: { status: true, contractNumber: true, startDate: true, endDate: true, companyId: true, contactId: true, company: { select: { name: true } }, contact: { select: { fullName: true } }, renewedAs: { select: { startDate: true, status: true } } } },
-      },
-    }),
+    prisma.recurringInvoice.findMany({ where: { organizationId: orgId, isActive: true }, include: { items: { select: { id: true, quantity: true, unitPrice: true, discount: true } } }, take: 2_000 }),
+    prisma.contractDocument.findMany({ where: billedProtocolsWhere(orgId), select: BILLED_PROTOCOL_SELECT }),
   ])
 
+  // A day the customer named on the page of the invoice is better than their habit.
+  const stands = await readStandings(orgId, open.map((row) => row.id), day)
   for (const row of [...open, ...drafts]) {
-    const habit = habits.get(customerKey(row) ?? "") ?? 0
+    const named = expectedDay(stands.get(row.id) ?? null, day)
+    const habit = named ? 0 : habits.get(customerKey(row) ?? "") ?? 0
     const due = isoDay(row.dueDate ?? row.issueDate)
-    const on = addDays(due, habit)
+    const on = named ?? addDays(due, habit)
     const amount = cents(decimalToNumber(row.balanceDue))
     const currency = codeOf(row, own)
     if (on < day) debts.push({ id: row.id, who: nameOf(row), number: row.invoiceNumber, amount, days: daysOverdue(due, today), href: `/invoices/${row.id}`, currency })
-    else if (on <= until) items.push({ id: `invoice:${row.id}`, on, amount, who: nameOf(row), what: row.invoiceNumber, source: "invoice", basis: "document", href: `/invoices/${row.id}`, currency, ...(habit ? { habit } : {}) })
+    else if (on <= until) items.push({ id: `invoice:${row.id}`, on, amount, who: nameOf(row), what: row.invoiceNumber, source: "invoice", basis: "document", href: `/invoices/${row.id}`, currency, ...(habit ? { habit } : {}), ...(named ? { named: true } : {}) })
   }
 
   const companyIds = [...new Set(schedules.flatMap((rule) => rule.companyId ?? []))]
   const names = new Map((companyIds.length === 0 ? [] : await prisma.company.findMany({ where: { organizationId: orgId, id: { in: companyIds } }, select: { id: true, name: true } })).map((company: { id: string; name: string }) => [company.id, company.name]))
   for (const rule of schedules) {
-    const total = calculateInvoiceTotals(rule.items.map((item: { quantity: unknown; unitPrice: unknown; discount: unknown }) => ({ quantity: decimalToNumber(item.quantity), unitPrice: decimalToNumber(item.unitPrice), discount: decimalToNumber(item.discount ?? 0) })), "percentage", 0, rule.taxRate, rule.includeVat).totalAmount
-    if (total <= 0) continue
+    const change = readNextPrices(rule.nextPrices)
+    const priced: PricedItem[] = rule.items.map((item: { id: string; quantity: unknown; unitPrice: unknown; discount: unknown }) => ({ id: item.id, quantity: decimalToNumber(item.quantity), unitPrice: decimalToNumber(item.unitPrice), discount: decimalToNumber(item.discount ?? 0) }))
     const terms = invoiceTerms(rule.paymentTerms)
     const habit = habits.get(customerKey(rule) ?? "") ?? 0
     const wait = getPaymentTermsDays(terms.paymentTerms, terms.paymentTermsDays) + habit
@@ -100,38 +94,22 @@ async function loadComing(orgId: string, today: Date, until: string, own: string
       // A day already behind is the finance job's to make: it will be an invoice within hours.
       if (made < from || left <= 0) continue
       left -= 1
+      // The prices of its own day: a rise the company has written down is in the forecast from its month on.
+      const total = totalOf(itemsOn(priced, change, made), rule.taxRate, rule.includeVat)
+      if (total <= 0) continue
       const on = addDays(made, wait)
-      if (on >= day && on <= until) items.push({ id: `recurring:${rule.id}:${made}`, on, amount: total, who: (names.get(rule.companyId) as string | undefined) ?? null, what: rule.title, source: "recurring", basis: "repeats", href: "/invoices/recurring", currency: codeOf(rule, own), ...(habit ? { habit } : {}) })
+      if (on >= day && on <= until) items.push({ id: `recurring:${rule.id}:${made}`, on, amount: total, who: (names.get(rule.companyId) as string | undefined) ?? null, what: rule.title, source: "recurring", basis: "repeats", href: `/invoices/recurring/${rule.id}`, currency: codeOf(rule, own), ...(habit ? { habit } : {}) })
     }
   }
 
-  // The months of a contract still to be invoiced, by the same rules as the job that invoices them (contract-billing.ts).
-  const byContract = new Map<string, any[]>() // eslint-disable-line @typescript-eslint/no-explicit-any
-  for (const protocol of protocols) byContract.set(protocol.contractId, [...(byContract.get(protocol.contractId) ?? []), protocol])
-  for (const list of byContract.values()) {
-    const signed = list.filter((protocol) => protocol.status === "signed" && protocol.billingDay)
-    if (signed.length === 0) continue
-    const holding = activeProtocol(list as ProtocolRow[], today) as { protocol: any; signed: boolean } | null // eslint-disable-line @typescript-eslint/no-explicit-any
-    const reference = holding?.signed && holding.protocol.billingDay ? holding.protocol : [...signed].sort((a, b) => b.number - a.number)[0]
-    const contract = reference.contract
-    const pricesFrom = Math.min(...signed.map((protocol) => (protocol.validFrom ?? protocol.signedAt ?? protocol.documentDate).getTime()))
-    const firstDay = new Date(Math.max(pricesFrom, contract.startDate?.getTime() ?? pricesFrom))
-    const billed = list.reduce<string | null>((last, protocol) => (protocol.billedMonth && (!last || protocol.billedMonth > last) ? protocol.billedMonth : last), null)
-    const lastDay = contractLastBillingDay(contract)
+  // The months of a contract still to be invoiced, by the same rules as the job that invoices them.
+  for (const { id, contract, months } of comingContractMonths(protocols, today, until)) {
     const habit = habits.get(customerKey(contract) ?? "") ?? 0
-    const floors = [billingMonth(firstDay), billingMonth(today), ...(billed ? [addMonths(billed, 1)] : [])]
-    for (let month = floors.reduce((a, b) => (a > b ? a : b)); ; month = addMonths(month, 1)) {
-      const made = monthDueAt(month, reference.billingDay, firstDay)
-      if (isoDay(made) > until || (lastDay && isoDay(made) > isoDay(lastDay))) break
-      const held = activeProtocol(list as ProtocolRow[], made) as { protocol: any; signed: boolean } | null // eslint-disable-line @typescript-eslint/no-explicit-any
-      if (!held?.signed || !held.protocol.billingDay) continue
-      const monthly = held.protocol.lines.map(lineRow).filter((line: ReturnType<typeof lineRow>) => sectionOf(line) === "monthly")
-      if (monthly.length === 0) continue
-      const total = protocolInvoice(monthly, toNumber(held.protocol.vatRate) ?? 0, discountsOf(held.protocol)).total
-      const on = addDays(isoDay(made), held.protocol.paymentDays + habit)
-      if (total > 0 && on >= day && on <= until) items.push({
-        id: `contract:${held.protocol.contractId}:${month}`, on, amount: total, who: contract.company?.name ?? contract.contact?.fullName ?? null, what: contract.contractNumber, source: "contract", basis: "repeats",
-        href: `/contracts/${held.protocol.contractId}`, currency: codeOf(held.protocol, own), ...(habit ? { habit } : {}),
+    for (const { month, day: made, total, paymentDays, currency } of months) {
+      const on = addDays(made, paymentDays + habit)
+      if (on >= day && on <= until) items.push({
+        id: `contract:${id}:${month}`, on, amount: total, who: contract.company?.name ?? contract.contact?.fullName ?? null, what: contract.contractNumber, source: "contract", basis: "repeats",
+        href: `/contracts/${id}`, currency: codeOf({ currency }, own), ...(habit ? { habit } : {}),
       })
     }
   }

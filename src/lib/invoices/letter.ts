@@ -70,6 +70,8 @@ export interface LetterInput {
   language: SheetLanguage
   company: string
   number: string
+  /** What the letter is about, where it is not one invoice: it stands under the company's name instead of the number. */
+  about?: string
   /** The text with its places already filled. */
   text: string
   /** What the person added for this customer alone. */
@@ -93,7 +95,7 @@ export function letterHtml(input: LetterInput): string {
 <div lang="${input.language}" style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;color:#1f1a16;background:#ffffff;border:1px solid #e7e2dd;border-radius:14px;">
   <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-bottom:1px solid #e7e2dd;"><tr>
     <td style="padding:16px 0 16px 22px;width:1px;">${mark}</td>
-    <td style="padding:16px 22px 16px 14px;"><strong style="font-size:15px;">${escape(input.company)}</strong><br><span style="font-size:13px;color:#6b625b;">${w.invoice} ${escape(input.number)}</span></td>
+    <td style="padding:16px 22px 16px 14px;"><strong style="font-size:15px;">${escape(input.company)}</strong><br><span style="font-size:13px;color:#6b625b;">${input.about ? escape(input.about) : `${w.invoice} ${escape(input.number)}`}</span></td>
   </tr></table>
   <div style="padding:22px 22px 10px;">
     ${rest.length ? `${paragraph(first)}${message}${rest.map((one) => paragraph(one)).join("")}` : `${paragraph(first)}${message}`}

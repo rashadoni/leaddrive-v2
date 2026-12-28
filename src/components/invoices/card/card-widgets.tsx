@@ -53,7 +53,7 @@ export function PaymentsWidget({ invoice, state, canPay, canTakeOff, onPay, onTa
  * Off until somebody presses it. In WhatsApp where the company switched that on (/invoices/whatsapp), else by letter. When
  * the customer answers, the next reminder waits for a person: «when shall we go on?».
  */
-export function PlanWidget({ invoice, state, answered, canWrite, mayForAll, onSaved }: { invoice: CardInvoice; state: CardState; answered: boolean; canWrite: boolean; mayForAll: boolean; onSaved: () => void }) {
+export function PlanWidget({ invoice, state, answered, held, canWrite, mayForAll, onSaved }: { invoice: CardInvoice; state: CardState; answered: boolean; /** What the customer said on the page of the invoice stops the plan for now. */ held: boolean; canWrite: boolean; mayForAll: boolean; onSaved: () => void }) {
   const words = useInvoiceWords()
   const hold = useTranslations("invoiceWhatsapp.hold")
   const { t, day } = words
@@ -96,6 +96,7 @@ export function PlanWidget({ invoice, state, answered, canWrite, mayForAll, onSa
   return (
     <CardWidget testId="card-plan" icon="/icons/documents/deadline.svg" title={t("plan.title")} action={<Switch checked={plan.on} disabled={!canWrite || (over && !plan.on)} onCheckedChange={(on) => void save({ ...plan, on })} aria-label={t("plan.title")} data-testid="plan-switch" className="data-[state=checked]:bg-emerald-700" />}>
       {!plan.on ? <p className="text-[14.5px] text-muted-foreground">{t("plan.off")}</p> : <>
+        {held && !over && <p className="flex gap-2 text-[14.5px] text-amber-800 dark:text-amber-300" data-testid="plan-held"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{t("plan.saidHolds")}</p>}
         {invoice.chain?.active && <p className="flex gap-2 text-[14.5px] text-amber-800 dark:text-amber-300"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{t("plan.chainRuns")}</p>}
         {!state.email && (!invoice.whatsapp || !state.phone) && <p className="flex gap-2 text-[14.5px] text-amber-800 dark:text-amber-300"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{t(invoice.whatsapp ? "plan.neither" : "plan.noEmail")}</p>}
         <ul className="divide-y">
@@ -118,7 +119,7 @@ export function PlanWidget({ invoice, state, answered, canWrite, mayForAll, onSa
             </li>
           )}
         </ul>
-        {answered && !over && (
+        {answered && !held && !over && (
           <div className="grid gap-2.5 rounded-2xl bg-amber-50 p-4 dark:bg-amber-500/15" data-testid="plan-hold">
             <b className="text-[15px] font-semibold leading-snug">{hold("ask")}</b>
             {canWrite && <div className="flex flex-wrap gap-2">

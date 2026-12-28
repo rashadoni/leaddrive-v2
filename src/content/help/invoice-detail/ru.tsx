@@ -24,6 +24,21 @@ export default function InvoiceDetailHelpRu() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Клиент ответил на странице счёта">
+        <HelpStep n={1}>
+          <p>По ссылке клиент видит сумму, реквизиты для перевода и три кнопки: <HelpKey>Мы оплатили</HelpKey>, <HelpKey>Оплатим позже</HelpKey> и <HelpKey>Есть вопрос</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Его ответ стоит вверху карточки и в списке счетов, а вам приходит уведомление. Пока вы не ответили или не настал названный день, CRM ему не напоминает.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Если клиент пишет, что оплатил, нажмите <HelpKey>Загрузить выписку банка</HelpKey> или <HelpKey>Деньги пришли</HelpKey>. Денег не видно, нажмите <HelpKey>Денег нет</HelpKey> и отправьте готовый текст.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Слова клиента не оплата: счёт закрывается, только когда деньги записаны. Платёжка клиента открывается нажатием на файл.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>На вопрос ответьте прямо в тёмной панели и нажмите <HelpKey>Ответить</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Ответ появится на странице клиента и уйдёт ему на почту.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Чтобы CRM напоминала сама">
         <HelpStep n={1}>
           <p>Включите <HelpKey>CRM напоминает сама</HelpKey>. Дни меняются кнопкой <HelpKey>Изменить дни</HelpKey>.</p>
