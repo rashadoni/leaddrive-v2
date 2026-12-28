@@ -32,6 +32,8 @@ const ROW = (name) => `[data-testid^='money-row-']:has-text('${name}')`;
 const DEBTOR = (name) => `[data-testid^='debts-party-']:has-text('${name}')`;
 
 const BILL = (name) => `${tid("eqaime-rows")} [data-testid^='eqaime-']:has-text('${name}')`;
+/** A draft opens in its steps, at the check: the button that posts it. */
+const POST_DRAFT = `${tid("document-post")}, ${tid("command-post")}, ${tid("step-post")}`;
 const SOLD = (name) => `[data-testid^='invoice-']:has-text('${name}')`;
 const PERSON = (name) => `${tid("access-list")} button:has-text('${name}')`;
 
@@ -348,6 +350,63 @@ export default {
           "Ошибочно проведённый документ исправляет «Отменить документ». Он остаётся в своём дне, а записанное им вычитается днём, который вы выберете. Так старый месяц не меняется.",
           "A document posted by mistake is put right by Reverse a document. It stays on its own day, and what it wrote is taken back on the day you choose. So the old month does not change."),
         do: async (p, l, h) => { await open(p, "/accounting/operations/reversal"); await waitFor(p, tid("find-document")); await h.holdUntil(0.3); await h.moveTo([tid("document-search")]); await h.holdUntil(0.5); await h.moveTo(["[data-testid^='pick-'] >> nth=1"]); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── The month: looked at, closed, and kept from changes ───────────────────
+  "accounting-month": {
+    route: "/accounting/month", title: v("Ayı bağlayırıq", "Закрываем месяц", "Closing the Month"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("step-check"),
+        voice: v("Ay bitdi, onu bağlamaq lazımdır: rəqəmlər daha dəyişməsin. Yuxarıda aylar durur, bağlanmışlar yaşıldır. Hər ay üç addımdır: yoxla, bağla, düzəlişi qadağan et.",
+          "Месяц закончился, его нужно закрыть, чтобы цифры больше не менялись. Вверху стоят месяцы, закрытые — зелёные. У каждого три шага: проверить, закрыть, запретить правки.",
+          "The month is over and has to be closed, so that its figures change no more. The months stand at the top, the closed ones are green. Each has three steps: check, close, forbid changes."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await h.moveTo([tid(`month-${BEFORE}`)]); await h.holdUntil(0.6); await h.moveTo([tid("step-check")]); await h.holdUntil(0.74); await h.moveTo([tid("step-close")]); await h.holdUntil(0.88); await h.moveTo([tid("step-ban")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Birinci addımda proqram özü baxır: hamısı keçirilibmi, bank çıxarışla düz gəlirmi, ƏDV əvəzləşdirilibmi. Yaşıl qaydasındadır, narıncı sizi gözləyir.",
+          "На первом шаге программа смотрит сама: всё ли проведено, сходится ли банк с выпиской, зачтён ли НДС. Зелёное — в порядке, оранжевое ждёт вас.",
+          "At the first step the program looks by itself: is everything posted, does the bank agree with the statement, is the VAT offset. Green is in order, orange is waiting for you."),
+        do: async (p, l, h) => { await show(p, h, tid("check-drafts")); await h.holdUntil(0.46); await show(p, h, tid("check-vat")); await h.holdUntil(0.72); await show(p, h, tid("checks-bar")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Məsələn, bir satış keçirilməyib: o, hesablamaya düşmür. Yanındakı düymə məhz həmin sənədi açır. Baxırıq, hər şey doğrudur, «Keçir» basırıq.",
+          "Например, одна продажа не проведена: в расчёт она не попадает. Кнопка рядом открывает именно этот документ. Смотрим, всё верно, нажимаем «Провести».",
+          "For example, one sale is not posted, so it is not counted. The button beside it opens exactly that document. We look, everything is right, and press Post."),
+        do: async (p, l, h) => { await show(p, h, tid("check-number-drafts")); await h.holdUntil(0.44); await press(p, h, tid("check-go-drafts")); await waitFor(p, POST_DRAFT); await h.holdUntil(0.9); await press(p, h, POST_DRAFT); await h.sleep(900); },
+      },
+      {
+        voice: v("Qayıdırıq: bu sətir artıq yaşıldır. Qalanları da belə: hər sətrin öz düyməsi var və o, sizi düzəldiləcək yerə aparır.",
+          "Возвращаемся: эта строка уже зелёная. С остальными так же: у каждой строки своя кнопка, и она ведёт туда, где исправляют.",
+          "We come back: this row is green now. The others are the same: every row has its own button, and it takes you to where the thing is put right."),
+        do: async (p, l, h) => { await open(p, "/accounting/month"); await waitFor(p, tid("check-drafts")); await show(p, h, tid("check-drafts")); await h.holdUntil(0.56); await show(p, h, tid("check-go-money")); await h.holdUntil(0.76); await show(p, h, tid("check-go-vat")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Narıncı sətirlər xəbərdarlıqdır, ayı belə də bağlamaq olar. Yalnız hesabı olmayan sənəd mane olur. «Bağla» basırıq, proqram ayın sənədlərini sıra ilə yenidən hesablayır.",
+          "Оранжевые строки — предупреждения, закрыть месяц можно и так. Мешает только документ без счёта. Нажимаем «Закрыть», и программа пересчитывает документы месяца по порядку.",
+          "The orange rows are warnings: the month can be closed as it is. Only a document without an account stands in the way. We press Close, and the program counts the month's documents again in their order."),
+        do: async (p, l, h) => { await top(p); await show(p, h, tid("month-state")); await h.holdUntil(0.6); await press(p, h, tid("month-run")); await p.locator(`${tid("month-now")} ${tid("month-report")}, ${tid("month-report")}`).first().waitFor({ timeout: 40000 }).catch(() => missing("month-report")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Ay bağlanıb. Üçüncü addım: bu aya kim toxuna bilər? Bəyannamə hələ verilməyibsə, «Yalnız baş mühasib» seçin. Verilibsə, «Heç kim».",
+          "Месяц закрыт. Третий шаг: кто ещё может менять этот месяц? Если декларация пока не сдана, выберите «Только главный бухгалтер». Если сдана — «Никто».",
+          "The month is closed. The third step: who may still touch it? If the declaration is not filed yet, choose Only the chief accountant. If it is, choose Nobody."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, tid("step-ban")); await waitFor(p, tid("ban-nobody")); await h.holdUntil(0.6); await press(p, h, tid("ban-chief")); await h.holdUntil(0.84); await press(p, h, tid("ban-nobody")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Qadağanı qoyuruq. İndi bu günədək olan sənədi açmaq olar, dəyişmək yox. Yalnız e-qaimənin nömrəsini sonra da yazmaq olar.",
+          "Ставим запрет. Теперь документ до этого дня можно открыть, но не изменить. Только номер э-гайме можно вписать и потом.",
+          "We set the ban. Now a document up to this day can be opened but not changed. Only the number of an e-invoice can still be written later."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("ban-set")); await waitFor(p, tid("ban-title")); await h.holdUntil(0.5); await show(p, h, tid("ban-title")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Səhvi sonra tapsanız, narahat olmayın: onu yeni ayın sənədi ilə düzəldirlər. Köhnə ayı açmaq da olar, bu barədə ayrıca dərs var.",
+          "Нашли ошибку позже — не страшно: её исправляют документом нового месяца. Можно и открыть закрытый месяц, про это отдельный урок.",
+          "If you find a mistake later, do not worry: it is corrected by a document of the new month. A closed month can also be opened, and there is a separate lesson about that."),
+        do: async (p, l, h) => { await show(p, h, tid("ban-dates")); await h.holdUntil(0.95); },
       },
     ],
   },
