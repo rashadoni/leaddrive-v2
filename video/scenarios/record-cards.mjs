@@ -411,7 +411,7 @@ export default {
           await press(p, h, T("record-more"));
           await press(p, h, T("order-more-date"));
           await waitFor(p, T("order-ask-day"));
-          await p.locator(T("order-ask-day")).fill(inDays(16)).catch(() => missing("the new day"));
+          await p.locator(T("order-ask-day")).fill(inDays(14)).catch(() => missing("the new day"));
           await write(p, h, T("order-ask-text"), v("Yol iki gün uzandı", "Дорога заняла на два дня больше", "The road took two days longer")[l], 0.75);
           await press(p, h, T("order-ask-yes"));
           await waitFor(p, ORDER("receive"));
