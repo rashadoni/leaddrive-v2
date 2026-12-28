@@ -1,0 +1,331 @@
+<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sorğular, həkimin agentləri, müştəri sayları — макет</title><style>
+  :root { --block:#fff; --row:#f3f5f9; --ink:#1f2328; --text:#2a2f36; --muted:#5f6670; --faint:#7a818b; --line:#e2e4e8;
+          --accent:#ea580c; --soft:rgb(234 88 12 / .13); --page:#f4f3f1; --ok:#15803d; --okbg:#ecfdf3; --bad:#b42318; --badbg:#fef3f2;
+          --warn:#9a3412; --warnbg:#fff7ed; --shadow:0 1px 2px rgb(20 20 20 / .06), 0 10px 24px -14px rgb(20 20 20 / .25); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  .note { max-width:1320px; margin:16px auto 0; padding:12px 18px; border-radius:14px; background:#2b2622; color:#f3ede6; font-size:13.5px; }
+  .note b { color:#ffb37a; }
+  .switch { max-width:1320px; margin:14px auto 0; padding:0 24px; display:flex; gap:8px; flex-wrap:wrap; }
+  .switch button { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:8px 16px; font-weight:700; }
+  .switch button.on { border-color:var(--accent); background:var(--soft); color:#9a3412; }
+  .page { max-width:1320px; margin:0 auto; padding:18px 24px 80px; }
+  h1 { margin:0; font-size:22px; color:var(--ink); }
+  h2 { margin:0 0 4px; font-size:17px; color:var(--ink); }
+  .sub { margin:2px 0 14px; color:var(--muted); }
+  .block { background:var(--block); border-radius:20px; box-shadow:var(--shadow); padding:20px 22px; }
+  .head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .spacer { flex:1; }
+  .btn { height:40px; padding:0 16px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font-weight:700; white-space:nowrap; }
+  .btn.main { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.bad { border-color:#f3c4bf; color:var(--bad); }
+  .btn.small { height:32px; padding:0 12px; border-radius:10px; font-size:13px; }
+  .chip { display:inline-flex; gap:6px; align-items:center; font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:999px; white-space:nowrap; }
+  .chip.ok { background:var(--okbg); color:var(--ok); } .chip.bad { background:var(--badbg); color:var(--bad); } .chip.wait { background:var(--warnbg); color:var(--warn); }
+  .chip.mute { background:var(--row); color:var(--muted); }
+  .hidden { display:none !important; }
+  /* nav mimic */
+  .shell { display:grid; grid-template-columns:220px minmax(0,1fr); gap:20px; align-items:start; }
+  .nav { background:#1d1b19; color:#e9e4dd; border-radius:18px; padding:14px 10px; display:grid; gap:2px; position:sticky; top:12px; }
+  .nav .grp { padding:6px 10px 8px; font-weight:800; color:#fff; }
+  .nav a { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; color:#cfc8bf; text-decoration:none; font-size:13.5px; }
+  .nav a.on { background:var(--accent); color:#fff; font-weight:700; }
+  .nav .cnt { background:#ef4444; color:#fff; border-radius:999px; font-size:11.5px; font-weight:800; padding:1px 7px; }
+  .nav a.on .cnt { background:#fff; color:var(--accent); }
+  .nav .new { font-size:10.5px; font-weight:800; background:#fde68a; color:#78350f; border-radius:6px; padding:1px 5px; }
+  /* requests */
+  .tiles { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .tile { border:1.5px solid var(--line); background:#fff; border-radius:16px; padding:12px; text-align:left; display:grid; gap:2px; }
+  .tile .i { font-size:22px; } .tile b { font-size:22px; color:var(--ink); } .tile span { color:var(--muted); font-size:12.5px; }
+  .tile.on { border-color:var(--accent); box-shadow:0 0 0 4px var(--soft); }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .search { flex:1 1 260px; height:42px; border:1.5px solid var(--line); border-radius:12px; padding:0 14px; background:#fff; }
+  .sel { height:42px; border:1.5px solid var(--line); border-radius:12px; padding:0 12px; background:#fff; }
+  .seg { display:inline-flex; background:var(--row); border-radius:12px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:7px 13px; border-radius:9px; font-weight:700; color:var(--muted); }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px #0002; }
+  .rq { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:16px; align-items:start; }
+  .list { display:grid; gap:8px; }
+  .item { display:grid; grid-template-columns:42px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 14px; border-radius:14px; background:#fff; border:1.5px solid var(--line); text-align:left; }
+  .item.on { border-color:var(--accent); box-shadow:0 0 0 4px var(--soft); }
+  .item .ki { width:42px; height:42px; border-radius:12px; background:var(--row); display:grid; place-items:center; font-size:20px; }
+  .item b { color:var(--ink); } .item small { display:block; color:var(--muted); }
+  .item .r { display:grid; justify-items:end; gap:4px; color:var(--faint); font-size:12.5px; }
+  .detail { position:sticky; top:12px; display:grid; gap:12px; }
+  .dl { display:grid; grid-template-columns:120px 1fr; gap:6px 10px; font-size:13.5px; }
+  .dl .k { color:var(--muted); }
+  .was { background:var(--row); border-radius:12px; padding:10px 12px; display:grid; gap:4px; font-size:13.5px; }
+  .was s { color:var(--faint); } .was .arrow { color:var(--accent); font-weight:800; }
+  .dup { background:var(--warnbg); border:1px solid #fed7aa; border-radius:12px; padding:10px 12px; color:#7c2d12; font-size:13.5px; display:grid; gap:6px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .map { height:120px; border-radius:12px; background:repeating-linear-gradient(45deg,#ece7e1,#ece7e1 10px,#f3efe9 10px,#f3efe9 20px); position:relative; }
+  .map i { position:absolute; width:14px; height:14px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 3px #0005; }
+  .empty { padding:30px; text-align:center; color:var(--muted); background:#fff; border-radius:14px; border:1.5px dashed var(--line); }
+  /* doctor card */
+  .card2 { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; align-items:start; }
+  .agent { display:flex; gap:12px; align-items:center; padding:10px 12px; border-radius:14px; background:var(--row); }
+  .av { width:38px; height:38px; border-radius:50%; background:#fde3cc; display:grid; place-items:center; font-weight:800; color:#9a3412; flex:none; }
+  .agent .t { flex:1; min-width:0; } .agent b { color:var(--ink); } .agent small { display:block; color:var(--muted); }
+  .addrow { display:flex; gap:8px; margin-top:10px; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1f1d1a; color:#fff; padding:10px 16px; border-radius:12px; display:flex; gap:12px; align-items:center; box-shadow:var(--shadow); }
+  .toast button { background:transparent; border:0; color:#ffb37a; font-weight:800; }
+  /* clients */
+  .counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .cnt { background:#fff; border-radius:16px; padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; }
+  .cnt .top { display:flex; justify-content:space-between; align-items:baseline; } .cnt .top b { font-size:13px; color:var(--muted); font-weight:700; }
+  .bars { display:grid; gap:4px; }
+  .barrow { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:8px; align-items:center; padding:4px 6px; border-radius:8px; border:0; background:transparent; text-align:left; }
+  .barrow:hover, .barrow.on { background:var(--soft); }
+  .barrow .lbl { position:relative; z-index:0; padding:3px 6px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .barrow .lbl::before { content:""; position:absolute; inset:0; width:var(--w); background:#fde3cc; border-radius:6px; z-index:-1; }
+  .barrow .n { text-align:right; font-weight:700; color:var(--ink); font-size:13px; }
+  .big { font-size:30px; font-weight:800; color:var(--ink); }
+  .active { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .active .f { display:inline-flex; gap:6px; align-items:center; background:var(--soft); color:#9a3412; border-radius:999px; padding:5px 10px; font-weight:700; font-size:13px; }
+  .active .f button { border:0; background:transparent; color:inherit; font-weight:800; }
+  table { width:100%; border-collapse:collapse; } th { text-align:left; color:var(--muted); font-size:12.5px; padding:8px; border-bottom:1px solid var(--line); }
+  td { padding:9px 8px; border-bottom:1px solid #f0eeeb; }
+  /* phone */
+  .phones { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+  .phone { border-radius:34px; background:#1c1a18; padding:10px; box-shadow:var(--shadow); }
+  .screen { border-radius:26px; background:#f7f6f4; min-height:600px; overflow:hidden; display:flex; flex-direction:column; }
+  .pbar { padding:14px 16px 10px; background:#fff; border-bottom:1px solid var(--line); }
+  .pbar small { color:var(--faint); font-weight:600; } .pbar b { display:block; font-size:16px; color:var(--ink); }
+  .pbody { padding:12px; display:grid; gap:10px; align-content:start; flex:1; }
+  .pcard { background:#fff; border-radius:14px; padding:12px 13px; box-shadow:0 1px 2px #0001; display:grid; gap:4px; }
+  .pcard b { color:var(--ink); } .pcard small { color:var(--muted); }
+  .menu { background:#fff; border-radius:14px; box-shadow:0 1px 2px #0001; }
+  .menu div { display:flex; gap:12px; align-items:center; padding:13px 14px; border-bottom:1px solid #f0f0f0; }
+  .menu div:last-child { border:0; } .menu .ic { font-size:19px; width:24px; text-align:center; }
+  .menu .on { background:var(--soft); font-weight:800; color:#9a3412; }
+  .menu .badge { margin-left:auto; background:var(--accent); color:#fff; border-radius:999px; font-size:12px; font-weight:800; padding:1px 8px; }
+  .tabs { display:flex; justify-content:space-around; background:#fff; border-top:1px solid var(--line); padding:8px 0 12px; font-size:11.5px; color:var(--faint); }
+  .tabs .on { color:var(--accent); font-weight:800; }
+  .ptabs { display:flex; gap:6px; overflow:auto; }
+  .ptabs span { padding:6px 11px; border-radius:999px; background:#fff; border:1.5px solid var(--line); font-weight:700; font-size:12.5px; white-space:nowrap; }
+  .ptabs span.on { border-color:var(--accent); background:var(--soft); color:#9a3412; }
+  .cap { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; }
+  @media (max-width:1100px) { .shell, .rq, .card2 { grid-template-columns:1fr } .tiles { grid-template-columns:repeat(3,1fr) } .counts { grid-template-columns:1fr 1fr } .phones { grid-template-columns:1fr } .nav { display:none } }
+</style></head><body>
+
+<div class="note"><b>Макет.</b> Все имена и цифры выдуманы. Четыре экрана: <b>1</b> — новое меню «Sorğular» для менеджера (все запросы агентов в одном месте, поиск и фильтры, решение тут же); <b>2</b> — на карточке врача видно агентов, их можно привязать и отвязать; <b>3</b> — в «Müştərilər» видно, сколько клиентов и сколько в каждой группе, и нажатием группа становится фильтром; <b>4</b> — в приложении агента «Daha çox → Sorğularım». Всё кликается.</div>
+
+<div class="switch">
+  <button data-go="s1" class="on">1 · Sorğular (menecer)</button>
+  <button data-go="s2">2 · Həkimin agentləri</button>
+  <button data-go="s3">3 · Müştərilər: saylar</button>
+  <button data-go="s4">4 · Tətbiqdə «Sorğularım»</button>
+</div>
+
+<div class="page">
+<div class="shell">
+  <nav class="nav">
+    <div class="grp">Marşrut &amp; Sahə</div>
+    <a href="#">Panel</a><a href="#">Marşrutlar</a><a href="#">Xəritə</a><a href="#">Vizitlər</a>
+    <a href="#" class="on" data-nav="s1">Sorğular <span class="cnt">14</span></a>
+    <a href="#" data-nav="s3">Müştərilər</a><a href="#">Müəssisələr</a><a href="#">Agentlər</a><a href="#">Hesabatlar</a><a href="#">Parametrlər</a>
+  </nav>
+
+  <main>
+  <!-- 1. Requests -->
+  <section id="s1" class="block">
+    <div class="head">
+      <div><h1>Sorğular</h1><div class="sub">Agentlərin göndərdiyi hər şey bir yerdə: yeni həkim, iş yerinin dəyişməsi, həkim məlumatı, yeni yer, xəritədə yer, iş saatları, marşrut.</div></div>
+    </div>
+    <div class="tiles" id="kinds">
+      <button class="tile on" data-kind="all"><span class="i">📥</span><b>14</b><span>Hamısı gözləyir</span></button>
+      <button class="tile" data-kind="doctor"><span class="i">🩺</span><b>6</b><span>Yeni həkim</span></button>
+      <button class="tile" data-kind="workplace"><span class="i">🏥</span><b>3</b><span>İş yeri dəyişib</span></button>
+      <button class="tile" data-kind="data"><span class="i">✏️</span><b>1</b><span>Həkim məlumatı</span></button>
+      <button class="tile" data-kind="place"><span class="i">📍</span><b>3</b><span>Yeni yer / xəritədə yer</span></button>
+      <button class="tile" data-kind="route"><span class="i">🗺️</span><b>1</b><span>Marşrut dəyişikliyi</span></button>
+    </div>
+    <div class="bar">
+      <input class="search" id="q" placeholder="Axtar: həkim, klinika, agent…">
+      <select class="sel" id="agent"><option value="">Bütün agentlər</option><option>Günay Əliyeva</option><option>Rauf Səfərov</option><option>Lalə Kərimova</option></select>
+      <select class="sel"><option>Son 30 gün</option><option>Bu həftə</option><option>Bu gün</option></select>
+      <div class="seg" id="status"><button class="on" data-st="wait">Gözləyir</button><button data-st="done">Qərar verilib</button></div>
+    </div>
+    <div class="rq">
+      <div class="list" id="list"></div>
+      <aside class="detail block" id="detail"></aside>
+    </div>
+  </section>
+
+  <!-- 2. Doctor card -->
+  <section id="s2" class="block hidden">
+    <div class="head">
+      <div><div class="sub" style="margin:0">Müştərilər → Həkim</div><h1>Nərmin Hüseynova</h1><div class="sub">Pediatr · Kateqoriya A · DPE.0412</div></div>
+      <span class="spacer"></span><button class="btn">Redaktə et</button>
+    </div>
+    <div class="card2">
+      <div class="block" style="box-shadow:none;border:1.5px solid var(--line)">
+        <h2>İş yerləri</h2>
+        <div class="agent" style="background:#fff;border:1.5px solid var(--line)"><div class="av">🏥</div><div class="t"><b>12 saylı Uşaq Poliklinikası</b><small>Bakı · Nəsimi · əsas iş yeri</small></div></div>
+        <div style="height:14px"></div>
+        <h2>Son vizitlər</h2>
+        <table><tr><th>Tarix</th><th>Agent</th><th>Nəticə</th></tr>
+          <tr><td>22.12</td><td>Günay Əliyeva</td><td>Təqdimat göstərildi</td></tr>
+          <tr><td>08.12</td><td>Günay Əliyeva</td><td>Nümunə verildi</td></tr></table>
+      </div>
+      <div class="block" style="box-shadow:none;border:1.5px solid var(--accent)">
+        <h2>Agentlər</h2>
+        <div class="sub">Bu həkimə kimlər gedir. Agenti burada əlavə edin və ya ayırın.</div>
+        <div id="agents" style="display:grid;gap:8px"></div>
+        <div class="addrow">
+          <select class="sel" id="addAgent" style="flex:1"><option value="">Agent seçin…</option><option>Rauf Səfərov</option><option>Lalə Kərimova</option><option>Elvin Məmmədov</option></select>
+          <button class="btn main" id="addBtn">Əlavə et</button>
+        </div>
+        <div class="sub" style="margin:10px 0 0;font-size:12.5px">Ayrılan agent həkimi tətbiqdə görmür; keçmiş vizitləri qalır. Hər dəyişiklik jurnalda yazılır.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Clients counts -->
+  <section id="s3" class="block hidden">
+    <div class="head"><div><h1>Müştərilər</h1><div class="sub">Neçə müştəri var və hansı qruplarda. Rəqəmə basın — siyahı həmin qrupa görə süzülür.</div></div><span class="spacer"></span><button class="btn">Excel</button><button class="btn main">Yeni müştəri</button></div>
+    <div class="counts">
+      <div class="cnt"><div class="top"><b>Cəmi</b></div><div class="big" id="total">3 073</div>
+        <div class="bars"><button class="barrow" data-f="Agentsiz"><span class="lbl" style="--w:8%">Agenti yoxdur</span><span class="n">94</span></button>
+        <button class="barrow" data-f="Bu ay gedilməyib"><span class="lbl" style="--w:40%">Bu ay gedilməyib</span><span class="n">1 210</span></button></div></div>
+      <div class="cnt"><div class="top"><b>İxtisas</b><span class="chip mute">12</span></div><div class="bars">
+        <button class="barrow" data-f="Pediatr"><span class="lbl" style="--w:100%">Pediatr</span><span class="n">702</span></button>
+        <button class="barrow" data-f="Ginekoloq"><span class="lbl" style="--w:89%">Ginekoloq</span><span class="n">631</span></button>
+        <button class="barrow" data-f="Oftalmoloq"><span class="lbl" style="--w:71%">Oftalmoloq</span><span class="n">496</span></button>
+        <button class="barrow" data-f="Nevropatoloq"><span class="lbl" style="--w:62%">Nevropatoloq</span><span class="n">434</span></button>
+        <button class="barrow" data-f="Endokrinoloq"><span class="lbl" style="--w:24%">Endokrinoloq</span><span class="n">167</span></button>
+        <button class="barrow" style="color:var(--accent);font-weight:700">Hamısını göstər →</button></div></div>
+      <div class="cnt"><div class="top"><b>Agent</b><span class="chip mute">48</span></div><div class="bars">
+        <button class="barrow" data-f="Günay Əliyeva"><span class="lbl" style="--w:100%">Günay Əliyeva</span><span class="n">241</span></button>
+        <button class="barrow" data-f="Rauf Səfərov"><span class="lbl" style="--w:91%">Rauf Səfərov</span><span class="n">220</span></button>
+        <button class="barrow" data-f="Lalə Kərimova"><span class="lbl" style="--w:72%">Lalə Kərimova</span><span class="n">174</span></button>
+        <button class="barrow" data-f="Elvin Məmmədov"><span class="lbl" style="--w:52%">Elvin Məmmədov</span><span class="n">126</span></button>
+        <button class="barrow" style="color:var(--accent);font-weight:700">Hamısını göstər →</button></div></div>
+      <div class="cnt"><div class="top"><b>Rayon</b><span class="chip mute">31</span></div><div class="bars">
+        <button class="barrow" data-f="Nəsimi"><span class="lbl" style="--w:100%">Nəsimi · Bakı</span><span class="n">388</span></button>
+        <button class="barrow" data-f="Yasamal"><span class="lbl" style="--w:86%">Yasamal · Bakı</span><span class="n">334</span></button>
+        <button class="barrow" data-f="Xətai"><span class="lbl" style="--w:70%">Xətai · Bakı</span><span class="n">271</span></button>
+        <button class="barrow" data-f="Sumqayıt"><span class="lbl" style="--w:41%">Sumqayıt</span><span class="n">160</span></button>
+        <button class="barrow" style="color:var(--accent);font-weight:700">Hamısını göstər →</button></div></div>
+    </div>
+    <div class="active" id="active"><span class="sub" style="margin:0">Süzgəc yoxdur — bütün müştərilər.</span></div>
+    <table><tr><th>Müştəri</th><th>İxtisas</th><th>İş yeri</th><th>Agent</th><th>Son vizit</th></tr>
+      <tr><td><b>Nərmin Hüseynova</b></td><td>Pediatr</td><td>12 saylı Uşaq Poliklinikası</td><td>Günay Əliyeva</td><td>22.12</td></tr>
+      <tr><td><b>Səbinə Qasımova</b></td><td>Ginekoloq</td><td>Nümunə Klinika</td><td>Rauf Səfərov</td><td>19.12</td></tr>
+      <tr><td><b>Fuad Rzayev</b></td><td>Nevropatoloq</td><td>3 saylı Xəstəxana</td><td>Lalə Kərimova</td><td>—</td></tr></table>
+  </section>
+
+  <!-- 4. App -->
+  <section id="s4" class="hidden">
+    <div class="block" style="margin-bottom:16px"><h1>Tətbiq: «Daha çox → Sorğularım»</h1><div class="sub" style="margin:0">Agentin göndərdiyi bütün sorğular bir siyahıda: nə vaxt göndərib, nə gözləyir, nə qəbul və ya rədd olunub və niyə.</div></div>
+    <div class="phones">
+      <div><div class="phone"><div class="screen">
+        <div class="pbar"><small>Route Field</small><b>Daha çox</b></div>
+        <div class="pbody"><div class="menu">
+          <div><span class="ic">🔔</span>Bildirişlər</div>
+          <div class="on"><span class="ic">📨</span>Sorğularım<span class="badge">3 gözləyir</span></div>
+          <div><span class="ic">💬</span>Komanda mesajları</div><div><span class="ic">🧭</span>Vizitlər</div>
+          <div><span class="ic">📍</span>GPS tarixçəsi</div><div><span class="ic">👤</span>Profil</div></div></div>
+        <div class="tabs"><span>Bu gün</span><span>Marşrut</span><span>Müştərilər</span><span>Tapşırıqlar</span><span class="on">Daha çox</span></div>
+      </div></div><div class="cap">«Daha çox» içində yeni sətir</div></div>
+
+      <div><div class="phone"><div class="screen">
+        <div class="pbar"><small>Daha çox</small><b>Sorğularım</b></div>
+        <div class="pbody">
+          <div class="ptabs"><span class="on">Hamısı</span><span>Gözləyir · 3</span><span>Qəbul · 5</span><span>Rədd · 1</span></div>
+          <div class="pcard"><div style="display:flex;justify-content:space-between"><b>🩺 Yeni həkim</b><span class="chip wait">Gözləyir</span></div><small>Aysel Məmmədli · Pediatr · Nümunə Klinika</small><small>Bu gün 10:42</small></div>
+          <div class="pcard"><div style="display:flex;justify-content:space-between"><b>🏥 İş yeri dəyişib</b><span class="chip wait">Gözləyir</span></div><small>Nərmin Hüseynova → 12 saylı Uşaq Poliklinikası</small><small>Dünən 16:05</small></div>
+          <div class="pcard"><div style="display:flex;justify-content:space-between"><b>📍 Xəritədə yer</b><span class="chip wait">Gözləyir</span></div><small>3 saylı Xəstəxana · siz 40 m məsafədə idiniz</small><small>Dünən 11:20</small></div>
+          <div class="pcard"><div style="display:flex;justify-content:space-between"><b>🩺 Yeni həkim</b><span class="chip bad">Rədd edildi</span></div><small>Fuad Rzayev · Nevropatoloq</small><small style="color:var(--bad)">Səbəb: bazada artıq var (DNP.0201)</small></div>
+          <div class="pcard"><div style="display:flex;justify-content:space-between"><b>📍 Yeni yer</b><span class="chip ok">Qəbul edildi</span></div><small>Nümunə Aptek 7 · Xətai</small><small>22.12</small></div>
+        </div>
+        <div class="tabs"><span>Bu gün</span><span>Marşrut</span><span>Müştərilər</span><span>Tapşırıqlar</span><span class="on">Daha çox</span></div>
+      </div></div><div class="cap">Hamısı bir siyahıda, statusla və rədd səbəbi ilə</div></div>
+
+      <div><div class="phone"><div class="screen">
+        <div class="pbar"><small>Sorğularım</small><b>İş yeri dəyişib</b></div>
+        <div class="pbody">
+          <div class="pcard"><b>Nərmin Hüseynova</b><small>Pediatr</small></div>
+          <div class="pcard"><small>Əvvəl</small><b style="text-decoration:line-through;color:var(--faint)">Nümunə Klinika</b><small>İndi</small><b>12 saylı Uşaq Poliklinikası</b></div>
+          <div class="pcard"><small>Göndərilib</small><b>Dünən 16:05</b><small>Kim baxacaq</small><b>Menecer: Elvin Məmmədov</b></div>
+          <div class="pcard" style="background:var(--warnbg)"><b style="color:#9a3412">Gözləyir</b><small>Qərar veriləndə bildiriş gələcək.</small></div>
+        </div>
+        <div class="tabs"><span>Bu gün</span><span>Marşrut</span><span>Müştərilər</span><span>Tapşırıqlar</span><span class="on">Daha çox</span></div>
+      </div></div><div class="cap">Sorğuya basanda — nə dəyişir və kim baxacaq</div></div>
+    </div>
+  </section>
+  </main>
+</div>
+</div>
+<div class="toast hidden" id="toast"><span id="toastText"></span><button id="undo">Geri al</button></div>
+
+<script>
+const REQ = [
+  { id:1, kind:"doctor", st:"wait", icon:"🩺", title:"Yeni həkim: Aysel Məmmədli", sub:"Pediatr · Nümunə Klinika (Nəsimi)", agent:"Günay Əliyeva", at:"Bu gün 10:42",
+    dup:{ text:"Bazada oxşar həkim var: Aysel Məmmədli · Pediatr · Bakı Uşaq Mərkəzi · agent Rauf Səfərov (DPE.0233)" } },
+  { id:2, kind:"workplace", st:"wait", icon:"🏥", title:"İş yeri dəyişib: Nərmin Hüseynova", sub:"Nümunə Klinika → 12 saylı Uşaq Poliklinikası", agent:"Günay Əliyeva", at:"Dünən 16:05",
+    was:["Nümunə Klinika","12 saylı Uşaq Poliklinikası"] },
+  { id:3, kind:"place", st:"wait", icon:"📍", title:"Xəritədə yer: 3 saylı Xəstəxana", sub:"Agent yerində idi · 40 m", agent:"Rauf Səfərov", at:"Dünən 11:20", map:true },
+  { id:4, kind:"doctor", st:"wait", icon:"🩺", title:"Yeni həkim: Kamran Əlizadə", sub:"Kardioloq · Mərkəzi Klinika", agent:"Lalə Kərimova", at:"Dünən 09:14" },
+  { id:5, kind:"data", st:"wait", icon:"✏️", title:"Həkim məlumatı: Leyla Babayeva", sub:"Telefon dəyişib", agent:"Lalə Kərimova", at:"24.12", was:["+994 50 000 00 01","+994 55 000 00 02"] },
+  { id:6, kind:"route", st:"wait", icon:"🗺️", title:"Marşrut dəyişikliyi: 29.12", sub:"2 nöqtə əlavə, 1 nöqtə çıxarılıb", agent:"Rauf Səfərov", at:"24.12" },
+  { id:7, kind:"place", st:"wait", icon:"🏪", title:"Yeni yer: Nümunə Aptek 9", sub:"Xətai · Babək pr.", agent:"Günay Əliyeva", at:"23.12", map:true },
+  { id:8, kind:"doctor", st:"done", icon:"🩺", title:"Yeni həkim: Fuad Rzayev", sub:"Nevropatoloq", agent:"Lalə Kərimova", at:"22.12", result:"bad", reason:"Bazada artıq var (DNP.0201)" },
+  { id:9, kind:"place", st:"done", icon:"🏪", title:"Yeni yer: Nümunə Aptek 7", sub:"Xətai", agent:"Günay Əliyeva", at:"22.12", result:"ok" },
+]
+let kind = "all", st = "wait", picked = 1
+const $ = (s) => document.querySelector(s)
+function render() {
+  const q = $("#q").value.trim().toLowerCase(), ag = $("#agent").value
+  const rows = REQ.filter((r) => (kind === "all" || r.kind === kind) && r.st === st && (!ag || r.agent === ag) && (!q || (r.title + r.sub + r.agent).toLowerCase().includes(q)))
+  $("#list").innerHTML = rows.length ? rows.map((r) => `<button class="item ${r.id === picked ? "on" : ""}" data-id="${r.id}"><span class="ki">${r.icon}</span><span><b>${r.title}</b><small>${r.sub}</small><small>👤 ${r.agent}</small></span><span class="r">${r.at}${r.dup ? '<span class="chip wait">Oxşarı var</span>' : ""}${r.result === "ok" ? '<span class="chip ok">Qəbul</span>' : r.result === "bad" ? '<span class="chip bad">Rədd</span>' : ""}</span></button>`).join("") : `<div class="empty">Bu süzgəclə sorğu yoxdur.</div>`
+  const r = rows.find((x) => x.id === picked) || rows[0]
+  if (!r) { $("#detail").innerHTML = `<div class="sub">Sorğu seçin.</div>`; return }
+  picked = r.id
+  $("#list").querySelectorAll(".item").forEach((b) => b.classList.toggle("on", +b.dataset.id === r.id))
+  $("#detail").innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="ki" style="width:42px;height:42px;border-radius:12px;background:var(--row);display:grid;place-items:center;font-size:20px">${r.icon}</span><div><h2>${r.title}</h2><div class="sub" style="margin:0">${r.sub}</div></div></div>
+    <div class="dl"><span class="k">Agent</span><span>${r.agent}</span><span class="k">Göndərilib</span><span>${r.at}</span></div>
+    ${r.was ? `<div class="was"><s>${r.was[0]}</s><span class="arrow">↓</span><b>${r.was[1]}</b></div>` : ""}
+    ${r.map ? `<div class="map"><i style="left:46%;top:40%;background:var(--accent)"></i><i style="left:54%;top:52%;background:#2563eb"></i></div><div class="sub" style="margin:0;font-size:12.5px">Narıncı — agentin göndərdiyi yer, göy — agentin özü olduğu yer.</div>` : ""}
+    ${r.dup ? `<div class="dup"><b>⚠ ${r.dup.text}</b><div class="actions"><button class="btn small">Bu odur — agentə bağla</button><button class="btn small">Başqa həkimdir — yeni yarat</button></div></div>` : ""}
+    ${r.st === "wait" ? `<div class="actions"><button class="btn main">Təsdiq et</button><button class="btn bad">Rədd et…</button><button class="btn">Agentə sual</button></div>` : `<div class="dl"><span class="k">Qərar</span><span>${r.result === "ok" ? "Qəbul edildi" : "Rədd edildi: " + r.reason}</span></div>`}`
+}
+$("#list").addEventListener("click", (e) => { const b = e.target.closest(".item"); if (b) { picked = +b.dataset.id; render() } })
+$("#kinds").addEventListener("click", (e) => { const b = e.target.closest(".tile"); if (!b) return; kind = b.dataset.kind; document.querySelectorAll("#kinds .tile").forEach((t) => t.classList.toggle("on", t === b)); render() })
+$("#status").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st = b.dataset.st; document.querySelectorAll("#status button").forEach((t) => t.classList.toggle("on", t === b)); render() })
+$("#q").addEventListener("input", render); $("#agent").addEventListener("change", render)
+render()
+
+// doctor card
+let agents = [{ name:"Günay Əliyeva", role:"Əsas agent", since:"06.11.2026" }, { name:"Rauf Səfərov", role:"İkinci agent", since:"02.12.2026" }]
+let lastRemoved = null
+function renderAgents() {
+  $("#agents").innerHTML = agents.map((a, i) => `<div class="agent"><div class="av">${a.name.split(" ").map((w) => w[0]).join("")}</div><div class="t"><b>${a.name}</b><small>${a.role} · ${a.since}-dən</small></div>${i > 0 ? `<button class="btn small" data-main="${i}">Əsas et</button>` : '<span class="chip ok">Əsas</span>'}<button class="btn small bad" data-rm="${i}">Ayır</button></div>`).join("") || `<div class="empty">Bu həkimə agent bağlı deyil.</div>`
+}
+$("#agents").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-rm]"), mk = e.target.closest("[data-main]")
+  if (rm) { lastRemoved = agents.splice(+rm.dataset.rm, 1)[0]; if (agents[0]) agents[0].role = "Əsas agent"; toast(`${lastRemoved.name} ayrıldı`) }
+  if (mk) { const a = agents.splice(+mk.dataset.main, 1)[0]; agents.forEach((x) => x.role = "İkinci agent"); a.role = "Əsas agent"; agents.unshift(a) }
+  renderAgents()
+})
+$("#addBtn").addEventListener("click", () => { const v = $("#addAgent").value; if (!v || agents.some((a) => a.name === v)) return; agents.push({ name:v, role: agents.length ? "İkinci agent" : "Əsas agent", since:"28.12.2026" }); renderAgents(); toast(`${v} əlavə edildi`) })
+function toast(t) { $("#toastText").textContent = t; $("#toast").classList.remove("hidden"); clearTimeout(window.__t); window.__t = setTimeout(() => $("#toast").classList.add("hidden"), 5000) }
+$("#undo").addEventListener("click", () => { if (lastRemoved) { agents.push(lastRemoved); lastRemoved = null; renderAgents() } $("#toast").classList.add("hidden") })
+renderAgents()
+
+// clients filters
+const active = new Set()
+document.querySelectorAll(".barrow[data-f]").forEach((b) => b.addEventListener("click", () => { const f = b.dataset.f; active.has(f) ? active.delete(f) : active.add(f); b.classList.toggle("on"); renderActive() }))
+function renderActive() {
+  $("#active").innerHTML = active.size ? [...active].map((f) => `<span class="f">${f} <button data-x="${f}">✕</button></span>`).join("") + `<span class="sub" style="margin:0">· tapıldı: ${Math.max(12, 380 - active.size * 140)}</span>` : `<span class="sub" style="margin:0">Süzgəc yoxdur — bütün müştərilər.</span>`
+}
+$("#active").addEventListener("click", (e) => { const x = e.target.closest("[data-x]"); if (!x) return; active.delete(x.dataset.x); document.querySelectorAll(`.barrow[data-f="${x.dataset.x}"]`).forEach((b) => b.classList.remove("on")); renderActive() })
+
+// screen switch
+function go(id) { ["s1","s2","s3","s4"].forEach((s) => $("#" + s).classList.toggle("hidden", s !== id)); document.querySelectorAll(".switch button").forEach((b) => b.classList.toggle("on", b.dataset.go === id)); document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.nav === id)) }
+document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)))
+document.querySelectorAll(".nav a[data-nav]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); go(a.dataset.nav) }))
+</script>
+</body></html>

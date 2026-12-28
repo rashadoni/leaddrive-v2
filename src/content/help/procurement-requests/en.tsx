@@ -38,19 +38,19 @@ export default function ProcurementRequestsHelpEn() {
       <HelpSection title="Step by step: quotes and the order">
         <HelpStep n={1}>
           <p>Open the request and press <HelpKey>Take</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you'll see">The status becomes «In purchasing» and the request is yours.</HelpCallout>
+          <HelpCallout kind="see" label="What you'll see">The top of the card says «Supplier prices are needed» and the request is yours. The dark band always says how the request stands, and its light button is what to do now.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p><HelpKey>Add quote</HelpKey>: pick the supplier, fill in <HelpKey>Lead time, days</HelpKey>, <HelpKey>Terms</HelpKey> and the <HelpKey>Price per unit</HelpKey> of every line.</p>
-          <HelpCallout kind="see" label="What you'll see">The quote becomes a column of the table; each row's best price is highlighted green, each quote's total is at the bottom.</HelpCallout>
+          <HelpCallout kind="see" label="What you'll see">The quote becomes a column of the table; each row's lowest price is highlighted green (only prices in one currency are compared), each quote's total is at the bottom. «2 of 3 lines» means the supplier did not price everything, so the total looks smaller.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Under the winning quote press <HelpKey>Make order</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you'll see">A draft purchase order is created and listed under «Orders from this request»; the request becomes «Ordered».</HelpCallout>
+          <p>Press the light <HelpKey>Order from …</HelpKey> button — it offers the supplier who costs least for every line — or <HelpKey>Make order</HelpKey> under another quote, and confirm.</p>
+          <HelpCallout kind="see" label="What you'll see">A draft purchase order is created and listed under «Orders from this request»; the request becomes «Ordered». When the supplier is late the band says so in red; when everything has arrived it offers to close the request.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpCallout kind="tip">No need to delete a quote you don't want — press <HelpKey>Reject</HelpKey>, and <HelpKey>Restore</HelpKey> brings it back.</HelpCallout>
+      <HelpCallout kind="tip">No need to delete a quote you don't want — press <HelpKey>Reject</HelpKey>, and <HelpKey>Restore</HelpKey> brings it back. Cancelling a request or closing it early is under <HelpKey>More</HelpKey>.</HelpCallout>
 
       <HelpCallout kind="warning">If the deal changes after the request was sent (quantity, line, a change the customer approved), the request is flagged «the deal changed — check» and purchasing is notified.</HelpCallout>
 

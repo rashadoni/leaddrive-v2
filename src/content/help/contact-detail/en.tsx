@@ -10,10 +10,10 @@ export default function ContactdetailHelpEn() {
 
       <HelpSection title="What the card is made of">
         <dl className="rounded-md border p-3">
-          <HelpDef term="The customer's path">The line under the name: the main turns from the first request to today. The last point is where you stand now.</HelpDef>
-          <HelpDef term="Do this now">The most important thing, chosen by the card, and why. The order: an unhappy review, an unanswered question, an overdue ticket, a debt, a silent quote, a task, a birthday. The rest wait under it in «Then», and you may press them without waiting.</HelpDef>
+          <HelpDef term="The customer's path">The line at the bottom of the dark band: the main turns from the first request to today. The last point is where you stand now.</HelpDef>
+          <HelpDef term="Do this now">The large line and the light button in the dark band: the most important thing, chosen by the card, and why. The order: an unhappy review, an unanswered question, an overdue ticket, a debt, a silent quote, a task, a birthday. The rest wait under it in «Then», and you may press them without waiting.</HelpDef>
           <HelpDef term="A number from 0 to 100">How things stand. The reasons are written beside it: when a reason is gone, the number rises. There is no number while nothing has happened with the customer yet.</HelpDef>
-          <HelpDef term="About this customer">Conversation, reviews, money, quote, deals, tasks, meetings, contract, loyalty. What is empty is not shown and can be added from «Not yet, you can add».</HelpDef>
+          <HelpDef term="Blocks under the band">Conversation, reviews, money, quote, deals, tasks, meetings, contract, loyalty. What is empty is not shown and can be added from «Not yet, you can add».</HelpDef>
           <HelpDef term="History">Calls, messages, sales, payments, meetings and reviews in one list. If the person was a lead before, the records of that time are here too.</HelpDef>
           <HelpDef term="More about them">At the bottom: contracts, identity document, website actions, activity in 3 months, what to offer.</HelpDef>
         </dl>
@@ -59,7 +59,7 @@ export default function ContactdetailHelpEn() {
 
       <HelpSection title="Correct the details"><p>Press <HelpKey>Edit</HelpKey> at the top right. Search for the company, or create it right there. Beside an empty field, such as <HelpKey>Add the birthday</HelpKey>, there is a button that opens the same window.</p></HelpSection>
 
-      <HelpCallout kind="tip"><p>Opening the card for the first time? Press <HelpKey>How does it work?</HelpKey> and it shows its parts one by one. The question mark beside a block's name says what the block is.</p></HelpCallout>
+      <HelpCallout kind="tip"><p>Opening the card for the first time? Press <HelpKey>More</HelpKey> at the top right, then <HelpKey>How does it work?</HelpKey>, and it shows its parts one by one. The question mark beside a block's name says what the block is.</p></HelpCallout>
       <HelpCallout kind="warning"><p>The number is built only from what the card shows: reviews, unanswered questions, debt, open tickets and the last contact. It is not an opinion of AI and is never sent to the customer.</p></HelpCallout>
       <HelpCallout kind="security"><p>Which fields you see and change depends on your role. The whole identity document is seen only by those who may change contacts; others see the last three characters of the FİN. What was said on an employee's recorded call is seen only by the manager and that employee.</p></HelpCallout>
     </div>

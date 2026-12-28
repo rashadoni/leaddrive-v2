@@ -1,5 +1,8 @@
+import { dayOf } from "@/components/record-card/numbers"
 import { isClosedStatus } from "@/lib/tasks/status"
 import { pipeStatusBucket } from "@/lib/tasks/status-pipeline"
+
+export { dayOf }
 
 export interface CardStage { key: string; label: string; columnKey?: string }
 export interface CardCheck { id: string; title: string; completed: boolean }
@@ -9,11 +12,6 @@ export type TaskGroup = "new" | "work" | "late" | "done" | "off"
 
 const DAY = 86_400_000
 const dayNumber = (day: string): number => Date.parse(`${day}T00:00:00Z`) / DAY
-
-/** The calendar day a stored value means. A form keeps a day as midnight UTC; a moment is the person's own day. */
-export function dayOf(value: string): string {
-  return value.length === 10 || /T00:00:00(\.0+)?Z$/.test(value) ? value.slice(0, 10) : new Date(value).toLocaleDateString("en-CA")
-}
 
 /** Whole calendar days from `today` to `due` (both as a form keeps them); negative — the day is behind. */
 export function daysTo(due: string | null, today: string): number | null {

@@ -14,6 +14,8 @@ interface RouteApprovalQueueProps {
   orgId?: string
   active: boolean
   onChanged: () => void
+  /** One request alone, without the queue's header — «Sorğular» shows it beside its list. */
+  only?: string
 }
 
 interface RouteChangeRequest {
@@ -41,7 +43,7 @@ interface RouteChangeRequest {
   } | null
 }
 
-export function MtmRouteApprovalQueue({ orgId, active, onChanged }: RouteApprovalQueueProps) {
+export function MtmRouteApprovalQueue({ orgId, active, onChanged, only }: RouteApprovalQueueProps) {
   const t = useTranslations("mtmRoutesPage")
   const locale = useLocale()
   const [requests, setRequests] = useState<RouteChangeRequest[]>([])
@@ -93,8 +95,8 @@ export function MtmRouteApprovalQueue({ orgId, active, onChanged }: RouteApprova
   }
 
   return (
-    <section id="mtm-route-approval-queue" className="border-y border-border bg-card">
-      <div className="border-b border-border px-4 py-3">
+    <section id="mtm-route-approval-queue" className={only ? "bg-card" : "border-y border-border bg-card"}>
+      <div className={only ? "hidden" : "border-b border-border px-4 py-3"}>
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-primary" />
           <h2 className="text-sm font-semibold">{t("approvalQueue")}</h2>
@@ -103,14 +105,14 @@ export function MtmRouteApprovalQueue({ orgId, active, onChanged }: RouteApprova
       </div>
 
       {loading ? <div className="h-32 animate-pulse bg-muted/30" /> : null}
-      {!loading && requests.length === 0 ? (
+      {!loading && requests.length === 0 && !only ? (
         <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
           <Check className="h-5 w-5" /> {t("noApprovals")}
         </div>
       ) : null}
 
       <div className="divide-y divide-border">
-        {requests.map((request) => {
+        {(only ? requests.filter((item) => item.id === only) : requests).map((request) => {
           const needsComment = !comments[request.id]?.trim()
           const latestOutcome = request.evidence?.outcomes.at(-1) ?? null
           return (
