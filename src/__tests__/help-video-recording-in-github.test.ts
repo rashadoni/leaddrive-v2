@@ -228,9 +228,9 @@ describe("who films what", () => {
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
-    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
-    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 5, 5, 5, 5])
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 1, 5, 5, 1, 5, 5, 1])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")

@@ -21,7 +21,7 @@ const file = async (p, h, near, input, path) => { await show(p, h, near); await 
 const v = (az, ru, en) => ({ az, ru, en });
 
 const FILES = process.env.FILM_FILES_DIR || "video/.tmp-guides/files";
-const STATEMENT = `${FILES}/cixaris-son-hefte.csv`, PAPER = `${FILES}/hesab-RC-0931.pdf`;
+const STATEMENT = `${FILES}/cixaris-son-hefte.csv`, ONE_TRANSFER = `${FILES}/cixaris-bir-kocurme.csv`, PAPER = `${FILES}/hesab-RC-0931.pdf`;
 /** The month before the day of the take: the whole of it stands in the panel. */
 const now = new Date(Date.now() + 4 * 3600_000);
 const LAST_MONTH = tid(`month-${((now.getUTCMonth() + 11) % 12) + 1}`);
@@ -426,6 +426,58 @@ export default {
     ],
   },
 
+  // ── One transfer for several invoices ─────────────────────────────────────
+  "finance-bank-many": {
+    route: "/finance/bank", title: v("Bir köçürmə, bir neçə hesab", "Один перевод за несколько счетов", "One Transfer, Several Invoices"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("bank-hero"),
+        voice: v("Müştəri iki hesabı bir köçürmə ilə ödəyəndə pulu hesablara əllə bölmək lazım deyil. Bank çıxarışını yükləyirik.",
+          "Когда клиент оплатил два счёта одним переводом, делить деньги вручную не нужно. Загружаем выписку банка.",
+          "When a customer pays two invoices with one transfer, you do not have to divide the money by hand. We upload the bank statement."),
+        do: async (p, l, h) => { await h.holdUntil(0.6); await press(p, h, tid("bank-upload")); await waitFor(p, tid("choose-file")); await file(p, h, tid("choose-file"), tid("statement-file"), ONE_TRANSFER); await waitFor(p, tid("hero-answer"), 20000); },
+      },
+      {
+        voice: v("Pulu bir kafe göndərib. Bank təyinatda iki hesabın nömrəsini yazıb, ona görə proqram ikisini də özü işarələdi.",
+          "Деньги прислало кафе. Банк написал в назначении номера двух счетов, поэтому программа сама отметила оба.",
+          "The money came from a café. The bank wrote two invoice numbers in the purpose, so the program ticked both of them itself."),
+        do: async (p, l, h) => { await press(p, h, tid("hero-answer")); await waitFor(p, tid("split-ask")); await show(p, h, tid("bank-slip")); await h.holdUntil(0.6); await h.moveTo([`${tid("split-doc")} >> nth=0`]); await h.holdUntil(0.8); await h.moveTo([`${tid("split-doc")} >> nth=1`]); },
+      },
+      {
+        voice: v("Rəngli zolaq pulun necə bölündüyünü göstərir. Hər iki hesab tam bağlanır, zolağın sonundakı pul isə artıq qalır. İşarələri özünüz də dəyişə bilərsiniz.",
+          "Цветная полоса показывает, как делятся деньги. Оба счёта закрываются полностью, а деньги в конце полосы остаются лишними. Галочки можно менять самому.",
+          "The coloured bar shows how the money is divided. Both invoices are paid in full, and the money at the end of the bar is left over. You can change the ticks yourself."),
+        do: async (p, l, h) => { await show(p, h, tid("split-bar")); await h.holdUntil(0.34); await h.moveTo([`${tid("split-share")} >> nth=0`]); await h.holdUntil(0.56); await h.moveTo([tid("split-left")]); await h.holdUntil(0.92); },
+      },
+      {
+        voice: v("Artıq pulun nə olduğunu siz deyirsiniz: avans, başqa gəlir və ya geri qaytarılacaq pul. Biz avans seçirik.",
+          "Что это за лишние деньги, говорите вы: аванс, другой доход или то, что вернёте. Выбираем аванс.",
+          "You say what the extra money is: an advance, other income, or money to be returned. We choose the advance."),
+        do: async (p, l, h) => { await show(p, h, tid("split-rest")); await h.holdUntil(0.44); await h.moveTo([tid("split-rest-income")]); await h.holdUntil(0.6); await h.moveTo([tid("split-rest-surplus")]); await h.holdUntil(0.82); await press(p, h, tid("split-rest-advance")); },
+      },
+      {
+        voice: v("Bir düymə, və hər hesab öz ödənişini aldı, günü də bankdakı gündür. Səhv etmisinizsə, «Səhvdir, hamısını geri al» hər şeyi əvvəlki yerinə qaytarır.",
+          "Одна кнопка, и каждый счёт получил свою оплату тем днём, что стоит в банке. Ошиблись — «Ошибка, вернуть всё» вернёт всё как было.",
+          "One button, and each invoice has got its own payment, on the bank's day. If you made a mistake, A mistake, take it all back puts everything as it was."),
+        do: async (p, l, h) => { await h.holdUntil(0.04); await press(p, h, tid("split-save")); await waitFor(p, tid("split-done")); await top(p); await show(p, h, tid("split-done")); await h.holdUntil(0.7); await h.moveTo([tid("split-undo")]); },
+      },
+      {
+        route: "/invoices/create", ready: "#invoice-company",
+        voice: v("Avans itmir. Həmin müştəriyə növbəti hesabı yazırıq: müştərini seçirik, kataloqdan xidməti əlavə edirik, məktuba baxırıq və göndəririk.",
+          "Аванс не потеряется. Пишем этому же клиенту следующий счёт: выбираем клиента, добавляем услугу из каталога, просматриваем письмо и отправляем.",
+          "The advance is not lost. We write the same customer the next invoice: we choose the customer, add a service from the catalogue, look at the letter and send it."),
+        do: async (p, l, h) => { await customer(p, h, "Sahil", 0.26); await press(p, h, LINES("Vizit kart")); await h.holdUntil(0.6); await press(p, h, tid("form-send")); await waitFor(p, tid("write-go"), 20000); await press(p, h, tid("write-go")); await h.sleep(900); },
+      },
+      {
+        voice: v("Hesabın kartı avansı özü xatırladır. Avansdan yazırıq: hesab ödənildi, qalan avans isə növbəti hesabı gözləyir. Bankda heç nə dəyişmir, bu pul artıq gəlmişdi.",
+          "Карточка счёта сама напоминает об авансе. Записываем из аванса: счёт оплачен, а остаток аванса ждёт следующего. В банке ничего не меняется, эти деньги уже пришли.",
+          "The invoice's card reminds you of the advance itself. We use it: the invoice is paid, and what is left of the advance waits for the next one. Nothing changes in the bank; this money had already come."),
+        do: async (p, l, h) => { await waitFor(p, tid("advance-strip"), 15000); await show(p, h, tid("advance-strip")); await h.holdUntil(0.3); await press(p, h, tid("advance-use")); await h.sleep(1200); await top(p); await h.moveTo([tid("card-state")]); await h.holdUntil(0.94); },
+      },
+    ],
+  },
+
   // ── Funds ─────────────────────────────────────────────────────────────────
   "finance-funds": {
     route: "/finance?tab=funds", title: v("Fondlar", "Фонды", "Funds"),
@@ -485,10 +537,10 @@ export default {
       },
       {
         route: customerLink, ready: "#invoice-title",
-        voice: v("Müştəri linki açanda bunu görür: nəyə görə, nə qədər və nə vaxta qədər. Heç bir giriş lazım deyil, telefonda da açılır.",
-          "Вот что видит клиент, когда открывает ссылку: за что, сколько и до какого дня. Входить никуда не нужно, на телефоне тоже открывается.",
-          "This is what the customer sees on opening the link: what for, how much and by when. There is nothing to sign in to, and it opens on a phone too."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo(["#invoice-title"]); await h.holdUntil(0.92); },
+        voice: v("Müştəri linki açanda bunu görür: nəyə görə, nə qədər və nə vaxta qədər. Heç bir giriş lazım deyil. Hesabı öz mühasibinə vermək istəyirsə, PDF-ini elə buradan yükləyir.",
+          "Вот что видит клиент, когда открывает ссылку: за что, сколько и до какого дня. Входить никуда не нужно. Если счёт нужен его бухгалтеру, PDF можно скачать прямо здесь.",
+          "This is what the customer sees on opening the link: what for, how much and by when. There is nothing to sign in to. If their accountant needs the invoice, the PDF can be downloaded right here."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await h.moveTo(["#invoice-title"]); await h.holdUntil(0.78); await show(p, h, "a[href*='/pdf']"); await h.holdUntil(0.94); },
       },
       {
         route: "/invoices", ready: tid("invoice-row"),

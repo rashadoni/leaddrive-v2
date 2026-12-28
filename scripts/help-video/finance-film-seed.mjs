@@ -190,8 +190,8 @@ async function money() {
 
   // ── The day of the films ──
   bank.length = 0;
-  await invoice("Sahil Kafe MMC", "Reklam lövhəsi", 1000, day(-35), day(-20));
-  await invoice("Sahil Kafe MMC", "Menyu çapı", 250, day(-5), day(10));
+  const sign = await invoice("Sahil Kafe MMC", "Reklam lövhəsi", 1000, day(-35), day(-20));
+  const menu = await invoice("Sahil Kafe MMC", "Menyu çapı", 250, day(-5), day(10));
   await invoice("Xəzər Otel MMC", "Sosial şəbəkə idarəsi və fotosessiya", 2500, day(-21), day(-6));
   const market = await invoice("Bərəkət Market MMC", "Bayram aksiyası üçün materiallar", 850, day(-11), day(4));
   await invoice("Nərgiz Studiyası MMC", "Vizit kartlar", 300, day(-10), day(5));
@@ -221,6 +221,10 @@ async function money() {
     { on: day(-5), out: 12.4, about: `Bank xidmət haqqı, ${monthName(TODAY)}` },
     { on: day(-4), out: 86, who: "Yol Petrol MMC", about: "Yanacaq, kart 4821" },
     { on: day(-3), in: 1000, who: "Ağ Gəmi Restoranı MMC", about: "Ödəniş, birinci hissə" },
+  ], past.closing);
+  // For the film about one transfer for several invoices alone: two of them paid at once, and some money over.
+  statement("cixaris-bir-kocurme.csv", [
+    { on: day(-2), in: cents(sign.total + menu.total + 325), who: "Sahil Kafe MMC", voen: voen("Sahil Kafe MMC"), about: `${sign.number} və ${menu.number} üzrə ödəniş` },
   ], past.closing);
 }
 
