@@ -281,46 +281,73 @@ export default {
   // ── The same invoice every month ──────────────────────────────────────────
   "finance-recurring": {
     route: "/invoices?view=monthly", title: v("Hər ay eyni hesab", "Один и тот же счёт каждый месяц", "The Same Invoice Every Month"),
-    posterAfterScene: 1,
+    posterAfterScene: 4,
     scenes: [
       {
         ready: tid("monthly-row"),
-        voice: v("Eyni müştəriyə hər ay eyni hesabı yazırsınızsa, onu bir dəfə qurmaq bəsdir. «Hər ay» görünüşündə belə hesablar durur: kimə, nə qədər və növbətisi nə vaxt yaranacaq.",
-          "Если каждый месяц выставляете одному клиенту один и тот же счёт, настройте его один раз. В виде «Каждый месяц» стоят такие счета: кому, сколько и когда появится следующий.",
-          "If you send the same customer the same invoice every month, set it up once. The Every month view holds such invoices: for whom, how much, and when the next one will appear."),
-        do: async (p, l, h) => { await h.holdUntil(0.44); await show(p, h, `${tid("monthly-row")} >> nth=0`); await h.holdUntil(0.92); },
+        voice: v("Eyni müştəriyə hər ay eyni hesabı yazırsınızsa, onu bir dəfə qurmaq bəsdir. Yuxarıda növbəti ayda özü yazılan hesablar durur: cəmi nə qədər və hansı günlər. Aşağıda isə müştərilər.",
+          "Если каждый месяц выставляете одному клиенту один и тот же счёт, настройте его один раз. Сверху стоят счета, которые в следующем месяце создадутся сами: сколько всего и в какие дни. Ниже клиенты.",
+          "If you send the same customer the same invoice every month, set it up once. At the top are the invoices that will write themselves next month: how much in all, and on which days. Below are the customers."),
+        do: async (p, l, h) => { await h.holdUntil(0.36); await h.moveTo([tid("monthly-total")]); await h.holdUntil(0.78); await show(p, h, `${tid("monthly-row")} >> nth=0`); await h.holdUntil(0.95); },
       },
       {
-        route: "/invoices/create", ready: "#invoice-company",
-        voice: v("Yenisini adi hesab kimi yazırıq: müştərini tapırıq, kataloqdan xidməti seçirik.",
-          "Новый пишем как обычный счёт: находим клиента, выбираем услугу из каталога.",
-          "We write a new one like any other invoice: find the customer, choose the service from the catalogue."),
-        do: async (p, l, h) => { await customer(p, h, "Bərəkət", 0.45); await h.holdUntil(0.66); await press(p, h, LINES("Sosial şəbəkə idarəsi")); },
+        route: "/invoices/recurring/new", ready: "#monthly-company",
+        voice: v("Yenisini quraq. Müştərini tapırıq, kataloqdan xidməti seçirik, yanda hesab dərhal çəkilir. Hansı gün lazımdır? Ayın beşi.",
+          "Настроим новый. Находим клиента, выбираем услугу из каталога, и рядом сразу рисуется счёт. В какой день он нужен? Пятого числа.",
+          "Let us set up a new one. We find the customer, choose a service from the catalogue, and the invoice is drawn beside it at once. Which day do we need it on? The fifth."),
+        do: async (p, l, h) => {
+          await type(p, h, "#monthly-company", "Bərəkət", 0.3);
+          await waitFor(p, tid("company-picker-option"));
+          await h.click([`${tid("company-picker-option")}:has-text('Bərəkət')`]);
+          await h.holdUntil(0.46); await press(p, h, LINES("Sosial şəbəkə idarəsi"));
+          await h.holdUntil(0.8); await press(p, h, "#monthly-part-day [data-choice='5']");
+        },
       },
       {
-        voice: v("Ödəniş gününün altında «Hər ay təkrarlansın» düyməsi var. Yandırırıq: növbəti ayın hesabı qaralama kimi özü yaranacaq.",
-          "Под сроком оплаты есть переключатель «Повторять каждый месяц». Включаем: счёт следующего месяца появится сам, черновиком.",
-          "Under the day of payment there is a switch, Repeat every month. We turn it on: next month's invoice will appear by itself, as a draft."),
-        do: async (p, l, h) => { await show(p, h, "#form-monthly"); await h.holdUntil(0.48); await press(p, h, "#form-monthly"); },
-      },
-      {
-        voice: v("Qaralama saxlayırıq: bu ayın hesabı yazıldı, növbəti aylar isə cədvələ düşdü.",
-          "Сохраняем в черновик: счёт этого месяца записан, а следующие встали в расписание.",
-          "We keep it as a draft: this month's invoice is written, and the months to come are on the schedule."),
-        do: async (p, l, h) => { await h.holdUntil(0.05); await press(p, h, tid("form-save")); await waitFor(p, tid("card-hero"), 20000); await h.holdUntil(0.9); },
+        voice: v("Hesab necə getsin? «Özü getsin» seçsəniz, məktub həmin gün müştəriyə gedir. «Əvvəl mən baxım» isə qaralama yaradır və sizə bildiriş göndərir. Yanda yaxın tarixlər də yazılıb. Yaradırıq.",
+          "Как отправлять? «Пусть уходит сам»: в свой день письмо уходит клиенту. «Сначала посмотрю я»: появляется черновик, а вам приходит уведомление. Рядом стоят ближайшие даты. Создаём.",
+          "How does it go out? Let it go by itself: on its day the letter goes to the customer. I look first: a draft appears, and you are notified. The nearest dates stand beside it. We create it."),
+        do: async (p, l, h) => {
+          await h.holdUntil(0.12); await press(p, h, tid("send-goes")); await h.holdUntil(0.4); await h.moveTo([tid("send-waits")]);
+          await h.holdUntil(0.68); await show(p, h, tid("monthly-ahead")); await h.holdUntil(0.88); await press(p, h, tid("monthly-save"));
+          await waitFor(p, `${tid("monthly-row")}:has-text('Bərəkət')`, 20000);
+        },
       },
       {
         route: "/invoices?view=monthly", ready: tid("monthly-row"),
-        voice: v("Siyahıda yeni sətir göründü. Fasilə lazımdırsa, onu söndürün; yenidən yandıranda bu gündən davam edir, buraxılan aylar yığılmır.",
-          "В списке появилась новая строка. Нужен перерыв — выключите её; включите снова, и она продолжит с этого дня, пропущенные месяцы не накопятся.",
-          "A new line has appeared in the list. If you need a break, switch it off; switched on again, it goes on from that day, and the missed months do not pile up."),
-        do: async (p, l, h) => { await show(p, h, `${tid("monthly-row")}:has-text('Bərəkət')`); await h.holdUntil(0.42); await h.moveTo([`${tid("monthly-row")}:has-text('Bərəkət') [role=switch]`]); await h.holdUntil(0.9); },
+        voice: v("Müştərinin sətrində «Aç» basaq. Hər ay bir xanadır: yaşıl ödənilib, qırmızı gecikir, qabaqdakılar hələ yaranmayıb. Gecikən aya basanda «Xatırlat» düyməsi çıxır.",
+          "Нажмём «Открыть» в строке клиента. Каждый месяц стоит плиткой: зелёный оплачен, красный просрочен, а те, что впереди, ещё не созданы. У просроченного месяца есть кнопка «Напомнить».",
+          "Press Open in a customer's row. Every month is a tile: green is paid, red is late, and the ones ahead are not made yet. A late month has a Remind button."),
+        do: async (p, l, h) => {
+          await h.holdUntil(0.08); await press(p, h, `${tid("monthly-row")}:has-text('Nərgiz') ${tid("monthly-open")}`); await waitFor(p, tid("monthly-tiles"), 15000);
+          await h.holdUntil(0.34); await show(p, h, `${tid("monthly-tiles")} [data-state='paid'] >> nth=0`); await h.holdUntil(0.52); await press(p, h, `${tid("monthly-tiles")} [data-state='late'] >> nth=0`);
+          await h.holdUntil(0.84); await h.moveTo([tid("tile-remind")]); await h.holdUntil(0.96);
+        },
       },
       {
-        voice: v("«Dəyiş» basanda bir seçim də var: «Müştəriyə dərhal göndər». Onu işarələsəniz, hesab yaranan kimi məktubla gedir və sizdən heç nə istənilmir.",
-          "Под кнопкой «Изменить» есть ещё одна галочка: «Отправлять клиенту сразу». С ней счёт уходит письмом, как только появится, и от вас ничего не нужно.",
-          "Under Change there is one more tick: Send to the customer at once. With it the invoice goes out by email as soon as it appears, and nothing is asked of you."),
-        do: async (p, l, h) => { await press(p, h, `${tid("monthly-row")}:has-text('Bərəkət') a[href*='edit=']`); await waitFor(p, tid("recurring-auto-send"), 15000); await h.holdUntil(0.45); await show(p, h, tid("recurring-auto-send")); await h.holdUntil(0.9); },
+        voice: v("Qiymət dəyişir? «Qiyməti dəyiş» basırıq, yeni məbləği və hansı aydan işlədiyini yazırıq. O aya qədər hesablar əvvəlki qiymətlə gedir.",
+          "Меняется цена? Нажимаем «Изменить цену», пишем новую сумму и с какого месяца она действует. До этого месяца счета идут по прежней цене.",
+          "Is the price changing? Press Change the price, write the new sum and the month it holds from. Until that month the invoices keep the old price."),
+        do: async (p, l, h) => {
+          await top(p); await h.holdUntil(0.16); await press(p, h, tid("monthly-price")); await h.holdUntil(0.4); await type(p, h, "#monthly-new-price", "400", 0.56);
+          await press(p, h, `${tid("monthly-price-form")} [data-choice] >> nth=1`); await h.holdUntil(0.72); await press(p, h, tid("monthly-price-save")); await h.holdUntil(0.95);
+        },
+      },
+      {
+        voice: v("Bir ay iş yoxdursa, yalnız o ayı buraxırıq, növbəti hesab öz günündə gələcək. Tam dayandırmaq da bir düymədir, yaranmış hesablar yerində qalır.",
+          "Если месяц без работы, пропускаем только его, следующий счёт придёт в свой день. Остановить совсем тоже можно одной кнопкой, созданные счета остаются.",
+          "If there is no work for a month, we skip only that month, and the next invoice comes on its day. Stopping it altogether is one button too, and the invoices already made stay."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("monthly-skip")); await h.holdUntil(0.62); await h.moveTo([tid("monthly-stop")]); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/invoices?view=monthly", ready: tid("monthly-raise"),
+        voice: v("Qiymətləri hamıya birdən qaldırmaq üçün siyahıya qayıdırıq. Faizi və ayı seçirik, hər müştərinin əvvəlki və yeni məbləği görünür. İstəsəniz, müştərilərə məktub da gedir. Tətbiq edirik.",
+          "Чтобы поднять цены сразу всем, возвращаемся к списку. Выбираем процент и месяц: у каждого клиента видны прежняя и новая сумма. Если хотите, клиентам уйдёт и письмо. Применяем.",
+          "To raise prices for everybody at once, we go back to the list. We choose the per cent and the month: each customer shows the old sum and the new one. If you wish, a letter goes to the customers too. We apply it."),
+        do: async (p, l, h) => {
+          await h.holdUntil(0.14); await press(p, h, tid("monthly-raise")); await waitFor(p, tid("raise")); await h.holdUntil(0.4); await show(p, h, `${tid("raise")} label >> nth=1`);
+          await h.holdUntil(0.66); await show(p, h, tid("raise-tell")); await h.holdUntil(0.88); await press(p, h, tid("raise-go")); await h.holdUntil(0.98);
+        },
       },
     ],
   },
