@@ -464,10 +464,10 @@ export default {
       },
       {
         route: "/invoices/create", ready: "#invoice-company",
-        voice: v("Avans itmir. Həmin müştəriyə növbəti hesabı yazırıq və göndəririk.",
-          "Аванс не потеряется. Пишем этому же клиенту следующий счёт и отправляем.",
-          "The advance is not lost. We write the same customer the next invoice and send it."),
-        do: async (p, l, h) => { await customer(p, h, "Sahil", 0.4); await press(p, h, LINES("Vizit kart")); await h.holdUntil(0.7); await press(p, h, tid("form-send")); await waitFor(p, tid("write-go"), 20000); await press(p, h, tid("write-go")); await h.sleep(900); },
+        voice: v("Avans itmir. Həmin müştəriyə növbəti hesabı yazırıq: müştərini seçirik, kataloqdan xidməti əlavə edirik, məktuba baxırıq və göndəririk.",
+          "Аванс не потеряется. Пишем этому же клиенту следующий счёт: выбираем клиента, добавляем услугу из каталога, просматриваем письмо и отправляем.",
+          "The advance is not lost. We write the same customer the next invoice: we choose the customer, add a service from the catalogue, look at the letter and send it."),
+        do: async (p, l, h) => { await customer(p, h, "Sahil", 0.26); await press(p, h, LINES("Vizit kart")); await h.holdUntil(0.6); await press(p, h, tid("form-send")); await waitFor(p, tid("write-go"), 20000); await press(p, h, tid("write-go")); await h.sleep(900); },
       },
       {
         voice: v("Hesabın kartı avansı özü xatırladır. Avansdan yazırıq: hesab ödənildi, qalan avans isə növbəti hesabı gözləyir. Bankda heç nə dəyişmir, bu pul artıq gəlmişdi.",
