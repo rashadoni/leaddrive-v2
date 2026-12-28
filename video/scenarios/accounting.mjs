@@ -408,7 +408,7 @@ export default {
         voice: v("Səhvi sonra tapsanız, narahat olmayın: onu yeni ayın sənədi ilə düzəldirlər. Köhnə ayı açmaq da olar, bu barədə ayrıca dərs var.",
           "Нашли ошибку позже — не страшно: её исправляют документом нового месяца. Можно и открыть закрытый месяц, про это отдельный урок.",
           "If you find a mistake later, do not worry: it is corrected by a document of the new month. A closed month can also be opened, and there is a separate lesson about that."),
-        do: async (p, l, h) => { await show(p, h, tid("ban-dates")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await show(p, h, tid("ban-after")); await h.holdUntil(0.95); },
       },
     ],
   },
