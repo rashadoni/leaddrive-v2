@@ -628,7 +628,7 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
                 {shows("qualificationCategory") ? <DefinitionRow label={t("qualification")} value={contact.qualificationCategory} /> : null}
                 {shows("profile") ? <DefinitionRow label={t("profile")} value={contact.profile} /> : null}
                 <DefinitionRow label={t("masterCategory")} hint={t("hint.category")} value={contact.category} />
-                <DefinitionRow label={t("source")} value={contact.source} />
+                <DefinitionRow label={t("source")} value={contact.source && t.has(`sources.${contact.source}`) ? t(`sources.${contact.source}`) : contact.source} />
               </dl>
             </SectionCard>
 

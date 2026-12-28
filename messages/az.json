@@ -1282,8 +1282,8 @@
     "mtmSettings": "Parametrlər",
     "mtmAccess": "Giriş və icazələr",
     "mtmAnalytics": "Analitika",
-    "mtmLeaderboard": "Liderlik Cədvəli",
-    "mtmActivity": "Fəaliyyət Jurnalı",
+    "mtmLeaderboard": "Reytinq",
+    "mtmActivity": "Fəaliyyət jurnalı",
     "mtmReports": "Hesabatlar",
     "mtmAttendance": "İş vaxtının uçotu",
     "workforceToday": "İş vaxtı cədvəli və komanda",
@@ -16066,6 +16066,16 @@
     }
   },
   "mtmContactDetail": {
+    "sources": {
+      "IMPORT": "Fayldan yüklənib",
+      "EXCEL_IMPORT": "Excel faylından",
+      "FIELD_APPROVED": "Agent təklif edib, təsdiqlənib",
+      "CONTACT_CREATE_APPROVAL": "Agentin sorğusu ilə",
+      "REQUEST_APPROVAL": "Sorğu ilə",
+      "ADMIN": "Ofisdə əlavə edilib",
+      "MOBILE": "Tətbiqdən",
+      "API": "API ilə"
+    },
     "hint": {
       "toRoute": "Xəritədə marşrut planlayıcısı açılacaq — müştəri artıq məsul əməkdaşın marşrutunda olacaq. Günü seçib qalanlarını əlavə etmək qalır.",
       "unverified": "Bu kartın məlumatlarını hələ heç kim yoxlayıb təsdiqləməyib.",
@@ -18266,7 +18276,7 @@
       "remindedAgent": "Agent tətbiqdə mesajı aldı."
     },
     "widenedNotice": "«{from}» üçün ziyarət yoxdur — «{to}» göstərilir.",
-    "title": "Ziyarətlər",
+    "title": "Vizitlər",
     "subtitle": "Agentlərin ziyarətlərinə baxın: vaxt, yer, foto, imza",
     "subtitleAgent": "Hazırkı ziyarətiniz və ziyarət tarixçəniz",
     "subtitleNeutral": "Ziyarətlər: vaxt, yer, foto və nəticə",
@@ -18622,7 +18632,7 @@
       "delete": "Fotonu həmişəlik sil. Ondan əvvəl bir daha soruşacağıq; saxlanmalı olan fotoları silmək olmaz."
     },
     "widenedNotice": "«{from}» üçün foto yoxdur — «{to}» göstərilir.",
-    "title": "Şəkillər",
+    "title": "Fotolar",
     "subtitle": "Şəkil qalereyası və yoxlama sistemi",
     "noResults": "Şəkil tapılmadı",
     "all": "Hamısı",
@@ -19729,8 +19739,8 @@
       "export": "Səhifədə artıq yüklənmiş jurnal sətirlərini CSV-yə yüklə.",
       "violations": "Yalnız pozuntular: rəhbərin müştəri zonasından kənarda başlatdığı vizitlər və tətbiqə uğursuz girişlər."
     },
-    "title": "Aktivlik jurnalı",
-    "description": "Check-in/check-out və sahə aktivlik jurnalı",
+    "title": "Fəaliyyət jurnalı",
+    "description": "Vizitin başlanğıcı və sonu, sahədə hər hadisə",
     "export": "İxrac",
     "totalActivity": "Ümumi aktivlik",
     "checkIn": "Ziyarət başlanğıcı",

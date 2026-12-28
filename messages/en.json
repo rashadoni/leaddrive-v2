@@ -16070,6 +16070,16 @@
     }
   },
   "mtmContactDetail": {
+    "sources": {
+      "IMPORT": "Loaded from a file",
+      "EXCEL_IMPORT": "From an Excel file",
+      "FIELD_APPROVED": "Proposed by an agent, approved",
+      "CONTACT_CREATE_APPROVAL": "By an agent's request",
+      "REQUEST_APPROVAL": "By a request",
+      "ADMIN": "Added in the office",
+      "MOBILE": "From the app",
+      "API": "Through the API"
+    },
     "hint": {
       "toRoute": "Opens the route planner on a map with the client already on the responsible employee's route. Pick the day and add the rest.",
       "unverified": "Nobody has checked and confirmed this card's details yet.",
@@ -19733,8 +19743,8 @@
       "export": "Download as CSV the journal rows already loaded on the page.",
       "violations": "Only violations: visits started by a manager outside the client's zone, and failed sign-ins to the app."
     },
-    "title": "Activity Journal",
-    "description": "Check-in/check-out and field activity log",
+    "title": "Activity Log",
+    "description": "Where visits began and ended, everything in the field",
     "export": "Export",
     "totalActivity": "Total Activity",
     "checkIn": "Check-in",
