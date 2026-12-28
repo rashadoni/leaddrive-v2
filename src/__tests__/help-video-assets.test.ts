@@ -314,6 +314,25 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
   })
 
+  it("Service Desk: «Müraciətlər» plays the whole path, every screen its own film, in every language", () => {
+    // Filmed on 2026-12-28 over a made-up company, the day after the screens were redone.
+    const slugs = ["tickets", "ticket-detail", "complaints", "sla-policies", "skill-routing", "knowledge-base"]
+    const own = {
+      "/tickets/cmx7fnozm00fxkpeweuraqvia": "ticket-detail",
+      "/complaints": "complaints",
+      "/settings/sla-policies": "sla-policies",
+      "/support/skill-routing": "skill-routing",
+      "/knowledge-base": "knowledge-base",
+    }
+    for (const locale of LOCALES) {
+      const list = (path: string) => getHelpVideoPlaylist(getHelpVideoForPath(path, locale)!, locale).map((film) => film.slug)
+      expect(list("/tickets")).toEqual(slugs)
+      for (const [path, slug] of Object.entries(own)) expect(list(path), path).toEqual([slug])
+      for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(20)
+    }
+    expect(formatHelpVideoTitle("sla-policies", "ru")).toBe("Когда мы отвечаем клиенту")
+  })
+
   it("«Analytics»: the first screen plays the whole path, in every language", () => {
     // Filmed on 2026-12-25 over a made-up furniture workshop.
     const lists = {
@@ -404,10 +423,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-personnel-newcomer",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261228-service-desk",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261228-personnel-newcomer",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261228-service-desk",
     )
   })
 

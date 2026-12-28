@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-personnel-newcomer"
+const HELP_VIDEO_ASSET_VERSION = "20261228-service-desk"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -183,7 +183,16 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "surveys-send", routes: [] },
   { slug: "account-engagement", routes: ["/accounts/engagement"], helpSlugs: ["account-engagement"] },
   { slug: "ai-actions", routes: ["/ai/actions"], helpSlugs: ["ai-actions"] },
-  { slug: "tickets", routes: ["/tickets"] },
+  // Service Desk (filmed 2026-12-28 on a made-up company, the day after its screens were redone): «Müraciətlər», the
+  // module's first item, plays the whole path; each screen has its own. The last film is the knowledge base and what a
+  // customer sees of it in the portal.
+  {
+    slug: "tickets",
+    routes: ["/tickets"],
+    tour: true,
+    more: ["ticket-detail", "complaints", "sla-policies", "skill-routing", "knowledge-base"],
+  },
+  { slug: "ticket-detail", routes: ["/tickets/*"], helpSlugs: ["ticket-detail"] },
   {
     slug: "inbox-automation",
     routes: ["/inbox/automation"],
@@ -565,8 +574,12 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-payroll": "Personnel · Pay",
   "personnel-property": "Personnel · Company Property",
   "personnel-leaving": "Personnel · Leaving",
-  "skill-routing": "Skill Routing",
-  "sla-policies": "SLA Policies",
+  tickets: "Requests: Who Is Waiting for an Answer",
+  "ticket-detail": "A Request's Card: Answer and Solve",
+  complaints: "Complaints: the Most Dangerous First",
+  "knowledge-base": "The Knowledge Base & the Customer Portal",
+  "skill-routing": "Who Does What",
+  "sla-policies": "When We Answer the Customer",
   "voip-insights": "Conversation Intelligence",
   "voip-insights-call": "A Call's Card",
   "voip-insights-people": "Operators & the Quality Checklist",
@@ -759,6 +772,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-template-word": { az: "Word faylından şablon", ru: "Шаблон из Word" },
   "intake-forms": { az: "Qəbul formaları", ru: "Формы заявок" },
   "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
+  tickets: { az: "Müraciətlər: kim cavab gözləyir", ru: "Обращения: кто ждёт ответа" },
+  "ticket-detail": { az: "Müraciətin kartı: cavab və həll", ru: "Карточка обращения: ответ и решение" },
+  complaints: { az: "Şikayətlər: ən təhlükəlisi birinci", ru: "Жалобы: самая опасная первой" },
+  "knowledge-base": { az: "Bilik bazası və müştəri portalı", ru: "База знаний и портал клиента" },
+  "skill-routing": { az: "Kim nəyə baxır", ru: "Кто чем занимается" },
+  "sla-policies": { az: "Müştəriyə nə vaxt cavab veririk", ru: "Когда мы отвечаем клиенту" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
   deals: { az: "Sövdələşmələr", ru: "Сделки" },
   "deal-detail": { az: "Sövdələşmənin səhifəsi", ru: "Страница сделки" },
