@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * What two more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
+ * What three more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|later
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|later
  *
  *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
  *              said of four companies (nothing outside is asked on the stand).
  *   whatsapp — two WhatsApp numbers of the company, before anybody has switched the reminders on.
+ *   funds    — the tax envelope is a month old, so the tax the bank has sent since is asked about, and the late bill for the
+ *              catalogue was saved for.
  *   later    — a month after they were: Meta has approved the texts, reminders have gone, one customer has answered. The film
  *              runs it itself, between two scenes (video/scenarios/finance.mjs).
  *
@@ -168,7 +170,21 @@ async function later() {
   console.log(JSON.stringify({ reminders: rows.length }));
 }
 
-const parts = { eqaime, whatsapp, later };
-if (!parts[part]) throw new Error("eqaime, whatsapp or later");
+// ── Money set aside ──────────────────────────────────────────────────────────
+async function funds() {
+  await signIn();
+  const tax = await db.fund.findFirstOrThrow({ where: { organizationId: org.id, name: "Vergilər" }, select: { id: true } });
+  await db.fund.update({ where: { id: tax.id }, data: { createdAt: at(day(-40), "10:00") } });
+  const { id } = await api("POST", "/api/finance/envelopes", { name: "Kataloq çapı", kind: "purchase", goal: 1416, dueOn: day(10), repeats: false, currency: "AZN", how: "hand", percent: null, monthly: null, requestKey: randomUUID() });
+  await api("POST", `/api/finance/envelopes/${id}/move`, { direction: "in", amount: 1416, requestKey: randomUUID() });
+  const board = await api("GET", "/api/finance/envelopes");
+  if (board.asks.length !== 1 || board.asks[0].envelope !== "Vergilər") throw new Error(`the film needs one question about the tax: ${JSON.stringify(board.asks)}`);
+  const { envelopes } = await api("GET", "/api/finance/pay");
+  if (!envelopes.some((one) => one.name === "Kataloq çapı")) throw new Error("the catalogue is not saved for");
+  console.log(JSON.stringify({ free: board.money[0].free, envelopes: board.envelopes.map((one) => [one.name, one.sum, one.goal]), pace: board.pace }));
+}
+
+const parts = { eqaime, whatsapp, funds, later };
+if (!parts[part]) throw new Error("eqaime, whatsapp, funds or later");
 await parts[part]();
 await db.$disconnect();

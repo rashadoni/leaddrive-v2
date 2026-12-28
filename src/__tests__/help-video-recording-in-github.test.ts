@@ -275,8 +275,8 @@ describe("who films what", () => {
     expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "finance-whatsapp", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
     expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 1, 1, 1, 5, 5, 1, 1, 1, 5, 5, 1, 1, 1])
-    // The two that need more than the common example stand on machines of their own.
-    expect(include.filter((one) => one.lang === "az").slice(3).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-whatsapp"])
+    // The three that need more than the common example stand on machines of their own.
+    expect(include.filter((one) => one.lang === "az").slice(2).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-funds", "finance-whatsapp"])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
