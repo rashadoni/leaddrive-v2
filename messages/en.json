@@ -45568,6 +45568,10 @@
         "low": {
           "name": "What is running out?",
           "text": "A request to purchasing in time"
+        },
+        "label": {
+          "name": "Print labels",
+          "text": "Name, price, barcode"
         }
       }
     },
