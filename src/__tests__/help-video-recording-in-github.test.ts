@@ -177,11 +177,14 @@ describe("the narration", () => {
     }
     tool("edge-tts", `echo "$@" >> "${asked}"; for last; do :; done; echo sound > "$last"`)
     tool("ffprobe", "echo 60")
+    // The free voice leaves a second of silence after its last word: every phrase is cut to what is said.
+    tool("ffmpeg", `for last; do :; done; echo "cut $*" > "$last"`)
     execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "ru", "personnel-reports"], { env: { NODE_ENV: "test", PATH: bin }, stdio: "pipe" })
     const calls = readFileSync(asked, "utf8").trim().split("\n")
     expect(calls).toHaveLength(7)
     for (const call of calls) expect(call).toMatch(/^--voice ru-RU-SvetlanaNeural --rate=\+25% --file \S+scene-0\d\.mp3\.txt --write-media \S+scene-0\d\.mp3\.part$/)
     expect(readdirSync(made).sort()).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `scene-0${n}.mp3`))
+    for (const file of readdirSync(made)) expect(readFileSync(join(made, file), "utf8")).toMatch(/^cut .*silenceremove=\S+,areverse,silenceremove=\S+,areverse /)
   })
 })
 
