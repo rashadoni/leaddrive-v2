@@ -236,8 +236,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   },
   { slug: "portal-users", routes: ["/settings/portal-users"] },
   { slug: "settings-voip", routes: ["/settings/voip"] },
-  // The invoices have four films of one address: a new invoice, who owes us, what repeats every month, the reminders in WhatsApp.
-  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring", "finance-whatsapp"] },
+  // The invoices have five films of one address: a new invoice, who owes us, what repeats every month, whether the customer agrees, WhatsApp.
+  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
   // Finance (filmed anew 2026-12-28 on its new screens and a made-up advertising firm). The panel — the module's first
   // item — plays the whole path: a customer's way and a supplier's way first, then each screen, the settings last.
@@ -252,6 +252,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "invoices",
       "finance-receivables",
       "finance-recurring",
+      "finance-reconcile",
       "finance-whatsapp",
       "finance-bills",
       "finance-payment-orders",
@@ -275,7 +276,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-bank-many", routes: [] },
   { slug: "finance-funds", routes: ["/finance/funds", "/finance/funds/*"], helpSlugs: ["finance-funds"] },
   { slug: "finance-e-qaime", routes: ["/finance/e-qaime", "/finance/e-qaime/*"], helpSlugs: ["finance-e-qaime"] },
-  { slug: "finance-recurring", routes: ["/invoices/recurring"] },
+  { slug: "finance-recurring", routes: ["/invoices/recurring", "/invoices/recurring/*"] },
+  { slug: "finance-reconcile", routes: ["/invoices/reconcile/*"], helpSlugs: ["invoices-reconcile"] },
   { slug: "finance-whatsapp", routes: ["/invoices/whatsapp"], helpSlugs: ["invoice-whatsapp"] },
   // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
   // the expense check inside «Bank», the price of a discount inside a quote, profit by product.
@@ -553,6 +555,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-e-qaime": "E-qaimə: Answer, Pay, Check",
   "finance-whatsapp": "Payment Reminders in WhatsApp",
   "finance-recurring": "The Same Invoice Every Month",
+  "finance-reconcile": "Checking the Accounts With Customers",
   "finance-forecast": "Cash Forecast",
   "finance-what-if": "What If…",
   "finance-letter": "Monday's Letter",
@@ -827,7 +830,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring", "/invoices/reconcile"]
+const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1010,6 +1013,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-whatsapp": { az: "WhatsApp ilə ödəniş xatırlatmaları", ru: "Напоминания об оплате в WhatsApp" },
   "finance-settings": { az: "Maliyyə parametrləri", ru: "Настройки финансов" },
   "finance-recurring": { az: "Hər ay eyni hesab", ru: "Один и тот же счёт каждый месяц" },
+  "finance-reconcile": { az: "Müştərilərlə üzləşmə", ru: "Сверка с клиентами" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
