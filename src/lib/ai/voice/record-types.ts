@@ -150,6 +150,9 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "warehouse/opening-stock/[id]": "pending",
   "warehouse/stocktakings/[id]": "pending",
   "warehouse/transfers/[id]": "pending",
+  // The prices of one item through the year, and a kind of prices with its customers (ERP card 047g).
+  "warehouse/prices/items/[id]": "nested",
+  "warehouse/prices/kinds/[id]": "config",
   "settings/channels/connect/[channel]": "config",
   // Reached from the contracts and the personnel section: requisites, a person's own data.
   "contracts/counterparties/company/[id]": "pending",
