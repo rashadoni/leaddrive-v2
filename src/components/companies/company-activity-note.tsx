@@ -21,13 +21,17 @@ export function CompanyActivityNote({
   companyId,
   orgId,
   onSaved,
+  open,
+  onOpenChange: setOpen,
 }: {
   companyId: string
   orgId?: string
   onSaved: () => void | Promise<void>
+  /** Kept by the page: the band's «Record» opens the same form. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const t = useTranslations("companyActivity")
-  const [open, setOpen] = useState(false)
   const [type, setType] = useState<(typeof ACTIVITY_TYPES)[number]>("note")
   const [subject, setSubject] = useState("")
   const [description, setDescription] = useState("")
