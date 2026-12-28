@@ -4171,7 +4171,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "what runs out soon u2-B-601: the table shows the least, the most and what to order of every item",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-601: limits named by hand are kept instead of the count, for an item that does not leave as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-602",
@@ -4182,7 +4197,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon, on a real Postgres u2-B-602: goods that lie without leaving are not on the list, and those sold more than four weeks ago do not hurry anybody",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-602: a stock below nothing in the books lasts no days, and what is missing is ordered as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-603",
@@ -4193,7 +4223,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-604",
@@ -4204,7 +4249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-604: what is on its way says when it comes, and what purchasing has taken in leads to the receipt",
+     "the stock an item is kept at u2-B-604: the middle of the last roads, so that one late lorry does not decide"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-605",
@@ -4215,7 +4274,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-605: says first how many items have to be ordered today, and shows them on one line of days with the lorry and the empty shelf",
+     "the stock an item is kept at u2-B-605: today, this week, on its way, enough"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-606",
@@ -4226,7 +4299,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon u2-B-606: the quantity is offered in whole packs, changes by a pack, and what was typed is brought to one",
+     "the stock an item is kept at u2-B-606: whole packs, never below one",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-607",
@@ -4237,7 +4325,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon u2-B-607: one request goes to purchasing with every supplier named, and what was taken out stays out",
+     "what runs out soon u2-B-607: a refusal is said in words and the request stays whole"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-608",
@@ -4248,7 +4349,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-608: what a person may write"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-609",
@@ -4259,7 +4375,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-609: prices are for whoever sees them, the rules and the request — for whoever writes the warehouse, and another company sees nothing",
+     "what runs out soon u2-B-609: without «Закупки» the list of a supplier is copied; whoever only reads has neither ticks nor the request; no prices — no sums"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-610",
@@ -4270,7 +4399,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-610: in the morning the storekeeper is told once what has to be ordered, and again only when it runs out again",
+     "the way to it u2-B-610: the panel says how many items have to be ordered, and the page stands in the menu of the warehouse"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-611",

@@ -1,0 +1,167 @@
+{
+ "key": "047c",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/047c-stock-to-order",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/047c-stock-to-order"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-601"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-602"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-603"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-604"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-605"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-606"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-607"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-608"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-609"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u2-B-610"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-28",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "close",
+    "branch": "erp/047c-stock-to-order"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-28",
+   "branch": "erp/047c-stock-to-order",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u2-B-601",
+    "u2-B-602",
+    "u2-B-603",
+    "u2-B-604",
+    "u2-B-605",
+    "u2-B-606",
+    "u2-B-607",
+    "u2-B-608",
+    "u2-B-609",
+    "u2-B-610"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-28",
+   "branch": "erp/047c-stock-to-order"
+  }
+ }
+}
