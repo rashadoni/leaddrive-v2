@@ -8,22 +8,24 @@ import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-writes"
-import { MONTH_OPERATION_KIND, type StockKind } from "@/lib/erp/documents"
+import { MONTH_OPERATION_KIND, PRODUCTION_KIND, type StockKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
-import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
+import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, partOfClosing, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
 import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
 import { readBans } from "@/lib/erp/change-ban-store"
 import { stateWithChecks, type MonthCheck } from "@/lib/erp/month-checks"
 import { isMonthSigned } from "@/lib/erp/month-compare-store"
 import { booksDiffer, monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
+import { bringOutputCost, takeBackOutputCost } from "@/lib/erp/output-cost-store"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
 import { lastDayOf, monthBy, monthsAround } from "@/lib/erp/vat-offset"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 export interface Closer { id: string; name: string }
-export interface MonthProblem { id: string; kind: StockKind; number: string; date: string; code: string }
+/** A document the books refused; or, of the output cost, the group or the product it could not count: `name`, without a number. */
+export interface MonthProblem { id: string; kind: StockKind; number: string; date: string; code: string; name?: string }
 export interface MonthOperationRow {
   operation: MonthOperation; state: OperationState
   /** The day the first late document stands on: «начиная с …»; null — nothing came after the operation. */
@@ -68,40 +70,62 @@ export async function closerOf(orgId: string, userId: string): Promise<Closer> {
 
 interface KeptRow { month: string; operation: MonthOperation; state: KeptState; executedAt: Date; authorName: string; problems: MonthProblem[]; documentId: string | null; number: string | null; changedFrom: string | null }
 
-/** The days of the lines a posting wrote to the books of goods: a document moved to another day has the one it left among them. */
+/**
+ * The days of the lines a posting wrote to the books of goods: a document moved to another day has the one it left among them. The month's own difference (card
+ * 047b) stands on its last second and is the news of the month after it: nothing of its own month asks it.
+ */
 const linesOfGoods = Prisma.sql`(
   SELECT m."legalEntityId", m."date" FROM "wh_stock_moves" m WHERE m."organizationId" = p."organizationId" AND m."postingId" = p."id"
-  UNION ALL SELECT v."legalEntityId", v."date" FROM "wh_value_entries" v WHERE v."organizationId" = p."organizationId" AND v."postingId" = p."id")`
+  UNION ALL SELECT v."legalEntityId", CASE WHEN w."kind" = ${MONTH_OPERATION_KIND} THEN v."date" + interval '1 second' ELSE v."date" END
+    FROM "wh_value_entries" v JOIN "erp_documents" w ON w."organizationId" = v."organizationId" AND w."id" = v."documentId" WHERE v."organizationId" = p."organizationId" AND v."postingId" = p."id")`
 /** Postings that came after a snapshot: by the snapshot itself, and by the clock — a base restored elsewhere counts its transactions anew. */
 const after = (seen: Prisma.Sql, at: Prisma.Sql) => Prisma.sql`p."createdAt" > ${at} - interval '10 minutes' AND (p."createdAt" > ${at} OR NOT pg_visible_in_snapshot(p."txid", ${seen}))`
 
+/**
+ * What the output cost is made of costs too that move no goods: the wages of the workshop written by hand, a service, a new word about what stays in work (card
+ * 047b). The days of these lines on the accounts of the workshop.
+ */
+const costsOfWorkshop = Prisma.sql`(
+  SELECT f."legalEntityId", f."date" FROM "erp_facts" f WHERE f."organizationId" = p."organizationId" AND f."postingId" = p."id" AND f."account" LIKE '202%'
+  UNION ALL SELECT e."legalEntityId", e."date" FROM "acc_entries" e WHERE e."organizationId" = p."organizationId" AND e."postingId" = p."id" AND (e."debit" LIKE '202%' OR e."credit" LIKE '202%'))`
 async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<KeptRow[]> {
+  const later = after(Prisma.sql`o."seen"`, Prisma.sql`o."executedAt"`)
   return db.$queryRaw`
     SELECT to_char(o."month", 'YYYY-MM') AS "month", o."operation", o."state", o."executedAt", o."authorName", o."problems", o."documentId", d."number",
-           CASE WHEN o."state" = 'cancelled' THEN NULL ELSE (
-             SELECT to_char(MIN(l."date"), 'YYYY-MM-DD') FROM "erp_postings" p CROSS JOIN LATERAL ${linesOfGoods} l
-              WHERE p."organizationId" = o."organizationId" AND ${after(Prisma.sql`o."seen"`, Prisma.sql`o."executedAt"`)} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month') END AS "changedFrom"
+           CASE WHEN o."state" = 'cancelled' THEN NULL ELSE to_char(LEAST(
+             (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${linesOfGoods} l
+               WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'),
+             CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${costsOfWorkshop} l
+               WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'
+                 AND NOT EXISTS (SELECT 1 FROM "erp_documents" w WHERE w."organizationId" = p."organizationId" AND w."id" = p."documentId" AND w."kind" = ${MONTH_OPERATION_KIND})) END,
+             CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(u."month")::timestamp FROM "erp_unfinished_work" u
+               WHERE u."organizationId" = o."organizationId" AND u."legalEntityId" = o."legalEntityId" AND u."month" = o."month" AND u."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(u."txid", o."seen")) END
+           ), 'YYYY-MM-DD') END AS "changedFrom"
       FROM "erp_month_operations" o LEFT JOIN "erp_documents" d ON d."organizationId" = o."organizationId" AND d."id" = o."documentId"
      WHERE o."organizationId" = ${orgId} AND o."legalEntityId" = ${legalEntityId} ORDER BY o."month"`
 }
 
-/** The first month of the books, and the first one goods stand in with a cost: before it there is nothing to adjust (rule D-5.3). */
-async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promise<{ books: string | null; goods: string | null }> {
+/** The first month of the books, the first one goods stand in with a cost — before it there is nothing to adjust (rule D-5.3) — and the first one something was made in. */
+interface Beginnings { books: string | null; goods: string | null; output: string | null }
+async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promise<Beginnings> {
   const [[row], costFrom] = (await Promise.all([
     db.$queryRaw`
       SELECT (SELECT to_char(MIN(CASE WHEN d."kind" IN ('opening', 'opening_balance', 'settlement') THEN d."date" + interval '1 day' ELSE d."date" END), 'YYYY-MM') FROM "erp_documents" d
                WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" <> ${MONTH_OPERATION_KIND}) AS "books",
-             (SELECT to_char(MIN(m."date"), 'YYYY-MM') FROM "wh_stock_moves" m WHERE m."organizationId" = ${orgId} AND m."legalEntityId" = ${legalEntityId}) AS "goods"`,
+             (SELECT to_char(MIN(m."date"), 'YYYY-MM') FROM "wh_stock_moves" m WHERE m."organizationId" = ${orgId} AND m."legalEntityId" = ${legalEntityId}) AS "goods",
+             (SELECT to_char(MIN(d."date"), 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${PRODUCTION_KIND}) AS "output"`,
     readCostFrom(db, orgId),
-  ])) as [{ books: string | null; goods: string | null }[], string | null]
+  ])) as [Beginnings[], string | null]
   const cost = costFrom?.slice(0, 7) ?? null
-  return { books: row.books, goods: row.goods && cost ? (row.goods > cost ? row.goods : cost) : null }
+  const costed = (month: string | null) => (month && cost ? (month > cost ? month : cost) : null)
+  return { books: row.books, goods: costed(row.goods), output: costed(row.output) }
 }
 
-/** What the list of a month is made of: there is no adjustment of goods where no goods are (rule D-5.3). */
-const listOf = (month: string, begins: { goods: string | null }): MonthOperation[] => MONTH_OPERATIONS.filter((one) => one === "repost" || (begins.goods !== null && begins.goods <= month))
+const makes = (month: string, begins: Pick<Beginnings, "output">) => begins.output !== null && begins.output <= month
+/** What the list of a month is made of: there is no adjustment of goods where no goods are (rule D-5.3), and nothing to count where nothing is made (rule D-5.16). */
+const listOf = (month: string, begins: Beginnings): MonthOperation[] => MONTH_OPERATIONS.filter((one) => (one === "repost" ? true : one === "output_cost" ? makes(month, begins) : begins.goods !== null && begins.goods <= month))
 
-function operationsOf(month: string, begins: { goods: string | null }, kept: readonly KeptRow[], clock: (at: Date) => string): MonthOperationRow[] {
+function operationsOf(month: string, begins: Beginnings, kept: readonly KeptRow[], clock: (at: Date) => string): MonthOperationRow[] {
   return listOf(month, begins).map((operation) => {
     const row = kept.find((one) => one.month === month && one.operation === operation)
     const carried = row && row.state !== "cancelled" ? row : null
@@ -112,17 +136,17 @@ function operationsOf(month: string, begins: { goods: string | null }, kept: rea
   })
 }
 
-interface RunRow { id: string; month: string; operation: MonthOperation | null; from: string | null; after: CountedTo | null; seen: string; written: number; done: number; total: number; pass: number; problems: MonthProblem[]; authorId: string; authorName: string; stands: boolean }
+interface RunRow { id: string; month: string; /** The month this part goes to; `seen` null — the part has not begun. */ through: string; operation: MonthOperation | null; from: string | null; after: CountedTo | null; seen: string | null; written: number; done: number; total: number; pass: number; problems: MonthProblem[]; authorId: string; authorName: string; startedAt: Date; stands: boolean }
 const runOf = async (db: Tx, orgId: string, legalEntityId: string, lock = false): Promise<RunRow | null> => {
   const [row] = (await db.$queryRaw`
-    SELECT "id", to_char("month", 'YYYY-MM') AS "month", "operation", to_char("from", 'YYYY-MM-DD"T"HH24:MI:SS') AS "from", "after", "seen"::text AS "seen", "written", "done", "total", "pass", "problems", "authorId", "authorName",
+    SELECT "id", to_char("month", 'YYYY-MM') AS "month", to_char(COALESCE("through", "month"), 'YYYY-MM') AS "through", "operation", to_char("from", 'YYYY-MM-DD"T"HH24:MI:SS') AS "from", "after", "seen"::text AS "seen", "written", "done", "total", "pass", "problems", "authorId", "authorName", "startedAt",
            "touchedAt" > CURRENT_TIMESTAMP::timestamp(3) - ${STANDS_MS} * interval '1 millisecond' AS "stands"
       FROM "erp_month_runs" WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`) as RunRow[]
   return row ?? null
 }
 
 /** Every month from the first one of the books to `to`, with what it is now. */
-function statesThrough(to: string, begins: { books: string | null; goods: string | null }, kept: readonly KeptRow[], clock: (at: Date) => string) {
+function statesThrough(to: string, begins: Beginnings, kept: readonly KeptRow[], clock: (at: Date) => string) {
   return monthsBetween(begins.books ?? to, to).map((month) => ({ month, state: monthStateOf(operationsOf(month, begins, kept, clock)) }))
 }
 
@@ -166,46 +190,57 @@ export async function whyNotDone(orgId: string, entity: { id: string; name: stri
 // The closing
 
 /**
- * The day from which the documents have to ask the batches anew: the earliest one entered after a document of a later day, among what no closing of its month
- * has seen. Null — everything was entered in its turn, and nothing is posted again.
+ * The day from which the documents have to ask the batches anew to close `month`: the earliest one something was entered on after a document of a later day. A
+ * posting the closing of its own month has seen is no news to that month, and still is to the ones after it: from the first month that has not seen it, when that
+ * one had documents already; a month whose documents were refused has seen nothing, and they are tried again. Null — everything was entered in its turn, and
+ * nothing is posted again.
  */
 async function lateFrom(db: Tx, orgId: string, legalEntityId: string, month: string, costFrom: string | null): Promise<string | null> {
   if (!costFrom || costFrom.slice(0, 7) > month) return null
   const [row] = (await db.$queryRaw`
-    SELECT to_char(MIN(x."day"), 'YYYY-MM-DD"T"HH24:MI:SS') AS "from" FROM (
-      SELECT q."day", q."covered", MAX(q."last") OVER (ORDER BY q."createdAt", q."id" ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS "before"
-        FROM (SELECT p."id", p."createdAt", MIN(l."date") AS "day", MAX(l."date") AS "last", COALESCE(BOOL_AND(o."seen" IS NOT NULL AND NOT (${after(Prisma.sql`o."seen"`, Prisma.sql`o."executedAt"`)})), false) AS "covered"
-                FROM "erp_postings" p CROSS JOIN LATERAL ${linesOfGoods} l
-                LEFT JOIN "erp_month_operations" o ON o."organizationId" = p."organizationId" AND o."legalEntityId" = l."legalEntityId" AND o."month" = date_trunc('month', l."date")::date AND o."operation" = 'repost' AND o."state" <> 'cancelled'
-               WHERE p."organizationId" = ${orgId} AND l."legalEntityId" = ${legalEntityId} GROUP BY p."id", p."createdAt") q) x
-     WHERE NOT x."covered" AND x."before" > x."day" AND x."day" < ${first(monthBy(month, 1))}::date`) as { from: string | null }[]
+    SELECT to_char(MIN(GREATEST(p."day", n."month")), 'YYYY-MM-DD"T"HH24:MI:SS') AS "from"
+      FROM (SELECT * FROM (
+              SELECT q."day", q."createdAt", q."txid", MAX(q."last") OVER (ORDER BY q."createdAt", q."id" ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS "before"
+                FROM (SELECT p."id", p."createdAt", p."txid", MIN(l."date") AS "day", MAX(l."date") AS "last" FROM "erp_postings" p CROSS JOIN LATERAL ${linesOfGoods} l
+                       WHERE p."organizationId" = ${orgId} AND l."legalEntityId" = ${legalEntityId} GROUP BY p."id", p."createdAt", p."txid") q) w WHERE w."before" > w."day") p
+      CROSS JOIN LATERAL (
+        SELECT MIN(m)::timestamp AS "month" FROM generate_series(date_trunc('month', p."day"), ${first(month)}::timestamp, interval '1 month') m
+          LEFT JOIN "erp_month_operations" o ON o."organizationId" = ${orgId} AND o."legalEntityId" = ${legalEntityId} AND o."month" = m::date AND o."operation" = 'repost' AND o."state" = 'done'
+         WHERE o."seen" IS NULL OR ${after(Prisma.sql`o."seen"`, Prisma.sql`o."executedAt"`)}) n
+     WHERE n."month" IS NOT NULL AND p."before" > GREATEST(p."day", n."month")`) as { from: string | null }[]
   const start = `${costFrom}T00:00:00`
   return row.from === null ? null : row.from > start ? row.from : start
 }
 /** The documents a closing posts again: of this organization, from the day to the end of the month. */
 const between = (legalEntityId: string, from: string, month: string) => Prisma.sql`d."legalEntityId" = ${legalEntityId} AND d."date" >= ${from}::timestamp AND d."date" < ${first(monthBy(month, 1))}::date`
 
-export interface MonthProgress { closed: string[] | null; done: number; total: number }
+export interface MonthProgress { closed: string[] | null; done: number; total: number; /** The month the part under way goes to. */ month: string }
 
 async function openRun(tx: Tx, orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operation: MonthOperation | null }): Promise<RunRow> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${asked.legalEntityId}`}))`
   const run = await runOf(tx, orgId, asked.legalEntityId, true)
   if (run?.stands && run.authorId !== by.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: run.authorName, month: run.month })
-  if (run && run.authorId === by.id && run.month === asked.month && run.operation === asked.operation) return run
-  return beginPass(tx, orgId, by, asked, { id: run?.id ?? randomUUID(), pass: 1, from: null })
+  if (run && run.authorId === by.id && run.month === asked.month && run.operation === asked.operation) return run.seen === null ? beginPass(tx, orgId, by, asked, { id: run.id, pass: 1, from: null, through: run.through }) : run
+  const through = asked.operation ? asked.month : await partAfter(tx, orgId, asked, "")
+  return beginPass(tx, orgId, by, asked, { id: run?.id ?? randomUUID(), pass: 1, from: null, through, anew: true })
+}
+/** The month the next part of a closing goes to, after the one that is closed. */
+async function partAfter(tx: Tx, orgId: string, asked: { legalEntityId: string; month: string }, after: string): Promise<string> {
+  const [clock, kept, begins] = [await organizationClock(orgId), await keptOf(tx, orgId, asked.legalEntityId), await beginningsOf(tx, orgId, asked.legalEntityId)]
+  return partOfClosing(statesThrough(asked.month, begins, kept, clock).filter((one) => waits(one.state)).map(({ month }) => ({ month, makes: makes(month, begins) })), asked.month, after)
 }
 /** A pass through the documents: `seen` is what was there before it, so that a document entered meanwhile is noticed. */
-async function beginPass(tx: Tx, orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operation: MonthOperation | null }, at: { id: string; pass: number; from: string | null }): Promise<RunRow> {
+async function beginPass(tx: Tx, orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operation: MonthOperation | null }, at: { id: string; pass: number; from: string | null; through: string; /** The first part of a closing. */ anew?: boolean }): Promise<RunRow> {
   const costFrom = await readCostFrom(tx, orgId)
-  const late = asked.operation === "cost_adjustment" ? null : await lateFrom(tx, orgId, asked.legalEntityId, asked.month, costFrom)
+  const late = asked.operation && asked.operation !== "repost" ? null : await lateFrom(tx, orgId, asked.legalEntityId, at.through, costFrom)
   const from = at.from && (!late || at.from < late) ? at.from : late
-  const [{ count: total }] = from ? ((await tx.$queryRaw`SELECT COUNT(*)::int AS "count" FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND ${between(asked.legalEntityId, from, asked.month)}
+  const [{ count: total }] = from ? ((await tx.$queryRaw`SELECT COUNT(*)::int AS "count" FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND ${between(asked.legalEntityId, from, at.through)}
       AND EXISTS (SELECT 1 FROM "wh_stock_moves" m WHERE m."organizationId" = d."organizationId" AND m."documentId" = d."id" UNION ALL SELECT 1 FROM "wh_value_entries" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id")`) as { count: number }[]) : [{ count: 0 }]
   await tx.$executeRaw`
-    INSERT INTO "erp_month_runs" ("organizationId", "legalEntityId", "id", "month", "operation", "from", "after", "seen", "written", "done", "total", "pass", "problems", "authorId", "authorName", "startedAt", "touchedAt")
-    VALUES (${orgId}, ${asked.legalEntityId}, ${at.id}, ${first(asked.month)}::date, ${asked.operation}, ${from}::timestamp, NULL, pg_current_snapshot(), 0, 0, ${total}, ${at.pass}, '[]', ${by.id}, ${by.name}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    ON CONFLICT ("organizationId", "legalEntityId") DO UPDATE SET "id" = EXCLUDED."id", "month" = EXCLUDED."month", "operation" = EXCLUDED."operation", "from" = EXCLUDED."from", "after" = NULL, "seen" = EXCLUDED."seen", "written" = 0, "done" = 0,
-      "total" = EXCLUDED."total", "pass" = EXCLUDED."pass", "problems" = '[]', "authorId" = EXCLUDED."authorId", "authorName" = EXCLUDED."authorName", "touchedAt" = CURRENT_TIMESTAMP`
+    INSERT INTO "erp_month_runs" ("organizationId", "legalEntityId", "id", "month", "through", "operation", "from", "after", "seen", "written", "done", "total", "pass", "problems", "authorId", "authorName", "startedAt", "touchedAt")
+    VALUES (${orgId}, ${asked.legalEntityId}, ${at.id}, ${first(asked.month)}::date, ${first(at.through)}::date, ${asked.operation}, ${from}::timestamp, NULL, pg_current_snapshot(), 0, 0, ${total}, ${at.pass}, '[]', ${by.id}, ${by.name}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT ("organizationId", "legalEntityId") DO UPDATE SET "id" = EXCLUDED."id", "month" = EXCLUDED."month", "through" = EXCLUDED."through", "operation" = EXCLUDED."operation", "from" = EXCLUDED."from", "after" = NULL, "seen" = EXCLUDED."seen", "written" = 0, "done" = 0,
+      "total" = EXCLUDED."total", "pass" = EXCLUDED."pass", "problems" = '[]', "authorId" = EXCLUDED."authorId", "authorName" = EXCLUDED."authorName", "startedAt" = CASE WHEN ${at.anew ?? false} THEN CURRENT_TIMESTAMP ELSE "erp_month_runs"."startedAt" END, "touchedAt" = CURRENT_TIMESTAMP`
   return (await runOf(tx, orgId, asked.legalEntityId))!
 }
 
@@ -221,7 +256,7 @@ export async function closeMonth(orgId: string, by: Closer, asked: { legalEntity
   let left = 0
   if (run.from && !(run.done > 0 && !cursor)) {
     const [{ seen }] = (await prisma.$queryRaw`SELECT pg_current_snapshot()::text AS "seen"`) as { seen: string }[]
-    const part = await postAgain(orgId, by.id, between(want.legalEntityId, run.from, want.month), cursor)
+    const part = await postAgain(orgId, by.id, between(want.legalEntityId, run.from, run.through), cursor)
     const [{ count }] = part.ids.length ? ((await prisma.$queryRaw`
       SELECT COUNT(*)::int AS "count" FROM "erp_postings" p WHERE p."organizationId" = ${orgId} AND p."documentId" IN (${Prisma.join(part.ids)}) AND NOT pg_visible_in_snapshot(p."txid", ${seen}::pg_snapshot)`) as { count: number }[]) : [{ count: 0 }]
     problems = [...problems, ...part.failed.map(({ id, kind, number, date, code }: Refused) => ({ id, kind, number, date, code }))]
@@ -233,13 +268,13 @@ export async function closeMonth(orgId: string, by: Closer, asked: { legalEntity
       UPDATE "erp_month_runs" SET "after" = ${cursor ? JSON.stringify(cursor) : null}::jsonb, "written" = ${written}, "done" = ${done}, "problems" = ${JSON.stringify(problems)}::jsonb, "touchedAt" = CURRENT_TIMESTAMP
        WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${want.legalEntityId} AND "id" = ${run.id}`
   }
-  if (left > 0) return { closed: null, done, total: Math.max(run.total, done + left) }
+  if (left > 0) return { closed: null, done, total: Math.max(run.total, done + left), month: run.through }
   return finish(orgId, by, want, { ...run, written, problems, done })
 }
 
 async function finish(orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operation: MonthOperation | null }, run: RunRow): Promise<MonthProgress> {
-  const clock = await organizationClock(orgId)
-  const { closed, documents } = await inTransaction(async (tx: Tx) => {
+  const clock = await organizationClock(orgId), { through } = run
+  const { closed, documents, failed: refused, over } = await inTransaction(async (tx: Tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${asked.legalEntityId}`}))`
     const stands = await runOf(tx, orgId, asked.legalEntityId, true)
     if (!stands || stands.id !== run.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: stands?.authorName ?? "", month: stands?.month ?? asked.month })
@@ -247,20 +282,25 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
     const [now] = (await tx.$queryRaw`
       SELECT pg_current_snapshot()::text AS "seen", (
         SELECT COUNT(*)::int FROM "erp_postings" p WHERE p."organizationId" = ${orgId} AND NOT pg_visible_in_snapshot(p."txid", ${run.seen}::pg_snapshot)
-           AND EXISTS (SELECT 1 FROM ${linesOfGoods} l WHERE l."legalEntityId" = ${asked.legalEntityId} AND l."date" < ${first(monthBy(asked.month, 1))}::date)) AS "came"`) as { seen: string; came: number }[]
+           AND EXISTS (SELECT 1 FROM ${linesOfGoods} l WHERE l."legalEntityId" = ${asked.legalEntityId} AND l."date" < ${first(monthBy(through, 1))}::date)) AS "came"`) as { seen: string; came: number }[]
     if (now.came > run.written && run.pass < PASSES) {
-      await beginPass(tx, orgId, by, asked, { id: run.id, pass: run.pass + 1, from: run.from })
-      return { closed: null, documents: [] as { id: string; number: string; month: string }[] }
+      await beginPass(tx, orgId, by, asked, { id: run.id, pass: run.pass + 1, from: run.from, through })
+      return { closed: null, documents: [] as { id: string; number: string; month: string }[], failed: 0, over: false }
     }
     const [kept, begins] = [await keptOf(tx, orgId, asked.legalEntityId), await beginningsOf(tx, orgId, asked.legalEntityId)]
-    const months = monthsBetween(begins.books && begins.books < asked.month ? begins.books : asked.month, asked.month)
+    const months = monthsBetween(begins.books && begins.books < through ? begins.books : through, through)
     const names: string[] = [], documents: { id: string; number: string; month: string }[] = []
+    let failures = 0
     for (const month of months) {
+      // What an earlier part of this very closing has carried out stays as it came out: refused documents of it are not «done» because this part met none.
+      if (kept.some((one) => one.month === month && one.executedAt >= stands.startedAt)) continue
       const list = operationsOf(month, begins, kept, clock).filter((one) => waits(one.state) && (!asked.operation || (one.operation === asked.operation && (month === asked.month || asked.operation === "repost"))))
       for (const { operation } of list) {
-        const failed = operation === "repost" ? run.problems.filter((one) => one.date.slice(0, 7) === month) : []
         const document = operation === "repost" ? null : await documentOf(tx, orgId, by.id, asked.legalEntityId, month, operation)
         if (document) documents.push({ ...document, month })
+        const failed: MonthProblem[] = operation === "repost" ? run.problems.filter((one) => one.date.slice(0, 7) === month) : operation === "output_cost" && document
+          ? (await bringOutputCost(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((one) => ({ id: one.id, kind: PRODUCTION_KIND, number: "", name: one.name, date: lastDayOf(month), code: one.code })) : []
+        failures += failed.length
         await tx.$executeRaw`
           INSERT INTO "erp_month_operations" ("organizationId", "legalEntityId", "month", "operation", "state", "documentId", "seen", "problems", "authorId", "authorName", "executedAt")
           VALUES (${orgId}, ${asked.legalEntityId}, ${first(month)}::date, ${operation}, ${failed.length ? "failed" : "done"}, ${document?.id ?? null}, ${now.seen}::pg_snapshot, ${JSON.stringify(failed)}::jsonb, ${by.id}, ${by.name}, CURRENT_TIMESTAMP)
@@ -269,14 +309,17 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
       }
       if (list.length) names.push(month)
     }
-    await tx.erpMonthRun.deleteMany({ where: { organizationId: orgId, legalEntityId: asked.legalEntityId } })
-    return { closed: names, documents }
+    const last = asked.operation !== null || through >= asked.month
+    // The next part begins with the next request: the documents of the months after ask the batches as this one has left them.
+    if (last) await tx.erpMonthRun.deleteMany({ where: { organizationId: orgId, legalEntityId: asked.legalEntityId } })
+    else await tx.$executeRaw`UPDATE "erp_month_runs" SET "through" = ${first(await partAfter(tx, orgId, asked, through))}::date, "seen" = NULL, "from" = NULL, "after" = NULL, "touchedAt" = CURRENT_TIMESTAMP WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${asked.legalEntityId}`
+    return { closed: names, documents, failed: failures, over: last }
   })
-  if (!closed) return { closed: null, done: 0, total: run.total }
+  if (!closed) return { closed: null, done: 0, total: run.total, month: through }
   for (const month of closed) {
-    await logAudit(orgId, "update", "erp_month_close", asked.legalEntityId, month, { newValue: { month, operation: asked.operation ?? "all", document: documents.find((one) => one.month === month)?.number ?? "", failed: run.problems.filter((one) => one.date.slice(0, 7) === month).length }, userId: by.id })
+    await logAudit(orgId, "update", "erp_month_close", asked.legalEntityId, month, { newValue: { month, operation: asked.operation ?? "all", document: documents.find((one) => one.month === month)?.number ?? "", failed: refused }, userId: by.id })
   }
-  return { closed, done: run.done, total: Math.max(run.total, run.done) }
+  return { closed: over ? closed : null, done: run.done, total: Math.max(run.total, run.done), month: through }
 }
 
 /** «Регламентная операция» of the month: the one that is there is posted again under its own number, or a new one is made. */
@@ -303,7 +346,12 @@ async function checkPlace(orgId: string, asked: { legalEntityId: string; month: 
   const list = operationsOf(asked.month, begins, kept, clock)
   if (!list.some((one) => one.operation === asked.operation)) throw new ErpRefusal("MONTH_OPERATION_ABSENT", 409, { operation: asked.operation })
   // The adjustment stands on what the documents cost: they are counted before it (the order of the list, rule D-5.1).
-  if (asked.operation === "cost_adjustment" && list.find((one) => one.operation === "repost")!.state !== "done") throw new ErpRefusal("MONTH_ORDER", 409, { operation: "repost" })
+  const before = asked.operation === "repost" ? undefined : list.slice(0, list.findIndex((one) => one.operation === asked.operation)).find((one) => one.state !== "done")
+  if (before) throw new ErpRefusal("MONTH_ORDER", 409, { operation: before.operation })
+  // What a month made costs what its materials cost, and those come from the months before it: they are closed first (rules D-5.6, D-5.16).
+  if (asked.operation !== "output_cost") return
+  const open = statesThrough(monthBy(asked.month, -1), begins, kept, clock).find((one) => one.month < asked.month && waits(one.state) && makes(one.month, begins))
+  if (open) throw new ErpRefusal("MONTH_ORDER", 409, { operation: "output_cost", month: open.month })
 }
 
 // «Отменить операцию»
@@ -327,6 +375,9 @@ export async function cancelIn(tx: Tx, orgId: string, by: Closer, asked: { legal
   const where = { organizationId: orgId, legalEntityId: asked.legalEntityId, month: new Date(`${first(asked.month)}T00:00:00Z`), operation: { in: asked.operations }, state: { not: "cancelled" } }
   const rows: { documentId: string | null; operation: string }[] = await tx.erpMonthOperation.findMany({ where, select: { documentId: true, operation: true } })
   const ids = rows.flatMap((row) => row.documentId ?? [])
+  // Its entries go with it: what was made stands at the planned price again (rule D-5.16).
+  const counted = rows.find((row) => row.operation === "output_cost")?.documentId
+  if (counted) await takeBackOutputCost(tx, orgId, by.id, counted, { legalEntityId: asked.legalEntityId, month: asked.month }, (await organizationClock(orgId))(new Date()))
   if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
   await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
   return rows.map((row) => row.operation)
