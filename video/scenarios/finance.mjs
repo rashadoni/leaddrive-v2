@@ -7,6 +7,8 @@
  * letter is sent, a bill is read from its PDF, a payment is written, a statement is uploaded — so the stand goes back to
  * its saved state before every film. Names and sums in the selectors are the seed's.
  */
+import { execFile } from "node:child_process";
+
 const tid = (id) => `[data-testid='${id}']`;
 const missing = (selector) => console.log(`    ! not on the screen: ${selector}`);
 const waitFor = (p, selector, ms = 12000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => missing(selector));
@@ -45,6 +47,10 @@ const customerLink = async (p, l) => {
   const at = new URL(href, "http://localhost");
   return `${at.pathname}?lang=${l}`;
 };
+
+/** A month passes between two scenes: Meta has approved the texts, reminders have gone, a customer has answered. */
+const aMonthLater = (p) => new Promise((done) => execFile(process.execPath, ["scripts/help-video/finance-more-film-seed.mjs", new URL(p.url()).origin, "later"], (error, out, told) => { if (error) missing(`a month later: ${told.slice(-400)}`); done(); }));
+const E_ROW = (name, what) => `${tid("eqaime-row")}:has-text('${name}'):has(${tid(what)})`;
 
 export default {
   // ── The panel ─────────────────────────────────────────────────────────────
@@ -197,6 +203,72 @@ export default {
           "Помнить об этом тоже не обязательно. Откройте карточку счёта и включите «CRM напоминает сама»: видно, в какие дни она напишет, а после оплаты остановится.",
           "You do not even have to remember it. Open an invoice and switch on The CRM reminds by itself: you see on which days it will write, and it stops once the invoice is paid."),
         do: async (p, l, h) => { await h.holdUntil(0.16); await press(p, h, `${tid("invoice-row")} >> nth=0 >> a >> nth=0`); await waitFor(p, tid("card-plan"), 15000); await show(p, h, tid("card-plan")); await h.holdUntil(0.52); await press(p, h, tid("plan-switch")); await h.holdUntil(0.74); await h.moveTo([`${tid("card-plan")} li >> nth=1`, tid("card-plan")]); },
+      },
+      {
+        route: "/invoices", ready: tid("board-whatsapp"),
+        voice: v("İndi xatırlatmalar məktubla gedir. Şirkətin WhatsApp nömrəsindən getsin deyə hesabların üstündəki «WhatsApp xatırlatmaları»nı açın. Bunun ayrıca dərsi var.",
+          "Сейчас напоминания уходят письмом. Чтобы они шли с WhatsApp-номера компании, откройте над счетами «Напоминания в WhatsApp». Про это есть отдельный урок.",
+          "For now the reminders go by letter. To send them from the company's WhatsApp number, open WhatsApp reminders above the invoices. There is a separate lesson about it."),
+        do: async (p, l, h) => { await h.holdUntil(0.45); await show(p, h, tid("board-whatsapp")); await h.holdUntil(0.92); },
+      },
+    ],
+  },
+
+  // ── Reminders from the company's own WhatsApp number ───────────────────────
+  "finance-whatsapp": {
+    route: "/invoices", title: v("WhatsApp ilə ödəniş xatırlatmaları", "Напоминания об оплате в WhatsApp", "Payment Reminders in WhatsApp"),
+    posterAfterScene: 4,
+    scenes: [
+      {
+        ready: tid("board-whatsapp"),
+        voice: v("Müştəri ödənişi unudanda ona hər dəfə yazmaq lazım deyil. CRM bunu şirkətin öz WhatsApp nömrəsindən özü edir. Hesabların üstündəki «WhatsApp xatırlatmaları» düyməsini basırıq.",
+          "Когда клиент забывает заплатить, писать ему каждый раз не нужно. CRM делает это сама, с WhatsApp-номера компании. Нажимаем над счетами «Напоминания в WhatsApp».",
+          "When a customer forgets to pay, you do not have to write every time. The CRM does it by itself, from the company's own WhatsApp number. We press WhatsApp reminders above the invoices."),
+        do: async (p, l, h) => { await h.holdUntil(0.18); await show(p, h, `${tid("invoice-row")} >> nth=0`); await h.holdUntil(0.7); await press(p, h, tid("board-whatsapp")); await waitFor(p, tid("whatsapp-headline"), 20000); },
+      },
+      {
+        voice: v("Telefonda müştərinin alacağı mesaj görünür: kim yazır, hansı hesab, nə qədər və hansı günə. Düymə hesabı telefonda açır. Gecikən müştəriyə mətn bir az başqadır.",
+          "В телефоне видно сообщение, которое получит клиент: кто пишет, какой счёт, сколько и к какому дню. Кнопка открывает счёт прямо в телефоне. Тому, кто опоздал, текст немного другой.",
+          "The phone shows the message your customer will get: who is writing, which invoice, how much and by what day. The button opens the invoice on their phone. For a late customer the words are a little different."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await show(p, h, tid("phone-text")); await h.holdUntil(0.72); await press(p, h, "[data-choice='late']"); },
+      },
+      {
+        voice: v("Nə vaxt yazılacağını siz deyirsiniz. Günü bir gün irəli və ya geri çəkmək olar, yenisini də əlavə etmək olar. Mesajın hansı nömrədən gedəcəyini də burada seçirsiniz.",
+          "Когда писать, решаете вы. День можно сдвинуть вперёд или назад и добавить новый. Здесь же выбираете, с какого номера уйдёт сообщение.",
+          "You say when it writes. A day can be moved earlier or later, and another one added. The number the message goes from is chosen here too."),
+        do: async (p, l, h) => { await show(p, h, tid("when--3")); await h.holdUntil(0.3); await press(p, h, `${tid("when--3")} ${tid("when-earlier")}`); await h.holdUntil(0.5); await show(p, h, tid("when-add")); await h.holdUntil(0.76); await show(p, h, `${tid("whatsapp-number")} >> nth=0`); },
+      },
+      {
+        voice: v("«Yandır» basırıq. İndi Meta mətni yoxlayır: adətən bir neçə dəqiqə, bəzən bir gün. O vaxta qədər xatırlatmalar məktubla gedir, heç nə itmir.",
+          "Нажимаем «Включить». Теперь Meta проверяет текст: обычно несколько минут, иногда день. До этого напоминания уходят письмом, ничего не потеряется.",
+          "We press Switch on. Now Meta checks the text: usually a few minutes, sometimes a day. Until then the reminders go by letter, so nothing is lost."),
+        do: async (p, l, h) => { await top(p); await press(p, h, tid("whatsapp-on")); await waitFor(p, `${tid("whatsapp-reminders")}[data-state='waiting']`, 20000); const month = aMonthLater(p); await show(p, h, tid("whatsapp-headline")); await month; },
+      },
+      {
+        route: "/invoices/whatsapp", ready: tid("month-title"),
+        voice: v("Mətn təsdiqlənəndə sizə bildiriş gəlir. Bir ay sonra bu səhifə belə görünür: neçə mesaj gedib, neçəsi oxunub və ondan sonra neçə hesab ödənilib.",
+          "Когда текст одобрят, вам придёт уведомление. Через месяц страница выглядит так: сколько сообщений ушло, сколько прочитано и по скольким счетам после этого пришла оплата.",
+          "When the text is approved, you are told. A month later the page looks like this: how many messages went, how many were read, and how many invoices were paid after them."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("month-title")); await h.holdUntil(0.5); await h.moveTo([tid("month-sent")]); await h.holdUntil(0.64); await h.moveTo([tid("month-read")]); await h.holdUntil(0.8); await h.moveTo([tid("month-paid")]); },
+      },
+      {
+        voice: v("Müştəri cavab yazanda CRM dayanır, qərar sizindir. Hesabı açırıq: müştərinin sözü yuxarıdadır, üç günə köçürəcək. Ona görə «3 gün sonra» basırıq.",
+          "Когда клиент отвечает, CRM останавливается, решение за вами. Открываем счёт: слова клиента стоят наверху, он переведёт через три дня. Поэтому нажимаем «Через 3 дня».",
+          "When a customer answers, the CRM stops, and the decision is yours. We open the invoice: the customer's words are at the top, they will pay in three days. So we press In 3 days."),
+        do: async (p, l, h) => { await show(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")}`); await h.holdUntil(0.26); await press(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")} a >> nth=0`); await waitFor(p, tid("card-said"), 20000); await show(p, h, tid("card-said")); await h.holdUntil(0.78); await press(p, h, tid("hold-3")); await waitFor(p, tid("plan-again")); await h.holdUntil(0.96); },
+      },
+      {
+        route: "/invoices", ready: tid("remind-late"),
+        voice: v("Gözləmək istəmirsinizsə, gecikənlərin hamısına bir basışla yazın. Kimə WhatsApp, kimə məktub gedəcəyi sətrində yazılıb. Cavab yazmış müştəri isə işarəsiz durur.",
+          "Не хотите ждать — напишите всем опоздавшим одним нажатием. Кому уйдёт WhatsApp, а кому письмо, написано в строке. Клиент, который уже ответил, стоит без галочки.",
+          "If you would rather not wait, write to all the late ones with one press. Each row says whether WhatsApp or a letter goes. A customer who has already answered stands unticked."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("remind-late")); await waitFor(p, tid("pick-late")); await h.holdUntil(0.5); await show(p, h, "li:has([data-way='whatsapp']:checked)"); await h.holdUntil(0.66); await h.moveTo(["li:has([data-way='email'])"]); await h.holdUntil(0.84); await h.moveTo([`li:has(${tid("pick-one")}:not(:checked))`]); },
+      },
+      {
+        voice: v("Göndəririk, mesajın çatdığı və oxunduğu elə buradaca görünür. Müştəri STOP yazsa, WhatsApp-da ona bir daha yazılmır. Bir mesaj təxminən dörd qəpikdir, pulunu Meta tutur.",
+          "Отправляем, и прямо здесь видно, что сообщение дошло и прочитано. Напишет клиент «стоп» — в WhatsApp ему больше не пишем. Одно сообщение стоит около четырёх гяпиков, деньги берёт Meta.",
+          "We send, and right here you see the message arrive and be read. If a customer writes STOP, they get no more WhatsApp messages. One message costs about four gapik, and Meta charges it."),
+        do: async (p, l, h) => { await h.holdUntil(0.03); await press(p, h, tid("pick-go")); await waitFor(p, tid("pick-sent")); await h.holdUntil(0.45); await show(p, h, `${tid("sent-row")} >> nth=0`); await h.holdUntil(0.96); },
       },
     ],
   },
@@ -479,6 +551,58 @@ export default {
   },
 
   // ── Funds ─────────────────────────────────────────────────────────────────
+  "finance-e-qaime": {
+    route: "/finance/e-qaime", title: v("E-qaimə: cavab, ödəniş, yoxlama", "E-qaimə: ответ, оплата, проверка", "E-qaimə: Answer, Pay, Check"),
+    posterAfterScene: 0,
+    scenes: [
+      {
+        ready: tid("eqaime-hero"),
+        voice: v("Elektron qaimələr bir səhifədədir və nə etmək lazım olduğuna görə düzülüb. Onları portaldan Chrome genişlənməsi sizin adınızdan oxuyur. Yuxarıda bu ay nə qədər alıb-satdığınız durur.",
+          "Электронные накладные стоят на одной странице, по тому, что с ними нужно сделать. С портала их читает расширение Chrome от вашего имени. Наверху — сколько вы купили и продали за месяц.",
+          "Your electronic invoices are on one page, in the order of what there is to do. A Chrome extension reads them from the tax portal in your name. At the top is what you bought and sold this month."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, `${tid("eqaime-rows")} >> nth=0`); await top(p); await h.holdUntil(0.7); await h.moveTo([tid("hero-bought"), tid("eqaime-hero")]); await h.holdUntil(0.86); await h.moveTo([tid("hero-sold"), tid("eqaime-hero")]); },
+      },
+      {
+        voice: v("Birinci sizin cavabınızı gözləyənlərdir. Təsdiq və imtina yalnız portalın özündə edilir. Düymə sizi ora aparır, qayıdanda siyahı yenilənir.",
+          "Первыми стоят те, что ждут вашего ответа. Подтверждают и отклоняют только на самом портале. Кнопка ведёт туда, а когда вернётесь, список обновится.",
+          "First come the ones waiting for your answer. You approve or refuse only on the portal itself. The button takes you there, and the list is refreshed when you come back."),
+        do: async (p, l, h) => { await show(p, h, tid("group-answer")); await h.holdUntil(0.5); await h.moveTo([`${tid("row-portal")} >> nth=0`]); await h.holdUntil(0.92); },
+      },
+      {
+        voice: v("Təsdiqlənmiş qaiməni ödənişə yazmaq üçün bir düymə bəsdir. Son günü seçirik, qaimə öz məbləği ilə «Biz ödəyirik» bölməsinə düşür. Səhv etmisinizsə, «Geri al» basın.",
+          "Чтобы записать подтверждённую накладную в платежи, хватит одной кнопки. Выбираем срок, и она встаёт в «Мы платим» со своей суммой. Ошиблись — нажмите «Вернуть».",
+          "One button writes an approved invoice to the payments. We choose the day, and it goes to We pay with its own sum. If you made a mistake, press Undo."),
+        do: async (p, l, h) => { await press(p, h, `${E_ROW("Rəngli Çap", "row-pay")} ${tid("row-pay")}`); await waitFor(p, tid("pay-box")); await h.holdUntil(0.42); await press(p, h, `${tid("pay-box")} [data-choice='30']`); await h.holdUntil(0.62); await press(p, h, tid("pay-go")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Bu printerləri isə artıq əllə yazmışdıq. Proqram bunu özü görür: təchizatçı və məbləğ eynidir. «Hə, budur» basırıq, qaimə həmin hesaba bağlanır və borc iki dəfə yazılmır.",
+          "А эти принтеры мы уже записали руками. Программа видит это сама: поставщик и сумма те же. Нажимаем «Да, это она», накладная привязывается к тому счёту, и долг не записан дважды.",
+          "These printers were already written by hand. The program sees it itself: the supplier and the sum are the same. We press Yes, this is it, the invoice is tied to that bill, and the debt is not written twice."),
+        do: async (p, l, h) => { await press(p, h, `${E_ROW("Texno Anbar", "row-pay")} ${tid("row-pay")}`); await waitFor(p, tid("similar")); await show(p, h, tid("similar")); await h.holdUntil(0.6); await press(p, h, tid("similar-same")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Qaimənin öz səhifəsi var: mallar, yolu və şirkət. Eyni kağızı keçən ay ucuz almışdıq. Proqram qiymətin nə qədər qalxdığını özü deyir.",
+          "У накладной есть своя страница: товары, её путь и компания. Ту же бумагу в прошлом месяце мы купили дешевле. На сколько выросла цена, программа говорит сама.",
+          "Each invoice has a page of its own: the goods, its way and the company. We bought the same paper cheaper last month. The program tells you itself how much the price has gone up."),
+        do: async (p, l, h) => { await press(p, h, `${tid("group-done")} ${tid("eqaime-row")}:has-text('Rəngli Çap') a >> nth=0`); await waitFor(p, tid("eqaime-card"), 20000); await h.holdUntil(0.3); await show(p, h, tid("card-goods")); await h.holdUntil(0.56); await show(p, h, tid("card-prices")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime?view=checks", ready: tid("checks-title"),
+        voice: v("«Yoxlama» kimlə işlədiyinizi göstərir. Vergi orqanının açıq reyestrindən yalnız siz basanda soruşulur. Burada bir təchizatçının vaxtı keçmiş vergi borcu tapılıb: bu, baxmaq üçün səbəbdir, ittiham deyil.",
+          "«Проверка» показывает, с кем вы работаете. Открытый реестр налоговой спрашивают, только когда нажмёте вы. Здесь у одного поставщика нашёлся просроченный налоговый долг: это повод посмотреть, а не обвинение.",
+          "The checks show who you work with. The open tax registry is asked only when you press. Here one supplier turned out to have an overdue tax debt: a reason to look, not an accusation."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("checks-title")); await h.holdUntil(0.34); await show(p, h, tid("check-next")); await h.holdUntil(0.56); await show(p, h, `${tid("risk-group-bad")} >> nth=0`); await h.holdUntil(0.96); },
+      },
+      {
+        route: "/finance/e-qaime?view=sums", ready: tid("eqaime-sums"),
+        voice: v("«Alış və satış» ayları yan-yana qoyur: kimdən nə qədər almısınız, kimə satmısınız və nəyin qiyməti dəyişib. Ləğv edilmiş qaimələr hesaba düşmür.",
+          "«Закупки и продажи» ставят месяцы рядом: у кого и на сколько купили, кому продали и на что изменилась цена. Отменённые накладные в счёт не идут.",
+          "Purchases and sales puts the months side by side: whom you bought from and for how much, whom you sold to, and which prices changed. Cancelled invoices are not counted."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, `${tid("sums-net")} >> nth=0`); await h.holdUntil(0.52); await show(p, h, tid("sums-prices")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
   "finance-funds": {
     route: "/finance?tab=funds", title: v("Fondlar", "Фонды", "Funds"),
     posterAfterScene: 3,
