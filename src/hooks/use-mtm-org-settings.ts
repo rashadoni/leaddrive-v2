@@ -31,7 +31,10 @@ const cache = new Map<string, Promise<MtmNavOrgSettings>>()
  */
 async function readPersonnelSwitch(): Promise<MtmNavOrgSettings> {
   const response = await fetch("/api/v1/mtm/attendance")
-  if (response.ok) return { attendanceEnabled: true }
+  if (response.ok) {
+    const body = await response.json().catch(() => null)
+    return { attendanceEnabled: true, ...(typeof body?.data?.hiring === "boolean" ? { attendanceHiringEnabled: body.data.hiring } : {}) }
+  }
   return response.status === 404 ? { attendanceEnabled: false } : {}
 }
 
@@ -135,13 +138,14 @@ export function useMtmPharmacyPromotions(user: unknown): { enabled: boolean; rea
 /** The nav gate context from the session plus the organization switches above. */
 export function useNavOrgContext(user: unknown): OrgNavContext {
   const base = useMemo(() => orgFromSession(user), [user])
-  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled } = useMtmOrgSettings(user)
+  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, attendanceHiringEnabled } = useMtmOrgSettings(user)
   return useMemo(() => {
     const orgSettings: MtmNavOrgSettings = {}
     if (fieldContactsEnabled !== undefined) orgSettings.fieldContactsEnabled = fieldContactsEnabled
     if (pharmacyPromotionsEnabled !== undefined) orgSettings.pharmacyPromotionsEnabled = pharmacyPromotionsEnabled
     if (attendanceEnabled !== undefined) orgSettings.attendanceEnabled = attendanceEnabled
     if (planogramsEnabled !== undefined) orgSettings.planogramsEnabled = planogramsEnabled
+    if (attendanceHiringEnabled !== undefined) orgSettings.attendanceHiringEnabled = attendanceHiringEnabled
     return Object.keys(orgSettings).length === 0 ? base : { ...base, orgSettings }
-  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled])
+  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, attendanceHiringEnabled])
 }

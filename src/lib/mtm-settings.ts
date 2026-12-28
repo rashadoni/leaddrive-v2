@@ -56,6 +56,8 @@ export const MTM_SETTING_DEFAULTS = {
   // «Ad günləri» on the kabinet panel and in Time: the day and the month, never the year (owner, 2026-12-21, step 6
   // of the mock «Панель, карточка сотрудника, SİMA»); see src/lib/mtm/announcements.ts.
   attendanceBirthdaysShown: true,
+  // «Vakansiyalar»: a page of Personnel a company may close; see src/lib/mtm/hiring-store.ts.
+  attendanceHiringEnabled: true,
   // Reliable outside fixes remain accepted and flagged unless the admin opts in.
   attendanceRejectOutsideBranch: false,
   attendanceAllowSharedInstallations: false,

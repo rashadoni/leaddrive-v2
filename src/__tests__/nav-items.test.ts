@@ -234,8 +234,9 @@ describe("accessibleNavItems", () => {
 
 describe("Personnel sidebar", () => {
   // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13,
-  // «Sənədlər» the eighth on 2026-12-20 (mock «Панель, карточка сотрудника, SİMA»), «Vəzifələr» the tenth on 2026-12-23, «Əmək haqqı» on 2026-12-25.
-  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/positions", "/mtm/attendance/payroll", "/mtm/attendance/documents", "/mtm/attendance/property", "/mtm/attendance/announcements", "/mtm/attendance/explanations", "/mtm/attendance/analytics", "/mtm/attendance/reports", "/mtm/attendance/company", "/mtm/attendance/settings"]
+  // «Sənədlər» the eighth on 2026-12-20 (mock «Панель, карточка сотрудника, SİMA»), «Vəzifələr» the tenth on 2026-12-23, «Əmək haqqı» on 2026-12-25,
+  // «Vakansiyalar» on 2026-12-28.
+  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/positions", "/mtm/attendance/hiring", "/mtm/attendance/payroll", "/mtm/attendance/documents", "/mtm/attendance/property", "/mtm/attendance/announcements", "/mtm/attendance/explanations", "/mtm/attendance/analytics", "/mtm/attendance/reports", "/mtm/attendance/company", "/mtm/attendance/settings"]
   const context = (role: string, attendanceEnabled?: boolean) => ({
     plan: "enterprise", role, modules: { "route-field": true, personnel: true },
     orgSettings: attendanceEnabled === undefined ? {} : { attendanceEnabled },
@@ -243,7 +244,7 @@ describe("Personnel sidebar", () => {
   const personnelItems = (org: Parameters<typeof accessibleNavItems>[0]) =>
     accessibleNavItems(org).filter(item => item.href === "/mtm/attendance" || item.href.startsWith("/mtm/attendance/"))
 
-  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly fourteen destinations in its own section for %s", role => {
+  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly fifteen destinations in its own section for %s", role => {
     const items = personnelItems(context(role, true))
     expect(items.map(item => item.href)).toEqual(personnelHrefs)
     expect(items.every(item => item.group === "Personnel" && item.module === undefined
@@ -261,6 +262,12 @@ describe("Personnel sidebar", () => {
       // The attendance toggle must not remove the tenant's ordinary field work.
       expect(accessibleNavItems(org).some(item => item.href === "/mtm/routes")).toBe(true)
     }
+  })
+
+  it("takes «Vakansiyalar» out of the menu of a company that closed it, and leaves the rest", () => {
+    const org = context("admin", true)
+    expect(personnelItems({ ...org, orgSettings: { ...org.orgSettings, attendanceHiringEnabled: false } }).map(item => item.href)).toEqual(personnelHrefs.filter(href => href !== "/mtm/attendance/hiring"))
+    expect(personnelItems({ ...org, orgSettings: { ...org.orgSettings, attendanceHiringEnabled: true } }).map(item => item.href)).toEqual(personnelHrefs)
   })
 
   it.each(["admin", "superadmin"])("leaves %s only Settings while attendance is off: the switch lives there", role => {

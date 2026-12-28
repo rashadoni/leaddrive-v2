@@ -18,7 +18,7 @@ import { redirect } from "next/navigation"
 import type { AttendanceSearchParams } from "@/lib/mtm/attendance-legacy-redirect"
 
 // These editors carry no page heading of their own.
-const UNTITLED: readonly AttendanceSettingsCard[] = ["hours", "holidays", "day-kinds", "breaks", "requests", "access", "reminders", "approval", "checks"]
+const UNTITLED: readonly AttendanceSettingsCard[] = ["hours", "holidays", "day-kinds", "breaks", "requests", "access", "reminders", "approval", "checks", "hiring"]
 
 /** Owner, 2026-10-14: nine tabs were too many to explain to HR. Settings is one
  * page of cards; `?tab=<card>` opens that card's editor with a way back. */
@@ -49,7 +49,7 @@ export default async function PersonnelSettingsPage({ searchParams }: { searchPa
       : tab === "day-kinds" || tab === "requests" || tab === "access" ? <MtmAttendanceManagedSetting kind={tab} />
       : tab === "qr" ? <MtmAttendanceQrDisplay />
       : tab === "breaks" ? <MtmAttendanceBreakKindsSettings />
-      : tab === "reminders" || tab === "approval" || tab === "checks" ? <MtmAttendancePolicySettings card={tab} canChange={isAdmin} />
+      : tab === "reminders" || tab === "approval" || tab === "checks" || tab === "hiring" ? <MtmAttendancePolicySettings card={tab} canChange={isAdmin} />
       : <MtmAttendanceLocationPolicy />}
   </div>
 }

@@ -1,5 +1,5 @@
 import { ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_URL } from "@/lib/mtm/attendance-explanation-notification"
-import { PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_URL, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_URL } from "@/lib/mtm/personnel-notices"
+import { PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_URL, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_URL, PERSONNEL_HIRING_NOTIFICATION_ENTITY, personnelHiringNotificationUrl } from "@/lib/mtm/personnel-notices"
 import { attendanceReminderWebFilter } from "@/lib/mtm/attendance-reminder-notification"
 import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/attendance-reminder-contract"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
@@ -49,7 +49,7 @@ async function computeEntityTypeFilter(orgId: string, role: Role, hiddenModules:
     const ctx = { role, erpProfile, ...orgCtx }
     // A module an admin hid from this person brings them no notices either (2026-11-20).
     allowed = Object.keys(ENTITY_TO_MODULE).filter((et) => canNotifyEntityType(ctx, et) && !entityTypeHiddenFromUser(et, hiddenModules))
-    const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY]
+    const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY, PERSONNEL_HIRING_NOTIFICATION_ENTITY]
     if (allowed.some((entity) => attendanceOnly.includes(entity))) {
       if (!await readAttendanceFeature(prisma, orgId)) allowed = allowed.filter((entity) => !attendanceOnly.includes(entity))
     }
@@ -119,6 +119,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
   if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
+  if (notification.entityType === PERSONNEL_HIRING_NOTIFICATION_ENTITY) return personnelHiringNotificationUrl(notification.entityId)
   if (notification.entityType === EXPRESS_NOTICE_ENTITY) return expressNoticeUrl(notification.entityId)
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
