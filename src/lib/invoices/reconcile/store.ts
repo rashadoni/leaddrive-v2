@@ -8,7 +8,7 @@ import { partyWords } from "@/lib/finance/bank-statement/match"
 import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
 import { customersOf, type Customer } from "@/lib/invoices/reconcile/moves"
-import { ACT_STATES, balanceOn, firstPeriod, monthEnds, periodOf, periodsOf, standingOf, statementOf, type ActStanding, type ActState, type AnswerKind, type Move, type Period, type Statement } from "@/lib/invoices/reconcile/rules"
+import { ACT_STATES, balanceOn, firstPeriod, monthEnds, outgrown, periodOf, periodsOf, standingOf, statementOf, type ActStanding, type ActState, type AnswerKind, type Move, type Period, type Statement } from "@/lib/invoices/reconcile/rules"
 import { sellerOf, type InvoiceSeller } from "@/lib/invoices/screen-data"
 import type { SheetLanguage } from "@/lib/invoices/sheet-words"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -26,6 +26,8 @@ export const actPageUrl = (token: string, language: string): string => `${appBas
 export interface ActSeen {
   id: string; sentAt: string | null; email: string | null; openedAt: string | null; remindedAt: string | null
   answeredAt: string | null; answeredBy: string | null
+  /** sent | agreed | differs */
+  state: string
   answer: { kind: AnswerKind; amount: number; invoice: string | null } | null
   closing: number; theirs: number | null
 }
@@ -33,7 +35,11 @@ export interface ReconcileRow extends ActStanding {
   key: string; currency: string; customer: string; email: string | null
   /** What they owe on the last day of the period; below zero — the company owes them. */
   closing: number
+  /** What they owed on the last day of the act, as the program knows it now: the answer is weighed against this. */
+  ours: number
   act: ActSeen | null
+  /** The act they have ends on this day, and the period went on without it. */
+  outgrown: string | null
   /** The act is made and its letter did not go. */
   unsent: boolean
 }
@@ -58,18 +64,20 @@ export async function sceneOf(orgId: string, now: Date) {
 
 const numberOf = (value: unknown) => (value === null || value === undefined ? null : decimalToNumber(value as never))
 export const seen = (act: StoredAct): ActSeen => ({
-  id: act.id, sentAt: act.sentAt?.toISOString() ?? null, email: act.email, openedAt: act.openedAt?.toISOString() ?? null, remindedAt: act.remindedAt?.toISOString() ?? null,
+  id: act.id, state: act.state, sentAt: act.sentAt?.toISOString() ?? null, email: act.email, openedAt: act.openedAt?.toISOString() ?? null, remindedAt: act.remindedAt?.toISOString() ?? null,
   answeredAt: act.answeredAt?.toISOString() ?? null, answeredBy: act.answeredBy,
   answer: act.answerKind ? { kind: act.answerKind as AnswerKind, amount: numberOf(act.answerAmount) ?? 0, invoice: act.answerInvoice } : null,
   closing: decimalToNumber(act.closing), theirs: numberOf(act.theirs),
 })
 
-function rowOf(customer: Customer, statement: Statement, act: StoredAct | null): ReconcileRow {
-  const facts = act ? seen(act) : null
-  const now = act ? balanceOn(customer.moves, act.toDay.toISOString().slice(0, 10)) : statement.closing
+function rowOf(customer: Customer, statement: Statement, act: StoredAct | null, today: string): ReconcileRow {
+  const facts = act ? seen(act) : null, last = act?.toDay.toISOString().slice(0, 10)
+  const ours = last ? balanceOn(customer.moves, last) : statement.closing
+  const old = !!last && act?.state !== "made" && outgrown(last, statement, today)
+  const stands = standingOf(act && facts ? { state: act.state, closing: facts.closing, theirs: facts.theirs } : null, ours, old)
   return {
-    key: customer.key, currency: customer.currency, customer: customer.name, email: customer.email, closing: statement.closing,
-    ...standingOf(act && facts ? { state: act.state, closing: facts.closing, theirs: facts.theirs } : null, now),
+    key: customer.key, currency: customer.currency, customer: customer.name, email: customer.email, closing: statement.closing, ours, ...stands,
+    outgrown: stands.state === "none" && old ? last! : null,
     act: act?.state === "made" ? null : facts, unsent: act?.state === "made",
   }
 }
@@ -91,7 +99,7 @@ export async function loadReconcile(orgId: string, asked: string | null, now = n
     const statement = statementOf(customer.moves, period.from, period.to)
     const act = actOf.get(`${customer.key}|${customer.currency}`) ?? null
     // Nothing moved and nothing is owed: there is nothing to reconcile.
-    return statement.lines.length === 0 && statement.closing === 0 && !act ? [] : [rowOf(customer, statement, act)]
+    return statement.lines.length === 0 && statement.closing === 0 && !act ? [] : [rowOf(customer, statement, act, scene.today)]
   }).sort((a, b) => RANK.get(a.state)! - RANK.get(b.state)! || b.closing - a.closing || a.customer.localeCompare(b.customer, "az"))
   const debts = new Map<string, number>()
   for (const row of rows) if (row.closing > 0) debts.set(row.currency, Math.round(((debts.get(row.currency) ?? 0) + row.closing) * 100) / 100)
@@ -162,7 +170,7 @@ export async function loadReconcileCard(orgId: string, asked: Asked, now = new D
   if (!loaded) return null
   const { scene, period, customer, statement } = loaded
   const act = await prisma.customerReconciliation.findFirst({ where: { organizationId: orgId, period: period.id, currency: customer.currency, customerKey: customer.key, state: { not: "replaced" } } }) as StoredAct | null
-  const row = rowOf(customer, statement, act)
+  const row = rowOf(customer, statement, act, scene.today)
   const missing = row.state === "differs" && act?.answerKind === "payment" ? numberOf(act.answerAmount) : null
   const [found, last, open] = await Promise.all([
     missing ? findTransfer(orgId, customer, missing) : null,

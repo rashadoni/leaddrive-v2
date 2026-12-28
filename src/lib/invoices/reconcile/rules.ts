@@ -83,8 +83,15 @@ export interface ActStanding {
   difference: number
 }
 
-/** How things stand: `now` — the balance of the act's last day as the program knows it today. */
-export function standingOf(act: ActFacts | null, now: number): ActStanding {
+/** The period is over and more was invoiced or paid in it than the act tells of: it was sent before the end, and another is due. */
+export const outgrown = (actTo: string, statement: Pick<Statement, "to" | "lines">, today: string): boolean => statement.to < today && statement.lines.some((move) => move.day > actTo)
+
+/** How things stand: `now` — the balance of the act's last day as the program knows it today; `old` — the act is outgrown. */
+export function standingOf(act: ActFacts | null, now: number, old = false): ActStanding {
+  const stands = standsBy(act, now)
+  return old && stands.state !== "differs" ? { state: "none", settled: false, stale: false, difference: 0 } : stands
+}
+function standsBy(act: ActFacts | null, now: number): ActStanding {
   if (!act || act.state === "made") return { state: "none", settled: false, stale: false, difference: 0 }
   const stale = !same(act.closing, now)
   if (act.state === "agreed") return { state: "agreed", settled: false, stale, difference: 0 }
@@ -93,6 +100,14 @@ export function standingOf(act: ActFacts | null, now: number): ActStanding {
     return { state: settled ? "agreed" : "differs", settled, stale, difference: settled ? 0 : cents(Math.abs(now - act.theirs)) }
   }
   return { state: "waiting", settled: false, stale, difference: 0 }
+}
+
+/** A customer is reminded once a day at most: twenty hours, so that «tomorrow morning» counts. */
+export const REMIND_AFTER_HOURS = 20
+/** Whether the customer may be written to about it now. */
+export function mayRemind(act: { state: string; email: string | null; sentAt: Date | string | null; remindedAt: Date | string | null }, now: Date): boolean {
+  const last = act.remindedAt ?? act.sentAt
+  return act.state === "sent" && !!act.email && !!last && now.getTime() - new Date(last).getTime() >= REMIND_AFTER_HOURS * 3_600_000
 }
 
 export const ANSWER_KINDS = ["payment", "invoice", "balance"] as const

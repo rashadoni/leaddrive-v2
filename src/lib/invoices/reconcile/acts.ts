@@ -16,7 +16,7 @@ import { publicLogoPath } from "@/lib/invoices/logo-link"
 import { InvoiceMailRefusedError, invoiceMailRoad, mailInvoice, type MailRoad } from "@/lib/invoices/mail-out"
 import { actPdfFilename, generateActPdf } from "@/lib/invoices/reconcile/act-pdf"
 import { customersOf, type Customer } from "@/lib/invoices/reconcile/moves"
-import { balanceOn, periodOf, readActAnswer, REPLY_MAX, standingOf, statementOf, type ActAnswerProblem, type AnswerKind, type Move, type Period } from "@/lib/invoices/reconcile/rules"
+import { balanceOn, mayRemind, outgrown, periodOf, readActAnswer, REPLY_MAX, standingOf, statementOf, type ActAnswerProblem, type AnswerKind, type Move, type Period } from "@/lib/invoices/reconcile/rules"
 import { actPageUrl, findTransfer, linesOf, loadCustomer, openInvoicesOf, sceneOf, statementOfAct, type StoredAct } from "@/lib/invoices/reconcile/store"
 import { actLetter, actReplyLetter, answerWords } from "@/lib/invoices/reconcile/words"
 import { sellerOf, type InvoiceSeller } from "@/lib/invoices/screen-data"
@@ -31,9 +31,6 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 type Tx = Prisma.TransactionClient
 type Scene = Awaited<ReturnType<typeof sceneOf>>
 const LIVE = { not: "replaced" }
-const HOUR = 3_600_000
-/** A customer is reminded once a day at most: twenty hours, so that «tomorrow morning» counts. */
-export const REMIND_AFTER_HOURS = 20
 /** Pressed again within a minute — the same press. */
 const SAME_PRESS_MS = 60_000
 export const SEND_MAX = 25
@@ -42,7 +39,7 @@ const looksLikeEmail = (value: string | null): value is string => !!value && /^[
 const ofAct = (act: Pick<StoredAct, "customerKey" | "currency" | "period">) => ({ customerKey: act.customerKey, currency: act.currency, period: act.period })
 
 /** The act as it stands today, in the place of the one before it. Null — somebody else is sending it this very moment. */
-async function make(orgId: string, userId: string | null, customer: Customer, period: Period, how: { email: string | null; sent: boolean; again: boolean }, now: Date): Promise<StoredAct | "SENT_ALREADY" | null> {
+async function make(orgId: string, userId: string | null, customer: Customer, period: Period, how: { email: string | null; sent: boolean; again: boolean; today: string }, now: Date): Promise<StoredAct | "SENT_ALREADY" | null> {
   const statement = statementOf(customer.moves, period.from, period.to)
   const key = { organizationId: orgId, customerKey: customer.key, currency: customer.currency, period: period.id }
   try {
@@ -50,7 +47,8 @@ async function make(orgId: string, userId: string | null, customer: Customer, pe
       const live = await tx.customerReconciliation.findFirst({ where: { ...key, state: LIVE } }) as StoredAct | null
       if (live) {
         const fresh = now.getTime() - (live.sentAt ?? live.createdAt).getTime() < SAME_PRESS_MS
-        if (live.state !== "made" && (!how.again || fresh)) return "SENT_ALREADY" as const
+        const old = live.state !== "differs" && outgrown(live.toDay.toISOString().slice(0, 10), statement, how.today)
+        if (live.state !== "made" && ((!how.again && !old) || fresh)) return "SENT_ALREADY" as const
         // Taken by its state too: an answer that came this second is not replaced.
         const { count } = await tx.customerReconciliation.updateMany({ where: { id: live.id, organizationId: orgId, state: live.state }, data: { state: "replaced" } })
         if (count === 0) return null
@@ -111,7 +109,7 @@ export async function sendActs(orgId: string, userId: string | null, asked: { pe
     const customer = customers.find((one) => one.key === target.key && one.currency === target.currency)
     if (!customer) { refuse(target, "NOT_FOUND"); continue }
     if (!looksLikeEmail(customer.email)) { refuse(target, "NO_EMAIL"); continue }
-    const act = await make(orgId, userId, customer, period, { email: customer.email, sent: false, again: !!asked.again }, now)
+    const act = await make(orgId, userId, customer, period, { email: customer.email, sent: false, again: !!asked.again, today: scene.today }, now)
     if (!act || typeof act === "string") { refuse(target, "SENT_ALREADY"); continue }
     const went = await post(orgId, scene, mail, act, customer.email, "act")
     if (went !== "sent") {
@@ -133,15 +131,9 @@ export async function linkOfAct(orgId: string, userId: string | null, asked: Act
   const loaded = await loadCustomer(orgId, asked, now)
   if (!loaded || loaded.period.id !== asked.period) return "NOT_FOUND"
   const { customer, period } = loaded
-  const made = await make(orgId, userId, customer, period, { email: null, sent: true, again: !!asked.again }, now)
+  const made = await make(orgId, userId, customer, period, { email: null, sent: true, again: !!asked.again, today: loaded.scene.today }, now)
   const act = made && typeof made !== "string" ? made : await prisma.customerReconciliation.findFirst({ where: { organizationId: orgId, customerKey: customer.key, currency: customer.currency, period: period.id, state: LIVE } }) as StoredAct | null
   return act ? { url: actPageUrl(act.token, act.language) } : "NOT_FOUND"
-}
-
-/** Whether the customer may be written to about it now. */
-export const mayRemind = (act: { state: string; email: string | null; sentAt: Date | string | null; remindedAt: Date | string | null }, now: Date): boolean => {
-  const last = act.remindedAt ?? act.sentAt
-  return act.state === "sent" && !!act.email && !!last && now.getTime() - new Date(last).getTime() >= REMIND_AFTER_HOURS * HOUR
 }
 
 export async function remindActs(orgId: string, ids: readonly string[], now = new Date()): Promise<{ sent: number; failed: number; code: "MAIL_NOT_CONNECTED" | null }> {
