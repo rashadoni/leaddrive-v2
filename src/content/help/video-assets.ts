@@ -59,7 +59,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
   // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's
   // own page to the contract it makes, so the quote's page («quote-detail») plays it too.
-  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"] },
+  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"], more: ["finance-discount"] },
   { slug: "sequences", routes: ["/sequences"] },
   { slug: "meetings", routes: ["/meetings"] },
   // One screen, one address, one short film: the section's own tabs became
@@ -254,6 +254,14 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-bank", routes: [] },
   { slug: "finance-funds", routes: [] },
   { slug: "finance-recurring", routes: ["/invoices/recurring"] },
+  // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
+  // the expense check inside «Bank», the price of a discount inside a quote, profit by product.
+  { slug: "finance-forecast", routes: ["/finance/forecast"], more: ["finance-what-if", "finance-letter"] },
+  { slug: "finance-what-if", routes: [] },
+  { slug: "finance-letter", routes: ["/finance/forecast/letter"] },
+  { slug: "finance-expenses", routes: [] },
+  { slug: "finance-discount", routes: [] },
+  { slug: "warehouse-profit", routes: ["/reports/products"], helpSlugs: ["product-profit"] },
   // «Склад» and «Бухгалтерия» (filmed 2026-12-23 on a stand with a made-up company; ERP cards 007–019). The module's first
   // item plays the whole path — how the section works, the first day, then every kind of document; each screen its own.
   {
@@ -471,6 +479,12 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-bank": "Bank Statement",
   "finance-funds": "Funds",
   "finance-recurring": "Recurring Invoices",
+  "finance-forecast": "Cash Forecast",
+  "finance-what-if": "What If…",
+  "finance-letter": "Monday's Letter",
+  "finance-expenses": "Expense Check",
+  "finance-discount": "The Price of a Discount",
+  "warehouse-profit": "Profit by Product",
   "forecast-snapshots": "Forecast Snapshots",
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
@@ -732,6 +746,12 @@ function isHelpVideoPathBlocked(pathname: string) {
  * English title until theirs are written.
  */
 const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  "finance-forecast": { az: "Pul proqnozu", ru: "Прогноз денег" },
+  "finance-what-if": { az: "Nə olar, əgər…", ru: "Что будет, если…" },
+  "finance-letter": { az: "Bazar ertəsi məktubu", ru: "Письмо по понедельникам" },
+  "finance-expenses": { az: "Xərclərə nəzər", ru: "Проверка расходов" },
+  "finance-discount": { az: "Endirimin qiyməti", ru: "Цена скидки" },
+  "warehouse-profit": { az: "Məhsul üzrə qazanc", ru: "Прибыль по товарам" },
   "boards-my-time": { az: "Vaxtım", ru: "Моё время" },
   contracts: { az: "Müqavilələr", ru: "Договоры" },
   "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
