@@ -1259,7 +1259,10 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                 // Routes audit 2026-09-26: a card took half a screen — three
                 // buttons and every stop as a chip. One row now: who, when,
                 // what came of it; the stops are one click away in the route.
-                const stopsLine = route.name || (route.points ?? []).slice(0, 3).map((point) => point.customer?.name).filter(Boolean).join(", ")
+                // Who the route is to: the doctors, not «2 saylı Poliklinika» three times over (audit 2026-12-28).
+                // A stop without a doctor is named by its place; the same name is said once.
+                const stopNames = [...new Set((route.points ?? []).map((point) => point.contact?.displayName || point.customer?.name).filter((name): name is string => Boolean(name)))]
+                const stopsLine = route.name || [stopNames.slice(0, 3).join(", "), stopNames.length > 3 ? `+${stopNames.length - 3}` : ""].filter(Boolean).join(" ")
                 return (
                   <article key={route.id} data-testid="mtm-route-list-item" data-route-id={route.id} data-route-status={route.status} className="flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:gap-4">
                     <button

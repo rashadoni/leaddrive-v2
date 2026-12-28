@@ -183,3 +183,14 @@ export function mtmLocalPhoneDigits(value: string | null | undefined): string {
   if (digits.startsWith("0")) return digits.slice(1)
   return digits
 }
+
+/**
+ * A team's weight in a sorted list: the sum over everyone in it, its subteams too. Under «Fəallığa görə» a manager
+ * with no visits of his own heads a group; the groups were left in any order, and idle managers stood at the top
+ * (audit 2026-12-28). Sorting the groups by what their people did puts the busy teams first.
+ */
+export function mtmAgentTeamTotal<T extends MtmHierarchyAgent>(team: MtmAgentTeam<T>, of: (agent: T) => number): number {
+  return (team.leader ? of(team.leader) : 0)
+    + team.members.reduce((sum, agent) => sum + of(agent), 0)
+    + team.subteams.reduce((sum, sub) => sum + mtmAgentTeamTotal(sub, of), 0)
+}

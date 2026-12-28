@@ -481,7 +481,7 @@ describe("an employee's own section", () => {
     const page = await mount(createElement(MtmContactExplorer), "ru")
     await until(() => tableRows(page.container).length === 4, "every client")
     expect(columns(page.container)).toContain(explorer.coverage)
-    expect(page.container.textContent).toContain(fill(explorer.asOf, { date: "2026-10-02" }))
+    expect(page.container.textContent).toContain(fill(explorer.asOf, { date: "2 октября 2026 г." }))
   })
 
   it("still says whose clients they are when the list is narrowed", async () => {

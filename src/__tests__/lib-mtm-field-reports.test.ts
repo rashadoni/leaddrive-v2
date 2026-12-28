@@ -67,21 +67,23 @@ describe("not_visited: who nobody came to, the most important first", () => {
 
 describe("suspicious: visits that do not look like visits", () => {
   it("names too short, far from the client and without a position — and leaves a normal visit out", async () => {
-    const base = { status: "CHECKED_OUT", checkInCustomerLat: 40.4093, checkInCustomerLng: 49.8671, checkInGeofenceRadius: 100, agent: { name: "Seymur" }, customer: { name: "Apteka" } }
+    const base = { status: "CHECKED_OUT", checkInCustomerLat: 40.4093, checkInCustomerLng: 49.8671, checkInGeofenceRadius: 100, checkOutLat: 40.4093, checkOutLng: 49.8671, agent: { name: "Seymur" }, customer: { name: "Apteka" } }
     vi.mocked(prisma.mtmVisit.findMany).mockResolvedValue([
       { ...base, id: "ok", checkInAt: new Date("2026-11-03T08:00:00Z"), duration: 20, checkInLat: 40.4093, checkInLng: 49.8671 },
-      { ...base, id: "short", checkInAt: new Date("2026-11-03T09:00:00Z"), duration: 2, checkInLat: 40.4093, checkInLng: 49.8671 },
+      { ...base, id: "short", checkInAt: new Date("2026-11-03T09:00:00Z"), duration: 1, checkInLat: 40.4093, checkInLng: 49.8671 },
       { ...base, id: "far", checkInAt: new Date("2026-11-04T09:00:00Z"), duration: 15, checkInLat: 40.4193, checkInLng: 49.8671 },
       { ...base, id: "nogps", checkInAt: new Date("2026-11-05T09:00:00Z"), duration: 15, checkInLat: null, checkInLng: null },
+      // Check-in at the client, no position at check-out: the visit is proved, on the Panel as here (audit 2026-12-28).
+      { ...base, id: "noout", checkInAt: new Date("2026-11-06T09:00:00Z"), duration: 15, checkInLat: 40.4093, checkInLng: 49.8671, checkOutLat: null, checkOutLng: null },
     ] as never)
     const report = await computeFieldReport("suspicious", input)
     expect(report.rows.map((row) => [row.id, row.reasons])).toEqual([["short", "SHORT"], ["far", "FAR"], ["nogps", "NO_GPS"]])
     expect(report.rows.find((row) => row.id === "far")?.distance).toBeGreaterThan(1000)
-    expect(summary(report)).toMatchObject({ "sum.suspicious": 3, "sum.suspiciousShare": 75, "sum.shortVisits": 1, "sum.farVisits": 1, "sum.noGpsVisits": 1 })
+    expect(summary(report)).toMatchObject({ "sum.suspicious": 3, "sum.suspiciousShare": 60, "sum.shortVisits": 1, "sum.farVisits": 1, "sum.noGpsVisits": 1 })
   })
 
   it("names a visit nobody finished — longer than three hours", async () => {
-    const base = { status: "CHECKED_OUT", checkInLat: 40.4093, checkInLng: 49.8671, checkInCustomerLat: 40.4093, checkInCustomerLng: 49.8671, checkInGeofenceRadius: 100, agent: { name: "Seymur" }, customer: { name: "Apteka" } }
+    const base = { status: "CHECKED_OUT", checkInLat: 40.4093, checkInLng: 49.8671, checkInCustomerLat: 40.4093, checkInCustomerLng: 49.8671, checkInGeofenceRadius: 100, checkOutLat: 40.4093, checkOutLng: 49.8671, agent: { name: "Seymur" }, customer: { name: "Apteka" } }
     vi.mocked(prisma.mtmVisit.findMany).mockResolvedValue([
       { ...base, id: "long-ok", checkInAt: new Date("2026-11-03T08:00:00Z"), duration: 180 },
       { ...base, id: "forgotten", checkInAt: new Date("2026-11-03T09:00:00Z"), duration: 7321 },

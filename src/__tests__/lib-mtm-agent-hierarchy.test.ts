@@ -4,6 +4,7 @@ import {
   buildMtmAgentHierarchy,
   flattenMtmAgentTeam,
   mtmAgentMatchesSearch,
+  mtmAgentTeamTotal,
   mtmLocalPhoneDigits,
   type MtmAgentTeam,
   type MtmHierarchyAgent,
@@ -222,5 +223,19 @@ describe("agents page contract", () => {
       for (const key of new Set(keys)) if (typeof messages.mtmAgents?.[key] !== "string") missing.push(`${locale}.${key}`)
     }
     expect(missing).toEqual([])
+  })
+})
+
+// Audit 2026-12-28: under «Fəallığa görə» idle managers headed the list; their teams now weigh what their people did.
+describe("mtmAgentTeamTotal", () => {
+  it("adds the leader, the members and every subteam", () => {
+    const people = [
+      { id: "m", name: "Menecer", managerId: null, visits: 0 },
+      { id: "s", name: "Rəhbər", managerId: "m", visits: 1 },
+      { id: "a", name: "Agent A", managerId: "s", visits: 12 },
+      { id: "b", name: "Agent B", managerId: "m", visits: 5 },
+    ]
+    const [team] = buildMtmAgentHierarchy(people).teams
+    expect(mtmAgentTeamTotal(team, (agent) => (agent as { visits: number }).visits)).toBe(18)
   })
 })

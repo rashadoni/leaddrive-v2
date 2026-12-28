@@ -1,3 +1,4 @@
+import { MTM_SHORT_VISIT_MINUTES } from "@/lib/mtm/home-insights"
 import { prisma } from "@/lib/prisma"
 import { visitPlaceSummary } from "@/lib/mtm/visit-place-check"
 import { reportDailySeries, type ReportRange } from "@/lib/mtm/report-period"
@@ -40,8 +41,11 @@ export interface FieldReport {
   total: number
 }
 
-/** Shorter than this, a finished visit is hardly a visit. */
-export const SHORT_VISIT_MINUTES = 5
+/**
+ * Shorter than this, a finished visit is hardly a visit. The Panel's own threshold, one number for both: the report
+ * said «Çox qısa 16» beside the Panel's 8 on the same day (audit 2026-12-28).
+ */
+export const SHORT_VISIT_MINUTES = MTM_SHORT_VISIT_MINUTES
 /**
  * Longer than this, the agent forgot to press «finish» (prod 2026-11-02: one
  * visit of 7321 minutes, one of 798). Such a visit is suspicious, and its
@@ -190,12 +194,14 @@ async function suspicious(input: FieldReportInput): Promise<FieldReport> {
   const visits: Array<{
     id: string; checkInAt: Date; status: string; duration: number | null
     checkInLat: number | null; checkInLng: number | null; checkInCustomerLat: number | null; checkInCustomerLng: number | null; checkInGeofenceRadius: number | null
+    checkOutLat?: number | null; checkOutLng?: number | null
     agent: { name: string } | null; customer: { name: string; latitude: number | null; longitude: number | null; geofenceRadius: number | null } | null
   }> = await prisma.mtmVisit.findMany({
     where: { organizationId: input.organizationId, checkInAt: inPeriod(input), deletedAt: null, status: { not: "CANCELLED" }, ...agentWhere(input) },
     select: {
       id: true, checkInAt: true, status: true, duration: true,
       checkInLat: true, checkInLng: true, checkInCustomerLat: true, checkInCustomerLng: true, checkInGeofenceRadius: true,
+      checkOutLat: true, checkOutLng: true,
       agent: { select: { name: true } }, customer: { select: { name: true, latitude: true, longitude: true, geofenceRadius: true } },
     },
     orderBy: { checkInAt: "desc" },
@@ -207,10 +213,14 @@ async function suspicious(input: FieldReportInput): Promise<FieldReport> {
     // Where the visit started is the one answer every page gives (visit-place-check.ts): against
     // the pin kept at check-in, or the client's pin for a visit made before it was kept — those
     // older visits were never checked here at all (audit 2026-12-25).
-    const check = visitPlaceSummary(visit, input.geofenceRadius).checkIn
-    const distance = check.distanceMeters
-    if (check.state === "no_gps") reasons.push("NO_GPS")
-    else if (check.state === "outside") reasons.push("FAR")
+    // The whole visit, as the Panel reads it: away at check-in or at check-out is «far»; a place that cannot be
+    // checked — no pin, or no position at check-in — is said so, as the Panel says it (audit 2026-12-28: the report
+    // read check-in only and said «Koordinatsız 0» beside the Panel's 21 «yoxlamaq olmur»).
+    const place = visitPlaceSummary(visit, input.geofenceRadius)
+    const distance = place.distanceMeters
+    if (place.verdict === "outside") reasons.push("FAR")
+    // A check-in at the client with no position at check-out proves the visit: not suspicious (see buildHomeQuality).
+    else if (place.verdict !== "at_point" && place.verdict !== "checkout_gps_missing") reasons.push("NO_GPS")
     return reasons.length ? [{ visit, reasons, distance }] : []
   })
   const rows = flagged.map(({ visit, reasons, distance }) => ({

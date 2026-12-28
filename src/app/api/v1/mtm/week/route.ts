@@ -156,7 +156,10 @@ function filtersFromAgents(
 ) {
   const regions = new Map<string, { id: string; name: string }>()
   const teams = new Map<string, { id: string; name: string; regionId: string | null }>()
-  for (const row of rows) {
+  // The Panel is the field's week: an office card of «Kadr uçotu» is not a choice in its filters (audit 2026-12-28:
+  // about 70 names, office staff among them, and an office team as the only «Komanda»). One already chosen stays.
+  const field = rows.filter((row) => row.role !== "EMPLOYEE" || row.id === selected.agentId)
+  for (const row of field) {
     if (row.team) {
       teams.set(row.team.id, { id: row.team.id, name: row.team.name, regionId: row.team.regionId })
       if (row.team.region) regions.set(row.team.region.id, row.team.region)
@@ -166,7 +169,7 @@ function filtersFromAgents(
     selected,
     regions: [...regions.values()].sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id)),
     teams: [...teams.values()].sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id)),
-    agents: rows.map((row) => ({
+    agents: field.map((row) => ({
       id: row.id,
       name: row.name,
       role: row.role,
