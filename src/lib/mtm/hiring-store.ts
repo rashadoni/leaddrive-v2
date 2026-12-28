@@ -559,7 +559,8 @@ export async function applyForVacancy(token: unknown, raw: unknown, file: { byte
         if (same) {
           // Their name and stage stay as HR know them; a newer resume takes the place of the old one.
           await tx.mtmCandidate.update({ where: { id: same.id }, data: { ...(kept ? { ...fileData(kept), details: seal(organizationId, { ...open(organizationId, same.details), fileName: kept.fileName }) } : {}), consentAt: now } })
-          await event(tx, organizationId, same.id, "again", null, null, now)
+          // `now` was read before the wait for the lock: this letter may have been sent before the one that was written first.
+          await event(tx, organizationId, same.id, "again", null, null, new Date(Math.max(now.getTime(), same.createdAt.getTime() + 1)))
           return { vacancy, id: same.id, old: kept ? same.fileKey : null, first: false }
         }
         const row = await tx.mtmCandidate.create({ data: { organizationId, vacancyId, source, details: seal(organizationId, { name: fields.name, phone: fields.phone, email: fields.email, note: "", fileName: kept?.fileName ?? null }), phoneIndex: index, ...fileData(kept), consentAt: now, createdAt: now }, select: { id: true } })

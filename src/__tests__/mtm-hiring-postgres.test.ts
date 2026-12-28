@@ -342,9 +342,11 @@ pgDescribe("Personnel → vacancies and candidates on real PostgreSQL", () => {
       const letter = { name: "Nigar Demo", phone: "+994500000107", consent: true, source: "insta" }
       const both = await Promise.all([store.applyForVacancy(token, letter, { bytes: PDF, fileName: "cv.pdf" }), store.applyForVacancy(token, letter, { bytes: PDF, fileName: "cv.pdf" })])
       expect(both).toEqual([{ applied: true }, { applied: true }])
+      // A letter that waited for another one to be written may have been sent before it: the history still starts with «applied».
+      expect(await store.applyForVacancy(token, letter, null, new Date(Date.now() - 60_000))).toEqual({ applied: true })
       const [nigar, ...others] = (await boardOf(books)).candidates.filter((one) => one.name === "Nigar Demo")
       expect(others).toEqual([]); expect(nigar).toMatchObject({ source: "insta", stage: "new" }); expect(files()).toHaveLength(1)
-      expect((await card(nigar.id)).body.data).toMatchObject({ own: true, history: [{ kind: "again" }, { kind: "applied", about: "insta", by: null }] })
+      expect((await card(nigar.id)).body.data).toMatchObject({ own: true, history: [{ kind: "again" }, { kind: "again" }, { kind: "applied", about: "insta", by: null }] })
       lead(); expect((await heard()).filter((one) => one.entityId === nigar.id)).toHaveLength(1)
       await bypass(() => prisma.mtmVacancy.update({ where: { id: books }, data: { closedAt: new Date() } }))
       expect(await store.readVacancyAdvert(token)).toBeNull(); expect(await store.applyForVacancy(token, letter, null)).toEqual({ applied: false })
