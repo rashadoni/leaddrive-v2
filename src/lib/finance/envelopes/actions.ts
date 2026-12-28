@@ -151,24 +151,38 @@ export async function moveEnvelope(actor: EnvelopeActor, id: string, input: Enve
     const currency = envelopes.find((one) => one.id === id)?.currency
     const money = (await freeMoney(actor.orgId, scene, envelopes)).find((one) => one.currency === currency)
     // Only where every account is known: with one the CRM cannot see, the person knows better how much there is.
-    if (money && money.free !== null && money.unknown === 0 && amount > money.free + 0.004) throw new EnvelopeError("NOT_ENOUGH_FREE", { left: Math.max(0, money.free), currency })
+    if (money && money.free !== null && money.unknown === 0 && amount > money.free + 0.004) {
+      // The same press a moment earlier may be what took it all: it is answered as that one.
+      const moveId = await movedAs(actor.orgId, BY_HAND, input.requestKey)
+      if (moveId) return { moveId }
+      throw new EnvelopeError("NOT_ENOUGH_FREE", { left: Math.max(0, money.free), currency })
+    }
   }
   return { moveId: await move(actor.orgId, { fundId: id, type: input.direction === "in" ? "deposit" : "withdrawal", amount, relatedType: BY_HAND, relatedId: input.requestKey, createdBy: actor.userId }) }
 }
 
 interface Move { fundId: string; type: FundMovementType; amount: number; relatedType: string; relatedId: string; createdBy: string | null }
+const movedAs = async (orgId: string, relatedType: string, relatedId: string): Promise<string | null> =>
+  ((await prisma.fundTransaction.findFirst({ where: { organizationId: orgId, relatedType, relatedId }, select: { id: true } })) as { id: string } | null)?.id ?? null
 /** The movement's id; the same key again is the same movement. */
 async function move(orgId: string, one: Move): Promise<string> {
-  let id: string | null = null
-  await moveFundOnce(orgId, async (tx) => {
-    id = (await recordFundMovementInTx(tx, { orgId, ...one, amount: one.amount.toFixed(4), description: null, producer: "finance-envelopes" })).transaction.id
-    return true
-  })
-  if (id) return id
-  const there = await prisma.fundTransaction.findFirst({ where: { organizationId: orgId, relatedType: one.relatedType, relatedId: one.relatedId }, select: { id: true } })
+  let made: string | null = null
+  try {
+    const done = await moveFundOnce(orgId, async (tx) => {
+      made = (await recordFundMovementInTx(tx, { orgId, ...one, amount: one.amount.toFixed(4), description: null, producer: "finance-envelopes" })).transaction.id
+      return true
+    })
+    if (done && made) return made
+  } catch (error) {
+    // The same press a moment earlier left nothing to take: it is answered as that one, not refused.
+    const before = await movedAs(orgId, one.relatedType, one.relatedId)
+    if (before) return before
+    throw error
+  }
+  const there = await movedAs(orgId, one.relatedType, one.relatedId)
   // Another writer kept moving the same envelope through all the tries.
   if (!there) throw new EnvelopeError("MOVED")
-  return there.id
+  return there
 }
 
 const UNDO_MS = 10 * 60 * 1000

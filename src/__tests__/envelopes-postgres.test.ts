@@ -110,7 +110,10 @@ CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_s
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // The migration itself, not what `db push` made of the schema: its CHECKs, keys and policy are what is tested.
-    sql(scratch!.adminDb, `DROP TABLE "fund_plans"; ALTER TABLE "bank_statement_lines" DROP COLUMN "fundKeptAt";`)
+    sql(scratch!.adminDb, `DROP TABLE "fund_plans"; ALTER TABLE "bank_statement_lines" DROP COLUMN "fundKeptAt";
+      ALTER TABLE "fund_rules" DROP COLUMN "activeSince"; DROP INDEX "invoices_recurring_run_key"; ALTER TABLE "invoices" DROP COLUMN "recurringRunAt";`)
+    // A payment's share comes once by the partial key of this one, which `db push` does not know.
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270222090000_fund_rules_recurring_invoices/migration.sql"), "utf8"))
     sql(scratch!.adminDb, readFileSync(MIGRATION, "utf8"))
     sql(scratch!.adminDb, fundGuards())
     sql(scratch!.adminDb, TABLES.map(policy).join("\n"))
@@ -244,6 +247,11 @@ CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_s
       expect(answers.map((one) => one.status)).toEqual([200, 200, 200])
       expect(new Set(answers.map((one) => one.body!.data.moveId)).size).toBe(1)
       expect(await sumOf(id)).toBe(400)
+      // The second press finds nothing left to move, and is still the same press.
+      const [all, back] = [randomUUID(), randomUUID()]
+      expect((await Promise.all([1, 2].map(() => put(id, 9600, { requestKey: all })))).map((one) => one.status)).toEqual([200, 200])
+      expect((await Promise.all([1, 2].map(() => take(id, 9600, { requestKey: back })))).map((one) => one.status)).toEqual([200, 200])
+      expect((await put(id, 9600, { requestKey: all })).status).toBe(200)
       await Promise.all([put(id, 10), put(id, 20), take(id, 5)])
       expect(await sumOf(id)).toBe(425)
       await agree()
