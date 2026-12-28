@@ -8,7 +8,7 @@
  */
 import { type Role, checkPermission, PERMISSION_MODULE_TO_MODULE_ID } from "@/lib/permissions"
 import { BOOKING_MODULE_ID, hasModule, LEGACY_MODULE_MAP } from "@/lib/modules"
-import { isNavItemEnabled, navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
+import { isNavItemEnabled, navItems, NAV_GROUP_ORDER, profileOpens } from "@/lib/nav-items"
 import type { Module } from "@/lib/permissions"
 import { ENTITY_TO_MODULE } from "@/lib/notifications/taxonomy"
 import { isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
@@ -25,6 +25,8 @@ import { hideableIdForGateModule, PERSONNEL_HIDEABLE_ID } from "@/lib/user-modul
  */
 export interface NotificationAccessCtx {
   role: Role
+  /** The work a person was given in «Склад» and «Бухгалтерия»: it opens those two whatever the role says (lib/erp/access.ts). */
+  erpProfile?: string | null
   plan?: string
   addons?: string[]
   modules?: Record<string, boolean>
@@ -195,7 +197,12 @@ export function canNotifyEntityType(ctx: NotificationAccessCtx, entityType: stri
         ))
   // ROLE gate stays on the FINE legacy id — per-entity granularity preserved
   // (e.g. support: events:read but campaigns:[] → campaign delivery still denied).
-  return orgAccess && roleCanRead(ctx.role, moduleId)
+  return orgAccess && scopeCanRead(ctx, moduleId)
+}
+
+/** The role's own right, or in the two sections of the books what the person's profile opens there. */
+function scopeCanRead(ctx: NotificationAccessCtx, scope: string): boolean {
+  return profileOpens(ctx, scope) ?? roleCanRead(ctx.role, scope)
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +235,7 @@ export function canNotifySection(ctx: NotificationAccessCtx, section: string): b
       )
     const permissionScope = item.permissionScope ?? item.module
     return typeof permissionScope === "string" && permissionScope.length > 0 &&
-      orgAccess && roleCanRead(ctx.role, permissionScope)
+      orgAccess && scopeCanRead(ctx, permissionScope)
   })
 }
 

@@ -3,6 +3,7 @@
   "src/app/(dashboard)/mtm/leaderboard/page.tsx -> crm",
   "src/app/(dashboard)/products/[id]/page.tsx -> books",
   "src/app/api/cron/az-calendar-watch/route.ts -> people",
+  "src/app/api/cron/commitment-escalation/route.ts -> books",
   "src/app/api/cron/commitment-escalation/route.ts -> people",
   "src/app/api/finance/e-qaime/route.ts -> books",
   "src/app/api/finance/payables/suppliers/route.ts -> books",

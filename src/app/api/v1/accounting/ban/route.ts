@@ -1,10 +1,11 @@
 import { withRlsAuth } from "@/lib/with-rls"
-import { banSchema, pinnedUntil } from "@/lib/erp/change-ban"
+import { banSchema, pinnedUntil, pins } from "@/lib/erp/change-ban"
 import { readBanMoves, readBanPeople, readBans } from "@/lib/erp/change-ban-store"
 import { writeBan } from "@/lib/erp/change-ban-write"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { closerOf } from "@/lib/erp/month-close-store"
+import { isMonthSigned } from "@/lib/erp/month-compare-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
 
@@ -29,5 +30,7 @@ export const PUT = withRlsAuth("accounting", "write", (req, { orgId, userId }) =
   const entity = (await listLegalEntities(orgId)).find((one) => one.id === parsed.data.legalEntityId)
   if (!entity) return refuse("LEGAL_ENTITY_NOT_FOUND", 404)
   await writeBan(orgId, await closerOf(orgId, userId), entity, parsed.data)
-  return ok({ bans: await readBans(orgId, entity.id) })
+  // A month nobody compared with the previous program is closed all the same, and is named (card 048, rule D-8.7).
+  const { until } = parsed.data, month = pins(parsed.data) && until ? until.slice(0, 7) : null
+  return ok({ bans: await readBans(orgId, entity.id), unsigned: month && !(await isMonthSigned(orgId, entity, month)) ? month : null })
 }))

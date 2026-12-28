@@ -1,0 +1,760 @@
+{
+ "said": {
+  "now": "2026-12-28T03:13:19",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayWrite": true,
+  "compare": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "rows": [
+    {
+     "account": "205.01",
+     "name": "Anbarlarda olan mallar",
+     "thing": "goods",
+     "side": "has",
+     "here": {
+      "opening": "1960.00",
+      "debit": "3560.00",
+      "credit": "780.00",
+      "closing": "4740.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "4741.60"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-1.60"
+     },
+     "state": "tolerance"
+    },
+    {
+     "account": "221.01",
+     "name": "Təşkilatın kassası",
+     "thing": "cash",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "684.40",
+      "credit": "0.00",
+      "closing": "684.40"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "684.40"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "223.01",
+     "name": "Hesablaşma hesabları",
+     "thing": "bank",
+     "side": "has",
+     "here": {
+      "opening": "62400.00",
+      "debit": "48250.00",
+      "credit": "3540.00",
+      "closing": "107110.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "107110.00"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "224.04.1",
+     "name": "ƏDV-nin depozit hesabı",
+     "thing": "deposit",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "211.01",
+     "name": "Alıcıların qısamüddətli debitor borcları (manatla)",
+     "thing": "customers",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "1675.60",
+      "credit": "2666.80",
+      "closing": "-991.20"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-991.20"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "241.03",
+     "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV",
+     "thing": "inputVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "540.00",
+      "credit": "0.00",
+      "closing": "540.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "540.00"
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "241.04",
+     "name": "Əldə edilmiş xidmətlər üzrə ƏDV",
+     "thing": "inputVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "217.АВ",
+     "name": "Avanslar və qabaqcadan edilmiş ödənişlər üzrə ƏDV",
+     "thing": "splitVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "104.40",
+      "credit": "255.60",
+      "closing": "-151.20"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-151.20"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "243.01",
+     "name": "Verilmiş qısamüddətli avanslar (manatla)",
+     "thing": "advanceOut",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "531.01",
+     "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+     "thing": "suppliers",
+     "side": "owes",
+     "here": {
+      "opening": "0.00",
+      "debit": "3540.00",
+      "credit": "3540.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-2360.00"
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "2360.00"
+     },
+     "state": "differs"
+    },
+    {
+     "account": "543.01",
+     "name": "Alınmış avanslar üzrə hesablaşmalar",
+     "thing": "advanceIn",
+     "side": "owes",
+     "here": {
+      "opening": "-62400.00",
+      "debit": "1675.60",
+      "credit": "47943.20",
+      "closing": "-108667.60"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-108667.60"
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    },
+    {
+     "account": "521.02",
+     "name": "Əlavə dəyər vergisi",
+     "thing": "budget",
+     "side": "owes",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "104.40",
+      "closing": "-104.40"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "-104.40"
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": "0.00"
+     },
+     "state": "agreed"
+    }
+   ],
+   "counts": {
+    "compared": 9,
+    "agreed": 8,
+    "differences": 1,
+    "unsaid": 0
+   },
+   "fingerprint": "ff8aa190c546f34ce44fcf1d94ed28bb1bf591df6caa7dd694d3be9c6d437487",
+   "tolerance": {
+    "amount": "5.00",
+    "setOn": "2026-10-20",
+    "authorName": "Leyla Məmmədova"
+   },
+   "later": null,
+   "accounts": [],
+   "signature": null,
+   "filing": {
+    "filedOn": "2026-12-18",
+    "amount": "104.40",
+    "authorName": "Leyla Məmmədova"
+   }
+  }
+ },
+ "fresh": {
+  "now": "2026-12-28T03:13:20",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayWrite": true,
+  "compare": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "rows": [
+    {
+     "account": "205.01",
+     "name": "Anbarlarda olan mallar",
+     "thing": "goods",
+     "side": "has",
+     "here": {
+      "opening": "1960.00",
+      "debit": "3560.00",
+      "credit": "780.00",
+      "closing": "4740.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "221.01",
+     "name": "Təşkilatın kassası",
+     "thing": "cash",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "684.40",
+      "credit": "0.00",
+      "closing": "684.40"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "223.01",
+     "name": "Hesablaşma hesabları",
+     "thing": "bank",
+     "side": "has",
+     "here": {
+      "opening": "62400.00",
+      "debit": "48250.00",
+      "credit": "3540.00",
+      "closing": "107110.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "224.04.1",
+     "name": "ƏDV-nin depozit hesabı",
+     "thing": "deposit",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "211.01",
+     "name": "Alıcıların qısamüddətli debitor borcları (manatla)",
+     "thing": "customers",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "1675.60",
+      "credit": "2666.80",
+      "closing": "-991.20"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "241.03",
+     "name": "Əldə edilmiş maddi-istehsal ehtiyatları üzrə ƏDV",
+     "thing": "inputVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "540.00",
+      "credit": "0.00",
+      "closing": "540.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "241.04",
+     "name": "Əldə edilmiş xidmətlər üzrə ƏDV",
+     "thing": "inputVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "217.АВ",
+     "name": "Avanslar və qabaqcadan edilmiş ödənişlər üzrə ƏDV",
+     "thing": "splitVat",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "104.40",
+      "credit": "255.60",
+      "closing": "-151.20"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "243.01",
+     "name": "Verilmiş qısamüddətli avanslar (manatla)",
+     "thing": "advanceOut",
+     "side": "has",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "0.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "531.01",
+     "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+     "thing": "suppliers",
+     "side": "owes",
+     "here": {
+      "opening": "0.00",
+      "debit": "3540.00",
+      "credit": "3540.00",
+      "closing": "0.00"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "543.01",
+     "name": "Alınmış avanslar üzrə hesablaşmalar",
+     "thing": "advanceIn",
+     "side": "owes",
+     "here": {
+      "opening": "-62400.00",
+      "debit": "1675.60",
+      "credit": "47943.20",
+      "closing": "-108667.60"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": null,
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    },
+    {
+     "account": "521.02",
+     "name": "Əlavə dəyər vergisi",
+     "thing": "budget",
+     "side": "owes",
+     "here": {
+      "opening": "0.00",
+      "debit": "0.00",
+      "credit": "104.40",
+      "closing": "-104.40"
+     },
+     "manual": null,
+     "said": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "outside": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "difference": {
+      "opening": null,
+      "debit": null,
+      "credit": null,
+      "closing": null
+     },
+     "state": "unsaid"
+    }
+   ],
+   "counts": {
+    "compared": 9,
+    "agreed": 0,
+    "differences": 0,
+    "unsaid": 9
+   },
+   "fingerprint": "dcb6a557afb503d9033165e64bd41fafeb3691b95778269acb82d5c387b065ff",
+   "tolerance": null,
+   "later": null,
+   "accounts": [],
+   "signature": null,
+   "filing": {
+    "filedOn": "2026-12-18",
+    "amount": "540.10",
+    "authorName": ""
+   }
+  }
+ }
+}

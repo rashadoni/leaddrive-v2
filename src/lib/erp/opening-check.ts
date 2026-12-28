@@ -82,36 +82,47 @@ const sumOf = (cell: string): bigint | null => {
   return said === null ? null : units(said) * (minus ? -1n : 1n)
 }
 export type StatementProblem = "noColumns" | "noAccounts"
+/** An account of a turnover sheet: under each «Дебет» and «Кредит» of the head, in their order, the debit less the credit and the two themselves. */
+export interface SheetAccount { account: string; name: string; pairs: { debit: bigint; credit: bigint }[] }
 /**
- * The closing balances out of a turnover sheet, or out of our own blank: the last «Дебет» and «Кредит» of the head are the end of the period, whatever columns
- * stand before them. A heading whose accounts are in the table is left out, so nothing is counted twice; the rows under an account that are not accounts are too.
+ * The accounts out of a turnover sheet, or out of our own blank. A heading whose accounts are in the table is left out, so nothing is counted twice; the rows under
+ * an account that are not accounts are too.
  */
-export function readStatement(grid: readonly (readonly string[])[]): { balances: OldBalance[] } | { problem: StatementProblem } {
-  let head = -1, debit = -1, credit = -1
+export function readAccounts(grid: readonly (readonly string[])[]): { accounts: SheetAccount[] } | { problem: StatementProblem } {
+  let head = -1, columns: { debit: number; credit: number }[] = []
   for (let at = 0; at < Math.min(grid.length, 30); at += 1) {
     const cells = grid[at].map((cell) => cell.trim())
-    const last = (of: RegExp) => cells.reduce((found, cell, index) => (of.test(cell) ? index : found), -1)
-    const [left, right] = [last(DEBIT), last(CREDIT)]
-    if (left >= 0 && right >= 0) { head = at; debit = left; credit = right }
+    const all = (of: RegExp) => cells.flatMap((cell, index) => (of.test(cell) ? [index] : []))
+    const [left, right] = [all(DEBIT), all(CREDIT)]
+    // From the last pair back: whatever stands before them, they are the end of the period.
+    if (left.length && right.length) { head = at; const pairs = Math.min(left.length, right.length); columns = Array.from({ length: pairs }, (_, no) => ({ debit: left[left.length - pairs + no], credit: right[right.length - pairs + no] })) }
     else if (head >= 0) break
   }
   if (head < 0) return { problem: "noColumns" }
-  const found = new Map<string, OldBalance>()
+  const found = new Map<string, SheetAccount>()
+  const before = Math.min(...columns.map((one) => one.debit))
   for (const row of grid.slice(head + 1)) {
     const at = row.findIndex((cell) => cell.trim() !== "")
     const said = at < 0 ? "" : row[at].trim()
     // «205.01, Anbarlarda olan mallar» in one cell, or the code and the name in two.
     const [, code = "", rest = ""] = /^(\d{2,3}(?:\.[\p{L}\d]{1,4}){0,3})(?:[\s,–-]+(.*))?$/u.exec(said) ?? []
-    if (!CODE.test(code) || at >= debit || found.has(code)) continue
-    const [has, owes] = [sumOf(row[debit] ?? ""), sumOf(row[credit] ?? "")]
-    if (has === null || owes === null) continue
-    const name = rest.trim() || row.slice(at + 1, debit).map((cell) => cell.trim()).find((cell) => cell && sumOf(cell) === null) || ""
-    found.set(code, { account: code, name: name.slice(0, 200), balance: text(has - owes) })
+    if (!CODE.test(code) || at >= before || found.has(code)) continue
+    const pairs = columns.map((one) => [sumOf(row[one.debit] ?? ""), sumOf(row[one.credit] ?? "")])
+    const last = pairs[pairs.length - 1]
+    if (last[0] === null || last[1] === null) continue
+    const name = rest.trim() || row.slice(at + 1, before).map((cell) => cell.trim()).find((cell) => cell && sumOf(cell) === null) || ""
+    found.set(code, { account: code, name: name.slice(0, 200), pairs: pairs.map(([debit, credit]) => ({ debit: debit ?? 0n, credit: credit ?? 0n })) })
   }
   const codes = [...found.keys()]
   const parent = (code: string) => codes.some((one) => one !== code && (one.startsWith(`${code}.`) || (!code.includes(".") && code.length === 2 && one.startsWith(code))))
-  const balances = [...found.values()].filter((one) => !parent(one.account))
-  return balances.length ? { balances } : { problem: "noAccounts" }
+  const accounts = [...found.values()].filter((one) => !parent(one.account))
+  return accounts.length ? { accounts } : { problem: "noAccounts" }
+}
+/** The closing balances: the last «Дебет» and «Кредит» of the head are the end of the period. */
+export function readStatement(grid: readonly (readonly string[])[]): { balances: OldBalance[] } | { problem: StatementProblem } {
+  const read = readAccounts(grid)
+  if ("problem" in read) return read
+  return { balances: read.accounts.map(({ account, name, pairs }) => { const end = pairs[pairs.length - 1]; return { account, name, balance: text(end.debit - end.credit) } }) }
 }
 
 // The VAT a person decides on
