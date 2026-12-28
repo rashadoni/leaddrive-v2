@@ -1,13 +1,15 @@
 /** One payment of «Biz ödəyirik» with everything its page shows (docs/mockups/we-pay). Inside the tenant scope of the route. */
 import { prisma } from "@/lib/prisma"
 import { loadAccountsNow } from "@/lib/finance/accounts-now"
+import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents } from "@/lib/finance/open-items"
 import { readKey, type PayRow } from "@/lib/finance/pay/board"
 import {
-  BILL_SELECT, billRow, eQaimeRow, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
+  BILL_SELECT, billRow, eQaimeRow, lineOf, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
   type PayReader, type PayRequisites, type StoredBill, type StoredEQaime, type StoredOrder,
 } from "@/lib/finance/pay/store"
+import type { AdvanceSeen } from "@/lib/finance/types"
 import type { PayAccount, PayApproval } from "@/lib/finance/pay/board"
 import { billsInBooks } from "@/lib/invoices/books-link"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -39,6 +41,8 @@ export interface PayCard {
   monthlyId: string | null
   /** To this supplier in this currency: paid since January, and the last time before this one. */
   supplier: { year: number; last: { amount: number; at: string } | null }
+  /** What this supplier was paid ahead and no bill has used yet. */
+  advance?: AdvanceSeen | null
 }
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
@@ -117,8 +121,9 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
   const row = billRow(bill, scene, reader, beside[0] ?? null, (await billsInBooks(orgId, [bill.id])).get(bill.id) ?? null)
   const payments = bill.payments.map((payment): PayCardPayment => ({
     id: payment.id, amount: cents(decimalToNumber(payment.amount)), currency: payment.currency, at: dayOf(payment.paymentDate), account: payment.bankAccount?.accountName ?? null, cash: payment.paymentMethod === "cash", reference: payment.reference, by: name(payment.createdBy),
-    confirmed: payment.bankLine ? { at: dayOf(payment.bankLine.bookedAt), account: payment.bankLine.bankAccount.accountName } : null,
+    confirmed: lineOf(payment) ? { at: dayOf(lineOf(payment)!.bookedAt), account: lineOf(payment)!.bankAccount.accountName } : null,
   }))
+  const owes = row.balance > 0 && !row.books && !["paid", "off"].includes(row.group)
   return {
     ...base, row, version: bill.updatedAt.toISOString(), requisites: await requisitesOf(row.party), files: bill.files.map((file) => ({ id: file.id, name: file.fileName, mime: file.mimeType, size: file.fileSize })), eqaime: bill.eQaime ? sheetOf(bill.eQaime) : null, payments,
     history: sorted([
@@ -130,6 +135,7 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
       row.group === "off" && { at: bill.updatedAt.toISOString(), kind: "off", by: null, note: null, amount: null },
     ]),
     category: bill.category, notes: bill.notes, addedBy: name(bill.createdBy), addedAt: bill.createdAt.toISOString(), issueDate: dayOf(bill.issueDate), monthlyId: bill.monthlyBillId, supplier: await toSupplier(row, bill.id),
+    advance: owes ? await loadAdvance(orgId, { side: "out", companyId: row.party.companyId, name: row.party.name, currency: row.currency }) : null,
   }
 }
 

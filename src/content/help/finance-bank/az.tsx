@@ -55,6 +55,21 @@ export default function FinanceBankHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Bir köçürmə bir neçə hesabı ödəyibsə">
+        <HelpStep n={1}>
+          <p>Müştəri bir neçə hesabı bir köçürmə ilə ödəyibsə, CRM həmin hesabları özü işarələyir. Yoxlayın, lazım olsa, işarələri dəyişin. CRM təklif etməyibsə, sualın yanında <HelpKey>Bir neçə hesab</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Rəngli zolaq pulun necə bölündüyünü göstərir. Hər hesabın altında tam bağlandığı və ya nə qədər borc qalacağı yazılıb.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Pul artıq qalırsa, bunun nə olduğunu seçin: avans, başqa gəlir və ya qaytarılacaq pul. Sonra «Hə, 2 hesaba yaz» basın (düymədə hesabların sayı yazılır).</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər hesabın öz ödənişi bankdakı günlə yazılır. Səhvdirsə, <HelpKey>Səhvdir, hamısını geri al</HelpKey>.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Avans qalıbsa, bu müştərinin növbəti göndərilmiş hesabını açın və «Avansdan 100,00 ₼ yaz» basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hesabın borcu azalır, bankda heç nə dəyişmir: bu pul artıq gəlmişdi. Təchizatçıya qabaqcadan göndərdiyiniz pul da belə işləyir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Gələn və gedən pul">
         <HelpStep n={1}>
           <p><HelpKey>Gələn və gedən pul</HelpKey> görünüşünü açın və ayı, hesabı və ya kassanı seçin.</p>

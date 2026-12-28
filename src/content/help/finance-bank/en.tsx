@@ -55,6 +55,21 @@ export default function FinanceBankHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="If one transfer paid several invoices">
+        <HelpStep n={1}>
+          <p>When a customer paid several invoices with one transfer, the CRM ticks them itself. Check them and change the ticks if needed. If the CRM did not offer it, press <HelpKey>Several invoices</HelpKey> beside the question.</p>
+          <HelpCallout kind="see" label="What you will see">The coloured bar shows how the money is divided. Under each invoice it says whether it is paid in full or how much stays owed.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>If money is left over, choose what it is: an advance, other income, or money you will return. Then press “Yes, record on 2 documents” (the button names how many).</p>
+          <HelpCallout kind="see" label="What you will see">Each invoice gets its own payment on the bank&apos;s day. A mistake? <HelpKey>A mistake, take it all back</HelpKey>.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>If an advance is left, open the next sent invoice of this customer and press “Use 100.00 ₼ of the advance”.</p>
+          <HelpCallout kind="see" label="What you will see">The invoice owes less and nothing changes in the bank: this money had already come. What you sent to a supplier ahead works the same way.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="How to check the expenses">
         <HelpStep n={1}>
           <p>Open the <HelpKey>Expense check</HelpKey> tab at the top.</p>

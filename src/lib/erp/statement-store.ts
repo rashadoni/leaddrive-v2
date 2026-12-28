@@ -3,6 +3,7 @@
  * person confirms is written by the same writer as a payment typed by hand. The file is read and its lines are kept by
  * «Finance»'s own code; here is only what the books do with them.
  */
+import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { BOOKS_CURRENCY, openOn, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
@@ -299,6 +300,27 @@ export async function readStatements(orgId: string, filter: { legalEntityId?: st
 }
 
 // Writing
+
+/** What the loaded statements say of an account at the end of a day: its balance, and the lines since `from` that no payment of the books has. */
+export interface StatementOnDay { closing: string | null; waiting: { count: number; sum: string } }
+export async function statementsOnDay(orgId: string, accountIds: readonly string[], period: { from: string; to: string }): Promise<Map<string, StatementOnDay>> {
+  if (!accountIds.length) return new Map()
+  const [statements, lines]: [{ bankAccountId: string; periodTo: Date; closingBalance: unknown }[], { bankAccountId: string; day: string; direction: string; amount: string; taken: boolean }[]] = await Promise.all([
+    prisma.bankStatement.findMany({ where: { organizationId: orgId, bankAccountId: { in: [...accountIds] }, periodTo: { gte: new Date(`${period.to}T00:00:00Z`) }, closingBalance: { not: null } }, orderBy: [{ periodTo: "asc" }, { createdAt: "desc" }], select: { bankAccountId: true, periodTo: true, closingBalance: true } }),
+    prisma.$queryRaw`
+      SELECT l."bankAccountId", to_char(l."bookedAt", 'YYYY-MM-DD') AS "day", l."direction", l."amount"::text AS "amount",
+             EXISTS (SELECT 1 FROM "erp_documents" d WHERE d."organizationId" = l."organizationId" AND (d."statementLineId" = l."id" OR d."depositLineId" = l."id") AND d."state" <> 'marked') AS "taken"
+        FROM "bank_statement_lines" l WHERE l."organizationId" = ${orgId} AND l."bankAccountId" IN (${Prisma.join([...accountIds])}) AND l."bookedAt" >= ${period.from}::date`,
+  ])
+  const net = (rows: typeof lines) => rows.reduce((sum, row) => sum + (row.direction === "in" ? units(row.amount) : -units(row.amount)), 0n)
+  return new Map(accountIds.map((id) => {
+    const own = lines.filter((row) => row.bankAccountId === id), statement = statements.find((one) => one.bankAccountId === id)
+    // A statement that ends later says the balance of its own day: what moved after the asked one is taken back off it.
+    const after = statement ? own.filter((row) => row.day > period.to && row.day <= isoDay(statement.periodTo)) : []
+    const waiting = own.filter((row) => row.day <= period.to && !row.taken)
+    return [id, { closing: statement ? fromUnits(units(statement.closingBalance) - net(after), SCALE.money) : null, waiting: { count: waiting.length, sum: fromUnits(net(waiting), SCALE.money) } }]
+  }))
+}
 
 export interface LineAnswer {
   lineId: string; operation: MoneyOperation; counterpartyId?: string | null; otherBankAccountId?: string | null; lines?: PayForLine[]; vatKind?: VatKind | null; vatDue?: boolean

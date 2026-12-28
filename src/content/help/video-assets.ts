@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-service-desk"
+const HELP_VIDEO_ASSET_VERSION = "20261228-finance-all"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -59,7 +59,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
   // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's
   // own page to the contract it makes, so the quote's page («quote-detail») plays it too.
-  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"] },
+  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"], more: ["finance-discount"] },
   { slug: "sequences", routes: ["/sequences"] },
   { slug: "meetings", routes: ["/meetings"] },
   // One screen, one address, one short film: the section's own tabs became
@@ -234,11 +234,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
   },
   { slug: "portal-users", routes: ["/settings/portal-users"] },
   { slug: "settings-voip", routes: ["/settings/voip"] },
-  { slug: "invoices", routes: ["/invoices"] },
+  // The invoices have three films of one address: a new invoice, who owes us, and what repeats every month.
+  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
-  // Finance (filmed 2026-12-15 on an example company, owner: «подробные видео гайды… полные циклы»). The overview —
-  // the module's first item — plays the whole path: a client's cycle and a supplier's cycle first, then each tab. The
-  // tabs share one address (/finance?tab=…), so their films are found from this list; recurring invoices have their own.
+  // Finance (filmed anew 2026-12-28 on its new screens and a made-up advertising firm). The panel — the module's first
+  // item — plays the whole path: a customer's way and a supplier's way first, then each screen. «Biz ödəyirik» and «Bank»
+  // have addresses of their own; the funds are still a tab of /finance, so their film is found from this list.
   {
     slug: "finance",
     routes: ["/finance"],
@@ -247,22 +248,35 @@ const HELP_VIDEO_ENTRIES_RAW = [
     more: [
       "finance-cycle-client",
       "finance-cycle-supplier",
+      "invoices",
       "finance-receivables",
+      "finance-recurring",
       "finance-bills",
       "finance-payment-orders",
       "finance-bank",
+      "finance-expenses",
+      "finance-forecast",
+      "finance-what-if",
+      "finance-letter",
       "finance-funds",
-      "finance-recurring",
     ],
   },
   { slug: "finance-cycle-client", routes: [] },
   { slug: "finance-cycle-supplier", routes: [] },
   { slug: "finance-receivables", routes: [] },
-  { slug: "finance-bills", routes: [] },
+  { slug: "finance-bills", routes: ["/finance/pay", "/finance/pay/new", "/finance/pay/*"], helpSlugs: ["finance-bills"], more: ["finance-payment-orders"] },
   { slug: "finance-payment-orders", routes: [] },
-  { slug: "finance-bank", routes: [] },
+  { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-expenses"] },
   { slug: "finance-funds", routes: [] },
   { slug: "finance-recurring", routes: ["/invoices/recurring"] },
+  // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
+  // the expense check inside «Bank», the price of a discount inside a quote, profit by product.
+  { slug: "finance-forecast", routes: ["/finance/forecast"], more: ["finance-what-if", "finance-letter"] },
+  { slug: "finance-what-if", routes: [] },
+  { slug: "finance-letter", routes: ["/finance/forecast/letter"] },
+  { slug: "finance-expenses", routes: [] },
+  { slug: "finance-discount", routes: [] },
+  { slug: "warehouse-profit", routes: ["/reports/products"], helpSlugs: ["product-profit"] },
   // «Склад» and «Бухгалтерия» (filmed 2026-12-23 on a stand with a made-up company; ERP cards 007–019). The module's first
   // item plays the whole path — how the section works, the first day, then every kind of document; each screen its own.
   {
@@ -509,15 +523,21 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "email-log": "Email Log",
   "email-templates": "Email Templates",
   "finance-notifications": "Finance Notifications",
-  finance: "Finance Overview",
-  "finance-cycle-client": "A Client's Whole Cycle",
-  "finance-cycle-supplier": "A Supplier's Whole Cycle",
-  "finance-receivables": "Receivables",
-  "finance-bills": "Supplier Bills",
-  "finance-payment-orders": "Payment Orders",
-  "finance-bank": "Bank Statement",
+  finance: "Finance Panel",
+  "finance-cycle-client": "A Customer: From Invoice to Money",
+  "finance-cycle-supplier": "A Supplier: From Bill to Payment",
+  "finance-receivables": "Who Owes You",
+  "finance-bills": "What We Pay",
+  "finance-payment-orders": "The Director's Consent",
+  "finance-bank": "The Bank Statement",
   "finance-funds": "Funds",
-  "finance-recurring": "Recurring Invoices",
+  "finance-recurring": "The Same Invoice Every Month",
+  "finance-forecast": "Cash Forecast",
+  "finance-what-if": "What If…",
+  "finance-letter": "Monday's Letter",
+  "finance-expenses": "Expense Check",
+  "finance-discount": "The Price of a Discount",
+  "warehouse-profit": "Profit by Product",
   "forecast-snapshots": "Forecast Snapshots",
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
@@ -783,6 +803,12 @@ function isHelpVideoPathBlocked(pathname: string) {
  * English title until theirs are written.
  */
 const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  "finance-forecast": { az: "Pul proqnozu", ru: "Прогноз денег" },
+  "finance-what-if": { az: "Nə olar, əgər…", ru: "Что будет, если…" },
+  "finance-letter": { az: "Bazar ertəsi məktubu", ru: "Письмо по понедельникам" },
+  "finance-expenses": { az: "Xərclərə nəzər", ru: "Проверка расходов" },
+  "finance-discount": { az: "Endirimin qiyməti", ru: "Цена скидки" },
+  "warehouse-profit": { az: "Məhsul üzrə qazanc", ru: "Прибыль по товарам" },
   "boards-my-time": { az: "Vaxtım", ru: "Моё время" },
   contracts: { az: "Müqavilələr", ru: "Договоры" },
   "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
@@ -884,7 +910,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "loyalty-earn-rules": { az: "Xallar nəyə görə verilir", ru: "За что дают баллы" },
   "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
   "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
-  invoices: { az: "Hesab-fakturalar", ru: "Счета клиентам" },
+  invoices: { az: "Müştəriyə hesab yazmaq", ru: "Счёт клиенту" },
   warehouse: { az: "Anbar necə işləyir", ru: "Как работает «Склад»" },
   "warehouse-start": { az: "Anbar uçotuna başlayırıq", ru: "Начинаем складской учёт" },
   "warehouse-receipts": { az: "Malı qəbul edirik", ru: "Принимаем товар" },
@@ -911,15 +937,15 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "accounting-receive": { az: "Malı e-qaimə ilə qəbul edirik", ru: "Принимаем товар по e-qaimə" },
   "accounting-returns": { az: "Mal geri qayıdıb, qiymət dəyişib", ru: "Товар вернули, цена изменилась" },
   "accounting-people": { az: "Kim nə edir: hüquqlar", ru: "Кто что делает: права" },
-  finance: { az: "Maliyyə icmalı", ru: "Обзор финансов" },
-  "finance-cycle-client": { az: "Müştəri ilə tam dövrə", ru: "Весь цикл с клиентом" },
-  "finance-cycle-supplier": { az: "Təchizatçı ilə tam dövrə", ru: "Весь цикл с поставщиком" },
-  "finance-receivables": { az: "Debitor borcları", ru: "Дебиторка" },
-  "finance-bills": { az: "Təchizatçı hesabları", ru: "Счета поставщиков" },
-  "finance-payment-orders": { az: "Ödəniş tapşırıqları", ru: "Платёжные поручения" },
+  finance: { az: "Maliyyə paneli", ru: "Панель финансов" },
+  "finance-cycle-client": { az: "Müştəri: hesabdan pula qədər", ru: "Клиент: от счёта до денег" },
+  "finance-cycle-supplier": { az: "Təchizatçı: hesabdan ödənişə qədər", ru: "Поставщик: от счёта до оплаты" },
+  "finance-receivables": { az: "Kim sizə borcludur", ru: "Кто вам должен" },
+  "finance-bills": { az: "Biz ödəyirik", ru: "Мы платим" },
+  "finance-payment-orders": { az: "Rəhbərin razılığı", ru: "Согласие руководителя" },
   "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
   "finance-funds": { az: "Fondlar", ru: "Фонды" },
-  "finance-recurring": { az: "Təkrarlanan hesab-fakturalar", ru: "Регулярные счета" },
+  "finance-recurring": { az: "Hər ay eyni hesab", ru: "Один и тот же счёт каждый месяц" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {

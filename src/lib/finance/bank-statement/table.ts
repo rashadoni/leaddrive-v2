@@ -6,7 +6,7 @@
 import { readSpreadsheet, SpreadsheetError } from "@/lib/imports/spreadsheet"
 import { columnsSuffice, foldHeader, guessColumns, headerSignature, type ColumnMap } from "./columns"
 import {
-  AZ_IBAN, bankDay, bankNumber, compactAccount, periodOf, positiveAmount, StatementReadError, STATEMENT_MAX_LINES,
+  accountIn, AZ_IBAN, bankDay, bankNumber, compactAccount, periodOf, positiveAmount, StatementReadError, STATEMENT_MAX_LINES,
   taxIdIn, taxIdOf, type ReadStatement, type StatementLine,
 } from "./model"
 
@@ -25,10 +25,21 @@ export interface TableShape {
   signature: string
 }
 
+/**
+ * A CSV of a bank often begins with a title, and its first line does not say how the cells are divided: the division under
+ * which the columns are recognized is the right one; failing that — the one that makes the most rows of a table.
+ */
 export async function tableOf(fileName: string, bytes: Buffer): Promise<string[][]> {
   try {
-    const sheet = await readSpreadsheet(fileName, bytes)
-    return [sheet.headers.map((cell) => (/^#\d+$/.test(cell) ? "" : cell)), ...sheet.rows]
+    const read = async (delimiter?: string) => {
+      const sheet = await readSpreadsheet(fileName, bytes, delimiter)
+      return [sheet.headers.map((cell) => (/^#\d+$/.test(cell) ? "" : cell)), ...sheet.rows]
+    }
+    const first = await read()
+    if (fileName.toLowerCase().endsWith(".xlsx") || headerIndex(first) >= 0) return first
+    const others = await Promise.all([";", ",", "\t"].map((one) => read(one)))
+    const laidOut = (table: string[][]) => table.filter((row) => row.filter(Boolean).length >= 3).length
+    return others.find((table) => headerIndex(table) >= 0) ?? others.reduce((best, table) => (laidOut(table) > laidOut(best) ? table : best), first)
   } catch (error) {
     if (error instanceof SpreadsheetError) {
       throw new StatementReadError(error.code === "TOO_BIG" ? "FILE_TOO_BIG" : error.code === "TOO_MANY_ROWS" ? "TOO_MANY_LINES" : error.code === "EMPTY" ? "FILE_EMPTY" : "UNREADABLE")
@@ -65,8 +76,9 @@ function balanceIn(rows: string[][], word: RegExp): string | null {
 /** Our account, as the rows above the header name it. */
 function accountAbove(rows: string[][]): string | null {
   for (const row of rows) {
-    const found = AZ_IBAN.exec(compactAccount(row.join(" ")).replace(/[^A-Z0-9]/g, " "))
-    if (found) return found[0]
+    // Each cell by itself: a number never runs into the word or the number beside it.
+    const found = accountIn(row.join(" | "))
+    if (found) return found
   }
   return null
 }

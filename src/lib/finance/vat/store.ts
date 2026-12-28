@@ -89,7 +89,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
     // The statement and the invoices do not say which of several companies they are of: they belong to the first one kept here.
     isFirst ? prisma.bankStatementLine.findMany({
       where: { organizationId: orgId, bookedAt: { gte: since, lte: until }, invoicePaymentId: null },
-      select: { id: true, direction: true, bookedAt: true, amount: true, currency: true, counterpartyName: true, counterpartyTaxId: true, purpose: true, status: true, category: true, vatPayment: { select: { id: true } } },
+      select: { id: true, direction: true, bookedAt: true, amount: true, currency: true, counterpartyName: true, counterpartyTaxId: true, purpose: true, status: true, category: true, vatPayment: { select: { id: true } }, parts: { select: { amount: true, category: true } } },
       orderBy: [{ bookedAt: "asc" }, { id: "asc" }],
     }) : [],
     prisma.invoicePayment.findMany({
@@ -101,7 +101,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
         },
       },
       select: {
-        id: true, amount: true, currency: true, paymentDate: true, invoiceId: true, bankLine: { select: { id: true } },
+        id: true, amount: true, currency: true, paymentDate: true, invoiceId: true, bankLine: { select: { id: true } }, bankPart: { select: { id: true } },
         invoice: { select: { invoiceNumber: true, totalAmount: true, taxAmount: true, issueDate: true, voen: true, company: { select: { name: true, voen: true } }, contact: { select: { fullName: true } } } },
       },
       orderBy: [{ paymentDate: "asc" }, { createdAt: "asc" }],
@@ -151,7 +151,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
 
   for (const line of bankLines as {
     id: string; direction: string; bookedAt: Date; amount: Prisma.Decimal; currency: string; counterpartyName: string | null
-    counterpartyTaxId: string | null; purpose: string | null; status: string; category: string | null; vatPayment: { id: string } | null
+    counterpartyTaxId: string | null; purpose: string | null; status: string; category: string | null; vatPayment: { id: string } | null; parts: { amount: Prisma.Decimal; category: string | null }[]
   }[]) {
     const answer = answerOf.get(`bank_line:${line.id}`)
     const name = line.counterpartyName ?? ""
@@ -167,7 +167,9 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
     if (answer === "not_sale" || line.status === "ignored" || line.category === "transfer" || line.category === "refund") {
       if (answer !== "sale_net" && answer !== "sale_gross") continue
     }
-    const amount = cents(line.amount)
+    // Of one transfer for several invoices their payments are counted below, and what is to be given back is no sale.
+    const amount = cents(line.amount) - line.parts.filter((part) => !part.category || part.category === "surplus").reduce((sum, part) => sum + cents(part.amount), 0)
+    if (amount <= 0) continue
     const party = partyOf(line.counterpartyTaxId, name)
     const mode = answer === "sale_net" ? "net" : answer === "sale_gross" ? "gross" : line.counterpartyTaxId ? "net" : "gross"
     const sale = answer === "sale_net" || answer === "sale_gross"
@@ -180,7 +182,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
 
   const taken = new Map<string, { net: number; paid: number }>()
   for (const row of crmPayments as {
-    id: string; amount: Prisma.Decimal; currency: string; paymentDate: Date; invoiceId: string; bankLine: { id: string } | null
+    id: string; amount: Prisma.Decimal; currency: string; paymentDate: Date; invoiceId: string; bankLine: { id: string } | null; bankPart: { id: string } | null
     invoice: { invoiceNumber: string; totalAmount: Prisma.Decimal; taxAmount: Prisma.Decimal; issueDate: Date; voen: string | null; company: { name: string; voen: string | null } | null; contact: { fullName: string } | null }
   }[]) {
     const { invoice } = row
@@ -192,7 +194,7 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
     const answer = answerOf.get(`invoice_payment:${row.id}`) as ReceiptAnswer | undefined
     const on = dayOf(row.paymentDate)
     if (answer === "not_sale") { said.push({ id: `pay:${row.id}`, day: on, name, amount, answer }); continue }
-    const mode = answer === "sale_net" ? "net" : answer === "sale_gross" ? "gross" : (row.bankLine || byBank.has(row.id)) && voen ? "net" : "gross"
+    const mode = answer === "sale_net" ? "net" : answer === "sale_gross" ? "gross" : (row.bankLine || row.bankPart || byBank.has(row.id)) && voen ? "net" : "gross"
     const done = taken.get(row.invoiceId) ?? { net: 0, paid: 0 }
     let net: number | null
     if (vat > 0 && total > 0) {

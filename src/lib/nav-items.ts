@@ -518,6 +518,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/month/money", icon: Landmark, tKey: "accountingMonthMoney", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
@@ -541,6 +542,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/debts", icon: UsersRound, tKey: "accountingDebts", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/money", icon: Landmark, tKey: "accountingMoneyFlow", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/unpaid", icon: Receipt, tKey: "accountingUnpaid", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

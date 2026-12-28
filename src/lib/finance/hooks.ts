@@ -581,6 +581,27 @@ export function useBankLineChoices(lineId: string | null) {
   })
 }
 
+/** Everything a transfer can be divided between: read when somebody ticks the documents by hand. */
+export function useBankLineDocuments(lineId: string, enabled: boolean) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "bank-choices", orgId, lineId, "many"],
+    queryFn: () => apiFetch<BankCandidate[]>(`/api/finance/bank/lines/${lineId}/choices?many=1`, orgId),
+    enabled: !!orgId && enabled,
+  })
+}
+
+/** What was paid ahead pays this invoice or bill. */
+export function useApplyAdvance() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: ({ kind, id }: { kind: "invoice" | "bill"; id: string }) =>
+      apiFetch<{ used: number; currency: string }>(kind === "invoice" ? `/api/v1/invoices/${id}/advance` : `/api/finance/payables/${id}/advance`, orgId, { method: "POST" }),
+    onSettled: refresh,
+  })
+}
+
 // ─── «ƏDV» ───────────────────────────────────────────────────────────────────
 
 export function useVat(own: string | null, month: string | null) {

@@ -136,6 +136,14 @@ export function bankDay(text: string): string | null {
 export const AZ_IBAN = /\bAZ\d{2}[A-Z]{4}[A-Z0-9]{20}\b/
 
 export const compactAccount = (text: string | null | undefined) => (text ?? "").replace(/[\s-]/g, "").toUpperCase()
+/**
+ * The account a text names, however its digits are spaced: «AZ21 NABZ 0000…». The words beside it are never glued to it —
+ * «Hesab;AZ21…» of a table without a colon was read as no account at all, and another account's statement was let in.
+ */
+export function accountIn(text: string | null | undefined): string | null {
+  const found = /(?<![\p{L}\d])AZ[\s-]?\d[\s-]?\d(?:[\s-]?[A-Z]){4}(?:[\s-]?[A-Z\d]){20}(?![\p{L}\d])/iu.exec(text ?? "")
+  return found ? compactAccount(found[0]) : null
+}
 
 /** A VÖEN is ten digits; an ИНН ten or twelve. */
 export function taxIdOf(text: string | null | undefined): string | null {
