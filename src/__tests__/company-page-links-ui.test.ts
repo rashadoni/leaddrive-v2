@@ -157,8 +157,8 @@ describe("a company's page", () => {
   it("keeps the currencies of open deals apart in the pipeline figure, and leaves closed deals out", async () => {
     await render()
     const kpi = document.querySelector<HTMLElement>('[data-tour-id="company-kpi"]')!
-    expect(kpi.textContent).toContain(`${(1000).toLocaleString()} AZN · ${(500).toLocaleString()} USD`)
+    expect(kpi.textContent).toContain("1\u00a0000 AZN · 500 USD")
     expect(kpi.textContent).not.toContain("₼")
-    expect(kpi.textContent).not.toContain((10000).toLocaleString())
+    expect(kpi.textContent).not.toContain("10\u00a0000")
   })
 })
