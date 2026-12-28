@@ -105,6 +105,11 @@ describe("«Əmək haqqı» at the accountant's", () => {
     respond = books({ ...SCENE.list, months: [] })
     await open(createElement(WagesPage), "en")
     expect(text("wages-none")).toContain("No month is written yet"); expect(one("wages-none")!.querySelector("a")!.getAttribute("href")).toBe("/mtm/attendance/payroll")
+    // Whoever has the books and not «Kadr uçotu» is told of it, and led nowhere.
+    await act(async () => root.unmount()); root = createRoot(container)
+    session.user = { id: "u2", role: "manager", organizationId: "org", plan: "enterprise", modules: { accounting: true }, hiddenModules: ["personnel"] }
+    await open(createElement(WagesPage), "en")
+    expect(one("wages-none")!.querySelector("a")).toBeNull()
   })
   it("stands in the menu of «Mühasibat» for whoever has it", () => {
     const entries = (modules: Record<string, boolean>) => accessibleNavItems({ modules, role: "admin" } as never).filter(isMenuEntry).map((item) => item.href)

@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, Loader2 } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
@@ -16,16 +17,17 @@ import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Block, BLOCK, Picture, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
-import { useOrgModules } from "@/lib/client/use-org-modules"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { paymentPage } from "@/components/erp/payment-state"
 import type { OperationLine } from "@/lib/erp/operations-store"
 import { sumOfWages, WAGE_DEBTS } from "@/lib/erp/wages"
 import type { WageMonth } from "@/lib/erp/wages-store"
+import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
 
 export const WAGES_PAGE = "/accounting/wages"
+const PAYROLL_PAGE = "/mtm/attendance/payroll"
 interface Answer { months: WageMonth[]; today: string; mayPay: boolean }
 /** The tax and the three insurances, each by its accounts: what is held from people, what the company adds. */
 const TAXES = [["income", [WAGE_DEBTS.incomeTax]], ["social", [WAGE_DEBTS.socialPeople, WAGE_DEBTS.socialCompany]], ["unemployment", [WAGE_DEBTS.unemploymentPeople, WAGE_DEBTS.unemploymentCompany]], ["medical", [WAGE_DEBTS.medicalPeople, WAGE_DEBTS.medicalCompany]]] as const satisfies readonly (readonly [string, readonly string[]])[]
@@ -38,7 +40,9 @@ export function WagesPage({ filter }: { /** «Организация:» (rule A-
   const t = useTranslations("erpWork.wages")
   const guide = useScreenGuide("wages")
   const problemText = useErpProblem()
-  const modules = useOrgModules()
+  const { data: session } = useSession()
+  // «Kadr uçotu» is not a module of its own: whoever has its pay in the menu may open it.
+  const people = accessibleNavItems({ ...orgFromSession(session?.user), orgSettings: { attendanceEnabled: true } }).some((item) => item.href === PAYROLL_PAGE)
   const query = useSearchParams()
   const [organization] = useLegalEntityFilter()
   const [answer, setAnswer] = useState<Answer | null>(null)
@@ -71,12 +75,12 @@ export function WagesPage({ filter }: { /** «Организация:» (rule A-
       {!answer ? !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden /></div> : !shown ? (
         <Block testId="wages-none">
           <p className="max-w-prose text-lg font-bold leading-snug">{t("none.title")}</p><p className="mt-1 max-w-prose text-muted-foreground">{t("none.text")}</p>
-          {modules.has("personnel") && <Button asChild className="mt-4 min-h-12 px-6 text-base font-semibold"><Link href="/mtm/attendance/payroll">{t("none.open")}</Link></Button>}
+          {people && <Button asChild className="mt-4 min-h-12 px-6 text-base font-semibold"><Link href={PAYROLL_PAGE}>{t("none.open")}</Link></Button>}
         </Block>
       ) : (
         <>
           {answer.months.length > 1 && <Months months={answer.months} chosen={shown.month} onChoose={choose} />}
-          <Month key={shown.documentId} wages={shown} mayPay={answer.mayPay} people={modules.has("personnel")} />
+          <Month key={shown.documentId} wages={shown} mayPay={answer.mayPay} people={people} />
         </>
       )}
     </div>
@@ -182,7 +186,7 @@ function Month({ wages, mayPay, people }: { wages: WageMonth; mayPay: boolean; /
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
           <button type="button" className={cn("min-h-11 font-semibold underline underline-offset-4", GO)} aria-expanded={open} onClick={() => setOpen(!open)} data-testid="wages-lines-open">{t(open ? "lines.hide" : "lines.show")}</button>
           <Link href={entriesAddress(wages.documentId)} className={cn("inline-flex min-h-11 items-center font-semibold underline underline-offset-4", GO)}>{t("lines.document")}</Link>
-          {people && <Link href={`/mtm/attendance/payroll?${new URLSearchParams({ month: wages.month })}`} className={cn("inline-flex min-h-11 items-center font-semibold underline underline-offset-4", GO)} data-testid="wages-names">{t("names.open")}</Link>}
+          {people && <Link href={`${PAYROLL_PAGE}?${new URLSearchParams({ month: wages.month })}`} className={cn("inline-flex min-h-11 items-center font-semibold underline underline-offset-4", GO)} data-testid="wages-names">{t("names.open")}</Link>}
         </div>
         <p className="text-sm text-muted-foreground">{t("names.text")}</p>
         {failed && <p className="text-destructive" role="alert">{failed}</p>}
