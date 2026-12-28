@@ -191,7 +191,7 @@ export interface AssetsHome {
   /** The first month whose wear is not in the books yet, and how much it takes. */
   next: { month: string; amount: string }
   /** Equipment that came to the warehouse and does not work yet. */
-  waiting: number
+  waiting: number; today: string
 }
 
 /** What the books say of each thing: the wear written so far. */
@@ -231,13 +231,17 @@ export async function readAssetsHome(orgId: string, asked?: string): Promise<Ass
   const lines = things.map((one) => lineOf(one, worn.get(one.row.id) ?? 0n, month))
   const working = lines.filter((one) => !one.gone)
   const sum = (of: "cost" | "worn" | "left" | "next") => money(working.reduce((all, one) => all + units(one[of]), 0n))
-  return { legalEntities: entities, legalEntityId: id, assets: working.sort((a, b) => Number(units(b.cost) - units(a.cost))), gone: lines.filter((one) => one.gone), totals: { cost: sum("cost"), worn: sum("worn"), left: sum("left") }, next: { month, amount: sum("next") }, waiting }
+  return { legalEntities: entities, legalEntityId: id, assets: working.sort((a, b) => Number(units(b.cost) - units(a.cost))), gone: lines.filter((one) => one.gone), totals: { cost: sum("cost"), worn: sum("worn"), left: sum("left") }, next: { month, amount: sum("next") }, waiting, today: now.slice(0, 10) }
 }
 
+/** What stands there to be sold, not to work: a thing given for sale whose sale is not posted yet (rule B-649). */
+const FOR_SALE = Prisma.sql`COALESCE((SELECT SUM(a."quantity") FROM "erp_documents" o JOIN "erp_assets" a ON a."organizationId" = o."organizationId" AND a."id" = o."basedOnId"
+  WHERE o."organizationId" = b."organizationId" AND o."kind" = ${ASSET_OUT_KIND} AND o."operation" = 'sold' AND o."state" = 'posted' AND o."warehouseId" = b."warehouseId" AND a."itemId" = b."itemId"
+    AND EXISTS (SELECT 1 FROM "erp_documents" s WHERE s."organizationId" = o."organizationId" AND s."kind" = 'sale' AND s."basedOnId" = o."id" AND s."state" = 'draft')), 0)`
 async function countWaiting(orgId: string, legalEntityId: string): Promise<number> {
   const [{ count }] = (await prisma.$queryRaw`
     SELECT COUNT(*)::int AS "count" FROM "wh_balances" b JOIN "products" p ON p."organizationId" = b."organizationId" AND p."id" = b."itemId" AND p."erpKind" = 'equipment'
-     WHERE b."organizationId" = ${orgId} AND b."legalEntityId" = ${legalEntityId} AND b."quantity" >= 1`) as { count: number }[]
+     WHERE b."organizationId" = ${orgId} AND b."legalEntityId" = ${legalEntityId} AND b."quantity" - ${FOR_SALE} >= 1`) as { count: number }[]
   return count
 }
 
@@ -252,7 +256,7 @@ export async function readAssetChoice(orgId: string, asked: { legalEntityId?: st
     (await prisma.$queryRaw`
       SELECT b."itemId", p."name", COALESCE(p."sku", '') AS "sku", COALESCE(p."erpKind", 'goods') AS "kind", b."warehouseId", w."name" AS "warehouseName", b."quantity"::text AS "quantity"
         FROM "wh_balances" b JOIN "products" p ON p."organizationId" = b."organizationId" AND p."id" = b."itemId" JOIN "erp_warehouses" w ON w."organizationId" = b."organizationId" AND w."id" = b."warehouseId"
-       WHERE b."organizationId" = ${orgId} AND b."legalEntityId" = ${id} AND b."quantity" >= 1 AND (${words !== ""} OR p."erpKind" = 'equipment')
+       WHERE b."organizationId" = ${orgId} AND b."legalEntityId" = ${id} AND b."quantity" >= 1 AND (${words !== ""} OR p."erpKind" = 'equipment' AND b."quantity" - ${FOR_SALE} >= 1)
        ORDER BY (p."erpKind" = 'equipment') DESC NULLS LAST, p."name", w."name" LIMIT 5000`) as { itemId: string; name: string; sku: string; kind: string; warehouseId: string; warehouseName: string; quantity: string }[],
     (await prisma.erpNomenclatureGroup.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } })) as { id: string; name: string }[],
     (await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id }, select: { openingOn: true } })) as { openingOn: Date | null } | null,
@@ -273,7 +277,7 @@ export interface AssetCard extends AssetLine {
   legalEntityId: string; legalEntityName: string; itemId: string | null; itemGroupId: string; itemGroupName: string; accounts: { cost: string; wear: string; expense: string }; opened: string; owned: boolean
   /** The months the books have, the ones to come by the same count. */
   years: WearYear[]; starts: string; events: AssetEvent[]; terms: { from: string; method: WearMethod; percent: string; place: AssetPlace; costAccount: string; itemGroupId: string }[]
-  groups: { id: string; name: string }[]; warehouses: { id: string; name: string }[]; today: string; nextMonth: string; leftId: string | null; saleId: string | null
+  groups: { id: string; name: string }[]; warehouses: { id: string; name: string }[]; today: string; nextMonth: string; leftId: string | null; saleId: string | null; /** The buyer has it: the sale is posted. */ saleDone: boolean
   /** Nothing is written of it but the paper that took it in: it may be taken back whole. */
   mayTakeBack: boolean
 }
@@ -294,7 +298,7 @@ export async function readAsset(orgId: string, asked: string): Promise<AssetCard
     prisma.$queryRaw`
       SELECT d."id", d."kind", d."number", COALESCE(c."name", '') AS "supplier" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."layerId" LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
        WHERE f."organizationId" = ${orgId} AND f."documentId" = ${id} AND f."kind" = 'asset.taken' GROUP BY 1, 2, 3, 4 HAVING SUM(f."amount") > 0 ORDER BY MIN(d."date") LIMIT 1` as Promise<{ id: string; kind: string; number: string; supplier: string }[]>,
-    (left ? prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind: "sale", basedOnId: left.id, state: { not: "marked" } }, select: { id: true } }) : null) as Promise<{ id: string } | null>,
+    (left ? prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind: "sale", basedOnId: left.id, state: { not: "marked" } }, select: { id: true, state: true } }) : null) as Promise<{ id: string; state: string } | null>,
   ])
   const wear = wearFrom(thing), line = lineOf(thing, worn.get(id) ?? 0n, left ? monthOf(left.date) : month), term = termOn(thing, left ? monthOf(left.date) : month)
   const [came] = bought
@@ -307,9 +311,9 @@ export async function readAsset(orgId: string, asked: string): Promise<AssetCard
   ]
   return {
     ...line, legalEntityId, legalEntityName: entity?.name ?? "", itemId: row.itemId, itemGroupId: term.itemGroupId, itemGroupName: groups.find((one) => one.id === term.itemGroupId)?.name ?? "", accounts: { cost: row.costAccount, wear: row.wearAccount, expense: term.costAccount },
-    opened: money(row.openedWear), owned: taken.operation === "owned", years: yearsAhead(wear, wear.starts.slice(0, 4)), starts: wear.starts, events: events.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0)),
+    opened: money(row.openedWear), owned: taken.operation === "owned", years: yearsAhead(wear, String(Math.max(Number(wear.starts.slice(0, 4)), left ? Number(monthOf(left.date).slice(0, 4)) - 5 : Number(now.slice(0, 4)) - 2))), starts: wear.starts, events: events.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0)),
     terms: thing.terms.map((one) => ({ from: monthOf(one.fromMonth), method: one.method, percent: fromUnits(toUnits(String(one.percent), 2), 2), place: one.place, costAccount: one.costAccount, itemGroupId: one.itemGroupId })),
-    groups, warehouses, today: now.slice(0, 10), nextMonth: month, leftId: left?.id ?? null, saleId: sale?.id ?? null, mayTakeBack: !left && !wears.length,
+    groups, warehouses, today: now.slice(0, 10), nextMonth: month, leftId: left?.id ?? null, saleId: sale?.id ?? null, saleDone: sale?.state === "posted", mayTakeBack: !left && !wears.length,
   }
 }
 

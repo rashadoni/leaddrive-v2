@@ -55,6 +55,7 @@ describe("the wear of a thing", () => {
     expect(yearsAhead(thing("18000.00", "20", "2027-01"), "2026", 3)).toEqual([
       { year: "2026", left: "18000.00", worn: "0.00" }, { year: "2027", left: "14400.00", worn: "3600.00" }, { year: "2028", left: "11520.00", worn: "2880.00" },
     ])
+    expect(yearsAhead(thing("6000.00", "20", "2026-01", { left: "2027-06" }), "2026")).toEqual([{ year: "2026", left: "4800.00", worn: "1200.00" }, { year: "2027", left: "4320.00", worn: "480.00" }])
   })
 
   it("reads what a person writes", () => {

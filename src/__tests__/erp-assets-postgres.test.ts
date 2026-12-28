@@ -299,7 +299,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Two months of 500 each are worn; 23 000 stand on the warehouse as equipment.
     expect((await wrote(sold.leftId!)).sort()).toEqual(["112.01.4 111.04 1000.00", "113.02.3.1 111.04 23000.00", "721.05 112.01.4 500.00"])
     const draft = (await rls.runWithTenant(ORG, () => prisma.erpDocument.findFirst({ where: { organizationId: ORG, id: sold.saleId! } })))!
-    expect([draft.kind, draft.state, draft.basedOnId]).toEqual(["sale", "draft", sold.leftId])
+    expect([draft.kind, draft.state, draft.basedOnId, sold.saleDone]).toEqual(["sale", "draft", sold.leftId, false])
+    // It stands there to be sold: nobody is asked to take it into the books again, by its name it is found.
+    expect((await home(x)).waiting).toBe(0)
+    const offered = async (search: string) => good<AssetChoice>(await call(choice.GET(req(`${ASSETS}/choice?organization=${x.entity}&search=${encodeURIComponent(search)}`)))).offers.map((one) => one.name)
+    expect([await offered(""), await offered("köhnə")]).toEqual([[], ["Köhnə maşın"]])
+    // Its years end with the one it left in.
+    expect(sold.years).toEqual([{ year: "2024", left: "23000.00", worn: "1000.00" }])
     const buyer = `buyer-${++count}`
     await rls.runWithRlsBypass(() => prisma.company.create({ data: { organizationId: ORG, id: buyer, name: "Alıcı" } }))
     const contract = good<{ contract: { id: string } }>(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind: "customer", legalEntityId: x.entity, counterpartyId: buyer, number: "1" })))).contract.id

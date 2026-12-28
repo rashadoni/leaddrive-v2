@@ -40,7 +40,7 @@ const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", 
 /** What an organization began with (card 042): the debts, their VAT, the money, the budget. */
 const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, ...OPENED, "manual"]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, "asset.taken", "asset.wear", "asset.back", "asset.rest", "asset.wearOff", "asset.opening", "asset.openingWear", ...OPENED, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "opening.supplier": "party", "opening.supplierAdvance": "accounting/term", "opening.customer": "sale", "opening.customerAdvance": "accounting/term", "opening.inputVat": "vat", "opening.splitVat": "vat", "opening.money": "accounting/bank", "opening.budget": "accounting/tax", "opening.budgetOver": "accounting/tax",
@@ -49,7 +49,7 @@ const PICTURES: Record<EntryKind, string> = {
   "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
   "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff",
-  "purchase.service": "accounting/fee", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
+  "purchase.service": "accounting/fee", "asset.taken": "accounting/asset-machine", "asset.opening": "accounting/asset-machine", "asset.openingWear": "count", "asset.wear": "count", "asset.wearOff": "writeoff", "asset.rest": "writeoff", "asset.back": "transfer", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 export const PLAIN_ACCOUNTS = {
@@ -58,6 +58,7 @@ export const PLAIN_ACCOUNTS = {
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "177.02.1": "claims", "701.05.1": "vatCost",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",
+  "111.02": "equipment", "111.03": "equipment", "111.04": "equipment", "111.05": "equipment", "112.01.1": "equipmentWorn", "112.01.3": "equipmentWorn", "112.01.4": "equipmentWorn", "112.01.5": "equipmentWorn", "113.02.3.1": "equipmentStock", "711.04": "sellingWear", "731.01.1": "equipmentGone",
 } as const
 export function usePlainAccount() {
   const t = useTranslations("erpWork.entries.plain")

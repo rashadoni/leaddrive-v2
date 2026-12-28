@@ -826,7 +826,8 @@
     "accountingWages": "What is owed to people and the State by month",
     "warehouseLabels": "Price labels with barcodes, from a receipt or by name",
     "warehouseReserved": "Goods promised to customers: whom, how much, until which day",
-    "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer"
+    "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer",
+    "accountingAssets": "What cars and machines are worth, and their wear"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1509,7 +1510,8 @@
     "accountingWages": "Wages",
     "warehouseLabels": "Labels",
     "warehouseReserved": "Kept for whom?",
-    "warehousePrices": "Prices"
+    "warehousePrices": "Prices",
+    "accountingAssets": "Equipment"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45009,6 +45011,21 @@
           "text": "Choose the day in “Change prices”: the old price stays until 1 January. Then print the labels."
         },
         "trouble": "A wrong price? Set a new one: past sales stay as they were."
+      },
+      "assets": {
+        "one": {
+          "name": "Take it into the books once",
+          "text": "Received a van by an invoice? Press “Take into the books”: what it is, where it works, how many per cent a year."
+        },
+        "two": {
+          "name": "The program counts the wear",
+          "text": "When a month is closed, a part of the price goes to expenses by itself. A machine of the workshop goes into the cost of products."
+        },
+        "three": {
+          "name": "It broke, or you sell it?",
+          "text": "Press “Write off or sell” on its card. What will change is said beforehand."
+        },
+        "trouble": "A mistake? Until the month is closed, the card has “It was a mistake, remove it” at the bottom. The per cent can be changed from any month."
       }
     },
     "start": {
@@ -46339,7 +46356,9 @@
         "opening_balance": "opening balances",
         "settlement": "an old debt",
         "month_operation": "closing operation",
-        "production": "output of the workshop"
+        "production": "output of the workshop",
+        "asset_in": "equipment taken into the books",
+        "asset_out": "equipment written off"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46662,7 +46681,9 @@
         "opening_balance": "What did the opening balances write into the books?",
         "settlement": "What did this invoice write into the books?",
         "month_operation": "What did this operation write to the books?",
-        "production": "What did this output write into the books?"
+        "production": "What did this output write into the books?",
+        "asset_in": "How is this thing written in the books?",
+        "asset_out": "What was written when the thing left the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46689,7 +46710,9 @@
         "opening_balance": "Opening balances",
         "settlement": "An invoice before the books began",
         "month_operation": "Closing operation",
-        "production": "Output"
+        "production": "Output",
+        "asset_in": "Taken into the books",
+        "asset_out": "Off the books"
       },
       "groups": {
         "sale_revenue": {
@@ -46971,6 +46994,41 @@
           "name": "Offcuts came back",
           "short": "offcuts",
           "means": "the cost of production is lower by this much"
+        },
+        "asset_taken": {
+          "name": "Taken into the books",
+          "short": "equipment",
+          "means": "it left the warehouse, now it is equipment"
+        },
+        "asset_opening": {
+          "name": "The equipment was there before",
+          "short": "equipment",
+          "means": "the books start from this price"
+        },
+        "asset_openingWear": {
+          "name": "The wear so far",
+          "short": "wear",
+          "means": "worn out before the books began"
+        },
+        "asset_wear": {
+          "name": "Wear of the month",
+          "short": "wear",
+          "means": "a part of the price went to expenses"
+        },
+        "asset_wearOff": {
+          "name": "The worn part written off",
+          "short": "wear written off",
+          "means": "this part was in the expenses already"
+        },
+        "asset_rest": {
+          "name": "What was not worn out",
+          "short": "expense",
+          "means": "the thing is gone, the rest is an expense"
+        },
+        "asset_back": {
+          "name": "Back on the warehouse",
+          "short": "goods",
+          "means": "to be sold, at what it is still worth"
         }
       },
       "budget": {
@@ -47008,7 +47066,12 @@
         "claims": "Claim on a supplier",
         "vatCost": "VAT in the cost",
         "product": "Finished goods on the warehouse",
-        "making": "Costs of the workshop"
+        "making": "Costs of the workshop",
+        "equipment": "Equipment",
+        "equipmentWorn": "Wear of the equipment",
+        "equipmentStock": "Equipment on the warehouse",
+        "sellingWear": "Expenses of selling",
+        "equipmentGone": "Equipment written off"
       },
       "roles": {
         "stock": "account of the goods",
@@ -47092,7 +47155,14 @@
         "production_material": "Materials written off to production",
         "production_waste": "Returned offcuts taken in",
         "output_adjust": "Adjustment of the output of products (services)",
-        "cost_adjust": "Adjustment of the cost written off"
+        "cost_adjust": "Adjustment of the cost written off",
+        "asset_taken": "Fixed asset taken into the books",
+        "asset_opening": "Balances of the section: Fixed assets",
+        "asset_openingWear": "Balances of the section: Fixed assets",
+        "asset_wear": "Depreciation",
+        "asset_wearOff": "Depreciation written off",
+        "asset_rest": "Residual value written off",
+        "asset_back": "Fixed asset given for sale"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47455,7 +47525,9 @@
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back",
         "month_operation": "Closing operation taken back",
-        "production": "Output reversed"
+        "production": "Output reversed",
+        "asset_in": "Taking into the books reversed",
+        "asset_out": "Writing off reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -47479,7 +47551,9 @@
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back: {party}",
         "month_operation": "Closing operation taken back",
-        "production": "Output reversed"
+        "production": "Output reversed",
+        "asset_in": "Taking into the books reversed",
+        "asset_out": "Writing off reversed"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47787,7 +47861,9 @@
         "opening_balance": "opening balances entered",
         "settlement": "an invoice before the books began",
         "month_operation": "The month was closed",
-        "production": "finished goods came from the workshop"
+        "production": "finished goods came from the workshop",
+        "asset_in": "a thing was taken into the books",
+        "asset_out": "a thing left the books"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -50358,11 +50434,16 @@
           "name": "Cost of the workshop’s products",
           "text": "The planned price becomes the real one, with wages and light",
           "done": "The products stand at what they came to"
+        },
+        "wear": {
+          "name": "Wear of the equipment",
+          "text": "The month's part of each thing goes to expenses",
+          "done": "The wear of the month is in the expenses"
         }
       },
       "late": "A document of {day} was entered later",
       "refused": "{count, plural, one {# document was not posted} other {# documents were not posted}}",
-      "elsewhere": "Salaries, depreciation and the profit tax are still counted by the old program.",
+      "elsewhere": "The profit tax and currency differences are still counted by the old program.",
       "problem": "{kind} No. {number}, {day}",
       "open": "Open",
       "closing": "Closing {whom}",
@@ -50409,13 +50490,14 @@
         "operations": {
           "repost": "Documents of the month posted again",
           "cost_adjustment": "Adjustment of the cost of goods",
-          "output_cost": "Closing of accounts 202"
+          "output_cost": "Closing of accounts 202",
+          "wear": "Depreciation of fixed assets"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
         "cancel": "Cancel the operation",
         "nothing": "The operation is not carried out yet",
-        "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
+        "elsewhere": "Currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
         "ban": "Change ban dates",
         "cancelMonth": "Cancel the month close",
         "outputCalculations": "Cost of the products released and its calculation"
@@ -50794,7 +50876,7 @@
         "nothing": "The accounts are empty this month",
         "unsaid": "{count, plural, one {# account has no figure of the previous program} other {# accounts have no figures of the previous program}}",
         "unsaidText": "Enter the closing balances in the fields or load the trial balance.",
-        "outside": "Bought services, a fixed asset or imports? If they are not kept here, enter the sum apart.",
+        "outside": "Bought imports, or something that is not kept here? Enter the sum apart.",
         "outsideSum": "The sum of what is not kept here",
         "write": "Enter the sum",
         "manual": "The difference comes from entries made by hand. It is not a mistake.",
@@ -51380,7 +51462,7 @@
           },
           "wear": {
             "name": "Wear of equipment",
-            "text": "depreciation for the month",
+            "text": "if the machine is not in the books: the wear of what is there comes by itself",
             "said": "Wear of equipment"
           },
           "other": {
@@ -52039,6 +52121,218 @@
         "name": "{count, plural, one {# item is dearer} other {# items are dearer}}",
         "text": "The purchase is up, the price is the old one"
       }
+    },
+    "assets": {
+      "name": "Equipment",
+      "title": "Your equipment is worth {sum}",
+      "means": "It wears out a little every month, the program counts it by itself.",
+      "take": "Take into the books",
+      "takeText": "from an invoice, or what was there before",
+      "bought": "Bought for",
+      "wornOut": "Worn out",
+      "nextMonth": "Goes to expenses for {of}",
+      "whereTo": "Where does it go?",
+      "leftOf": "left",
+      "wornOf": "worn {sum}",
+      "aYear": "{percent}% a year",
+      "pieces": "{count} pcs",
+      "waiting": "{count, plural, one {# thing on the warehouse waits} other {# things on the warehouse wait}} to be taken into the books",
+      "waitingText": "Until then a thing does not wear out and is no expense.",
+      "which": "Which ones?",
+      "none": "There is no equipment yet",
+      "noneLeft": "Nothing stands in the books now",
+      "noneText": "A car, a machine, a laptop, furniture: the purchase is not one expense, a part of it goes to expenses every month. Take it into the books once, the program counts the rest.",
+      "example": {
+        "name": "Delivery van"
+      },
+      "gone": "Off the books: {count}",
+      "atYearEnd": "worth at the end of the year",
+      "yearTook": "went to expenses in the year",
+      "kinds": {
+        "ask": "What is it?",
+        "machine": "Machine",
+        "vehicle": "Vehicle",
+        "computer": "Electronics",
+        "building": "Building",
+        "other": "Other"
+      },
+      "places": {
+        "ask": "Where does it work?",
+        "making": {
+          "name": "In the workshop",
+          "text": "goes into the cost of products",
+          "short": "Workshop",
+          "into": "into the cost of products",
+          "goes": "Into the cost of products"
+        },
+        "office": {
+          "name": "In the office",
+          "text": "an expense of the office",
+          "short": "Office",
+          "into": "into the office's expenses",
+          "goes": "Into the office's expenses"
+        },
+        "sales": {
+          "name": "In sales",
+          "text": "an expense of selling",
+          "short": "Sales",
+          "into": "into the expenses of selling",
+          "goes": "Into the expenses of selling"
+        }
+      },
+      "percentAsk": "How many per cent wear out in a year?",
+      "percentHint": "Your accountant knows the per cent.",
+      "forAccountant": "For the accountant",
+      "methods": {
+        "ask": "How is it counted?",
+        "balance": {
+          "name": "From what is left",
+          "text": "per cent of what is left at the start of the year"
+        },
+        "linear": {
+          "name": "In equal parts",
+          "text": "the same part of the price every year"
+        }
+      },
+      "expenseAccount": "Account of the expense",
+      "group": "Into the cost of which products?",
+      "groupAll": "All the products",
+      "newTitle": "What do we take into the books?",
+      "sources": {
+        "warehouse": {
+          "name": "Came by an invoice",
+          "text": "is on the warehouse now"
+        },
+        "owned": {
+          "name": "We had it before",
+          "text": "write its price and its wear"
+        }
+      },
+      "search": "What are we looking for?",
+      "inStock": "{count} in stock",
+      "other": "Another one",
+      "notFound": "There is no such thing on the warehouse.",
+      "nothingCame": "The warehouse is empty. Receive the invoice first, or choose “We had it before”.",
+      "howMany": "How many?",
+      "apart": "a card for each",
+      "costAsk": "What did it cost?",
+      "wornAsk": "How much is worn out already?",
+      "wornHint": "Leave empty if it is new",
+      "openingDay": "The books begin on {day}: write the price and the wear as of that day.",
+      "nameAsk": "Name",
+      "responsibleAsk": "Who answers for it?",
+      "since": "The day it is taken",
+      "problems": {
+        "name": "Write its name.",
+        "cost": {
+          "number": "Write the sum as a figure, 18 000 for example.",
+          "zero": "Write what it cost."
+        },
+        "worn": {
+          "number": "Write the sum as a figure, 6 000 for example.",
+          "more": "The wear cannot be more than the price."
+        }
+      },
+      "planTitle": "This is how it will wear out",
+      "planMonth": "{sum} a month, from {from}",
+      "planOwned": "Write what it cost, and the chart appears here.",
+      "planPick": "Choose the thing on the left, and the chart appears here.",
+      "takeFor": "Take into the books: {sum}",
+      "taken": "{name} is in the books",
+      "readOnly": "Taking things into the books is not open to you.",
+      "costFrom": "The cost of goods is counted from {day}. A thing cannot be taken from the warehouse before that: change the day or choose “We had it before”.",
+      "costNever": "The program does not count the cost of goods yet. Choose the month in “Accounting → Cost” first.",
+      "answers": "{name} answers for it",
+      "changeTerms": "Change the place or per cent",
+      "rename": "Rename",
+      "leave": "Write off or sell",
+      "byYears": "What it is worth by years",
+      "story": "What happened to it?",
+      "nextOf": "For {of}, {sum} goes {place}.",
+      "wholeMonth": "The whole month",
+      "events": {
+        "taken": "Taken into the books from the warehouse",
+        "takenFrom": "Bought from {name}, taken into the books",
+        "owned": "Taken into the books: we had it before",
+        "terms": "Now: {place}, {percent}% a year",
+        "since": "from {from}",
+        "first": "{place}, {percent}% a year",
+        "wears": "wears out from {from}",
+        "wear": "Wear of {year}",
+        "months": "{count, plural, one {# month} other {# months}}"
+      },
+      "accounts": "Accounts: {cost}, wear {wear}, expense {expense}",
+      "entries": "What is in the books?",
+      "fixSums": "Correct the sums",
+      "fixSumsText": "The price and the opening wear will change. The closed months will have to be closed again.",
+      "takeBack": "It was a mistake, remove it",
+      "takeBackAsk": "Remove it altogether? If it came from the warehouse, it goes back there.",
+      "takeBackYes": "Remove",
+      "tookBack": "Removed",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Saved",
+      "termsTitle": "What has changed?",
+      "termsText": "From the chosen month it is counted anew, the earlier months stay as they were.",
+      "fromMonth": "From which month?",
+      "fromOf": "from {from}",
+      "otherMonth": "Another month",
+      "aboutTitle": "The name and who answers",
+      "monthTitle": "Wear for {of}",
+      "monthStates": {
+        "written": "It is in the books.",
+        "waits": "The closing of the month writes it by itself.",
+        "changed": "Something has changed: close the month again."
+      },
+      "monthNone": "Nothing wears out this month",
+      "monthNoneText": "A thing wears out from the month after it was taken into the books.",
+      "written": "In the books",
+      "closeMonth": "Close {month}",
+      "eachThing": "Each thing",
+      "leaveTitle": "What happened?",
+      "reasons": {
+        "broken": {
+          "name": "It broke",
+          "text": "it does not work any more",
+          "was": "Broken",
+          "did": "What was not worn went to expenses: {sum}",
+          "done": "Written off"
+        },
+        "lost": {
+          "name": "It is lost",
+          "text": "not found when counted",
+          "was": "Lost",
+          "did": "What was not worn went to expenses: {sum}",
+          "done": "Written off"
+        },
+        "sold": {
+          "name": "We sell it",
+          "text": "the customer and the price come next",
+          "was": "Given for sale",
+          "did": "It went back to the warehouse at {sum}; write the sale",
+          "done": "The sale is ready: write the customer and the price"
+        }
+      },
+      "soldDone": "Sold, the sale is posted",
+      "comeBack": "Bring it back",
+      "cameBack": "It is back in the books",
+      "openSale": "Open the sale",
+      "whenLeft": "On what day?",
+      "whichWarehouse": "From which warehouse is it sold?",
+      "comment": "Note",
+      "commentHint": "for example: the engine burnt out",
+      "whatChanges": "What will change?",
+      "lastWear": "The wear of this month",
+      "lastWearText": "counted for the last time",
+      "goesOff": "Leaves the books",
+      "goesOffText": "what it cost",
+      "toLoss": "Goes to expenses",
+      "toLossText": "what had not worn out",
+      "toWarehouse": "Goes back to the warehouse",
+      "toWarehouseText": "the sale is written from there",
+      "saleNext": "An ordinary sale opens next. Sold for more than {sum}, it is a profit.",
+      "takeOff": "Write off",
+      "toSale": "On to the sale"
     }
   },
   "erpSettings": {
@@ -55949,7 +56243,8 @@
       "goods": "Goods",
       "materials": "Materials",
       "services": "Services",
-      "product": "Products"
+      "product": "Products",
+      "equipment": "Equipment"
     },
     "kindUsed": "Used",
     "kindNotUsed": "not used in the first version",
@@ -56242,7 +56537,17 @@
       "PRICES_CLOSED": "The sale prices are not open to you.",
       "PRICES_NONE": "No item has a price.",
       "SALE_AT_LOSS": "The price is below the purchase. Raise it or ask the manager.",
-      "SALE_AT_LOSS_LINES": "The price is below the purchase, line: {lines}. Raise it or ask the manager."
+      "SALE_AT_LOSS_LINES": "The price is below the purchase, line: {lines}. Raise it or ask the manager.",
+      "ASSET_NOT_FOUND": "This thing is not in the books.",
+      "ASSET_WITHOUT_COST": "What this thing cost is not known. Post its invoice with a price first.",
+      "ASSET_COST_NOT_KEPT": "The cost of goods was not counted on that day. Choose another day.",
+      "ASSET_SUMS": "The sums are wrong: the wear cannot be more than the price.",
+      "ASSET_TERMS_EARLY": "The thing did not wear out in that month yet. Choose a later one.",
+      "ASSET_KIND_STANDS": "A month is closed with it, its kind stands. Open the month first.",
+      "ASSET_LEFT": "This thing is off the books already. Bring it back first.",
+      "ASSET_LEFT_EARLIER": "Its wear is written in closed months after that day. Choose a later day or open the month.",
+      "ASSET_WORN_ALREADY": "Its wear is written already, it cannot just be removed. Open that month or choose “Write off or sell”.",
+      "ASSET_SOLD": "The sale is posted already. Cancel it first."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -56393,7 +56698,9 @@
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
       "month_operation": "Closing operation",
-      "production": "Shift production report"
+      "production": "Shift production report",
+      "asset_in": "Fixed asset taken into the books",
+      "asset_out": "Fixed asset taken off the books"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -56484,7 +56791,14 @@
       "production_material": "Materials written off to production",
       "production_waste": "Returned offcuts taken in",
       "output_adjust": "Adjustment of the output of products (services)",
-      "cost_adjust": "Adjustment of the cost written off"
+      "cost_adjust": "Adjustment of the cost written off",
+      "asset_taken": "Fixed asset taken into the books",
+      "asset_opening": "Balances of the section: Fixed assets",
+      "asset_openingWear": "Balances of the section: Fixed assets",
+      "asset_wear": "Depreciation",
+      "asset_wearOff": "Depreciation written off",
+      "asset_rest": "Residual value written off",
+      "asset_back": "Fixed asset given for sale"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -56694,6 +57008,27 @@
       "outside": "Not kept here, by the previous program",
       "said": "In the previous program",
       "difference": "Difference"
+    },
+    "assets": {
+      "title": "Depreciation of fixed assets",
+      "total": "Total",
+      "from": "Period from:",
+      "to": "to:",
+      "over": {
+        "before": "At the start",
+        "during": "In the period",
+        "after": "At the end"
+      },
+      "columns": {
+        "name": "Fixed asset",
+        "cost": "Cost",
+        "worn": "Wear",
+        "left": "Left",
+        "came": "Came",
+        "wear": "Wear of the period",
+        "went": "Went",
+        "wornOff": "Wear written off"
+      }
     }
   },
   "erpDocuments": {
@@ -56807,7 +57142,9 @@
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
       "month_operation": "Closing operation",
-      "production": "Shift production report"
+      "production": "Shift production report",
+      "asset_in": "Fixed asset taken into the books",
+      "asset_out": "Fixed asset taken off the books"
     },
     "operations": {
       "goods": "Goods (invoice)",

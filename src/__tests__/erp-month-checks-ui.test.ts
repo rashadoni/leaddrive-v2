@@ -122,7 +122,7 @@ describe("the checks before a month is closed", () => {
   it("u4-D-5.14, u4-D-5.15: the order of the work is told by the guide, and what the previous program still does stands under the list", async () => {
     await closing(month("done"), { locale: "ru" })
     await press("step-check")
-    expect([text("month-state"), text("checks-bar"), text("month-elsewhere")]).toEqual(["Ноябрь закрыт", "В порядке 3 из 7", "Зарплату, амортизацию и налог на прибыль пока считает прежняя программа."])
+    expect([text("month-state"), text("checks-bar"), text("month-elsewhere")]).toEqual(["Ноябрь закрыт", "В порядке 3 из 7", "Налог на прибыль и курсовые разницы пока считает прежняя программа."])
     await press("guide-open")
     const told = container.textContent!
     const places = ["Сначала закройте прошлые дни тем, кто месяц не закрывает", "пройдите оранжевые строки", "Нажмите «Закрыть»", "Оборотно-сальдовая ведомость, анализ субконто, НДС за месяц", "запретите правки, это последний шаг"].map((one) => told.indexOf(one))

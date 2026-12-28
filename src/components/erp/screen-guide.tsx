@@ -62,6 +62,8 @@ export const GUIDES = {
   vatMonth: ["receive", "vat", "accounting/tax"],
   // Card 047d: the wages «Кадры» have written.
   wages: ["kabinet/team", "kabinet/pay", "production"],
+  // Card 047h: a thing taken into the books, its wear, its end.
+  assets: ["accounting/asset-vehicle", "count", "writeoff"],
   // Card 040: goods that came back, goods that went back, another price.
   returns: ["reversal", "count", "accounting/refund"],
   // Card 047a: what the workshop made, what went into it.

@@ -95,11 +95,11 @@ export function standing(asset: WearOf, month: string): { worn: string; left: st
   return { worn: money(worn), left: money(units(asset.cost) - worn) }
 }
 
-/** The years ahead, one bar each: what is left at the end of it and what of it went into the costs (the drawing). */
+/** The years ahead, one bar each: what is left at the end of it and what of it went into the costs (the drawing). A thing that has left the books has no years after that one. */
 export interface WearYear { year: string; left: string; worn: string }
 export function yearsAhead(asset: WearOf, from: string, count = 6): WearYear[] {
-  const last = Number(from) + count - 1
-  const months = wearByMonths({ ...asset, left: null }, `${last}-12`)
+  const last = asset.left ? Number(asset.left.slice(0, 4)) : Number(from) + count - 1
+  const months = wearByMonths(asset, `${last}-12`)
   const years: WearYear[] = []
   let left = units(asset.cost) - units(asset.opened) - months.filter((one) => one.month < `${from}-01`).reduce((sum, one) => sum + units(one.amount), 0n)
   for (let year = Number(from); year <= last; year += 1) {
