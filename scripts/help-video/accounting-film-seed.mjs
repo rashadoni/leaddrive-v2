@@ -20,6 +20,7 @@ const [base = "", stage = "books"] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw new Error("DATABASE_URL must be a local database");
+const OWN_VOEN = "1700123451";
 if (!["begin", "books"].includes(stage)) throw new Error("begin or books");
 
 const jar = new Map();
@@ -59,7 +60,7 @@ const monthOf = (back) => inMonth(back, 1).slice(0, 7);
 const BEGAN = lastOf(3);
 
 // ── The organization: who signs, how it counts, where its money is ──
-const entity = await api("POST", `${A}/legal-entities`, { shortName: "Nümunə Ticarət MMC", fullName: "«Nümunə Ticarət» Məhdud Məsuliyyətli Cəmiyyəti", name: "Nümunə Ticarət MMC", prefix: "NT", voen: "1700123451", bankName: "", bankAccount: "", address: "Bakı, Nizami küç. 45", phone: "+994 12 555 01 01" });
+const entity = await api("POST", `${A}/legal-entities`, { shortName: "Nümunə Ticarət MMC", fullName: "«Nümunə Ticarət» Məhdud Məsuliyyətli Cəmiyyəti", name: "Nümunə Ticarət MMC", prefix: "NT", voen: OWN_VOEN, bankName: "", bankAccount: "", address: "Bakı, Nizami küç. 45", phone: "+994 12 555 01 01" });
 const legalEntityId = (entity.legalEntity ?? entity.organization ?? entity).id;
 for (const [role, fullName, position] of [["director", "Məmmədova Aysel Rəşad qızı", "Direktor"], ["chief_accountant", "İbrahimov Vüsal Elçin oğlu", "Baş mühasib"], ["cashier", "Səfərova Nigar Tural qızı", "Kassir"]])
   await api("POST", `${A}/legal-entities/${legalEntityId}/signers`, { role, validFrom: `${Number(TODAY.slice(0, 4)) - 1}-01-01`, fullName, position });
@@ -159,8 +160,19 @@ if (stage === "books") {
   if (gone(3)) await sale(inMonth(0, 3), "12:10", "Sahil Kafe MMC", [["Qəhvə dənəli 1 kq", 30], ["Kağız stəkan 200 ml", 1000]]);
   if (gone(4)) await money("bank_out", inMonth(0, 4), "Çay Evi MMC", "973.50");
   if (gone(5)) await rent(inMonth(0, 5));
-  if (gone(8)) await sale(inMonth(0, 8), "15:30", "Bağ Restoranı MMC", [["Qara çay 100 q", 100]]);
+  if (gone(8)) await sale(inMonth(0, 8), "15:30", "Bağ Restoranı MMC", [["Qara çay 100 q", 100]], { number: "" });
   if (gone(10)) await money("bank_in", inMonth(0, 10), "Bağ Restoranı MMC", "1200");
+}
+// ── The suppliers' e-qaimə of these days, as «Maliyyə» has taken them from the portal: the film about them receives the goods by one ──
+if (stage === "books") {
+  const day = (shift) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - shift * 86_400_000).toISOString().slice(0, 10);
+  const line = (name, unit, quantity, price) => ({ name, code: "0901210000", productType: "good", unit, quantity, price, cost: Number((quantity * price).toFixed(2)), vat18: Number((quantity * price).toFixed(2)) });
+  const bill = (no, shift, name, voen, items) => ({ portalId: `film-${no}`, direction: "inbox", serialNumber: `MT${day(shift).slice(2).replaceAll("-", "")}0000${no}`, kind: "defaultInvoice", docType: "current", status: "approved", issuedAt: `${day(shift)}T10:15:00`, sender: { voen, name }, receiver: { voen: OWN_VOEN, name: "NÜMUNƏ TİCARƏT MMC" }, items });
+  await api("POST", "/api/finance/e-qaime/import", { own: { voen: OWN_VOEN, name: "NÜMUNƏ TİCARƏT MMC" }, invoices: [
+    // One line is called and counted otherwise than here: the program asks about it once.
+    bill("41", 1, "KOFE İDXAL MMC", "1402233441", [line("Qəhvə dənəli 1 kq", "ədəd", 40, 14.2), line("Üyüdülmüş qəhvə 250 qr, qutu", "qutu", 5, 49.2)]),
+    bill("38", 3, "ÇAY EVİ MMC", "1604455661", [line("Qara çay 100 q", "ədəd", 200, 1.65)]),
+  ] });
 }
 // ── The bank's own file for the film about the statement: this month's lines the books do not have yet ──
 const FILES = process.env.FILM_FILES_DIR || "video/.tmp-guides/files";

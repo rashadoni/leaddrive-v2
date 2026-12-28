@@ -31,6 +31,7 @@ const WAITS = (name) => `[data-testid^='vat-waits-']:has-text('${name}')`;
 const ROW = (name) => `[data-testid^='money-row-']:has-text('${name}')`;
 const DEBTOR = (name) => `[data-testid^='debts-party-']:has-text('${name}')`;
 
+const BILL = (name) => `${tid("eqaime-rows")} [data-testid^='eqaime-']:has-text('${name}')`;
 const SOLD = (name) => `[data-testid^='invoice-']:has-text('${name}')`;
 const PERSON = (name) => `${tid("access-list")} button:has-text('${name}')`;
 
@@ -347,6 +348,113 @@ export default {
           "Ошибочно проведённый документ исправляет «Отменить документ». Он остаётся в своём дне, а записанное им вычитается днём, который вы выберете. Так старый месяц не меняется.",
           "A document posted by mistake is put right by Reverse a document. It stays on its own day, and what it wrote is taken back on the day you choose. So the old month does not change."),
         do: async (p, l, h) => { await open(p, "/accounting/operations/reversal"); await waitFor(p, tid("find-document")); await h.holdUntil(0.3); await h.moveTo([tid("document-search")]); await h.holdUntil(0.5); await h.moveTo(["[data-testid^='pick-'] >> nth=1"]); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── The accountant's reports, asked as questions ──────────────────────────
+  "accounting-reports": {
+    route: "/accounting/reports", title: v("Hesabatlar: sualı seçin", "Отчёты: выберите вопрос", "Reports: Choose the Question"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("home-asks"),
+        voice: v("Hesabatın adını yadda saxlamaq lazım deyil. Burada suallar var: bizə kim borcludur, pul hara getdi, hesablarda indi nə var. Altında hesabatın mühasibat adı da yazılıb.",
+          "Названия отчётов помнить не нужно. Здесь вопросы: кто нам должен, куда ушли деньги, что сейчас на счетах. Под каждым стоит и бухгалтерское название отчёта.",
+          "There is no need to remember what a report is called. Here are questions: who owes us, where the money went, what is on the accounts now. Under each is the report's accounting name."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("ask-debts")]); await h.holdUntil(0.46); await h.moveTo([tid("ask-money")]); await h.holdUntil(0.62); await show(p, h, tid("ask-balance")); await h.holdUntil(0.92); await press(p, h, tid("ask-balance")); },
+      },
+      {
+        ready: tid("ledger-widgets"),
+        voice: v("«Hesablarda indi nə var». Yuxarıda dörd rəqəm: pul, anbardakı mal, bizə borclu olanlar və bizim borcumuz. Dövrü bir düyməyə basmaqla dəyişirik, keçən ayı seçək.",
+          "«Что сейчас на счетах». Вверху четыре цифры: деньги, товар на складе, долги нам и наши долги. Период меняется одной кнопкой, выберем прошлый месяц.",
+          "What is on the accounts now. At the top are four figures: money, goods in the warehouse, what is owed to us and what we owe. The period changes with one press; let us take last month."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await h.moveTo([tid("widget-cash")]); await h.holdUntil(0.38); await h.moveTo([tid("widget-goods")]); await h.holdUntil(0.5); await h.moveTo([tid("widget-owe")]); await h.holdUntil(0.84); await press(p, h, tid("period-before")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Aşağıda hər hesab bir sətirdir: əvvəl nə qədər idi, nə qədər artdı, nə qədər azaldı və nə qaldı. Yanında adı sadə sözlə yazılıb.",
+          "Ниже каждый счёт — одна строка: сколько было вначале, на сколько выросло, на сколько уменьшилось и что осталось. Рядом его название простыми словами.",
+          "Below, every account is one row: how much there was, how much it grew, how much it fell and what is left. Beside it is its name in plain words."),
+        do: async (p, l, h) => { await show(p, h, tid("account-211.01")); await h.holdUntil(0.4); await h.moveTo([tid("figure-211.01-open")]); await h.holdUntil(0.55); await h.moveTo([tid("figure-211.01-up")]); await h.holdUntil(0.7); await h.moveTo([tid("figure-211.01-close")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Rəqəm haradandır? Hesabın adına basırıq və üç yol açılır. «Nədən ibarətdir» seçirik: bu borc hansı alıcılarındır.",
+          "Откуда цифра? Нажимаем на название счёта, открываются три пути. Выбираем «Из чего состоит»: чей это долг.",
+          "Where does the figure come from? We press the account's name and three ways open. We choose What it is made of: whose debt it is."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await press(p, h, tid("account-211.01-open")); await waitFor(p, tid("report-drill")); await h.holdUntil(0.84); await press(p, h, tid("drill-account")); },
+      },
+      {
+        ready: tid("account-parts"),
+        voice: v("Hər alıcı ayrıca durur. Geri qayıtsanız, seçdiyiniz ay və təşkilat yerində qalır.",
+          "Каждый покупатель отдельно. Если вернуться назад, выбранный месяц и организация останутся на месте.",
+          "Every customer stands separately. If you go back, the month and the organization you chose are still there."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await show(p, h, tid("account-parts")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bir də «Pul hara getdi?»: dövrün əvvəlində nə qədər idi, haradan gəldi, hara getdi. Maddəyə basanda onun bütün ödənişləri açılır.",
+          "И ещё «Куда ушли деньги?»: сколько было вначале, откуда пришло и куда ушло. Нажмёте на статью — откроются все её платежи.",
+          "And one more: Where did the money go? How much there was at the start, where it came from and where it went. Press an item and all its payments open."),
+        do: async (p, l, h) => { await open(p, "/accounting/reports/money"); await waitFor(p, tid("money-line")); await press(p, h, tid("period-before")); await h.holdUntil(0.44); await show(p, h, tid("money-line")); await h.holdUntil(0.7); await press(p, h, "[data-testid^='money-in-supplied'] >> nth=0"); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Səhifənin sonunda proqram özünü yoxlayır: debet kreditlə, anbar uçotla düz gəlirmi? Yaşıldırsa, rəqəmlərə inanmaq olar.",
+          "В конце страницы программа проверяет себя: сходится ли дебет с кредитом, склад с учётом? Если зелёное, цифрам можно верить.",
+          "At the end of the page the program checks itself: does debit agree with credit, the warehouse with the books? If it is green, the figures can be trusted."),
+        do: async (p, l, h) => { await open(p, "/accounting/reports"); await waitFor(p, tid("home-agrees")); await show(p, h, tid("home-agrees")); await h.holdUntil(0.4); await h.moveTo([tid("agrees-sides")]); await h.holdUntil(0.66); await h.moveTo([tid("agrees-stock")]); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── Goods received by the supplier's own e-qaimə ──────────────────────────
+  "accounting-receive": {
+    route: "/warehouse/eqaime", title: v("Malı e-qaimə ilə qəbul edirik", "Принимаем товар по e-qaimə", "Receiving Goods by the e-Invoice"),
+    posterAfterScene: 4,
+    scenes: [
+      {
+        ready: tid("eqaime-rows"),
+        voice: v("Təchizatçı malı gətirib və e-qaiməsini göndərib. Qaimə artıq proqramdadır, onu əl ilə köçürmək lazım deyil. Mal gözləyən qaimələr burada durur, «Anbara qəbul et» basırıq.",
+          "Поставщик привёз товар и прислал э-гайме. Накладная уже в программе, переписывать её руками не нужно. Накладные, по которым ждём товар, стоят здесь, нажимаем «Принять на склад».",
+          "The supplier has brought the goods and sent an e-invoice. The invoice is already in the program and need not be copied by hand. Invoices waiting for goods stand here; we press Receive."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await show(p, h, BILL("Kofe İdxal")); await h.holdUntil(0.88); await press(p, h, `${BILL("Kofe İdxal")} [data-testid^='receive-']`); },
+      },
+      {
+        ready: tid("supplier-words"),
+        voice: v("Təchizatçı malı öz adı ilə yazır. Proqram soruşur: bu, sizdə hansı maldır? Oxşarını seçirik. Ölçü eynidir, davam edirik.",
+          "Поставщик называет товар по-своему. Программа спрашивает: какой это товар у вас? Выбираем похожий. Единица та же, идём дальше.",
+          "The supplier calls the goods in its own words. The program asks which of yours this is. We choose the one that looks alike. The unit is the same, so we go on."),
+        do: async (p, l, h) => { await h.moveTo([tid("supplier-words")]); await h.holdUntil(0.5); await press(p, h, `${tid("likely-items")} [data-testid^='item-']:has-text('dənəli')`); await h.holdUntil(0.74); await show(p, h, tid("same-unit")); await h.holdUntil(0.92); await press(p, h, tid("line-save")); },
+      },
+      {
+        voice: v("İkinci mal qutu ilə yazılıb, biz isə onu ədədlə sayırıq. Malı seçib deyirik: bir qutuda on iki ədəd var. Proqram hesablayır: beş qutu — altmış ədəd.",
+          "Второй товар записан коробками, а мы считаем его штуками. Выбираем товар и говорим: в коробке двенадцать штук. Программа считает: пять коробок — шестьдесят штук.",
+          "The second item is written in boxes, and we count it in pieces. We choose the item and say there are twelve pieces in a box. The program works it out: five boxes are sixty pieces."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await press(p, h, `${tid("likely-items")} [data-testid^='item-']:has-text('üyüdülmüş')`); await waitFor(p, tid("factor"), 5000); await type(p, h, tid("factor"), "12", 0.68); await h.holdUntil(0.76); await show(p, h, tid("brings")); await h.holdUntil(0.93); await press(p, h, tid("line-save")); },
+      },
+      {
+        ready: tid("came-lines"),
+        voice: v("İndi sayırıq: əslində nə gəlib? Dənəli qəhvə qırx yazılıb, otuz səkkizi gəlib. Rəqəmi dəyişirik, fərq dərhal görünür. Təchizatçıya borc gələn mala görə yazılacaq.",
+          "Теперь считаем, что пришло на самом деле. Кофе в зёрнах записано сорок, а пришло тридцать восемь. Меняем цифру, разница сразу видна. Долг поставщику запишется за то, что пришло.",
+          "Now we count what has really come. Forty of the coffee beans are written, thirty-eight have come. We change the figure and the difference is seen at once. We will owe the supplier for what has come."),
+        do: async (p, l, h) => { await h.holdUntil(0.26); await type(p, h, `${tid("came-lines")} input >> nth=0`, "38", 0.5); await p.keyboard.press("Tab"); await h.holdUntil(0.62); await show(p, h, `${tid("came-lines")} [data-testid^='off-'] >> nth=0`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Yanda anbarda nə dəyişəcəyi görünür: nə qədər idi, nə qədər olacaq. «Qəbul et» basırıq.",
+          "Рядом видно, что изменится на складе: сколько было и сколько станет. Нажимаем «Принять».",
+          "Beside it is what will change in the warehouse: how much there was and how much there will be. We press Accept."),
+        do: async (p, l, h) => { await show(p, h, tid("stock-change")); await h.holdUntil(0.7); await press(p, h, tid("accept")); await h.holdUntil(0.9); },
+      },
+      {
+        ready: tid("eqaime-done"),
+        voice: v("Mal anbardadır, borc yazılıb, e-qaimənin nömrəsi sənəddədir. Bu qaiməni ikinci dəfə qəbul etmək olmur.",
+          "Товар на складе, долг записан, номер э-гайме стоит в документе. Второй раз принять эту накладную нельзя.",
+          "The goods are in the warehouse, the debt is written, and the e-invoice's number is on the document. The same invoice cannot be received twice."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("debt-row")); await h.holdUntil(0.62); await show(p, h, tid("one-debt")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Cavablarınızı proqram yadda saxladı: gələn dəfə bu təchizatçının qaiməsi heç bir sual vermədən açılacaq.",
+          "Ответы программа запомнила: в следующий раз накладная этого поставщика откроется без единого вопроса.",
+          "The program has remembered your answers: next time this supplier's invoice opens without a single question."),
+        do: async (p, l, h) => { await show(p, h, tid("remembered")); await h.holdUntil(0.95); },
       },
     ],
   },
