@@ -806,7 +806,9 @@
     "wePay": "Whom, when and how much to pay, and whether the money is enough",
     "accountingOpening": "Bring balances and debts over from the previous program",
     "financeBank": "The bank statement, money in and out, your accounts",
-    "accountingMonth": "Close a month: what was entered late is counted again"
+    "accountingMonth": "Close a month: what was entered late is counted again",
+    "accountingMonthMoney": "Compare the statement balance with the books",
+    "accountingBooksCheck": "Compare goods, money and debts with the accounts"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1477,7 +1479,9 @@
     "financeBank": "Bank",
     "financeFormer": "Finance overview",
     "financeBankFormer": "Payments, bank statement, bank accounts",
-    "accountingMonth": "Month close"
+    "accountingMonth": "Month close",
+    "accountingMonthMoney": "Bank and cash of a month",
+    "accountingBooksCheck": "Do the books agree"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44548,18 +44552,48 @@
       },
       "monthClose": {
         "one": {
-          "name": "Enter every document of the month",
-          "text": "Receipts, sales, payments: all written and posted. Then close the month."
+          "name": "Look at the checks",
+          "text": "Go through the orange lines from the top: the button of each leads to where it is put right."
         },
         "two": {
           "name": "Press “Close”",
-          "text": "If something was entered late, the cost in the documents after it is counted again. Earlier open months are closed together with this one."
+          "text": "If something was entered late, the cost in the documents after it is counted again. Earlier open months close together with this one."
         },
         "three": {
-          "name": "Watch the row of months",
-          "text": "Enter a document in a closed month and it says “close again”. It does not recount by itself, you press the button."
+          "name": "Look at the reports",
+          "text": "The trial balance, the analysis of subkonto, the VAT of the month. Found a mistake: correct the document and close the month again."
         },
-        "trouble": "The month closed with errors? Open the document from the list, correct it and close the month again."
+        "trouble": "Entered a document in a closed month? The row of months will say “close again”. It does not count itself: you press the button."
+      },
+      "monthMoney": {
+        "one": {
+          "name": "Open the statement",
+          "text": "Find the balance of the last day of the month in your internet bank. If the statement file is loaded, “Take from the statement” enters it."
+        },
+        "two": {
+          "name": "Enter the balance",
+          "text": "The difference is seen at once. Count the money in the cash desk and enter it too."
+        },
+        "three": {
+          "name": "Find the reason",
+          "text": "The right side says what it is: a line not entered, a payment not confirmed or a statement not loaded."
+        },
+        "trouble": "Entered the wrong figure? Correct it and save: it changes nothing in the books."
+      },
+      "bookCheck": {
+        "one": {
+          "name": "Choose the period",
+          "text": "Usually it is the month you are closing."
+        },
+        "two": {
+          "name": "Look at the lines that differ",
+          "text": "“In its section” is the figure of the goods, money or debts themselves, “On the accounts” is the figure of the entries."
+        },
+        "three": {
+          "name": "Set the account",
+          "text": "Most often the reason is a document without an account. Set it and the difference goes by itself."
+        },
+        "trouble": "Operations entered by hand are not a mistake: the “Sheet” shows them on a line of their own."
       }
     },
     "start": {
@@ -47342,7 +47376,8 @@
       "look": "See",
       "comparing": "Comparing",
       "notCompared": "Could not compare. Refresh the page.",
-      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books."
+      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books.",
+      "agreementAll": "Check money and debts too"
     },
     "due": {
       "title": "Payment due",
@@ -49864,7 +49899,8 @@
         "entries": "Show entries",
         "run": "Carry out the operation",
         "cancel": "Cancel the operation",
-        "nothing": "The operation is not carried out yet"
+        "nothing": "The operation is not carried out yet",
+        "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here."
       },
       "checkedAgain": "It is checked once more",
       "reasons": {
@@ -49872,7 +49908,163 @@
       },
       "noBooks": "There were no books in {at}",
       "noBooksText": "The books here begin in {month}.",
-      "noBooksYet": "A month can be closed once the first document is posted."
+      "noBooksYet": "A month can be closed once the first document is posted.",
+      "checks": {
+        "before": "Look at these before closing {whom}",
+        "after": "Checks for {month}",
+        "fine": "fine",
+        "hide": "Hide",
+        "rest": "and {count, plural, one {# more document} other {# more documents}}",
+        "count": "{fine} of {all} are fine",
+        "warns": "These are warnings: the month can be closed as it is. Only a document without an account stands in the way.",
+        "wrong": "Put the red line right first: with it the month will close with an error.",
+        "allFine": "Everything is fine. You can close it.",
+        "counted": "The month is counted, but a check has an error. Put it right and the month becomes “closed” by itself: there is no need to close it again.",
+        "drafts": {
+          "name": "Documents not posted",
+          "fine": "Every document of the month is posted",
+          "look": "They are not counted in {month}",
+          "do": "Open"
+        },
+        "negative": {
+          "name": "Below zero in the warehouse",
+          "fine": "No item went below zero",
+          "look": "{names}{more, plural, =0 {} other { and # more}}: more went out than there was",
+          "do": "Show"
+        },
+        "eqaime": {
+          "name": "E-qaimə without a number",
+          "fine": "Every invoice has its number",
+          "look": "Due by {day}",
+          "late": "It was due on {day}",
+          "do": "Enter"
+        },
+        "money": {
+          "name": "Bank and cash",
+          "fine": "Agrees with the statement",
+          "unsaid": "Bank and cash are not compared",
+          "unsaidText": "Enter the balance of the bank statement",
+          "look": "The bank does not agree with the statement",
+          "many": "{count, plural, one {# account differs} other {# accounts differ}}",
+          "less": "There is {sum} less here",
+          "more": "There is {sum} more here",
+          "do": "Compare"
+        },
+        "accounts": {
+          "name": "Reflected in the books",
+          "bad": "A document without an account",
+          "fine": "Every document has its accounts",
+          "look": "Until the account is set the month stays “with an error”",
+          "do": "Set the account"
+        },
+        "books": {
+          "name": "Goods, money and debts beside the accounts",
+          "fine": "No differences",
+          "look": "{count, plural, one {# line does not agree} other {# lines do not agree}}",
+          "do": "Look"
+        },
+        "vat": {
+          "name": "VAT for {month}",
+          "fine": "{some, plural, =0 {Nothing is left to take} other {Taken: {sum}}}",
+          "look": "Waits to be taken",
+          "do": "Take it"
+        },
+        "returns": {
+          "name": "Returns not confirmed",
+          "fine": "All are confirmed on the portal",
+          "look": "They have to be confirmed on the portal by {day}, or they are cancelled",
+          "do": "Open"
+        },
+        "sheet": {
+          "title": "These have to be done by hand",
+          "more": "Details",
+          "until": "by {day}",
+          "names": {
+            "drafts": "Documents of the month not posted ({count})",
+            "negative": "Goods below zero ({count})",
+            "eqaime": "E-qaimə to be issued ({count})",
+            "money": "Statement balance at the end of the month ({count})",
+            "accounts": "Accounts are not set ({count})",
+            "books": "Operational data beside the accounts ({count})",
+            "vat": "VAT offset ({count})",
+            "returns": "Returns not confirmed on the portal ({count})"
+          },
+          "do": {
+            "negative": "Open the report",
+            "eqaime": "Issue",
+            "money": "Compare",
+            "accounts": "Set the missing accounts",
+            "books": "Open the report",
+            "vat": "Open"
+          }
+        }
+      }
+    },
+    "monthMoney": {
+      "back": "Month close",
+      "title": "Bank and cash",
+      "month": "Month",
+      "account": "Bank account",
+      "vatAccount": "VAT deposit account",
+      "cash": "Cash desk",
+      "cashText": "By the cash book",
+      "opening": "At the start",
+      "came": "Came in",
+      "went": "Went out",
+      "said": "Statement, end",
+      "here": "Here",
+      "take": "Take from the statement",
+      "notSum": "Not a sum",
+      "agrees": "agrees",
+      "less": "{sum} less",
+      "more": "{sum} more",
+      "save": "Save",
+      "saved": "Saved",
+      "none": "There was no money in the bank or the cash desk this month.",
+      "why": "Where is the difference from?",
+      "waiting": "{count, plural, one {# line waits} other {# lines wait}}: {sum}",
+      "waitingText": "It is in the statement and not in the books.",
+      "record": "Enter in the books",
+      "unconfirmed": "{count, plural, one {# payment is not confirmed} other {# payments are not confirmed}} by the statement",
+      "unconfirmedText": "Compare them with the statement: the bank may not have carried one out.",
+      "payments": "Open the payments",
+      "load": "Load the bank statement",
+      "loadText": "The program will show which line is missing.",
+      "toStatement": "Load the statement",
+      "cashWhy": "Count the cash again and compare it with the cash book",
+      "cashBook": "Open the cash book",
+      "whence": "Where do I take the figure?",
+      "whenceText": "It is the balance of the last day in the bank statement. In the cash desk count the money and enter it.",
+      "enter": "enter"
+    },
+    "bookCheck": {
+      "title": "Do the books agree?",
+      "sections": {
+        "money": "Money",
+        "goods": "Goods",
+        "suppliers": "Suppliers",
+        "customers": "Customers"
+      },
+      "roles": {
+        "money": "money",
+        "stock": "cost of goods",
+        "supplier": "our debt",
+        "advanceOut": "advance we paid",
+        "customer": "debt to us",
+        "advanceIn": "advance we took"
+      },
+      "agrees": "agrees",
+      "apart": "{sum} apart",
+      "nothing": "nothing yet",
+      "allAgree": "Everything agrees",
+      "nothingYet": "No documents in this period yet",
+      "wrong": "What does not agree",
+      "cash": "Cash desk",
+      "own": "In its section",
+      "accounts": "On the accounts",
+      "between": "Difference",
+      "notReflected": "{count, plural, one {# document has} other {# documents have}} no account: the difference may be from that.",
+      "setAccounts": "Set the account"
     }
   },
   "erpSettings": {
@@ -54063,7 +54255,8 @@
       "debts": "Debts of customers and to suppliers",
       "money": "Cash balances and cash flow",
       "unpaid": "Invoices not paid by customers",
-      "cashBook": "Cash book"
+      "cashBook": "Cash book",
+      "books": "Operational data beside the accounts"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",
@@ -54077,7 +54270,8 @@
       "subkonto": "Analytics analysis: {about}, {period}",
       "journal": "Journal of entries",
       "movement": "Movement of goods, {period}",
-      "check": "Stock against cost check as of {period}"
+      "check": "Stock against cost check as of {period}",
+      "books": "Operational data beside the accounts, {period}"
     },
     "chosen": {
       "organization": "Organization: {name}",
@@ -54427,6 +54621,33 @@
         "all": "All the money",
         "allArticles": "All articles"
       }
+    },
+    "books": {
+      "organization": "Organization",
+      "section": "Section",
+      "account": "Account",
+      "object": "Object",
+      "figure": "Figure",
+      "every": "all",
+      "sections": {
+        "money": "Money",
+        "goods": "Cost of goods",
+        "suppliers": "Settlements with suppliers",
+        "customers": "Settlements with customers"
+      },
+      "book": "OP",
+      "entries": "ACC",
+      "difference": "OP−ACC",
+      "manual": "Operations entered by hand",
+      "opening": "Opening",
+      "came": "In",
+      "went": "Out",
+      "closing": "Closing",
+      "turnovers": "Show differences in turnover",
+      "balances": "Show differences in balances",
+      "notReflected": "Not every document is reflected in the books, so the figures may be out of date.",
+      "setAccounts": "Set the accounts",
+      "cash": "Cash desk"
     }
   },
   "erpDocuments": {

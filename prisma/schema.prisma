@@ -27719,6 +27719,21 @@ model ErpMonthRun {
   @@map("erp_month_runs")
 }
 
+/// «Остаток по выписке на конец месяца» (ERP card 045): written by a person, compared with the book of money; "" — the cash desk.
+model ErpMonthBalance {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  bankAccountId  String   @default("")
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, bankAccountId])
+  @@map("erp_month_balances")
+}
+
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
 model ErpAdjustmentLine {
   organizationId       String

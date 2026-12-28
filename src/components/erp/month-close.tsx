@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Printer } from "lucide-react"
 import { reportAddress, shownState, useMonthClose, type MonthAnswer, type MonthWork, type ShownState } from "@/components/erp/month-close-state"
+import { ChecksBar, MonthChecks } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
 import { MonthCloseSheet } from "@/components/erp/month-close-sheet"
 import { MonthStrip } from "@/components/erp/month-strip"
@@ -64,12 +65,13 @@ function Simple({ work, answer, month, looks }: { work: MonthWork; answer: Month
       <GuidePanel guide={guide} />
       <Failed text={work.failed} />
       {/* On a phone the button comes first; on a wide screen what is counted stands on the left of it. */}
-      <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @[60rem]:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @[60rem]:grid-rows-[auto_auto_1fr]">
         <div className={cn("min-w-0", before ? "@[60rem]:col-span-2" : "@[60rem]:col-start-2")}><Now work={work} answer={answer} month={month} named={named} /></div>
         {!before && <>
-          <Block title={t(month.state === "done" || month.state === "failed" ? "counted" : "counts", named)} className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-span-2 @[60rem]:row-start-1" testId="month-operations">
+          {month.checks && <div className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1"><MonthChecks checks={month.checks} month={month} now={answer.now} title={t(month.state === "done" ? "checks.after" : "checks.before", named)} /></div>}
+          <Block title={t(month.state === "done" || month.state === "failed" ? "counted" : "counts", named)} className={cn("min-w-0", month.checks ? "@[60rem]:col-start-2" : "@[60rem]:col-start-1 @[60rem]:row-span-3 @[60rem]:row-start-1")} testId="month-operations">
             <ul className="grid gap-2.5">{month.operations.map((one) => <Operation key={one.operation} one={one} now={answer.now} />)}</ul>
-            <p className="mt-3.5 border-t pt-3.5 text-sm leading-snug text-muted-foreground" data-testid="month-elsewhere">{t("elsewhere")}</p>
+            {!month.checks && <p className="mt-3.5 border-t pt-3.5 text-sm leading-snug text-muted-foreground" data-testid="month-elsewhere">{t("elsewhere")}</p>}
           </Block>
           <Block title={t("mistake")} className="min-w-0 @[60rem]:col-start-2"><p className="-mt-1.5 leading-snug text-muted-foreground">{t("mistakeText")}</p></Block>
         </>}
@@ -115,6 +117,7 @@ function Now({ work, answer, month, named }: { work: MonthWork; answer: MonthAns
     <Block testId="month-now" className="bg-emerald-600/8">
       <div className="flex items-center gap-3.5"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-6" aria-hidden /></span>
         <div className="min-w-0"><h2 className="text-xl font-extrabold leading-tight" data-testid="month-state">{t("isClosed", named)}</h2>{last?.executedAt && <p className="text-sm text-muted-foreground"><b className="font-semibold text-foreground">{last.authorName}</b>, {moment(last.executedAt)}</p>}</div></div>
+      {month.checks && <ChecksBar checks={month.checks} />}
       <Button asChild variant="outline" className="mt-4 min-h-11 w-full bg-card"><a href={reportAddress(month)} target="_blank" rel="noreferrer" data-testid="month-report"><Printer className="size-4" aria-hidden /> {t("report")}</a></Button>
     </Block>
   )
@@ -122,12 +125,16 @@ function Now({ work, answer, month, named }: { work: MonthWork; answer: MonthAns
   const going = month.month >= answer.now.slice(0, 7), ahead = month.month > answer.now.slice(0, 7)
   const others = month.toClose.filter((one) => one !== month.month)
   const from = month.operations.flatMap((one) => one.changedFrom ?? []).sort()[0]
+  // Counted to the end, and still not «закрыт»: what a check found is put right where it is, nothing is closed again (rules D-5.10.6, D-5.10.7).
+  const counted = month.state === "failed" && month.operations.every((one) => one.state === "done" || one.state === "skipped")
+  const found = month.checks?.some((one) => one.state === "stops" || one.state === "error") ? "wrong" : month.checks?.some((one) => one.state === "look") ? "warns" : "allFine"
   return (
     <Block testId="month-now">
       <h2 className="text-xl font-extrabold leading-tight" data-testid="month-state">{t(month.state === "repeat" ? "again" : month.state === "failed" ? "withErrors" : ahead ? "isAhead" : going ? "goesOn" : "isOpen", named)}</h2>
-      <p className="mt-1.5 leading-snug text-muted-foreground">{run?.mine ? t("stopped", { done: run.done, total: run.total }) : month.state === "repeat" && from ? t("againText", { day: day(from) }) : t(month.state === "failed" ? "withErrorsText" : ahead ? "isAheadText" : going ? "goesOnText" : "isOpenText", named)}</p>
+      <p className="mt-1.5 leading-snug text-muted-foreground">{run?.mine ? t("stopped", { done: run.done, total: run.total }) : month.state === "repeat" && from ? t("againText", { day: day(from) }) : t(counted ? "checks.counted" : month.state === "failed" ? "withErrorsText" : ahead ? "isAheadText" : going ? "goesOnText" : month.checks ? `checks.${found}` : "isOpenText", named)}</p>
       {others.length > 0 && <p className="mt-2 leading-snug" data-testid="month-together">{t("together", { count: others.length, months: others.length > 3 ? t("fromTo", { from: word(others[0], "from"), to: word(others[others.length - 1], "name") }) : others.map((one) => word(one, "name")).join(", ") })}</p>}
-      {ahead ? null : answer.mayClose
+      {month.checks && <ChecksBar checks={month.checks} />}
+      {ahead ? null : counted ? <Button asChild variant="outline" className="mt-4 min-h-11 w-full"><a href={reportAddress(month)} target="_blank" rel="noreferrer" data-testid="month-report"><Printer className="size-4" aria-hidden /> {t("report")}</a></Button> : answer.mayClose
         ? <Button variant={going ? "outline" : "default"} className="mt-4 min-h-12 w-full whitespace-normal text-base font-semibold" onClick={work.close} data-testid="month-run">{t(run?.mine ? "goOn" : month.state === "none" ? "close" : "closeAgain", named)}</Button>
         : <p className="mt-3 text-sm text-muted-foreground" data-testid="month-read-only">{t("readOnly")}</p>}
     </Block>
