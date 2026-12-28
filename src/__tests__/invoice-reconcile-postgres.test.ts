@@ -16,6 +16,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.FINANCE_OPEN_ITEMS_TEST_DATABASE_URL
 if (!adminUrl && process.env.FINANCE_OPEN_ITEMS_DB_GATE === "required") throw new Error("FINANCE_OPEN_ITEMS_TEST_DATABASE_URL is required by the finance open items database gate")
@@ -137,6 +138,8 @@ pgDescribe("acts of reconciliation, on a real Postgres", () => {
     // The migration itself, not what `db push` made of the schema: its CHECKs, its partial index and its policy are what is tested.
     sql(scratch!.adminDb, `DROP TABLE "customer_reconciliations";`)
     sql(scratch!.adminDb, readFileSync(MIGRATION, "utf8"))
+    // The rest of the keys, so that an organization can be deleted here at all; the table's own comes from its migration.
+    sql(scratch!.adminDb, organizationForeignKeys())
     sql(scratch!.adminDb, ["invoices", "companies", "invoice_payments", "bank_statement_lines", "bank_line_parts"].map(policy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
     prisma = (await import("@/lib/prisma")).prisma
