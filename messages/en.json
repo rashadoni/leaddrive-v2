@@ -825,7 +825,8 @@
     "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
     "accountingWages": "What is owed to people and the State by month",
     "warehouseLabels": "Price labels with barcodes, from a receipt or by name",
-    "warehouseReserved": "Goods promised to customers: whom, how much, until which day"
+    "warehouseReserved": "Goods promised to customers: whom, how much, until which day",
+    "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1507,7 +1508,8 @@
     "warehouseSupply": "What is running out?",
     "accountingWages": "Wages",
     "warehouseLabels": "Labels",
-    "warehouseReserved": "Kept for whom?"
+    "warehouseReserved": "Kept for whom?",
+    "warehousePrices": "Prices"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44992,6 +44994,21 @@
           "text": "The day before, whoever kept the goods is told. Keep them longer, sell or let go. Do nothing, and they are free by themselves."
         },
         "trouble": "You need goods kept for somebody else? Press “Let go”: whoever kept them will know."
+      },
+      "prices": {
+        "one": {
+          "name": "It says when a purchase is dearer",
+          "text": "You receive goods, the program compares them with the last purchase. Press “Check the prices”: a new price is offered."
+        },
+        "two": {
+          "name": "A wholesale customer has their own",
+          "text": "Make “A new kind of price” and add the customer. A sale takes their price by itself."
+        },
+        "three": {
+          "name": "A new price waits for its day",
+          "text": "Choose the day in “Change prices”: the old price stays until 1 January. Then print the labels."
+        },
+        "trouble": "A wrong price? Set a new one: past sales stay as they were."
       }
     },
     "start": {
@@ -45476,7 +45493,9 @@
         "receive": "Receive",
         "supply": "{count, plural, one {# item has to be ordered} other {# items have to be ordered}}",
         "supplyText": "Or it runs out before the new one comes",
-        "supplyLook": "Look"
+        "supplyLook": "Look",
+        "prices": "{count, plural, one {# item was bought dearer} other {# items were bought dearer}}",
+        "pricesText": "The sale price is still the old one"
       },
       "week": {
         "title": "The week's movement",
@@ -45568,6 +45587,10 @@
         "low": {
           "name": "What is running out?",
           "text": "A request to purchasing in time"
+        },
+        "price": {
+          "name": "Prices",
+          "text": "Retail, wholesale, what is left"
         }
       }
     },
@@ -51794,6 +51817,219 @@
         "free": "Free: {free}"
       },
       "freeOf": "{free} free of {stock}"
+    },
+    "prices": {
+      "panel": "Warehouse",
+      "name": "Prices",
+      "title": "{count, plural, one {# item was} other {# items were}} bought dearer, the price is still the old one",
+      "titleMeans": "Less is left of every sale than before.",
+      "means": "Who pays how much, and what is left of every sale.",
+      "look": "Check the prices",
+      "kinds": "Kinds of price",
+      "retail": "Retail",
+      "retailFor": "till, labels, deals",
+      "customers": "{count, plural, =0 {nobody buys at it yet} one {# customer} other {# customers}}",
+      "newKind": "A new kind of price",
+      "newKindFor": "wholesale, VIP, staff",
+      "rules": {
+        "own": "each item has its own",
+        "retail": "{percent}% below retail",
+        "purchase": "purchase + {percent}%",
+        "hand": "set by hand"
+      },
+      "listOf": "{kind} price",
+      "change": "Change prices",
+      "changeOne": "Change the price",
+      "setUp": "Set up",
+      "pdf": "Price list, PDF",
+      "find": "Item or its code",
+      "groups": {
+        "all": "All",
+        "rose": "Dearer now",
+        "loss": "At a loss",
+        "none": "No price"
+      },
+      "nothingHere": "Nothing here.",
+      "noGoods": "There are no goods yet. Receive some first.",
+      "more": "Show more",
+      "bar": {
+        "bought": "bought {sum}",
+        "stays": "left {sum}",
+        "plus": "+{sum}"
+      },
+      "neverBought": "never bought yet",
+      "noPrice": "no price",
+      "rose": "bought {before} → {now}",
+      "next": "{day}: {price}",
+      "ownPrice": "its own price",
+      "byOffer": "the catalog counts it",
+      "atLoss": "below the purchase",
+      "vatInside": "The sale price has VAT inside. “Left” is what remains without it.",
+      "round": "Round to",
+      "toList": "All prices",
+      "goods": "{count, plural, one {# item} other {# items}}",
+      "put": "{count, plural, one {Set # price} other {Set # prices}} {since}",
+      "from": {
+        "name": "From which day?",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "month": "Next month",
+        "other": "Another day",
+        "calendar": "from the calendar",
+        "sinceToday": "from today",
+        "sinceTomorrow": "from tomorrow",
+        "since": "from {day}"
+      },
+      "ahead": {
+        "name": "{count, plural, one {# item has} other {# items have}} a new price {since}",
+        "cancel": "Cancel",
+        "ask": "Drop these prices?",
+        "yes": "Yes, drop them",
+        "no": "Back",
+        "canceled": "The new prices are dropped, the old ones stay"
+      },
+      "written": {
+        "now": "{count, plural, one {The new price of # item counts} other {The new prices of # items count}}",
+        "later": "{count, plural, one {The new price of # item will count} other {The new prices of # items will count}} {since}",
+        "labels": "The labels on the shelf are old now.",
+        "sales": "New sales take this price by themselves.",
+        "waits": "Until that day the old price stays.",
+        "print": "Print the labels",
+        "close": "Close"
+      },
+      "guard": {
+        "name": "Do not sell below the purchase",
+        "on": "A seller who does not see the purchase cannot sell at a loss. Whoever sees it is warned.",
+        "off": "A sale at a loss is possible now. Whoever sees the purchase is warned.",
+        "saved": "Saved"
+      },
+      "sheet": {
+        "item": "Item",
+        "unit": "Unit",
+        "bought": "Purchase, no VAT",
+        "price": "Price",
+        "stays": "Left",
+        "priceOf": "Price: {name}",
+        "wrong": "A price is a figure, 12.50 for example. Wrong ones: {count}"
+      },
+      "rise": {
+        "title": "The purchase is dearer. What should the price be?",
+        "means": "The price we offer keeps your share as it was.",
+        "none": "Nothing is dearer",
+        "noneMeans": "When a purchase gets dearer, the item appears here by itself.",
+        "bought": "bought <s>{before}</s> → <b>{now}</b>",
+        "was": "before",
+        "is": "now",
+        "will": "will be",
+        "stands": "The price stays {price}",
+        "change": "Change it",
+        "keep": "Leave it",
+        "keepAll": "Leave everything as it is",
+        "newOf": "New price: {name}"
+      },
+      "changing": {
+        "kind": "Which price?",
+        "own": "This price is counted by itself: {rule}. The items you change get a price of their own.",
+        "what": "Which goods?",
+        "all": "All",
+        "folder": "From a folder",
+        "receipt": "Came by a receipt",
+        "items": "I will choose",
+        "find": "Find an item",
+        "leave": "Leave out: {name}",
+        "back": "Put back: {name}",
+        "much": "By how many per cent?",
+        "out": "What comes out",
+        "choose": "Choose the goods, the result appears here.",
+        "zero": "Write the per cent.",
+        "nothing": "No price changes.",
+        "rest": "{count, plural, one {# more item} other {# more items}}",
+        "loss": "{count, plural, one {# item goes} other {# items go}} below the purchase: every sale is a loss."
+      },
+      "kind": {
+        "retail": "Every item has its own retail price. Only the rounding is chosen here.",
+        "name": "Name",
+        "nameFor": "Wholesale",
+        "how": "How is it counted?",
+        "basis": {
+          "retail": {
+            "name": "Below retail",
+            "text": "follows the retail price"
+          },
+          "purchase": {
+            "name": "Purchase plus",
+            "text": "follows the last purchase"
+          },
+          "hand": {
+            "name": "By hand",
+            "text": "each item has its own"
+          }
+        },
+        "much": {
+          "retail": "How many per cent below?",
+          "purchase": "How many per cent above?"
+        },
+        "byHand": "You will write the prices in “Table” later. An item without one is sold at the retail price.",
+        "make": "Create",
+        "save": "Save",
+        "made": "The kind is made",
+        "saved": "Saved",
+        "close": "Close this kind",
+        "ask": "{count, plural, =0 {Close this price?} one {# customer will buy at retail. Close it?} other {# customers will buy at retail. Close it?}}",
+        "yes": "Close",
+        "closed": "The kind is closed",
+        "missing": "There is no such kind, or it was closed.",
+        "write": "Write the prices",
+        "problems": {
+          "NAME_EMPTY": "Write the name.",
+          "NAME_LONG": "The name is 40 letters at most."
+        }
+      },
+      "who": {
+        "name": "Who buys at this price?",
+        "find": "Add a customer: name or VÖEN",
+        "nobody": "No such customer.",
+        "bought": "last bought {day}",
+        "never": "has not bought yet",
+        "remove": "Remove",
+        "left": "{name} buys at the retail price",
+        "back": "Put back",
+        "empty": "Nobody yet. Find a customer above.",
+        "others": "Everybody else buys at the retail price. A sale takes the right price by itself."
+      },
+      "item": {
+        "stays": "{sum} ₼ is left to you of every {unit} sold.",
+        "loss": "A loss: {sum} ₼ on every {unit} sold.",
+        "price": "The retail price is {price} ₼.",
+        "noPrice": "There is no price yet.",
+        "unit": "piece",
+        "byOffer": "The catalog counts the price of this item. Change it on the item's own page.",
+        "new": "New price: {kind}",
+        "put": "Set {since}",
+        "byRule": "Count it by the rule again",
+        "change": "Change",
+        "how": "How did the price go?",
+        "whom": "Who pays how much?",
+        "noStory": "Neither bought nor priced yet.",
+        "drawn": "Sale price: {sold}. Purchase: {paid}.",
+        "today": "today",
+        "sold": "sold for",
+        "bought": "bought for",
+        "left": "left to you",
+        "vat": "The sale is with VAT, the purchase without it."
+      },
+      "sale": {
+        "buys": "This customer's price: {kind}",
+        "other": "Another price",
+        "differs": "{count, plural, one {# line has another price.} other {# lines have another price.}}",
+        "put": "Set {kind}",
+        "loss": "Below the purchase: bought at {bought} ₼, no VAT.",
+        "putPrice": "Set {price}"
+      },
+      "receipt": {
+        "name": "{count, plural, one {# item is dearer} other {# items are dearer}}",
+        "text": "The purchase is up, the price is the old one"
+      }
     }
   },
   "erpSettings": {
@@ -55904,7 +56140,7 @@
       "ITEM_NOT_FOUND": "The item was not found.",
       "ITEM_STALE": "Someone changed the item while you were editing. Open it again.",
       "ITEM_INVALID": "Check the marked fields.",
-      "PRICE_BY_OFFER": "This price is changed in the CRM catalog.",
+      "PRICE_BY_OFFER": "The catalog counts the price of this item, it is not changed here.",
       "COSTS_HIDDEN": "You do not see purchase prices.",
       "FOLDER_NOT_FOUND": "The group was not found.",
       "FOLDER_NOT_EMPTY": "The group is not empty: move or remove what is inside first.",
@@ -55984,7 +56220,20 @@
       "SOURCE_NOT_FOUND": "Not found.",
       "UNTIL_WRONG": "Choose the day.",
       "UNTIL_PAST": "That day is over.",
-      "UNTIL_FAR": "The company does not keep goods that long."
+      "UNTIL_FAR": "The company does not keep goods that long.",
+      "PRICE_KIND_NOT_FOUND": "There is no such kind of price, or it was closed.",
+      "PRICE_KINDS_FULL": "There can be no more kinds of price. Close one you do not need.",
+      "PERCENT_WRONG": "Write the per cent as a figure, 12 for example.",
+      "PERCENT_FAR": "The per cent is too big.",
+      "FROM_WRONG": "Choose the day.",
+      "FROM_PAST": "A price is not set for a past day: its sales are over.",
+      "FROM_FAR": "A price is not set further than a year ahead.",
+      "PRICES_SAME": "These prices are so already.",
+      "PRICE_CHANGE_BEGUN": "These prices count already. Set new ones.",
+      "PRICES_CLOSED": "The sale prices are not open to you.",
+      "PRICES_NONE": "No item has a price.",
+      "SALE_AT_LOSS": "The price is below the purchase. Raise it or ask the manager.",
+      "SALE_AT_LOSS_LINES": "The price is below the purchase, line: {lines}. Raise it or ask the manager."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },

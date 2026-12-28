@@ -324,8 +324,8 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   }))
   const last = kind === "surplus" && seesCost ? await lastPrices(prisma, orgId, place.legalEntityId, [...new Set([...ids, ...(asked.own ?? [])])]) : new Map<string, string>()
   const own = asked.own ?? []
-  // A sale tells whoever sees it what its goods were bought for, and — the kind of price changed — what they cost by it.
+  // A sale tells whoever sees it what its goods were bought for, and what those written already cost this customer.
   const bought = kind === "sale" && seesPurchase ? await purchasesOf(orgId, [...new Set([...ids, ...own])]) : undefined
-  const again = kind === "sale" && asked.priceKind && own.length ? Object.fromEntries(await pricesFor(orgId, kind, [...own], seesCost, { kindId: asked.priceKind, day: place.at.slice(0, 10) })) : undefined
+  const again = kind === "sale" && own.length ? Object.fromEntries(await pricesFor(orgId, kind, [...own], seesCost, { counterpartyId: asked.counterpartyId, kindId: asked.priceKind, day: place.at.slice(0, 10) })) : undefined
   return { items, ...(bought ? { bought } : {}), ...(again ? { ownPrices: again } : {}), total: rows.length, lastPrices: Object.fromEntries(last), held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
 }

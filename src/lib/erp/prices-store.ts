@@ -187,7 +187,7 @@ export const pricesFor = (orgId: string, kind: DocumentKind, itemIds: string[], 
 // «Цены»: the list
 
 export interface PriceRow {
-  id: string; name: string; unit: string; price: string | null; own: boolean; /** The catalog works it out: it is not changed here. */ byOffer: boolean
+  id: string; name: string; unit: string; price: string | null; own: boolean; /** The catalog works it out: it is not changed here. */ byOffer: boolean; rate: VatRate | null
   /** Without VAT; null — never bought, or this person does not see it. */ purchase: string | null; before: string | null; stays: string | null
   /** A price written ahead. */ next: { price: string | null; from: string } | null
 }
@@ -224,7 +224,7 @@ async function rowsOf(db: Tx, orgId: string, kind: PriceKind, items: readonly It
   const news = kind.id === RETAIL ? await newsOf(db, orgId, paid) : new Map<string, string>(), next = new Map(ahead.map((one) => [one.itemId, { price: one.price, from: one.from }]))
   return { mode: bases.mode, rows: items.map((item) => {
     const { price, own: mine } = ofKind(kind, item.id, own, bases), purchase = paid.get(item.id)?.last ?? null, rate = bases.rates.get(item.id) ?? null
-    return { id: item.id, name: item.name, unit: item.unit ?? "", price, own: mine, byOffer: bases.offers.has(item.id), purchase, before: price ? news.get(item.id) ?? null : null, stays: stays(price, purchase, rate, bases.mode), next: next.get(item.id) ?? null }
+    return { id: item.id, name: item.name, unit: item.unit ?? "", price, own: mine, byOffer: bases.offers.has(item.id), rate, purchase, before: price ? news.get(item.id) ?? null : null, stays: stays(price, purchase, rate, bases.mode), next: next.get(item.id) ?? null }
   }) }
 }
 

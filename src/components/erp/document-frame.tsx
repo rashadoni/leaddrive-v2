@@ -304,7 +304,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
-                          <ItemPicker kind={kind} organization={form.legalEntityId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                          <ItemPicker kind={kind} organization={form.legalEntityId} counterpartyId={form.counterpartyId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>

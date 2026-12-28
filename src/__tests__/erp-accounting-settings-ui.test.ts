@@ -680,6 +680,11 @@ describe("the «Organization» filter", () => {
       "warehouse/requisitions/[id]": "a document: its organization is a field of its head",
       "warehouse/opening-stock/[id]": "a document: its organization is a field of its head",
       "warehouse/stocktakings/[id]": "a document: its organization is a field of its head",
+      "warehouse/prices": "one list of prices serves every organization, as «Номенклатура» does",
+      "warehouse/prices/rise": "the same list: what was bought dearer",
+      "warehouse/prices/change": "the same list, many at once",
+      "warehouse/prices/kinds/[id]": "a kind of price of the whole company",
+      "warehouse/prices/items/[id]": "the prices of one item of «Номенклатура»",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>
