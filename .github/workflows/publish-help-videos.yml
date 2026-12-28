@@ -12,8 +12,8 @@ name: Publish recorded help videos
 # site serves from is only read.
 #
 # A film made outside «Record Personnel video lessons» (one with a conversation in
-# it, say) comes sealed: this run makes its own key pair, shows the public half as
-# the artifact films-key and waits for the branch claude/sealed-films-<run id> with
+# it, say) comes sealed: this run makes its own key pair, shows the public half in
+# the name of its step «films-key …», where it is read at once, and waits for the branch claude/sealed-films-<run id> with
 # one file, films.cms (scripts/help-videos/sealed-films.sh). The repository is
 # public and the film is not: only this machine opens the file, and the key goes
 # with it. What may come that way is named beforehand, byte for byte, in
@@ -84,16 +84,15 @@ jobs:
             [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::$run is not a finished recording from main: $said"; exit 1; }
           done
       - name: A key for the brought films
+        id: key
         if: inputs.brought
-        run: bash scripts/help-videos/sealed-films.sh key "$RUNNER_TEMP/films-key"
-      - name: Show its public half
+        run: |
+          set -euo pipefail
+          public="$(bash scripts/help-videos/sealed-films.sh key "$RUNNER_TEMP/films-key")"
+          echo "public=$public" >> "$GITHUB_OUTPUT"
+      - name: films-key ${{ steps.key.outputs.public }}
         if: inputs.brought
-        uses: actions/upload-artifact@v4
-        with:
-          name: films-key
-          path: ${{ runner.temp }}/films-key/public.pem
-          if-no-files-found: error
-          retention-days: 1
+        run: echo "waiting for claude/sealed-films-$GITHUB_RUN_ID"
       - name: The films and the set they make
         run: |
           set -euo pipefail
