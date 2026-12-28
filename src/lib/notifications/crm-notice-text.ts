@@ -765,6 +765,27 @@ export function customerAnswerLetter(one: CustomerAnswerWords & { text: string |
   }
 }
 
+/** The customer's answer to an act of reconciliation (src/lib/invoices/reconcile, 2026-12-28). */
+type ActAnswerWords = { customer: string; agreed: boolean; closing: number; theirs: number | null; currency: string }
+export function actAnswerNotice(one: ActAnswerWords): NoticeText {
+  const message = (locale: Locale) => {
+    const ours = sumIn(locale, one.closing, one.currency)
+    if (one.theirs === null) return `${one.customer}, ${ours}`
+    const theirs = sumIn(locale, one.theirs, one.currency)
+    return `${one.customer}: ${{ az: `sizdə ${ours}, onlarda ${theirs}`, ru: `у вас ${ours}, у них ${theirs}`, en: `you have ${ours}, they have ${theirs}` }[locale]}`
+  }
+  const title: Record<Locale, string> = one.agreed
+    ? { az: "Müştəri üzləşmə aktı ilə razılaşıb", ru: "Клиент согласился с актом сверки", en: "The customer agreed with the statement of account" }
+    : { az: "Üzləşmə aktı uyğun gəlmir", ru: "Акт сверки не сходится", en: "The statement of account does not match" }
+  return say({ az: { title: title.az, message: message("az") }, ru: { title: title.ru, message: message("ru") }, en: { title: title.en, message: message("en") } })
+}
+export function actAnswerLetter(one: ActAnswerWords & { by: string; file: string | null }): FinanceLetterText {
+  return (locale) => {
+    const { title, message } = actAnswerNotice(one)(locale)
+    return { subject: `${title} — ${one.customer}`, title, groups: [{ lines: [{ icon: "📋", text: message }, { icon: "👤", text: one.by }, ...(one.file ? [{ icon: "📎", text: one.file }] : [])] }], open: OPEN_IN_CRM[locale] }
+  }
+}
+
 export function billPaymentLetter(bill: BillPaymentWords & { vendor: string }): FinanceLetterText {
   return (locale) => {
     const { title } = billPaymentNotice(bill)(locale)

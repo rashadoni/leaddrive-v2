@@ -54,7 +54,20 @@ const customerLink = async (p, l) => {
 };
 
 /** A month passes between two scenes: Meta has approved the texts, reminders have gone, a customer has answered. */
-const aMonthLater = (p) => new Promise((done) => execFile(process.execPath, ["scripts/help-video/finance-more-film-seed.mjs", new URL(p.url()).origin, "later"], (error, out, told) => { if (error) missing(`a month later: ${told.slice(-400)}`); done(); }));
+const seed = (p, part, called) => new Promise((done) => execFile(process.execPath, ["scripts/help-video/finance-more-film-seed.mjs", new URL(p.url()).origin, part], (error, out, told) => { if (error) missing(`${called}: ${String(told || error.message).slice(0, 400)}`); done(); }));
+const aMonthLater = (p) => seed(p, "later", "a month later");
+/** A night passes: the customers have answered the acts of reconciliation, each in their own way. */
+const theNextDay = (p) => seed(p, "answers", "the next day");
+/** The page of the act this customer was sent, on this stand and in the language of the film. */
+const actPage = (name) => async (p, l) => {
+  const url = await p.evaluate(async (name) => {
+    const read = async (path) => (await (await fetch(path)).json()).data;
+    const row = (await read("/api/v1/invoices/reconcile")).rows.find((one) => one.customer.startsWith(name));
+    return row ? (await read(`/api/v1/invoices/reconcile/act-${row.act.id}`)).sent.url : null;
+  }, name).catch(() => null);
+  if (!url) { missing(`the act of ${name}`); return null; }
+  return `${new URL(url, "http://localhost").pathname}?lang=${l}`;
+};
 const E_ROW = (name, what) => `${tid("eqaime-row")}:has-text('${name}'):has(${tid(what)})`;
 
 export default {
@@ -348,6 +361,54 @@ export default {
           await h.holdUntil(0.14); await press(p, h, tid("monthly-raise")); await waitFor(p, tid("raise")); await h.holdUntil(0.4); await show(p, h, `${tid("raise")} label >> nth=1`);
           await h.holdUntil(0.66); await show(p, h, tid("raise-tell")); await h.holdUntil(0.88); await press(p, h, tid("raise-go")); await h.holdUntil(0.98);
         },
+      },
+    ],
+  },
+
+  // ── Do they see the same debt ─────────────────────────────────────────────
+  "finance-reconcile": {
+    route: "/invoices?view=reconcile", title: v("Müştərilərlə üzləşmə", "Сверка с клиентами", "Checking the Accounts With Customers"),
+    posterAfterScene: 4,
+    scenes: [
+      {
+        ready: tid("reconcile-row"),
+        voice: v("Müştəri sizinlə eyni borcu görürmü? «Üzləşmə» bu suala cavab verir. Yuxarıda dövr, müştərilərin borcu və neçəsinin razı olduğu durur. Hesablar və ödənişlər proqramdadır, ona görə akt özü yığılır.",
+          "Видит ли клиент тот же долг, что и вы? На это отвечает «Сверка». Сверху стоят период, долг клиентов и сколько из них согласны. Счета и оплаты уже в программе, поэтому акт собирается сам.",
+          "Does the customer see the same debt as you do? Statements answers that. At the top are the period, what the customers owe, and how many of them agree. Invoices and payments are in the program already, so the statement writes itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.32); await h.moveTo([tid("reconcile-title")]); await h.holdUntil(0.55); await h.moveTo([tid("state-agreed")]); await h.holdUntil(0.78); await show(p, h, `${tid("reconcile-row")} >> nth=0`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("«Hamıya göndər» basırıq. Kimə lazım deyilsə, işarəsini götürmək olar. Hər müştəriyə öz aktı gedir: məktubda PDF və cavab düyməsi var. Göndəririk.",
+          "Нажимаем «Отправить всем». С тех, кому не нужно, отметку можно снять. Каждому клиенту уходит его акт: в письме PDF и кнопка ответа. Отправляем.",
+          "We press Send to all. You can untick anyone who does not need it. Each customer gets their own statement: the letter has the PDF and a button to answer. We send it."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.06); await press(p, h, tid("reconcile-send")); await waitFor(p, tid("send-panel")); await h.holdUntil(0.38); await show(p, h, `${tid("send-panel")} label >> nth=1`); await h.holdUntil(0.82); await press(p, h, tid("send-go")); await p.locator(tid("send-panel")).waitFor({ state: "hidden", timeout: 40000 }).catch(() => missing("every letter gone")); },
+      },
+      {
+        route: actPage("Nərgiz"), ready: tid("act-sum"),
+        voice: v("Müştəri linki açanda bunu görür: borcu nə qədərdir, hansı hesablar və ödənişlər yazılıb. Giriş lazım deyil. Hər şey düzdürsə, bir düymə basır, adını yazır və təsdiq edir.",
+          "Вот что видит клиент, когда открывает ссылку: сколько он должен, какие счета и оплаты записаны. Входить никуда не нужно. Если всё верно, он нажимает одну кнопку, пишет имя и подтверждает.",
+          "This is what the customer sees on opening the link: how much they owe, and which invoices and payments are on record. There is nothing to sign in to. If everything is right, they press one button, write their name and confirm."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo([tid("act-sum")]); await h.holdUntil(0.3); await show(p, h, tid("act-lines")); await h.holdUntil(0.56); await press(p, h, tid("act-yes")); await type(p, h, "#act-name", l === "ru" ? "Наргиз Алиева, директор" : "Nərgiz Əliyeva, direktor", 0.86); await press(p, h, tid("act-send")); await waitFor(p, tid("act-said"), 15000); await theNextDay(p); },
+      },
+      {
+        route: "/invoices?view=reconcile", ready: tid("reconcile-row"),
+        voice: v("Bir gün sonra siyahı belə görünür: kim razıdır, kim hələ susur. Susanlara bir düymə ilə xatırladırıq, amma gündə bir dəfədən çox yox. Birinci isə razı olmayan durur. Fərqinə baxaq.",
+          "На следующий день список выглядит так: кто согласен, кто ещё молчит. Молчащим напоминаем одной кнопкой, но не чаще раза в день. А первым стоит тот, у кого не сходится. Посмотрим, в чём разница.",
+          "The next day the list looks like this: who agrees, and who is still silent. We remind the silent ones with one button, but no more than once a day. The one who does not agree stands first. Let us see the difference."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([tid("state-agreed")]); await h.holdUntil(0.42); await h.moveTo([tid("reconcile-remind")]); await h.holdUntil(0.72); await show(p, h, tid("row-find")); await h.holdUntil(0.94); await press(p, h, tid("row-find")); await waitFor(p, tid("gap"), 15000); },
+      },
+      {
+        ready: tid("gap"),
+        voice: v("Üç rəqəm yan-yanadır: sizdə, müştəridə və fərq. Müştəri yazır ki, min manat ödəyib. Proqram həmin ödənişi bank çıxarışında özü tapıb, o, heç bir hesaba yazılmayıb. «Hesaba yaz» basırıq, və qalıqlar eyni olur.",
+          "Три цифры рядом: у вас, у клиента и разница. Клиент пишет, что оплатил тысячу манатов. Программа сама нашла этот платёж в выписке банка, ни к одному счёту он не записан. Нажимаем «Записать в счёт», и остатки сходятся.",
+          "Three figures stand side by side: yours, theirs and the difference. The customer writes that they paid a thousand manats. The program has found that payment in the bank statement by itself, and it is on no invoice. We press Write it on the invoice, and the balances match."),
+        do: async (p, l, h) => { await show(p, h, tid("gap-ours")); await h.holdUntil(0.14); await h.moveTo([tid("gap-difference")]); await h.holdUntil(0.3); await show(p, h, tid("gap-said")); await h.holdUntil(0.54); await show(p, h, tid("gap-found")); await h.holdUntil(0.8); await press(p, h, tid("gap-write")); await waitFor(p, tid("card-send"), 15000); await show(p, h, tid("gap-difference")); await h.holdUntil(0.97); },
+      },
+      {
+        voice: v("Qalır yeni aktı göndərmək: köhnə link də artıq onu açacaq. Linkdəki cavab razılıqdır, imza deyil. Kağız lazımdırsa, PDF-i çap edin: orada hər iki tərəfin imza və möhür yeri var.",
+          "Осталось отправить новый акт: прежняя ссылка теперь тоже откроет его. Ответ по ссылке означает согласие, но это не подпись. Нужна бумага — распечатайте PDF: там есть место для подписи и печати обеих сторон.",
+          "All that is left is to send the new statement: the old link will open it too. An answer by the link means they agree, but it is not a signature. If you need paper, print the PDF: it has places for the signature and stamp of both sides."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.08); await press(p, h, tid("card-send")); await h.holdUntil(0.5); await h.moveTo([tid("card-pdf")]); await h.holdUntil(0.66); await show(p, h, `${tid("act-sheet")} footer`); await h.holdUntil(0.96); },
       },
     ],
   },
