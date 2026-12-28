@@ -75,7 +75,7 @@ export function InvoiceCard() {
   // «Yoxla və göndər» of the form lands here: the invoice is a draft until its letter is taken. The address forgets it, or a reload would ask again.
   const loaded = !!invoice && typeof invoice === "object"
   // «Xatırlat» of a late month («Hər ay») lands here the same way.
-  const formAsked = params?.get("send") === "1" ? "send" : params?.get("remind") === "1" ? "remind" : null
+  const formAsked = params?.get("send") === "1" ? "send" : params?.get("remind") === "1" ? "remind" : params?.get("pay") === "1" ? "pay" : null
   useEffect(() => {
     if (!formAsked || !loaded) return
     if (canWrite) setAct(formAsked)

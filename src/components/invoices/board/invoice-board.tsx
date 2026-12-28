@@ -26,9 +26,10 @@ import { FirstInvoice } from "./first-invoice"
 import { InvoiceRow } from "./invoice-row"
 import { askInvoices, FIELD, PANEL, useInvoiceWords } from "./kit"
 import { MonthlyBoard } from "../monthly/monthly-board"
+import { ReconcileBoard } from "../reconcile/reconcile-board"
 import { InvoiceFigures } from "./invoice-figures"
 
-const VIEWS = ["bills", "customers", "monthly", "figures"] as const
+const VIEWS = ["bills", "customers", "monthly", "figures", "reconcile"] as const
 type View = (typeof VIEWS)[number]
 const STEP = 20
 
@@ -36,6 +37,7 @@ export function InvoiceBoard() {
   const words = useInvoiceWords()
   const { t, locale, money } = words
   const m = useTranslations("invoiceMonthly")
+  const r = useTranslations("invoiceReconcile")
   const params = useSearchParams()
   const { canWrite, canExport } = useInvoiceAccess()
   useAutoTour("invoices")
@@ -89,22 +91,26 @@ export function InvoiceBoard() {
 
   const reset = () => { setTyped(""); setTake(STEP); go({ group: null, age: null, currency: null, dealId: null }) }
   const pick = (next: Record<string, string | null>) => { setOpen(null); setTake(STEP); go(next) }
-  const monthly = view === "monthly"
+  const monthly = view === "monthly", reconcile = view === "reconcile"
+  /** Two views have a hero, an empty page and figures of their own. */
+  const own = monthly || reconcile
   // A company may have set up what writes itself before its first invoice: that view has its own empty page.
-  const bare = board?.empty === true && !monthly
+  const bare = board?.empty === true && !own
   const all = board ? BOARD_GROUPS.reduce((sum, id) => sum + board.counts[id], 0) : 0
   const picked = new URLSearchParams(Object.entries({ lang: locale, group, age: age === null ? null : String(age), currency: age === null ? null : currency, dealId, search }).filter((pair): pair is [string, string] => !!pair[1]))
   const file = `/api/v1/invoices/board/export?${picked}`
 
+  const guideSteps = monthly ? ["once", "goes", "change"] : reconcile ? ["made", "answers", "finds"] : ["write", "send", "paid"]
+  const say = monthly ? m : reconcile ? r : t
   const steps = (
     <section className={cn(PANEL, "grid gap-x-8 gap-y-3 p-5 @[760px]:grid-cols-3")} data-testid="board-guide-text">
-      {(monthly ? ["once", "goes", "change"] : ["write", "send", "paid"]).map((step) => <p key={step} className="text-[15px]"><b className="block font-semibold">{(monthly ? m : t)(`guide.${step}`)}</b><span className="text-muted-foreground">{(monthly ? m : t)(`guide.${step}Text`)}</span></p>)}
+      {guideSteps.map((step) => <p key={step} className="text-[15px]"><b className="block font-semibold">{say(`guide.${step}`)}</b><span className="text-muted-foreground">{say(`guide.${step}Text`)}</span></p>)}
     </section>
   )
   const tabs = (
-    <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
-      {(["bills", "customers", "monthly"] as const).map((id) => (
-        <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => { setTyped(""); pick({ view: id === "bills" ? null : id, group: null, age: null, currency: null }) }}
+    <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full max-[480px]:grid max-[480px]:grid-cols-2 dark:bg-muted">
+      {(["bills", "customers", "monthly", "reconcile"] as const).map((id) => (
+        <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => { setTyped(""); pick({ view: id === "bills" ? null : id, group: null, age: null, currency: null, period: null }) }}
           className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-3 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", view === id ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}
         >{t(`view.${id}`)}</button>
       ))}
@@ -114,10 +120,10 @@ export function InvoiceBoard() {
   return (
     <div className="grid gap-4 @container" data-testid="invoice-board">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
+        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug={reconcile ? "invoices-reconcile" : monthly ? "invoices-recurring" : "invoices"} variant="label" /></h1>
         {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
-          {!monthly && <>
+          {!own && <>
             <Button variant={view === "figures" ? "selected" : "ghost"} className="h-11 !rounded-xl text-[15px] max-[640px]:hidden" aria-pressed={view === "figures"} onClick={() => pick({ view: view === "figures" ? null : "figures" })}><BarChart3 aria-hidden />{t("view.figures")}</Button>
             <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -136,8 +142,8 @@ export function InvoiceBoard() {
       {bare && <><FirstInvoice canWrite={canWrite} />{steps}</>}
 
       {board && !bare && <>
-        {view !== "figures" && !monthly && <BoardHero board={board} age={view === "bills" ? age : null} canWrite={canWrite} picking={params?.get("remind") === "1"} onAge={(next, of) => pick({ view: null, group: null, age: next === null ? null : String(next), currency: next === null ? null : of })} onDone={() => void read()} />}
-        {view === "figures" ? <InvoiceFigures /> : monthly ? <MonthlyBoard canWrite={canWrite} tabs={tabs} /> : <>
+        {view !== "figures" && !own && <BoardHero board={board} age={view === "bills" ? age : null} canWrite={canWrite} picking={params?.get("remind") === "1"} onAge={(next, of) => pick({ view: null, group: null, age: next === null ? null : String(next), currency: next === null ? null : of })} onDone={() => void read()} />}
+        {view === "figures" ? <InvoiceFigures /> : monthly ? <MonthlyBoard canWrite={canWrite} tabs={tabs} /> : reconcile ? <ReconcileBoard canWrite={canWrite} tabs={tabs} /> : <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
             {tabs}
             <label className={cn(FIELD, "ml-auto flex items-center gap-2 py-0 focus-within:ring-2 focus-within:ring-ring @[760px]:max-w-[270px]")}>
