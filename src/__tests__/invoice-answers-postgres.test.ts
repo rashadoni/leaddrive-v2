@@ -319,6 +319,31 @@ pgDescribe("what a customer says on the page of an invoice, on a real Postgres",
     expect(all.find((row) => row.id === "a")!.said).toMatchObject({ kind: "later", passed: true })
   })
 
+  it("the earlier chain of letters waits too, and goes on once a person has answered; «what goes today» of WhatsApp does not name it", async () => {
+    await invoice("a", { dueDate: due(3), reminderPlan: { on: true, days: [-3] } })
+    await bypass(() => prisma.journey.create({ data: { id: "chain-a", organizationId: ORG, name: "Zəncir", status: "active", triggerType: "invoice_chain", steps: { create: [{ id: "chain-step", stepOrder: 1, stepType: "send_email", config: { subject: "Hesab", body: "Ödəniş gözləyirik" } }] } } }))
+    await bypass(() => prisma.journeyEnrollment.create({ data: { id: "enrolled-a", organizationId: ORG, journeyId: "chain-a", invoiceId: "a", currentStepId: "chain-step", status: "active", nextActionAt: new Date(Date.now() - 60_000) } }))
+    const { processEnrollmentStep } = await import("@/lib/journey-engine")
+    const { loadWhatsappPage } = await import("@/lib/invoices/whatsapp/page-store")
+    const { runWithTenant } = await import("@/lib/rls-context")
+    const goes = async () => (await runWithTenant(ORG, () => loadWhatsappPage(ORG, { userId: "user-manager", seesChat: () => true }, new Date(), { refresh: false }))).today.map((row) => row.id)
+    const go = () => runWithTenant(ORG, () => processEnrollmentStep("enrolled-a", ORG))
+    expect(await goes()).toEqual(["a"])
+
+    await tell("a", { kind: "question", text: "Məbləğ düzdür?" })
+    expect(await goes()).toEqual([])
+    expect((await go()).status).toBe("waiting")
+    expect(mail.letters).toEqual([])
+    as("manager")
+    await write("a", (await rows("a"))[0].id, "Bəli.")
+    mail.letters = []
+    expect(await goes()).toEqual(["a"])
+    await bypass(() => prisma.journeyEnrollment.update({ where: { id: "enrolled-a" }, data: { nextActionAt: new Date(Date.now() - 60_000) } }))
+    await go()
+    expect(mail.letters.map((letter) => letter.subject)).toEqual(["Hesab"])
+    await bypass(() => prisma.journey.deleteMany({}))
+  })
+
   it("the promised day is the day of the forecast; a payment recorded later ends the word", async () => {
     await invoice("a", { dueDate: due(5) })
     const items = async () => {

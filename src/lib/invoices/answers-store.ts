@@ -10,7 +10,7 @@ import { cents, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { notifyCustomerAnswer } from "@/lib/finance/telegram-notify"
 import { organizationToday } from "@/lib/finance/today"
 import {
-  ANSWERS_A_DAY, QUESTIONS_A_DAY, readAnswerInput, REPLY_MAX, standing,
+  ANSWERS_A_DAY, holdsReminders, QUESTIONS_A_DAY, readAnswerInput, REPLY_MAX, standing,
   type AnswerKind, type AnswerProblem, type AnswerState, type InvoiceAnswer, type Standing,
 } from "@/lib/invoices/answers"
 import { removeAnswerFiles, storeAnswerFile, type AnswerFile } from "@/lib/invoices/answer-files"
@@ -50,6 +50,13 @@ export async function readStandings(orgId: string, invoiceIds: readonly string[]
     if (stands) now.set(id, stands)
   }
   return now
+}
+
+/** Whether the customer's own word keeps every automatic letter about this invoice back for now. */
+export async function customerWordHolds(orgId: string, invoiceId: string, now = new Date()): Promise<boolean> {
+  const org: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+  const stands = await readStandings(orgId, [invoiceId], organizationToday(org?.settings, now).today.toISOString().slice(0, 10))
+  return holdsReminders(stands.get(invoiceId) ?? null)
 }
 
 export type GiveRefusal = AnswerProblem | "NOT_OPEN" | "TOO_MANY"
