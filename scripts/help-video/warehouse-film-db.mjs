@@ -27,7 +27,10 @@ const tables = new Set(all(`CREATE TABLE (?:IF NOT EXISTS )?${NAME}`).map(([one]
 const drops = [`DROP TABLE IF EXISTS ${[...tables].map((one) => `"${one}"`).join(", ")} CASCADE;`];
 for (const [index, table] of all(`CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?${NAME}\\s+ON\\s+${NAME}`)) if (!tables.has(table)) drops.push(`DROP INDEX IF EXISTS "${index}" CASCADE;`);
 for (const [statement] of all(`(ALTER TABLE (?:ONLY )?[^;]*;)`)) {
-  const table = statement.match(new RegExp(`^ALTER TABLE (?:ONLY )?(?:IF EXISTS )?${NAME}`, "i"))[1];
+  const table = statement.match(new RegExp(`^ALTER TABLE (?:ONLY )?(?:IF EXISTS )?${NAME}`, "i"))?.[1];
+  // A loop over tables names them by a variable (`ALTER TABLE %I ENABLE ROW LEVEL SECURITY`): nothing to drop, unless it adds a column.
+  if (!table && !/ADD COLUMN/i.test(statement)) continue;
+  if (!table) throw new Error(`which table gets a column is not in the text: ${statement.slice(0, 120)}`);
   if (!tables.has(table)) for (const [, column] of statement.matchAll(new RegExp(`ADD COLUMN (?:IF NOT EXISTS )?${NAME}`, "gi"))) drops.push(`ALTER TABLE "${table}" DROP COLUMN IF EXISTS "${column}" CASCADE;`);
 }
 const run = spawnSync("psql", [url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], { input: `SET client_min_messages = warning;\n${drops.join("\n")}\n${texts.join("\n;\n")}\n`, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
