@@ -43,9 +43,12 @@ export default function InvoicesHelpEn() {
           <p><HelpKey>Customers</HelpKey>: who owes and how old the oldest debt is. <HelpKey>Invoices</HelpKey> opens that customer’s invoices.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p><HelpKey>Every month</HelpKey>: invoices made by themselves. The switch stops and starts one, <HelpKey>Change</HelpKey> opens its terms.</p>
+          <p><HelpKey>Every month</HelpKey>: invoices made by themselves, how much and on which days. <HelpKey>Open</HelpKey> shows all the months of a customer; that is also where you change the price, skip a month and stop it.</p>
         </HelpStep>
         <HelpStep n={3}>
+          <p><HelpKey>Statements</HelpKey>: does the customer see the same debt as you do. Everybody gets a statement and answers by a link; when it does not match, the program shows the difference.</p>
+        </HelpStep>
+        <HelpStep n={4}>
           <p><HelpKey>Figures</HelpKey> shows the charts, <HelpKey>Excel</HelpKey> gives the chosen invoices as a file.</p>
         </HelpStep>
       </HelpSection>

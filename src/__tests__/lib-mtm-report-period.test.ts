@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { planShareInRange, previousReportRange, reportDailySeries, resolveReportRange } from "@/lib/mtm/report-period"
-import { previousRangeKeys } from "@/lib/mtm/report-range-keys"
+import { comparedRangeKeys, previousRangeKeys } from "@/lib/mtm/report-range-keys"
 import { REPORT_GROUPS, REPORT_TYPES, reportRowHref } from "@/lib/mtm/report-config"
 
 // Owner, 2026-11-01: «отчётность не доработана… нет от какой даты до какой даты».
@@ -79,5 +79,16 @@ describe("the reports page", () => {
     for (const param of ['params.set("from", from)', 'params.set("teamId", teamId)', 'params.set("regionId", regionId)', 'params.set("agentId", agentId)']) expect(page).toContain(param)
     expect(page).toContain("format=xlsx&lang=${locale}")
     expect(page).toContain("const showsChart = series.length > 1")
+  })
+})
+
+// Audit 2026-12-28: on Monday «this week» was compared with Sunday, and every figure said «keçən dövrdə 0 idi».
+describe("comparedRangeKeys", () => {
+  it("compares this week with the same days of last week, this month with the same days of last month", () => {
+    expect(comparedRangeKeys("2026-12-28", "2026-12-28", "week")).toEqual({ from: "2026-12-21", to: "2026-12-21" })
+    expect(comparedRangeKeys("2026-12-21", "2026-12-24", "week")).toEqual({ from: "2026-12-14", to: "2026-12-17" })
+    expect(comparedRangeKeys("2026-03-01", "2026-03-31", "month")).toEqual({ from: "2026-02-01", to: "2026-02-28" })
+    expect(comparedRangeKeys("2027-01-01", "2027-01-15", "month")).toEqual({ from: "2026-12-01", to: "2026-12-15" })
+    expect(comparedRangeKeys("2026-10-10", "2026-10-16", null)).toEqual({ from: "2026-10-03", to: "2026-10-09" })
   })
 })

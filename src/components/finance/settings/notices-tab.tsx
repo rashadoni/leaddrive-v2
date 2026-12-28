@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * «Bildirişlər»: four things «Finance» tells of, each with where it goes; beside them — what comes, in the very words the
+ * «Bildirişlər»: the five things «Finance» tells of, each with where it goes; beside them — what comes, in the very words the
  * notice is sent with (lib/notifications/crm-notice-text.ts). Every press is saved at once.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -11,13 +11,13 @@ import { Choice, fieldClass, HERO, PANEL } from "@/components/invoices/board/kit
 import { Button } from "@/components/ui/button"
 import { FINANCE_NOTIF_ROWS, type FinanceNotifChannel, type FinanceNotifRow } from "@/lib/finance/notification-settings"
 import type { FinanceSettingsData } from "@/lib/finance/settings-screen"
-import { billPaymentLetter, overduePaymentsLetter, payConsentLetter, upcomingDeadlinesLetter, type FinanceLetterText } from "@/lib/notifications/crm-notice-text"
+import { billPaymentLetter, customerAnswerLetter, overduePaymentsLetter, payConsentLetter, upcomingDeadlinesLetter, type FinanceLetterText } from "@/lib/notifications/crm-notice-text"
 import type { SheetLanguage } from "@/lib/invoices/sheet-words"
 import { cn } from "@/lib/utils"
 import { askSettings, NOTICES_API, useSettingsWords, Widget } from "./kit"
 import { TelegramCard } from "./telegram-card"
 
-const ICON: Record<FinanceNotifRow, string> = { overdue: "/icons/documents/deadline.svg", advance: "/icons/kabinet/clock.svg", paymentOrders: "/icons/accounting/pay.svg", billPayments: "/icons/accounting/in.svg" }
+const ICON: Record<FinanceNotifRow, string> = { overdue: "/icons/documents/deadline.svg", advance: "/icons/kabinet/clock.svg", answers: "/icons/kabinet/ask.svg", paymentOrders: "/icons/accounting/pay.svg", billPayments: "/icons/accounting/in.svg" }
 const CHANNELS = [{ id: "inApp", icon: Bell }, { id: "telegram", icon: Send }, { id: "email", icon: Mail }] as const
 const DAYS = [1, 3, 7, 14]
 type Notices = FinanceSettingsData["notices"]
@@ -28,6 +28,7 @@ function example(row: FinanceNotifRow, currency: string, today: string, days: nu
   switch (row) {
     case "overdue": return overduePaymentsLetter({ of: "invoices", rows: [{ number: "INV-2026-00118", party: "«Sahil Kafe» MMC", amount: 1180, currency, dueDate: day(-20) }, { number: "INV-2026-00127", party: "«Xəzər Otel» MMC", amount: 2950, currency, dueDate: day(-6) }] })
     case "advance": return upcomingDeadlinesLetter({ days, toPay: [{ number: "48", party: "«Mərkəz Ofis» MMC", amount: 1770, currency, dueDate: day(days) }], awaiting: [{ number: "INV-2026-00139", party: "«Çinar Klinika» MMC", amount: 4130, currency, dueDate: day(Math.max(1, days - 1)) }] })
+    case "answers": return customerAnswerLetter({ said: "later", number: "INV-2026-00141", customer: "«Sahil Kafe» MMC", amount: 2360, currency, day: day(7).toISOString().slice(0, 10), text: null, file: null })
     case "paymentOrders": return payConsentLetter({ party: "«Texno Anbar» MMC", about: { az: "Printer", ru: "Принтер", en: "Printer" }[language], amount: 5900, currency, state: "asked", by: null, reason: null, number: "2251" })
     case "billPayments": return billPaymentLetter({ number: "815", vendor: "«Rəngli Çap» MMC", paid: 1416, remaining: 0, currency })
   }

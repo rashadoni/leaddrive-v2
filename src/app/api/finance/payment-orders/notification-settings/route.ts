@@ -23,6 +23,7 @@ const notifSettingsSchema = z.object({
   advance: row.extend({ daysBeforeDeadline: z.number().int().min(1).max(30).optional() }),
   paymentOrders: row,
   billPayments: row,
+  answers: row,
 }).partial()
 
 // GET — fetch notification settings
@@ -60,6 +61,7 @@ export const PUT = withRlsAuth("finance", "write", async (req, { orgId, userId }
     advance: { ...saved.advance, ...rows.advance },
     paymentOrders: { ...saved.paymentOrders, ...rows.paymentOrders },
     billPayments: { ...saved.billPayments, ...rows.billPayments },
+    answers: { ...saved.answers, ...rows.answers },
     telegramBotToken: newToken ?? saved.telegramBotToken,
     // The mask with the group of the company's bot beside it is the page of before sending back what it was shown.
     telegramChatId: chat === undefined || (saved.telegramVia && chat === saved.telegramChatId) ? saved.telegramChatId : chat,

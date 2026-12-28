@@ -13,7 +13,7 @@ import { agentDeletionReasons } from "@/lib/mtm/agent-deletion-reasons"
 import { useMtmApiError } from "@/components/mtm/use-mtm-api-error"
 import { useMtmFeature } from "@/hooks/use-mtm-org-settings"
 import { MTM_AGENT_APP_ACTIVE_WINDOW_MS } from "@/lib/mtm/agent-card-activity"
-import { buildMtmAgentHierarchy, flattenMtmAgentTeam, isMtmLeaderRole, mtmAgentMatchesSearch, type MtmAgentTeam } from "@/lib/mtm/agent-hierarchy"
+import { buildMtmAgentHierarchy, flattenMtmAgentTeam, isMtmLeaderRole, mtmAgentMatchesSearch, mtmAgentTeamTotal, type MtmAgentTeam } from "@/lib/mtm/agent-hierarchy"
 import { MtmPageHeader } from "@/components/mtm/page-header"
 import { MtmFilterBar, MtmFilterSearch, MtmFilterSelect } from "@/components/mtm/filter-bar"
 import { MtmAgentForm } from "@/components/mtm/agent-form"
@@ -209,6 +209,10 @@ export default function MtmAgentsPage() {
   // Teams, not name buckets (prod 2026-09-15): a manager heads their own team
   // instead of sinking into "no manager". Rules live in agent-hierarchy.ts.
   const hierarchy = buildMtmAgentHierarchy(filtered, agents)
+  if (sortBy === "activity") {
+    const visits = (agent: any) => agent.activity?.visits || 0
+    hierarchy.teams.sort((left, right) => mtmAgentTeamTotal(right, visits) - mtmAgentTeamTotal(left, visits))
+  }
   // Under the managers filter everyone left over is a leader with no team —
   // "no manager assigned" would say the wrong thing about them.
   const unassignedLabel = activeFilter === "managers" ? t("leadersWithoutTeam") : t("unassignedGroup")
@@ -313,13 +317,15 @@ export default function MtmAgentsPage() {
       ? <img loading="lazy" decoding="async" src={agent.avatar} alt="" className={`${box} rounded-full object-cover`} />
       : <div className={`${box} rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold`}>{agent.name?.charAt(0)?.toUpperCase()}</div>
   }
-  const appBadge = (app: { state: "active" | "quiet" | "never"; lastSignalAt: string | null } | undefined) => app ? (
+  // `inTable`: a narrow column — the words wrap under each other instead of running over the action icons beside
+  // them (audit 2026-12-28: «Tətbiqə daxil olmayıb» was drawn through the map and history icons).
+  const appBadge = (app: { state: "active" | "quiet" | "never"; lastSignalAt: string | null } | undefined, inTable = false) => app ? (
     <Hint text={app.lastSignalAt ? `${t("appLastSignal", { time: formatDateTime(app.lastSignalAt, locale) })}. ${t("hint.appState")}` : t("hint.appState")}><span
-      className={`text-xs px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap ${app.state === "active" ? "text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}
+      className={`text-xs px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${inTable ? "max-w-full text-left leading-tight" : "whitespace-nowrap"} ${app.state === "active" ? "text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}
       tabIndex={0}
       data-testid="mtm-agent-app-state"
     >
-      <Smartphone className="h-2.5 w-2.5" />{app.state === "active" ? t("appActive") : app.state === "quiet" ? t("appQuiet") : t("appNever")}
+      <Smartphone className="h-2.5 w-2.5 shrink-0" />{app.state === "active" ? t("appActive") : app.state === "quiet" ? t("appQuiet") : t("appNever")}
     </span></Hint>
   ) : null
 
@@ -473,7 +479,7 @@ export default function MtmAgentsPage() {
             <Link href={agentHref(agent)} className="inline-flex min-h-9 items-center font-medium text-primary hover:underline" aria-label={typeof agent.clients === "number" ? t("clientsCount", { count: agent.clients }) : undefined}>{typeof agent.clients === "number" ? agent.clients : t("clients")}</Link>
           </td>
         ) : null}
-        <td className="hidden xl:table-cell py-2 pr-2">{appBadge(app)}</td>
+        <td className="hidden xl:table-cell py-2 pr-2">{appBadge(app, true)}</td>
         <td className="hidden sm:table-cell py-2 pr-2">
           <div className="flex items-center gap-1 min-w-0">
             <span className="hidden xl:inline truncate text-xs text-muted-foreground max-w-[12rem]">{agent.phone || agent.email || agent.userEmail || "—"}</span>

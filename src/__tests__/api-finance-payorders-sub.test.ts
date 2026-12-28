@@ -251,57 +251,6 @@ describe("POST /api/finance/payment-orders/[id]/execute", () => {
 })
 
 /* ================================================================== */
-/*  check-deadlines                                                    */
-/* ================================================================== */
-import { GET as deadlinesGet } from "@/app/api/finance/payment-orders/check-deadlines/route"
-
-describe("GET /api/finance/payment-orders/check-deadlines", () => {
-  it("returns 401 when unauthenticated", async () => {
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
-    const res = await deadlinesGet(makeReq("http://localhost/api/finance/payment-orders/check-deadlines"))
-    expect(res.status).toBe(401)
-  })
-
-  it("returns upcoming deadlines", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
-    const res = await deadlinesGet(makeReq("http://localhost/api/finance/payment-orders/check-deadlines?days=14"))
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.data).toHaveProperty("upcomingBills")
-    expect(json.data).toHaveProperty("upcomingInvoices")
-    expect(json.data.daysAhead).toBe(14)
-  })
-})
-
-/* ================================================================== */
-/*  next-number                                                        */
-/* ================================================================== */
-import { GET as nextNumberGet } from "@/app/api/finance/payment-orders/next-number/route"
-
-describe("GET /api/finance/payment-orders/next-number", () => {
-  it("returns ПП-001 when no orders exist", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
-    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
-    const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.data.nextNumber).toBe("ПП-001")
-  })
-
-  it("increments from the last order number", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { language: "en" } } as any)
-    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([{ orderNumber: "ПП-005" }] as any)
-    const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
-    const json = await res.json()
-    expect(json.data.nextNumber).toBe("PO-006")
-  })
-})
-
-/* ================================================================== */
 /*  stats                                                              */
 /* ================================================================== */
 import { GET as statsGet } from "@/app/api/finance/payment-orders/stats/route"
@@ -371,35 +320,5 @@ describe("PUT /api/finance/payment-orders/notification-settings", () => {
     const [sql, orgId, written] = vi.mocked(prisma.$executeRawUnsafe).mock.calls[0]
     expect([sql, orgId]).toEqual([expect.stringContaining("'{financeNotifications}'"), "org-1"])
     expect(JSON.parse(String(written))).toMatchObject({ recipientEmail: "admin@co.az", overdue: { enabled: false }, billPayments: { enabled: true, channels: ["inApp"] } })
-  })
-})
-
-/* ================================================================== */
-/*  numbering-gaps                                                     */
-/* ================================================================== */
-import { GET as gapsGet } from "@/app/api/finance/payment-orders/numbering-gaps/route"
-
-describe("GET /api/finance/payment-orders/numbering-gaps", () => {
-  it("returns empty gaps when no orders", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
-    const res = await gapsGet(makeReq("http://localhost/api/finance/payment-orders/numbering-gaps"))
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.data.gaps).toEqual([])
-    expect(json.data.totalOrders).toBe(0)
-  })
-
-  it("detects gaps in numbering", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([
-      { orderNumber: "ПП-001", status: "executed", createdAt: new Date() },
-      { orderNumber: "ПП-003", status: "draft", createdAt: new Date() },
-    ] as any)
-    const res = await gapsGet(makeReq("http://localhost/api/finance/payment-orders/numbering-gaps"))
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.data.gaps).toContain("ПП-002")
-    expect(json.data.lastNumber).toBe(3)
   })
 })

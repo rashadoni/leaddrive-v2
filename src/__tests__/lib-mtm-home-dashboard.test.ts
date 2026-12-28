@@ -150,6 +150,16 @@ describe("where an agent stands", () => {
     expect(homeAgentState(row({ agentId: "a", route: { visited: 0, total: 5 }, nextStop: next }))).toEqual({ kind: "not-started" })
   })
 
+  // Audit 2026-12-28: «4 yolda» at 20:30 for agents whose day had ended at 17:12, 19:33 and 20:00.
+  it("is not on the way once the agent closed the day, and the Panel does not count him in the field", () => {
+    const gone = row({ agentId: "a", route: { visited: 3, total: 6 }, visits: [closed], visitCount: 3, lastGpsAt: "2026-10-13T13:10:00.000Z", nextStop: next, workday: { kind: "finished", at: "2026-10-13T13:12:00.000Z" } })
+    expect(homeAgentState(gone)).toEqual({ kind: "day-over", at: "2026-10-13T13:12:00.000Z" })
+    const now = fieldNow([{ row: gone, state: homeAgentState(gone) }])
+    expect([now.inField, now.heading, now.idle]).toEqual([0, 0, 1])
+    // An open visit is still where he is: the day closes only after it.
+    expect(homeAgentState({ ...gone, visits: [closed, open] }).kind).toBe("at-customer")
+  })
+
   it("closes the plan, flags visits without one, and remembers the last customer", () => {
     expect(homeAgentState(row({ agentId: "a", route: { visited: 7, total: 7 }, visits: [closed], visitCount: 7 }))).toEqual({ kind: "plan-done" })
     expect(homeAgentState(row({ agentId: "a", visits: [closed], visitCount: 1 }))).toEqual({ kind: "unplanned" })

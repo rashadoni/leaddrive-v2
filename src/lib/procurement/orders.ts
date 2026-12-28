@@ -72,9 +72,14 @@ export function presentOrder(order: OrderDetail) {
   }
 }
 
+/** The expected day belongs to the supplier to its end: an order is late when the whole day is behind, not from its first hour. */
+export function lateBefore(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+}
+
 /** Is the expected date past while goods are still due? */
 export function isLate(order: { status: string; expectedDeliveryAt: Date | null }, now = new Date()): boolean {
   if (!order.expectedDeliveryAt) return false
   if (!["approved", "sent", "in_production", "in_transit", "partially_received"].includes(order.status)) return false
-  return order.expectedDeliveryAt.getTime() < now.getTime()
+  return order.expectedDeliveryAt.getTime() < lateBefore(now).getTime()
 }

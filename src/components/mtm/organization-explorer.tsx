@@ -1359,7 +1359,7 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
         <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           <span data-testid="organization-result-count" className="font-medium text-foreground">{tf("found", { count: formatNumber.format(total) })}</span>
           <span aria-hidden="true">·</span>
-          <span>{tx("explorer.asOf", { date: data?.asOf ?? facets?.asOf ?? "—" })}</span>
+          <span>{tx("explorer.asOf", { date: (data?.asOf ?? facets?.asOf) ? formatDate(`${data?.asOf ?? facets?.asOf}T12:00:00.000Z`, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—" })}</span>
           <Button
             variant="ghost"
             size="sm"

@@ -36,6 +36,8 @@ export interface ForecastItem {
   href: string | null
   /** The customer usually pays so many days after the due day; the day above already has them. */
   habit?: number
+  /** The customer named this day on the page of the invoice. */
+  named?: boolean
 }
 
 export interface ForecastDebt { id: string; who: string | null; number: string; amount: number; days: number; href: string }

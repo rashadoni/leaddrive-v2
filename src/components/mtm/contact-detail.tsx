@@ -1,5 +1,6 @@
 "use client"
 
+import { ContactAgentsBlock } from "@/components/mtm/contact-agents-block"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -365,8 +366,9 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
     [locale],
   )
 
-  const loadContact = useCallback(async () => {
-    setLoading(true)
+  // `quiet` reads the card again without the skeleton: a press in the «Agentlər» block keeps the page where it is.
+  const loadContact = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
     setError("")
     try {
       const response = await fetch(`/api/v1/mtm/contacts/${contactId}`, {
@@ -573,6 +575,15 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
         ) : null}
       </header>
 
+      {/* Owner 2026-12-28: which agents the doctor belongs to, on top, and the manager changes it here. */}
+      <ContactAgentsBlock
+        contactId={contact.id}
+        assignments={activeAssignments}
+        asOf={payload.asOf}
+        canManage={capabilities.canManage}
+        onChanged={() => loadContact(true)}
+      />
+
       {payload.visitSummary ? (
         <MtmClientVisitList kind="contact" visits={payload.visitSummary.recent} total={payload.visitSummary.total} longOpenMinutes={payload.longOpenMinutes ?? 120} timezone={payload.timezone} />
       ) : null}
@@ -628,7 +639,7 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
                 {shows("qualificationCategory") ? <DefinitionRow label={t("qualification")} value={contact.qualificationCategory} /> : null}
                 {shows("profile") ? <DefinitionRow label={t("profile")} value={contact.profile} /> : null}
                 <DefinitionRow label={t("masterCategory")} hint={t("hint.category")} value={contact.category} />
-                <DefinitionRow label={t("source")} value={contact.source} />
+                <DefinitionRow label={t("source")} value={contact.source && t.has(`sources.${contact.source}`) ? t(`sources.${contact.source}`) : contact.source} />
               </dl>
             </SectionCard>
 

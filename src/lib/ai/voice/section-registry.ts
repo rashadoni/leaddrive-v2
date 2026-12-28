@@ -502,6 +502,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_alerts: "pending",
   mtm_agents: "pending",
   mtm_contacts: "pending",
+  mtm_requests: "pending",
   settings_pipelines: "config",
   "settings_deal-naming": "config",
   "settings_sales-fields": "config",

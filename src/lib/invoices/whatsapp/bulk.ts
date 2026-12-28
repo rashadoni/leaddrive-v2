@@ -4,6 +4,8 @@
  */
 import { prisma } from "@/lib/prisma"
 import type { BoardRow } from "@/lib/invoices/board"
+import { holdsReminders } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
 import { loadLateToRemind } from "@/lib/invoices/board-store"
 import { organizationToday } from "@/lib/finance/today"
 import { heldByAnswer, putOff, readReminderPlan } from "@/lib/invoices/reminder-plan"
@@ -13,7 +15,7 @@ import { loadReminderSender, sentenceOf, wayOf, type LetterReason, type WrittenI
 export interface LateRow extends BoardRow {
   way: "whatsapp" | "email"
   why: LetterReason | null
-  /** The customer answered an earlier reminder and nobody decided yet: not ticked by itself. */
+  /** The customer answered — an earlier reminder, or on the page of the invoice — and nobody decided yet: not ticked by itself. */
   answered: boolean
   /** The customer answered and a person decided: the day to write again (YYYY-MM-DD), or `never`. Not ticked by itself either. */
   putOff: string | null
@@ -31,6 +33,7 @@ export async function loadWhomToRemind(orgId: string, now = new Date()): Promise
     },
   })
   const byId = new Map(own.map((invoice) => [invoice.id, invoice]))
+  const stands = await readStandings(orgId, late.map((row) => row.id), today)
   let sentence: string | null = null, category = "UTILITY"
   const rows = late.map((row): LateRow => {
     const invoice = byId.get(row.id)
@@ -38,7 +41,7 @@ export async function loadWhomToRemind(orgId: string, now = new Date()): Promise
     const plan = readReminderPlan(invoice.reminderPlan)
     const way = wayOf(sender, invoice)
     if (way.way === "whatsapp" && !sentence) { sentence = sentenceOf(sender, invoice, way.locale); category = sender.category(way.kind, way.locale) }
-    return { ...row, way: way.way, why: way.way === "email" ? way.why : null, answered: invoice.reminders.some((one) => heldByAnswer(plan, one.repliedAt)), putOff: invoice.reminders.map((one) => putOff(plan, one.repliedAt, today)).find(Boolean) ?? null }
+    return { ...row, way: way.way, why: way.way === "email" ? way.why : null, answered: holdsReminders(stands.get(row.id) ?? null) || invoice.reminders.some((one) => heldByAnswer(plan, one.repliedAt)), putOff: invoice.reminders.map((one) => putOff(plan, one.repliedAt, today)).find(Boolean) ?? null }
   })
   return { rows, working: sender.state === "working", priceUsd: templatePriceUsd(category), sentence }
 }

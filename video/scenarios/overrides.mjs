@@ -46,6 +46,7 @@
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
 import personnelPapers from "./personnel-papers.mjs";
+import personnelHiring from "./personnel-hiring.mjs";
 import personnelStart from "./personnel-start.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
@@ -1069,7 +1070,7 @@ export default {
   ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
-  ...personnelPapers,
+  ...personnelPapers, ...personnelHiring,
   ...personnelStart,
   ...mcpConnect,
   ...inboxSections,
@@ -3131,7 +3132,7 @@ export default {
 
   "mtm-visits": {
     route: "/mtm/visits",
-    title: { az: "Ziyarətlər", en: "Visits", ru: "Визиты" },
+    title: { az: "Vizitlər", en: "Visits", ru: "Визиты" },
     scenes: [
       // 1 — What the visit log is.
       {
@@ -3247,7 +3248,7 @@ export default {
 
   "mtm-photos": {
     route: "/mtm/photos",
-    title: { az: "Şəkillər", en: "Photos", ru: "Фотографии" },
+    title: { az: "Fotolar", en: "Photos", ru: "Фотографии" },
     scenes: [
       // 1 — What the photo wall is.
       {

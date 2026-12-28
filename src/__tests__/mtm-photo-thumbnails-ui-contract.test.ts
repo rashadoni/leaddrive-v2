@@ -27,14 +27,13 @@ describe("field photo tiles use thumbnails", () => {
     expect(page).toContain("thumbnailWidth={960}")
   })
 
-  it("a transient 503/429 retries the tile once before it is reported missing", () => {
+  it("a transient 503/429 is retried, in turns, before the tile is reported missing", () => {
     const img = readFileSync("src/components/mtm/photo-thumbnail-img.tsx", "utf8")
     expect(grid).toContain("<PhotoThumbnailImg")
     expect(page).toContain("<PhotoThumbnailImg")
-    expect(img).toContain("if (attempt === 0) setAttempt(\"waiting\")")
-    expect(img).toContain("else if (attempt === 1) onFinalError?.()")
-    expect(img).toContain("setTimeout(() => setAttempt(1), MTM_PHOTO_RETRY_DELAY_MS)")
-    expect(img).toContain("mtmPhotoRetryUrl(src)")
+    // What the tile does is checked in jsdom (mtm-photo-thumbnail-turns-ui.test.ts); here only that it is the tile they use.
+    expect(img).toContain("takePictureTurn")
+    expect(img).toContain("mtmPhotoRetryUrl(src, attempt)")
   })
 
   it("new uploads record their thumbnail URL", () => {

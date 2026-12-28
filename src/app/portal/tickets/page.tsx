@@ -24,10 +24,10 @@ import {
   serializePortalNewTicketDraft,
 } from "@/lib/ticketing/portal-ticket-draft"
 import { isPublicTicketStatus, publicSlaPhase } from "@/lib/ticketing/portal-ticket-presentation"
+import { ArticleText } from "@/components/support/article-text"
 import { KindTile, ParcelPath } from "@/components/support/desk/portal-parts"
 import { kindPicture } from "@/lib/ticketing/desk"
 import { customerStep, readyAnswers, requestTitle, type ReadyAnswer } from "@/lib/ticketing/portal-answers"
-import { sanitizeRichHtml } from "@/lib/sanitize"
 
 interface Ticket {
   id: string
@@ -326,7 +326,7 @@ export default function PortalTicketsPage() {
                   <button type="button" aria-expanded={answer?.id === article.id} onClick={() => void openAnswer(article.id)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="min-w-0 flex-1">{article.title}</span><ChevronRight aria-hidden="true" className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${answer?.id === article.id ? "rotate-90" : ""}`} /></button>
                   {answer?.id === article.id && (
                     <div className="px-4 pb-4">
-                      <div className="prose prose-sm max-w-[72ch] dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(answer.html) }} />
+                      <ArticleText content={answer.html} />
                       <Button type="button" variant="outline" data-testid="portal-answer-helped" className="mt-3 min-h-11 rounded-xl" onClick={() => { resetDraft(); setShowForm(false) }}>{td("helped")}</Button>
                     </div>
                   )}

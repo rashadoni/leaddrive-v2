@@ -29,7 +29,12 @@ type HoursRequestRow = {
   canDecide: boolean
 }
 
-export function MtmCustomerHoursRequestQueue({ orgId, onChanged }: { orgId?: string; onChanged: () => void }) {
+export function MtmCustomerHoursRequestQueue({ orgId, onChanged, only }: {
+  orgId?: string
+  onChanged: () => void
+  /** One request alone, without the queue's header — «Sorğular» shows it beside its list. */
+  only?: string
+}) {
   // Named `t` so that the catalog gate (lib-i18n-keys.test.ts) follows every key below.
   const t = useTranslations("mtmRoutesPage")
   const days = useTranslations("mtmCustomers.hours")
@@ -91,11 +96,11 @@ export function MtmCustomerHoursRequestQueue({ orgId, onChanged }: { orgId?: str
 
   if (requests.length === 0) return null
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid="mtm-customer-hours-requests">
-      <h2 className="flex items-center gap-2 text-base font-semibold"><Clock3 className="h-4 w-4" />{t("hoursTitle", { count: requests.length })}</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">{t("hoursDescription")}</p>
-      <div className="mt-3 grid gap-3">
-        {requests.map((request) => (
+    <section className={only ? "" : "rounded-2xl border border-border bg-card p-4 sm:p-5"} data-testid="mtm-customer-hours-requests">
+      <h2 className={only ? "sr-only" : "flex items-center gap-2 text-base font-semibold"}><Clock3 className="h-4 w-4" />{t("hoursTitle", { count: requests.length })}</h2>
+      <p className={only ? "sr-only" : "mt-0.5 text-xs text-muted-foreground"}>{t("hoursDescription")}</p>
+      <div className={only ? "grid gap-3" : "mt-3 grid gap-3"}>
+        {(only ? requests.filter((item) => item.id === only) : requests).map((request) => (
           <article key={request.id} className="rounded-xl border border-border p-3" data-testid={`mtm-customer-hours-request-${request.id}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-semibold">{request.customer.name}</h3>

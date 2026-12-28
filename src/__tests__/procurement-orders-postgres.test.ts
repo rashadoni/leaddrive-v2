@@ -289,6 +289,15 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     expect(order.expectedDeliveryAt).not.toBeNull()
     expect((await bypass(() => prisma.purchaseRequest.findUniqueOrThrow({ where: { id: requestId } }))).status).toBe("ordered")
     expect((await bypass(() => prisma.supplierQuote.findUniqueOrThrow({ where: { id: cheapQuote } }))).status).toBe("selected")
+    // The card names people and knows which quote the order came from; the salesperson sees that much too, without a price.
+    await bypass(() => prisma.purchaseRequest.update({ where: { id: requestId }, data: { assignedToId: `procurement-${BUYER}` } }))
+    as("sales")
+    const card = await json(await requestOne.GET(request(`${API}/requests/${requestId}`, "GET"), ctx(requestId)))
+    expect(card.body.data).toMatchObject({ requestedBy: "sales", assignedTo: "procurement" })
+    expect(card.body.data.orders).toMatchObject([{ id: orderId, quoteId: cheapQuote, totalAmount: null }])
+    // A person of another organization is not named.
+    await bypass(() => prisma.purchaseRequest.update({ where: { id: requestId }, data: { assignedToId: `procurement-${PLAIN}` } }))
+    expect((await json(await requestOne.GET(request(`${API}/requests/${requestId}`, "GET"), ctx(requestId)))).body.data.assignedTo).toBeNull()
   })
 
   it("an order of 1800 needs a manager and then finance; its author decides nothing", async () => {
@@ -373,6 +382,22 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     expect(order.receivedAt).not.toBeNull()
     expect(order.events.filter((event) => event.type === "status").map((event) => event.toStatus).sort()).toEqual(["approved", "in_transit", "pending_approval", "sent"].sort())
     expect((await act("procurement", orderId, "cancel", "late")).status).toBe(409)
+  })
+
+  it("a supplier expected today is not late yet, and the card names who acted", async () => {
+    const { cheapQuote } = await requestWithQuotes()
+    const orderId = await orderFrom(cheapQuote)
+    const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    const noon = new Date(day.getTime() + 12 * 3_600_000)
+    await bypass(() => prisma.purchaseOrder.update({ where: { id: orderId }, data: { status: "sent", expectedDeliveryAt: day } }))
+    const { runProcurementOverdueJob } = await import("@/lib/procurement/overdue-job")
+    await runProcurementOverdueJob(noon)
+    expect((await orderRow(orderId)).overdueAt).toBeNull()
+    await runProcurementOverdueJob(new Date(noon.getTime() + 86_400_000))
+    expect((await orderRow(orderId)).overdueAt).not.toBeNull()
+    as("sales")
+    const card = await json(await orderOne.GET(request(`${API}/orders/${orderId}`, "GET"), ctx(orderId)))
+    expect(card.body.data.people).toEqual({ [`procurement-${BUYER}`]: "procurement" })
   })
 
   it("a late supplier is marked and its people told once; a new date clears the mark", async () => {
@@ -932,7 +957,8 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     as("procurement")
     const seen = await json(await orderOne.GET(request(`${API}/orders/${orderId}`, "GET"), ctx(orderId)))
     expect(seen.body.data.approvals.map((step: { approverUserId: string | null }) => step.approverUserId)).toEqual([`manager-${BUYER}`])
-    expect(seen.body.data.people).toEqual({ [`manager-${BUYER}`]: "manager" })
+    // …and the one who made the order.
+    expect(seen.body.data.people).toEqual({ [`manager-${BUYER}`]: "manager", [`procurement-${BUYER}`]: "procurement" })
     await bypass(() => prisma.organization.update({ where: { id: BUYER }, data: { settings: { procurement: { approvalRules: [
       { minAmount: 0, maxAmount: 1000, approvers: [{ role: "manager" }] },
       { minAmount: 1000, maxAmount: null, approvers: [{ role: "manager" }, { role: "finance" }] },
