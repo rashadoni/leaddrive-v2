@@ -161,6 +161,7 @@ const LETTERS: Record<string, Array<[FinanceLetterText, string[]]>> = {
   envelopeShortLetter: [[notices.envelopeShortLetter({ name: "Nur", lack: 900, currency: "AZN", days: 5 }), ["Nur", "900 AZN", "5"]]],
   paymentOrderLetter: (["executed", "pending"] as const).map((state) => [notices.paymentOrderLetter({ ...order, state }), ["PO-1", "Nur", "900 AZN", "AC-12"]]),
   customerAnswerLetter: (["paid", "later", "question", "passed"] as const).map((said) => [notices.customerAnswerLetter({ said, number: "INV-1", customer: "Nur", amount: 900, currency: "AZN", day: said === "question" ? null : "2026-12-28", text: said === "question" ? "AC-13" : null, file: said === "paid" ? "AC-14.pdf" : null }), ["INV-1", "Nur", "900 AZN", said === "question" ? "AC-13" : "", said === "paid" ? "AC-14.pdf" : ""]]),
+  actAnswerLetter: ([[true, null], [false, 700]] as const).map(([agreed, theirs]) => [notices.actAnswerLetter({ customer: "Nur", agreed, closing: 900, theirs, currency: "AZN", by: "Kamal", file: agreed ? null : "AC-13" }), ["Nur", "900 AZN", "Kamal", theirs ? "700 AZN" : "", agreed ? "" : "AC-13"]]),
   billPaymentLetter: [0, 70].map((remaining) => [notices.billPaymentLetter({ number: "B-1", vendor: "Nur", paid: 900, remaining, currency: "AZN" }), ["B-1", "Nur", "900 AZN", remaining ? "70 AZN" : ""]]),
   contractsExpiredLetter: [[notices.contractsExpiredLetter({ count: 4 }), ["4"]]],
   financeChatConnectedLetter: [[notices.financeChatConnectedLetter(), []]],
