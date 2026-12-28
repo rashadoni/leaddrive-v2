@@ -52,7 +52,7 @@ CREATE OR REPLACE FUNCTION erp_money_line_check()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
 DECLARE
   head RECORD;
 BEGIN
@@ -73,14 +73,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$function$;
+$$;
 
 -- 5. What the goods cost: as before; a production report both takes and brings.
 CREATE OR REPLACE FUNCTION erp_posting_value_check()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
 DECLARE
   v_kind TEXT;
   v_in numeric; v_out numeric; v_goods numeric; v_cost numeric; v_moved numeric; v_facts bigint; v_all bigint;
@@ -118,7 +118,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$function$;
+$$;
 
 -- 6. The entries, with the group the costs of the workshop stand under. The answer has one column more, so both functions are made anew.
 ALTER TABLE "acc_pinned_entries" ADD COLUMN "itemGroupId" TEXT;
@@ -129,7 +129,7 @@ CREATE FUNCTION acc_reflection_live(p_org text, p_from date, p_to date, p_docume
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
   WITH roles(kind, debit_role, credit_role, debit_of_goods, credit_of_goods, own_side) AS (VALUES
     ('purchase.goods', 'stock', 'supplier', true, false, ''), ('purchase.vat', 'inputVat', 'supplier', true, false, ''),
     ('purchase.service', 'ownCost', 'supplier', false, false, 'debit'),
@@ -217,13 +217,13 @@ AS $function$
                  ('return.debt', 'supplier', 'claim'), ('return.advance', 'advanceOut', 'supplier'), ('return.restore', 'inputVat', 'budgetVat'), ('vat.restore', 'inputVat', 'budgetVat'), ('vat.writeoff', 'counter', 'ownVat'),
                  ('opening.supplier', 'opening', 'supplier'), ('opening.supplierAdvance', 'advanceOut', 'opening'), ('opening.customer', 'customer', 'opening'), ('opening.customerAdvance', 'opening', 'advanceIn'),
                  ('opening.inputVat', 'counter', 'opening'), ('opening.splitVat', 'counter', 'opening'), ('opening.money', 'money', 'opening'), ('opening.budget', 'opening', 'budgetVat'), ('opening.budgetOver', 'budgetVat', 'opening')) r(kind, debit_role, credit_role) ON r.kind = c."kind"
-$function$;
+$$;
 CREATE FUNCTION acc_reflection(p_org text, p_from date, p_to date, p_document text DEFAULT NULL::text)
  RETURNS TABLE("documentId" text, "legalEntityId" text, date timestamp without time zone, kind text, "itemId" text, "itemKind" text, amount numeric, quantity numeric, "debitRole" text, "creditRole" text, debit text, credit text, "layerId" text, "costItemId" text, "vatRate" text, "placeId" text, "otherPlaceId" text, "contractId" text, "settlementDocumentId" text, "cashFlowItemId" text, "otherContractId" text, "otherDocumentId" text, "itemGroupId" text)
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
   SELECT r."documentId", r."legalEntityId", r."date", r."kind", r."itemId", r."itemKind", r."amount", r."quantity", r."debitRole", r."creditRole", r."debit", r."credit", r."layerId", r."costItemId", r."vatRate", r."placeId", r."otherPlaceId", r."contractId", r."settlementDocumentId", r."cashFlowItemId", r."otherContractId", r."otherDocumentId", r."itemGroupId"
     FROM public.acc_reflection_live(p_org, p_from, p_to, p_document) r
    WHERE NOT EXISTS (SELECT 1 FROM public."acc_pinned_months" m WHERE m."organizationId" = p_org AND m."legalEntityId" = r."legalEntityId" AND m."month" = date_trunc('month', r."date")::date)
@@ -231,12 +231,12 @@ AS $function$
   SELECT e."documentId", e."legalEntityId", e."date", e."kind", e."itemId", e."itemKind", e."amount", e."quantity", e."debitRole", e."creditRole", e."debit", e."credit", e."layerId", e."costItemId", e."vatRate", e."placeId", e."otherPlaceId", e."contractId", e."settlementDocumentId", e."cashFlowItemId", e."otherContractId", e."otherDocumentId", e."itemGroupId"
     FROM public."acc_pinned_entries" e
    WHERE e."organizationId" = p_org AND e."date" >= p_from AND e."date" < p_to + 1 AND (p_document IS NULL OR e."documentId" = p_document)
-$function$;
+$$;
 CREATE OR REPLACE FUNCTION acc_pin_months(p_org text, p_entity text)
  RETURNS integer
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+AS $$
 DECLARE
   upto DATE;
   begins DATE;
@@ -260,4 +260,4 @@ BEGIN
   GET DIAGNOSTICS made = ROW_COUNT;
   RETURN made;
 END;
-$function$;
+$$;
