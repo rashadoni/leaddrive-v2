@@ -80,7 +80,7 @@ Həqiqi PostgreSQL-də, layihənin öz marşrutları ilə: 22 iş günlük dekab
 | `npx tsc --noEmit`, `check-typecheck-gate.sh`, `check-typecheck-baseline.mjs` | Hər iki qapı keçib: 58 cütdən 58-i əvvəlki kimidir |
 | `node scripts/check-translations.js` | Üç dil uyğundur |
 | `python3 scripts/rls/find-context-gaps.py` | 0 boşluq |
-| `npx next build --webpack` | **Başa çatmayıb.** Üç cəhddə bu kompüterin yaddaşı (15 GB) çatmayıb, kod xətası göstərilməyib. Yığım GitHub-da, buraxılışdan əvvəl yoxlanılmalıdır |
+| `npx next build --webpack` | **Başa çatmayıb.** Üç cəhddə bu kompüterin yaddaşı (15 GB) çatmayıb, kod xətası göstərilməyib. Buraxılış zamanı GitHub-da yığım keçib (52292306917, 28.12.2026) |
 | Lokal brauzer, uydurma şirkət | Sual və vərəqə kompüterdə və telefon ölçüsündə baxılıb |
 
 ## Verilən qərarlar
@@ -106,5 +106,5 @@ Həqiqi PostgreSQL-də, layihənin öz marşrutları ilə: 22 iş günlük dekab
   dəyişə bilər.
 - **Təhsil, yaradıcılıq və atalıq məzuniyyətləri.** Açıq mənbədə nazirlik nümayəndəsinin bu qaydanın onlara da aid olduğunu dediyi yazılır. Proqram bu
   günlərin məbləğini hesablamır, mühasibdən soruşur; müqayisəni o aparmalıdır.
-- **Time tətbiqi.** Fərq ödənilən sətirdə tətbiqin indiki versiyası məbləği düzgün göstərir, izahı isə yazmır. İzah növbəti versiyada əlavə olunmalıdır.
+- **Time tətbiqi.** İzah 1073 versiyasında əlavə olunub (28.12.2026). Köhnə versiya məbləği düzgün göstərir, izahı isə yazmır.
 - Canlı şirkətin mühasibi ilə real ay üzrə tutuşdurma aparılmayıb.
