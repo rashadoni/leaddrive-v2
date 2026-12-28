@@ -292,6 +292,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "invoice.overdue",     entityType: "invoice" },
     // A recurring invoice made on its day, sent or left a draft (src/lib/invoices/recurring-issue.ts).
     { kind: "invoice.recurring_issued", entityType: "invoice" },
+    // WhatsApp reminders (src/lib/invoices/whatsapp): the customer answered; Meta approved the texts.
+    { kind: "invoice.reminder_answered", entityType: "invoice" },
+    { kind: "invoice.whatsapp_ready", entityType: "invoice" },
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },

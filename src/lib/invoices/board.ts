@@ -33,7 +33,7 @@ export interface BoardRow {
   language: string
   /** Made by a schedule. */
   recurring: boolean
-  reminded: { at: string; channel: string } | null
+  reminded: { at: string; channel: string; /** WhatsApp said it was read. */ read?: boolean } | null
   payment: { at: string; method: string } | null
 }
 

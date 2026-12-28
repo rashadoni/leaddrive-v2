@@ -4155,6 +4155,7 @@ export default function InboxV2Page() {
                               source?: string
                               sentFromBusinessApp?: boolean
                               followUp?: boolean
+                              invoiceReminder?: string
                             }
                           }).metadata
                           if (!out) return null
@@ -4164,7 +4165,9 @@ export default function InboxV2Page() {
                           const isAi = who.kind === "ai"
                           const fromApp = who.kind === "app"
                           // A reminder to a silent customer (lib/inbox/follow-ups): nobody typed it, and it is not the AI's.
-                          const reminder = meta?.followUp === true && !isAi
+                          // So is a reminder of an unpaid invoice (lib/invoices/whatsapp).
+                          const payment = !!meta?.invoiceReminder
+                          const reminder = (meta?.followUp === true || payment) && !isAi
                           const author = reminder
                             ? t("messageAuthorReminder")
                             : who.kind === "ai"
@@ -4198,7 +4201,7 @@ export default function InboxV2Page() {
                               {badge}
                             </button>
                           ) : (
-                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t("messageAuthorReminderHint") : who.kind === "rule" ? t("messageAuthorRuleHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
+                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t(payment ? "messageAuthorPaymentHint" : "messageAuthorReminderHint") : who.kind === "rule" ? t("messageAuthorRuleHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
                           )
                           const route = meta?.sentVia === "leaddrive_inbox"
                             ? t("messageSentViaInbox", { channel: channelLabel(m.channelType || "email") })

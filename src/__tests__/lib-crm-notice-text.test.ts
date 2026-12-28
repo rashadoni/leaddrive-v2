@@ -72,6 +72,8 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),
   invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
   invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],
+  invoiceReminderAnsweredNotice: [[notices.invoiceReminderAnsweredNotice({ number: "INV-1", customer: "«Sahil Kafe» MMC" }), ["INV-1", "«Sahil Kafe» MMC"]]],
+  invoiceWhatsappReadyNotice: [[notices.invoiceWhatsappReadyNotice(), ["WhatsApp"]]],
   recurringInvoiceNotice: [
     [notices.recurringInvoiceNotice({ template: "IT", numbers: ["INV-1"], sent: false }), ["IT", "INV-1"]],
     [notices.recurringInvoiceNotice({ template: "IT", numbers: ["INV-1", "INV-2"], sent: true }), ["IT", "INV-1", "INV-2"]],

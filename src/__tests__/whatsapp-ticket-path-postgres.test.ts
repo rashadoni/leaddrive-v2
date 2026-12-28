@@ -536,6 +536,31 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     expect(await allTickets()).toEqual([])
   })
 
+  // A reminder of an unpaid invoice (lib/invoices/whatsapp): Meta's word on it and the customer's answer come by this webhook.
+  it("keeps on the invoice whether its reminder was read, and what the customer wrote after it; STOP is no answer", async () => {
+    const [phone, quiet] = ["994551110021", "994551110022"]
+    const reminded = async (id: string, to: string) => {
+      const chat = await bypass(() => prisma.socialConversation.create({ data: { organizationId: ORG, platform: "whatsapp", externalId: to, channelConfigId: CHAT_NUMBER.id, contactName: id } }))
+      await bypass(() => prisma.invoice.create({ data: { id, organizationId: ORG, invoiceNumber: id, title: "Xidmət", status: "sent", totalAmount: 100, balanceDue: 100, currency: "AZN" } }))
+      return bypass(() => prisma.invoiceReminder.create({ data: { id: crypto.randomUUID(), organizationId: ORG, invoiceId: id, channel: "whatsapp", status: "sending", sentBy: "u-1", conversationId: chat.id, createdAt: new Date(Date.now() - 60_000) } }))
+    }
+    const [answered, stopped] = [await reminded("INV-WA-1", phone), await reminded("INV-WA-2", quiet)]
+    const statuses = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "waba-1", changes: [{ field: "messages", value: {
+      messaging_product: "whatsapp", metadata: { display_phone_number: CHAT_NUMBER.phoneNumberId, phone_number_id: CHAT_NUMBER.phoneNumberId },
+      statuses: [{ id: "wamid.reminder.1", status: "read", timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: phone, biz_opaque_callback_data: `invoice-reminder:${answered.id}` }],
+    } }] }] })
+    const res = await webhook.POST(new NextRequest("http://localhost/api/v1/webhooks/whatsapp", {
+      method: "POST", body: statuses, headers: { "content-type": "application/json", "x-hub-signature-256": "sha256=" + createHmac("sha256", process.env.WHATSAPP_APP_SECRET!).update(statuses).digest("hex") },
+    }))
+    expect(res.status).toBe(200)
+    const row = (id: string) => bypass(() => prisma.invoiceReminder.findUniqueOrThrow({ where: { id }, select: { status: true, waMessageId: true, repliedAt: true } }))
+    expect(await row(answered.id)).toEqual({ status: "read", waMessageId: "wamid.reminder.1", repliedAt: null })
+    await metaDelivers(CHAT_NUMBER, phone, "Sabah köçürəcəyik")
+    expect((await row(answered.id)).repliedAt).toBeInstanceOf(Date)
+    await metaDelivers(CHAT_NUMBER, quiet, "STOP")
+    expect((await row(stopped.id)).repliedAt).toBeNull()
+  })
+
   // Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): on a number that takes pharmacy orders the
   // order agent answers the sender, so the support number files no ticket for it; a sender outside a trial's
   // «only from» list takes the ordinary path.

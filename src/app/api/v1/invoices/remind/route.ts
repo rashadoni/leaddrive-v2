@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
-import { loadLateToRemind } from "@/lib/invoices/board-store"
+import { loadWhomToRemind, reminderStatuses } from "@/lib/invoices/whatsapp/bulk"
 import { remindOfMany } from "@/lib/invoices/remind"
 
-/** «Kimə xatırladaq?»: the late invoices nobody was reminded of today. */
-export const GET = withRlsAuth("invoices", "write", async (_req, { orgId }) => {
-  const rows = await loadLateToRemind(orgId)
-  return NextResponse.json({ success: true, data: { rows } })
+/** «Kimə xatırladaq?»: the late invoices nobody was reminded of today, how each would go and who has already answered. With `ids` — how the reminders just sent stand. */
+export const GET = withRlsAuth("invoices", "write", async (req, { orgId }) => {
+  const ids = req.nextUrl.searchParams.get("ids")?.split(",").filter(Boolean).slice(0, 100)
+  if (ids?.length) return NextResponse.json({ success: true, data: { statuses: await reminderStatuses(orgId, ids) } })
+  return NextResponse.json({ success: true, data: await loadWhomToRemind(orgId) })
 })
 
 const schema = z.object({ invoiceIds: z.array(z.string().min(1).max(64)).min(1).max(100) }).strict()
 
-/** A letter to the customer of each: who was written to today is left out, and what did not go is named. */
+/** A reminder to the customer of each, in WhatsApp or by letter: who was written to today is left out, and what did not go is named. */
 export const POST = withRlsAuth("invoices", "write", async (req, { orgId, userId }) => {
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Name the invoices" }, { status: 400 })

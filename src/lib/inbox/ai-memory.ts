@@ -85,7 +85,7 @@ export function speakerOf(row: Pick<MemoryRow, "direction" | "status" | "metadat
   // A draft the AI wrote and a person sent, edited or not, is that person's word.
   if (meta.aiDraftApproved === true && typeof meta.approvedBy === "string" && meta.approvedBy) return "employee"
   if (meta.aiAutoReply === true || meta.aiGenerated === true || meta.authorType === "ai" || meta.bookingAgent === true) return "ai"
-  if (meta.autoReply === true || meta.followUp === true) return "company"
+  if (meta.autoReply === true || meta.followUp === true || meta.invoiceReminder) return "company"
   const author = messageAuthor(meta, null)
   return author.kind === "person" || author.kind === "app" || author.kind === "operator" ? "employee" : "company"
 }

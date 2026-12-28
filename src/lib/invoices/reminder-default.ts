@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { readReminderPlan } from "@/lib/invoices/reminder-plan"
+import { readReminderPlan, type ReminderPlan } from "@/lib/invoices/reminder-plan"
 
 export async function planForNewInvoice(orgId: string): Promise<Prisma.InputJsonValue | undefined> {
   try {
@@ -17,3 +17,9 @@ export async function planForNewInvoice(orgId: string): Promise<Prisma.InputJson
     return undefined
   }
 }
+
+/** One key of `settings.invoice`, written in the database: the page «Настройки → Счета» saves its own keys beside it. */
+export async function keepInvoiceSetting(orgId: string, key: "reminderPlan" | "whatsappReminders", value: object): Promise<void> {
+  await prisma.$executeRaw`UPDATE "organizations" SET "settings" = jsonb_set(CASE WHEN jsonb_typeof("settings"->'invoice') = 'object' THEN "settings" ELSE jsonb_set(COALESCE("settings", '{}'::jsonb), '{invoice}', '{}'::jsonb) END, ARRAY['invoice', ${key}]::text[], ${JSON.stringify(value)}::jsonb) WHERE id = ${orgId}`
+}
+export const keepPlanForNew = (orgId: string, plan: Pick<ReminderPlan, "on" | "days">) => keepInvoiceSetting(orgId, "reminderPlan", { on: plan.on, days: plan.days })

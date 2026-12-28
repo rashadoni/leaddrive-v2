@@ -5,18 +5,18 @@
  * to everybody late (docs/mockups/invoices). Each currency is its own figure: they are never added.
  */
 import { useState } from "react"
-import { Bell, Check, Loader2, Send } from "lucide-react"
-import { toast } from "sonner"
-import type { AgeBucket, BoardRow } from "@/lib/invoices/board"
+import { Bell, Check } from "lucide-react"
+import type { AgeBucket } from "@/lib/invoices/board"
 import type { BoardAnswer } from "@/lib/invoices/board-store"
 import { cn } from "@/lib/utils"
-import { askInvoices, HERO, LIGHT, QUIET, useInvoiceWords } from "./kit"
+import { HERO, LIGHT, QUIET, useInvoiceWords } from "./kit"
+import { PickLate } from "./pick-late"
 
 const COLUMN = ["#ffe3cf", "#ffc05c", "#f58a3c", "#e8503c"]
 
-export function BoardHero({ board, age, canWrite, onAge, onDone }: { board: BoardAnswer; age: AgeBucket | null; canWrite: boolean; onAge: (age: AgeBucket | null, currency: string) => void; onDone: () => void }) {
+export function BoardHero({ board, age, canWrite, picking: asked = false, onAge, onDone }: { board: BoardAnswer; /** Opened on «Kimə xatırladaq?»: the page of WhatsApp reminders sends here. */ picking?: boolean; age: AgeBucket | null; canWrite: boolean; onAge: (age: AgeBucket | null, currency: string) => void; onDone: () => void }) {
   const { t, money } = useInvoiceWords()
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState(asked && canWrite)
   const [main, ...others] = board.debts
   if (!main) {
     return (
@@ -63,67 +63,5 @@ export function BoardHero({ board, age, canWrite, onAge, onDone }: { board: Boar
         </div>
       </div>
     </section>
-  )
-}
-
-/** «Kimə xatırladaq?»: by letter, one an invoice; who has no address is said, not skipped in silence. */
-function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const words = useInvoiceWords()
-  const { t, money } = words
-  const [rows, setRows] = useState<BoardRow[] | null>(null)
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
-  const [busy, setBusy] = useState(false)
-  const [asked, setAsked] = useState(false)
-  if (!asked) {
-    setAsked(true)
-    askInvoices<{ rows: BoardRow[] }>("/api/v1/invoices/remind").then(
-      (answer) => { setRows(answer.rows); setPicked(new Set(answer.rows.filter((row) => row.customer.email).map((row) => row.id))) },
-      (error) => { toast.error(words.refusal(error)); onClose() },
-    )
-  }
-  const send = async () => {
-    setBusy(true)
-    try {
-      // Ten letters a request: a hundred in one would outlive the time a page is waited for.
-      const answer = { sent: 0, failed: [] as { invoiceId: string }[] }
-      const ids = [...picked]
-      for (let from = 0; from < ids.length; from += 10) {
-        const part = await askInvoices<typeof answer>("/api/v1/invoices/remind", "POST", { invoiceIds: ids.slice(from, from + 10) })
-        answer.sent += part.sent
-        answer.failed.push(...part.failed)
-      }
-      if (answer.failed.length > 0) toast.warning(t("bulk.some", { sent: answer.sent, failed: answer.failed.length }))
-      else toast.success(t("bulk.done", { count: answer.sent }))
-      onDone()
-    } catch (error) {
-      toast.error(words.refusal(error))
-      // Some may have gone before it stopped: the list is read again, and who was written to is not offered twice.
-      setAsked(false)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="grid content-start gap-3" data-testid="pick-late">
-      <p className="text-[#dcc9ba]"><b className="font-semibold text-[#fff8f2]">{t("bulk.who")}</b> {t("bulk.what")}</p>
-      {!rows ? <p className="flex items-center gap-2 py-6 text-[#dcc9ba]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />{t("loading")}</p> : (
-        <ul className="grid gap-1">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <label className={cn("grid cursor-pointer grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-xl bg-white/[0.08] px-3 py-2.5 hover:bg-white/15", !row.customer.email && "cursor-default opacity-70")}>
-                <input type="checkbox" className="h-5 w-5 accent-[#c8450c]" data-testid="pick-one" disabled={!row.customer.email} checked={picked.has(row.id)} onChange={() => setPicked((before) => { const next = new Set(before); if (!next.delete(row.id)) next.add(row.id); return next })} />
-                <b className="truncate text-[15px] font-semibold">{row.customer.name ?? t("noCustomer")}</b>
-                <span className="whitespace-nowrap font-semibold tabular-nums">{money(row.balance, row.currency)}</span>
-                <span className="col-[2/-1] truncate text-[13.5px] text-[#dcc9ba]">{t("state.late", { days: row.late ?? 0 })} · {row.customer.email ?? t("bulk.noEmail")}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap gap-2.5">
-        <button type="button" className={LIGHT} data-testid="pick-go" disabled={busy || picked.size === 0} onClick={() => void send()}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}{t("bulk.go")}<span className="border-l border-current pl-3 text-sm">{picked.size}</span></button>
-        <button type="button" className={QUIET} onClick={onClose}>{t("close")}</button>
-      </div>
-    </div>
   )
 }

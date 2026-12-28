@@ -2,17 +2,18 @@
 
 /** The dark band of an invoice: whose it is, how it stands, the one thing to do now, how much is left and how far it has come. */
 import type { ReactNode } from "react"
-import { Bell, Check, Copy, FileText, Link2, Loader2, Pencil, Phone, RotateCcw, Send } from "lucide-react"
+import { Bell, Check, Copy, FileText, Link2, Loader2, MessageCircle, Pencil, Phone, RotateCcw, Send } from "lucide-react"
+import { formatDateTime } from "@/lib/format-date"
 import Link from "next/link"
 import { InvoiceForm, type InvoiceAct } from "../board/actions"
 import { HERO, LIGHT, phoneText, QUIET, useInvoiceWords } from "../board/kit"
 import { cn } from "@/lib/utils"
-import { cardStage, type CardInvoice, type CardState } from "./model"
+import { cardStage, type CardAnswer, type CardInvoice, type CardState } from "./model"
 
 const STAGES = ["draft", "sent", "opened", "paid"] as const
 
-export function CardHero({ invoice, state, act, canWrite, inBooks, restorable, busy, onAct, onDone, onAskPaper, onCopyLink, onActDocument, onRestore, onDuplicate }: {
-  invoice: CardInvoice; state: CardState; act: InvoiceAct | null; canWrite: boolean
+export function CardHero({ invoice, state, answer, act, canWrite, inBooks, restorable, busy, onAct, onDone, onAskPaper, onCopyLink, onActDocument, onRestore, onDuplicate }: {
+  invoice: CardInvoice; state: CardState; /** What the customer wrote back to a reminder. */ answer: CardAnswer | null; act: InvoiceAct | null; canWrite: boolean
   /** The money of this invoice is taken in «Бухгалтерия»: nothing is recorded here. */
   inBooks: boolean
   restorable: boolean; busy: boolean
@@ -22,7 +23,7 @@ export function CardHero({ invoice, state, act, canWrite, inBooks, restorable, b
   onCopyLink: () => void; onActDocument: () => void; onRestore: () => void; onDuplicate: () => void
 }) {
   const words = useInvoiceWords()
-  const { t, money, day } = words
+  const { t, money, day, locale } = words
   const { group, late } = state
   const last = invoice.reminders?.find((one) => one.status !== "failed")
   const lastPayment = invoice.payments[0]
@@ -33,7 +34,9 @@ export function CardHero({ invoice, state, act, canWrite, inBooks, restorable, b
   const press = (id: InvoiceAct, icon: ReactNode, main: boolean) => <button key={id} type="button" className={cn(main ? LIGHT : QUIET, main && "max-[480px]:w-full", !main && "max-[480px]:flex-1")} data-testid={`card-${id}`} aria-expanded={act === id} onClick={() => onAct(id)}>{icon}{t(`act.${id}`)}</button>
   const link = <button key="link" type="button" className={cn(QUIET, "max-[480px]:flex-1")} data-testid="card-link" onClick={onCopyLink}><Link2 aria-hidden />{t("card.copyLink")}</button>
   const call = state.phone && !state.phone.includes("*") ? <a key="call" href={`tel:${state.phone.replace(/[^\d+]/g, "")}`} className={cn(QUIET, "max-[480px]:flex-1")}><Phone aria-hidden /><span className="max-[480px]:hidden">{phoneText(state.phone)}</span><span className="min-[481px]:hidden">{t("card.call")}</span></a> : null
-  const buttons: ReactNode[] = !canWrite ? (group === "late" || group === "wait" ? [link] : [])
+  // The customer waits for a person: that comes before another reminder.
+  const talk = answer?.conversationId && (group === "late" || group === "wait") ? <Link key="answer" href={`/inbox?conversation=${encodeURIComponent(answer.conversationId)}`} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-answer"><MessageCircle aria-hidden />{t("card.answer")}</Link> : null
+  const buttons: ReactNode[] = talk ? [talk, canWrite && !inBooks ? press("pay", <Check aria-hidden />, false) : null, canWrite ? press("remind", <Bell aria-hidden />, false) : link] : !canWrite ? (group === "late" || group === "wait" ? [link] : [])
     : group === "late" ? [press("remind", <Bell aria-hidden />, true), inBooks ? null : press("pay", <Check aria-hidden />, false), call]
     : group === "wait" ? [inBooks ? null : press("pay", <Check aria-hidden />, true), press("remind", <Bell aria-hidden />, inBooks), link]
     : group === "draft" ? [press("send", <Send aria-hidden />, true), <Link key="edit" href={`/invoices/${invoice.id}/edit`} className={QUIET}><Pencil aria-hidden />{t("card.change")}</Link>]
@@ -54,7 +57,9 @@ export function CardHero({ invoice, state, act, canWrite, inBooks, restorable, b
             {act === "send" && group === "draft" && <p className="flex flex-wrap items-center gap-x-2 border-t border-white/15 pt-3 text-[14px] text-[#dcc9ba]">{t("card.gaveMyself")}<button type="button" data-testid="mark-sent" disabled={busy} onClick={onAskPaper} className="font-semibold text-[#fff8f2] underline underline-offset-4">{t("card.markSent")}</button></p>}</div>
             : <>
               <h2 className="mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="card-state">{title}</h2>
-              {sub && <p className="max-w-[60ch] text-[#dcc9ba]">{sub}</p>}
+              {answer && (group === "late" || group === "wait")
+                ? <div className="mt-1 grid w-full gap-0.5 rounded-[4px_14px_14px_4px] border-l-4 border-[#6fd39d] bg-white/[0.08] px-4 py-2.5" data-testid="card-said"><span className="text-base [overflow-wrap:anywhere]">{answer.text ? `«${answer.text.slice(0, 240)}»` : t("card.answered")}</span><small className="text-[13.5px] text-[#dcc9ba]">{[answer.person, "WhatsApp", formatDateTime(answer.at, locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(", ")}</small></div>
+                : sub && <p className="max-w-[60ch] text-[#dcc9ba]">{sub}</p>}
               {buttons.some(Boolean) && <div className="mt-2 flex flex-wrap gap-2.5">{buttons}</div>}
             </>}
         </div>

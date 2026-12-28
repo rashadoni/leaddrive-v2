@@ -120,6 +120,7 @@ pgDescribe("«Счета» on a real Postgres", () => {
     // The migration itself, not what `db push` made of the schema: its CHECKs and its policy are what is tested.
     sql(scratch!.adminDb, `DROP TABLE "invoice_reminders"; ALTER TABLE "invoices" DROP COLUMN "reminderPlan";`)
     sql(scratch!.adminDb, readFileSync(MIGRATION, "utf8"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270417090000_invoice_whatsapp_reminders/migration.sql"), "utf8"))
     sql(scratch!.adminDb, ["invoices", "companies"].map(policy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
     prisma = (await import("@/lib/prisma")).prisma

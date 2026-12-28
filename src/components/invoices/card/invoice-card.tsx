@@ -29,8 +29,9 @@ import { InvoiceSheet } from "../invoice-sheet"
 import { InvoiceBooks, InvoiceShipment, useInvoiceWork } from "../invoice-shipment"
 import { CardFacts, CardHistory } from "./card-history"
 import { CardHero } from "./card-hero"
-import { LinkWidget, PaymentsWidget, PlanWidget, type PayLink } from "./card-widgets"
-import { cardState, sheetOf, type CardInvoice, type CardPayment } from "./model"
+import type { ReminderChat } from "@/lib/invoices/whatsapp/chat"
+import { ChatWidget, LinkWidget, PaymentsWidget, PlanWidget, type PayLink } from "./card-widgets"
+import { cardAnswer, cardState, sheetOf, type CardInvoice, type CardPayment } from "./model"
 
 export function InvoiceCard() {
   const words = useInvoiceWords()
@@ -52,6 +53,7 @@ export function InvoiceCard() {
   const [busy, setBusy] = useState(false)
   const [chain, setChain] = useState(false)
   const [reload, setReload] = useState(0)
+  const [chat, setChat] = useState<ReminderChat | null>(null)
 
   const asked = useRef(0)
   const read = useCallback(async () => {
@@ -61,6 +63,7 @@ export function InvoiceCard() {
       if (mine !== asked.current) return
       setInvoice(next)
       setReload((before) => before + 1)
+      if (next.reminders?.some((one) => one.channel === "whatsapp" && one.status !== "opened")) askInvoices<ReminderChat | null>(`/api/v1/invoices/${invoiceId}/whatsapp-chat`).then((answer) => { if (mine === asked.current) setChat(answer) }, () => {})
       askInvoices<PayLink>(`/api/v1/invoices/${invoiceId}/pay-link`).then((answer) => { if (mine === asked.current) setLink(answer) }, () => {})
     } catch (error) {
       if (mine === asked.current) setInvoice((before) => (before && typeof before === "object" ? before : error instanceof InvoiceRefused && error.status === 404 ? "none" : "failed"))
@@ -81,6 +84,7 @@ export function InvoiceCard() {
   if (typeof invoice === "string") return <div className="grid justify-items-center gap-4 py-20 text-center" data-testid="card-none"><p className="text-muted-foreground">{t(invoice === "none" ? "card.none" : "failed")}</p>{invoice === "failed" ? <Button variant="outline" onClick={() => { setInvoice(null); void read() }}>{t("again")}</Button> : <Button asChild variant="outline"><Link href="/invoices">{t("title")}</Link></Button>}</div>
 
   const state = cardState(invoice)
+  const answer = cardAnswer(invoice, chat)
   const inBooks = books.data?.work.inBooks === true
   const again = () => { setAct(null); void read(); if (books.data) void books.read() }
   const setStatus = async (status: "draft" | "sent" | "cancelled"): Promise<void> => {
@@ -117,7 +121,7 @@ export function InvoiceCard() {
     { id: "delete", label: t(state.group === "draft" ? "more.deleteDraft" : "more.delete"), sub: t("more.deleteText"), icon: <Trash2 />, onClick: () => setAsking("delete"), danger: true, testId: "invoice-delete", hidden: !canDelete },
   ] satisfies (MoreItem & { hidden?: boolean })[]).filter((item) => !("hidden" in item && item.hidden))
   // The page is laid out by its own width: the menu beside it may be open or folded.
-  const plan = <PlanWidget invoice={invoice} state={state} canWrite={canWrite} mayForAll={checkPermission((user?.role ?? "viewer") as Role, "settings", "write")} onSaved={() => void read()} />
+  const plan = <PlanWidget invoice={invoice} state={state} answered={!!answer} canWrite={canWrite} mayForAll={checkPermission((user?.role ?? "viewer") as Role, "settings", "write")} onSaved={() => void read()} />
   const owes = state.group === "late" || state.group === "wait" || state.group === "draft"
 
   return (
@@ -132,7 +136,7 @@ export function InvoiceCard() {
         <MoreActions className="!flex-none max-[640px]:!flex-1" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3" items={more} />
       </div>
 
-      <CardHero invoice={invoice} state={state} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
+      <CardHero invoice={invoice} state={state} answer={answer} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
 
       {invoice.advance && owes && !inBooks && <AdvanceStrip advance={invoice.advance} kind="invoice" id={invoice.id} owed={invoice.balanceDue} draft={state.group === "draft"} canUse={canWrite} onUsed={again} />}
 
@@ -143,10 +147,11 @@ export function InvoiceCard() {
 
       <div className="grid gap-4 @[1010px]:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
         <section aria-label={t("card.sheet")} className="grid justify-items-center rounded-[22px] bg-[#dedad6] p-3 @container @[760px]:p-6 dark:bg-black/40"><InvoiceSheet invoice={sheetOf(invoice, state.customer)} seller={invoice.seller ?? null} /></section>
-        <div className={cn("grid content-start gap-4 @[640px]:grid-cols-2 @[1010px]:grid-cols-1 @[1010px]:content-stretch", owes ? "@[1010px]:[grid-template-rows:auto_auto_1fr]" : "@[1010px]:[grid-template-rows:auto_1fr]")}>
+        <div className={cn("grid content-start gap-4 @[640px]:grid-cols-2 @[1010px]:grid-cols-1 @[1010px]:content-stretch", owes ? (chat?.messages.length ? "@[1010px]:[grid-template-rows:auto_auto_auto_1fr]" : "@[1010px]:[grid-template-rows:auto_auto_1fr]") : "@[1010px]:[grid-template-rows:auto_1fr]")}>
           <PaymentsWidget invoice={invoice} state={state} canPay={canWrite && !inBooks} canTakeOff={canDelete && !inBooks} onPay={() => { setAct("pay"); window.scrollTo?.({ top: 0, behavior: "smooth" }) }} onTakeOff={setTakingOff} />
           {owes && plan}
-          <LinkWidget link={link} onCopy={() => void copyLink()} className={cn(owes && "@[640px]:col-span-2 @[1010px]:col-span-1")} />
+          {owes && !!chat?.messages.length && <ChatWidget chat={chat} />}
+          <LinkWidget link={link} onCopy={() => void copyLink()} className={cn(owes && !chat?.messages.length && "@[640px]:col-span-2 @[1010px]:col-span-1")} />
         </div>
       </div>
       <CardFacts invoice={invoice} state={state} />
