@@ -257,8 +257,8 @@ CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_
    `production-deploy`: запускать, когда в ней никто не ждёт. Людям ролики ещё не видны.
    **Ролик, снятый не этим workflow** (например, с разговором Claude), приходит запечатанным: репозиторий открытый, а ролик — нет.
    Сначала в `main` попадают его контрольные суммы (`scripts/help-videos/brought-films.sha256`), потом запуск с `brought=true` вместо
-   `run_id`. Запуск делает свой ключ и отдаёт открытую половину артефактом `films-key`; ролик запечатывают ею
-   (`sealed-films.sh seal public.pem <папка> films.cms`) и за десять минут кладут одним файлом `films.cms` в ветку
+   `run_id`. Запуск делает свой ключ и показывает открытую половину в названии шага `films-key …`; ролик запечатывают ею
+   (`sealed-films.sh seal <ключ из названия> <папка> films.cms`) и за десять минут кладут одним файлом `films.cms` в ветку
    `claude/sealed-films-<номер запуска>`. Открыть его может только этот запуск; подменённый файл не пройдёт. Потом ветка удаляется.
 5. **PR**: `masters.sha256` (функция `nextManifest`, суммы — из строк `SHA`; сумма всего файла обязана совпасть со строкой
    `MANIFEST` выгрузки), `HELP_VIDEO_ASSET_VERSION`, длительности в `video-availability.generated.ts`. В SUMMARY выкладки —

@@ -213,6 +213,8 @@ async function books(orgId: string, entity: Place, month: string): Promise<Month
   return { key: "books", state: rows.length ? "error" : "fine", count: rows.length, sum: rows.length ? money(rows.reduce((sum, row) => { const left = units(row.difference.closing); return sum + (left < 0n ? -left : left) }, 0n)) : null, day: null, documents: [], names: rows.slice(0, SHOWN_IN_CHECK).map((row) => row.name) }
 }
 
+export const booksDiffer = async (orgId: string, entity: Place, month: string) => (await books(orgId, entity, month)).state === "error"
+
 /** Every check of a month, in the order of the rule. Those a month has nothing for are not in it (rule D-5.3). */
 export async function readMonthChecks(orgId: string, entity: Place, month: string, now: string): Promise<MonthCheck[]> {
   const found = await Promise.all([drafts(orgId, entity, month), negative(orgId, entity, month), eqaime(orgId, entity, month), bankAndCash(orgId, entity, month), accounts(orgId, entity, month), books(orgId, entity, month), vat(orgId, entity, month, now), returns(orgId, entity, month)])

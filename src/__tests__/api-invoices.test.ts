@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => ({
     paymentRegistryEntry: { deleteMany: vi.fn() },
     organization: { findUnique: vi.fn() },
     invoiceReminder: { findMany: vi.fn(async () => []) },
+    bankLinePart: { findMany: vi.fn(async () => []) },
     journeyEnrollment: { count: vi.fn(async () => 0) },
     $transaction: vi.fn(),
     // The invoice's row under the lock: what is paid on it now.

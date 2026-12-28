@@ -30,7 +30,7 @@ import { EQaimeReceiptCell } from "@/components/finance/e-qaime-receipt-cell"
 import { documentTotals, fromUnits, lineFigures, toUnits, type LineFigures } from "@/lib/erp/document-math"
 import { commandsOf } from "@/lib/erp/documents"
 import { differences, expectedLines, invoiceTotal, likelyItems, linesOfInvoice, outsideLines, receiptRefusalOf, type IncomingCard, type IncomingRow } from "@/lib/erp/eqaime-receipt"
-import type { EQaimeRowView } from "@/lib/finance/hooks"
+import type { EQaimeRow } from "@/lib/finance/e-qaime-board-store"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const Provider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps<typeof NextIntlClientProvider>, "children"> & { children?: ReactNode }>
@@ -332,7 +332,7 @@ describe("the loaded invoices", () => {
   })
 
   it("u3-E-12: in «Maliyyə» an incoming invoice with goods is received by one press, and a received one opens its document", async () => {
-    const shown = (more: object) => createElement(EQaimeReceiptCell, { row: { id: "q1", direction: "inbox", kind: "defaultInvoice", status: "approved", receipt: null, goods: true, ...more } as unknown as EQaimeRowView })
+    const shown = (more: object) => createElement(EQaimeReceiptCell, { row: { id: "q1", direction: "inbox", kind: "defaultInvoice", status: "approved", receipt: null, goods: true, ...more } as unknown as EQaimeRow & { goods: boolean } })
     await show(shown({}))
     expect(at("receipt-make").getAttribute("href")).toBe("/warehouse/eqaime/q1")
     for (const more of [{ goods: false }, { status: "cancelled" }, { kind: "advanceInvoice" }, { direction: "outbox" }]) {

@@ -40,6 +40,10 @@ export function LedgerHome() {
     <LedgerPage picture="turnover" title={t("titles.home")} text={t("homeText")} guide="ledger" back={{ href: "/accounting", label: t("books") }} testId="ledger-home"
       side={start && month && <span className="rounded-2xl bg-muted/60 px-4 py-2.5" data-testid="home-now"><span className="block text-sm text-muted-foreground">{start.organizations.length === 1 ? start.organizations[0].name : t("allOrganizations")}</span><b className="block leading-tight">{monthText(month, locale)}</b></span>}>
       {failed && <Refused text={failed} />}
+      {/* The one question that looks at everything at once stands over the others (ERP card 048). */}
+      <Link href={`${REPORTS_PAGE}/express`} data-testid="ask-express" className={cn(BLOCK, "flex flex-wrap items-center gap-x-4 gap-y-3 border-2 border-transparent transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+        <Picture name="count" /><span className="min-w-0 flex-1 basis-56"><b className="block text-lg font-extrabold leading-tight">{t("asks.express.name")}</b><span className="block leading-snug text-muted-foreground">{t("asks.express.text")}</span></span><span className="text-sm font-semibold text-muted-foreground">{names("express")}</span>
+      </Link>
       <div className="grid gap-4 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3" data-testid="home-asks">
         {asks.map(([one, picture, href]) => (
           <Link key={one} href={href} data-testid={`ask-${one}`} className={cn(BLOCK, "flex flex-col gap-3 border-2 border-transparent transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>

@@ -283,7 +283,7 @@ describe("the list", () => {
   it("an empty company sees three ways to begin and what the list will look like", async () => {
     answers["GET /api/finance/pay"] = board({ rows: [], dues: [], empty: true, earlier: false })
     await show(PayBoard)
-    expect(["first-file", "first-eqaime", "first-hand"].map((id) => at(id)!.getAttribute("href"))).toEqual(["/finance/pay/new?read=1", "/finance?tab=e-qaime", "/finance/pay/new"])
+    expect(["first-file", "first-eqaime", "first-hand"].map((id) => at(id)!.getAttribute("href"))).toEqual(["/finance/pay/new?read=1", "/finance/e-qaime", "/finance/pay/new"])
     expect(text(container)).toContain(w.first.sampleText)
     expect(at("pay-hero")).toBeNull()
   })
@@ -342,6 +342,18 @@ describe("one payment", () => {
     expect(sent[0]).toMatchObject({ method: "DELETE", path: "/api/finance/pay/bill-late/payments/p-2" })
     await press(at("card-pay"))
     expect(at("pay-now")).toBeTruthy()
+  })
+
+  it("what the supplier was sent ahead pays this bill by one press", async () => {
+    answers["GET /api/finance/pay/bill-late"] = card(LATE, { advance: { total: LATE.balance + 40, currency: "AZN", parts: [{ id: "a", amount: 40, on: "2026-12-01" }, { id: "b", amount: LATE.balance, on: "2026-12-12" }] } })
+    answers["POST /api/finance/payables/late/advance"] = { used: LATE.balance, currency: "AZN" }
+    place.id = "bill-late"
+    await show(PayCardPage)
+    expect(text(at("advance-strip"))).toContain("2 köçürmədən yığılıb, heç bir hesaba yazılmayıb. Avansdan 40,00 ₼ qalacaq.")
+    refuse = { path: "/api/finance/payables/late/advance", status: 409, body: { error: "TARGET_GONE", code: "TARGET_GONE" } }
+    await press(at("advance-use"))
+    expect(sent).toEqual([{ method: "POST", path: "/api/finance/payables/late/advance", body: null }])
+    expect(said.at(-1)!.text).toContain(az.finance.bank.refused.TARGET_GONE)
   })
 
   it("a manager is not offered to take a payment back, nor to delete", async () => {

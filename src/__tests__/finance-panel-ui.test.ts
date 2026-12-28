@@ -38,7 +38,6 @@ vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 vi.mock("@/components/setup-helper/setup-helper-invite", () => ({ SetupHelperInvite: () => null }))
 vi.mock("@/components/finance/fund-manager", () => ({ FundManager: () => createElement("i", { "data-testid": "funds" }) }))
 vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => null }))
-vi.mock("@/components/finance/e-qaime-dashboard", () => ({ EQaimeDashboard: () => null }))
 
 import FinancePage from "@/app/(dashboard)/finance/page"
 import { FinancePanel } from "@/components/finance/panel/finance-panel"

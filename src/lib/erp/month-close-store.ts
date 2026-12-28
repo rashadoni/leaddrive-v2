@@ -11,11 +11,14 @@ import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-write
 import { MONTH_OPERATION_KIND, type StockKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
+import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
+import { readBans } from "@/lib/erp/change-ban-store"
 import { stateWithChecks, type MonthCheck } from "@/lib/erp/month-checks"
-import { monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
+import { isMonthSigned } from "@/lib/erp/month-compare-store"
+import { booksDiffer, monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
-import { monthBy, monthsAround } from "@/lib/erp/vat-offset"
+import { lastDayOf, monthBy, monthsAround } from "@/lib/erp/vat-offset"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -42,6 +45,10 @@ export interface MonthClose {
   toClose: string[]
   /** Somebody is closing right now. */
   run: MonthRun | null
+  /** Who may still change the month (card 046); null — everyone. */
+  ban: { choice: BanChoice; until: string; setByName: string; setAt: string } | null
+  /** «Месяц сверен» with the previous program stands (card 048, rule D-8.7); asked of a closed month. */
+  compared: boolean | null
   /** What is looked at before the month is closed (card 045); null — of a month that has not begun, or before the books. */
   checks: MonthCheck[] | null
 }
@@ -129,15 +136,31 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   const checks = begins.books !== null && month >= begins.books && month <= now.slice(0, 7) ? await readMonthChecks(orgId, entity, month, now) : null
   const state = stateWithChecks(operations, checks ?? [])
   const changed = kept.flatMap((one) => one.changedFrom ?? []).sort()[0]
+  const bans = await readBans(orgId, entity.id), choice = choiceOf(bans, month)
+  const ban = choice && bans.find((one) => { const { section, scope } = BAN_OF_CHOICE[choice]; return one.scope === scope && (one.section === section || (choice === "nobody" && one.section === "accounting")) && one.until >= lastDayOf(month) })
   const around = monthsAround(month, now), unset = await monthsWithoutAccounts(orgId, entity.id, around)
   const stateIn = (one: string) => { const own = states.find((other) => other.month === one)?.state ?? monthStateOf(operationsOf(one, begins, kept, clock)); return own === "done" && unset.has(one) ? "failed" : own }
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
     months: around.map((one) => ({ month: one, state: one === month ? state : stateIn(one) })),
-    state, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
+    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, compared: state === "done" ? await isMonthSigned(orgId, entity, month) : null, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
   }
+}
+
+/** The first month up to `month` that is not «Выполнено», and what is wrong with it; null — all of them are (rule D-6.5a). */
+export async function whyNotDone(orgId: string, entity: { id: string; name: string }, month: string): Promise<{ month: string; why: "open" | "repeat" | "failed" | "accounts" | "books" } | null> {
+  const [clock, kept, begins] = await Promise.all([organizationClock(orgId), keptOf(prisma, orgId, entity.id), beginningsOf(prisma, orgId, entity.id)])
+  if (begins.books === null) return { month, why: "open" }
+  if (month < begins.books) return null
+  const unset = await monthsWithoutAccounts(orgId, entity.id, [begins.books, month])
+  for (const one of statesThrough(month, begins, kept, clock)) {
+    if (one.state !== "done") return { month: one.month, why: one.state === "repeat" || one.state === "failed" ? one.state : "open" }
+    if (unset.has(one.month)) return { month: one.month, why: "accounts" }
+  }
+  // The books stand beside the entries from the first day on: what differs in any month differs at the end of the last.
+  return (await booksDiffer(orgId, entity, month)) ? { month, why: "books" } : null
 }
 
 // The closing
@@ -291,18 +314,31 @@ export async function cancelOperations(orgId: string, by: Closer, asked: { legal
   // Documents posted again stay posted: there is nothing of theirs to take back.
   const operations = asked.operations.filter((one) => one !== "repost")
   if (!operations.length) throw new ErpRefusal("MONTH_OPERATION_ABSENT", 409, { operation: "repost" })
-  const cancelled = await inTransaction(async (tx: Tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${asked.legalEntityId}`}))`
-    const run = await runOf(tx, orgId, asked.legalEntityId, true)
-    if (run?.stands && run.authorId !== by.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: run.authorName, month: run.month })
-    const where = { organizationId: orgId, legalEntityId: asked.legalEntityId, month: new Date(`${first(asked.month)}T00:00:00Z`), operation: { in: operations }, state: { not: "cancelled" } }
-    const rows: { documentId: string | null; operation: string }[] = await tx.erpMonthOperation.findMany({ where, select: { documentId: true, operation: true } })
-    const ids = rows.flatMap((row) => row.documentId ?? [])
-    if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
-    await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
-    return rows.map((row) => row.operation)
-  })
+  const cancelled = await inTransaction(async (tx: Tx) => { await holdClosing(tx, orgId, by, asked.legalEntityId); return cancelIn(tx, orgId, by, { ...asked, operations }) })
   if (cancelled.length) await logAudit(orgId, "update", "erp_month_close", asked.legalEntityId, asked.month, { newValue: { month: asked.month, cancelled }, userId: by.id })
+}
+/** Nobody else is closing: what is taken back is not being carried out at this moment. */
+export async function holdClosing(tx: Tx, orgId: string, by: Closer, legalEntityId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_month_run:${orgId}:${legalEntityId}`}))`
+  const run = await runOf(tx, orgId, legalEntityId, true)
+  if (run?.stands && run.authorId !== by.id) throw new ErpRefusal("MONTH_BUSY", 409, { by: run.authorName, month: run.month })
+}
+export async function cancelIn(tx: Tx, orgId: string, by: Closer, asked: { legalEntityId: string; month: string; operations: readonly MonthOperation[] }): Promise<string[]> {
+  const where = { organizationId: orgId, legalEntityId: asked.legalEntityId, month: new Date(`${first(asked.month)}T00:00:00Z`), operation: { in: asked.operations }, state: { not: "cancelled" } }
+  const rows: { documentId: string | null; operation: string }[] = await tx.erpMonthOperation.findMany({ where, select: { documentId: true, operation: true } })
+  const ids = rows.flatMap((row) => row.documentId ?? [])
+  if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })
+  await tx.erpMonthOperation.updateMany({ where, data: { state: "cancelled", problems: [], authorId: by.id, authorName: by.name, executedAt: new Date() } })
+  return rows.map((row) => row.operation)
+}
+
+/** «Отменить закрытие месяца» (rules D-5.9, D-5.9a): everything carried out for the month, at once; its documents posted again stay so. */
+export const cancelMonth = (orgId: string, by: Closer, asked: { legalEntityId: string; month: string }) => cancelOperations(orgId, by, { ...asked, operations: MONTH_OPERATIONS })
+
+/** The months closed from this one on, of those that have something to carry out anew: a document of this month changes what they count (rule D-6.8). */
+export async function closedFrom(orgId: string, legalEntityId: string, month: string): Promise<string[]> {
+  const kept = await keptOf(prisma, orgId, legalEntityId)
+  return [...new Set(kept.filter((one) => one.month >= month && one.operation !== "repost" && one.state !== "cancelled").map((one) => one.month))].sort()
 }
 
 /** The month a «Регламентная операция» opens in. */

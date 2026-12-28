@@ -79,6 +79,13 @@ export const GUIDES = {
   // Card 045: bank and cash beside the statement, the books beside the entries.
   monthMoney: ["accounting/bank", "accounting/cash", "documents"],
   bookCheck: ["accounting/term", "chart", "manual"],
+  // Card 046: up to which day nothing is changed.
+  changeBan: ["count", "accounting/term", "eqaime"],
+  // Card 047: a closed month opened again.
+  monthOpen: ["reversal", "draft", "count"],
+  // Card 048: the month beside the previous program.
+  monthCompare: ["turnover", "party", "accounting/term"],
+  express: ["count", "draft", "accounting/term"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

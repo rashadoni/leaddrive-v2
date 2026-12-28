@@ -39,6 +39,7 @@ import { WHATSAPP_NUMBER_NOTIFICATION_ENTITY, WHATSAPP_NUMBER_NOTIFICATION_URL }
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
+import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
@@ -68,6 +69,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // A WhatsApp number's key or a signing template: the key is replaced in «Настройки → Каналы».
     case WHATSAPP_NUMBER_NOTIFICATION_ENTITY: return WHATSAPP_NUMBER_NOTIFICATION_URL
     case SEQUENCE_DIGEST_ENTITY: return SEQUENCE_DIGEST_URL
+    // The night's check of the books: the organization and the month it is about.
+    case EXPRESS_NOTICE_ENTITY: return expressNoticeUrl(entityId)
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
     // ABOUT a lead is a small lie the recipient pays for with a search.
@@ -147,14 +150,14 @@ async function resolvePushDecision(
     if (!section) return false // unknown entityType → don't push (fail-closed)
 
     const [recipient, orgCtx, prefRow] = await Promise.all([
-      prisma.user.findUnique({ where: { id: recipientUserId }, select: { role: true, hiddenModules: true } }),
+      prisma.user.findUnique({ where: { id: recipientUserId }, select: { role: true, hiddenModules: true, erpProfile: true } }),
       getOrgModuleContext(orgId),
       prisma.userPreference.findUnique({ where: { userId: recipientUserId } }),
     ])
 
     if (!recipient) return false
 
-    const ctx = { role: recipient.role as Role, ...orgCtx }
+    const ctx = { role: recipient.role as Role, erpProfile: recipient.erpProfile, ...orgCtx }
     // Use canNotifyEntityType (per-entity gate) for delivery, not canNotifySection (per-section).
     if (!canNotifyEntityType(ctx, entityType)) return false
     // Nor from a module an admin hid from this person — the bell does not list it either.

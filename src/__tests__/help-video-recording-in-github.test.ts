@@ -3,6 +3,7 @@
  * and the master set a release pulls is the committed one with only the new films changed.
  */
 import { execFileSync } from "node:child_process"
+import { X509Certificate } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -59,13 +60,16 @@ describe("films made outside the recording workflow", () => {
 
   it("comes sealed: only the run that made the key opens it, and the bytes are checked before anything is published", () => {
     const root = mkdtempSync(join(tmpdir(), "sealed-"))
-    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe" })
+    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe", encoding: "utf8" })
     try {
       const at = (name: string) => join(root, name)
       mkdirSync(at("made"))
       writeFileSync(at("made/x.az.VOICE.mp4"), "the film nobody outside may see")
-      tool("key", at("run")); tool("key", at("other"))
-      tool("seal", at("run/public.pem"), at("made"), at("films.cms"))
+      const shown = tool("key", at("run")); tool("key", at("other"))
+      // It is read from the name of a step: one line, short, and nothing but the public half.
+      expect(shown).toMatch(/^[A-Za-z0-9+/]{300,700}=*$/)
+      expect(Buffer.from(shown, "base64").equals(new X509Certificate(readFileSync(at("run/public.pem"))).raw)).toBe(true)
+      tool("seal", shown, at("made"), at("films.cms"))
       expect(readFileSync(at("films.cms"), "latin1")).not.toMatch(/nobody outside|x\.az\.VOICE/)
       expect(() => tool("open", at("other"), at("films.cms"), at("stolen"))).toThrow()
       tool("open", at("run"), at("films.cms"), at("films"))
@@ -81,7 +85,8 @@ describe("films made outside the recording workflow", () => {
     expect(open).toBeGreaterThan(0)
     expect(check).toBeGreaterThan(open)
     expect(upload).toBeGreaterThan(check)
-    expect([...workflow.matchAll(/^ +path: (.*)$/gm)].map((found) => found[1])).toEqual(["${{ runner.temp }}/films-key/public.pem"])
+    expect(workflow).toContain("- name: films-key ${{ steps.key.outputs.public }}")
+    expect(workflow).not.toMatch(/upload-artifact|private\.pem/)
     expect(workflow).toContain("contents: read")
     expect(workflow).toContain("persist-credentials: false")
   })
@@ -228,9 +233,9 @@ describe("who films what", () => {
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
-    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
-    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 5, 5, 5, 5])
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 1, 5, 5, 1, 5, 5, 1])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
@@ -297,5 +302,20 @@ describe("a lesson that has been spoken", () => {
     const take = (lang: string) => { try { execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "--take", old, lang, "personnel-reports"], { encoding: "utf8", stdio: "pipe" }); return "taken" } catch (error) { return (error as { stderr: string }).stderr } }
     expect(take("az")).toContain("personnel-reports.az was spoken with other words")
     expect(take("ru")).toContain("personnel-reports.ru is not in that run")
+  })
+})
+
+describe("the books on the stand's database", () => {
+  let dir = ""
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+  it("are made by every migration of the books there is: a new one the script cannot read is red here, not on the filming machine", () => {
+    dir = mkdtempSync(join(tmpdir(), "books-"))
+    writeFileSync(join(dir, "psql"), `#!/bin/sh\ncat > "${join(dir, "sent.sql")}"\n`); chmodSync(join(dir, "psql"), 0o755)
+    const said = execFileSync(process.execPath, ["scripts/help-video/warehouse-film-db.mjs"], { encoding: "utf8", env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, DATABASE_URL: "postgresql://film@localhost:5432/film" } })
+    const migrations = readdirSync("prisma/migrations").filter((one) => one >= "20270302090000" && /^\d{14}_erp_/.test(one))
+    expect(said).toContain(`books: ${migrations.length} migrations`)
+    const sent = readFileSync(join(dir, "sent.sql"), "utf8")
+    expect(sent.slice(0, sent.indexOf("CREATE TABLE"))).toMatch(/DROP TABLE IF EXISTS .*"erp_change_bans".* CASCADE;/)
   })
 })

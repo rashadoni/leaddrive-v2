@@ -340,6 +340,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   finance: "surface",
   // «Мы платим» puts bills, old payment orders and new e-qaimə in one list; its bills are read as finance_bills.
   finance_pay: "surface",
+  // «E-qaimə»: the invoices of the tax portal by what there is to do with them, not rows to list by a status of ours.
+  "finance_e-qaime": "surface",
   // «Pul proqnozu»: thirteen weeks counted ahead, no records of its own.
   finance_forecast: "surface",
   reports_products: "surface",
@@ -395,6 +397,10 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_month: "surface",
   accounting_month_money: "surface",
   accounting_reports_books: "surface",
+  accounting_settings_ban: "config",
+  accounting_month_open: "surface",
+  accounting_month_compare: "surface",
+  accounting_reports_express: "surface",
   accounting_cost: "config",
   accounting_entries: "surface",
   accounting_operations: "surface",

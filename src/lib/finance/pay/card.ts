@@ -1,13 +1,15 @@
 /** One payment of «Biz ödəyirik» with everything its page shows (docs/mockups/we-pay). Inside the tenant scope of the route. */
 import { prisma } from "@/lib/prisma"
 import { loadAccountsNow } from "@/lib/finance/accounts-now"
+import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents } from "@/lib/finance/open-items"
 import { readKey, type PayRow } from "@/lib/finance/pay/board"
 import {
-  BILL_SELECT, billRow, eQaimeRow, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
+  BILL_SELECT, billRow, eQaimeRow, lineOf, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
   type PayReader, type PayRequisites, type StoredBill, type StoredEQaime, type StoredOrder,
 } from "@/lib/finance/pay/store"
+import type { AdvanceSeen } from "@/lib/finance/types"
 import type { PayAccount, PayApproval } from "@/lib/finance/pay/board"
 import { billsInBooks } from "@/lib/invoices/books-link"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -15,7 +17,7 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 export interface PayCardPayment { id: string; amount: number; currency: string; at: string; account: string | null; cash: boolean; reference: string | null; by: string | null; confirmed: { at: string; account: string } | null }
 export interface PayCardEvent { at: string; kind: "came" | "agreed" | "refused" | "paid" | "bank" | "off"; by: string | null; note: string | null; amount: number | null }
 /** The portal's own document, line by line: what the sheet draws when there is no file. */
-export interface PayCardEQaime { id: string; number: string; day: string; seller: string; sellerVoen: string | null; buyer: string; buyerVoen: string; net: number; vat: number; total: number; lines: { name: string; quantity: string | null; amount: number | null }[]; pdf: boolean }
+export interface PayCardEQaime { id: string; number: string; day: string; seller: string; sellerVoen: string | null; buyer: string; buyerVoen: string | null; net: number; vat: number; total: number; lines: { name: string; quantity: string | null; price: number | null; amount: number | null }[]; /** Lines of the invoice that are not drawn. */ more: number; pdf: boolean }
 
 export interface PayCard {
   row: PayRow
@@ -39,20 +41,28 @@ export interface PayCard {
   monthlyId: string | null
   /** To this supplier in this currency: paid since January, and the last time before this one. */
   supplier: { year: number; last: { amount: number; at: string } | null }
+  /** What this supplier was paid ahead and no bill has used yet. */
+  advance?: AdvanceSeen | null
 }
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
+/** A longer invoice is read in its own file. */
+const SHEET_LINES = 40
 
 const number = (value: unknown): number | null => { const read = Number(value); return value === null || value === undefined || value === "" || Number.isNaN(read) ? null : read }
-function sheetOf(invoice: Pick<StoredEQaime, "id" | "serialNumber" | "issuedAt" | "counterpartyName" | "counterpartyVoen" | "ownName" | "ownVoen" | "netAmount" | "vatAmount" | "totalAmount" | "items" | "pdfFile">): PayCardEQaime {
+/** The two sides as the document names them: of an outgoing invoice we are the seller. */
+export function sheetOf(invoice: Pick<StoredEQaime, "id" | "serialNumber" | "issuedAt" | "counterpartyName" | "counterpartyVoen" | "ownName" | "ownVoen" | "netAmount" | "vatAmount" | "totalAmount" | "items" | "pdfFile">, direction = "inbox"): PayCardEQaime {
   const lines = (Array.isArray(invoice.items) ? invoice.items : []) as Record<string, unknown>[]
+  const [us, them] = [{ name: invoice.ownName, voen: invoice.ownVoen as string | null }, { name: invoice.counterpartyName, voen: invoice.counterpartyVoen }]
+  const [seller, buyer] = direction === "outbox" ? [us, them] : [them, us]
   return {
-    id: invoice.id, number: invoice.serialNumber, day: dayOf(invoice.issuedAt), seller: invoice.counterpartyName, sellerVoen: invoice.counterpartyVoen, buyer: invoice.ownName, buyerVoen: invoice.ownVoen,
+    id: invoice.id, number: invoice.serialNumber, day: dayOf(invoice.issuedAt), seller: seller.name, sellerVoen: seller.voen, buyer: buyer.name, buyerVoen: buyer.voen,
     net: cents(decimalToNumber(invoice.netAmount)), vat: cents(decimalToNumber(invoice.vatAmount)), total: cents(decimalToNumber(invoice.totalAmount)), pdf: !!invoice.pdfFile,
-    lines: lines.slice(0, 40).map((line) => {
-      const quantity = number(line.quantity)
-      return { name: String(line.name ?? ""), quantity: quantity === null ? null : `${quantity}${line.unit ? ` ${line.unit}` : ""}`, amount: number(line.cost) }
+    lines: lines.slice(0, SHEET_LINES).map((line) => {
+      const [quantity, amount] = [number(line.quantity), number(line.cost)]
+      return { name: String(line.name ?? ""), quantity: quantity === null ? null : `${quantity}${line.unit ? ` ${line.unit}` : ""}`, price: quantity && amount !== null ? amount / quantity : null, amount }
     }),
+    more: Math.max(0, lines.length - SHEET_LINES),
   }
 }
 
@@ -117,8 +127,9 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
   const row = billRow(bill, scene, reader, beside[0] ?? null, (await billsInBooks(orgId, [bill.id])).get(bill.id) ?? null)
   const payments = bill.payments.map((payment): PayCardPayment => ({
     id: payment.id, amount: cents(decimalToNumber(payment.amount)), currency: payment.currency, at: dayOf(payment.paymentDate), account: payment.bankAccount?.accountName ?? null, cash: payment.paymentMethod === "cash", reference: payment.reference, by: name(payment.createdBy),
-    confirmed: payment.bankLine ? { at: dayOf(payment.bankLine.bookedAt), account: payment.bankLine.bankAccount.accountName } : null,
+    confirmed: lineOf(payment) ? { at: dayOf(lineOf(payment)!.bookedAt), account: lineOf(payment)!.bankAccount.accountName } : null,
   }))
+  const owes = row.balance > 0 && !row.books && !["paid", "off"].includes(row.group)
   return {
     ...base, row, version: bill.updatedAt.toISOString(), requisites: await requisitesOf(row.party), files: bill.files.map((file) => ({ id: file.id, name: file.fileName, mime: file.mimeType, size: file.fileSize })), eqaime: bill.eQaime ? sheetOf(bill.eQaime) : null, payments,
     history: sorted([
@@ -130,6 +141,7 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
       row.group === "off" && { at: bill.updatedAt.toISOString(), kind: "off", by: null, note: null, amount: null },
     ]),
     category: bill.category, notes: bill.notes, addedBy: name(bill.createdBy), addedAt: bill.createdAt.toISOString(), issueDate: dayOf(bill.issueDate), monthlyId: bill.monthlyBillId, supplier: await toSupplier(row, bill.id),
+    advance: owes ? await loadAdvance(orgId, { side: "out", companyId: row.party.companyId, name: row.party.name, currency: row.currency }) : null,
   }
 }
 

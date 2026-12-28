@@ -4968,6 +4968,7 @@ model InvoicePayment {
   createdBy      String?
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([invoiceId])
   @@index([organizationId])
@@ -5862,6 +5863,7 @@ model BillPayment {
   bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([billId])
   @@index([organizationId])
@@ -6191,7 +6193,7 @@ model BankStatementLine {
   bankReference       String?
   /// new | done | ignored — a «done» line whose payment was deleted elsewhere is «new» again (trigger of the migration).
   status              String                @default("new")
-  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other
+  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other | split
   outcome             String?
   invoicePaymentId    String?               @unique
   invoicePayment      InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: SetNull)
@@ -6207,12 +6209,39 @@ model BankStatementLine {
   decidedAt           DateTime?
   createdAt           DateTime              @default(now())
   vatPayment          VatPayment?
+  /// One transfer for several documents (outcome `split`). A «new» line with parts lost one of them: only the rest waits.
+  parts               BankLinePart[]
 
   @@unique([bankAccountId, lineKey])
   @@unique([organizationId, id, bankAccountId], map: "bank_statement_lines_org_id_account_key")
   @@index([organizationId, status])
   @@index([statementId])
   @@map("bank_statement_lines")
+}
+
+/// What a part of one bank transfer paid (owner 2026-12-28, docs/mockups/bank-many; lib/finance/bank-statement/split.ts).
+/// Its foreign key to the organization is in the migration.
+model BankLinePart {
+  id               String                @id @default(cuid())
+  organizationId   String
+  lineId           String
+  line             BankStatementLine     @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  /// invoice_payment | bill_payment — written by the answer; linked_… — was written by hand before; other — `category`
+  kind             String
+  amount           Decimal               @db.Decimal(18, 4)
+  invoicePaymentId String?               @unique
+  invoicePayment   InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: Cascade)
+  billPaymentId    String?               @unique
+  billPayment      BillPayment?          @relation(fields: [billPaymentId], references: [id], onDelete: Cascade)
+  registryEntryId  String?               @unique
+  registryEntry    PaymentRegistryEntry? @relation(fields: [registryEntryId], references: [id], onDelete: Cascade)
+  /// Of `other`: advance | surplus | income | expense
+  category         String?
+  createdAt        DateTime              @default(now())
+
+  @@index([lineId])
+  @@index([organizationId, category])
+  @@map("bank_line_parts")
 }
 
 // ============================================================
@@ -6244,6 +6273,7 @@ model PaymentRegistryEntry {
   createdBy String?
   createdAt DateTime @default(now())
   bankLine         BankStatementLine?
+  bankPart         BankLinePart?
 
   @@index([organizationId])
   @@index([organizationId, direction])
@@ -27732,6 +27762,202 @@ model ErpMonthBalance {
 
   @@id([organizationId, legalEntityId, month, bankAccountId])
   @@map("erp_month_balances")
+}
+
+/// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
+model ErpVatFiling {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  filedOn        DateTime @db.Date
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("erp_vat_filings")
+}
+
+/// What the previous program says of an account for a month (ERP card 048): `line` "said" — its own figures, "outside" — of what is not kept here. Opening and closing: the debit less the credit.
+model ErpMonthFigure {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  account        String
+  line           String
+  opening        Decimal? @db.Decimal(18, 2)
+  debit          Decimal? @db.Decimal(18, 2)
+  credit         Decimal? @db.Decimal(18, 2)
+  closing        Decimal? @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, account, line])
+  @@map("erp_month_figures")
+}
+
+/// The tolerance of the goods in the comparison (ERP card 048, rule D-8.5); only added to.
+model ErpGoodsTolerance {
+  organizationId String
+  legalEntityId  String
+  id             String   @default(cuid())
+  amount         Decimal  @db.Decimal(18, 2)
+  setOn          DateTime @db.Date
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, createdAt], map: "erp_goods_tolerances_entity_idx")
+  @@map("erp_goods_tolerances")
+}
+
+/// An account of the client's own in the previous program and ours it is compared with (ERP card 048, rule A-38).
+model ErpClientAccount {
+  organizationId String
+  legalEntityId  String
+  theirs         String
+  ours           String
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, theirs])
+  @@map("erp_client_accounts")
+}
+
+/// «Месяц сверен» (ERP card 048, rule D-8.7); only added to, the last one of a month is what stands.
+model ErpMonthSignature {
+  organizationId String
+  legalEntityId  String
+  id             String   @default(cuid())
+  month          DateTime @db.Date
+  fingerprint    String
+  compared       Int      @default(0)
+  differences    Int      @default(0)
+  reason         String   @default("")
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, month, createdAt], map: "erp_month_signatures_month_idx")
+  @@map("erp_month_signatures")
+}
+
+/// A run of «Экспресс-проверка» (ERP card 048, rules D-7.12–D-7.15): `results` — ExpressResult[] of lib/erp/express-check.ts; by the button or at night. Old runs of a month go.
+model ErpExpressRun {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  month          DateTime @db.Date
+  night          Boolean  @default(false)
+  /// The checks that were not asked.
+  skipped        String[] @default([])
+  results        Json
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, month, createdAt(sort: Desc)], map: "erp_express_runs_month_idx")
+  @@map("erp_express_runs")
+}
+
+/// Which checks a company does not want, and whether they are asked every night (rule D-7.14).
+model ErpExpressSetting {
+  organizationId String    @id
+  skipped        String[]  @default([])
+  nightly        Boolean   @default(false)
+  nightlySince   DateTime?
+  updatedById    String    @default("")
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@map("erp_express_settings")
+}
+
+/// «Дата запрета изменения» (ERP card 046): section "" — every document, "operations", "accounting"; scope "all", "others" — everyone but whoever closes the months, "user".
+model ErpChangeBan {
+  organizationId String
+  legalEntityId  String
+  section        String   @default("")
+  scope          String
+  userId         String   @default("")
+  until          DateTime @db.Date
+  setById        String   @default("")
+  setByName      String   @default("")
+  setAt          DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, section, scope, userId])
+  @@map("erp_change_bans")
+}
+
+/// Who moved a date of the ban, from which day to which and, moved back, why (ERP card 046). Only added to.
+model ErpChangeBanLog {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  section        String
+  scope          String
+  userId         String    @default("")
+  userName       String    @default("")
+  before         DateTime? @db.Date
+  after          DateTime? @db.Date
+  reason         String    @default("")
+  authorId       String    @default("")
+  authorName     String    @default("")
+  at             DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, at(sort: Desc)], map: "erp_change_ban_log_at_idx")
+  @@map("erp_change_ban_log")
+}
+
+/// A month under the general date of the books: its entries stand as they were (ERP card 046).
+model AccPinnedMonth {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  pinnedAt       DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("acc_pinned_months")
+}
+
+/// The entries of a pinned month, as `acc_reflection` read them when the date was set (ERP card 046). Written and read by the database alone.
+model AccPinnedEntry {
+  organizationId       String
+  month                DateTime @db.Date
+  lineNo               Int
+  documentId           String
+  legalEntityId        String
+  date                 DateTime
+  kind                 String
+  itemId               String?
+  itemKind             String?
+  amount               Decimal  @db.Decimal(18, 2)
+  quantity             Decimal? @db.Decimal(18, 3)
+  debitRole            String?
+  creditRole           String?
+  debit                String?
+  credit               String?
+  layerId              String?
+  costItemId           String?
+  vatRate              String?
+  placeId              String?
+  otherPlaceId         String?
+  contractId           String?
+  settlementDocumentId String?
+  cashFlowItemId       String?
+  otherContractId      String?
+  otherDocumentId      String?
+
+  @@id([organizationId, legalEntityId, month, lineNo])
+  @@index([organizationId, documentId], map: "acc_pinned_entries_document_idx")
+  @@index([organizationId, date], map: "acc_pinned_entries_date_idx")
+  @@map("acc_pinned_entries")
 }
 
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.

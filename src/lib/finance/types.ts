@@ -1,4 +1,8 @@
+import type { PartKind, RestWord, SplitWhy } from "@/lib/finance/bank-statement/split"
 // Finance module types
+
+/** What the other side has paid ahead and nothing has used yet, the oldest first (lib/finance/bank-statement/split-store.ts). */
+export interface AdvanceSeen { total: number; currency: string; parts: { id: string; amount: number; on: string }[] }
 
 export interface AgingBucket {
   label: string
@@ -341,9 +345,13 @@ export interface BankCandidate {
   amount: number
   currency: string
   day: string | null
+  /** When an invoice or a bill is due. */
+  due?: string | null
   /** What the document is for, in its own words. */
   about: string | null
   score?: number
+  /** Of everything a transfer can be divided between: the bank says it is this company's. */
+  own?: boolean
 }
 
 export interface BankLine {
@@ -362,6 +370,10 @@ export interface BankLine {
   outcome: string | null
   category: string | null
   decidedAt: string | null
+  /** One transfer for several documents that lost one of them: what the others say already; `amount` is only the rest. */
+  written?: number
+  /** One transfer for several documents, as the CRM would divide it (lib/finance/bank-statement/split.ts). */
+  split?: { on: string[]; why: SplitWhy; docs: BankCandidate[] } | null
   /** The number of the invoice, bill or order a decided line became. */
   decidedWith: string | null
   sure: boolean
@@ -391,3 +403,4 @@ export type BankDecision =
   | { kind: BankCandidateKind; id: string }
   | { kind: "other"; category: BankOther }
   | { kind: "ignore" }
+  | { kind: "split"; parts: { kind: PartKind; id: string; amount: number }[]; rest: RestWord | null }

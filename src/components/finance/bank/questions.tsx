@@ -16,6 +16,7 @@ import { foldText } from "@/lib/finance/money/money"
 import type { BankCandidate, BankData, BankDecision, BankLine } from "@/lib/finance/types"
 import { cn } from "@/lib/utils"
 import { ANSWERS, isRecorded, MONEY_TONE, useBankWords } from "./kit"
+import { SplitAsk, SplitDone, type Divided, type SplitDecision } from "./split"
 
 const LINK = "inline-flex min-h-8 items-center gap-1.5 self-start rounded-md text-[14.5px] font-semibold text-[#a53a06] underline decoration-[#e8b89a] underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300 dark:decoration-orange-300/40"
 /** How many of the next ones stand under the question. */
@@ -37,11 +38,23 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
   const decide = useDecideBankLine()
   const takeBack = useTakeBackAnswers()
   const [choosing, setChoosing] = useState(false)
+  // The line somebody divides by hand though the CRM proposed something else, and what has just been divided.
+  const [byHand, setByHand] = useState<string | null>(null)
+  const [divided, setDivided] = useState<Divided | null>(null)
   const [problem, setProblem] = useState<{ line: string; text: string } | null>(null)
   // The line just answered is gone at once, not when the list has been read again.
   const [gone, setGone] = useState<string | null>(null)
   if (gone && !decide.isPending && !waiting.some((line) => line.id === gone)) setGone(null)
   const lines = waiting.filter((line) => line.id !== gone)
+
+  if (divided) {
+    return (
+      <section className={cn(PANEL, "grid grid-cols-[minmax(0,1fr)] p-3 py-5 @[760px]:p-4 @[760px]:py-6")}>
+        <SplitDone divided={divided} more={lines.length > 0} busy={takeBack.isPending} onNext={() => setDivided(null)}
+          onUndo={() => takeBack.mutate([divided.line.id], { onSuccess: () => { setGone(null); setDivided(null); onAt(divided.line.id); toast.success(t("split.undone")) }, onError: (error) => toast.error(words.refusal(error)) })} />
+      </section>
+    )
+  }
 
   if (lines.length === 0) {
     return (
@@ -61,7 +74,8 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
   const best = line.suggestions[0]
   const next = lines[(index + 1) % lines.length]
   const accountName = (id: string) => accounts.find((one) => one.id === id)?.accountName ?? ""
-  const move = (id: string | null) => { setChoosing(false); setProblem(null); onAt(id) }
+  const move = (id: string | null) => { setChoosing(false); setByHand(null); setProblem(null); onAt(id) }
+  const splitting = !!line.split || !!line.written || byHand === line.id
 
   const answer = async (decision: BankDecision, done: string) => {
     setProblem(null)
@@ -70,6 +84,15 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
       setGone(line.id)
       move(next.id === line.id ? null : next.id)
       toast.success(done, { duration: 8000, action: { label: t("undo"), onClick: () => takeBack.mutate([line.id], { onSuccess: () => { setGone(null); onAt(line.id); toast.success(t("undone")) }, onError: (error) => toast.error(words.refusal(error)) }) } })
+    } catch (error) { setProblem({ line: line.id, text: words.refusal(error) }) }
+  }
+  const divideIt = async (decision: SplitDecision, what: Divided) => {
+    setProblem(null)
+    try {
+      await decide.mutateAsync({ lineId: line.id, decision })
+      setGone(line.id)
+      move(next.id === line.id ? null : next.id)
+      setDivided(what)
     } catch (error) { setProblem({ line: line.id, text: words.refusal(error) }) }
   }
   const pays = (candidate: BankCandidate) => {
@@ -85,7 +108,7 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
     <>
       <section className={cn(PANEL, "grid grid-cols-[minmax(0,1fr)] gap-3.5 p-3 pb-5 @[760px]:p-4 @[760px]:pb-6")} data-testid="question" data-line={line.id}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-[17px] bg-[#f7f5f3] px-4 py-3.5 @[861px]:grid-cols-[auto_repeat(3,minmax(0,1fr))] @[861px]:gap-x-8 @[861px]:px-5 dark:bg-white/[0.06]" data-testid="bank-slip">
-          <div className="col-span-2 @[861px]:col-span-1"><small className="block text-[13.5px] text-muted-foreground">{t("ask.slip", { day: day(line.bookedAt) })}</small><strong className={cn("block whitespace-nowrap text-[28px] font-bold leading-tight tracking-tight tabular-nums @[760px]:text-[30px]", plus && MONEY_TONE.good)}>{signed(plus ? line.amount : -line.amount, line.currency)}</strong></div>
+          <div className="col-span-2 @[861px]:col-span-1"><small className="block text-[13.5px] text-muted-foreground">{t("ask.slip", { day: day(line.bookedAt) })}</small><strong className={cn("block whitespace-nowrap text-[28px] font-bold leading-tight tracking-tight tabular-nums @[760px]:text-[30px]", plus && MONEY_TONE.good)}>{signed((plus ? 1 : -1) * cents(line.amount + (line.written ?? 0)), line.currency)}</strong></div>
           {cell(t(plus ? "ask.from" : "ask.to"), line.counterpartyName || t("ask.nobody"))}
           {cell(t("ask.purpose"), line.purpose || t("ask.noPurpose"))}
           {cell(t("ask.account"), accountName(line.bankAccountId), true)}
@@ -93,8 +116,8 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
         <p className="mx-1.5 flex flex-wrap items-center justify-between gap-x-3 text-[14.5px] font-medium text-muted-foreground"><span data-testid="question-of">{t("ask.of", { at: index + 1, count: lines.length })}</span>{lines.length > 1 && !choosing && <button type="button" className={LINK} data-testid="question-skip" onClick={() => move(next.id)}>{t("ask.skip")}<ArrowRight className="h-4 w-4" aria-hidden /></button>}</p>
 
         {choosing ? <Choices line={line} busy={decide.isPending} onChoose={pays} onBack={() => setChoosing(false)} /> : (
-          <div className={cn("mx-1.5 grid gap-5", (best || line.remembered) && "@[861px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @[861px]:gap-9")}>
-            <div className="grid content-start gap-3">
+          <div className={cn("mx-1.5 grid grid-cols-[minmax(0,1fr)] gap-5", splitting ? !line.written && "@[1010px]:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] @[1010px]:gap-9" : (best || line.remembered) && "@[861px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @[861px]:gap-9")}>
+            {splitting ? <SplitAsk key={`${line.id}:${line.amount}`} line={line} canWrite={canWrite} busy={decide.isPending} problem={problem?.line === line.id ? problem.text : null} onSave={(decision, what) => void divideIt(decision, what)} onBack={line.split || line.written ? null : () => { setByHand(null); setProblem(null) }} /> : <div className="grid content-start gap-3">
               {best ? <>
                 <h2 className="text-balance text-[22px] font-bold leading-tight tracking-tight">{t(isRecorded(best.candidate) ? "ask.itsRecorded" : "ask.itsPayment")}</h2>
                 <div className="grid gap-0.5 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 dark:border-orange-500/40 dark:bg-orange-500/15" data-testid="question-guess">
@@ -113,17 +136,18 @@ export function Questions({ lines: waiting, found, accounts, canWrite, at, onAt,
                 <p className="text-muted-foreground">{t("ask.nothing")}</p>
               </>}
               {problem?.line === line.id && <p role="alert" data-testid="question-problem" className="rounded-xl bg-red-50 px-3.5 py-2 text-[14.5px] font-medium text-red-900 dark:bg-red-950/40 dark:text-red-200">{problem.text}</p>}
-            </div>
-            {canWrite ? (
-              <div className={cn("grid content-start gap-2.5", (best || line.remembered) && "border-t pt-4 @[861px]:border-l @[861px]:border-t-0 @[861px]:pl-8 @[861px]:pt-0")}>
-                <span className="text-sm font-medium text-muted-foreground">{t(best || line.remembered ? "ask.other" : "ask.choose")}</span>
+            </div>}
+            {!canWrite ? <p className="text-muted-foreground">{t("ask.readOnly")}</p> : !line.written && (
+              <div className={cn("grid content-start gap-2.5", splitting ? "border-t pt-4 @[1010px]:border-l @[1010px]:border-t-0 @[1010px]:pl-8 @[1010px]:pt-0" : (best || line.remembered) && "border-t pt-4 @[861px]:border-l @[861px]:border-t-0 @[861px]:pl-8 @[861px]:pt-0")}>
+                <span className="text-sm font-medium text-muted-foreground">{t(best || line.remembered || splitting ? "ask.other" : "ask.choose")}</span>
                 <div className="flex flex-wrap gap-2" role="group" aria-label={t("ask.choose")}>
                   {others.map((category) => <Button key={category} variant="outline" className="h-11 !rounded-xl px-3.5 text-[15px]" disabled={decide.isPending} data-testid={`answer-${category}`} onClick={() => says(category)}>{t(`cat.${category}`)}</Button>)}
                   <Button variant="outline" className="h-11 !rounded-xl px-3.5 text-[15px]" disabled={decide.isPending} data-testid="answer-document" onClick={() => setChoosing(true)}>{t(plus ? "ask.anotherInvoice" : "ask.anotherBill")}</Button>
+                  {!splitting && <Button variant="outline" className="h-11 !rounded-xl px-3.5 text-[15px]" disabled={decide.isPending} data-testid="answer-many" onClick={() => { setProblem(null); setByHand(line.id) }}>{t("split.many")}</Button>}
                 </div>
                 <button type="button" className={LINK} disabled={decide.isPending} data-testid="answer-ignore" onClick={() => void answer({ kind: "ignore" }, t("ask.leftOut"))}>{t("ask.skipLine")}</button>
               </div>
-            ) : <p className="text-muted-foreground">{t("ask.readOnly")}</p>}
+            )}
           </div>
         )}
       </section>

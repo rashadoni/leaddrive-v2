@@ -1,0 +1,179 @@
+{
+ "key": "048",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/048-express-check-and-1c-reconciliation",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/048-express-check-and-1c-reconciliation"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-7.12"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-7.13"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-7.14"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-7.15"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.1"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.2"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.4"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.5"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.6"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-8.7"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u1-A-38"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "done",
+    "rule": "u4-D-4.3"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-28",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "close",
+    "branch": "erp/048-express-check-and-1c-reconciliation"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-28",
+   "branch": "erp/048-express-check-and-1c-reconciliation",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u4-D-7.12",
+    "u4-D-7.13",
+    "u4-D-7.14",
+    "u4-D-7.15",
+    "u4-D-8.1",
+    "u4-D-8.2",
+    "u4-D-8.4",
+    "u4-D-8.5",
+    "u4-D-8.6",
+    "u4-D-8.7",
+    "u1-A-38",
+    "u4-D-4.3"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-28",
+   "branch": "erp/048-express-check-and-1c-reconciliation"
+  }
+ }
+}

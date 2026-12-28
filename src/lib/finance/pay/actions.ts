@@ -17,7 +17,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { BillPaymentRefused, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
 import { billRefused } from "@/lib/finance/bill-http"
 import { BillError, createBill, recordBillPaymentInTx, takeBillPaymentOff, updateBill, type BillFields, type NewBill } from "@/lib/finance/bill-store"
-import { alongEQaime, EQaimeBillError } from "@/lib/finance/e-qaime-bill"
+import { alongEQaime, billOfEQaime, EQaimeBillError } from "@/lib/finance/e-qaime-bill"
 import { consentState, readKey, readPayApproval, type ConsentState, type PayApproval } from "@/lib/finance/pay/board"
 import { startMonthly } from "@/lib/finance/pay/monthly"
 import { isOwnOrderToApprove } from "@/lib/finance/payment-order-approval"
@@ -44,8 +44,10 @@ export type PayRefusal =
   | "TOO_SOON"
   /** An API key does not agree for a person. */
   | "PERSON_ONLY"
+  /** Written longer than ten minutes ago, by somebody else, or already paid. */
+  | "UNDO_LATE"
 
-const STATUS: Record<PayRefusal, number> = { NOT_FOUND: 404, MOVED: 409, OWN: 403, REASON_NEEDED: 400, WHOLE_ONLY: 409, TOO_SOON: 409, PERSON_ONLY: 403 }
+const STATUS: Record<PayRefusal, number> = { NOT_FOUND: 404, MOVED: 409, OWN: 403, REASON_NEEDED: 400, WHOLE_ONLY: 409, TOO_SOON: 409, PERSON_ONLY: 403, UNDO_LATE: 409 }
 export class PayError extends Error {
   constructor(readonly code: PayRefusal, readonly details: Record<string, unknown> = {}) { super(code) }
 }
@@ -353,6 +355,39 @@ export async function addPayment(actor: PayActor, form: PayForm): Promise<{ key:
   })
   await tellIfAsked(orgId, bill, since)
   return { key: `bill-${bill.id}` }
+}
+
+/** «Ödənişə yaz» on «E-qaimə»: the payment is the invoice's own, the person says only until when. The rule of consent is the same. */
+export async function payEQaime(actor: PayActor, invoiceId: string, answer: { dueDate: string | null; evenIfSimilar: boolean }): Promise<{ key: string }> {
+  const { billNumber, totalAmount, ...invoice } = await billOfEQaime(actor.orgId, invoiceId)
+  return addPayment(actor, { ...invoice, number: billNumber, amount: totalAmount, dueDate: answer.dueDate, eqaimeId: invoiceId, evenIfSimilar: answer.evenIfSimilar })
+}
+
+const UNDO_MS = 10 * 60_000
+/**
+ * «Geri al» after it. A bill that was there before (`keep`: the person tied it; or its number is its own) is only untied,
+ * whenever: it stays as it was. One written from the invoice goes away while it is this person's own and fresh, and nobody
+ * has paid it, agreed to it or put a file to it.
+ */
+export async function takeBackEQaime(actor: PayActor, invoiceId: string, keep: boolean): Promise<void> {
+  const { orgId, userId } = actor
+  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await tx.$executeRaw`SELECT 1 FROM "e_qaime_invoices" WHERE "id" = ${invoiceId} AND "organizationId" = ${orgId} FOR UPDATE`
+    const invoice = await tx.eQaimeInvoice.findFirst({ where: { id: invoiceId, organizationId: orgId }, select: { serialNumber: true, billId: true } })
+    if (!invoice) throw new PayError("NOT_FOUND")
+    if (!invoice.billId) throw new PayError("MOVED")
+    // A payment being recorded holds the bill: what is counted below is counted after it.
+    await tx.$executeRaw`SELECT 1 FROM "bills" WHERE "id" = ${invoice.billId} AND "organizationId" = ${orgId} FOR UPDATE`
+    const bill = await tx.bill.findFirstOrThrow({
+      where: { id: invoice.billId, organizationId: orgId },
+      select: { id: true, billNumber: true, createdBy: true, createdAt: true, approvedBy: true, refusedAt: true, vendorName: true, totalAmount: true, currency: true, _count: { select: { payments: true, files: true } } },
+    })
+    if (keep || bill.billNumber !== invoice.serialNumber) return void await tx.eQaimeInvoice.update({ where: { id: invoiceId }, data: { billId: null } })
+    const touched = bill._count.payments + bill._count.files + await tx.paymentOrder.count({ where: { organizationId: orgId, billId: bill.id } }) > 0 || !!bill.refusedAt || (!!bill.approvedBy && bill.approvedBy !== userId)
+    if (!userId || bill.createdBy !== userId || Date.now() - bill.createdAt.getTime() > UNDO_MS || touched) throw new PayError("UNDO_LATE")
+    await tx.bill.delete({ where: { id: bill.id } })
+    await logAudit(orgId, "delete", "bill", bill.id, bill.billNumber, { oldValue: { vendorName: bill.vendorName, totalAmount: String(bill.totalAmount), currency: bill.currency }, userId }, tx)
+  })
 }
 
 /** «Yadda saxla»: what is sent changes. A draft saved without `draft` goes into work. */

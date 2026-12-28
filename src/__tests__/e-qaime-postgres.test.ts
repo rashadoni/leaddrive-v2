@@ -19,6 +19,8 @@
  *    check of today is not asked again.
  *  - A bill made from an invoice is one draft whoever presses and however often; a likely bill already entered is
  *    asked about, and nothing is written meanwhile.
+ *  - The list stands by what there is to do; «Ödənişə yaz» with a day makes a payment that can be taken back, a tied bill
+ *    is only untied, and the invoice's page knows the price of the last time.
  *
  * The real handlers run with the real `requireAuth` (role matrix, Finance
  * module gate), the real RLS wrappers and the real Prisma client. Only the
@@ -38,6 +40,7 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import ExcelJS from "exceljs"
 import { NextRequest } from "next/server"
+import type { EQaimeBoard, EQaimeCard } from "@/lib/finance/e-qaime-board-store"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const adminUrl = process.env.E_QAIME_TEST_DATABASE_URL
@@ -176,6 +179,8 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
   let risks!: typeof import("@/app/api/finance/e-qaime/risks/route").GET
   let riskCheck!: typeof import("@/app/api/finance/e-qaime/risks/check/route").POST
   let makeBill!: typeof import("@/app/api/finance/e-qaime/[id]/bill/route").POST
+  let undoBill!: typeof import("@/app/api/finance/e-qaime/[id]/bill/undo/route").POST
+  let cardGet!: typeof import("@/app/api/finance/e-qaime/[id]/route").GET
   let runtimeDir = ""
   let logDir = ""
 
@@ -214,6 +219,8 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     risks = (await import("@/app/api/finance/e-qaime/risks/route")).GET
     riskCheck = (await import("@/app/api/finance/e-qaime/risks/check/route")).POST
     makeBill = (await import("@/app/api/finance/e-qaime/[id]/bill/route")).POST
+    undoBill = (await import("@/app/api/finance/e-qaime/[id]/bill/undo/route")).POST
+    cardGet = (await import("@/app/api/finance/e-qaime/[id]/route")).GET
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) {
@@ -302,23 +309,31 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     expect(first?.pdfFile).toBeTruthy()
   })
 
-  it("the tab lists one direction, with tiles for both", async () => {
-    const res = await list(json("GET", "/api/finance/e-qaime?direction=inbox&from=2026-10-01&to=2026-10-31"))
+  const board = async (query: string): Promise<EQaimeBoard> => {
+    const res = await list(json("GET", `/api/finance/e-qaime?${query}`))
     expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.data.map((r: { serialNumber: string; company: { id: string } | null; hasPdf: boolean }) => [r.serialNumber, r.company?.id, r.hasPdf]))
-      .toEqual([["MT261024318807", "co-supplier", true]])
-    expect(body.tiles.inbox).toMatchObject({ count: 1, total: "314.300014", vat: "40.088138" })
-    expect(body.tiles.outbox).toMatchObject({ count: 1, total: "1416", vat: "216" })
-    expect(body.lastSync).toMatchObject({ ownVoen: OURS, by: null })
+    return (await res.json()).data
+  }
+  const rowOf = (found: EQaimeBoard, number: string) => found.groups.flatMap((group) => group.rows).find((row) => row.number === number)
+
+  it("the list of a month: one direction by what there is to do, both counted", async () => {
+    const found = await board("direction=inbox&period=2026-10")
+    expect(found.groups).toMatchObject([{ id: "pay", count: 1, sum: 314.3, rows: [{ number: "MT261024318807", day: "2026-10-24", party: { companyId: "co-supplier", voen: SUPPLIER }, what: "Kərpic +1", total: 314.3, vat: 40.09, pay: null }] }])
+    expect([found.period, found.counts]).toEqual(["2026-10", { inbox: 1, outbox: 1 }])
+    expect(found.lastSync).toMatchObject({ ownVoen: OURS, by: null })
+    expect((await board("direction=outbox&period=2026-10")).groups).toMatchObject([{ id: "agreed", count: 1, sum: 1416 }])
+    // A search looks through every month; a VÖEN of another company of ours finds nothing.
+    expect(rowOf(await board("direction=inbox&q=318807"), "MT261024318807")).toBeTruthy()
+    expect((await board("direction=inbox&period=2026-10&own=9999999999")).groups).toEqual([])
   })
 
   it("another organization sees none of it, even naming the row", async () => {
     signIn("admin", OTHER)
-    const body = await (await list(json("GET", "/api/finance/e-qaime?direction=inbox"))).json()
-    expect([body.data, body.tiles.inbox.count, body.lastSync]).toEqual([[], 0, null])
+    const theirs = await board("direction=inbox&period=2026-10")
+    expect([theirs.groups, theirs.counts, theirs.waiting.count, theirs.companies, theirs.lastSync]).toEqual([[], { inbox: 0, outbox: 0 }, 0, [], null])
     const [, inc] = await rows()
     expect((await pdf.GET(json("GET", `/api/finance/e-qaime/${inc.id}/pdf`), params(inc.id))).status).toBe(404)
+    expect((await cardGet(json("GET", `/api/finance/e-qaime/${inc.id}`), params(inc.id))).status).toBe(404)
     // And the table itself, read as the app role inside the other tenant's context.
     const { runWithTenant } = await import("@/lib/rls-context")
     expect(await runWithTenant(OTHER, () => app.eQaimeInvoice.count())).toBe(0)
@@ -360,13 +375,21 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     return { status: res.status, ...(await res.json()) }
   }
 
+  const undo = async (id: string, body: unknown = {}) => {
+    const res = await undoBill(json("POST", `/api/finance/e-qaime/${id}/bill/undo`, body), params(id))
+    return { status: res.status, ...(await res.json()) }
+  }
+  const timber = (portalId: string, price: number, over: object = {}, name = "Taxta") => incoming({
+    portalId, serialNumber: `MT26120000${portalId}`, status: "approved", issuedAt: recent(0), items: [{ name, unit: "m³", quantity: 2, price, cost: price * 2, vat18: price * 2 }], ...over,
+  })
+
   it("the analysis reads this organization's invoices, and another's reads none", async () => {
     // The 15th at noon: the invoice and the route's own clock cannot fall on two sides of a month.
     const now = new Date()
     vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 15, 12) })
     onTestFinished(() => { vi.useRealTimers() })
     await bringIn(incoming({ portalId: "6001", serialNumber: "MT261200000001", status: "approved", issuedAt: recent(0) }))
-    const body = await (await analysis(json("GET", "/api/finance/e-qaime/analysis?period=thisMonth"))).json()
+    const body = await (await analysis(json("GET", "/api/finance/e-qaime/analysis"))).json()
     expect(body.data.bought).toMatchObject({ net: 272.71, vat: 40.09, count: 1 })
     expect(body.data.suppliers).toMatchObject([{ voen: SUPPLIER, share: 100 }])
     expect(body.data.boughtProducts.map((one: { name: string }) => one.name)).toEqual(["Kərpic", "Daşınma"])
@@ -413,8 +436,7 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     expect(all[0]).toMatchObject({ billNumber: "MT261200000001", status: "draft", vendorId: "co-supplier", vendorName: "Gəncə Kərpic (CRM)", title: "Kərpic +1", currency: "AZN", createdBy: "user-manager" })
     expect(all[0].totalAmount.toString()).toBe("314.3")
     expect(all[0].eQaime?.id).toBe(id)
-    const row = (await (await list(json("GET", "/api/finance/e-qaime?direction=inbox&q=MT261200000001"))).json()).data[0]
-    expect(row.bill).toEqual({ id: all[0].id, number: "MT261200000001", status: "draft" })
+    expect(rowOf(await board("direction=inbox&q=MT261200000001"), "MT261200000001")).toMatchObject({ group: "done", pay: { key: `bill-${all[0].id}`, number: "MT261200000001", group: "new" } })
   })
 
   it("asks about a bill already entered by hand, and ties it instead of writing the debt twice", async () => {
@@ -464,7 +486,71 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     expect((await press(free)).status).toBe(404)
     expect(await bills()).toHaveLength(before)
     expect(await bills(OTHER)).toEqual([])
+    expect((await undo(free)).status).toBe(404)
     // The database itself refuses a bill on a sale.
     await expect(bypass(async () => app.eQaimeInvoice.update({ where: { id: await idOf("7001") }, data: { billId: (await bills())[0].id } }))).rejects.toThrow()
+  })
+
+  it("«Ödənişə yaz» with a day makes the payment at once; the one who wrote it takes it back while it is untouched", async () => {
+    await bringIn(timber("8001", 100, {}, "Şalban"))
+    const id = await idOf("8001")
+    const made = await press(id, { dueDate: "2027-03-15" })
+    expect([made.status, made.data.key]).toEqual([201, expect.stringMatching(/^bill-/)])
+    const bill = (await bills()).find((one: { eQaime: { id: string } | null }) => one.eQaime?.id === id)!
+    expect(bill).toMatchObject({ billNumber: "MT261200008001", status: "pending", createdBy: "user-manager", currency: "AZN" })
+    expect([bill.totalAmount.toString(), bill.dueDate?.toISOString().slice(0, 10)]).toEqual(["236", "2027-03-15"])
+    expect(await press(id, { dueDate: "2027-03-15" })).toMatchObject({ status: 409, code: "BILL_EXISTS" })
+    expect(rowOf(await board("direction=inbox&q=MT261200008001"), "MT261200008001")).toMatchObject({ group: "done", pay: { dueDate: "2027-03-15" } })
+
+    // Somebody else's entry, and one already paid, stay.
+    signIn("admin")
+    expect(await undo(id)).toMatchObject({ status: 409, code: "UNDO_LATE" })
+    signIn("viewer")
+    expect((await undo(id)).status).toBe(403)
+    signIn("manager")
+    const payment = await bypass(() => app.billPayment.create({ data: { organizationId: ORG, billId: bill.id, amount: "1", currency: "AZN", paymentDate: new Date() } }))
+    expect(await undo(id)).toMatchObject({ status: 409, code: "UNDO_LATE" })
+    await bypass(() => app.billPayment.delete({ where: { id: payment.id } }))
+    expect((await undo(id)).status).toBe(200)
+    expect((await bills()).some((one: { id: string }) => one.id === bill.id)).toBe(false)
+    expect(rowOf(await board("direction=inbox&q=MT261200008001"), "MT261200008001")).toMatchObject({ group: "pay", pay: null })
+    expect(await undo(id)).toMatchObject({ status: 409, code: "MOVED" })
+  })
+
+  it("a bill that was there before is only untied, even under the invoice's own number", async () => {
+    await bringIn(timber("8002", 150, {}, "Şalban"))
+    const id = await idOf("8002")
+    const there = await bypass(() => app.bill.create({ data: { organizationId: ORG, billNumber: "MT261200008002", vendorId: "co-supplier", vendorName: "Gəncə Kərpic (CRM)", title: "Taxta", totalAmount: "354", balanceDue: "354", currency: "AZN", status: "pending", issueDate: new Date(), createdBy: "user-manager" } }))
+    const seen = rowOf(await board("direction=inbox&q=MT261200008002"), "MT261200008002")
+    expect(seen).toMatchObject({ group: "pay", similar: { id: there.id, number: "MT261200008002" } })
+    expect((await press(id, { dueDate: null })).status).toBe(409)
+    expect((await press(id, { billId: there.id })).status).toBe(200)
+    expect((await undo(id, { keep: true })).status).toBe(200)
+    expect((await bills()).find((one: { id: string }) => one.id === there.id)).toMatchObject({ status: "pending", eQaime: null })
+  })
+
+  it("what waits stays in this month's list however old; the invoice's page knows the last price", async () => {
+    // Noon of the 15th: the invoices and the route's own clock cannot fall on two sides of a day.
+    const now = new Date()
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 15, 8) })
+    onTestFinished(() => { vi.useRealTimers() })
+    await bringIn(
+      timber("8010", 10, { status: "onApproval", issuedAt: recent(50) }), timber("8011", 90, { issuedAt: recent(45) }), timber("8012", 70, { status: "canceled", issuedAt: recent(3) }), timber("8013", 99, { issuedAt: recent(0) }),
+      outgoing({ portalId: "8014", serialNumber: "MT261200008014", status: "rejected", issuedAt: recent(2) }),
+    )
+    const mine = await board("direction=inbox")
+    expect(mine.groups.map((group) => group.id)).toEqual(expect.arrayContaining(["answer", "pay", "off"]))
+    expect(rowOf(mine, "MT261200008010")).toMatchObject({ group: "answer", days: 50 })
+    expect([mine.waiting.days, mine.groups[0].rows[0].number]).toEqual([50, "MT261200008010"])
+    // Approved a month and a half ago and never written: it belongs to its own month.
+    expect(rowOf(mine, "MT261200008011")).toBeUndefined()
+    expect(rowOf(mine, "MT261200008012")).toMatchObject({ group: "off" })
+    expect(rowOf(await board("direction=outbox"), "MT261200008014")).toMatchObject({ group: "refused" })
+
+    const page = async (portalId: string): Promise<EQaimeCard> => { const id = await idOf(portalId); return (await (await cardGet(json("GET", `/api/finance/e-qaime/${id}`), params(id))).json()).data }
+    const card = await page("8013")
+    expect(card.prices).toMatchObject([{ product: "Taxta", unit: "m³", before: 90, now: 99, change: 10 }])
+    expect(card).toMatchObject({ goods: true, tied: false, sheet: { buyer: "Nümunə MMC", net: 198, total: 233.64, lines: [{ name: "Taxta", price: 99, amount: 198 }] } })
+    expect((await page("8014")).prices).toEqual([])
   })
 })

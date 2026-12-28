@@ -4,7 +4,8 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, FileText, Loader2, NotebookText, Play, Printer, Undo2 } from "lucide-react"
+import { Check, FileText, Loader2, LockKeyhole, NotebookText, Play, Printer, Undo2 } from "lucide-react"
+import { BAN_PAGE } from "@/components/erp/change-ban"
 import { ChecksSheet } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
 import { reportAddress, type MonthAnswer, type MonthWork } from "@/components/erp/month-close-state"
@@ -15,6 +16,7 @@ import { SettingsPage } from "@/components/erp/settings-page"
 import { useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { OPERATION_STATES, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthOperationRow } from "@/lib/erp/month-close-store"
 import { cn } from "@/lib/utils"
@@ -36,7 +38,9 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
       actions={(
         <div className="flex flex-wrap gap-2" data-testid="month-commands">
           {answer.mayClose && <Button disabled={held || !month.toClose.includes(month.month)} onClick={work.close} data-testid="command-close">{work.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {s("close")}</Button>}
+          {answer.mayClose && <Button variant="outline" disabled={held || !month.operations.some((one) => one.operation !== "repost" && one.state !== "none")} onClick={work.cancelMonth} data-testid="command-cancel"><Undo2 className="size-4" aria-hidden /> {s("cancelMonth")}</Button>}
           <Button asChild variant="outline"><a href={reportAddress(month)} target="_blank" rel="noreferrer" data-testid="command-report"><Printer className="size-4" aria-hidden /> {s("report")}</a></Button>
+          <Button asChild variant="outline"><Link href={`${BAN_PAGE}?${new URLSearchParams({ [ORGANIZATION_PARAM]: month.legalEntityId })}`} data-testid="command-ban"><LockKeyhole className="size-4" aria-hidden /> {s("ban")}</Link></Button>
           <Button variant="outline" aria-expanded={calculations} onClick={() => setCalculations((before) => !before)} data-testid="command-calculations"><FileText className="size-4" aria-hidden /> {s("calculations")}</Button>
         </div>
       )}

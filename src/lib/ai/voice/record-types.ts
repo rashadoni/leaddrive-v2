@@ -106,6 +106,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "forms/[id]": "config",
   // «Мы платим»: a supplier's bill, an old payment order or an e-qaimə — the id names which (bill-, order-, eqaime-).
   "finance/pay/[id]": "pending",
+  "finance/e-qaime/[id]": "pending",
   // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
   "contracts/templates/[id]": "config",
   // An organization the books are kept for: its requisites and signatures.

@@ -13,6 +13,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { openOn } from "@/lib/erp/bank-accounts"
 import { BOOK_PAGES, paymentsOf } from "@/lib/erp/documents"
+import { goodsLines, linesOfInvoice } from "@/lib/erp/eqaime-receipt"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { cashItemOf, MONEY_KINDS } from "@/lib/erp/money-documents"
 import { samePayments } from "@/lib/erp/statement"
@@ -32,6 +33,13 @@ const AROUND_MS = 4 * DAY_MS
 const REVERSED = Prisma.sql`EXISTS (SELECT 1 FROM "erp_documents" r WHERE r."organizationId" = d."organizationId" AND r."basedOnId" = d."id" AND r."kind" = 'operation' AND r."operation" = 'reversal' AND r."state" = 'posted')`
 /** A payment of the books stands on this line of a statement: posted or still a draft, it is taken (ERP cards 034a, 040a). */
 const TAKEN = Prisma.sql`EXISTS (SELECT 1 FROM "erp_documents" d WHERE d."organizationId" = l."organizationId" AND d."state" <> 'marked' AND (d."statementLineId" = l."id" OR d."depositLineId" = l."id"))`
+
+/** Those of the invoices a posted sale keeps in the books: their money is taken there (`invoiceInBooks`, for a list). */
+export async function invoicesInBooks(orgId: string, ids: readonly string[]): Promise<ReadonlySet<string>> {
+  if (ids.length === 0 || !(await kept(orgId))) return new Set()
+  const rows = (await prisma.$queryRaw`SELECT DISTINCT d."invoiceId" AS "id" FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."kind" = 'sale' AND d."state" = 'posted' AND d."invoiceId" IN (${Prisma.join([...ids])})`) as { id: string }[]
+  return new Set(rows.map((row) => row.id))
+}
 
 // ─── The bank's statement ────────────────────────────────────────────────────
 
@@ -224,6 +232,15 @@ export async function eQaimeReceived(orgId: string, ids: readonly string[]): Pro
   const rows: { eqaimeId: string | null }[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: "receipt", state: { not: "marked" }, eqaimeId: { in: [...ids] } }, select: { eqaimeId: true } })
   return new Set(rows.flatMap((row) => row.eqaimeId ?? []))
 }
+
+/** The warehouse receipts made from incoming invoices, by the invoice: one invoice, one receipt that is not marked for deletion. */
+export async function eQaimeReceipts(orgId: string, ids: readonly string[]): Promise<ReadonlyMap<string, { id: string; number: string }>> {
+  if (ids.length === 0) return new Map()
+  const rows: { id: string; number: string; eqaimeId: string | null }[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, eqaimeId: { in: [...ids] }, state: { not: "marked" } }, select: { id: true, number: true, eqaimeId: true } })
+  return new Map(rows.flatMap((row) => (row.eqaimeId ? [[row.eqaimeId, { id: row.id, number: row.number }] as const] : [])))
+}
+/** Whether an invoice brings goods a warehouse can take: services alone do not. */
+export const bringsGoods = (items: unknown): boolean => goodsLines(linesOfInvoice(items)).length > 0
 
 export interface BooksDebt { count: number; amount: number }
 /** Debts only the books know of — by a delivery note without a bill or an invoice of the CRM — in manats; null — there are no books. */

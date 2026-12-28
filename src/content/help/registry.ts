@@ -102,6 +102,7 @@ export type HelpSlug =
   | "finance-forecast"
   | "product-profit"
   | "finance-bank"
+  | "finance-e-qaime"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -1464,6 +1465,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./finance-bills/en")),
       ru: lazy(() => import("./finance-bills/ru")),
       az: lazy(() => import("./finance-bills/az")),
+    },
+  },
+  "finance-e-qaime": {
+    title: { en: "E-qaimə", ru: "E-qaimə", az: "E-qaimə" },
+    subtitle: {
+      en: "Electronic invoices by what there is to do: answer, write to payments, check the company.",
+      ru: "Электронные накладные по делам: ответить, записать в платежи, проверить компанию.",
+      az: "Elektron qaimələr işə görə: cavab vermək, ödənişə yazmaq, şirkəti yoxlamaq.",
+    },
+    content: {
+      en: lazy(() => import("./finance-e-qaime/en")),
+      ru: lazy(() => import("./finance-e-qaime/ru")),
+      az: lazy(() => import("./finance-e-qaime/az")),
     },
   },
   "finance-bank": {

@@ -35,12 +35,16 @@ const OFF_DAYS = 30
 const DAY_MS = 86_400_000
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
+const LINE_SEEN = { select: { id: true, bookedAt: true, bankAccount: { select: { accountName: true } } } } as const
+/** The bank's line a payment is, or is a part of (one transfer for several bills). */
+export const lineOf = <Line>(payment: { bankLine: Line | null; bankPart: { line: Line } | null }): Line | null => payment.bankLine ?? payment.bankPart?.line ?? null
+
 export const BILL_SELECT = {
   id: true, billNumber: true, title: true, status: true, currency: true, totalAmount: true, paidAmount: true, balanceDue: true, dueDate: true, issueDate: true,
   vendorId: true, vendorName: true, category: true, notes: true, createdBy: true, createdAt: true, updatedAt: true, monthlyBillId: true, approvalAskedAt: true, approvedAt: true, approvedBy: true, refusedAt: true, refusedBy: true, refusalReason: true,
   eQaime: { select: { id: true, serialNumber: true, issuedAt: true, items: true, netAmount: true, vatAmount: true, totalAmount: true, ownName: true, ownVoen: true, counterpartyName: true, counterpartyVoen: true, pdfFile: true } },
   files: { select: { id: true, fileName: true, fileSize: true, mimeType: true, createdAt: true }, orderBy: { createdAt: "asc" } },
-  payments: { select: { id: true, amount: true, currency: true, paymentDate: true, createdAt: true, paymentMethod: true, reference: true, createdBy: true, bankAccount: { select: { id: true, accountName: true } }, bankLine: { select: { id: true, bookedAt: true, bankAccount: { select: { accountName: true } } } } }, orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }] },
+  payments: { select: { id: true, amount: true, currency: true, paymentDate: true, createdAt: true, paymentMethod: true, reference: true, createdBy: true, bankAccount: { select: { id: true, accountName: true } }, bankLine: LINE_SEEN, bankPart: { select: { line: LINE_SEEN } } }, orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }] },
 } satisfies Prisma.BillSelect
 export type StoredBill = Prisma.BillGetPayload<{ select: typeof BILL_SELECT }>
 
@@ -119,9 +123,24 @@ export function billRow(bill: StoredBill, scene: PayScene, reader: PayReader, or
       at: (bill.refusedAt ?? approvedAt)?.toISOString() ?? null, reason: bill.refusalReason,
     },
     own: !isAdmin(reader.role as Role) && !!bill.createdBy && bill.createdBy === reader.userId,
-    payment: balance < owed && books?.settledOn ? { at: books.settledOn, confirmed: true } : last ? { at: dayOf(last.paymentDate), confirmed: !!last.bankLine } : null,
+    payment: balance < owed && books?.settledOn ? { at: books.settledOn, confirmed: true } : last ? { at: dayOf(last.paymentDate), confirmed: !!lineOf(last) } : null,
     books: books && { number: books.number, href: books.href, payHref: books.payHref, left: books.left },
   }
+}
+
+/** These bills as «Biz ödəyirik» shows them, by their id: another screen says of a payment what that list says. */
+export async function loadBillRows(reader: PayReader, ids: readonly string[], now = new Date()): Promise<Map<string, PayRow>> {
+  if (ids.length === 0) return new Map()
+  const { orgId } = reader
+  const [scene, bills, linked, held] = await Promise.all([
+    payScene(orgId, now),
+    prisma.bill.findMany({ where: { organizationId: orgId, id: { in: [...ids] } }, select: BILL_SELECT }) as Promise<StoredBill[]>,
+    prisma.paymentOrder.findMany({ where: { organizationId: orgId, billId: { in: [...ids] }, status: { in: ["pending_approval", "approved"] } }, select: { billId: true, status: true, approvedAt: true, approvedBy: true } }) as Promise<Pending[]>,
+    billsInBooks(orgId, ids),
+  ])
+  await nameThem(scene, orgId, [...bills.flatMap((bill) => [bill.approvedBy, bill.refusedBy]), ...linked.map((order) => order.approvedBy)])
+  const beside = new Map(linked.map((order) => [order.billId!, order]))
+  return new Map(bills.map((bill) => [bill.id, billRow(bill, scene, reader, beside.get(bill.id) ?? null, held.get(bill.id) ?? null)]))
 }
 
 export function orderRow(order: StoredOrder, scene: PayScene, reader: PayReader): PayRow {

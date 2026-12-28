@@ -105,7 +105,7 @@ describe("«Настройки» of the books", () => {
     const names = (group: string) => [...at(`[data-testid="erp-settings-${group}"]`).querySelectorAll("li")].map((li) => li.getAttribute("data-testid")!.replace("erp-settings-item-", ""))
     expect(names("settings").sort()).toEqual(["accountRules", "chart", "functionality", "money", "organizations", "policy", "taxes"])
     expect(names("start")).toEqual(["opening"])
-    expect(names("administration")).toEqual(["parameters", "posting", "access"])
+    expect(names("administration")).toEqual(["parameters", "posting", "access", "ban"])
     for (const id of [...names("settings"), ...names("start"), ...names("administration")]) {
       const item = at(`[data-testid="erp-settings-item-${id}"]`)
       expect(item.textContent).toContain(w.items[id].name)
@@ -606,7 +606,10 @@ describe("the «Organization» filter", () => {
       "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
       "accounting/month": "«Təşkilat» is a field of the form itself, as in the program: a month is closed for one",
       "accounting/month/operation/[id]": "one operation, in its month and organization",
+      "accounting/month/compare": "the month compared is of one organization: it is chosen over the accounts",
+      "accounting/month/open": "the month being opened is of the organization its link names",
       "accounting/month/money": "the month being closed is of one organization: it is chosen over the accounts",
+      "accounting/reports/express": "«Təşkilat» is a field of the check's own head, as in the program: a month of one organization is asked about",
       "accounting/reports/books": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
       "accounting/vat": "«Təşkilat» is a field of the form itself, as in the program: a month has one document of an organization",
       "accounting/vat/[id]": "one of them, in its month and organization",
@@ -633,6 +636,7 @@ describe("the «Organization» filter", () => {
       "accounting/settings/parameters/chart": "one for the whole company",
       "accounting/settings/parameters/vat": "one for the whole company",
       "accounting/settings/access": "the people of the whole company",
+      "accounting/settings/ban": "a date is of one organization: it is chosen over the dates",
       "accounting/settings/money": "our bank accounts each name their organization; the terms and the articles are one for the whole company",
       "accounting/settings/opening": "the balances are of one organization and its day: it is chosen over the page itself",
       "accounting/settings/opening/[section]": "a section of them, of that organization",

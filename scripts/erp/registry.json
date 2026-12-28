@@ -1206,7 +1206,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ade955d98c0d419983da0985ae7c60d1dcfff34eb8efcd2c06715c4f4fdca7b9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ade955d98c0d419983da0985ae7c60d1dcfff34eb8efcd2c06715c4f4fdca7b9",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u1-A-38: a turnover sheet of the previous program fills the comparison; the client's own accounts go to ours by a table, and one nobody has name",
+     "«Сходится ли месяц?» u1-A-38: the file fills the comparison; an account of the client's own is named, and the file is read again"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "А-39",
@@ -7424,7 +7437,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "09f235610e9a0a8e4a10211f0e5c5f20a7c2e5ece4f02665c601099f4fdc3ee2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "09f235610e9a0a8e4a10211f0e5c5f20a7c2e5ece4f02665c601099f4fdc3ee2",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u3-E-07: the number of an e-qaimə is written into a document of a closed month without opening it; who wrote it and when is kept, and the month stays cl",
+     "a document of a closed day u3-E-07: takes the number of its e-qaimə and nothing else, in both looks; the chief has the way to open the month",
+     "a document of a closed day u3-E-07: in the queue of numbers a sale of a closed month takes its number by the same way"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "Э-08",
@@ -8426,7 +8453,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a808e2eb40f1219c13d39748c236c4b8aa0b15ee9965c3e7198937345832ddd2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a808e2eb40f1219c13d39748c236c4b8aa0b15ee9965c3e7198937345832ddd2",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-1.6: a document of a closed day is not posted, taken back, marked, changed or made anew, and none is moved there; the number of its e-qaimə is written",
+     "what the ban says elsewhere u4-D-1.6: a refused change names the day and who moves it"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-1.6а",
@@ -8755,7 +8795,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97b21b02e823424610d8061aaf6cf194c19e5611fd2d22184247b850fefd9444",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "97b21b02e823424610d8061aaf6cf194c19e5611fd2d22184247b850fefd9444",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-4.1",
@@ -8820,7 +8872,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "027": {
      "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
@@ -8843,7 +8895,30 @@
      ],
      "run_id": "52233200818",
      "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+    },
+    "048": {
+     "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+     "date": "2026-12-28",
+     "card": "048",
+     "branch": "erp/048-express-check-and-1c-reconciliation",
+     "tests": [
+      "a month beside the previous program, on a real Postgres u4-D-4.3#048: what was written by hand stands on its own line, and is no difference of the comparison"
+     ],
+     "run_id": "52258671922",
+     "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
     }
+   },
+   "done": {
+    "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "parts",
+    "parts": [
+     "027",
+     "045",
+     "048"
+    ]
    }
   },
   {
@@ -9179,7 +9254,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6696d60c382006c6c0b1094f59b0daa076e7046cb1a8f64ab3e1f91175829774",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6696d60c382006c6c0b1094f59b0daa076e7046cb1a8f64ab3e1f91175829774",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-5.9, u4-D-5.9a: «Отменить закрытие месяца» goes at once: what was carried out is taken back, its document stays unposted under its number, the docu"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-5.9а",
@@ -9190,7 +9277,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e6fc73684fb0e9b92ce0c1040fe959824eb5985e5cae082501be7afa749a2d6e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e6fc73684fb0e9b92ce0c1040fe959824eb5985e5cae082501be7afa749a2d6e",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-5.9, u4-D-5.9a: «Отменить закрытие месяца» goes at once: what was carried out is taken back, its document stays unposted under its number, the docu",
+     "the closing u4-D-5.9a: «Отменить закрытие месяца» of the form goes at once, without a question; with nothing carried out it waits"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-5.10",
@@ -9509,7 +9609,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "65d91fcd89327d3a19e4613752b6e97983069d5e070e56fa0b6341ecb181b0df",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "65d91fcd89327d3a19e4613752b6e97983069d5e070e56fa0b6341ecb181b0df",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.1, u4-D-6.2: the date is a setting of its own, set by whoever closes the months: for everyone, for a section, for a person; closing a month sets none",
+     "the third step of closing a month u4-D-6.1: a closed month opens on it: three answers in words, one button with the day, and then who holds the month",
+     "the form «Даты запрета изменения» u4-D-6.1, u4-D-6.10: moved back, a date asks why before it is kept; whoever moved it is listed with the reason"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.2",
@@ -9520,7 +9634,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8b85f3b01586198b60930c8240913c4c7d88b747cbce200f89ad74b1b05f8689",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8b85f3b01586198b60930c8240913c4c7d88b747cbce200f89ad74b1b05f8689",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.1, u4-D-6.2: the date is a setting of its own, set by whoever closes the months: for everyone, for a section, for a person; closing a month sets none",
+     "the dates of the ban, on a real Postgres u4-D-6.2: closed to everyone but the chief, the chief alone goes on; a person's own date stops that person",
+     "the third step of closing a month u4-D-6.2: each answer sets its own date: everyone but the chief, or the section of documents alone",
+     "the form «Даты запрета изменения» u4-D-6.2: the general date, the two sections, everyone but the chief and the people, each with its own day; a person is added"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.2а",
@@ -9553,7 +9682,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8596cd6bdd9290b5a4bef5d7549f8d265fe78b063945e8bd05895ad52e461296",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8596cd6bdd9290b5a4bef5d7549f8d265fe78b063945e8bd05895ad52e461296",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.4, u4-D-6.6: while only the documents are closed, the entry by hand, the VAT of the month and the closing with its late documents go on"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.5",
@@ -9564,7 +9705,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "57a49706e38842d5b0be233a97680cd48b3db1c6fb917938d8ca127c52afdf02",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "57a49706e38842d5b0be233a97680cd48b3db1c6fb917938d8ca127c52afdf02",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.5а",
@@ -9575,7 +9728,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f602386a68b337a29c3f1cb04268e396b57fea0b6a2f1a995bc19a055a9e3b6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3f602386a68b337a29c3f1cb04268e396b57fea0b6a2f1a995bc19a055a9e3b6",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.5a: the general date waits for its month and every one before it: the month and the reason are named; the other dates wait for nothing",
+     "the third step of closing a month u4-D-6.5a: a month that is not closed is named with the reason, and nothing is set"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.6",
@@ -9586,7 +9752,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f49670bdf1ab710acea7f2922b58cf12a52f781940909de9c7a1159e868565f1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f49670bdf1ab710acea7f2922b58cf12a52f781940909de9c7a1159e868565f1",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.4, u4-D-6.6: while only the documents are closed, the entry by hand, the VAT of the month and the closing with its late documents go on"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.8",
@@ -9597,7 +9775,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dfb1ba853f6fcad6ab773831b4cdb690de93cd91c646f6241ba1272cc06ebac5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dfb1ba853f6fcad6ab773831b4cdb690de93cd91c646f6241ba1272cc06ebac5",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.8: the ban is moved back with a reason, the closing is cancelled, the same document is changed under its number and its day, and this month and t",
+     "«Открыть месяц?» u4-D-6.8: says what is closed anew and what stays, and opens the month with the reason; without one it asks for it",
+     "the closing u4-D-6.8: a banned month has the way to open it; one closed to everyone but the chief does not need it"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.9",
@@ -9608,7 +9800,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1aafe4e917a601c963ec75d944cbfe3c1d4389f698330928a97c1c0370d741f4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1aafe4e917a601c963ec75d944cbfe3c1d4389f698330928a97c1c0370d741f4",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.9: a document that was missed is entered on its own day once the month is open; no other day is asked of it"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.10",
@@ -9619,7 +9823,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ef9e233cdb06e0351d71a5a03757ea3c6941f760bd60a2a4e323758d988b8e6e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ef9e233cdb06e0351d71a5a03757ea3c6941f760bd60a2a4e323758d988b8e6e",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "the form «Даты запрета изменения» u4-D-6.1, u4-D-6.10: moved back, a date asks why before it is kept; whoever moved it is listed with the reason",
+     "a closed month opened again, on a real Postgres u4-D-6.10: opening is written down with who, when, from which day to which and why; without a reason nothing is opened",
+     "«Открыть месяц?» u4-D-6.10: who opened months before is listed with the reason; a refusal stays on the page"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.11",
@@ -9630,7 +9848,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9b98777a65af383d68aeb6f1e22a21d8152bc65f4a21fd1f2e47bd67094cf2a1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9b98777a65af383d68aeb6f1e22a21d8152bc65f4a21fd1f2e47bd67094cf2a1",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.11: with the month closed, what is wrong in it is put right by a document of the open one: the whole of it by «Сторно документа», goods by a retu",
+     "«Открыть месяц?» u4-D-6.11: beside it stand the ways without opening, each to its own page; the correction of a sale, which the first version has not, is not named"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.12",
@@ -9641,7 +9872,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7af59758fccfbf55f195e303313cfeac54536f1b0342803665bca0d9207d6eac",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7af59758fccfbf55f195e303313cfeac54536f1b0342803665bca0d9207d6eac",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.12: a return marked as sent is named with its sum before the month is opened, and nothing is held by it",
+     "«Открыть месяц?» u4-D-6.12: a return marked as sent is named with its day and its sum over everything else"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-7.1",
@@ -9894,7 +10138,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5a571b8207ff48c824eef96b7b9799564792d9eea403b206e2576f13cba2c8d7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5a571b8207ff48c824eef96b7b9799564792d9eea403b206e2576f13cba2c8d7",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r",
+     "what the ban says elsewhere u4-D-7.10: a report says up to which day its figures stand; of several organizations — the day all of them are pinned to"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-7.11",
@@ -9929,7 +10186,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f0e9c3b5dedfe426cb21befe689637f7de818b457569420d8c77114193359648",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f0e9c3b5dedfe426cb21befe689637f7de818b457569420d8c77114193359648",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.12: the check is run by a press, says what it found of each question in the order of the groups, and is kept with its moment; it changes nothi",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: what was found stands first, each place with one button to where it is put right; the rest is folded into one line",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: «Проверить» asks again for the month on the screen; without a run the page says so, and a person who only reads has no button",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: what is not wanted is taken off the list and leaves the screen at once; a refusal is said in words"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.13",
@@ -9940,7 +10212,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "94378c4ce35f4325c7312304615c516d668542ae6698f9aa437891b372a3d63d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "94378c4ce35f4325c7312304615c516d668542ae6698f9aa437891b372a3d63d",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.13: of the policy — is it there with its account, did it change within the year, do the rates agree with it, who signs",
+     "the express check of the books, on a real Postgres u4-D-7.13: of the state of the books — the chart, the opening balances, the accounts to be closed, the sides of the balances and the pairs written by",
+     "«Всё ли в учёте в порядке?» u4-D-7.13: «Таблица» is the form of the program: its groups in its order, ours the last, the errors of each check under it and what each controls",
+     "«Всё ли в учёте в порядке?» u4-D-7.13: the judges: an account to be closed, the side of a balance, an odd pair, balances nobody has signed"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.13а",
@@ -9962,7 +10249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2b74645de89260571e87b49406944c97dad4d10fe9f23b05792b73d029cd8925",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "2b74645de89260571e87b49406944c97dad4d10fe9f23b05792b73d029cd8925",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.14: at night the same check runs by itself once, tells the chief accountant of what is new, and a night that did not come is told of in the mo",
+     "«Всё ли в учёте в порядке?» u4-D-7.14: the night is one switch; a night that did not come is said; what is told is only what is new",
+     "«Всё ли в учёте в порядке?» u4-D-7.14: the notice names the organization, the month and how many are new"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.15",
@@ -9973,7 +10274,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "45817f9a5a375bd2e9f6687a6664dd92feeb73f244b815d410948bd1b9b02729",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "45817f9a5a375bd2e9f6687a6664dd92feeb73f244b815d410948bd1b9b02729",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.15: what the CRM has for paid of an invoice is compared with what its sales have paid here",
+     "«Всё ли в учёте в порядке?» u4-D-7.15: an invoice of the CRM paid not as in the books names both sides, and opens where «Финансы» are"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.16",
@@ -10042,7 +10356,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b504d2ea729fab35a6a8aa8c1f09823db293884442f11bb6726ef4a12de37b95",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b504d2ea729fab35a6a8aa8c1f09823db293884442f11bb6726ef4a12de37b95",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.1, u4-D-8.2: twelve accounts and no others: the opening, the turnovers and the closing here, the same of the previous program as the chie",
+     "«Сходится ли месяц?» u4-D-8.1, u4-D-8.2: the five everyone looks at stand first, each beside the figure of the previous program; the rest agree and are folded; a sum leads to its documents"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.2",
@@ -10053,7 +10380,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9d0fb86136c7150f1118c5a1c6d4ddbd55ba5417defd685eca9fecd8a159424a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9d0fb86136c7150f1118c5a1c6d4ddbd55ba5417defd685eca9fecd8a159424a",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.1, u4-D-8.2: twelve accounts and no others: the opening, the turnovers and the closing here, the same of the previous program as the chie",
+     "«Сходится ли месяц?» u4-D-8.1, u4-D-8.2: the five everyone looks at stand first, each beside the figure of the previous program; the rest agree and are folded; a sum leads to its documents"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.4",
@@ -10064,7 +10404,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "12c6a433a30208e0a904297ae8d7a08dccf399aa1ff51ecf44eefc9776d67123",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "12c6a433a30208e0a904297ae8d7a08dccf399aa1ff51ecf44eefc9776d67123",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.4: what is not kept here stands on its own line of the VAT and of the suppliers, and explains the difference; no other account has it",
+     "«Сходится ли месяц?» u4-D-8.4: the sum of what is not kept here is written where the difference is explained"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.5",
@@ -10075,7 +10428,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ebac456ed19f5fbae3d6432457e92dd25c255b338539610e941cd382853cd84b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ebac456ed19f5fbae3d6432457e92dd25c255b338539610e941cd382853cd84b",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.5: a difference of the goods within the tolerance is none; the tolerance is set before the month, and one set later begins with the next",
+     "«Сходится ли месяц?» u4-D-8.5: the tolerance is said with the day it was set, and a new one is for the next month"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.6",
@@ -10086,7 +10452,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ac6a7a066c1e3fcfef953bed237c4044c41391f2e7d90cccacb67b78df9022ae",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ac6a7a066c1e3fcfef953bed237c4044c41391f2e7d90cccacb67b78df9022ae",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.6: the return of the month is marked as sent with its day and its sum, and the mark is taken off",
+     "«Сходится ли месяц?» u4-D-8.6: the return is marked as sent with its day and sum, changed and taken off"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.7",
@@ -10097,7 +10476,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "870433d3c25fefc32134f2533d12c054e91ff46b0081ae10cf70eb6dc7f3c729",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "870433d3c25fefc32134f2533d12c054e91ff46b0081ae10cf70eb6dc7f3c729",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.7: the chief signs what they see; a difference needs a word; any change of either side takes the signature down; the general date of the ",
+     "«Сходится ли месяц?» u4-D-8.7: with a difference the signature asks why; signed, it stands green, and a change takes it down",
+     "the ban and the comparison u4-D-8.7: a month nobody compared can be banned, with a warning that leads to the comparison; a signed one says so"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-9.1",

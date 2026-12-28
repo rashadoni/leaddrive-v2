@@ -416,8 +416,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(billed).toBeTruthy()
     const receipt = card(await receive(id, { post: true, contractId }))
     expect(receipt.eqaime?.billed).toBe(true)
-    const shown = (await call(finance.GET(req(`${FINANCE}?direction=inbox&search=${serial}`)))).body.data.find((row: { id: string }) => row.id === id)
-    expect(shown).toMatchObject({ receipt: { id: receipt.id, number: receipt.number }, bill: { status: expect.any(String) } })
+    const shown = (await call(finance.GET(req(`${FINANCE}?direction=inbox&q=${serial}`)))).body.data.groups.flatMap((group: { rows: { id: string }[] }) => group.rows).find((row: { id: string }) => row.id === id)
+    expect(shown).toMatchObject({ receipt: { id: receipt.id, number: receipt.number }, pay: { key: `bill-${billed.billId}` } })
     const owed = async () => good(await call(debts.GET(req(`${ACCOUNTING}/contracts?party=${cay.id}`)))) as { debt: string; contracts: { invoices: { id: string; incomingNumber: string; amount: string }[] }[] }
     expect((await owed()).contracts.flatMap((row) => row.invoices.map(({ id: at, incomingNumber, amount }) => [at, incomingNumber, amount]))).toEqual([[receipt.id, serial, "118.00"]])
     // The second invoice came with the goods, and the storekeeper had typed its receipt by hand.

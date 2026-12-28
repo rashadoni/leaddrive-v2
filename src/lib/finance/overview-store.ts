@@ -29,7 +29,7 @@ export interface MovementSource {
   /** What it was for, as the document or the bank words it. */
   about?: string | null
   /** The statement's line behind it, answered (`decidedBy`) or still waiting for a word (`sure`) — here, or in the books. */
-  line?: { id: string; account: string; by?: string | null; waits?: { sure: boolean; elsewhere?: boolean } } | null
+  line?: { id: string; account: string; by?: string | null; waits?: { sure: boolean; elsewhere?: boolean }; /** One transfer for several documents: this is a part of it. */ part?: boolean } | null
 }
 
 /** Money that moved, with whom and on what document: what stands behind a figure when somebody presses it. */
@@ -68,7 +68,12 @@ const ofBill = (row: BillName) => ({ who: row.vendorName, what: row.billNumber, 
 const bankHref = "/finance/bank"
 type StoredLine = { id: string; bankAccountId: string; decidedBy: string | null }
 const lineSelect = { select: { id: true, bankAccountId: true, decidedBy: true } } as const
-const answered = (line: StoredLine | null | undefined): MovementSource["line"] => (line ? { id: line.id, account: line.bankAccountId, by: line.decidedBy } : null)
+const partSelect = { select: { line: lineSelect } } as const
+type OnLine = { bankLine: StoredLine | null; bankPart?: { line: StoredLine } | null }
+const answered = ({ bankLine, bankPart }: OnLine): MovementSource["line"] => {
+  const line = bankLine ?? bankPart?.line
+  return line ? { id: line.id, account: line.bankAccountId, by: line.decidedBy, ...(bankPart ? { part: true } : {}) } : null
+}
 
 /**
  * Every movement of money in a range of days — the one reading for the panel of «Finance», for «Bank» and for «Analytics».
@@ -85,7 +90,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
   const [invoicePayments, invoices, billPayments, bills, orders, bankLines, unchecked] = await Promise.all([
     prisma.invoicePayment.findMany({
       where: { organizationId: orgId, paymentDate: within, invoice: { status: { not: "refunded" } } },
-      select: { id: true, amount: true, currency: true, paymentDate: true, paymentMethod: true, createdBy: true, erpDocumentId: true, bankLine: lineSelect, invoice: { select: invoiceName } },
+      select: { id: true, amount: true, currency: true, paymentDate: true, paymentMethod: true, createdBy: true, erpDocumentId: true, bankLine: lineSelect, bankPart: partSelect, invoice: { select: invoiceName } },
     }),
     prisma.invoice.findMany({
       where: { organizationId: orgId, status: { notIn: ["draft", "cancelled", "refunded"] }, issueDate: within },
@@ -93,7 +98,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
     }),
     prisma.billPayment.findMany({
       where: { organizationId: orgId, paymentDate: within },
-      select: { id: true, amount: true, currency: true, paymentDate: true, paymentMethod: true, createdBy: true, bankAccountId: true, bankLine: lineSelect, bill: { select: billName } },
+      select: { id: true, amount: true, currency: true, paymentDate: true, paymentMethod: true, createdBy: true, bankAccountId: true, bankLine: lineSelect, bankPart: partSelect, bill: { select: billName } },
     }),
     prisma.bill.findMany({
       where: { organizationId: orgId, status: { notIn: ["draft", "cancelled"] }, issueDate: within },
@@ -107,7 +112,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
     // A statement's lines a person named: a fee, salaries, taxes… A transfer between own accounts is neither in nor out.
     prisma.paymentRegistryEntry.findMany({
       where: { organizationId: orgId, sourceType: BANK_LINE_SOURCE, paymentDate: within, category: { not: "bank:transfer" } },
-      select: { id: true, counterpartyName: true, amount: true, currency: true, paymentDate: true, direction: true, category: true, description: true, bankLine: lineSelect },
+      select: { id: true, counterpartyName: true, amount: true, currency: true, paymentDate: true, direction: true, category: true, description: true, bankLine: lineSelect, bankPart: partSelect },
     }),
     uncheckedMoves(orgId, within),
   ])
@@ -129,11 +134,11 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
   const waits = new Map(unchecked.flatMap((move) => { const line = move.recorded && lineOf(move); return line ? [[`${move.recorded!.kind}:${move.recorded!.id}`, line] as const] : [] }))
 
   type Payment = { id: string; amount: unknown; currency: string | null; paymentDate: Date }
-  type Written = Payment & { paymentMethod: string; createdBy: string | null; bankLine: StoredLine | null }
-  type BankRow = Payment & { direction: string; category: string | null; counterpartyName: string | null; description: string | null; bankLine: StoredLine | null }
+  type Written = Payment & { paymentMethod: string; createdBy: string | null } & OnLine
+  type BankRow = Payment & { direction: string; category: string | null; counterpartyName: string | null; description: string | null } & OnLine
   const moved = (row: Payment, named: Named, category?: string | null): NamedMovement =>
     ({ on: row.paymentDate, amount: decimalToNumber(row.amount), currency: row.currency, category, id: row.id, ...named })
-  const ofBank = (row: BankRow): Named => ({ who: row.counterpartyName === "—" ? null : row.counterpartyName, what: null, href: bankHref, source: { kind: "line", id: row.bankLine?.id ?? row.id, about: row.description, line: answered(row.bankLine) } })
+  const ofBank = (row: BankRow): Named => ({ who: row.counterpartyName === "—" ? null : row.counterpartyName, what: null, href: bankHref, source: { kind: "line", id: row.bankLine?.id ?? row.bankPart?.line.id ?? row.id, about: row.description, line: answered(row) } })
   const ofUnchecked = (move: (typeof unchecked)[number]): NamedMovement => ({
     on: move.on, amount: move.amount, currency: move.currency, category: move.books ? move.books.category : NOT_CHECKED, id: move.id, who: move.who, what: move.books?.number ?? null, href: move.books?.href ?? bankHref,
     source: move.books
@@ -145,7 +150,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
   return {
     received: [
       ...(invoicePayments as (Written & { erpDocumentId: string | null; invoice: InvoiceName })[]).map((row) => moved(row, { ...ofInvoice(row.invoice), source: {
-        kind: "invoicePayment", id: row.id, of: row.invoice.id, docKind: "invoice", method: row.paymentMethod, by: row.createdBy, inBooks: !!row.erpDocumentId, about: row.invoice.title, line: answered(row.bankLine) ?? waits.get(`invoicePayment:${row.id}`) ?? null,
+        kind: "invoicePayment", id: row.id, of: row.invoice.id, docKind: "invoice", method: row.paymentMethod, by: row.createdBy, inBooks: !!row.erpDocumentId, about: row.invoice.title, line: answered(row) ?? waits.get(`invoicePayment:${row.id}`) ?? null,
       } })),
       ...(invoices as (Settled & InvoiceName)[]).flatMap((row) => undatedPart(row, { ...ofInvoice(row), source: { kind: "undated", id: row.id, docKind: "invoice", about: row.title } })),
       ...(bankLines as BankRow[]).filter((row) => row.direction === "incoming").map((row) => moved(row, ofBank(row), row.category)),
@@ -153,7 +158,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
     ],
     paid: [
       ...(billPayments as (Written & { bankAccountId: string | null; bill: BillName })[]).map((row) => moved(row, { ...ofBill(row.bill), source: {
-        kind: "billPayment", id: row.id, of: row.bill.id, docKind: "bill", method: row.paymentMethod, account: row.bankAccountId, by: row.createdBy, about: row.bill.title, line: answered(row.bankLine) ?? waits.get(`billPayment:${row.id}`) ?? null,
+        kind: "billPayment", id: row.id, of: row.bill.id, docKind: "bill", method: row.paymentMethod, account: row.bankAccountId, by: row.createdBy, about: row.bill.title, line: answered(row) ?? waits.get(`billPayment:${row.id}`) ?? null,
       } }, row.bill.category || row.bill.vendorName)),
       ...(bills as (Settled & BillName)[]).flatMap((row) => undatedPart(row, { ...ofBill(row), source: { kind: "undated", id: row.id, docKind: "bill", about: row.title } }, row.category || row.vendorName)),
       ...(orders as OrderRow[])
@@ -161,7 +166,7 @@ export async function loadMovements(orgId: string, within: { gte: Date; lte: Dat
         .map((row) => {
           const order = row.sourceId ? orderOf.get(row.sourceId) : undefined
           return moved(row, { who: row.counterpartyName, what: null, href: row.sourceId ? `/finance/pay/order-${row.sourceId}` : bankHref, source: {
-            kind: "order", id: row.sourceId ?? row.id, docKind: "order", of: order?.orderNumber, method: order?.paymentMethod, account: order?.bankAccountId, by: row.createdBy, about: order?.purpose, line: answered(order?.bankLine) ?? (order ? waits.get(`executedOrder:${order.id}`) : null) ?? null,
+            kind: "order", id: row.sourceId ?? row.id, docKind: "order", of: order?.orderNumber, method: order?.paymentMethod, account: order?.bankAccountId, by: row.createdBy, about: order?.purpose, line: (order ? answered(order) : null) ?? (order ? waits.get(`executedOrder:${order.id}`) : null) ?? null,
           } }, row.counterpartyName)
         }),
       ...(bankLines as BankRow[]).filter((row) => row.direction === "outgoing").map((row) => moved(row, ofBank(row), row.category)),

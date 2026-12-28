@@ -1102,6 +1102,26 @@ export function moneyWeeklyNotice(state: "short" | "low" | "enough"): NoticeText
   })
 }
 
+/** The night's check of the books found what was in order before (ERP card 048). Whose books and which month; what exactly is on the screen, not on a locked phone. */
+export function expressFoundNotice(found: { organization: string; month: string; count: number }): NoticeText {
+  const { organization, count } = found
+  const month = (locale: Locale) => formatDate(`${found.month}-01T00:00:00Z`, locale, { month: "long", year: "numeric", timeZone: "UTC" }).toLocaleLowerCase(locale).replace(/ г\.$/, "")
+  return say({
+    az: { title: "Uçotun yoxlanması: baxmaq lazımdır", message: `${organization}, ${month("az")}. Yeni tapılan: ${count}. Nəyi düzəltmək lazım olduğu orada yazılıb.` },
+    ru: { title: "Проверка учёта: есть на что посмотреть", message: `${organization}, ${month("ru")}. Новых находок: ${count}. Там же написано, что исправить.` },
+    en: { title: "Check of the books: something to look at", message: `${organization}, ${formatDate(`${found.month}-01T00:00:00Z`, "en", { month: "long", year: "numeric", timeZone: "UTC" })}. New: ${count}. It says there what to put right.` },
+  })
+}
+/** The night was asked for and did not come: a check that is off must not pass for a clean one. */
+export function expressMissedNotice({ organization, last }: { organization: string; last: string | null }): NoticeText {
+  const day = (locale: Locale) => formatDate(`${last}T00:00:00Z`, locale, { day: "numeric", month: "long", timeZone: "UTC" })
+  return say({
+    az: { title: "Gecə yoxlaması keçmədi", message: `${organization}. ${last ? `Sonuncu dəfə ${day("az")} yoxlanıb.` : "Hələ bir dəfə də yoxlanmayıb."} Açın və «Yoxla» düyməsini basın.` },
+    ru: { title: "Ночная проверка учёта не прошла", message: `${organization}. ${last ? `Последний раз проверяли ${day("ru")}.` : "Ни одной проверки ещё не было."} Откройте и нажмите «Проверить».` },
+    en: { title: "The night check of the books did not run", message: `${organization}. ${last ? `Last checked on ${day("en")}.` : "It has not been checked yet."} Open it and press “Check”.` },
+  })
+}
+
 /** Monday's report on what was written about the brands. The letter is in the mail; the notice opens the same week. */
 export function socialWeeklyReportNotice(report: { period: string; total: number; bad: number }): NoticeText {
   const { period, total, bad } = report

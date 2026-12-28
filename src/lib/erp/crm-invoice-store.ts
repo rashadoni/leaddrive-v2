@@ -13,8 +13,9 @@ import { decimalToFixed, decimalToNumber } from "@/lib/prisma-decimal"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { wallClock } from "@/lib/erp/document-writes"
 import type { DocumentState } from "@/lib/erp/documents"
+import type { InvoiceBeside } from "@/lib/erp/express-check"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
-import type { MoneyKind } from "@/lib/erp/money-documents"
+import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { vatInside } from "@/lib/erp/payments"
 import { BOOK_CURRENCY, type InvoiceGlance } from "@/lib/erp/sale-invoice"
 import { fillFromInvoice, salesOfInvoice, type SaleOfInvoice } from "@/lib/erp/sale-invoice-store"
@@ -220,4 +221,32 @@ export async function waitingInvoices(orgId: string, companyId = ""): Promise<Wa
     },
   })
   return rows.map(({ totalAmount, paidAmount, ...row }) => ({ ...row, total: money(totalAmount), paid: money(paidAmount) }))
+}
+
+/**
+ * Every invoice of the CRM a posted sale of the organization names, by the end of a day (card 048, rule D-7.15): what the CRM has for paid beside what the books
+ * have. Paid here is what money closed of the debts of its sales, the advances those sales took, and what is left of an advance that came for this very invoice.
+ */
+export async function invoicesBesideBooks(orgId: string, legalEntityId: string, lastDay: string): Promise<InvoiceBeside[]> {
+  const end = Prisma.sql`${lastDay}::date + 1`, moneyKinds = Prisma.join([...MONEY_KINDS])
+  const rows = (await prisma.$queryRaw`
+    WITH sales AS (
+      SELECT d."id", d."invoiceId" FROM "erp_documents" d
+       WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."kind" = 'sale' AND d."state" = 'posted' AND d."invoiceId" IS NOT NULL AND d."date" < ${end}
+    ), sources AS (
+      SELECT d."id", d."invoiceId" FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."kind" IN (${moneyKinds}) AND d."state" = 'posted' AND d."invoiceId" IN (SELECT "invoiceId" FROM sales)
+      UNION SELECT p."erpDocumentId", p."invoiceId" FROM "invoice_payments" p WHERE p."organizationId" = ${orgId} AND p."erpDocumentId" IS NOT NULL AND p."invoiceId" IN (SELECT "invoiceId" FROM sales)
+    ), paid AS (
+      SELECT s."invoiceId", -l."amount" AS "amount" FROM "erp_settlements" l JOIN sales s ON s."id" = l."settlementDocumentId"
+        JOIN "erp_documents" w ON w."organizationId" = ${orgId} AND w."id" = l."documentId" LEFT JOIN "erp_documents" o ON w."kind" = 'operation' AND o."organizationId" = w."organizationId" AND o."id" = w."basedOnId"
+       WHERE l."organizationId" = ${orgId} AND l."side" = 'customer' AND l."debtKind" = 'debt' AND l."date" < ${end} AND COALESCE(o."kind", w."kind") IN (${moneyKinds})
+      UNION ALL SELECT s."invoiceId", -l."amount" FROM "erp_settlements" l JOIN sales s ON s."id" = l."documentId" WHERE l."organizationId" = ${orgId} AND l."side" = 'customer' AND l."debtKind" = 'advance' AND l."date" < ${end}
+      UNION ALL SELECT c."invoiceId", l."amount" FROM "erp_settlements" l JOIN sources c ON c."id" = l."settlementDocumentId" WHERE l."organizationId" = ${orgId} AND l."side" = 'customer' AND l."debtKind" = 'advance' AND l."date" < ${end}
+    )
+    SELECT i."id", i."invoiceNumber" AS "number", to_char(i."issueDate", 'YYYY-MM-DD') AS "date", COALESCE(c."name", '') AS "name",
+           (i."paidAmount" - COALESCE((SELECT SUM(p."amount") FROM "invoice_payments" p WHERE p."organizationId" = ${orgId} AND p."invoiceId" = i."id" AND p."paymentDate" >= ${end}), 0))::text AS "crm",
+           COALESCE((SELECT SUM(x."amount") FROM paid x WHERE x."invoiceId" = i."id"), 0)::text AS "books"
+      FROM "invoices" i LEFT JOIN "companies" c ON c."organizationId" = i."organizationId" AND c."id" = i."companyId"
+     WHERE i."organizationId" = ${orgId} AND i."currency" = ${BOOK_CURRENCY} AND i."id" IN (SELECT "invoiceId" FROM sales) ORDER BY i."issueDate", i."invoiceNumber"`) as InvoiceBeside[]
+  return rows.map((row) => ({ ...row, crm: money(row.crm), books: money(row.books) }))
 }

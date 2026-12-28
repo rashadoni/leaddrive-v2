@@ -1,0 +1,106 @@
+"use client"
+
+/** Finance → E-qaimə: bringing the invoices in, answering, writing to payments, checks, purchases (2026-12-28, with the screen). */
+import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
+
+export default function FinanceEQaimeHelpAz() {
+  return (
+    <div className="space-y-6">
+      <HelpScenario persona="Siz mühasib və ya biznes sahibisiniz" goal="Elektron qaimələri ödənişlərlə bir yerdə görmək, əl ilə köçürməmək">
+        Menyuda <HelpKey>E-qaimə</HelpKey> açın. e-Taxes portalındakı qaimələr burada işə görə düzülüb: hansı cavabınızı gözləyir, hansının ödənişi hələ yazılmayıb, nə ödənilib.
+      </HelpScenario>
+
+      <HelpSection title="Qaimələri necə yükləmək">
+        <HelpStep n={1}>
+          <p>İlk dəfə <HelpKey>Genişlənməni quraşdır</HelpKey> basın və dörd addımı edin. Bu, kompüterdə, Google Chrome-da edilir.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Portalda sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>e-Taxes-ə həmişəki kimi, ASAN İmza ilə daxil olun və dövrü seçin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Genişlənmə qaimələri özü oxuyur və onlar LeadDrive-da görünür. Portalın şifrəsini istəmir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Sonra <HelpKey>Yenilə</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Yuxarıda qaimələrin axırıncı dəfə nə vaxt və kim tərəfindən oxunduğu yazılır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Qaimələrə cavab verin">
+        <HelpStep n={1}>
+          <p>Siyahının yuxarısında <HelpKey>Cavabınızı gözləyir</HelpKey> durur, ən köhnəsi birinci. <HelpKey>e-Taxes-də aç</HelpKey> basın və qaiməni portalda təsdiqləyin və ya ondan imtina edin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">LeadDrive portalda heç nə imzalamır və dəyişmir: cavabı yalnız siz verirsiniz.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Qayıdın və <HelpKey>Yenilə</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Təsdiqlənən qaimə <HelpKey>Ödənişi yazılmayıb</HelpKey> qrupuna keçir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Qaiməni ödənişə yazın">
+        <HelpStep n={1}>
+          <p><HelpKey>Ödənişə yaz</HelpKey> basın və nə vaxta qədər ödəyəcəyinizi seçin: <HelpKey>Bu gün</HelpKey>, 15 və ya 30 gün, <HelpKey>Başqa gün</HelpKey>.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Basmazdan əvvəl «Biz ödəyirik» bölməsində hansı məbləğin və son günün görünəcəyi yazılır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Yenə <HelpKey>Ödənişə yaz</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Səhv etmisinizsə, aşağıdakı bildirişdə <HelpKey>Geri al</HelpKey>. Bu qaimə üzrə ödəmək lazım deyilsə, <HelpKey>Ödəniş lazım deyil</HelpKey>.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Belə hesab artıq əl ilə yazılıbsa, sətirdə <HelpKey>Cavab ver</HelpKey> durur. Budursa, <HelpKey>Hə, budur</HelpKey>, başqadırsa, <HelpKey>Yox, başqa alışdır</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Qaimə yazılmış hesaba bağlanır, borc iki dəfə yazılmır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Qaiməni açın">
+        <HelpStep n={1}>
+          <p>Siyahıda şirkətin adına basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Mallar, say və qiymət, qaimədəki kimi, PDF-i, ödənişi və gəlişdən ödənişə qədər yolu.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Qiymət qalxıb</HelpKey> və ya <HelpKey>Qiymət düşüb</HelpKey> blokuna baxın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Malın qiyməti həmin təchizatçıdan əvvəlki alışdan nə qədər dəyişib.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Kimlə işlədiyinizi yoxlayın">
+        <HelpStep n={1}>
+          <p><HelpKey>Yoxlama</HelpKey> bölməsini açın və yoxlama düyməsini basın: bir dəfəyə 10 şirkətə qədər.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">LeadDrive vergi orqanının açıq reyestrindən soruşur: şirkət fəaliyyətdədirmi, vaxtı keçmiş borcu varmı, riskli siyahıdadırmı.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Qeydi olan şirkətdə <HelpKey>Bax</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Bu, baxmaq üçün səbəbdir, ittiham deyil. Yoxlanılmamış şirkəti ekran təmiz adlandırmır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Alış və satış">
+        <HelpStep n={1}>
+          <p><HelpKey>Alış və satış</HelpKey> bölməsini açın, ay və ya il seçin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">ƏDV-siz nə qədər almısınız və bu, əvvəlki ayın həmin günlərindən nə qədər çox və ya azdır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Nəyin qiyməti dəyişib?</HelpKey>, <HelpKey>Kimdən alırsınız</HelpKey> və <HelpKey>Nə alırsınız</HelpKey> bloklarına baxın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Artıq ödənilən məbləğ seçilmiş dövrdən əvvəlki qiymətə görə sayılıb.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Qruplar nə deməkdir">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Ödənişi yazılmayıb">Qaimə təsdiqlənib, amma «Biz ödəyirik»də hələ yoxdur.</HelpDef>
+          <HelpDef term="Yazılıb və ödənilib">Ödəniş yazılıb və ya ödənilib, qaimə uçota qəbul edilib, ya da ödəmək lazım deyil.</HelpDef>
+          <HelpDef term="Müştəri imtina edib">Müştərinin imtina etdiyi göndərilən qaimə: e-Taxes bu satışı saymır.</HelpDef>
+          <HelpDef term="Ləğv edilib">Heç bir cəmə daxil deyil.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpCallout kind="tip">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Qaimələri cədvəl kimi yükləmək üçün <HelpKey>Excel</HelpKey> basın: hər mal ayrıca sətirdə.</li>
+          <li>Bir neçə şirkətinizin qaimələri varsa, lazım olanı yuxarıda seçin.</li>
+        </ul>
+      </HelpCallout>
+
+      <HelpCallout kind="security">Qaimələri «Maliyyə» açıq olan əməkdaşlar görür. Ödənişə yazmağı və şirkət yoxlamağı ödəniş yaza bilənlər edir.</HelpCallout>
+    </div>
+  )
+}

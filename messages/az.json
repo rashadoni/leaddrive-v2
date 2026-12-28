@@ -808,7 +808,13 @@
     "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
     "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır",
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
-    "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun"
+    "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun",
+    "eqaime": "Hansı qaimə cavab, hansı ödəniş gözləyir, kimdən nə almısınız",
+    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
+    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
+    "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
+    "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
+    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1481,7 +1487,14 @@
     "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları",
     "accountingMonth": "Ayın bağlanması",
     "accountingMonthMoney": "Ayın bankı və kassası",
-    "accountingBooksCheck": "Uçot düz gəlirmi"
+    "accountingBooksCheck": "Uçot düz gəlirmi",
+    "eqaime": "E-qaimə",
+    "eqaimeFormer": "Elektron qaimə, vergi riskləri, e-Taxes",
+    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
+    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
+    "accountingMonthOpen": "Bağlı ayı aç",
+    "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
+    "accountingExpressCheck": "Ekspress-yoxlama"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -12431,164 +12444,20 @@
         "TARGET_GONE": "Bu hesab artıq ödənilib, silinib və ya dəyişib. Səhifəni yeniləyin.",
         "SUM_DIFFERS": "Məbləğ çıxarışdakı məbləğlə üst-üstə düşmür.",
         "ALREADY_LINKED": "Bu ödəniş artıq çıxarışın başqa sətri ilə bağlıdır.",
-        "SUM_TOO_BIG": "Çıxarışdakı məbləğ bu hesab üzrə ödənilməli qalıqdan çoxdur. Bir ödənişlə bir neçə hesab ödənibsə, ödənişləri hesablarda əl ilə qeyd edin.",
+        "SUM_TOO_BIG": "Çıxarışdakı məbləğ bu hesab üzrə qalıqdan çoxdur. «Bir neçə hesab» seçin və pulu bölün.",
         "STATEMENT_DECIDED": "Bu çıxarışın bəzi sətirlərinə artıq baxılıb. Əvvəlcə onları ləğv edin.",
         "STATEMENT_NOT_FOUND": "Bu çıxarış artıq yoxdur.",
         "other": "Alınmadı. Yenidən cəhd edin.",
         "INVOICE_IN_BOOKS": "Bu hesabın pulu «Mühasibat»da qəbul edilir: orada «Bank» səhifəsini açın.",
         "LINE_IN_BOOKS": "Bu hesabın çıxarışı «Mühasibat»da yoxlanılır: cavabı orada yazın.",
         "BILL_IN_BOOKS": "Bu hesab uçota qəbul edilib: ödənişi «Mühasibat»da yazın.",
-        "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin."
+        "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin.",
+        "PARTLY_ANSWERED": "Bu köçürmənin bir hissəsi artıq hesablara yazılıb. Yalnız qalan pulu bölün.",
+        "SPLIT_MOVED": "Hesablardan biri bu arada dəyişib və ya ödənilib. Bölgünü yenidən yoxlayın.",
+        "REST_UNSAID": "Artıq qalan pulun nə olduğunu seçin."
       }
     },
     "eqaime": {
-      "tab": "E-qaimə",
-      "views": {
-        "invoices": "Qaimələr",
-        "analysis": "Analiz",
-        "risks": "Vergi riskləri"
-      },
-      "analysis": {
-        "compared": "{from} – {to}, müqayisə: {from2} – {to2}",
-        "noBefore": "əvvəlki dövrdə olmayıb",
-        "bought": "Alışlar, ƏDV-siz",
-        "sold": "Satışlar, ƏDV-siz",
-        "sideNote": "{count} qaimə · ƏDV {vat} · əvvəlki dövrdə {before}",
-        "months": "Son 12 ay",
-        "prices": "Qiyməti dəyişən mallar",
-        "pricesNote": "eyni təchizatçı, eyni mal, ƏDV-siz",
-        "pricesNone": "Bu dövrdə qiyməti dəyişən mal tapılmadı.",
-        "paidMore": "{sum} artıq",
-        "paidLess": "{sum} az",
-        "suppliers": "Kimdən alırsınız",
-        "customers": "Kimə satırsınız",
-        "ofAll": "{all} tərəfdən {shown}",
-        "boughtProducts": "Nə alırsınız",
-        "soldProducts": "Nə satırsınız",
-        "invoicesShare": "{count} qaimə · {share}%",
-        "basis": "Hesablama e-Taxes-dən oxunan qaimələrə əsaslanır. Ləğv və imtina edilmişlər daxil deyil, qaytarmalar çıxılıb.",
-        "leftOut": "Avans, komisyon və digər növ qaimələr məbləğə daxil deyil: {count}.",
-        "capped": "Qaimələr çoxdur: yalnız son 10 000 qaimə sayılıb."
-      },
-      "risks": {
-        "badBought": "Diqqət tələb edən təchizatçılardan alış",
-        "badBoughtNote": "{count} tərəf · ƏDV {vat} · son 12 ay",
-        "waiting": "Təsdiqinizi gözləyən qaimələr",
-        "waitingNote": "{sum} məbləğində, ən köhnəsi {day}",
-        "waitingNone": "Gözləyən qaimə yoxdur",
-        "checked": "Yoxlanılıb",
-        "checkedNote": "son 12 ayın qarşı tərəfləri",
-        "running": "Vergi orqanından soruşulur: {done} / {all}",
-        "silent": "Vergi orqanının reyestri cavab vermir. Bir az sonra yenidən yoxlayın.",
-        "howItAsks": "Bir basışda ən çox 10 şirkət bir-bir soruşulur: əvvəlcə yoxlanılmamış və məbləği böyük olanlar.",
-        "allChecked": "Hamısı son 30 gündə yoxlanılıb.",
-        "checkNext": "Növbəti {count} şirkəti yoxla",
-        "own": "Sizin şirkətiniz",
-        "parties": "Qarşı tərəflər",
-        "none": "Son 12 ayda VÖEN-li qarşı tərəf yoxdur.",
-        "more": "Daha {count} şirkət göstər",
-        "checkedOn": "{day} yoxlanılıb",
-        "old": "30 gündən köhnədir",
-        "boughtFor": "alış {sum}",
-        "soldFor": "satış {sum}",
-        "basis": "Məlumat vergi orqanının açıq reyestrindəndir. Bu, baxmaq üçün səbəbdir, ittiham deyil.",
-        "withoutVoen": "VÖEN-i olmayan tərəflər yoxlanıla bilmir: {count}.",
-        "capped": "Qaimələr çoxdur: yalnız son 10 000 qaimə sayılıb.",
-        "state": {
-          "bad": "Diqqət tələb edir",
-          "warn": "Dəyişiklik var",
-          "unchecked": "Yoxlanılmayıb",
-          "partly": "Tam cavab yoxdur",
-          "good": "Qeyd yoxdur"
-        },
-        "reason": {
-          "activity": "fəaliyyəti dayanıb",
-          "risky": "riskli siyahıdadır",
-          "debt": "vaxtı keçmiş vergi borcu",
-          "changes": "son 12 ayda dəyişiklik",
-          "representative": "direktor",
-          "vat": "ƏDV"
-        }
-      },
-      "bill": {
-        "make": "Hesab yarat",
-        "makeHint": "Qaimədən təchizatçı hesabı yaradır — qaralama kimi, «Kreditor borcu»nda.",
-        "open": "Hesab",
-        "openDraft": "Hesab · qaralama",
-        "openHint": "Təchizatçı hesabı {number}",
-        "made": "Hesab qaralama kimi yaradıldı. Ödəmə vaxtını yazın və işə salın.",
-        "tied": "Qaimə həmin hesaba bağlandı",
-        "similarTitle": "Bu hesab artıq yazılıb?",
-        "similarText": "{supplier} üçün eyni məbləğdə hesab var. Eyni alışdırsa, qaiməni ona bağlayın — borc iki dəfə yazılmasın.",
-        "tie": "Bu hesabdır",
-        "another": "Başqa alışdır, yenisini yarat",
-        "cancel": "Ləğv et",
-        "failed": "Hesab yaratmaq alınmadı",
-        "refused": {
-          "BILL_EXISTS": "Bu qaimənin hesabı artıq var",
-          "BILL_TIED": "Bu hesab başqa qaiməyə bağlıdır",
-          "INVOICE_DEAD": "Qaimə ləğv edilib və ya ondan imtina olunub",
-          "NOT_A_PURCHASE": "Bu növ qaimədən hesab yaradılmır",
-          "NUMBER_TAKEN": "Bu təchizatçının həmin nömrəli hesabı artıq var"
-        }
-      },
-      "syncedTitle": "e-Taxes-dən yükləndi: {when}",
-      "syncedSub": "e-Taxes-dəki şirkət: «{name}», VÖEN {voen}",
-      "syncedBy": "yükləyən: {name}",
-      "neverTitle": "e-Taxes-dən hələ qaimə yoxdur",
-      "neverSub": "Chrome-a LeadDrive genişlənməsini quraşdırın və e-Taxes-ə daxil olun — qaimələr burada görünəcək.",
-      "refresh": "e-Taxes-dən yenilə",
-      "refreshHint": "e-Taxes-i açacaq. ASAN İmza ilə daxil olun — genişlənmə yeni qaimələri özü yükləyəcək.",
-      "install": "Genişlənməni quraşdır",
-      "installHint": "LeadDrive-ın Chrome genişlənməsi e-Taxes-dəki qaimələri sizin adınızdan oxuyur və bura gətirir.",
-      "installTitle": "e-Taxes üçün LeadDrive genişlənməsi",
-      "installStep1": "«Genişlənməni yüklə» düyməsini basın və zip faylını qovluğa çıxarın.",
-      "installStep2": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın.",
-      "installStep3": "«Load unpacked» düyməsini basın və həmin qovluğu seçin.",
-      "installStep4": "e-Taxes-ə daxil olun — sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.",
-      "installStore": "Chrome Web Store-dan quraşdır · 1 dəq",
-      "installStoreStep1": "«Chrome Web Store-dan quraşdır» düyməsini, mağazada isə «Chrome-a əlavə et» düyməsini basın.",
-      "installStoreStep2": "e-Taxes-ə daxil olun — sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.",
-      "installDownload": "Genişlənməni yüklə · 1 dəq",
-      "installNote": "Genişlənmə e-Taxes şifrənizi istəmir və LeadDrive-a göndərmir: girişi özünüz edirsiniz.",
-      "close": "Bağla",
-      "tileInbox": "Gələnlər · {period}",
-      "tileOutbox": "Göndərilənlər · {period}",
-      "invoices": "{count, plural, one {qaimə} other {qaimə}}",
-      "tileSum": "{total} məbləğində, o cümlədən ƏDV {vat}",
-      "tileSumHint": "Ləğv edilmiş və imtina edilmiş qaimələr məbləğə daxil deyil.",
-      "inbox": "Gələnlər",
-      "outbox": "Göndərilənlər",
-      "periodThisMonth": "Bu ay",
-      "periodLastMonth": "Keçən ay",
-      "periodQuarter": "Bu rüb",
-      "periodYear": "Bu il",
-      "periodAll": "Bütün dövr",
-      "search": "Qarşı tərəf, VÖEN və ya nömrə",
-      "allStatuses": "Bütün statuslar",
-      "allCompanies": "Bütün şirkətlər",
-      "excel": "Bütün mallarla Excel",
-      "excelHint": "Hər qaimənin hər malı ayrıca sətirdə: VÖEN, miqdar, qiymət, ƏDV.",
-      "colNumber": "Nömrə · tarix",
-      "colSeller": "Satıcı",
-      "colBuyer": "Alıcı",
-      "colKind": "Növ",
-      "colStatus": "Status",
-      "colNet": "ƏDV-siz",
-      "colVat": "ƏDV",
-      "colTotal": "Cəmi",
-      "colLeadDrive": "LeadDrive-da",
-      "colActions": "Əməliyyatlar",
-      "notInCompanies": "«Şirkətlər»də yoxdur",
-      "notInCompaniesHint": "LeadDrive-da bu VÖEN ilə şirkət yoxdur.",
-      "pdf": "PDF",
-      "pdfHint": "Qaimə e-Taxes-in çap etdiyi kimi.",
-      "pdfMissing": "PDF hələ yüklənməyib — e-Taxes-dən yeniləyin.",
-      "empty": "Bu dövrdə qaimə yoxdur",
-      "shown": "{from}–{to} / {total}",
-      "prev": "Geri",
-      "next": "İrəli",
-      "loadError": "Qaimələri yükləmək alınmadı",
       "direction": {
         "inbox": "Gələn",
         "outbox": "Göndərilən"
@@ -12725,7 +12594,6 @@
     },
     "dash": {
       "tabFunds": "Fondlar",
-      "tabEqaime": "E-qaimə",
       "tabVat": "ƏDV"
     },
     "funds": {
@@ -35604,7 +35472,8 @@
       "Public Sector": "Dövlət Sektoru",
       "Media Cloud": "Media Buludu",
       "Energy & Utilities": "Enerji və Kommunal",
-      "Settings": "Tənzimləmələr"
+      "Settings": "Tənzimləmələr",
+      "Accounting": "Mühasibat"
     },
     "groupDesc": {
       "CRM": "Tapşırıqlar, sövdələşmələr, lidlər, kontaktlar, şirkətlər",
@@ -35729,7 +35598,9 @@
       "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır",
       "cash_forecast_weekly": "Həftəlik pul hesabatı hazırdır",
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
-      "bill_consent_answered": "Ödənişə razılıq və ya imtina"
+      "bill_consent_answered": "Ödənişə razılıq və ya imtina",
+      "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
+      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -44549,7 +44420,7 @@
       "monthClose": {
         "one": {
           "name": "Yoxlamalara baxın",
-          "text": "Narıncı sətirləri yuxarıdan aşağı keçin: hər birinin düyməsi sizi düzəldiləcək yerə aparır."
+          "text": "Əvvəlcə ayı bağlamayanlar üçün keçmiş günləri qadağan edin: «Dəyişikliyin qadağa tarixləri». Sonra narıncı sətirləri yuxarıdan aşağı keçin: hər birinin düyməsi düzəliş yerinə aparır."
         },
         "two": {
           "name": "«Bağla» düyməsini basın",
@@ -44557,7 +44428,7 @@
         },
         "three": {
           "name": "Hesabatlara baxın",
-          "text": "Dövriyyə-qalıq cədvəli, subkontonun təhlili, ayın ƏDV-si. Səhv tapsanız, sənədi düzəldin və ayı yenidən bağlayın."
+          "text": "Dövriyyə-qalıq cədvəli, subkontonun təhlili, ayın ƏDV-si. Səhv tapsanız, sənədi düzəldin və ayı yenidən bağlayın. Hər şey düzdürsə, düzəlişi qadağan edin: bu, son addımdır."
         },
         "trouble": "Bağlanmış aya sənəd yazılsa, aylar zolağında «yenidən bağlayın» yazılır. Ay özü dəyişmir, düyməni siz basırsınız."
       },
@@ -44590,6 +44461,66 @@
           "text": "Çox vaxt səbəb hesabı olmayan sənəddir. Hesabı göstərin: fərq özü gedəcək."
         },
         "trouble": "Əl ilə yazılmış əməliyyatlar burada səhv sayılmır: «Cədvəl» onları ayrı sətirdə göstərir."
+      },
+      "changeBan": {
+        "one": {
+          "name": "Ayı bağlayın",
+          "text": "Ümumi tarix yalnız bağlanmış aya qoyulur. Operativ uçotun tarixi üçün ayı bağlamaq lazım deyil."
+        },
+        "two": {
+          "name": "Tarixi seçin",
+          "text": "Bu gün də daxil olmaqla əvvəlki bütün sənədlər bağlanır."
+        },
+        "three": {
+          "name": "Yadda saxlayın",
+          "text": "Bağlı günün sənədini açmaq və çap etmək olar, dəyişmək olmaz. E-qaimənin nömrəsi yazılır."
+        },
+        "trouble": "Bağlı ayda səhv tapdınız? Tarixi geri çəkin və səbəbini yazın: kim və niyə açdığı burada qalacaq."
+      },
+      "monthOpen": {
+        "one": {
+          "name": "Açmaq lazımdırmı?",
+          "text": "Çox səhvi açmadan, yeni ayın sənədi ilə düzəltmək olar. Yollar sağdadır."
+        },
+        "two": {
+          "name": "Səbəbi yazın və açın",
+          "text": "Qadağa tarixi ayın əvvəlinə çəkilir, ayın bağlanması ləğv olunur. Sənədlər yerində qalır."
+        },
+        "three": {
+          "name": "Düzəldin və yenidən bağlayın",
+          "text": "Unudulmuş sənədi öz günü ilə yazın. Sonra bu ayı və ondan sonrakıları bağlayın, qadağanı qaytarın."
+        },
+        "trouble": "Səhvən açdınız? Heç nə dəyişməyibsə, ayı yenidən bağlayın və qadağanı qaytarın: rəqəmlər əvvəlki kimi qalacaq."
+      },
+      "monthCompare": {
+        "one": {
+          "name": "Köhnə proqramın rəqəmlərini yazın",
+          "text": "Ayın sonuna qalıqlar lazımdır. Əl ilə yazın və ya dövriyyə-qalıq cədvəlini Excel ilə yükləyin."
+        },
+        "two": {
+          "name": "Fərqi tapın",
+          "text": "Narıncı sətirlər düz gəlmir. Səbəb burada aparılmayan xidmət və ya idxaldırsa, məbləğini ayrıca yazın."
+        },
+        "three": {
+          "name": "İmzalayın",
+          "text": "Baş mühasib ayı imzalayır, sonra düzəlişi qadağan edir."
+        },
+        "trouble": "İmzadan sonra sənəd dəyişdi? İmza özü götürülür: rəqəmləri yenidən yoxlayıb imzalayın."
+      },
+      "express": {
+        "one": {
+          "name": "«Yoxla» düyməsini basın",
+          "text": "Proqram ayın ayarlarına, hesablarına, sənədlərinə və üzləşdirmələrinə özü baxacaq."
+        },
+        "two": {
+          "name": "Hər yeri açın",
+          "text": "Əvvəl qırmızıları, sonra narıncıları. Düymə onu düzəldən yerə aparır."
+        },
+        "three": {
+          "name": "Gecə yoxlamasını açın",
+          "text": "Onda yeni tapılan haqqında baş mühasib səhər özü biləcək."
+        },
+        "trouble": "Düzəltdiniz, amma yer qalıb? «Yoxla» düyməsini yenidən basın: ekranda əvvəlki yoxlamanın nəticəsidir."
       }
     },
     "start": {
@@ -47357,6 +47288,10 @@
         "cashBook": {
           "name": "Kassa kitabı",
           "text": "Hər günün vərəqi: nə alındı, nə verildi, nə qaldı."
+        },
+        "express": {
+          "name": "Hər şey qaydasındadırmı?",
+          "text": "Ayın uçotuna on səkkiz sual və hər səhvə aparan düymə."
         }
       },
       "mine": "Mənim hesabatlarım",
@@ -49896,7 +49831,9 @@
         "run": "Əməliyyatı yerinə yetir",
         "cancel": "Əməliyyatı ləğv et",
         "nothing": "Əməliyyat hələ yerinə yetirilməyib",
-        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır."
+        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
+        "ban": "Qadağa tarixləri",
+        "cancelMonth": "Ayın bağlanmasını ləğv et"
       },
       "checkedAgain": "Bir daha yoxlanacaq",
       "reasons": {
@@ -49994,6 +49931,11 @@
             "vat": "Aç"
           }
         }
+      },
+      "steps": {
+        "check": "1. Yoxla",
+        "close": "2. Ayı bağla",
+        "ban": "3. Düzəlişi qadağan et"
       }
     },
     "monthMoney": {
@@ -50061,6 +50003,508 @@
       "between": "Fərq",
       "notReflected": "{count} sənədin hesabı yoxdur, fərq ondan ola bilər.",
       "setAccounts": "Hesabı göstər"
+    },
+    "changeBan": {
+      "title": "Dəyişikliyin qadağa tarixləri",
+      "subtitle": "Keçmiş dövrlərin məlumatlarının dəyişdirilməsinin qadağan edilməsi: bu günədək heç kim sənədi dəyişə, keçirə və ya ləğv edə bilməz.",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "organization": "Təşkilat",
+      "ask": "{day} tarixinədək olanları kim dəyişə biləcək?",
+      "askText": "{month} bağlanıb. İndi ona kimin toxuna biləcəyini seçin.",
+      "choices": {
+        "nobody": {
+          "name": "Heç kim",
+          "text": "Hesabatlar və yazılışlar daha dəyişməyəcək"
+        },
+        "chief": {
+          "name": "Yalnız baş mühasib",
+          "text": "Bəyannamə hələ verilməyibsə, bunu seçin"
+        },
+        "books": {
+          "name": "Yalnız mühasibat",
+          "text": "Anbar, satış və pul bağlıdır, əl ilə yazılışlar açıqdır"
+        }
+      },
+      "set": "{day} tarixinədək düzəlişi qadağan et",
+      "held": "{day} tarixinədək düzəliş qadağandır",
+      "everyone": "Hamıya qadağan et",
+      "dates": "Bütün qadağa tarixləri",
+      "readOnly": "Qadağa tarixini baş mühasib qoyur.",
+      "after": {
+        "title": "Sonra nə olacaq",
+        "number": {
+          "name": "E-qaimənin nömrəsini yazmaq olar",
+          "text": "Qadağa buna mane olmur."
+        },
+        "mistake": {
+          "name": "Səhvi yeni ayın sənədi ilə düzəldin",
+          "text": "Qaytarma, düzəliş və ya storno ilə."
+        }
+      },
+      "forAll": "Hamı üçün",
+      "forPeople": "Ayrı-ayrı adamlar üçün",
+      "sections": {
+        "all": {
+          "name": "Ümumi tarix",
+          "text": "Bütün sənədlər"
+        },
+        "operations": {
+          "name": "Operativ uçot",
+          "text": "Anbar, alış, satış, bank və kassa"
+        },
+        "accounting": {
+          "name": "Mühasibat uçotu",
+          "text": "Yazılışlar, ƏDV-nin əvəzləşdirilməsi, ayın bağlanması. Sənədlər də bağlanır"
+        }
+      },
+      "others": "Baş mühasibdən başqa hamı",
+      "othersText": "Özünüz düzəldə biləcəksiniz, qalanlar yox",
+      "personText": "Yalnız bu adama aiddir",
+      "addPerson": "Adam əlavə et",
+      "setBy": "{name}, {at}",
+      "notSet": "yoxdur",
+      "untilOf": "{name}: hansı günədək",
+      "wholeMonth": "Ayın son günü. Ay və ondan əvvəlkilər bağlı olmalıdır.",
+      "why": "Niyə geri çəkirsiniz?",
+      "save": "Yadda saxla",
+      "takeAway": "Tarixi götür",
+      "cancel": "Ləğv et",
+      "moves": "Kim dəyişib?",
+      "noMoves": "Hələ heç kim.",
+      "setTo": "{to} qoyulub",
+      "movedTo": "{from} → {to}",
+      "takenAway": "{from} götürülüb",
+      "pinnedWhole": "Bu dövrün rəqəmləri bərkidilib və daha dəyişməyəcək.",
+      "pinnedPart": "{day} tarixinədək rəqəmlər bərkidilib, sonrakılar hələ dəyişə bilər.",
+      "pinnedBefore": "{day} tarixindən sonrakı rəqəmlər hələ dəyişə bilər.",
+      "refused": {
+        "open": "{month} hələ bağlanmayıb. Əvvəlcə onu bağlayın.",
+        "repeat": "{month} yenidən bağlanmalıdır: ona gec sənəd yazılıb.",
+        "failed": "{month} səhvlə bağlanıb. Səhvi düzəldin və yenidən bağlayın.",
+        "accounts": "{month}: hesabı olmayan sənəd var. Hesabı göstərin.",
+        "books": "{month}: anbar, pul və ya borclar hesablarla düz gəlmir."
+      },
+      "who": "Kim dəyişə bilər?",
+      "open": "{whomFirst} yenidən aç",
+      "compared": "{month} köhnə proqramla tutuşdurulub",
+      "comparedText": "Baş mühasib imzalayıb",
+      "notCompared": "{month} köhnə proqramla tutuşdurulmayıb",
+      "compare": "Əvvəlcə tutuşdur"
+    },
+    "monthOpen": {
+      "back": "Ayın bağlanması",
+      "title": "{whomFirst} açaq?",
+      "banned": "{day} tarixinədək düzəliş qadağandır",
+      "notBanned": "Bu aya qadağa qoyulmayıb: sənədləri elə indi də düzəltmək olar.",
+      "filed": "{ofFirst} bəyannaməsi {day} göndərilib: ƏDV {sum}. ƏDV dəyişsə, dəqiqləşdirilmiş bəyannamə lazım olacaq.",
+      "again": "Yenidən etmək lazım olacaq",
+      "stays": "Dəyişməyəcək",
+      "close": "{whom} bağlamaq",
+      "ban": "{day} tarixinədək düzəlişi qadağan etmək",
+      "corrected": "bəyannamə artıq göndərilibsə və {of} ƏDV-si dəyişsə, dəqiqləşdirilmiş bəyannamə göndərmək",
+      "correctedFiled": "{of} ƏDV-si dəyişsə, dəqiqləşdirilmiş bəyannamə göndərmək",
+      "numbers": "sənədlərin nömrələri və tarixləri",
+      "earlier": "{before} və ondan əvvəlki aylar",
+      "why": "Niyə açırsınız?",
+      "whyExample": "Məsələn: malın mədaxili yazılmayıb",
+      "open": "{whomFirst} aç",
+      "cancel": "Ləğv et",
+      "readOnly": "Bağlı ayı baş mühasib açır.",
+      "instead": "Açmamaq da olar",
+      "ways": {
+        "price": {
+          "name": "Qiymətdə və ya miqdarda səhv",
+          "text": "Yeni ayda düzəliş və ya qaytarma yazın."
+        },
+        "whole": {
+          "name": "Bütün sənəd səhvdir",
+          "text": "Onu yeni ayın tarixi ilə ləğv edin."
+        },
+        "debt": {
+          "name": "Ödəniş başqa qaiməyə yazılıb",
+          "text": "«Borcun düzəlişi» ilə köçürün."
+        }
+      },
+      "opened": "Kim açıb?",
+      "nobody": "Hələ heç kim.",
+      "document": {
+        "title": "{day} tarixinədək düzəliş qadağandır",
+        "number": "E-qaimənin nömrəsini və tarixini yazmaq olar.",
+        "nothing": "Sənədi açmaq və çap etmək olar, dəyişmək olmaz.",
+        "open": "{whomFirst} aç",
+        "ask": "Ayı baş mühasib açır.",
+        "eqaime": "E-qaimənin nömrəsi",
+        "from": "Tarixi",
+        "save": "Nömrəni yaz"
+      },
+      "whyFirst": "Əvvəlcə səbəbini yazın."
+    },
+    "monthCompare": {
+      "back": "Ayın bağlanması",
+      "title": "{monthFirst} düz gəlirmi?",
+      "text": "Buradakı rəqəmlər köhnə proqramla yanaşı",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "month": "Ay",
+      "organization": "Təşkilat",
+      "saving": "saxlanılır",
+      "saved": "saxlanıldı",
+      "load": "Cədvəli yüklə",
+      "old": "Köhnə proqramda",
+      "here": "Burada",
+      "difference": "Fərq",
+      "account": "hesab {code}",
+      "restAgree": "Daha {count} hesabda fərq yoxdur",
+      "restEmpty": "Daha {count} hesabda bu ay heç nə yoxdur",
+      "show": "Göstər",
+      "hide": "Gizlət",
+      "things": {
+        "goods": "Anbardakı mal",
+        "cash": "Kassa",
+        "bank": "Hesablaşma hesabı",
+        "deposit": "ƏDV depozit hesabı",
+        "customers": "Alıcılar bizə borcludur",
+        "inputVat": "Əvəzləşdirilməmiş ƏDV",
+        "splitVat": "Avansların ƏDV-si",
+        "advanceOut": "Təchizatçılara avans",
+        "suppliers": "Biz təchizatçılara borcluyuq",
+        "advanceIn": "Alıcıların avansı",
+        "budget": "Büdcəyə ƏDV borcu"
+      },
+      "states": {
+        "unsaid": "rəqəm yoxdur",
+        "agreed": "düz gəlir",
+        "tolerance": "yol verilən həddə",
+        "manual": "əl ilə yazılışlar",
+        "less": "burada azdır",
+        "more": "burada çoxdur",
+        "turnover": "dövriyyə fərqlidir",
+        "notNumber": "rəqəm deyil"
+      },
+      "file": {
+        "read": "Cədvəldən {count} hesab oxundu",
+        "unknown": "Bunlar sizin öz hesablarınızdır. Hər birini hansı hesabla tutuşduraq?",
+        "pick": "Hesabı seçin",
+        "ours": "{account} hansı hesabdır?"
+      },
+      "where": {
+        "title": "Fərq haradandır?",
+        "agree": "Hər şey düz gəlir",
+        "nothing": "Bu ay hesablarda heç nə yoxdur",
+        "unsaid": "{count} hesabda köhnə proqramın rəqəmi yoxdur",
+        "unsaidText": "Ayın sonuna qalıqları soldakı xanalara yazın və ya cədvəli yükləyin.",
+        "outside": "Xidmət, əsas vəsait və ya idxal almısınız? Burada onlar aparılmırsa, məbləği ayrıca yazın.",
+        "outsideSum": "Burada aparılmayan məbləğ",
+        "write": "Məbləği yaz",
+        "manual": "Fərq əl ilə yazılmış əməliyyatlardandır. Bu, səhv sayılmır.",
+        "card": "Hesabın kartını aç",
+        "hints": {
+          "goods": "Malın mədaxilini və silinməsini hesabın kartında sənəd-sənəd yoxlayın.",
+          "cash": "Kassa sənədlərini gün-gün tutuşdurun.",
+          "bank": "Bank çıxarışı ilə tutuşdurun: hansı ödəniş yazılmayıb?",
+          "deposit": "Depozit hesabının çıxarışı ilə tutuşdurun.",
+          "customers": "Satışları və alıcıların ödənişlərini hesabın kartında yoxlayın.",
+          "splitVat": "Avansların qaimələrə necə bağlandığını yoxlayın.",
+          "advanceOut": "Hansı qaimə avansı bağlamalı idi?",
+          "advanceIn": "Hansı satış avansı bağlamalı idi?",
+          "suppliers": "Qaimələri və ödənişləri yoxlayın.",
+          "inputVat": "Qaimələrin ƏDV-sini yoxlayın.",
+          "budget": "Ayın ƏDV-sini yoxlayın."
+        }
+      },
+      "filing": {
+        "title": "ƏDV bəyannaməsi",
+        "text": "Göndərmisinizsə, günü və məbləği yazın: ay sonradan açılsa, xəbərdarlıq edəcəyik.",
+        "filed": "Göndərilib: {sum}",
+        "none": "Göndərilməsi qeyd olunmayıb.",
+        "day": "Göndərilib",
+        "sum": "Məbləğ",
+        "save": "Göndərilib",
+        "edit": "Dəyiş",
+        "off": "Qeydi götür"
+      },
+      "tolerance": {
+        "title": "Mal üzrə yol verilən fərq",
+        "holds": "{sum}-dək fərq sayılmır. {day} qoyulub.",
+        "none": "Bu ay üçün yoxdur. Əvvəlcədən qoyulur: indi yazsanız, növbəti aydan işləyəcək.",
+        "later": "Növbəti aydan: {sum}.",
+        "edit": "Yol verilən fərqi yaz",
+        "sum": "Neçə manatadək",
+        "save": "Yadda saxla"
+      },
+      "sign": {
+        "title": "Ayı imzalayın",
+        "text": "İlk ayı köhnə proqramla yanaşı aparırlar. Düz gəlirsə, mal, pul, borclar və ƏDV-ni bundan sonra burada aparırsınız.",
+        "run": "{month} tutuşdurulub",
+        "signed": "{month} tutuşdurulub",
+        "signedText": "Rəqəm dəyişsə, imza özü götürüləcək.",
+        "why": "Fərq var. Niyə imzalayırsınız?",
+        "void": "{name} imzalamışdı, sonra rəqəmlər dəyişib. Yenidən yoxlayın.",
+        "chief": "Ayı baş mühasib imzalayır."
+      },
+      "table": {
+        "account": "Hesab",
+        "figure": "Göstərici",
+        "opening": "Dövrün əvvəlinə saldo",
+        "debit": "Debet dövriyyəsi",
+        "credit": "Kredit dövriyyəsi",
+        "closing": "Dövrün sonuna saldo",
+        "here": "Burada",
+        "manual": "ondan əl ilə daxil edilmiş əməliyyatlar",
+        "outside": "Burada aparılmayan, köhnə proqrama görə",
+        "said": "Köhnə proqramda",
+        "difference": "Fərq"
+      }
+    },
+    "express": {
+      "title": "Uçotda hər şey qaydasındadırmı?",
+      "back": "Hesabatlar",
+      "text": "Ekspress-yoxlama: uçotunuza {count} sual",
+      "month": "Ay",
+      "organization": "Təşkilat",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "run": "Yoxla",
+      "running": "Yoxlanılır…",
+      "readOnly": "Yoxlamanı mühasib başladır.",
+      "when": "Yoxlanılıb: {moment}",
+      "whenNight": "Yoxlanılıb: {moment}, gecə",
+      "whenBy": "Yoxlanılıb: {moment}, {name}",
+      "old": "bir gündən çox keçib",
+      "never": "{month} hələ yoxlanılmayıb",
+      "neverText": "«Yoxla» düyməsini basın: bir neçə saniyə çəkir.",
+      "neverRead": "Mühasib yoxlamanı başladanda nə tapıldığı burada görünəcək.",
+      "look": "{count, plural, =1 {Bir yerə baxın} =2 {İki yerə baxın} =3 {Üç yerə baxın} =4 {Dörd yerə baxın} other {# yerə baxın}}",
+      "allFine": "Hamısı qaydasındadır",
+      "inOrder": "{count} yoxlama qaydasındadır",
+      "show": "Göstər",
+      "hide": "Gizlət",
+      "open": "Aç",
+      "rest": "və daha {count}",
+      "document": "{kind} № {number}, {day}",
+      "invoice": "Müştəriyə hesab",
+      "asked": "Nə yoxlanıldı",
+      "of": "{fine} / {all}",
+      "choose": "Nəyi yoxlamağı seç",
+      "chosen": "Hazırdır",
+      "chooseText": "İşarəsi götürülən yoxlamalar nə düymə ilə, nə də gecə aparılır.",
+      "shelves": {
+        "policy": {
+          "name": "Uçot siyasəti",
+          "text": "uçot qaydaları və imzalar"
+        },
+        "state": {
+          "name": "Uçotun vəziyyəti",
+          "text": "hesablar, qalıqlar, yazılışlar"
+        },
+        "own": {
+          "name": "Sənədlər və üzləşdirmələr",
+          "text": "qaimələr, çıxarış, ƏDV"
+        },
+        "later": {
+          "name": "Kassa və ƏDV kitabları",
+          "text": "hələ yoxlama yoxdur"
+        }
+      },
+      "night": {
+        "name": "Hər gecə yoxla",
+        "text": "Yeni nəsə tapsa, baş mühasibə yazacaq",
+        "on": "Açıqdır. Baş mühasib dəyişir",
+        "off": "Bağlıdır. Baş mühasib açır",
+        "missed": "Ötən gecə yoxlama keçmədi. «Yoxla» düyməsini özünüz basın."
+      },
+      "checks": {
+        "policy": {
+          "name": "Uçot siyasəti yazılıb",
+          "fine": "",
+          "found": "{note, select, account {ƏDV hesabı seçilməyib} other {Uçot siyasəti yoxdur}}",
+          "text": "{note, select, account {Uçot siyasətində ƏDV-nin ayrılması açıqdır, hesabı isə boşdur} other {Bu ay üçün yazılmayıb}}",
+          "do": "Aç",
+          "about": "Təşkilatın bu ay üçün uçot siyasəti varmı və orada ƏDV hesabı seçilibmi."
+        },
+        "policyStable": {
+          "name": "Uçot siyasəti il ərzində dəyişməyib",
+          "fine": "",
+          "found": "Uçot siyasəti ilin ortasında dəyişib",
+          "text": "Yenisi {day} tarixindən işləyir. Ondan əvvəlki və sonrakı rəqəmlər fərqli hesablanır",
+          "do": "Aç",
+          "about": "Uçot qaydaları bütün il üçün yazılır. İlin ortasında dəyişibsə, burada görünür."
+        },
+        "policyVat": {
+          "name": "Satışlarda ƏDV dərəcələri uyğundur",
+          "fine": "",
+          "found": "{note, select, exempt {ƏDV ilə {count} satış} other {ƏDV-siz {count} satış}}",
+          "text": "{note, select, exempt {Ayarlarda təşkilatın ƏDV-dən azad olduğu yazılıb} other {Təşkilat ƏDV ödəyir. Bu sənədlərdə dərəcəni yoxlayın}}",
+          "do": "Göstər",
+          "about": "Satışlardakı dərəcələr təşkilatın ƏDV ödəyib-ödəmədiyinə uyğundurmu."
+        },
+        "signers": {
+          "name": "İmza sahibləri yazılıb",
+          "fine": "",
+          "found": "{count, plural, =1 {Yazılmayıb: {who}} other {Yazılmayıblar: {who}}}",
+          "text": "{count, plural, =1 {Adı} other {Adları}} kassa kitabında və çap sənədlərində olmayacaq",
+          "do": "Yaz",
+          "about": "Direktor və baş mühasib yazılıbmı, nağd pul olubsa, kassir də.",
+          "roles": {
+            "director": "direktor",
+            "chief_accountant": "baş mühasib",
+            "cashier": "kassir"
+          }
+        },
+        "chart": {
+          "name": "Hesablar planı tamdır",
+          "fine": "{count, plural, =0 {} other {Öz hesablarınız: #}}",
+          "found": "Hesablar planında {count} hesab çatmır",
+          "text": "{names}",
+          "do": "Aç",
+          "about": "Proqramla gələn bütün hesablar sizdə varmı. Öz subhesablarınız mane olmur."
+        },
+        "opening": {
+          "name": "Başlanğıc qalıqları yazılıb",
+          "fine": "{note, select, none {Uçot qalıqsız başlayıb} other {}}",
+          "found": "{note, select, draft {Başlanğıc qalıqları keçirilməyib} other {Başlanğıc qalıqları tutuşdurulmayıb}}",
+          "text": "{note, select, draft {{count} sənəd qaralama qalıb} other {Baş mühasib onları köhnə proqramla tutuşdurub hələ imzalamayıb}}",
+          "do": "Aç",
+          "about": "Uçotun başlanğıc qalıqları olan sənədlər keçirilibmi və baş mühasib onları imzalayıbmı."
+        },
+        "toClose": {
+          "name": "Xərc hesabları bağlanıb",
+          "fine": "",
+          "found": "Xərc hesabları bağlanmayıb: {sum}",
+          "text": "{names}. Bağlanışı əl ilə yazın, yazılışı köhnə proqram verəcək",
+          "do": "Aç",
+          "about": "711, 712 və 721 hesabları ayın sonunda bağlanır. Hələlik bunu köhnə proqram hesablayır, onun yazılışı isə bura əl ilə yazılır."
+        },
+        "sides": {
+          "name": "Qalıqlar öz tərəfindədir",
+          "fine": "",
+          "found": "{note, select, supplier {Təchizatçıya borc mənfidir} customer {Alıcının borcu mənfidir} account {{number} hesabı mənfidir} other {{count} qalıq mənfidir}}",
+          "text": "{note, select, supplier {{place}, {placeSum}: görünür, artıq ödənilib} customer {{place}, {placeSum}: görünür, artıq ödəyib} account {{place}, {placeSum}} other {{names}{more, plural, =0 {} other { və daha #}}}}",
+          "do": "Hesabı aç",
+          "about": "Pul, mal və borc sıfırdan az olmur. Mənfi rəqəm səhvi və ya artıq ödənişi göstərir."
+        },
+        "pairs": {
+          "name": "Əl ilə yazılanlar adidir",
+          "fine": "",
+          "found": "Əl ilə {count} qeyri-adi yazılış",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: hesablar adətən belə bağlanmır",
+          "do": "Göstər",
+          "about": "Yalnız əl ilə yazılanlara baxır: bir hesab iki tərəfdə durmurmu, gəlir və ya xərc ilin nəticəsindən yan keçib azalmayıbmı."
+        },
+        "drafts": {
+          "name": "Bütün sənədlər keçirilib",
+          "fine": "",
+          "found": "{count} sənəd keçirilməyib",
+          "text": "Onların malı və pulu uçota düşməyib",
+          "do": "Aç",
+          "about": "Qaralamalar uçota daxil olmur. Onları keçirmək və ya silmək lazımdır."
+        },
+        "negative": {
+          "name": "Anbarda mənfi qalıq yoxdur",
+          "fine": "",
+          "found": "{count} malın qalığı mənfi olub",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: olduğundan çox çıxıb",
+          "do": "Göstər",
+          "about": "Hansısa malın qalığı bir gün də olsa sıfırdan aşağı düşübmü."
+        },
+        "eqaime": {
+          "name": "Qaimələrin e-qaimə nömrəsi var",
+          "fine": "",
+          "found": "{count} qaimənin e-qaiməsi yoxdur",
+          "text": "{late, select, yes {Son gün {day} idi} other {Son gün: {day}}}",
+          "do": "Yaz",
+          "about": "Satış və qaytarma vaxtında portalda rəsmiləşdirilir. Burada hələ nömrəsi olmayanlardır."
+        },
+        "money": {
+          "name": "Bank və kassa çıxarışla düz gəlir",
+          "fine": "",
+          "found": "{note, select, unsaid {Bank və kassa tutuşdurulmayıb} many {{count} hesab çıxarışla düz gəlmir} other {Bank çıxarışla düz gəlmir}}",
+          "text": "{note, select, unsaid {Bank çıxarışındakı qalığı yazın} less {Burada {sum} azdır} more {Burada {sum} çoxdur} other {Açın və fərqə baxın}}",
+          "do": "Tutuşdur",
+          "about": "Ayın sonuna qalıq burada və bank çıxarışında eyni olmalıdır."
+        },
+        "accounts": {
+          "name": "Sənədlərin hesabı var",
+          "fine": "",
+          "found": "{count} sənədin hesabı yoxdur",
+          "text": "Hesab göstərilməyincə sənəd yazılışlarda yoxdur",
+          "do": "Hesabı göstər",
+          "about": "Proqram hansı sənədlərə hesab tapmayıb."
+        },
+        "books": {
+          "name": "Anbar, pul və borclar yazılışlarla düz gəlir",
+          "fine": "",
+          "found": "{count} qalıq düz gəlmir",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: bölmədə bir məbləğ, hesabda başqası",
+          "do": "Bax",
+          "about": "Anbar, pul və borc qalıqları öz bölməsində və hesablarda eynidirmi."
+        },
+        "vat": {
+          "name": "Ayın ƏDV-si əvəzləşdirilib",
+          "fine": "{note, select, none {Əvəzləşdiriləcək ƏDV yoxdur} other {}}",
+          "found": "ƏDV əvəzləşdirilməyi gözləyir: {sum}",
+          "text": "Ay üçün büdcəyə bu qədər az ödəniləcək",
+          "do": "Əvəzləşdir",
+          "about": "Təchizatçılara ödənilmiş ƏDV əvəzləşdirilibmi."
+        },
+        "returns": {
+          "name": "Qaytarmalar təsdiqlənib",
+          "fine": "{note, select, none {Qaytarma olmayıb} other {}}",
+          "found": "{count} qaytarma təsdiqlənməyib",
+          "text": "Portalda {day} tarixinədək təsdiqlənməlidir, yoxsa ləğv olunacaq",
+          "do": "Göstər",
+          "about": "Qarşı tərəf qaytarmaları və düzəlişləri portalda təsdiqləyibmi."
+        },
+        "invoices": {
+          "name": "Hesabların ödənişi borclarla düz gəlir",
+          "fine": "{note, select, none {Müştəri hesabları üzrə satış olmayıb} other {}}",
+          "found": "{count, plural, =1 {{number} hesabının ödənişi düz gəlmir} other {# hesabın ödənişi düz gəlmir}}",
+          "text": "{note, select, crm {«Maliyyə»də uçotdan {sum} çox ödənilib} books {Uçotda «Maliyyə»dən {sum} çox ödənilib} other {{names}{more, plural, =0 {} other { və daha #}}: fərq {sum}}}",
+          "do": "Aç",
+          "about": "Müştəri hesab üzrə nə qədər ödəyib və onun qaiməsi üzrə nə qədər borc bağlanıb. Məbləğlər eyni olmalıdır."
+        }
+      },
+      "sheet": {
+        "title": "Hesabın aparılmasının ekspress-yoxlaması",
+        "period": "Dövr",
+        "run": "Yoxlamanı yerinə yetirmək",
+        "showSettings": "Tənzimləmələri göstər",
+        "hideSettings": "Tənzimləmələri gizlət",
+        "list": "Mümkün yoxlamaların siyahısı",
+        "subject": "Kontrolun predmeti",
+        "notAsked": "Yoxlanılmayıb",
+        "noErrors": "Səhv aşkar edilməyib",
+        "errors": "Aşkar edilən səhvlər: {count}",
+        "empty": "Bu qrupda hələ yoxlama yoxdur.",
+        "groups": {
+          "policy": "Uçot siyasətinin müddəaları",
+          "state": "Mühasibat uçotunun vəziyyətinin analizi",
+          "cash": "Kassa üzrə əməliyyatlar",
+          "salesBook": "Əlavə dəyər vergisi üzrə satış kitabının aparılması",
+          "purchaseBook": "Əlavə dəyər vergisi üzrə alış kitabının aparılması",
+          "own": "{brand} yoxlamaları"
+        },
+        "names": {
+          "policy": "Təşkilatın uçot siyasətinin olması",
+          "policyStable": "Uçot siyasətinin il ərzində dəyişməməsi",
+          "policyVat": "ƏDV-dən azad və ya 0% dərəcə ilə əməliyyatların uçot siyasətinə uyğunluğu",
+          "signers": "Təşkilatın məsul şəxsləri haqqında məlumatın olması",
+          "chart": "İşçi hesablar planının tövsiyə olunana uyğunluğu",
+          "opening": "Uçota başlamazdan əvvəl qalıqların tam daxil edilməsi",
+          "toClose": "Hesabat dövrünün sonunda bağlanmalı hesablar üzrə qalıqların olmaması",
+          "sides": "Debet və kredit qalıqlarının hesabın növünə uyğunluğu (aktiv/passiv)",
+          "pairs": "Yazılışlarda hesabların müxabirləşməsinin düzgünlüyü",
+          "drafts": "Keçirilməmiş sənədlər",
+          "negative": "Malların mənfi qalıqları",
+          "eqaime": "Rəsmiləşdiriləcək e-qaimə",
+          "money": "Ayın sonuna çıxarış üzrə qalıq",
+          "accounts": "Uçot hesabları qurulmayıb",
+          "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi",
+          "vat": "ƏDV-nin əvəzləşdirilməsi",
+          "returns": "Portalda təsdiqlənməmiş qaytarmalar",
+          "invoices": "Müştəri hesablarının ödənişinin qaimələr üzrə hesablaşmalara uyğunluğu"
+        }
+      },
+      "questions": "Uçota {count} sual",
+      "toAsk": "Nə yoxlanılacaq"
     }
   },
   "erpSettings": {
@@ -50318,6 +50762,10 @@
       "money": {
         "name": "Pulun ayarları",
         "text": "Bank hesabları, ödəniş müddəti və pulun nəyə getdiyi"
+      },
+      "ban": {
+        "name": "Dəyişikliyin qadağa tarixləri",
+        "text": "Hansı günədək heç kim sənəd dəyişə bilməz"
       }
     },
     "functionality": {
@@ -50563,7 +51011,7 @@
       "OPENING_EMPTY": "Hələ boşdur. Ən azı bir sətir əlavə edin.",
       "BALANCES_CHANGED": "Siz baxarkən qalıqlar dəyişib. Bir də baxın və imzalayın.",
       "VAT_UNDECIDED": "Əvvəlcə köhnə proqramın ƏDV-si ilə nə edəcəyinizi seçin.",
-      "REASON_REQUIRED": "Niyə düz gəlmədiyini yazın.",
+      "REASON_REQUIRED": "Səbəbini yazın.",
       "OPENING_DRAFTS": "Qalıqların bir hissəsi hələ qaralamadır. Əvvəlcə onları uçota yazın.",
       "VAT_QUESTION_CHANGED": "Məbləğ dəyişib. Ona bir də baxın.",
       "VAT_TAKE_NEEDS_INVOICE": "Yalnız qaiməsi olan ƏDV-ni əvəzləşdirmək olar. Əvvəlcə onu əlavə edin.",
@@ -50577,7 +51025,12 @@
       "MONTH_AHEAD": "Bu ay hələ başlamayıb.",
       "MONTH_OPERATION_ABSENT": "Bu ayda belə əməliyyat yoxdur.",
       "MONTH_ORDER": "Əvvəlcə bundan qabaqkı əməliyyatı yerinə yetirin.",
-      "MONTH_OPERATION_NOT_DONE": "Bu əməliyyat yerinə yetirilməyib, ona görə yazılışı yoxdur."
+      "MONTH_OPERATION_NOT_DONE": "Bu əməliyyat yerinə yetirilməyib, ona görə yazılışı yoxdur.",
+      "PERIOD_CLOSED": "Bu gün düzəliş üçün bağlıdır. Qadağa tarixini baş mühasib dəyişir.",
+      "PERIOD_CLOSED_UNTIL": "{day} tarixinədək düzəliş qadağandır. Qadağa tarixini baş mühasib dəyişir.",
+      "BAN_LAST_DAY": "Ümumi tarix ayın son günü olmalıdır.",
+      "MONTH_NOT_DONE": "Ay hələ bağlanmayıb.",
+      "COMPARISON_CHANGED": "Rəqəmlər dəyişib. Səhifəni yeniləyin və yenidən yoxlayın."
     }
   },
   "dealFiles": {
@@ -54252,7 +54705,8 @@
       "money": "Pul vəsaitlərinin qalıqları və hərəkəti",
       "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar",
       "cashBook": "Kassa kitabı",
-      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi"
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi",
+      "express": "Hesabın aparılmasının ekspress-yoxlaması"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",
@@ -54267,7 +54721,8 @@
       "journal": "Müxabirləşmələr jurnalı",
       "movement": "Malların hərəkəti, {period}",
       "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə",
-      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi, {period}"
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi, {period}",
+      "compare": "Köhnə proqramla tutuşdurma, {period}"
     },
     "chosen": {
       "organization": "Təşkilat: {name}",
@@ -54644,6 +55099,19 @@
       "notReflected": "Bütün sənədlər mühasibat uçotunda əks olunmayıb, buna görə hesabatın məlumatları köhnə ola bilər.",
       "setAccounts": "Hesabları göstər",
       "cash": "Kassa"
+    },
+    "compare": {
+      "account": "Hesab",
+      "figure": "Göstərici",
+      "opening": "Dövrün əvvəlinə saldo",
+      "debit": "Debet dövriyyəsi",
+      "credit": "Kredit dövriyyəsi",
+      "closing": "Dövrün sonuna saldo",
+      "here": "Burada",
+      "manual": "ondan əl ilə daxil edilmiş əməliyyatlar",
+      "outside": "Burada aparılmayan, köhnə proqrama görə",
+      "said": "Köhnə proqramda",
+      "difference": "Fərq"
     }
   },
   "erpDocuments": {
@@ -58775,7 +59243,9 @@
       "transfer": "Öz hesabımıza köçürmə",
       "refund": "Geri qaytarılan pul",
       "income": "Başqa gəlir",
-      "expense": "Başqa xərc"
+      "expense": "Başqa xərc",
+      "advance": "Avans",
+      "surplus": "Artıq pul, qaytarılacaq"
     },
     "money": {
       "whole": "Bütün {year}",
@@ -58828,6 +59298,85 @@
       "nodateSub": "Hesab «ödənilib» deyir, ödəniş yazılmayıb",
       "skipped": "Nəzərə alınmır",
       "own": "Öz hesabınız arasında, sayılmır"
+    },
+    "advance": {
+      "has": "Bu müştərinin {sum} avansı var",
+      "weHave": "Bu təchizatçıda {sum} avansınız var",
+      "came": "{day} tarixində bankdan gəlib, heç bir hesaba yazılmayıb.",
+      "went": "{day} tarixində göndərilib, heç bir hesaba yazılmayıb.",
+      "several": "{count} köçürmədən yığılıb, heç bir hesaba yazılmayıb.",
+      "draft": "Bu hesab göndəriləndən sonra onu avansdan ödəmək olar.",
+      "owedAfter": "Avansdan sonra {left} borc qalacaq.",
+      "stays": "Avansdan {left} qalacaq.",
+      "closes": "Hesab tam bağlanacaq.",
+      "use": "Avansdan {sum} yaz",
+      "used": "Avansdan {sum} yazıldı"
+    },
+    "split": {
+      "many": "Bir neçə hesab",
+      "title": "Bu pul {count} hesabın ödənişidir?",
+      "titleOne": "Bu pul bir hesabın ödənişidir?",
+      "titleIn": "Hansı hesabların ödənişidir?",
+      "titleOut": "Təchizatçının hansı hesablarıdır?",
+      "titleRest": "Qalan {sum} nədir?",
+      "why": {
+        "numbers": "Bank bu nömrələri təyinatda yazıb.",
+        "exact": "Qarşı tərəf eynidir və məhz bu hesabların cəmi köçürməyə bərabərdir.",
+        "oldest": "Bank nömrə yazmayıb. CRM ən köhnə borcdan başlayıb, siz dəyişə bilərsiniz.",
+        "over": "Qarşı tərəf eynidir. Açıq hesabların hamısı bağlanır, pulun bir hissəsi artıq qalır.",
+        "hand": "Hesabları özünüz seçirsiniz. Pul əvvəl vaxtı daha tez çatana yazılır."
+      },
+      "written": "Bu köçürmənin {sum} hissəsi artıq yazılıb. Bölünməyib: {left}.",
+      "bar": "Pulun bölünməsi",
+      "came": "Bankdan gəlib",
+      "went": "Bankdan çıxıb",
+      "all": "Hamısı bölünüb",
+      "unshared": "Hələ bölünməyib",
+      "open": "Açıq hesablar",
+      "late": "{days} gün gecikib",
+      "due": "Son gün {day}",
+      "noDue": "Son günü yoxdur",
+      "recorded": "Əllə yazılmış ödəniş, {day}",
+      "whole": "Tam bağlanır",
+      "part": "{sum} yazılır, {left} borc qalır",
+      "spent": "Pul bitib. Bu hesabı bağlamaq üçün əvvəl başqasının işarəsini götürün.",
+      "notWhole": "Əllə yazılmış ödəniş pulun qalanından çoxdur. Əvvəl başqa hesabın işarəsini götürün.",
+      "dropped": "{numbers} üçün pul qalmadı, işarəsi götürüldü.",
+      "addIn": "Başqa müştərinin hesabını əlavə et",
+      "addOut": "Başqa təchizatçının hesabını əlavə et",
+      "addWhich": "Hansı hesabı əlavə edirsiniz?",
+      "find": "Nömrə, ad və ya məbləğ",
+      "none": "Bu valyutada açıq hesab tapılmadı.",
+      "more": "Daha {count} hesab göstər",
+      "restTitle": "{sum} artıq qalır. Bu nədir?",
+      "restFirst": "Əvvəl bunu seçin, sonra yazılacaq.",
+      "restIn": {
+        "advance": "Avansdır, növbəti hesabı gözləsin",
+        "income": "Başqa gəlirdir",
+        "surplus": "Səhv göndərilib, qaytaracağıq"
+      },
+      "restOut": {
+        "advance": "Avansdır, təchizatçıda qalsın",
+        "expense": "Başqa xərcdir",
+        "surplus": "Artıq göndərmişik, geri istəyəcəyik"
+      },
+      "save": "Hə, {count} hesaba yaz",
+      "saveOne": "Hə, bu hesaba yaz",
+      "saveRest": "Hə, belə yaz",
+      "tick": "Ən azı bir hesabı işarələyin və ya başqa cavab seçin.",
+      "done": "Yazıldı: {count} hesab",
+      "doneRest": "Yazıldı",
+      "payDay": "Ödəniş günü {day}",
+      "paid": "Ödənilib",
+      "still": "Borc qalıb {left}",
+      "advanceIn": "Bu müştərinin növbəti hesabında CRM avansı özü təklif edəcək.",
+      "advanceOut": "Bu təchizatçının növbəti hesabında CRM avansı özü təklif edəcək.",
+      "nextQuestion": "Növbəti sual",
+      "finish": "Bağla",
+      "undoAll": "Səhvdir, hamısını geri al",
+      "undone": "Hamısı geri alındı, sual yenidən gözləyir",
+      "row": "{count} hesab: {numbers}",
+      "divided": "Nəyə bölünüb"
     }
   },
   "bankExpenses": {
@@ -59436,7 +59985,9 @@
       "quantity": "Say",
       "net": "ƏDV-siz",
       "vat": "ƏDV",
-      "total": "Cəmi"
+      "total": "Cəmi",
+      "price": "Qiymət",
+      "more": "Qaimədə daha {count} sətir var, hamısı PDF-dədir."
     },
     "paid": {
       "title": "Ödənişlər",
@@ -59604,6 +60155,290 @@
       "TOO_MANY_FILES": "Bir hesaba 10 fayldan çox əlavə etmək olmur.",
       "AI_UNAVAILABLE": "Da Vinci hazırda oxuya bilmir. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq.",
       "NOTHING_READ": "Faylda hesab tapılmadı. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq."
+    }
+  },
+  "eqaimeBoard": {
+    "back": "Maliyyə",
+    "title": "E-qaimə",
+    "loading": "Yüklənir",
+    "failed": "Qaimələr yüklənmədi.",
+    "again": "Yenidən",
+    "undo": "Geri al",
+    "undone": "Geri alındı",
+    "close": "Bağla",
+    "show": "Göstər",
+    "more": "Daha {count} göstər",
+    "search": "Ad, VÖEN və ya nömrə",
+    "periods": "Dövr",
+    "whole": "Bütün {year}",
+    "company": "Şirkətiniz",
+    "allCompanies": "Bütün şirkətlər",
+    "vat": "ƏDV {sum}",
+    "excelText": "Hər mal ayrıca sətirdə: VÖEN, say, qiymət, ƏDV",
+    "nothingFound": "Heç nə tapılmadı",
+    "nothingHere": "Bu dövrdə qaimə yoxdur",
+    "cancelled": "Ləğv edilmiş qaimələr cəmə daxil deyil: {count}.",
+    "capped": "Qaimələr çoxdur: burada yalnız son 5 000 qaimə göstərilir.",
+    "cappedYear": "Qaimələr çoxdur: yalnız son 10 000 qaimə sayılıb.",
+    "groupSum": "{count} qaimə, {sum}",
+    "view": {
+      "invoices": "Qaimələr",
+      "checks": "Yoxlama",
+      "sums": "Alış və satış"
+    },
+    "side": {
+      "inbox": "Gələnlər",
+      "outbox": "Göndərilənlər"
+    },
+    "act": {
+      "portal": "e-Taxes-də aç",
+      "pay": "Ödənişə yaz",
+      "reply": "Cavab ver",
+      "open": "Aç"
+    },
+    "group": {
+      "answer": "Cavabınızı gözləyir",
+      "pay": "Ödənişi yazılmayıb",
+      "done": "Yazılıb və ödənilib",
+      "refused": "Müştəri imtina edib",
+      "sent": "Müştəri hələ təsdiqləməyib",
+      "agreed": "Təsdiqlənib",
+      "off": "Ləğv edilib"
+    },
+    "groupText": {
+      "answer": "Təsdiq və imtina e-Taxes-də edilir. Cavab verib buraya qayıdın və «Yenilə» basın.",
+      "refused": "e-Taxes bu satışları saymır, qaiməni düzəldib yenidən göndərin."
+    },
+    "state": {
+      "waits": "{days, plural, =0 {Bu gün gəlib} other {# gün gözləyir}}",
+      "sent": "{days, plural, =0 {Bu gün göndərilib} other {# gün gözləyir}}",
+      "answer": "Təsdiq və ya imtina",
+      "risky": "Şirkəti yoxlayın",
+      "remind": "Müştəriyə xatırladın",
+      "unpaid": "{days, plural, =0 {Bu gün gəlib} other {# gün ödənişsiz}}",
+      "similar": "Oxşar hesab tapılıb",
+      "sameSum": "{number}, eyni məbləğ",
+      "notSold": "Satış sayılmır",
+      "sendAgain": "Düzəldib yenidən göndərin",
+      "inNoSum": "Heç bir cəmə daxil deyil",
+      "received": "Uçota qəbul edilib",
+      "noNeed": "Ödəniş lazım deyil",
+      "setAside": "Belə qeyd etmisiniz"
+    },
+    "hero": {
+      "read": "e-Taxes-dən oxunub: {when}",
+      "waits": "{count} qaimə cavabınızı gözləyir",
+      "waitsText": "Cəmi <b>{sum}</b>. {days, plural, =0 {Hamısı bu gün gəlib.} other {Ən köhnəsi # gün gözləyir.}}",
+      "calm": "Cavab gözləyən qaimə yoxdur",
+      "calmText": "Yeni qaimələr burada görünəcək. Yeniləmək üçün e-Taxes-ə daxil olmaq kifayətdir.",
+      "answer": "e-Taxes-də cavab ver",
+      "refresh": "Yenilə",
+      "refreshFrom": "e-Taxes-dən yenilə",
+      "month": "{month}, ƏDV ilə",
+      "bought": "Almısınız",
+      "sold": "Satmısınız",
+      "side": "{count} qaimə, ƏDV {vat}",
+      "checks": "Şirkətlərin yoxlanması",
+      "checksText": "Vergi reyestrindən",
+      "risky": "Diqqət edin: {name}",
+      "riskyMany": "Diqqət istəyən şirkətlər: {count}"
+    },
+    "guide": {
+      "name": "Necə işləyir?",
+      "from": "Qaimələr haradan gəlir?",
+      "fromText": "Chrome genişlənməsi onları e-Taxes-dən sizin adınızdan oxuyur. LeadDrive portala özü daxil olmur.",
+      "do": "Mən nə etməliyəm?",
+      "doText": "Yuxarıdan aşağı: e-Taxes-də cavab verin, sonra təsdiqlənənləri ödənişə yazın.",
+      "wrong": "Səhv etsəm?",
+      "wrongText": "Ödənişə yazılanı «Geri al» ilə qaytarmaq olur. e-Taxes-dəki sənədə heç nə olmur."
+    },
+    "first": {
+      "title": "E-qaimələr bura özü gəlsin",
+      "text": "Bir dəfə qurun: qaimələr, mallar və ƏDV LeadDrive-da görünəcək, ödənişi bir basışla yazılacaq.",
+      "readOnly": "Qaimələri mühasib və ya administrator yükləyir, sonra burada görünəcəklər.",
+      "install": "Genişlənməni quraşdır",
+      "read": "e-Taxes-dən yüklə",
+      "extension": "Genişlənməni quraşdırın",
+      "extensionText": "Kompüterdə, Google Chrome üçündür.",
+      "enter": "e-Taxes-ə daxil olun",
+      "enterText": "Həmişəki kimi, ASAN İmza ilə. Şifrənizi istəmirik və görmürük.",
+      "come": "Qaimələr burada görünəcək",
+      "comeText": "Dövrü seçirsiniz, qalanını genişlənmə özü oxuyur."
+    },
+    "install": {
+      "title": "Genişlənməni necə quraşdırmalı",
+      "close": "Bağla",
+      "getFile": "Faylı yüklə",
+      "fromStore": "Chrome Web Store-da aç",
+      "note": "Bu, yalnız kompüterdə, Chrome-da işləyir. Genişlənmə e-Taxes şifrənizi istəmir və LeadDrive-a göndərmir: girişi özünüz edirsiniz.",
+      "step": {
+        "file": "«Faylı yüklə» basın və zip faylını qovluğa çıxarın.",
+        "mode": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın.",
+        "folder": "«Load unpacked» basın və həmin qovluğu seçin.",
+        "enter": "e-Taxes-ə daxil olun: sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.",
+        "store": "Mağazada «Chrome-a əlavə et» basın."
+      }
+    },
+    "similar": {
+      "title": "Bu alış artıq yazılıb? {number}, {sum}",
+      "text": "{title}, {day}. Təchizatçı və məbləğ eynidir. Budursa, qaimə həmin hesaba bağlanacaq və borc iki dəfə yazılmayacaq.",
+      "same": "Hə, budur",
+      "another": "Yox, başqa alışdır"
+    },
+    "pay": {
+      "until": "Nə vaxta qədər ödəyək?",
+      "today": "Bu gün",
+      "days": "{days} gün",
+      "other": "Başqa gün",
+      "will": "«Biz ödəyirik» bölməsində görünəcək: {sum}, son gün {day}.",
+      "go": "Ödənişə yaz",
+      "none": "Ödəniş lazım deyil"
+    },
+    "said": {
+      "written": "Ödənişə yazıldı, son gün {day}",
+      "tied": "Qaimə {number} hesabına bağlandı",
+      "aside": "Qeyd olundu: ödəniş lazım deyil"
+    },
+    "card": {
+      "none": "Belə qaimə yoxdur.",
+      "document": "Qaimə",
+      "comment": "Qeyd:",
+      "inbox": "Gələn qaimə",
+      "outbox": "Göndərilən qaimə",
+      "waits": "{days, plural, =0 {Cavabınızı gözləyir} other {Cavabınızı # gün gözləyir}}",
+      "waitsText": "Təsdiq və ya imtina e-Taxes-də edilir.",
+      "unpaid": "Ödənişi hələ yazılmayıb",
+      "unpaidText": "Nə vaxta qədər ödəyəcəyinizi seçin, «Biz ödəyirik» bölməsinə düşəcək.",
+      "refused": "Müştəri qaimədən imtina edib",
+      "noAnswer": "{days, plural, =0 {Bu gün göndərilib} other {Müştəri # gün cavab verməyib}}",
+      "fix": "e-Taxes-də düzəlt",
+      "openPayment": "Ödənişi aç",
+      "total": "Cəmi",
+      "net": "ƏDV-siz",
+      "vat": "ƏDV",
+      "payment": "Ödəniş",
+      "write": "Ödənişə yazaq?",
+      "isWritten": "Bu alış yazılıb?",
+      "readOnly": "Ödənişə mühasib və ya administrator yazır.",
+      "afterAnswer": "Qaiməni təsdiqləyəndən sonra bir basışla ödənişə yazılacaq.",
+      "receivedText": "Uçota qəbul edilib, borcu «Mühasibat»da aparılır.",
+      "asideText": "Ödəniş lazım deyil kimi qeyd olunub.",
+      "nothingText": "Bu növ qaimə üzrə ödəniş yazılmır.",
+      "stillPay": "Ödəniş lazımdır",
+      "untie": "Bu hesab deyil: {number}",
+      "prices": "Qiymət dəyişib",
+      "pricesUp": "Qiymət qalxıb",
+      "pricesDown": "Qiymət düşüb",
+      "lastBought": "Əvvəlki alış {day} olub",
+      "morePrices": "Daha {count} malın qiyməti dəyişib.",
+      "goods": "Mallar",
+      "goodsIn": "Anbara qəbul edilib.",
+      "goodsOut": "Hələ anbara qəbul edilməyib.",
+      "company": "Şirkət",
+      "companyText": "Vergi orqanının açıq reyestrindən bir basışla soruşun: fəaliyyəti, borcu, direktoru.",
+      "checkNow": "Vergidə yoxla",
+      "checkAgain": "Yenidən yoxla",
+      "seeCheck": "Yoxlamaya bax"
+    },
+    "way": {
+      "name": "Qaimənin yolu",
+      "step": {
+        "came": "Gəlib",
+        "agreed": "Təsdiqlənib",
+        "written": "Ödənişdə",
+        "paid": "Ödənilib"
+      },
+      "now": {
+        "came": "Gəlib",
+        "agreed": "Cavab gözləyir",
+        "written": "Ödənişə yazın",
+        "paid": "Ödəniş gözləyir"
+      }
+    },
+    "risk": {
+      "one": "{name}: diqqət edin",
+      "many": "{count} şirkətə diqqət edin",
+      "none": "Yoxlananlarda qeyd yoxdur",
+      "start": "Kimlə işlədiyinizi yoxlayın",
+      "badText": "Son 12 ayda onlardan ƏDV-siz {sum} məbləğində almısınız. Bu, baxmaq üçün səbəbdir, ittiham deyil.",
+      "howText": "Bir basışda ən çox 10 şirkət bir-bir soruşulur: əvvəlcə yoxlanılmamış və məbləği böyük olanlar.",
+      "running": "Vergi orqanından soruşulur: {done} / {all}",
+      "silent": "Vergi orqanının reyestri cavab vermir. Bir az sonra yenidən yoxlayın.",
+      "next": "{count} şirkəti yoxla",
+      "progress": "{all} şirkətdən {done} yoxlanılıb",
+      "source": "Məlumat vergi orqanının açıq reyestrindəndir, yalnız siz basanda soruşulur.",
+      "own": "Sizin şirkətiniz",
+      "withoutVoen": "VÖEN-i olmayanlar yoxlanıla bilmir: {count}.",
+      "nobody": "Son 12 ayda VÖEN-li qarşı tərəf yoxdur.",
+      "count": "{count} şirkət",
+      "bought": "ildə almısınız",
+      "sold": "ildə satmısınız",
+      "ask": "Yoxla",
+      "asking": "Soruşulur...",
+      "look": "Bax",
+      "notFound": "Reyestrdə tapılmadı",
+      "checkedOn": "{day} yoxlanılıb",
+      "checkedOld": "{day} yoxlanılıb, köhnəlib",
+      "goodText": "Fəaliyyətdədir, borcu yoxdur",
+      "uncheckedText": "Hələ soruşulmayıb",
+      "partlyText": "Reyestr hər şeyə cavab verməyib",
+      "group": {
+        "bad": "Diqqət edin",
+        "warn": "Dəyişiklik olub",
+        "unchecked": "Hələ yoxlanılmayıb",
+        "partly": "Tam cavab yoxdur",
+        "good": "Qeyd yoxdur"
+      },
+      "state": {
+        "bad": "Diqqət tələb edir",
+        "warn": "Dəyişiklik var",
+        "unchecked": "Yoxlanılmayıb",
+        "partly": "Tam cavab yoxdur",
+        "good": "Qeyd yoxdur"
+      },
+      "reason": {
+        "activity": "Fəaliyyəti dayanıb",
+        "risky": "Riskli siyahıdadır",
+        "debt": "Vaxtı keçmiş vergi borcu",
+        "changes": "Son 12 ayda dəyişiklik",
+        "representative": "Direktor göstərilməyib",
+        "vat": "ƏDV ödəyicisi deyil"
+      }
+    },
+    "sums": {
+      "bought": "Alış",
+      "sold": "Satış",
+      "boughtIn": "{period}, almısınız, ƏDV-siz",
+      "soldIn": "{period}, satmısınız, ƏDV-siz",
+      "up": "{from} – {to} ilə müqayisədə {change}% çox",
+      "down": "{from} – {to} ilə müqayisədə {change}% az",
+      "same": "{from} – {to} ilə eynidir",
+      "noBefore": "Əvvəlki dövrdə qaimə yoxdur",
+      "note": "{count} qaimə, ƏDV {vat}",
+      "year": "Son 12 ay",
+      "prices": "Nəyin qiyməti dəyişib?",
+      "pricesNone": "Bu dövrdə qiymətlər dəyişməyib.",
+      "over": "{sum} artıq ödəmisiniz",
+      "saved": "{sum} qənaət",
+      "from": "Kimdən alırsınız",
+      "to": "Kimə satırsınız",
+      "goodsBought": "Nə alırsınız",
+      "goodsSold": "Nə satırsınız",
+      "invoices": "{count} qaimə, {share}%",
+      "basis": "e-Taxes-dən oxunan qaimələrə görə sayılıb. Ləğv və imtina edilənlər daxil deyil, qaytarmalar çıxılıb.",
+      "leftOut": "Avans, komisyon və digər növ qaimələr cəmə daxil deyil: {count}."
+    },
+    "refused": {
+      "other": "Alınmadı. Yenidən cəhd edin.",
+      "NOT_FOUND": "Belə qaimə yoxdur.",
+      "MOVED": "Bunu bu arada başqası dəyişib. Səhifəni yeniləyin.",
+      "UNDO_LATE": "Yazdığınızı yalnız 10 dəqiqə ərzində geri götürə bilərsiniz. Sonra «Biz ödəyirik»də ləğv edin.",
+      "BILL_EXISTS": "Bu qaimənin ödənişi artıq var.",
+      "BILL_TIED": "Bu hesab başqa qaiməyə bağlıdır.",
+      "BILL_NOT_FOUND": "Bu hesab artıq yoxdur.",
+      "INVOICE_DEAD": "Qaimə ləğv edilib və ya ondan imtina olunub.",
+      "NOT_A_PURCHASE": "Bu növ qaimədən ödəniş yazılmır.",
+      "NUMBER_TAKEN": "Bu təchizatçının həmin nömrəli hesabı artıq var."
     }
   }
 }

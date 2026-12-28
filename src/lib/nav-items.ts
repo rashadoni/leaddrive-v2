@@ -31,7 +31,7 @@ import {
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
   Globe, Globe2, Hash, LayoutGrid, SearchCheck, Reply, Scale,
-  CreditCard, BellRing, Lock,
+  CreditCard, BellRing, Lock, LockOpen,
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
@@ -44,6 +44,7 @@ import {
   Download,
   FileCheck2,
   Undo2,
+  ReceiptText,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -423,6 +424,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
   // The statement, the payments that came and went, the accounts (owner 2026-12-27, docs/mockups/finance-bank).
   { module: "finance", href: "/finance/bank", icon: Landmark, tKey: "financeBank", searchKeys: ["financeBankFormer"], group: "Finance", permissionScope: "finance" },
+  // The electronic invoices of e-Taxes by what there is to do with them (owner 2026-12-28, docs/mockups/e-qaime).
+  { module: "finance", href: "/finance/e-qaime", icon: ReceiptText, tKey: "eqaime", searchKeys: ["eqaimeFormer"], group: "Finance", permissionScope: "finance" },
   // Will the money last the next thirteen weeks (owner 2026-12-27, docs/mockups/owner-money).
   { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
@@ -518,6 +521,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
+  { module: "accounting", href: "/accounting/month/open", icon: LockOpen, tKey: "accountingMonthOpen", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/money", icon: Landmark, tKey: "accountingMonthMoney", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
@@ -543,8 +548,11 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/money", icon: Landmark, tKey: "accountingMoneyFlow", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/unpaid", icon: Receipt, tKey: "accountingUnpaid", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  // ERP card 048: is everything in order in the books of a month.
+  { module: "accounting", href: "/accounting/reports/express", icon: ListChecks, tKey: "accountingExpressCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/settings/ban", icon: Lock, tKey: "accountingChangeBan", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters", icon: ListChecks, tKey: "accountingParameters", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
@@ -865,6 +873,9 @@ export function isNavItemOrgSettingEnabled(org: OrgNavContext, item: NavItem): b
   return !item.orgSetting || isNavOrgSettingOn(item.orgSetting, org.orgSettings?.[item.orgSetting])
 }
 
+/** What the profile of «Склад» and «Бухгалтерия» says of reading a scope: null — it has no say, and the role decides. The notices ask the same as the menu. */
+export const profileOpens = (who: { role: string; erpProfile?: string | null }, scope: string): boolean | null => profileAnswer(who, scope, "read")
+
 /**
  * Роль-гейт для поверхностей с более строгой границей, чем у модуля: модуль
  * отвечает «купил ли это тенант», это — «можно ли этому человеку сюда».
@@ -881,7 +892,7 @@ export function isNavItemRoleAllowed(org: OrgNavContext, item: NavItem): boolean
   // them whatever the role says — the server lets the same section's routes
   // through (lib/settings-sections.ts). Deal and lead fields are such a section's page in the Sales group.
   if (settingsGrantOpensPage({ role, settingsSections: org.settingsSections }, navItemPathname(item.href))) return true
-  if (item.permissionScope && !(profileAnswer({ role, erpProfile: org.erpProfile }, item.permissionScope, "read") ?? checkPermission(role, item.permissionScope, "read"))) return false
+  if (item.permissionScope && !(profileOpens({ role, erpProfile: org.erpProfile }, item.permissionScope) ?? checkPermission(role, item.permissionScope, "read"))) return false
   if (item.allowedRoles && !item.allowedRoles.includes(role)) return false
   if (item.orgWide && (org.hiddenModules?.length ?? 0) > 0) return false
   return true
