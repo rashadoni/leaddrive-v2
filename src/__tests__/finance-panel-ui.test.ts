@@ -36,8 +36,7 @@ vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => {}, useTo
 vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () => null }))
 vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 vi.mock("@/components/setup-helper/setup-helper-invite", () => ({ SetupHelperInvite: () => null }))
-vi.mock("@/components/finance/fund-manager", () => ({ FundManager: () => createElement("i", { "data-testid": "funds" }) }))
-vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => null }))
+vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => createElement("i", { "data-testid": "vat" }) }))
 
 import FinancePage from "@/app/(dashboard)/finance/page"
 import { FinancePanel } from "@/components/finance/panel/finance-panel"
@@ -45,7 +44,7 @@ import { FinancePanel } from "@/components/finance/panel/finance-panel"
 const w = az.finance.panel
 const panel = (over: Partial<PanelData> = {}): PanelData => ({
   today: "2026-12-28", currency: "AZN", figures: { currency: "AZN", cash: 14060, owed: { total: 20206.5, late: 16116.5 }, owe: { total: 11983, late: 1416 } },
-  others: [{ currency: "USD", cash: 3400, owed: { total: 200, late: 0 }, owe: { total: 0, late: 0 } }], statement: { on: "2026-12-28", unknown: 0, desk: true },
+  others: [{ currency: "USD", cash: 3400, owed: { total: 200, late: 0 }, owe: { total: 0, late: 0 } }], free: null, statement: { on: "2026-12-28", unknown: 0, desk: true },
   todo: [
     { kind: "bank", count: 214, sure: 6 }, { kind: "late", count: 4, sums: [{ currency: "AZN", amount: 16116.5 }, { currency: "USD", amount: 200 }], top: "Xəzər MMC" },
     { kind: "pay", count: 3, late: 1, sums: [{ currency: "AZN", amount: 1416 }], top: "Çap MMC" }, { kind: "agree", count: 1, sums: [{ currency: "AZN", amount: 5900 }], top: "Texno MMC" }, { kind: "vat", count: 3, month: "2026-12", days: 23 },
@@ -206,6 +205,23 @@ describe("the sections", () => {
   })
 })
 
+describe("what of the money is free", () => {
+  it("stands under the sum and leads to the money set aside; more set aside than there is — is said so; nothing known — nothing said", async () => {
+    answers["/api/finance/panel"] = panel({ free: { setAside: 7860, left: 6200 } })
+    await show()
+    expect(text("today-free")).toBe("Bundan sərbəst6 200,00 ₼7 860 ₼ ayrılıb")
+    expect(find("today-free")!.getAttribute("href")).toBe("/finance/funds")
+    await act(async () => { root.unmount() })
+    answers["/api/finance/panel"] = panel({ free: { setAside: 7860, left: -2800 } })
+    await show()
+    expect(text("today-free")).toBe("Bundan sərbəst−2 800,00 ₼ayrılan pul 2 800 ₼ çoxdur")
+    await act(async () => { root.unmount() })
+    answers["/api/finance/panel"] = panel({ free: null })
+    await show()
+    expect(find("today-free")).toBeNull()
+  })
+})
+
 describe("the former addresses", () => {
   it("lead to the screens the tabs became; what stayed a tab stays", async () => {
     const goes = async (search: string) => { place.search = search; place.replaced.length = 0; await show(FinancePage); const to = place.replaced[0] ?? null; await act(async () => { root.unmount() }); return to }
@@ -218,10 +234,8 @@ describe("the former addresses", () => {
     expect(await goes("tab=overview")).toBe("/finance")
     expect(await goes("tab=receivables")).toBe("/invoices?view=customers")
     expect(await goes("tab=payables&billId=b1")).toBe("/finance/pay/bill-b1")
-    expect(await goes("tab=funds")).toBeNull()
-    place.search = "tab=funds"
-    await show(FinancePage)
-    expect(find("funds")).toBeTruthy()
+    expect(await goes("tab=funds")).toBe("/finance/funds")
+    expect(await goes("tab=vat")).toBeNull()
   })
 })
 

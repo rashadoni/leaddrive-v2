@@ -15,6 +15,8 @@ import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-end
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
 import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
 import { issueRecurringInvoices } from "@/lib/invoices/recurring-issue"
+import { giveBackUndone } from "@/lib/finance/envelopes/actions"
+import { tellOfShortEnvelopes } from "@/lib/finance/envelopes/notice"
 import { runFundRules } from "@/lib/finance/fund-rules"
 import { issueMonthlyBills } from "@/lib/finance/pay/monthly"
 import { tellOfMonthly } from "@/lib/finance/pay/actions"
@@ -115,6 +117,7 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
     const funds = await runFundRules(org.id, now)
     summary.fundDeposits += funds.deposits
     summary.fundTakenBack += funds.takenBack
+    await giveBackUndone(org.id, now)
   }
 
   const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
@@ -147,6 +150,7 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   // company without Finance could not open what it was told of.
   if (orgFieldsHaveModule(org, "finance")) {
     const told = await sendDueNotices(org, now)
+    await tellOfShortEnvelopes(org, now)
     summary.toldOverdue += told.overdue
     summary.toldDueSoon += told.dueSoon
   }

@@ -93,7 +93,7 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
             <span aria-hidden className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-2xl bg-[#ffdcc4] text-lg font-bold text-[#7a2c03]">{lettersOf(row.party.name)}</span>
             <div className="min-w-0"><h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{row.party.companyId ? <Link href={`/companies/${row.party.companyId}`} className="underline-offset-4 hover:underline">{row.party.name}</Link> : row.party.name}</h1><p className="text-[14.5px] text-[#dcc9ba] [overflow-wrap:anywhere]">{row.number} · {row.title}</p></div>
           </div>
-          {form === "pay" ? <div className="mt-2"><PayNow dark row={row} accounts={card.accounts} onDone={onDone} onClose={() => onForm(null)} /></div>
+          {form === "pay" ? <div className="mt-2"><PayNow dark row={row} accounts={card.accounts} envelopes={card.envelopes} onDone={onDone} onClose={() => onForm(null)} /></div>
             : form === "refuse" ? <RefuseForm busy={busy} onClose={() => onForm(null)} onGo={(reason) => void once(() => onConsent("no", reason))} />
             : <>
               <h2 className="mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="card-state">{title}</h2>

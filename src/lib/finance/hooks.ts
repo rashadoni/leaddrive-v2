@@ -1,7 +1,6 @@
 "use client"
 import type { ExpenseAnswerWord, ExpensePage } from "@/lib/finance/bank-statement/expenses-store"
 import type { BillFormField, BillReadGap, BillReadValues } from "@/lib/finance/bill-read"
-import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -14,16 +13,8 @@ import type { FinancePanel } from "./panel-types"
 import type { MoneyUndo } from "./money/money"
 import type { MoneyList, MoneyYearAnswer } from "./money/store"
 import type {
-  Fund,
-  FundTransaction,
-  FundTransactionMutationResult,
-  FundRule,
-  CreateFundInput,
-  CreateFundTransactionInput,
-  CreateFundRuleInput,
   BankAccount,
   CreateBankAccountInput,
-  FundBalanceSourceState,
   BankCandidate,
   BankColumnRole,
   BankData,
@@ -95,172 +86,6 @@ export function useReadBillFile() {
       const body = new FormData()
       body.append("file", file)
       return apiFetch<BillFileRead>("/api/finance/payables/read-file", orgId, { method: "POST", body })
-    },
-  })
-}
-
-// ─── Funds ──────────────────────────────────────────────────────────────────
-
-export function useFunds() {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "funds", orgId],
-    queryFn: () => apiFetch<Fund[]>("/api/finance/funds", orgId),
-    enabled: !!orgId,
-    // A card that waits for Kafka to fold its latest operation looks again
-    // shortly; the pilot worker runs every minute.
-    refetchInterval: (query) => (query.state.data?.some(f => f.balanceSource === "kafka-catching-up") ? 20_000 : false),
-  })
-}
-
-export function useFundBalanceSource() {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "fund-balance-source", orgId],
-    queryFn: () => apiFetch<FundBalanceSourceState>("/api/finance/funds/balance-source", orgId),
-    enabled: !!orgId,
-  })
-}
-
-export function useSetFundBalanceSource() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (source: FundBalanceSourceState["source"]) =>
-      apiFetch<FundBalanceSourceState>("/api/finance/funds/balance-source", orgId, {
-        method: "PUT",
-        body: JSON.stringify({ source }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "fund-balance-source", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "funds", orgId] })
-    },
-  })
-}
-
-export function useCreateFund() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ idempotencyKey, ...input }: CreateFundInput) =>
-      apiFetch<Fund>("/api/finance/funds", orgId, {
-        method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "funds", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useUpdateFund() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, ...input }: Omit<Partial<CreateFundInput>, "idempotencyKey"> & { id: string }) =>
-      apiFetch<Fund>(`/api/finance/funds/${id}`, orgId, {
-        method: "PUT",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "funds", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useDeleteFund() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<void>(`/api/finance/funds/${id}`, orgId, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "funds", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useFundTransactions(fundId: string) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "fund-transactions", fundId, orgId],
-    queryFn: () => apiFetch<FundTransaction[]>(`/api/finance/funds/${fundId}/transactions`, orgId),
-    enabled: !!orgId && !!fundId,
-  })
-}
-
-export function useCreateFundTransaction() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ fundId, idempotencyKey, ...input }: CreateFundTransactionInput) =>
-      apiFetch<FundTransactionMutationResult>(`/api/finance/funds/${fundId}/transactions`, orgId, {
-        method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify(input),
-      }),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ["finance", "fund-transactions", vars.fundId, orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "funds", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useFundRules(fundId: string) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "fund-rules", fundId, orgId],
-    queryFn: () => apiFetch<FundRule[]>(`/api/finance/funds/${fundId}/rules`, orgId),
-    enabled: !!orgId && !!fundId,
-  })
-}
-
-export function useCreateFundRule() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreateFundRuleInput) =>
-      apiFetch<FundRule>(`/api/finance/funds/${input.fundId}/rules`, orgId, {
-        method: "POST",
-        body: JSON.stringify(fundRuleBody(input)),
-      }),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })
-    },
-  })
-}
-
-export function useUpdateFundRule() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, fundId, ...input }: Partial<CreateFundRuleInput> & { id: string; fundId: string; isActive?: boolean }) =>
-      apiFetch<FundRule>(`/api/finance/funds/${fundId}/rules`, orgId, {
-        method: "PUT",
-        body: JSON.stringify({ id, ...input }),
-      }),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })
-    },
-  })
-}
-
-export function useDeleteFundRule() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, fundId }: { id: string; fundId: string }) =>
-      apiFetch<void>(`/api/finance/funds/${fundId}/rules`, orgId, {
-        method: "DELETE",
-        body: JSON.stringify({ id }),
-      }),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })
     },
   })
 }

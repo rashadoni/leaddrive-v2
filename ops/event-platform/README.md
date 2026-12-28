@@ -445,5 +445,5 @@ Owner: «Да, начинай перевод Fund на Kafka с LeadDrive Inc.: 
   nothing is promoted, «CRM» switches back at once.
 - The pilot timer runs every minute so a card waits for Kafka briefly.
 - Tested on real PostgreSQL in `pilot.integration.ts` (`screen_kafka_read`),
-  routes and switch in `api-finance-fund-balance-source.test.ts`, the screen
-  in `finance-fund-manager-balance-source.test.ts`.
+  routes in `api-finance-fund-balance-source.test.ts`. The screen with the
+  switch was replaced on 2026-12-28 («Отложенные деньги»), after Kafka went.

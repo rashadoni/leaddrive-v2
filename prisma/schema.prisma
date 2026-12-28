@@ -5974,10 +5974,32 @@ model Fund {
   transactions FundTransaction[]
   rules        FundRule[]
   balanceProjections FundBalanceProjection[]
+  plan         FundPlan?
 
   @@unique([organizationId, id], map: "funds_org_id_key")
   @@index([organizationId])
   @@map("funds")
+}
+
+/// What an envelope of «Ayrılmış pul» is for and by which day (src/lib/finance/envelopes): beside the event-sourced fund,
+/// not in it.
+model FundPlan {
+  fundId         String    @id
+  organizationId String
+  fund           Fund      @relation(fields: [organizationId, fundId], references: [organizationId, id], onDelete: Cascade, onUpdate: Cascade)
+  /// tax | salary | reserve | bonus | leave | purchase | loan | other
+  kind           String
+  dueOn          DateTime? @db.Date
+  /// The same day of every month from `dueOn` on.
+  repeats        Boolean   @default(false)
+  /// The due day it was told of that the money will not be enough.
+  toldFor        DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@unique([organizationId, fundId])
+  @@index([organizationId])
+  @@map("fund_plans")
 }
 
 model FundTransaction {
@@ -6221,6 +6243,8 @@ model BankStatementLine {
   decidedBy           String?
   decidedAt           DateTime?
   createdAt           DateTime              @default(now())
+  /// «Нет, пусть лежат» to «take it from the envelope?» (src/lib/finance/envelopes/asks.ts).
+  fundKeptAt          DateTime?
   vatPayment          VatPayment?
   /// One transfer for several documents (outcome `split`). A «new» line with parts lost one of them: only the rest waits.
   parts               BankLinePart[]

@@ -91,7 +91,7 @@ beforeEach(() => {
   window.history.replaceState = (...args) => { replaceState(...args); window.dispatchEvent(new Event("address")) }
   sent = []; asked = []; refuse = null; said.length = 0; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = {
-    "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
+    "GET /api/finance/envelopes/asks": [], "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
     "GET /api/finance/bank-accounts": [{ id: "a1", accountName: "Hesab a1", bankName: "Nümunə Bank", accountNumber: "AZ21-a1", currency: "AZN", isDefault: true, isActive: true }, { id: "a9", accountName: "Köhnə", bankName: "Başqa Bank", currency: "AZN", isDefault: false, isActive: false }],
     "POST /api/finance/bank/lines/sure": { done: 1, confirmed: ["s1"], skipped: [] },
   }
@@ -352,6 +352,16 @@ describe("the questions", () => {
       expect(text("money-parts")).toBe(`${w.split.divided}HF-101300,00 ₼HF-102500,00 ₼${w.cat.advance}200,00 ₼`)
       expect([...find("money-parts")!.querySelectorAll("a")].map((one) => one.getAttribute("href"))).toEqual(["/invoices/101", "/invoices/102"])
     })
+  })
+
+  it("asks about an envelope the bank's payment was kept in, and only of those who may answer", async () => {
+    answers["GET /api/finance/envelopes/asks"] = [{ lineId: "l-1", envelopeId: "f-tax", envelope: "Vergilər", sum: 1840, take: 1840, currency: "AZN", on: "2026-12-27", who: "Dövlət Vergi Xidməti", category: "tax", what: null }]
+    await show("/finance/bank")
+    expect(container.textContent!.replace(/\s+/g, " ")).toContain("1 840,00 ₼ «Vergilər» zərfindən götürülsün?")
+    answers["GET /api/finance/envelopes/asks"] = []
+    await press(container.querySelector('[data-testid="ask-keep"]'))
+    expect(sent.at(-1)).toMatchObject({ method: "POST", path: "/api/finance/envelopes/asks/l-1", body: { answer: "keep" } })
+    expect(container.querySelector('[data-testid="ask-keep"]')).toBeNull()
   })
 
   it("a reader sees the questions and answers nothing", async () => {

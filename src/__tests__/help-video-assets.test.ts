@@ -186,7 +186,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
   })
   it("the finance panel plays both whole ways and then every screen; the screens with an address play their own film", () => {
     // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы».
-    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "invoices", "finance-receivables", "finance-recurring", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-forecast", "finance-what-if", "finance-letter", "finance-funds"]
+    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "invoices", "finance-receivables", "finance-recurring", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-forecast", "finance-what-if", "finance-letter"]
     for (const locale of LOCALES) {
       const overview = getHelpVideoForPath("/finance", locale)!
       expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)

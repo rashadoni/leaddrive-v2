@@ -150,6 +150,8 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270221090000_bank_statements/migration.sql"), "utf8"))
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270409090000_expense_answers/migration.sql"), "utf8"))
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270412113000_bank_line_parts/migration.sql"), "utf8"))
+    // The column «Ayrılmış pul» added to the lines, with nothing of its own tables.
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270418090000_fund_envelopes/migration.sql"), "utf8").match(/^ALTER TABLE "bank_statement_lines" .*;$/m)![0])
     sql(scratch!.adminDb, organizationForeignKeys())
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}";

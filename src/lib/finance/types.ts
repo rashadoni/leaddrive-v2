@@ -143,89 +143,6 @@ export interface UpdateBillInput extends Partial<Omit<BillInput, "status">> {
   status?: string
 }
 
-// Fund types
-export interface Fund {
-  id: string
-  name: string
-  description?: string | null
-  targetAmount?: number | null
-  targetAmountExact?: string | null
-  currentBalance: number
-  currentBalanceExact?: string
-  /** Which number currentBalance is: see src/lib/finance/fund-balance-source.ts. */
-  balanceSource?: "kafka" | "kafka-catching-up" | "crm"
-  currency: string
-  color?: string | null
-  isActive: boolean
-  createdAt: string
-  transactions?: FundTransaction[]
-  rules?: FundRule[]
-}
-
-export interface FundTransaction {
-  id: string
-  fundId: string
-  type: string
-  amount: number
-  amountExact?: string
-  description?: string | null
-  relatedType?: string | null
-  relatedId?: string | null
-  createdAt: string
-}
-
-export interface FundTransactionMutationResult extends FundTransaction {
-  balance: number
-  balanceExact: string
-  eventId: string
-  aggregateVersion: number
-}
-
-export interface FundRule {
-  id: string
-  fundId: string
-  name: string
-  triggerType: string
-  /** A share: 0.1 is 10%. */
-  percentage?: number | null
-  fixedAmount?: number | null
-  isActive: boolean
-  /** Can it run at all (src/lib/finance/fund-rules.ts): an old «when an invoice is paid» rule never said how much. */
-  runs?: boolean
-  legacy?: boolean
-  /** A monthly rule's first 1st, YYYY-MM-DD. */
-  startsOn?: string | null
-  /** What it has put in so far. */
-  deposits?: { count: number; total: number; lastAt: string; lastAmount: number } | null
-}
-
-export interface CreateFundInput {
-  name: string
-  description?: string
-  targetAmount?: string | number
-  currency?: string
-  color?: string
-  /** Stable across transport retries; regenerate only after success or edits. */
-  idempotencyKey: string
-}
-
-export interface CreateFundTransactionInput {
-  fundId: string
-  type: string
-  amount: string | number
-  description?: string
-  /** Stable across transport retries; regenerate only after success or edits. */
-  idempotencyKey: string
-}
-
-export interface CreateFundRuleInput {
-  fundId: string
-  name: string
-  triggerType: string
-  percentage?: number
-  fixedAmount?: number
-}
-
 // Receivables types
 export interface ReceivablesData {
   currency: string
@@ -322,12 +239,6 @@ export interface PaymentOrdersStats {
   totalExecuted: number
   /** Money on its way (waiting for approval or approved) and already paid, each currency on its own. */
   byCurrency: Array<{ currency: string; toPay: number; executed: number }>
-}
-
-export interface FundBalanceSourceState {
-  /** The organization has a running Kafka shadow build of its Fund balances. */
-  available: boolean
-  source: "crm" | "kafka"
 }
 
 // ─── Bank statements (lib/finance/bank-statement) ─────────────────────────────
