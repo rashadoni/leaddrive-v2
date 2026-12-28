@@ -27838,6 +27838,8 @@ model ErpDocument {
   restoreVat     Boolean   @default(false)
   /// The order of the workshop a «Отчёт производства за смену» (card 047a) hands over; the key is in the migration.
   productionOrderId String?
+  /// The employee money is given to, or whose report it is (card 047i); the key is in the migration.
+  personId       String?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27887,6 +27889,8 @@ model ErpDocumentLine {
   normQuantity   Decimal? @db.Decimal(15, 3)
   specId         String?
   specVersion    Int?
+  /// «Çek» of a line of «Avans hesabatı» (card 047i): the number of the receipt.
+  paper          String   @default("")
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
@@ -28162,6 +28166,41 @@ model ErpAsset {
   @@id([organizationId, id])
   @@index([organizationId, legalEntityId], map: "erp_assets_legal_entity_idx")
   @@map("erp_assets")
+}
+
+/// «Физические лица» (card 047i): who may be given money of the company. One name once (index of the migration).
+model ErpPerson {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  userId         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@map("erp_people")
+}
+
+/// What an employee spent beside the goods (card 047i): "expense" — and what for; "supplier" — a debt of ours he paid. The goods stand in erp_document_lines.
+model ErpReportLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  part           String
+  /// fuel | transport | hotel | food | office | repair | other
+  spentOn        String  @default("")
+  name           String  @default("")
+  paper          String  @default("")
+  amount         Decimal @db.Decimal(18, 2)
+  vatRate        String  @default("none")
+  vat            Decimal @default(0) @db.Decimal(18, 2)
+  costAccount    String?
+  costItemId     String?
+  counterpartyId String?
+  contractId     String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_report_lines")
 }
 
 /// How the thing wears out and whose expense that is, from a month on (ERP card 047h).

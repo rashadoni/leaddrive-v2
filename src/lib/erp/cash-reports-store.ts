@@ -95,9 +95,10 @@ async function readMoneyPapers(orgId: string, ids: readonly string[]): Promise<R
   if (!ids.length) return {}
   const papers = await readPapers(orgId, ids)
   const rows = (await prisma.$queryRaw`
-    SELECT d."id", COALESCE(p."name", '') AS "party" FROM "erp_documents" d
+    SELECT d."id", COALESCE(p."name", h."name", '') AS "party" FROM "erp_documents" d
       LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
       LEFT JOIN "companies" p ON p."organizationId" = d."organizationId" AND p."id" = COALESCE(d."counterpartyId", o."counterpartyId")
+      LEFT JOIN "erp_people" h ON h."organizationId" = d."organizationId" AND h."id" = COALESCE(d."personId", o."personId")
      WHERE d."organizationId" = ${orgId} AND d."id" = ANY(${[...new Set(ids)]}::text[])`) as { id: string; party: string }[]
   return Object.fromEntries(rows.flatMap((row) => (papers[row.id] ? [[row.id, { ...papers[row.id], party: row.party }]] : [])))
 }

@@ -111,11 +111,11 @@ export async function countNotReflected(orgId: string): Promise<number> {
 export interface Affected { count: number; from: string | null; to: string | null; days: { day: string; count: number }[]; documents: WaitingDocument[] }
 /** Which facts ask this role; one whose document names the account itself asks nothing. */
 const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = {
-  stock: ["purchase.goods", "sale.cost", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "return.cost", "production.output", "production.material", "production.waste", "asset.taken", "asset.back"], expense: ["sale.cost"], income: ["sale.revenue"],
-  inputVat: ["purchase.vat", "vat.offset", "vat.restore", "return.restore"], saleVat: ["return.vatExpense"], supplier: ["return.debt", "return.advance", "purchase.goods", "purchase.service", "purchase.vat", "payment.supplier", "receipt.supplier", "advance.supplier", "adjust.advanceOut", "adjust.debts"],
+  stock: ["purchase.goods", "sale.cost", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "return.cost", "production.output", "production.material", "production.waste", "asset.taken", "asset.back", "accountable.goods"], expense: ["sale.cost"], income: ["sale.revenue"],
+  inputVat: ["purchase.vat", "vat.offset", "vat.restore", "return.restore", "accountable.vat", "accountable.vatLost"], saleVat: ["return.vatExpense"], supplier: ["accountable.supplier", "return.debt", "return.advance", "purchase.goods", "purchase.service", "purchase.vat", "payment.supplier", "receipt.supplier", "advance.supplier", "adjust.advanceOut", "adjust.debts"],
   customer: ["return.vat", "return.owed", "sale.revenue", "sale.vat", "receipt.customer", "payment.customer", "advance.customer", "adjust.advance", "adjust.debts", "adjust.writeoff"],
-  advanceOut: ["payment.supplierAdvance", "receipt.supplierAdvance", "advance.supplier", "adjust.advanceOut", "return.advance"], advanceIn: ["return.owed", "receipt.customerAdvance", "payment.customerAdvance", "advance.customer", "adjust.advance"],
-  money: ["payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "transfer.money"],
+  advanceOut: ["accountable.supplierAdvance", "payment.supplierAdvance", "receipt.supplierAdvance", "advance.supplier", "adjust.advanceOut", "return.advance"], advanceIn: ["return.owed", "receipt.customerAdvance", "payment.customerAdvance", "advance.customer", "adjust.advance"],
+  money: ["payment.accountable", "receipt.accountable", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "transfer.money"],
 }
 
 export async function affectedByRule(orgId: string, input: AccountRuleInput): Promise<Affected> {

@@ -59,6 +59,8 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       case "budgetPaymentKinds": return facts.kind.startsWith("opening.budget") ? facts.costItemId : null
       // «Əsas vəsaitlər»: the thing itself (card 047h).
       case "fixedAssets": return facts.kind.startsWith("asset.") ? facts.otherDocumentId ?? null : null
+      // «Təhtəlhesab şəxs» (card 047i).
+      case "employees": return facts.kind.includes("accountable") ? facts.otherDocumentId ?? null : null
       case "cashFlowItems": return role === "money" ? facts.cashFlowItemId ?? null : null
       default: return null
     }

@@ -15,10 +15,10 @@ export const comesIn = (kind: MoneyKind): boolean => kind === "bank_in" || kind 
 
 /** «Вид операции» of each document, in the program's order: the ones of the first version. */
 export const MONEY_OPERATIONS = {
-  bank_in: ["customer_payment", "supplier_refund", "other_settlement", "from_own_account", "cash_deposit", "other_in"],
-  bank_out: ["supplier_payment", "customer_refund", "tax", "other_settlement", "own_transfer", "cash_withdrawal", "bank_fee", "other_out"],
-  cash_in: ["customer_payment", "from_bank"],
-  cash_out: ["supplier_payment", "customer_refund", "to_bank", "other_out"],
+  bank_in: ["customer_payment", "supplier_refund", "other_settlement", "from_own_account", "cash_deposit", "accountable_back", "other_in"],
+  bank_out: ["supplier_payment", "customer_refund", "tax", "other_settlement", "own_transfer", "cash_withdrawal", "accountable_given", "bank_fee", "other_out"],
+  cash_in: ["customer_payment", "from_bank", "accountable_back"],
+  cash_out: ["supplier_payment", "customer_refund", "to_bank", "accountable_given", "other_out"],
 } as const satisfies Record<MoneyKind, readonly string[]>
 export type MoneyOperation = (typeof MONEY_OPERATIONS)[MoneyKind][number]
 
@@ -28,7 +28,7 @@ export type MoneyOperation = (typeof MONEY_OPERATIONS)[MoneyKind][number]
  */
 const ITEM_OF: Partial<Record<MoneyOperation, CashItemKey>> = {
   supplier_payment: "supplier_payment", customer_payment: "customer_payment", customer_refund: "customer_refund", supplier_refund: "supplier_refund",
-  tax: "other_taxes", own_transfer: "own_transfer", from_own_account: "own_transfer", bank_fee: "bank_fees", other_in: "other_income", other_out: "other_expenses",
+  tax: "other_taxes", own_transfer: "own_transfer", from_own_account: "own_transfer", bank_fee: "bank_fees", other_in: "other_income", other_out: "other_expenses", accountable_given: "accountable_given", accountable_back: "accountable_back",
   // Money that only changes its place among ours, the document that writes it and its pair alike (rules D-23, D-23a).
   cash_deposit: "own_transfer", cash_withdrawal: "own_transfer", from_bank: "own_transfer", to_bank: "own_transfer",
 }
