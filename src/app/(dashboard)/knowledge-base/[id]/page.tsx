@@ -22,12 +22,12 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { KbArticleForm } from "@/components/kb-article-form"
+import { ArticleText } from "@/components/support/article-text"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { sanitizeRichHtml } from "@/lib/sanitize"
 
 type ArticleStatus = "published" | "draft"
 
@@ -258,10 +258,7 @@ export default function KbArticleDetailPage() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
         <article data-testid="knowledge-article-content" className="min-w-0 rounded-xl border bg-card p-4 sm:p-6">
           {article.content ? (
-            <div
-              className="prose prose-sm max-w-[72ch] dark:prose-invert"
-              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(article.content) }}
-            />
+            <ArticleText content={article.content} />
           ) : (
             <div className="py-10 text-center text-sm text-muted-foreground">{t("articleHasNoContent")}</div>
           )}
