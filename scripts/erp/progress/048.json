@@ -1,0 +1,15 @@
+{
+ "key": "048",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/048-express-check-and-1c-reconciliation",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/048-express-check-and-1c-reconciliation"
+   }
+  ]
+ }
+}
