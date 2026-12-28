@@ -37,6 +37,10 @@
 | `accounting-entries` | «Uçotda nə yazılıb» | что записал документ, запись руками, отмена |
 | `accounting-reports` | «Nəyi bilmək istəyirsiniz?» | отчёты вопросами, откуда цифра |
 | `accounting-vat` | «Ayın ƏDV-si» | сколько бюджету и что зачитывается |
+| `accounting-month` | «Ayın bağlanması» | проверить, закрыть, запретить правки |
+| `accounting-month-open` | «Ayı açaq?» | ошибка в закрытом месяце: когда открывать, а когда хватит документа нового |
+| `accounting-compare` | «Ay düz gəlirmi?» | цифры прежней программы рядом, разница и её причина, подпись |
+| `accounting-express` | «Uçotda hər şey qaydasındadırmı?» | вопросы к учёту одной кнопкой и каждую ночь |
 | `accounting-people` | «Kim nə edir» | работа вместо галочек |
 
 **Суммы и дни голоса — на 28.12.2026**: опоздания считаются от дня съёмки. Снимать этим днём (`day` в workflow) или переписать фразы.
