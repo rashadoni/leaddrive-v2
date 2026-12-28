@@ -119,7 +119,7 @@ export function PlanWidget({ invoice, state, answered, held, canWrite, mayForAll
             </li>
           )}
         </ul>
-        {answered && !over && (
+        {answered && !held && !over && (
           <div className="grid gap-2.5 rounded-2xl bg-amber-50 p-4 dark:bg-amber-500/15" data-testid="plan-hold">
             <b className="text-[15px] font-semibold leading-snug">{hold("ask")}</b>
             {canWrite && <div className="flex flex-wrap gap-2">

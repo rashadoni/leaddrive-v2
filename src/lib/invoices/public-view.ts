@@ -7,14 +7,35 @@ import type { InvoiceItem } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { organizationToday } from "@/lib/finance/today"
+import type { InvoiceAnswer } from "@/lib/invoices/answers"
 import { readAnswers } from "@/lib/invoices/answers-store"
 import { publicLogoPath } from "@/lib/invoices/logo-link"
-import { sellerOf } from "@/lib/invoices/screen-data"
-import { sheetLanguage } from "@/lib/invoices/sheet-words"
+import { sellerOf, type InvoiceSeller } from "@/lib/invoices/screen-data"
+import { sheetLanguage, type SheetLanguage } from "@/lib/invoices/sheet-words"
 import { vatPercent } from "@/lib/invoices/vat-rate"
 import { onlinePaymentAvailability } from "@/lib/payments/kapitalbank/invoice-checkout"
 
-export async function publicInvoiceView(orgId: string, invoiceId: string, now = new Date()) {
+/** As the page receives it: a moment is its ISO text. */
+export interface PublicInvoice {
+  seller: InvoiceSeller
+  invoiceNumber: string; title: string | null; status: string
+  issueDate: string; dueDate: string | null; paidAt: string | null
+  /** The company's own day. */
+  today: string
+  customer: string | null; customerVoen: string | null
+  currency: string; documentLanguage: SheetLanguage
+  subtotal: number; discountAmount: number; /** In per cent; null — without VAT. */ vat: number | null; taxAmount: number
+  totalAmount: number; paidAmount: number; balanceDue: number
+  notes: string | null; terms: string | null; footer: string | null
+  items: { name: string; description: string | null; quantity: number; unitPrice: number; discount: number; total: number }[]
+  onlinePayment: { available: true; amount: number; currency: string } | { available: false; reason: string }
+  /** Their word on the money, while it stands: «we have paid» (and what the company wrote back) or the day they named. */
+  word: InvoiceAnswer | null
+  /** Their questions with the answers, the newest first. */
+  questions: InvoiceAnswer[]
+}
+
+export async function publicInvoiceView(orgId: string, invoiceId: string, now = new Date()): Promise<PublicInvoice | null> {
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, organizationId: orgId },
     include: { items: { orderBy: { sortOrder: "asc" } }, company: { select: { name: true } }, contact: { select: { fullName: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } },
@@ -35,9 +56,9 @@ export async function publicInvoiceView(orgId: string, invoiceId: string, now = 
     invoiceNumber: invoice.invoiceNumber,
     title: invoice.title,
     status: invoice.status,
-    issueDate: invoice.issueDate,
-    dueDate: invoice.dueDate,
-    paidAt: invoice.paidAt,
+    issueDate: invoice.issueDate.toISOString(),
+    dueDate: invoice.dueDate?.toISOString() ?? null,
+    paidAt: invoice.paidAt?.toISOString() ?? null,
     today,
     customer: invoice.company?.name ?? invoice.contact?.fullName ?? invoice.recipientName,
     customerVoen: invoice.voen,
@@ -60,13 +81,10 @@ export async function publicInvoiceView(orgId: string, invoiceId: string, now = 
       total: decimalToNumber(item.total),
     })),
     onlinePayment: onlinePayment.available
-      ? { available: true as const, amount: onlinePayment.amount, currency: onlinePayment.currency }
-      : { available: false as const, reason: onlinePayment.reason },
-    /** Their word on the money, while it stands: «we have paid» (and what the company wrote back) or the day they named. */
+      ? { available: true, amount: onlinePayment.amount, currency: onlinePayment.currency }
+      : { available: false, reason: onlinePayment.reason },
     word,
-    /** Their questions with the answers, the newest first. */
     questions: answers.filter((one) => one.kind === "question").slice(0, 10),
   }
 }
-export type PublicInvoice = NonNullable<Awaited<ReturnType<typeof publicInvoiceView>>>
 

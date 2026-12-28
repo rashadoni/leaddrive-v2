@@ -21,10 +21,6 @@ import { sheetHex, sheetLetter } from "@/lib/invoices/look"
 import type { PublicInvoice } from "@/lib/invoices/public-view"
 import { cn } from "@/lib/utils"
 
-/** As JSON brings it: a moment is a string. */
-type Wire<T> = T extends Date ? string : T extends (infer One)[] ? Wire<One>[] : T extends object ? { [Key in keyof T]: Wire<T[Key]> } : T
-type Shown = Wire<PublicInvoice>
-
 export default function PublicInvoicePage() {
   return <Suspense fallback={null}><CustomerPage /></Suspense>
 }
@@ -34,7 +30,7 @@ function CustomerPage() {
   const returned = useSearchParams().get("payment")
   const { t, locale } = usePageWords()
   const bank = useTranslations("onlinePayment")
-  const [invoice, setInvoice] = useState<Shown | null>(null)
+  const [invoice, setInvoice] = useState<PublicInvoice | null>(null)
   const [state, setState] = useState<"loading" | "shown" | "missing">("loading")
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState("")
@@ -85,7 +81,7 @@ function CustomerPage() {
   )
 }
 
-function Body({ invoice, token, returned, paying, payError, onPay, reload }: { invoice: Shown; token: string; returned: string | null; paying: boolean; payError: string; onPay: () => void; reload: () => Promise<void> }) {
+function Body({ invoice, token, returned, paying, payError, onPay, reload }: { invoice: PublicInvoice; token: string; returned: string | null; paying: boolean; payError: string; onPay: () => void; reload: () => Promise<void> }) {
   const { t, locale } = usePageWords()
   const bank = useTranslations("onlinePayment")
   const off = invoice.status === "cancelled" || invoice.status === "refunded"
@@ -103,7 +99,7 @@ function Body({ invoice, token, returned, paying, payError, onPay, reload }: { i
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={seller.logo} alt="" className="max-h-[52px] max-w-[150px] rounded-lg bg-white object-contain" data-testid="public-invoice-logo" />
           : <span aria-hidden className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[15px] bg-[var(--sheet)] text-[23px] font-extrabold text-white">{sheetLetter(seller.name)}</span>}
-        <div className="min-w-0 flex-[1_1_200px]">
+        <div className="min-w-0 flex-[1_1_130px]">
           <b className="block text-[17px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] @[840px]:text-[19px]">{seller.name}</b>
           {invoice.customer && <span className={cn("block text-sm [overflow-wrap:anywhere]", MUTED)}>{t("for", { name: invoice.customer })}</span>}
         </div>
@@ -123,17 +119,17 @@ function Body({ invoice, token, returned, paying, payError, onPay, reload }: { i
           {paid || off ? null : again ? (
             <>
               <Tell key={again} token={token} today={today} start={again} onSent={sent} />
-              <Ways invoice={invoice as unknown as PublicInvoice} paying={paying} payError={payError} onPay={onPay} />
+              <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />
             </>
           ) : word ? (
             <>
               <Said token={token} today={today} seller={seller.name} word={word} onChange={async () => { await reload(); setAgain(word.kind) }} onAgain={() => setAgain("paid")} />
               {/* «We have paid»: nothing more to pay by — until the company writes that the money is not there. */}
-              {(word.kind === "later" || word.state === "answered") && <Ways invoice={invoice as unknown as PublicInvoice} paying={paying} payError={payError} onPay={onPay} />}
+              {(word.kind === "later" || word.state === "answered") && <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />}
             </>
           ) : (
             <>
-              <Ways invoice={invoice as unknown as PublicInvoice} paying={paying} payError={payError} onPay={onPay} />
+              <Ways invoice={invoice} paying={paying} payError={payError} onPay={onPay} />
               <Tell token={token} today={today} onSent={sent} />
             </>
           )}
@@ -158,7 +154,7 @@ function Body({ invoice, token, returned, paying, payError, onPay, reload }: { i
 }
 
 /** The big card in the company's colour: what is left and till when. */
-function Due({ invoice, paid, off }: { invoice: Shown; paid: boolean; off: boolean }) {
+function Due({ invoice, paid, off }: { invoice: PublicInvoice; paid: boolean; off: boolean }) {
   const { t, money, day } = usePageWords()
   const due = invoice.dueDate?.slice(0, 10) ?? null
   const left = due ? Math.round((Date.parse(`${due}T00:00:00.000Z`) - Date.parse(`${invoice.today}T00:00:00.000Z`)) / 86_400_000) : null

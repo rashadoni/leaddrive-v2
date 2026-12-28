@@ -20,14 +20,16 @@ export const LINK = cn("inline-flex min-h-11 items-center gap-2 rounded-md text-
 const CHOICE = cn("inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--ed)] bg-[var(--cd)] px-4 py-1.5 text-[14.5px] font-semibold transition-colors hover:border-[var(--tx)] aria-pressed:border-[var(--tx)] aria-pressed:bg-[color-mix(in_srgb,var(--sheet)_9%,var(--cd))] aria-pressed:shadow-[inset_0_0_0_1px_var(--tx)]", RING)
 export const INPUT = cn("min-h-12 w-full rounded-xl border border-[var(--ed)] bg-[var(--cd)] px-3.5 py-2.5 text-base text-[var(--ik)] placeholder:text-[var(--mt)] dark:[color-scheme:dark]", RING)
 
+const HALF_YEAR = 182 * 86_400_000
+
 export function usePageWords() {
   const t = useTranslations("invoicePage")
   const locale = useLocale()
   return {
     t, locale,
     money: (amount: number, currency: string) => sumText(amount, currency, locale),
-    /** «12 yanvar»; another year than the company's own today is named. */
-    day: (value: string, today: string) => formatDate(`${value.slice(0, 10)}T00:00:00.000Z`, locale, { day: "numeric", month: "long", timeZone: "UTC", ...(value.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) }),
+    /** «12 yanvar», in English «12 January» as the sheet beside writes it; the year is named only of a day far from the company's today. */
+    day: (value: string, today: string) => formatDate(`${value.slice(0, 10)}T00:00:00.000Z`, locale === "en" ? "en-GB" : locale, { day: "numeric", month: "long", timeZone: "UTC", ...(Math.abs(Date.parse(value.slice(0, 10)) - Date.parse(today)) < HALF_YEAR ? {} : { year: "numeric" }) }),
   }
 }
 export type PageWords = ReturnType<typeof usePageWords>

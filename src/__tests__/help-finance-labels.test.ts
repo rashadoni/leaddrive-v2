@@ -7,12 +7,12 @@ import { describe, expect, it } from "vitest"
 
 const wordsIn = (node: unknown): string[] => (typeof node === "string" ? [node] : node && typeof node === "object" ? Object.values(node).flatMap(wordsIn) : [])
 
-describe("the help of the panel, of «Bank», of «E-qaimə», of WhatsApp reminders, of the money set aside and of the settings", () => {
+describe("the help of the panel, of «Bank», of «E-qaimə», of WhatsApp reminders, of the money set aside, of the settings and of an invoice", () => {
   for (const locale of ["az", "ru", "en"]) {
     it(`names what is on the screen (${locale})`, () => {
       const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
-      const onScreen = new Set([...wordsIn(messages.bankBoard), ...wordsIn(messages.finance.panel), messages.nav.finance, "Excel", ...wordsIn(messages.financeBooks), ...wordsIn(messages.eqaimeBoard), ...wordsIn(messages.invoiceWhatsapp), ...wordsIn(messages.setAside), ...wordsIn(messages.financeSettings)])
-      for (const slug of ["finance-bank", "finance-overview", "finance-e-qaime", "invoice-whatsapp", "finance-funds", "finance-settings"]) {
+      const onScreen = new Set([...wordsIn(messages.bankBoard), ...wordsIn(messages.finance.panel), messages.nav.finance, "Excel", ...wordsIn(messages.financeBooks), ...wordsIn(messages.eqaimeBoard), ...wordsIn(messages.invoiceWhatsapp), ...wordsIn(messages.setAside), ...wordsIn(messages.financeSettings), ...wordsIn(messages.invoiceBoard), ...wordsIn(messages.invoicePage), messages.nav.invoices, "PDF"])
+      for (const slug of ["finance-bank", "finance-overview", "finance-e-qaime", "invoice-whatsapp", "finance-funds", "finance-settings", "invoice-detail"]) {
         const article = readFileSync(`src/content/help/${slug}/${locale}.tsx`, "utf8")
         const named = [...article.matchAll(/<HelpKey>([^<]+)<\/HelpKey>|term="([^"]+)"/g)].map((match) => (match[1] ?? match[2]).replaceAll("&apos;", "'"))
         expect(named.length, slug).toBeGreaterThan(10)

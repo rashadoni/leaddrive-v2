@@ -133,6 +133,80 @@ describe("the invoice's card", () => {
     expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/remind", body: { channel: "email", message: text.value } }])
   })
 
+  describe("what the customer said on the page of the invoice", () => {
+    const word = (over: Record<string, unknown>) => ({ id: "ans-1", kind: "paid", state: "open", day: "2026-12-26", text: null, file: null, reply: null, repliedAt: null, at: "2026-12-27T06:00:00.000Z", ...over })
+    const owed = (answers: unknown[], over: Record<string, unknown> = {}) => invoiceOf({ dueDate: "2026-12-15T00:00:00.000Z", today: "2026-12-27", answers, reminderPlan: { on: true, days: [3] }, ...over })
+
+    it("«we have paid»: their file, the statement first, the payment starts with their day, and the plan waits", async () => {
+      invoice = owed([word({ file: "platezhka.pdf" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe(board.card.said.paid)
+      expect(byId("card-hero")!.textContent).toContain("День оплаты: 26 декабря.")
+      expect(byId("card-said-file")!.getAttribute("href")).toBe("/api/v1/invoices/inv-1/answers/ans-1/file")
+      expect(byId("card-statement")!.getAttribute("href")).toBe("/finance/bank?job=bank-statement")
+      expect(byId("plan-held")!.textContent).toBe(board.plan.saidHolds)
+      expect(byId("card-history")!.textContent).toContain(board.history.saidPaid)
+      await press(byId("card-pay"))
+      expect(document.body.querySelector<HTMLInputElement>('[data-testid="card-hero"] input[type="date"]')!.value).toBe("2026-12-26")
+    })
+
+    it("«the money has not come» is ready in the language of the invoice and may be changed", async () => {
+      invoice = owed([word({})], { documentLanguage: "en" })
+      answer = (_method, path) => (path.endsWith("/answers/ans-1") ? { status: 200, body: { success: true, data: { mailedTo: "client@numune.az", mailFailed: false } } } : null)
+      await show(InvoicePage)
+      await press(byId("card-no-money"))
+      const field = document.body.querySelector<HTMLTextAreaElement>('[data-testid="card-reply"] textarea')!
+      expect(field.value).toContain("The money has not reached our account yet.")
+      await type(field, "Please check.")
+      await press(byId("card-reply-send"))
+      expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/answers/ans-1", body: { text: "Please check." } }])
+      expect(said).toEqual(["Отправлено: client@numune.az"])
+    })
+
+    it("a question is quoted and answered at once; an empty answer is not sent; one taken by a colleague is said", async () => {
+      invoice = owed([word({ kind: "question", day: null, text: "Сумма верна?" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe(board.card.said.question)
+      expect(byId("card-said")!.textContent).toContain("«Сумма верна?»")
+      await press(byId("card-reply-send"))
+      expect(byId("card-reply")!.textContent).toContain(board.refused.ANSWER_TEXT)
+      answer = (_method, path) => (path.endsWith("/answers/ans-1") ? { status: 409, body: { error: "x", code: "ANSWER_TAKEN" } } : null)
+      await type(document.body.querySelector<HTMLTextAreaElement>('[data-testid="card-reply"] textarea')!, "Да")
+      await press(byId("card-reply-send"))
+      expect(byId("card-reply")!.textContent).toContain(board.refused.ANSWER_TAKEN)
+    })
+
+    it("a named day is waited for; once it has passed the card says so and offers to remind", async () => {
+      invoice = owed([word({ kind: "later", day: "2026-12-29" })])
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Клиент заплатит 29 декабря")
+      expect(byId("plan-held")).not.toBeNull()
+      invoice = owed([word({ kind: "later", day: "2026-12-26" })])
+      await remount(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Не заплатил в обещанный день: 26 декабря")
+      expect(byId("card-remind")).not.toBeNull()
+      expect(byId("plan-held")).toBeNull()
+    })
+
+    it("a payment recorded after the word, and an answered one, leave the card as it was", async () => {
+      invoice = owed([word({})], { paidAmount: 26, balanceDue: 1000, status: "partially_paid", payments: [{ id: "p", amount: 26, paymentMethod: "cash", paymentDate: "2026-12-27", reference: null, notes: null, createdAt: "2026-12-27T09:00:00.000Z" }] })
+      await show(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Оплата опаздывает на 12 дней")
+      invoice = owed([word({ state: "answered", reply: "Денег нет", repliedAt: "2026-12-27T08:00:00.000Z" })])
+      await remount(InvoicePage)
+      expect(byId("card-state")!.textContent).toBe("Оплата опаздывает на 12 дней")
+      expect(byId("card-history")!.textContent).toContain(board.history.replied)
+    })
+
+    it("who only reads invoices sees the words and answers nothing", async () => {
+      session.data.user.role = "sales"
+      invoice = owed([word({ kind: "question", day: null, text: "Сумма верна?" })])
+      await show(InvoicePage)
+      expect(byId("card-said")!.textContent).toContain("Сумма верна?")
+      expect(byId("card-reply")).toBeNull()
+    })
+  })
+
   it("«Make a copy» opens the copy", async () => {
     answer = (method, path) => (path.endsWith("/duplicate") && method === "POST" ? { status: 201, body: { success: true, data: { id: "inv-2" } } } : null)
     await show(InvoicePage)

@@ -312,7 +312,7 @@ const picturesIn = (pdf: Buffer) => (pdf.toString("latin1").match(/\/SMask \d+ 0
       as("manager")
       const both = await Promise.all([press({ overdue: { enabled: true, channels: ["inApp"] } }), press({ billPayments: { enabled: false, channels: [] } }), press({ advance: { daysBeforeDeadline: 3 } }), press({ recipientEmail: "maliyye@co.test" })])
       expect(both.map((one) => one.status)).toEqual([200, 200, 200, 200])
-      expect((await page()).notices).toEqual({ rows: { overdue: ["inApp"], advance: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: [] }, days: 3, email: "maliyye@co.test" })
+      expect((await page()).notices).toEqual({ rows: { overdue: ["inApp"], advance: ["inApp", "telegram"], answers: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: [] }, days: 3, email: "maliyye@co.test" })
       expect(await press({ recipientEmail: "nobody" })).toMatchObject({ status: 400, body: { code: "invalid_email" } })
       as("viewer")
       expect((await press({ overdue: { enabled: false } })).status).toBe(403)
