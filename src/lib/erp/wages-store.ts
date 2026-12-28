@@ -10,7 +10,7 @@ import { OPERATION_KIND } from "@/lib/erp/documents"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { markOperation, readBalances, readOperation, writeOperation, type OperationLine } from "@/lib/erp/operations-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
-import { leftOf, STATE_ACCOUNTS, WAGE_COST_ITEMS, WAGE_DEBTS, wageDay, wageProblem, type WageArticle, type WageMonthInput, type WageUnit } from "@/lib/erp/wages"
+import { leftOf, sameUnits, STATE_ACCOUNTS, WAGE_COST_ITEMS, WAGE_DEBTS, wageDay, wageProblem, type WageArticle, type WageMonthInput, type WageUnit } from "@/lib/erp/wages"
 
 const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.money), SCALE.money)
 const first = (month: string) => new Date(`${month}-01T00:00:00.000Z`)
@@ -33,18 +33,18 @@ async function articles(orgId: string): Promise<Record<WageArticle, string>> {
 const rowOf = (orgId: string, month: string): Promise<Row | null> => prisma.erpWageMonth.findFirst({ where: { organizationId: orgId, month: first(month) } })
 
 /** Where the month stands in the books: not there, there, or taken out of them; `closed` — till which day the books of that day may not be changed. */
-export async function wageEntryOf(orgId: string, month: string, who: { userId: string; closes: boolean }): Promise<{ written: boolean; documentId: string; legalEntityId: string; closed: string | null } | null> {
+export async function wageEntryOf(orgId: string, month: string, who: { userId: string; closes: boolean }): Promise<{ written: boolean; documentId: string; legalEntityId: string; units: WageUnit[]; closed: string | null } | null> {
   const row = await rowOf(orgId, month)
   if (!row) return null
-  return { written: row.takenBackAt === null, documentId: row.documentId, legalEntityId: row.legalEntityId, closed: await closedFor(orgId, { legalEntityId: row.legalEntityId, kind: OPERATION_KIND, date: `${wageDay(month)}T23:59:59` }, who) }
+  return { written: row.takenBackAt === null, documentId: row.documentId, legalEntityId: row.legalEntityId, units: row.units as WageUnit[], closed: await closedFor(orgId, { legalEntityId: row.legalEntityId, kind: OPERATION_KIND, date: `${wageDay(month)}T23:59:59` }, who) }
 }
 
-/** «Записать в бухгалтерию» (rules D-11.1–D-11.5). Pressed again, it answers the same entry; after the month was opened and approved anew, the same document takes the new sums. */
+/** «Записать в бухгалтерию» (rules D-11.1–D-11.5). Pressed again, it answers the same entry; a unit said to do another work, or the month approved anew, and the same document takes the new lines. */
 export async function writeWages(orgId: string, userId: string, input: WageMonthInput, content: string): Promise<{ documentId: string; number: string }> {
   const problem = wageProblem(input)
   if (problem) throw new ErpRefusal("WAGES_WRONG", 400, { problem })
   const before = await rowOf(orgId, input.month)
-  if (before && before.takenBackAt === null) return { documentId: before.documentId, number: (await readOperation(orgId, before.documentId)).number }
+  if (before && before.takenBackAt === null && before.legalEntityId === input.legalEntityId && sameUnits(before.units as WageUnit[], input.units)) return { documentId: before.documentId, number: (await readOperation(orgId, before.documentId)).number }
   const article = await articles(orgId)
   const operation = {
     legalEntityId: input.legalEntityId, date: `${wageDay(input.month)}T23:59:59`, content, comment: "",
@@ -52,7 +52,7 @@ export async function writeWages(orgId: string, userId: string, input: WageMonth
   }
   let card
   if (before) {
-    if ((await readOperation(orgId, before.documentId)).state === "marked") await markOperation(orgId, userId, before.documentId, false, "wages")
+    if (before.takenBackAt && (await readOperation(orgId, before.documentId)).state === "marked") await markOperation(orgId, userId, before.documentId, false, "wages")
     card = await writeOperation(orgId, userId, operation, before.documentId, "wages")
   } else card = await writeOperation(orgId, userId, { ...operation, key: `wages:${input.month}:${input.legalEntityId}`.slice(0, 100) }, undefined, "wages")
   const data = {

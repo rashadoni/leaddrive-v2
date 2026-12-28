@@ -33,6 +33,11 @@ export interface WageMonthInput {
   units: WageUnit[]
   lines: WageLine[]
 }
+/** The units as they were written and as they are now: who does what work, and for how much. */
+export const sameUnits = (one: readonly WageUnit[], two: readonly WageUnit[]) => {
+  const said = (all: readonly WageUnit[]) => all.map((unit) => [unit.name, unit.kind, unit.people, unit.pay, unit.company].join("|")).sort().join("\n")
+  return said(one) === said(two)
+}
 const units = (text: string) => toUnits(text, SCALE.money)
 export const sumOfWages = (parts: readonly string[]) => fromUnits(parts.reduce((all, one) => all + units(one), 0n), SCALE.money)
 export const isWageMonth = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month)

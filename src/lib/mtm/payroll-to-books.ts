@@ -10,7 +10,7 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { ErpRefusal, listLegalEntities } from "@/lib/erp/legal-entity-store"
-import { sumOfWages, WAGE_COSTS, WAGE_DEBTS, type WageMonthInput } from "@/lib/erp/wages"
+import { sameUnits, sumOfWages, WAGE_COSTS, WAGE_DEBTS, type WageMonthInput } from "@/lib/erp/wages"
 import { takeWagesBack, wageEntryOf, writeWages } from "@/lib/erp/wages-store"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
@@ -56,6 +56,8 @@ export interface PayrollEntryView {
   available: boolean
   entities: { id: string; name: string }[]
   written: boolean
+  /** The work of a unit was named anew after the month was written: the entry still stands by the old answer. */
+  changed: boolean
   /** Till which day the books may not be changed: the month cannot be opened again before the accountant opens it there. */
   closed: string | null
 }
@@ -63,17 +65,21 @@ const approved = (actor: AttendanceReviewer, month: unknown, now: Date): Promise
 const who = (actor: AttendanceReviewer) => ({ userId: actor.userId, closes: false })
 
 export async function readPayrollEntry(actor: AttendanceReviewer, month: unknown, now = new Date()): Promise<PayrollEntryView> {
-  const run = await approved(actor, month, now), none = { available: false, entities: [], written: false, closed: null }
+  const run = await approved(actor, month, now), none = { available: false, entities: [], written: false, changed: false, closed: null }
   if (!(await organizationHasModule(actor.organizationId, "accounting"))) return none
   const entities = (await listLegalEntities(actor.organizationId)).map(({ id, name }) => ({ id, name })), entry = await wageEntryOf(actor.organizationId, run.month, who(actor))
-  return entities.length ? { available: true, entities, written: entry?.written ?? false, closed: entry?.closed ?? null } : none
+  if (!entities.length) return none
+  const setting = entry?.written ? await readPayrollBooksSetting(actor.organizationId) : null
+  return { available: true, entities, written: entry?.written ?? false, changed: Boolean(entry && setting && !unknownUnits(slipsOf(run), setting).length && !sameUnits(entry.units, wagesOf(run, setting, entry.legalEntityId).units)), closed: entry?.closed ?? null }
 }
 
 export async function sendPayrollToBooks(actor: AttendanceReviewer, raw: unknown, now = new Date()): Promise<{ ok: true }> {
   const { organizationId, userId } = actor, asked = (raw && typeof raw === "object" ? raw : {}) as { month?: unknown; legalEntityId?: unknown }
   const run = await approved(actor, asked.month, now)
   if (!(await organizationHasModule(organizationId, "accounting"))) return refuse("BOOKS_OFF", 403)
-  const entities = await listLegalEntities(organizationId), entity = asked.legalEntityId ? entities.find((one) => one.id === asked.legalEntityId) : entities.length === 1 ? entities[0] : undefined
+  const entities = await listLegalEntities(organizationId), stands = await wageEntryOf(organizationId, run.month, who(actor))
+  // A month stands with one organization: written once, it stays there.
+  const entity = stands?.written ? entities.find((one) => one.id === stands.legalEntityId) : asked.legalEntityId ? entities.find((one) => one.id === asked.legalEntityId) : entities.length === 1 ? entities[0] : undefined
   if (!entity) return refuse("BOOKS_ENTITY", 400)
   try {
     await writeWages(organizationId, userId, wagesOf(run, await readPayrollBooksSetting(organizationId), entity.id), `Əmək haqqı, ${monthText(run.month)}`)

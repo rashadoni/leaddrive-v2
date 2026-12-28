@@ -47175,6 +47175,10 @@
         "bank_out": "{party}: bankdan ödəniş",
         "cash_in": "{party}: kassaya pul gəldi",
         "cash_out": "{party}: kassadan ödəniş"
+      },
+      "wages": {
+        "text": "Bu, ayın əmək haqqıdır, onu Kadrlar yazıb. Burada yalnız baxmaq olar.",
+        "open": "«Əmək haqqı»nı aç"
       }
     },
     "ledger": {
@@ -56797,7 +56801,9 @@
       "sentAbout": "Ay bir dəfə yazılır. Onu yenidən açsanız, yazı özü geri götürülür.",
       "open": "Mühasibatda aç",
       "closed": "Bu ay mühasibatda {day} tarixinə qədər bağlanıb. Onu burada açmaq üçün əvvəlcə mühasib açmalıdır.",
-      "file": "Başqa proqram üçün fayl lazımdır?"
+      "file": "Başqa proqram üçün fayl lazımdır?",
+      "changed": "Şöbənin nə ilə məşğul olduğunu dəyişmisiniz. Mühasibatda hələ əvvəlki yazıdır.",
+      "again": "Yenidən yaz"
     }
   },
   "personnelPayroll": {

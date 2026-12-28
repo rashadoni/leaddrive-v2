@@ -47179,6 +47179,10 @@
         "bank_out": "{party}: bank payment",
         "cash_in": "{party}: money came to the cash desk",
         "cash_out": "{party}: cash payment"
+      },
+      "wages": {
+        "text": "This is a month of wages written by Personnel. Here it is only read.",
+        "open": "Open Wages"
       }
     },
     "ledger": {
@@ -56801,7 +56805,9 @@
       "sentAbout": "A month is written once. If it is opened again, the entry is taken back by itself.",
       "open": "Open in the books",
       "closed": "The month is closed in the books till {day}. The accountant opens it there first.",
-      "file": "Need a file for another program?"
+      "file": "Need a file for another program?",
+      "changed": "You changed what a department does. The books still hold the earlier entry.",
+      "again": "Write again"
     }
   },
   "personnelPayroll": {
