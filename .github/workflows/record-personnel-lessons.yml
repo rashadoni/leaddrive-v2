@@ -312,13 +312,25 @@ jobs:
           cat "$RUNNER_TEMP/stand.env" >> "$GITHUB_ENV"
           # A key nobody knows: the site signs its notifications with it, and the stand keeps them for the phone in the frame.
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/push.pem" 2>/dev/null
+          # The site from its beginning. What it keeps in memory goes with it: connections to the books it had, the keys of the company.
+          cat > "$RUNNER_TEMP/site.sh" <<'SITE'
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/site.pid" ]; then
+            old="$(cat "$RUNNER_TEMP/site.pid")"
+            kill "$old" 2>/dev/null || true
+            for _ in $(seq 100); do kill -0 "$old" 2>/dev/null || break; sleep 0.1; done
+            kill -9 "$old" 2>/dev/null || true
+          fi
           MTM_PUSH_SERVICE_ACCOUNT="$(node -e 'console.log(JSON.stringify({ project_id: "film", client_email: "film@film.example", private_key: require("fs").readFileSync(process.argv[1], "utf8") }))' "$RUNNER_TEMP/push.pem")"
           export MTM_PUSH_SERVICE_ACCOUNT
           set -a; source "$RUNNER_TEMP/stand.env"; set +a
           cd "$SITE_DIR"
-          NODE_OPTIONS="--require $GITHUB_WORKSPACE/scripts/help-video/events-surveys-film-net.cjs" NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
-          for _ in $(seq 60); do curl -fsS --max-time 5 "$SITE/api/v1/ping" >/dev/null 2>&1 && exit 0; sleep 2; done
+          NODE_OPTIONS="--require $GITHUB_WORKSPACE/scripts/help-video/events-surveys-film-net.cjs" NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js >> "$RUNNER_TEMP/site.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/site.pid"
+          for _ in $(seq 240); do curl -fsS --max-time 5 "$SITE/api/v1/ping" >/dev/null 2>&1 && exit 0; sleep 0.5; done
           tail -40 "$RUNNER_TEMP/site.log"; echo "::error::the site did not start"; exit 1
+          SITE
+          bash "$RUNNER_TEMP/site.sh"
       - name: Film
         env:
           HELP_VIDEO_EMAIL: ${{ env.SECTION == 'warehouse' && 'anbar@numune.example' || env.SECTION == 'accounting' && 'muhasib@numune.example' || env.SECTION == 'finance' && 'kamran@numune.example' || 'nergiz@numune.example' }}
@@ -340,9 +352,8 @@ jobs:
             # Their films press real buttons, so the books go back to what the example made before every one of them.
             server="${DATABASE_URL%/*}/postgres"
             copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$1', '$2') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
-            # The site finds its old connections closed, one question each: a public page that reads the company asks
-            # enough of them before anybody signs in (three sign-ins of four failed without it).
-            wake() { seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/$HELP_VIDEO_ORG_SLUG" || true; }
+            # The site held the books that are gone: signed in or not, it is started again, or the first sign-ins find it broken.
+            wake() { bash "$RUNNER_TEMP/site.sh"; }
             if [ "$SECTION" = accounting ]; then
               # The first balances are entered on empty books, everything else is filmed on three months of them.
               node scripts/help-video/warehouse-film-seed.mjs "$SITE" start
