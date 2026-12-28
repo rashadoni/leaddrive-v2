@@ -1,0 +1,17 @@
+name: Step name probe
+on:
+  push:
+    branches: [claude/step-name-probe]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - id: key
+        run: |
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256 -days 1 -subj /CN=films -keyout k.pem -out public.pem
+          echo "public=$(openssl x509 -in public.pem -outform DER | base64 -w0)" >> "$GITHUB_OUTPUT"
+          openssl x509 -in public.pem -outform DER | sha256sum
+      - name: films-key ${{ steps.key.outputs.public }}
+        run: sleep 60
