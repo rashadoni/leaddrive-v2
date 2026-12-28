@@ -298,6 +298,24 @@ async function template(title, file, lines) {
 }
 const fire = await template("Yanğın təhlükəsizliyi qaydaları", "yangin-tehlukesizliyi.pdf", ["Çıxış yollarını və yanğınsöndürənlərin qarşısını boş saxlayın.", "İşdən çıxanda elektrik cihazlarını söndürün.", "Yanğın olanda 101-ə zəng edin və binanı pilləkənlə tərk edin.", "Təhlükəni görən dərhal rəhbərinə xəbər verir."])
 const house = await template("Daxili intizam qaydaları", "daxili-qaydalar.pdf", ["İş günü saat 09:00-da başlayır, 18:00-da bitir, nahar fasiləsi bir saatdır.", "Gecikən və ya gələ bilməyən əməkdaş rəhbərinə əvvəlcədən xəbər verir.", "Məzuniyyət ərizəsi ən azı iki həftə əvvəl göndərilir.", "Verilən avadanlıq qorunur və işdən çıxanda qaytarılır."])
+// ── Whom the company looks for ───────────────────────────────────────────────────────────────────────────────
+// A storeman, for nine days: somebody at every step of the board. Nobody's number answers, and the days are written after —
+// the page opens a vacancy only today.
+const hiring = (path, body) => hr(`/hiring${path}`, { method: "POST", body }), wanted = (await hr("/hiring/choices")).positions.find((one) => one.name === "Anbardar")
+const search = (await hiring("", { title: "Anbardar", positionId: wanted?.id ?? null, headcount: 1, pay: { from: "600", to: "700" }, wants: ["ready:experience", "ready:fulltime"], about: "", place: "Bakı", leadUserId: null })).id
+const candidate = async (name, digits, source, days, note = "") => { const { id: made } = await hiring(`/vacancies/${search}/candidates`, { name, phone: `+9945000002${digits}`, source, note }); await sql(`UPDATE mtm_candidates SET "createdAt" = $2 WHERE id = $1`, made, at(back(days), "10:20")); await sql(`UPDATE mtm_candidate_events SET at = $2 WHERE "candidateId" = $1`, made, at(back(days), "10:20")); return made }
+const goes = (who, body) => hiring(`/candidates/${who}`, body), soon = CLOCK < "15:20" ? `${TODAY}T16:00` : `${next(1)}T11:00`
+await candidate("Samir Nağıyev", 61, "wa", 1); await candidate("Nurlan Həsənli", 62, "insta", 1)
+const again = await candidate("Murad Əhmədov", 63, "site", 3); await goes(again, { action: "missed" }); await sql(`UPDATE mtm_candidates SET "nextAt" = $2 WHERE id = $1`, again, at(TODAY, "09:00"))
+await goes(await candidate("Aysu Kazımova", 64, "insta", 4), { action: "meet", at: soon })
+const met = await candidate("Emil Qasımov", 65, "site", 6); await goes(met, { action: "meet", at: soon }); await sql(`UPDATE mtm_candidates SET "meetAt" = $2 WHERE id = $1`, met, CLOCK < "11:40" ? at(back(1), "11:00") : at(TODAY, "11:00"))
+await goes(await candidate("Kənan Vəliyev", 66, "team", 7), { action: "offer" }); await goes(await candidate("Pərviz Sultanov", 67, "insta", 8), { action: "reject", reason: "pay" })
+await sql(`UPDATE mtm_vacancies SET "createdAt" = $2 WHERE id = $1`, search, at(back(9), "10:00"))
+await paper.setContent(`<body style="font:15px/1.6 Georgia,serif;margin:60px"><h1 style="font-size:26px;margin:0">Emil Qasımov</h1><p style="margin:4px 0 26px">Anbardar · Bakı · +994 50 000 02 65</p><h2 style="font-size:18px">Təcrübə</h2><p><b>2022–2026</b> · Nümunə Logistika, anbardar<br>Malın qəbulu, sayım, yükləmə. Forklift sürmək hüququ var.</p><p><b>2019–2022</b> · Nümunə Market, satıcı</p><h2 style="font-size:18px">Təhsil</h2><p>Bakı Nümunə Kolleci, 2019</p></body>`)
+const resume = new FormData(); resume.set("input", "{}"); resume.set("file", new Blob([await paper.pdf({ format: "A4" })], { type: "application/pdf" }), "emil-qasimov-cv.pdf")
+const kept = await fetch(`${BASE}/api/v1/mtm/attendance/hiring/candidates/${met}/file`, { method: "POST", headers: { origin: BASE, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: resume })
+if (!kept.ok) throw new Error(`resume: ${kept.status} ${(await kept.text()).slice(0, 300)}`)
+step("candidates")
 await browser.close()
 const READ = ["Aynur Məmmədova", "Orxan Quliyev", "Sevda Cəfərova", "Vüsal Kərimov", "Zaur Nəbiyev", "Rauf Əliyev"]
 await hr("/documents/batch", { method: "POST", body: { savedTemplateId: fire, agentIds: READ.map((name) => id[name]) } })

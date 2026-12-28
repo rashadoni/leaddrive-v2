@@ -21,8 +21,9 @@ import { cn } from "@/lib/utils"
 const SETUP_HREF: Record<HomeSetupKind, string> = {
   customersWithoutPin: "/mtm/customers",
   contactsUnclassified: "/mtm/contacts",
-  // Visit norms live among the implementer's tools on the settings page.
-  noVisitNorms: "/mtm/settings",
+  // Visit norms live among the implementer's tools on the settings page — the tile itself, not the page's top
+  // (audit 2026-12-28: «norma» was nowhere to be found there).
+  noVisitNorms: "/mtm/settings?open=implementer",
 }
 
 const SETUP_KEY = {

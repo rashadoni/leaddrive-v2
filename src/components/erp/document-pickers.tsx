@@ -14,7 +14,7 @@ import { documentDateText, type DocumentKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 /** The item of a line: a search through «Номенклатура». */
-export function ItemPicker({ kind, organization = "", line, disabled, invalid, onPick }: { kind: DocumentKind; /** Whose last purchase the price of what was found is. */ organization?: string; line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
+export function ItemPicker({ kind, organization = "", line, disabled, invalid, onPick }: { kind: DocumentKind; /** Whose last purchase the price of what was found is. */ organization?: string; line: Pick<FormLine, "key" | "itemName">; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
   const t = useTranslations("erpDocuments")
   const [query, setQuery] = useState(line.itemName)
   const [found, setFound] = useState<FoundItem[] | null>(null)

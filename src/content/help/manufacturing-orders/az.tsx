@@ -39,7 +39,17 @@ export default function ManufacturingOrdersHelpAz() {
 
       <HelpCallout kind="tip">Mərhələ çoxdan başlayıbsa, sistem işin nə qədər çəkdiyini soruşur: gecə saatları iş vaxtı sayılmır.</HelpCallout>
 
-      <HelpCallout kind="warning">CRM anbar qalıqlarını saymır: «Var» qeydini usta qoyur.</HelpCallout>
+      <HelpSection title="Şirkətdə «Anbar» varsa">
+        <HelpStep n={1}>
+          <p><HelpKey>Materiallar</HelpKey> bölməsində hər materialdan anbarda nə qədər olduğu və nə qədər gedəcəyi görünür. Anbarda varsa, heç nə qeyd etmək lazım deyil; təchizata yalnız çatmayan gedir.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Sifariş hazırdır — <HelpKey>Anbara ver</HelpKey> basın. Materiallar silinir, hazır mal anbara girir, müştəriyə satış sonra yazılır.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Yalnız bir hissəsi hazırdır? Neçəsinin hazır olduğunu yazın: qalanı sifarişdə gözləyəcək.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpCallout kind="warning">«Anbar» modulu yoxdursa, CRM qalıqları saymır: «Var» qeydini usta qoyur.</HelpCallout>
 
       <HelpCallout kind="security">Satış sifarişin mərhələsini və müddətini görür, maya dəyərini görmür. Mərhələlərə adam təyin edən, müddəti dəyişən və ləğv edən — administrator və menecerdir.</HelpCallout>
     </div>

@@ -32,7 +32,7 @@ export default function ManufacturingReportsHelpEn() {
 
       <HelpCallout kind="tip">If the fact keeps running above the plan, correct the minutes with a new version of the recipe.</HelpCallout>
 
-      <HelpCallout kind="warning">Actual material use is not counted yet: the CRM keeps no stock.</HelpCallout>
+      <HelpCallout kind="warning">This report has no actual material use. If the company keeps “Warehouse”, it stands on the order’s page, in the “Cost” tab.</HelpCallout>
 
       <HelpCallout kind="security">Profit is seen only by those who may see costs.</HelpCallout>
     </div>

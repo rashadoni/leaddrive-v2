@@ -1148,7 +1148,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
         ) : null}
         <MtmResultLine
           aside={scoped ? undefined : <HintValue text={t("hint.asOf")}>
-            {t("asOf", { date: payload?.asOf ?? "—" })}
+            {t("asOf", { date: payload?.asOf ? formatDate(`${payload.asOf.slice(0, 10)}T12:00:00.000Z`, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—" })}
             {payload?.coveragePeriod && showsCoverageColumn ? ` · ${t("coveragePeriodRange", { start: payload.coveragePeriod.start, end: payload.coveragePeriod.end })}` : ""}
           </HintValue>}
         >

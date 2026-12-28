@@ -17,7 +17,7 @@ export default function ProcurementOrdersHelpAz() {
           <HelpDef term="Siyahı">nömrə (PO-0001), təchizatçı, sövdələşmə, status, gözlənilən tarix və məbləğ.</HelpDef>
           <HelpDef term="Süzgəclər"><HelpKey>Açıq</HelpKey>, <HelpKey>Təsdiq gözləyir</HelpKey>, <HelpKey>Yalnız gecikənlər</HelpKey>, <HelpKey>Qəbul edilib</HelpKey>, <HelpKey>Ləğv edilib</HelpKey>, <HelpKey>Hamısı</HelpKey>.</HelpDef>
           <HelpDef term="Statuslar">Qaralama → Təsdiq gözləyir → Təsdiqlənib → Təchizatçıya göndərilib → İstehsaldadır → Yoldadır → Qismən qəbul edilib → Qəbul edilib; həmçinin Rədd edilib və Ləğv edilib.</HelpDef>
-          <HelpDef term="Sifarişin səhifəsi"><HelpKey>Mövqelər</HelpKey> (miqdar, qiymət, məbləğ, nə qədər qəbul edilib), <HelpKey>Təsdiq</HelpKey> (kim, hansı addım) və <HelpKey>Tarixçə</HelpKey>.</HelpDef>
+          <HelpDef term="Sifarişin səhifəsi">yuxarıda — sifarişin indiki vəziyyəti, növbəti addımın düyməsi, tarix və məbləğ. Aşağıda <HelpKey>Mövqelər</HelpKey> (miqdar, qiymət, nə qədər qəbul edilib), <HelpKey>Təsdiq</HelpKey> (kim nə qərar verib), təchizatçının əlaqələri və adlarla <HelpKey>Tarixçə</HelpKey>. Qalan əməliyyatlar, məsələn ləğv, — <HelpKey>Daha çox</HelpKey> düyməsindədir.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -31,14 +31,14 @@ export default function ProcurementOrdersHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Təsdiqlənəndə status «Təsdiqlənib» olur; rədd edilmiş sifariş düzəldilib yeni redaksiya kimi yenidən göndərilə bilər.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p><HelpKey>Təchizatçıya göndərildi</HelpKey> basın. Lazım olsa, <HelpKey>Sifarişin PDF-ini təchizatçıya e-poçtla göndər</HelpKey> işarəsini qoyun, ünvanı və PDF-in dilini seçin.</p>
+          <p><HelpKey>Təchizatçıya göndər</HelpKey> basın. Sifariş məktubla getsin deyə <HelpKey>Sifarişin PDF-ini təchizatçıya e-poçtla göndər</HelpKey> işarəsini saxlayın, ünvanı və PDF-in dilini yoxlayın. İşarə olmasa, məktub getmir: yalnız status dəyişir.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Status «Təchizatçıya göndərilib» olur; məktubun nəticəsi tarixçəyə yazılır. PDF-i istənilən vaxt <HelpKey>PDF</HelpKey> düyməsi ilə açmaq olar.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpSection title="Addım-addım: çatdırılma və qəbul">
         <HelpStep n={1}>
-          <p>Təchizatçı xəbər verdikcə <HelpKey>İstehsaldadır</HelpKey> və <HelpKey>Yoldadır</HelpKey> basın.</p>
+          <p>Təchizatçı xəbər verdikcə <HelpKey>Təchizatçı hazırlamağa başladı</HelpKey> və <HelpKey>Mal göndərilib</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Hər status dəyişikliyi tarixçədə qalır.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -46,12 +46,12 @@ export default function ProcurementOrdersHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Yeni gözlənilən tarix başlıqda görünür; səbəbsiz göndərilmiş sifarişin tarixini dəyişmək olmur.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Mal gələndə <HelpKey>Malı qəbul et</HelpKey> basın və hər mövqe üzrə indi gələn miqdarı yazın.</p>
+          <p>Mal gələndə <HelpKey>Malı qəbul et</HelpKey> basın və hər mövqe üzrə indi gələn miqdarı yazın. Hamısı gəlibsə, <HelpKey>Hamısı gəlib</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">«Qəbul edilib» sütununda məsələn «8 / 12» görünür, status «Qismən qəbul edilib» olur; hamısı gəldikdə — «Qəbul edilib».</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpCallout kind="tip">Tarixi keçmiş, amma hələ qəbul edilməmiş sifarişi sistem hər saat yoxlayır: «Gecikir» qeydi qoyur və sövdələşmənin sahibini, sorğunu yaradanı və təchizatı bir dəfə xəbərdar edir.</HelpCallout>
+      <HelpCallout kind="tip">Gözlənilən günün özündə sifariş hələ gecikmiş sayılmır. Gün bitib, mal qəbul edilməyibsə, sistem bunu hər saat yoxlayır: «Gecikir» qeydi qoyur və sövdələşmənin sahibini, sorğunu yaradanı və təchizatı bir dəfə xəbərdar edir.</HelpCallout>
 
       <HelpCallout kind="warning">Sifarişdən artığını qəbul etmək mümkün deyil. Sövdələşmə göndərildikdən sonra dəyişərsə, sifariş «sövdələşmə dəyişib — yoxlayın» qeydi alır: təchizatçı ilə danışın və «Yoxlanıldı» basın.</HelpCallout>
 

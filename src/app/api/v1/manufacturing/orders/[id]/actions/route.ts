@@ -6,6 +6,7 @@ import { checkPermission } from "@/lib/permissions"
 import { readerHasModule } from "@/lib/org-module-check"
 import { mayManageProduction, maySellFromDeal } from "@/lib/manufacturing/access"
 import { answer, ok, refuse } from "@/lib/manufacturing/http"
+import { lackOnWarehouse } from "@/lib/manufacturing/on-warehouse"
 import { productionNumber, statusFromStages } from "@/lib/manufacturing/order-state"
 import { changeOrder, dayDate, dayOf, materialView, OrderRefusal, writeEvent } from "@/lib/manufacturing/orders"
 import { round4 } from "@/lib/manufacturing/recipe"
@@ -45,7 +46,9 @@ export const POST = withRlsAuth("manufacturing", "read", (req, auth, { params }:
     const { today } = await workshopContext(orgId)
     const request = await changeOrder(orgId, id, async (tx, order) => {
       if (order.status === "delivered" || order.status === "cancelled") throw new OrderRefusal("CLOSED")
-      const missing = order.materials.map(materialView).filter((material) => material.state === "buy")
+      // What lies on the warehouse is not asked for; of what is short — only what is missing there (ERP card 047a).
+      const lack = await lackOnWarehouse(tx, orgId, [order])
+      const missing = order.materials.map(materialView).filter((material) => material.state === "buy" && lack.get(material.id) !== 0).map((material) => ({ ...material, needed: lack.get(material.id) ?? material.needed }))
       if (missing.length === 0) throw new OrderRefusal("NOTHING_TO_BUY")
       const days = Math.ceil(order.stages.reduce((sum, stage) => sum + stage.plannedMinutes, 0) / WORK_DAY_MINUTES)
       const latest = dayOf(new Date(order.dueDate.getTime() - days * 86_400_000))

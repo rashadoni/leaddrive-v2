@@ -269,6 +269,9 @@ işləyir?»). Взять их прямо нельзя: новая связь п
 - **«Каждый месяц»** (28.12.2026, макет `docs/mockups/invoice-monthly`, построен по слову «Давай, строй»): видно, что создастся само и в какие дни, все месяцы
   клиента плитками, новая цена с выбранного месяца одному или многим с письмом, пропуск месяца. Счета по договорам стоят там же. Попутно исправлено: перенос дня
   в середине месяца давал второй счёт за тот же месяц.
+- **«Сверка» с клиентами** (28.12.2026, макет `docs/mockups/customer-reconciliation`, построена по слову «Давай, строй»; четвёртый вид «Счетов»): сверялись вручную, в Excel и
+  переписке. Теперь акт собирается сам и уходит всем одним нажатием, клиент отвечает по ссылке, а оплату, которой «нет», программа находит в выписке банка. У компаний с
+  «Бухгалтерией» акты остаются там. Акты с поставщиками не сделаны.
 
 ## Подозрения (не доказано)
 
@@ -288,8 +291,9 @@ işləyir?»). Взять их прямо нельзя: новая связь п
 
 ## Мёртвый код
 
-- Без единого вызова: `payment-orders/{next-number,check-deadlines,numbering-gaps}`; хуки `useBillPayments`,
-  `usePaymentOrdersStats`; окна правки внутри списка и карточки счёта.
+- *Убрано 28.12.2026:* `payment-orders/{next-number,check-deadlines,numbering-gaps}` и типы прежних экранов; хуки и окна правки ушли вместе с
+  самими экранами. Остались без экрана, но нужны: `dashboard`, `receivables`, `payables`, `payables/stats`, `payment-orders/stats`, `registry` и `funds`
+  читает «MCP Connect», `funds/balance-source` — пилот ленты событий.
 - Таблицы бюджета, которые приложение не читает и не пишет: `BudgetPlan`, `BudgetLine`, `BudgetActual`, `BudgetSection`,
   `BudgetCostType`, `BudgetForecastEntry`, `BudgetDirectionTemplate`, `BudgetDepartmentOwner`, `BudgetApprovalComment`,
   `BudgetChangeLog`, `ExpenseForecast`, `CashFlowEntry`, `CashFlowAlert`, `CurrencyRateHistory`, `ForecastAccuracyReport`,

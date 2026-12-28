@@ -154,6 +154,7 @@ BEGIN
     'custom_field_values',
     'custom_fields',
     'customer_insights_snapshots',
+    'customer_reconciliations',
     'dashboard_layouts',
     'data_cloud_segment_memberships',
     'data_cloud_segments',

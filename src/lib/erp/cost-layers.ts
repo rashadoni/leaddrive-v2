@@ -4,13 +4,13 @@
  * Part of a batch takes its share of the sum that is left, to the kopeck, and the last part takes all of it.
  */
 
-import type { DocumentKind, ReturnKind } from "@/lib/erp/documents"
+import type { StockKind } from "@/lib/erp/documents"
 
 /**
  * Whether a document of this day carries a cost: from «Учёт себестоимости ведётся с» on (rule B-112). The opening stock
  * stands on the last day before the start and is what the start begins with.
  */
-export function carriesCost(from: string | null, kind: DocumentKind | ReturnKind, date: string): boolean {
+export function carriesCost(from: string | null, kind: StockKind, date: string): boolean {
   if (!from) return false
   const day = date.slice(0, 10)
   if (day >= from) return true

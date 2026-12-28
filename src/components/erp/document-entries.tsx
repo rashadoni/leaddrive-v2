@@ -40,11 +40,11 @@ const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", 
 /** What an organization began with (card 042): the debts, their VAT, the money, the budget. */
 const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...AFTER, ...MONEY, ...OPENED, "manual"]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, ...OPENED, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "opening.supplier": "party", "opening.supplierAdvance": "accounting/term", "opening.customer": "sale", "opening.customerAdvance": "accounting/term", "opening.inputVat": "vat", "opening.splitVat": "vat", "opening.money": "accounting/bank", "opening.budget": "accounting/tax", "opening.budgetOver": "accounting/tax",
-  "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
+  "writeoff.cost": "writeoff", "requisition.cost": "own", "production.output": "production", "production.material": "own", "production.waste": "surplus", manual: "manual",
   "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
   "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
@@ -53,7 +53,7 @@ const PICTURES: Record<EntryKind, string> = {
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 export const PLAIN_ACCOUNTS = {
-  "205.01": "goods", "201.01": "materials", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
+  "205.01": "goods", "201.01": "materials", "204.01": "product", "202.03.1": "making", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
   "241.03": "inputVat", "241.04": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "177.02.1": "claims", "701.05.1": "vatCost",

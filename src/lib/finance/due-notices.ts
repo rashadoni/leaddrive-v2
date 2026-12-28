@@ -1,6 +1,6 @@
 /**
  * Once a day, in the morning, an organization hears which bills and invoices went overdue and which are coming due
- * (owner 2026-12-13: «Да, делай»). Until that day the lists were sent by `POST …/check-deadlines` alone, which nothing
+ * (owner 2026-12-13: «Да, делай»). Until that day the lists were sent by a route of the payment orders alone, which nothing
  * called, while the settings page offered them all the same.
  *
  * **One bill or invoice is told of once for each due date**, separately as «coming» and as «overdue». The mark is on

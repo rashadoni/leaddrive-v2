@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Plus, X } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -28,6 +29,7 @@ export function OrderLinesDialog({ open, onOpenChange, lines, onSave, busy }: {
 }) {
   const t = useTranslations("procurement.orderDetail")
   const tc = useTranslations("procurement.common")
+  const card = useTranslations("procurement.orderCard")
   const [rows, setRows] = useState<Row[]>([])
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export function OrderLinesDialog({ open, onOpenChange, lines, onSave, busy }: {
     const out = rows
       .filter((row) => row.name.trim())
       .map((row) => ({ name: row.name.trim(), unit: row.unit.trim() || null, quantity: Number(row.quantity), unitPrice: Number(row.unitPrice), requestItemId: row.requestItemId, dealLineItemId: row.dealLineItemId }))
-    if (out.length === 0 || out.some((line) => !(line.quantity > 0) || !(line.unitPrice >= 0))) return
+    if (out.length === 0 || out.some((line) => !(line.quantity > 0) || !(line.unitPrice >= 0))) { toast.error(card("checkLines")); return }
     onSave(out)
   }
 
@@ -53,7 +55,7 @@ export function OrderLinesDialog({ open, onOpenChange, lines, onSave, busy }: {
       <DialogContent>
         <div className="space-y-2">
           {rows.map((row, index) => (
-            <div key={index} className="grid grid-cols-[1fr_5rem_6rem_7rem_2rem] items-center gap-2">
+            <div key={index} className="grid grid-cols-[1fr_5rem_6rem_7rem_2.75rem] items-center gap-2 max-sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] max-sm:border-b max-sm:pb-3 [&>input]:h-11 max-sm:[&>input:first-child]:col-span-4">
               <Input aria-label={tc("item")} value={row.name} maxLength={300} onChange={(e) => update(index, { name: e.target.value })} />
               <Input aria-label={tc("unit")} placeholder={tc("unit")} value={row.unit} maxLength={40} onChange={(e) => update(index, { unit: e.target.value })} />
               <Input aria-label={tc("quantity")} type="number" min="0" step="any" value={row.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />

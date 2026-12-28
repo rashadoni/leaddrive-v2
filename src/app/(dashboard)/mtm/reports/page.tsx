@@ -16,7 +16,7 @@ import { useNewMark } from "@/components/record-actions/use-new-mark"
 import {
   REPORT_COUNT_ENDPOINTS, REPORT_EXPORT_LIMIT, REPORT_GROUPS, REPORT_TYPES, REPORTS, reportEndpoint, reportRowHref, statusClass, statusLabelKey, roleLabelKey, type ReportType,
 } from "@/lib/mtm/report-config"
-import { previousRangeKeys } from "@/lib/mtm/report-range-keys"
+import { comparedRangeKeys } from "@/lib/mtm/report-range-keys"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { mtmChipClass } from "@/components/mtm/calm-classes"
 import { openRowOnClick } from "@/lib/client/open-row"
@@ -133,7 +133,7 @@ export default function MtmReportsPage() {
         setShownRange({ from: r.data.from, to: r.data.to })
         // «Compared with the previous period»: the same report for the same
         // number of days right before — its totals only.
-        const before = previousRangeKeys(r.data.from, r.data.to)
+        const before = comparedRangeKeys(r.data.from, r.data.to, preset)
         const params = new URLSearchParams(query)
         params.delete("period"); params.set("from", before.from); params.set("to", before.to)
         void fetch(`/api/v1/mtm/${endpointOf(type)}?type=${type}&${params.toString()}&page=1&limit=1`, { headers })
@@ -145,7 +145,7 @@ export default function MtmReportsPage() {
       toast.error(e instanceof Error ? e.message : t("loadFailed"))
     } finally { setLoading(false); setLoadingMore(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, headers])
+  }, [query, headers, preset])
 
   useEffect(() => {
     if (!orgId || waiting) return

@@ -46,6 +46,9 @@ export default function InvoicesHelpRu() {
           <p><HelpKey>Каждый месяц</HelpKey>: счета, которые создаются сами: сколько и в какие дни. <HelpKey>Открыть</HelpKey> показывает все месяцы клиента, там же меняют цену, пропускают месяц и останавливают.</p>
         </HelpStep>
         <HelpStep n={3}>
+          <p><HelpKey>Сверка</HelpKey>: видит ли клиент тот же долг, что и вы. Всем уходит акт, клиент отвечает по ссылке, а если не сходится, программа показывает разницу.</p>
+        </HelpStep>
+        <HelpStep n={4}>
           <p><HelpKey>Цифры</HelpKey> показывают графики, <HelpKey>Excel</HelpKey> выгружает выбранные счета файлом.</p>
         </HelpStep>
       </HelpSection>

@@ -32,7 +32,7 @@ export default function ManufacturingReportsHelpRu() {
 
       <HelpCallout kind="tip">Если факт всё время больше плана, поправьте минуты в составе изделия новой версией.</HelpCallout>
 
-      <HelpCallout kind="warning">Фактический расход материалов пока не считается: остатков склада CRM не ведёт.</HelpCallout>
+      <HelpCallout kind="warning">Фактического расхода материалов в этом отчёте нет. Если компания ведёт «Склад», он стоит в карточке заказа, во вкладке «Себестоимость».</HelpCallout>
 
       <HelpCallout kind="security">Прибыль видят только те, кому открыты затраты.</HelpCallout>
     </div>

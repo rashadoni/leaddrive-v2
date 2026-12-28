@@ -819,7 +819,8 @@
     "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
     "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
     "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
-    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı"
+    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı",
+    "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1495,7 +1496,8 @@
     "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
     "accountingMonthOpen": "Bağlı ayı aç",
     "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
-    "accountingExpressCheck": "Ekspress-yoxlama"
+    "accountingExpressCheck": "Ekspress-yoxlama",
+    "warehouseProduction": "İstehsaldan anbara"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -20012,6 +20014,9 @@
     "achievements": "Nailiyyətlər",
     "selectAgent": "Nailiyyətləri görmək üçün agent seçin",
     "top3Weekly": "Həftəlik Top 3",
+    "top3Monthly": "Bu ayın Top 3",
+    "top3All": "Bütün dövrün Top 3",
+    "scoreFormula": "Bal: vizit — 10, bitmiş tapşırıq — 15, təsdiqlənmiş foto — 5, bitmiş marşrut — 20.",
     "ach_speed_master_label": "Sürət ustası",
     "ach_speed_master_desc": "Bütün marşrutları vaxtında tamamla",
     "ach_photo_champion_label": "Foto çempionu",
@@ -20075,6 +20080,7 @@
         "stateAtCustomer": "Hazırda müştəridə vizit açıqdır.",
         "stateHeading": "Marşrutun növbəti nöqtəsinə gedir: bu gün artıq vizit olub və ya telefon koordinat göndərib.",
         "statePlanDone": "Bu günkü marşrutun bütün nöqtələrinə baş çəkilib.",
+        "stateDayOver": "Bu günkü iş gününü bağlayıb — özü və ya şirkətin saatı ilə. Marşrutun qalan nöqtələrinə yolda sayılmır.",
         "stateNotStarted": "Bu gün üçün marşrut var, amma hələ başlamayıb: nə vizit, nə də telefondan koordinat.",
         "stateUnplanned": "Bu gün vizitlər olub, amma bu gün üçün marşrut yoxdur.",
         "stateLastVisit": "İndi nə vizitdədir, nə də nöqtəyə yoldadır; yanında — bu günkü son viziti.",
@@ -20138,7 +20144,7 @@
       "rowCustomerCreateRequests": "{count, plural, one {Yeni müəssisə sorğusu} other {# yeni müəssisə sorğusu}}",
       "rowRouteChangeRequests": "{count, plural, one {Marşrut dəyişikliyi sorğusu} other {# marşrut dəyişikliyi sorğusu}}",
       "rowRoutesAwaitingPublish": "{count, plural, one {Marşrut dərc olunmayıb} other {# marşrut dərc olunmayıb}}",
-      "rowOlderAlerts": "{count, plural, one {# xəbərdarlıq həll olunmayıb} other {# xəbərdarlıq həll olunmayıb}}",
+      "rowOlderAlerts": "{count, plural, one {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb} other {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb}}",
       "rowPhotosPendingReview": "{count, plural, one {# foto yoxlanılmayıb} other {# foto yoxlanılmayıb}}",
       "rowNoRouteTomorrow": "Sabah üçün marşrut yoxdur",
       "rowNoRouteDate": "{date} üçün marşrut yoxdur",
@@ -20167,6 +20173,7 @@
       "stateAtCustomer": "vizitdə",
       "stateHeading": "yolda",
       "statePlanDone": "plan bitib",
+      "stateDayOver": "günü bitirib",
       "stateNotStarted": "başlamayıb",
       "stateUnplanned": "plansız vizit",
       "stateLastVisit": "vizitdə olub",
@@ -20175,6 +20182,7 @@
       "detailHeading": "→ {customer}, {time}",
       "detailHeadingNoTime": "→ {customer}",
       "detailLastVisit": "{customer}, {time}-dək",
+      "detailDayOver": "Gün bitib · {time}",
       "legendFull": "plan tam",
       "legendPartial": "qismən",
       "legendMissed": "vizit yoxdur",
@@ -20194,7 +20202,7 @@
       "cellOff": "{date}: istirahət günü",
       "setupTitle": "{count, plural, one {Rəqəmlər tam olsun deyə # addım qalıb:} other {Rəqəmlər tam olsun deyə # addım qalıb:}}",
       "setupCustomersWithoutPin": "{count, plural, one {# müəssisəyə xəritədə nöqtə qoyun} other {# müəssisəyə xəritədə nöqtə qoyun}}",
-      "setupContactsUnclassified": "{count, plural, one {# müştəriyə sinif verin} other {# müştəriyə sinif verin}}",
+      "setupContactsUnclassified": "{count, plural, one {Hamısı bir sinifdədir: # müştərini siniflərə bölün} other {Hamısı bir sinifdədir: # müştərini siniflərə bölün}}",
       "setupNoVisitNorms": "Vizit normasını qurun",
       "baseTitle": "Müştəri bazası · {month}",
       "baseTitleCustomers": "Müəssisələr · {month}",
@@ -20625,7 +20633,7 @@
     "cardPlanDetail": "{planned} nöqtədən {done} yerinə yetirilib",
     "cardVisits": "Vizitlər",
     "cardVisitsDetail": "dövr ərzində keçirilib",
-    "cardGps": "GPS qeydi ilə",
+    "cardGps": "Koordinatı var",
     "cardGpsDetail": "{visits} vizitdən {withGps} vizitdə giriş və çıxış koordinatları var",
     "tableTitle": "Agentlər üzrə — əvvəlcə geridə qalanlar",
     "colAgent": "Agent",
@@ -22622,7 +22630,7 @@
         "brandPotential": "Həkimin brend potensialını hər agent özü yazır, bir rəqəm yox.",
         "excelImports": "Hüququ olan əməkdaş Excel faylını yoxlayıb yükləyir.",
         "gpsHistory": "Yol və dayanacaqlar GPS nöqtələrindən necə sayılır. Adətən dəyişmək lazım deyil.",
-        "implementer": "Hazır ayar faylları. Quraşdırma zamanı LeadDrive mütəxəssisi üçün."
+        "implementer": "Vizit normaları, lüğətlər, KPI — hazır ayar faylları. Quraşdırma zamanı LeadDrive mütəxəssisi üçün."
       },
       "s": {
         "visitSteps": "Yoxdur · Var · Məcburi",
@@ -24850,7 +24858,7 @@
   },
   "mtmReports": {
     "reason": {
-      "NO_GPS": "koordinat yoxdur",
+      "NO_GPS": "yeri yoxlanmır (nöqtə və ya GPS yoxdur)",
       "FAR": "müştəridən uzaqda",
       "SHORT": "çox qısa",
       "LONG": "çox uzun — bitirilməyib"
@@ -25001,6 +25009,7 @@
         "avgHint": "Bitmiş vizitlər; 3 saatdan uzunlar (bitirməyi unudub) sayılmır.",
         "inZone": "Zonada başlanıb",
         "inZoneHint": "Koordinatı və müştəri nöqtəsi olan vizitlərdən neçəsi müştərinin zonasında başlanıb.",
+        "inZoneOf": "{inZone} / {measured} ölçülən vizit · {unknown} ölçülməyib",
         "joint": "Birgə vizit",
         "jointHint": "Agent vizitə başlayanda «rəhbərlə birlikdə» deyib."
       },
@@ -25131,7 +25140,7 @@
       "clientsShown": "Müştərilər",
       "productsShown": "Məhsullar",
       "shows": "Göstərilib",
-      "noGpsVisits": "Koordinatsız",
+      "noGpsVisits": "Yerini yoxlamaq olmur",
       "farVisits": "Uzaqda",
       "shortVisits": "Çox qısa",
       "longVisits": "Çox uzun",
@@ -35580,6 +35589,7 @@
       "invoice_recurring_issued": "Təkrarlanan hesab yaradıldı",
       "invoice_reminder_answered": "Müştəri xatırlatmaya cavab yazdı",
       "invoice_customer_answered": "Müştəri hesaba cavab yazdı",
+      "invoice_act_answered": "Müştəri üzləşmə aktına cavab verdi",
       "invoice_whatsapp_ready": "WhatsApp xatırlatmaları işləməyə başladı",
       "bill_overdue": "Ödənişin vaxtı keçdi",
       "bill_payment_recorded": "Hesabın ödənişi qeyd edildi",
@@ -43396,6 +43406,113 @@
       "lateOnly": "Yalnız gecikənlər",
       "openOnly": "Açıq"
     },
+    "orderCard": {
+      "back": "Sifarişlər",
+      "missing": "Belə sifariş yoxdur: silinib və ya link səhvdir.",
+      "failed": "Sifariş açılmadı. İnterneti yoxlayın və yenidən cəhd edin.",
+      "again": "Yenidən",
+      "state": {
+        "draft": "Qaralamadır, təsdiqlənməlidir",
+        "empty": "Sifarişdə qiymət yoxdur",
+        "changed": "Sövdələşmə dəyişib, sifarişi yoxlayın",
+        "decide": "Sizin qərarınızı gözləyir",
+        "waiting": "Təsdiq gözləyir",
+        "rejected": "Sifariş rədd edilib",
+        "approved": "Təsdiqlənib, təchizatçıya göndərin",
+        "sent": "Təchizatçıdadır, mal gözlənilir",
+        "in_production": "Təchizatçı sifarişi hazırlayır",
+        "in_transit": "Mal yoldadır",
+        "partial": "Hamısı gəlməyib",
+        "late": "Təchizatçı gecikir",
+        "received": "Hamısı gəlib",
+        "cancelled": "Sifariş ləğv edilib"
+      },
+      "text": {
+        "draft": "Mövqeləri və qiymətləri yoxlayın, sonra təsdiqə göndərin.",
+        "empty": "Mövqelərə qiymət yazın. Məbləğ olmadan sifariş təsdiqlənmir.",
+        "changed": "Sövdələşmədə mal və ya miqdar dəyişib. Sifarişi təchizatçı ilə dəqiqləşdirin.",
+        "decide": "Sifarişin məbləği: {sum}. Təsdiqləyin və ya səbəb yazıb rədd edin.",
+        "decidePlain": "Sifarişi təsdiqləyin və ya səbəb yazıb rədd edin.",
+        "waiting": "Qərar verir: {who}. Addım {n}, cəmi {all}.",
+        "rejected": "Mövqeləri düzəldin və yenidən təsdiqə göndərin.",
+        "rejectedBy": "{who}: «{reason}». Sifarişi düzəldib yenidən göndərin.",
+        "approved": "Sifarişi buradan məktubla göndərin və ya özünüz çatdırdığınızı qeyd edin.",
+        "sent": "Təchizatçının dediklərini qeyd edin. Mal gələndə qəbul edin.",
+        "in_production": "Təchizatçı malı göndərəndə qeyd edin. Mal gələndə qəbul edin.",
+        "in_transit": "Mal gələndə miqdarını yoxlayıb qəbul edin.",
+        "partial": "{all} mövqedən {count} tam gəlib. Qalanı gələndə onu da qəbul edin.",
+        "late": "Müddət keçib, mal isə tam gəlməyib. Təchizatçıdan yeni tarixi öyrənin.",
+        "received": "Sifariş tam qəbul edilib. Başqa heç nə etmək lazım deyil.",
+        "cancelled": "Təchizatçı bu sifariş üzrə heç nə gətirməyəcək."
+      },
+      "ownOrder": "Öz sifarişinizi başqa şəxs təsdiqləyir.",
+      "request": "sorğu {number}",
+      "making": "Təchizatçı hazırlamağa başladı",
+      "onTheWay": "Mal göndərilib",
+      "ask": {
+        "rejectText": "Səbəbi sifarişi yaradan görəcək.",
+        "cancelText": "Sifarişi qaytarmaq olmayacaq. Səbəb tarixçədə qalacaq.",
+        "date": "Yeni çatdırılma tarixi",
+        "dateText": "Sifariş artıq təchizatçıdadır. Yeni tarixdən sövdələşmənin məsulu və sorğunu yaradan xəbər tutacaq.",
+        "no": "Xeyr"
+      },
+      "reason": "Səbəb",
+      "arrived": "Hamısı gəlib",
+      "noDay": "Tarix yoxdur",
+      "left": "{count, plural, one {# gün qalıb} other {# gün qalıb}}",
+      "today": "bu gün",
+      "passed": "{count, plural, one {vaxtı # gün əvvəl keçib} other {vaxtı # gün əvvəl keçib}}",
+      "linesIn": "Gələn mövqelər",
+      "of": "{count} / {all}",
+      "way": "Sifarişin yolu",
+      "stage": {
+        "draft": "Qaralama",
+        "approval": "Təsdiq",
+        "rejected": "Rədd edilib",
+        "approved": "Təsdiqlənib",
+        "sent": "Təchizatçıda",
+        "in_production": "Hazırlanır",
+        "transit": "Yolda",
+        "partial": "Hamısı gəlməyib",
+        "received": "Qəbul edilib",
+        "cancelled": "Ləğv edilib"
+      },
+      "edit": "Dəyiş",
+      "noChain": "Kimin təsdiqləyəcəyi göndəriləndən sonra görünür: bu, sifarişin məbləğindən asılıdır.",
+      "before": "Əvvəlki qərarlar",
+      "about": "Təchizatçı və sifariş",
+      "phone": "Telefon",
+      "email": "E-poçt",
+      "author": "Sifarişi yaradan",
+      "someone": "əməkdaş",
+      "stepApproved": "Addım {n} təsdiqləndi",
+      "stepRejected": "Addım {n} rədd edildi",
+      "mailSent": "Təchizatçıya məktub göndərildi",
+      "mailFailed": "Təchizatçıya məktub getmədi",
+      "newDate": "Yeni tarix: {day}",
+      "dateGone": "Tarix silindi",
+      "showAll": "Hamısını göstər ({count})",
+      "byHand": "Məktub göndərilmir. Sifarişi təchizatçıya özünüz çatdırdığınız qeyd ediləcək.",
+      "sendMail": "Məktubu göndər",
+      "markSent": "Göndərilmiş kimi qeyd et",
+      "mailFailedNow": "Məktub getmədi. Ünvanı yoxlayın və yenidən cəhd edin.",
+      "everything": "Hamısı gəlib",
+      "receiveSub": "Mal artıq gətirilibsə",
+      "makingSub": "Sifarişin istehsalda olduğunu qeyd et",
+      "onTheWaySub": "Sifarişin yolda olduğunu qeyd et",
+      "dateSub": "Təchizatçı malı nə vaxt gətirəcək",
+      "emailSub": "Sifarişin PDF-i təchizatçının poçtuna",
+      "cancelSub": "Almağa artıq ehtiyac yoxdursa",
+      "checkLines": "Hər sətirdə sıfırdan böyük miqdar və qiymət yazın.",
+      "refused": {
+        "right": "Bu əməliyyat üçün icazəniz yoxdur.",
+        "notYours": "Bu addımı başqa şəxs təsdiqləyir.",
+        "moved": "Sifarişi artıq başqası dəyişib. İndiki vəziyyəti göstərilir.",
+        "empty": "Sifarişin məbləği yoxdur: əvvəlcə qiymətləri yazın.",
+        "over": "Qalan miqdardan artıq qəbul etmək olmaz.",
+        "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
+      }
+    },
     "orderDetail": {
       "sendTitle": "Təchizatçıya göndər",
       "emailToSupplier": "Sifarişin PDF-ini təchizatçıya e-poçtla göndər",
@@ -43649,7 +43766,9 @@
       "startReady": "Bütün materiallar var",
       "startWaiting": "{count} material hələ təchizatdadır, amma başlamaq olar",
       "startButton": "İşə başla",
-      "assignFirst": "Mərhələni kim edəcəyini seçin"
+      "assignFirst": "Mərhələni kim edəcəyini seçin",
+      "toWarehouse": "Hazırdır, anbara verin",
+      "toWarehouseHint": "Materiallar silinəcək, {left} anbara girəcək. Müştəriyə satış sonra yazılır."
     },
     "stages": {
       "start": "Başla",
@@ -43676,7 +43795,9 @@
       "withWaste": "itki ilə {amount}",
       "none": "Bu məhsulun tərkibində material yazılmayıb",
       "hintAsk": "Çatmayanlar bir sorğu ilə «Təchizat» bölməsinə gedir.",
-      "hintHand": "Anbar qalıqlarını CRM hələ saymır: «Var» qeydini usta qoyur."
+      "hintHand": "Anbar qalıqlarını CRM hələ saymır: «Var» qeydini usta qoyur.",
+      "needed": "lazım {amount}",
+      "hintStock": "Qalıqlar «{warehouse}» anbarındandır. Narıncı hissə gedəcək miqdardır, qırmızı zolaq materialın çatmadığını göstərir."
     },
     "cost": {
       "profit": "Plan üzrə mənfəət",
@@ -43872,6 +43993,21 @@
       "FILE_TOO_BIG": "Fayl 10 MB-dan böyükdür",
       "FILE_TYPE": "JPG, PNG, WebP və ya PDF seçin",
       "TOO_MANY": "Bir dəqiqə gözləyin və təkrar edin"
+    },
+    "warehouse": {
+      "hand": "Anbara ver",
+      "handEarly": "Hazır olanı anbara ver",
+      "openDraft": "Qaralamanı aç",
+      "handed": "Anbara verilib",
+      "onStock": "anbarda",
+      "unnamed": "anbarda hansı maldır? Qəbul edəndə seçəcəksiniz",
+      "piece": "1 {unit} neçəyə başa gəlir?",
+      "pieceUnit": "ədəd",
+      "materials": "Material, anbar qiyməti ilə",
+      "work": "İş, {time}",
+      "plan": "Plan üzrə",
+      "onlyMaterials": "Yalnız material",
+      "price": "Satış qiyməti {sum}"
     }
   },
   "erpWork": {
@@ -44747,6 +44883,21 @@
           "text": "Onda yeni tapılan haqqında baş mühasib səhər özü biləcək."
         },
         "trouble": "Düzəltdiniz, amma yer qalıb? «Yoxla» düyməsini yenidən basın: ekranda əvvəlki yoxlamanın nəticəsidir."
+      },
+      "production": {
+        "one": {
+          "name": "Hazır sifarişi seçin",
+          "text": "Hazır olanlar birinci durur. Sifariş yoxdursa, «Sifarişsiz buraxılış» ilə başlayın."
+        },
+        "two": {
+          "name": "Neçəsi hazırdır?",
+          "text": "Materiallar tərkibdən özü dolur. Sex çox və ya az işlədibsə, yalnız o sətri düzəldin."
+        },
+        "three": {
+          "name": "Anbara qəbul et",
+          "text": "Material silinir, hazır mal plan qiyməti ilə anbara girir. Maaş və işıq ay bağlananda əlavə olunur."
+        },
+        "trouble": "Səhv etdiniz? Buraxılışı açın və «Düzəlt» basın: material anbara qayıdacaq və hər şey yenidən yazılacaq."
       }
     },
     "start": {
@@ -44798,7 +44949,8 @@
       "stocktaking": "{place}: {count} mal sayıldı",
       "customer_return": "{party} qaytarıb: {count, plural, one {# mal} other {# mal}}",
       "supplier_return": "{party} üçün qaytarılıb: {count, plural, one {# mal} other {# mal}}",
-      "receipt_correction": "{party}: qiymət dəyişib"
+      "receipt_correction": "{party}: qiymət dəyişib",
+      "production": "Sexdən anbara: {count, plural, one {# mal} other {# mal}}"
     },
     "kinds": {
       "receipt": {
@@ -45013,7 +45165,8 @@
         "operation": "Ləğv olundu: {party}",
         "customer_return": "Qaytarılıb: {party}",
         "supplier_return": "Təchizatçıya qaytarılıb: {party}",
-        "receipt_correction": "Qiymət dəyişib: {party}"
+        "receipt_correction": "Qiymət dəyişib: {party}",
+        "production": "Sexdə"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -45027,7 +45180,8 @@
         "operation": "Ləğv olundu",
         "customer_return": "Qaytarılıb",
         "supplier_return": "Təchizatçıya qaytarılıb",
-        "receipt_correction": "Qiymət dəyişib"
+        "receipt_correction": "Qiymət dəyişib",
+        "production": "Sexdə"
       }
     },
     "steps": {
@@ -45307,6 +45461,10 @@
         "reversal": {
           "name": "Qaytarma",
           "text": "Mal qayıdıb və ya qiymət dəyişib"
+        },
+        "production": {
+          "name": "Sexdən qəbul et",
+          "text": "Hazır mal, gedən material"
         }
       }
     },
@@ -46046,7 +46204,8 @@
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "başlanğıc qalıqlar",
         "settlement": "köhnə borc",
-        "month_operation": "reqlament əməliyyatı"
+        "month_operation": "reqlament əməliyyatı",
+        "production": "sexdən buraxılış"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46309,7 +46468,8 @@
         "stocktaking": "{count, plural, one {# sayım} other {# sayım}}",
         "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
         "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
-        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}"
+        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}",
+        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}"
       }
     },
     "openingSums": {
@@ -46367,7 +46527,8 @@
         "vat_writeoff": "ƏDV-nin silinməsi uçota nə yazdı?",
         "opening_balance": "Başlanğıc qalıqlar uçota nə yazdı?",
         "settlement": "Bu qaimə uçota nə yazdı?",
-        "month_operation": "Bu əməliyyat uçota nə yazdı?"
+        "month_operation": "Bu əməliyyat uçota nə yazdı?",
+        "production": "Bu buraxılış uçota nə yazdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -46393,7 +46554,8 @@
         "vat_writeoff": "ƏDV silinməsi",
         "opening_balance": "Başlanğıc qalıqlar",
         "settlement": "Uçotdan əvvəlki qaimə",
-        "month_operation": "Reqlament əməliyyatı"
+        "month_operation": "Reqlament əməliyyatı",
+        "production": "Buraxılış"
       },
       "groups": {
         "sale_revenue": {
@@ -46660,6 +46822,21 @@
           "name": "Büdcəyə artıq ödəniş",
           "short": "artıq ödəniş",
           "means": "növbəti ayı azaldacaq"
+        },
+        "production_output": {
+          "name": "Hazır mal anbara girdi",
+          "short": "hazır mal",
+          "means": "plan qiyməti ilə, ay bağlananda həqiqi dəyərə gətiriləcək"
+        },
+        "production_material": {
+          "name": "Material sexə getdi",
+          "short": "material",
+          "means": "material anbardan çıxdı, istehsalın xərcidir"
+        },
+        "production_waste": {
+          "name": "Tullantı anbara qayıtdı",
+          "short": "tullantı",
+          "means": "istehsalın xərci bu qədər azaldı"
         }
       },
       "budget": {
@@ -46695,7 +46872,9 @@
         "taxes": "Vergilər",
         "vatDeposit": "ƏDV depozit hesabı",
         "claims": "Təchizatçıya iddia",
-        "vatCost": "ƏDV maya dəyərində"
+        "vatCost": "ƏDV maya dəyərində",
+        "product": "Anbardakı hazır mal",
+        "making": "Sexin xərcləri"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -46774,7 +46953,10 @@
         "opening_splitVat": "Bölmə üzrə qalıqlar: Alınmış avanslar üzrə ƏDV",
         "opening_money": "Bölmə üzrə qalıqlar: Pul vəsaitləri",
         "opening_budget": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
-        "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar"
+        "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
+        "production_output": "Məhsulun buraxılışı",
+        "production_material": "Materialların istehsalata silinməsi",
+        "production_waste": "Qayıdan tullantıların mədaxili"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47109,7 +47291,8 @@
         "vat_writeoff": "ƏDV silinməsi ləğv olunub",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub",
-        "month_operation": "Reqlament əməliyyatı ləğv olunub"
+        "month_operation": "Reqlament əməliyyatı ləğv olunub",
+        "production": "Buraxılış ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -47132,7 +47315,8 @@
         "vat_writeoff": "ƏDV silinməsi ləğv olunub: {party}",
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub: {party}",
-        "month_operation": "Reqlament əməliyyatı ləğv olunub"
+        "month_operation": "Reqlament əməliyyatı ləğv olunub",
+        "production": "Buraxılış ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47435,7 +47619,8 @@
         "vat_writeoff": "ƏDV xərcə silinib",
         "opening_balance": "başlanğıc qalıqlar yazılıb",
         "settlement": "uçotdan əvvəlki qaimə",
-        "month_operation": "Ay bağlanıb"
+        "month_operation": "Ay bağlanıb",
+        "production": "sexdən hazır mal gəlib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -50731,6 +50916,232 @@
       },
       "questions": "Uçota {count} sual",
       "toAsk": "Nə yoxlanılacaq"
+    },
+    "production": {
+      "title": "İstehsaldan anbara",
+      "titleText": "Sex hazırladı: xammalı silin, hazır malı qəbul edin",
+      "back": "Anbar",
+      "place": "Anbar:",
+      "withoutOrder": "Sifarişsiz buraxılış",
+      "orders": {
+        "title": "Sexin sifarişləri",
+        "all": "Hamısını göstər ({count})",
+        "none": "Sexdə açıq sifariş yoxdur. Hazır malı «Sifarişsiz buraxılış» ilə də qəbul etmək olar.",
+        "forStock": "anbar üçün",
+        "part": "{ordered} sifarişdən {handed} artıq anbardadır",
+        "need": "lazım {needed} · var {stock}",
+        "unnamed": "anbarda hansı maldır?",
+        "more": "və daha {count} material",
+        "ready": "Hazırdır",
+        "planned": "Hələ başlanmayıb",
+        "stage": "{name} · mərhələ {place}/{of}",
+        "short": "{count, plural, one {# material çatmır} other {# material çatmır}}",
+        "late": "{day} hazır olmalı idi",
+        "accept": "Anbara qəbul et",
+        "acceptEarly": "Hazır olanı qəbul et",
+        "seeShort": "Nə çatmır?"
+      },
+      "month": {
+        "made": "bu ay sexdən anbara gəlib",
+        "releases": "{count, plural, one {# buraxılış} other {# buraxılış}}",
+        "spent": "bu mallara gedən material",
+        "open": "Plan qiyməti",
+        "openText": "maaş və işıq ay bağlananda əlavə olunur"
+      },
+      "last": {
+        "title": "Son buraxılışlar",
+        "order": "{number} sifarişi",
+        "noOrder": "sifarişsiz",
+        "and": "və daha {count}",
+        "empty": "Boş buraxılış",
+        "materials": "material"
+      },
+      "choose": {
+        "text": "Sex nə düzəldib? Tərkibi varsa, materiallar özü dolacaq.",
+        "find": "Məhsulun adını yazın",
+        "composed": "tərkibi var"
+      },
+      "find": {
+        "none": "Belə mal tapılmadı.",
+        "close": "Bağla",
+        "make": "Yarat",
+        "makeText": "Bu adda mal yoxdur: indi yaradaq?",
+        "unit": "Ölçü"
+      },
+      "make": {
+        "title": "Nə hazır oldu?",
+        "titleOf": "Buraxılış № {number}, {day}",
+        "order": "{number} sifarişi",
+        "noOrder": "Sifarişsiz buraxılış",
+        "orderText": "Sifarişdə {ordered}. Az hazırdırsa, az yazın: qalanını sonra qəbul edərsiniz.",
+        "leftText": "{ordered} sifarişdən {left} qalıb. Az hazırdırsa, az yazın.",
+        "freeText": "Neçəsi hazırdır? Materiallar bu saya görə dolur.",
+        "howMany": "Neçəsi hazırdır",
+        "another": "Başqa məhsuldur",
+        "whatIsIt": "«{name}» anbarda hansı məhsuldur?",
+        "find": "Məhsulu tapın və ya yenisini yazın",
+        "overTitle": "Sifarişdə {left} qalıb, siz {now} yazmısınız",
+        "overText": "Artıq düzəldilibsə, təsdiq edin.",
+        "overYes": "Bəli, artıq düzəldilib",
+        "accept": "Anbara qəbul et",
+        "again": "Yenidən keçir",
+        "draft": "Qaralama saxla",
+        "stop": "Dəyişmə"
+      },
+      "when": {
+        "change": "Dəyiş",
+        "day": "Tarix",
+        "warehouse": "Anbar",
+        "organization": "Təşkilat",
+        "choose": "Seçin",
+        "noWarehouse": "Anbarı seçin: material oradan çıxır, hazır mal ora girir.",
+        "noOrganization": "Təşkilatı seçin."
+      },
+      "materials": {
+        "title": "Nə qədər material getdi?",
+        "filled": "Tərkibdən özü doldu, fərqi düzəldin",
+        "empty": "Gedən materialları əlavə edin",
+        "noComposition": "Bu məhsulun tərkibi hələ yazılmayıb: materialları özünüz əlavə edin.",
+        "writeComposition": "Tərkibi yaz",
+        "another": "Başqa material",
+        "waste": "Anbara qayıdan tullantı",
+        "wasteTitle": "Anbara qayıdan tullantı",
+        "wasteText": "anbara qayıdır, xərci azaldır",
+        "wastePrice": "Qiymət, ₼",
+        "findMaterial": "Hansı material da getdi?",
+        "findWaste": "Nə qayıdır?",
+        "findName": "«{name}» anbarda hansı maldır?",
+        "findInstead": "«{name}» əvəzinə nə işlədilib?",
+        "norm": "tərkibə görə {quantity}",
+        "own": "tərkibdə yoxdur",
+        "instead": "«{name}» əvəzinə",
+        "onStock": "anbarda",
+        "name": "Malı seç",
+        "replace": "Başqası ilə əvəz et",
+        "remove": "Sil",
+        "went": "Nə qədər getdi",
+        "came": "Nə qədər qayıtdı",
+        "lacks": "{quantity} çatmır",
+        "lacksText": "Bu qədər silmək olmaz: anbar sıfırdan aşağı düşər",
+        "more": "normadan {quantity} çox",
+        "less": "normadan {quantity} az",
+        "moreText": "Artıq gedən də məhsulun dəyərinə düşəcək",
+        "lessText": "Məhsul bir az ucuz başa gələcək",
+        "asNorm": "Norma ilə yaz"
+      },
+      "short": {
+        "title": "Material çatmır. Nə edək?",
+        "lacks": "{name}: {quantity}",
+        "part": "{count} qəbul et",
+        "partText": "Material tam bu qədərə çatır.",
+        "partOrder": "Material tam bu qədərə çatır. Qalanı sifarişdə gözləyir.",
+        "bring": "«{name}» anbarından gətir",
+        "bringText": "Orada var: {list}. Bu buraxılış qaralama qalır, yerdəyişmə sənədi hazır açılır.",
+        "ask": "Təchizata yaz",
+        "askText": "Sorğu yaranır: {list}. Buraxılış gözləyir.",
+        "askedName": "Sorğu {number} yazıldı",
+        "askedText": "Təchizat görür. Açmaq üçün basın.",
+        "wait": "Bir saniyə…",
+        "where": "Harada var?",
+        "coming": "Yolda, {day}",
+        "comingSoon": "Sifariş edilib, tarix yoxdur",
+        "swap": "Sex başqa material işlədib",
+        "swapText": "Bu material əvəzinə nə götürüldüyünü seçin: məhsulun tərkibi dəyişmir."
+      },
+      "changes": {
+        "title": "Anbarda nə dəyişəcək?",
+        "done": "Anbarda nə dəyişdi?",
+        "nothing": "Say və materialları yazın: burada anbarın əvvəli və sonrası görünəcək.",
+        "materials": "Material cəmi",
+        "perPiece": "Bir ədədin materialı"
+      },
+      "plan": {
+        "title": "Anbara {price} ilə girir",
+        "ask": "Biri neçəyə girsin?",
+        "text": "Bu, plan qiymətidir. Ay bağlananda maaş və işıq da bölünür, qiymət həqiqi dəyərə gətirilir.",
+        "price": "Birinin plan qiyməti, ₼",
+        "last": "Son buraxılışın qiyməti.",
+        "composition": "Tərkibdən sayılıb: material və iş.",
+        "own": "Bu qiyməti siz yazmısınız.",
+        "change": "Dəyiş",
+        "whole": "Cəmi"
+      },
+      "done": {
+        "title": "{name}: {quantity} anbardadır",
+        "draft": "{name}: {quantity}, qaralama",
+        "number": "Buraxılış № {number}",
+        "rest": "Sifarişdə daha {left} qalıb: hazır olanda qəbul edərsiniz.",
+        "materials": "Nə getdi?",
+        "noMaterials": "Material yazılmayıb.",
+        "asNorm": "tərkibə görə",
+        "later": "Maaş, işıq və avadanlıq ay bağlananda əlavə olunur, onda qiymət həqiqi dəyərə gətirilir.",
+        "entries": "Uçota nə yazıldı?",
+        "wrong": "Səhv yazmısınız?",
+        "wrongText": "Sayı düzəldib yenidən keçirin: material anbara qayıdır, hazır mal çıxır və hər şey yenidən yazılır.",
+        "edit": "Düzəlt",
+        "more": "Daha çox"
+      },
+      "next": {
+        "title": "İndi nə edək?",
+        "sell": "Müştəriyə sat",
+        "sellTo": "{name}: {list}. Satış qaralaması açılır.",
+        "sellText": "{list}. Satış qaralaması açılır.",
+        "send": "Mağazaya göndər",
+        "sendText": "{list}. Yerdəyişmə qaralaması açılır.",
+        "again": "Növbəti buraxılış",
+        "againText": "Sexin digər sifarişləri",
+        "wait": "Bir saniyə…"
+      },
+      "problems": {
+        "products": "Nə hazır olduğunu yazın: məhsulsuz buraxılış keçirilmir.",
+        "product": "Məhsulu seçin.",
+        "material": "Bu materialın anbarda hansı mal olduğunu seçin və ya sayını 0 yazın.",
+        "quantity": "Sayı rəqəmlə yazın.",
+        "amount": "Məbləği yazın.",
+        "plan": "Plan qiymətini yazın: onsuz hazır mal anbara girmir.",
+        "item": "Malı seçin",
+        "itemId": "Malı seçin",
+        "tooBig": "Bu rəqəm çox böyükdür",
+        "short": "{name}: qalıq {stock}, çatmır {missing}."
+      },
+      "sheet": {
+        "creating": "Növbə üzrə istehsalat hesabatı (yeni)",
+        "date": "Tarix",
+        "number": "Nömrə",
+        "warehouse": "Anbar",
+        "organization": "Təşkilat",
+        "comment": "Şərh",
+        "order": "Sifariş",
+        "spent": "Material, ₼",
+        "nothing": "Hələ sənəd yoxdur.",
+        "most": "Son {count} sənəd göstərilir.",
+        "costAccount": "Xərclər hesabı",
+        "tabs": {
+          "product": "Məhsul",
+          "waste": "Qayıdan tullantılar",
+          "material": "Materiallar"
+        },
+        "fill": "Doldurmaq",
+        "product": "Məhsul",
+        "item": "Nomenklatura",
+        "quantity": "Miqdar",
+        "price": "Planlaşdırılmış qiymət",
+        "amount": "Planlaşdırılmış məbləğ",
+        "wastePrice": "Qiymət",
+        "wasteAmount": "Məbləğ",
+        "account": "Uçot hesabı",
+        "costItem": "Xərclər maddəsi",
+        "made": "Məhsul",
+        "auto": "'<'Avto'>'",
+        "group": "Nomenklatura qrupu",
+        "spec": "Spesifikasiya",
+        "version": "versiya {version}",
+        "norm": "Tərkibə görə",
+        "stock": "Qalıq",
+        "noLines": "Sətir yoxdur.",
+        "whole": "Cəmi",
+        "over": "Sifarişdən çoxdur (qalıb {left}), artıq düzəldilib"
+      }
     }
   },
   "erpSettings": {
@@ -54637,7 +55048,8 @@
     "kinds": {
       "goods": "Mallar",
       "materials": "Materiallar",
-      "services": "Xidmətlər"
+      "services": "Xidmətlər",
+      "product": "Məhsul"
     },
     "kindUsed": "İstifadə olunur",
     "kindNotUsed": "ilk versiyada istifadə olunmur",
@@ -54893,7 +55305,12 @@
       "RETURN_SOURCE_NOT_POSTED": "Qaimə keçirilməyib. Əvvəlcə onu keçirin.",
       "RETURN_BEFORE_SOURCE": "Qaytarma qaimədən əvvəl ola bilməz. Tarixi dəyişin.",
       "RETURN_TOO_MUCH": "Qaimədə bu qədər mal qalmayıb. Sayı yoxlayın.",
-      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın."
+      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın.",
+      "PRODUCTION_EMPTY": "Nə hazır olduğunu yazın: məhsulsuz buraxılış keçirilmir.",
+      "PLAN_SUM_REQUIRED": "Məhsulun plan qiymətini yazın: onsuz buraxılış keçirilmir. Qiymətləri görmürsünüzsə, mühasibdən xahiş edin.",
+      "ORDER_OVER": "Bu, sifarişdə qalandan çoxdur. Artıq düzəldilibsə, təsdiq edin.",
+      "PRODUCTION_ORDER_NOT_FOUND": "Sexin bu sifarişi tapılmadı və ya ləğv olunub.",
+      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil."
     }
   },
   "erpReports": {
@@ -55042,7 +55459,8 @@
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Hesablaşma sənədi",
-      "month_operation": "Reqlament əməliyyatı"
+      "month_operation": "Reqlament əməliyyatı",
+      "production": "Növbə üzrə istehsalat hesabatı"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -55128,7 +55546,10 @@
       "opening_splitVat": "Bölmə üzrə qalıqlar: Alınmış avanslar üzrə ƏDV",
       "opening_money": "Bölmə üzrə qalıqlar: Pul vəsaitləri",
       "opening_budget": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
-      "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar"
+      "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
+      "production_output": "Məhsulun buraxılışı",
+      "production_material": "Materialların istehsalata silinməsi",
+      "production_waste": "Qayıdan tullantıların mədaxili"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -55450,7 +55871,8 @@
       "vat_writeoff": "ƏDV silinməsi",
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Kontragentlə hesablaşma sənədi",
-      "month_operation": "Reqlament əməliyyatı"
+      "month_operation": "Reqlament əməliyyatı",
+      "production": "Növbə üzrə istehsalat hesabatı"
     },
     "operations": {
       "goods": "Mallar (qaimə)",
@@ -59511,6 +59933,7 @@
       "bills": "Hesablar",
       "customers": "Müştərilər",
       "monthly": "Hər ay",
+      "reconcile": "Üzləşmə",
       "figures": "Rəqəmlər"
     },
     "group": {
@@ -62323,5 +62746,238 @@
     "pick": "Bunları göstər",
     "unpick": "Filtri götür",
     "failed": "Rəqəmləri oxumaq alınmadı."
+  },
+  "invoiceReconcile": {
+    "loading": "Yüklənir…",
+    "failed": "Oxumaq olmadı.",
+    "again": "Yenidən yoxla",
+    "close": "Bağla",
+    "cancel": "Ləğv et",
+    "customers": "{count} müştəri",
+    "guide": {
+      "made": "Akt özü yığılır",
+      "madeText": "Hesablar və ödənişlər proqramdadır, ona görə heç nə yazmaq lazım deyil.",
+      "answers": "Müştəri linkdə cavab verir",
+      "answersText": "«Hər şey düzdür» və ya «Uyğun gəlmir». Qeydiyyat lazım deyil.",
+      "finds": "Fərqi proqram axtarır",
+      "findsText": "Müştərinin dediyi ödənişi bank çıxarışında tapıb göstərir."
+    },
+    "period": {
+      "year": "{year}-ci il",
+      "quarter": "{year}, {quarter}-ci rüb",
+      "name": "Dövr"
+    },
+    "hero": {
+      "start": "Müştərilərlə hesabı tutuşdurun",
+      "left": "{agreed} razıdır, {left} qalıb",
+      "all": "Bütün müştərilər razıdır",
+      "debt": "{day} tarixinə müştərilərin borcu: <b>{sum}</b>",
+      "noDebt": "{day} tarixinə müştərilərin borcu yoxdur",
+      "sendAll": "Hamıya göndər",
+      "sendRest": "Qalanlara göndər: {count}",
+      "remind": "Cavab verməyənlərə xatırlat: {count}",
+      "of": "razıdır",
+      "states": "Cavaba görə"
+    },
+    "state": {
+      "agreed": "Razıdır",
+      "differs": "Uyğun gəlmir",
+      "waiting": "Cavab gözlənilir",
+      "none": "Göndərilməyib"
+    },
+    "one": {
+      "agreed": "Razıdır"
+    },
+    "showAll": "Hamısını göstər",
+    "search": "Müştəri",
+    "nothingFound": "Belə müştəri yoxdur.",
+    "empty": "Bu dövrdə müştərilərə hesab yazılmayıb.",
+    "more": "Daha {count} müştəri göstər",
+    "truncated": "Siyahı tam deyil: müştərilər çoxdur. Qalanlarını axtarışla tapın.",
+    "row": {
+      "open": "Aç",
+      "find": "Fərqə bax",
+      "remind": "Xatırlat",
+      "send": "Göndər",
+      "link": "Link",
+      "noEmail": "E-poçt yazılmayıb",
+      "owes": "borcu",
+      "owed": "sizin borcunuz",
+      "even": "borc yoxdur",
+      "by": "{name}, {day}",
+      "settled": "Qalıq müştərinin dediyi ilə eynidir",
+      "moved": "Cavabdan sonra qalıq dəyişib",
+      "changed": "Göndəriləndən sonra qalıq dəyişib",
+      "difference": "Fərq {sum}",
+      "notOurs": "«Bu hesab bizim deyil»: {number}",
+      "opened": "Açıb, cavab verməyib. Göndərilib {day}",
+      "unopened": "Hələ açmayıb. Göndərilib {day}",
+      "reminded": "Xatırladılıb {day}",
+      "linked": "Link kopyalanıb {day}",
+      "byHand": "Linki özünüz göndərin",
+      "ready": "Akt hazırdır",
+      "unsent": "Məktub getmədi, yenidən göndərin",
+      "outgrown": "Əvvəlki akt {day} gününədək idi"
+    },
+    "send": {
+      "title": "Akt kimə getsin?",
+      "noEmail": "E-poçtu yoxdur, linki özünüz göndərin",
+      "go": "{count} müştəriyə göndər",
+      "going": "Gedir: {done} / {count}",
+      "allOn": "Hamısını seç",
+      "allOff": "Seçimi təmizlə",
+      "failed": "Getmədi: {names}"
+    },
+    "done": {
+      "sent": "Akt getdi: {count} müştəri",
+      "sentOne": "Akt müştəriyə getdi",
+      "reminded": "Xatırlatma getdi: {count}",
+      "remindedNone": "Bu gün hamıya artıq yazılıb",
+      "link": "Link kopyalandı",
+      "linkShown": "Linki buradan götürün",
+      "replied": "Cavab getdi: {email}",
+      "repliedPage": "Cavab müştərinin səhifəsində görünür",
+      "repliedUnsent": "Məktub getmədi, cavab müştərinin səhifəsində görünür",
+      "settled": "Ödəniş yazıldı, qalıqlar eynidir",
+      "written": "Ödəniş yazıldı, qalıq {sum}"
+    },
+    "books": {
+      "title": "Üzləşmə «Mühasibat» bölməsindədir",
+      "text": "Şirkətin borcları orada aparılır, ona görə aktlar da orada yazılır.",
+      "open": "Üzləşmə aktlarını aç"
+    },
+    "card": {
+      "back": "Üzləşmə",
+      "none": "Bu müştəridə üzləşdirməyə bir şey yoxdur.",
+      "pdf": "PDF",
+      "see": "Müştəri necə görür?",
+      "differs": "Müştəri razı deyil",
+      "agreed": "Müştəri razılaşıb",
+      "settled": "Hesablar üst-üstə düşür",
+      "waiting": "Müştəridən cavab gözlənilir",
+      "ready": "Akt hazırdır, göndərilməyib",
+      "owes": "Sizin hesabınızca borcu <b>{sum}</b>",
+      "owed": "Sizin hesabınızca borcunuz <b>{sum}</b>",
+      "even": "Sizin hesabınızca borc yoxdur",
+      "send": "Müştəriyə göndər",
+      "newAct": "Yeni aktı göndər",
+      "copy": "Linki kopyala",
+      "toDifference": "Fərqi tap",
+      "signed": "İmza üçün PDF",
+      "months": "Ayın sonuna borc",
+      "monthEnd": "{month} ayının sonunda",
+      "monthNow": "bu günə",
+      "stale": "Müştəriyə gedən aktda qalıq <b>{sum}</b> idi. Sonra dəyişib."
+    },
+    "gap": {
+      "title": "Fərq haradadır?",
+      "closed": "Fərq bağlandı",
+      "ours": "Sizdə",
+      "theirs": "Müştəridə",
+      "difference": "Fərq",
+      "payment": "{sum} ödəmişik, aktda yoxdur",
+      "invoice": "Bu hesab bizim deyil: {number}, {sum}",
+      "balance": "Bizdə qalıq {sum}",
+      "found": "Bankda tapıldı",
+      "foundText": "{day}, {sum}, {party}. Heç bir hesaba yazılmayıb.",
+      "foundBare": "{day}, {sum}. Heç bir hesaba yazılmayıb.",
+      "write": "Hesaba yaz",
+      "missing": "Bankda belə ödəniş yoxdur",
+      "until": "Son çıxarış {day} tarixinədəkdir.",
+      "noBank": "Bank çıxarışı hələ yüklənməyib.",
+      "byHand": "Özüm yazım",
+      "openInvoice": "Hesabı aç",
+      "reply": "Cavab yaz",
+      "replyLabel": "Müştəriyə cavab",
+      "replyHint": "Qısa yazın",
+      "replyNeeded": "Cavabı yazın",
+      "replyWhere": "Müştərinin səhifəsində görünəcək və {email} ünvanına gedəcək.",
+      "replyPage": "Müştərinin səhifəsində görünəcək.",
+      "replied": "Sizin cavabınız, {day}"
+    },
+    "moves": {
+      "title": "Hesablar və ödənişlər",
+      "opening": "Əvvəlki qalıq",
+      "closing": "Qalıq",
+      "invoice": "Hesab {number}",
+      "payment": "Ödəniş",
+      "of": "{number} üzrə",
+      "advance": "Avans",
+      "balance": "qalıq {sum}",
+      "more": "Bütün sətirləri göstər: {count}"
+    },
+    "refused": {
+      "SENT_ALREADY": "Bu müştəriyə akt artıq gedib.",
+      "TRANSFER_MOVED": "Bu ödəniş Bankda artıq yazılıb. Səhifə yeniləndi.",
+      "BOOKS": "Üzləşmə «Mühasibat» bölməsindədir.",
+      "NOT_FOUND": "Müştəri tapılmadı."
+    }
+  },
+  "actPage": {
+    "loading": "Yüklənir…",
+    "language": "Dil",
+    "for": "{name} üçün",
+    "notFoundTitle": "Akt tapılmadı",
+    "notFoundText": "Link köhnəlib və ya səhvdir. Sizə göndərən şirkətdən yenisini istəyin.",
+    "title": "Üzləşmə aktı, {day}",
+    "none": "Borc yoxdur",
+    "owes": "Bizim hesabımızca bu qədər borcunuz var. Hesablar və ödənişlər aşağıdadır.",
+    "owed": "Bizim hesabımızca sizə bu qədər borcumuz var. Hesablar və ödənişlər aşağıdadır.",
+    "even": "Bizim hesabımızca borcunuz yoxdur. Hesablar və ödənişlər aşağıdadır.",
+    "ask": "Sizdə necədir?",
+    "yes": "Hər şey düzdür",
+    "yesText": "Qalıq bizdə də belədir",
+    "no": "Uyğun gəlmir",
+    "noText": "Fərqi göstərəcəyik",
+    "kind": {
+      "payment": "Ödənişimiz görünmür",
+      "paymentText": "Məbləği yazın, sənədi əlavə edin",
+      "invoice": "Bu hesab bizim deyil",
+      "invoiceText": "Siyahıdan seçin",
+      "balance": "Bizdə qalıq başqadır",
+      "balanceText": "Öz qalığınızı yazın"
+    },
+    "name": "Adınız və vəzifəniz",
+    "nameHint": "Aysel Quliyeva, mühasib",
+    "paid": "Nə qədər ödəmisiniz, {sign}",
+    "balance": "Sizdə qalıq, {sign}",
+    "file": "Ödəniş sənədi",
+    "attach": "Fayl əlavə et",
+    "attachText": "PDF və ya şəkil, 8 MB-dək",
+    "remove": "Faylı götür",
+    "confirm": "Təsdiq et",
+    "send": "Göndər",
+    "sending": "Göndərilir…",
+    "thanks": "Təşəkkür edirik, hesablar üst-üstə düşür",
+    "got": "Cavabınız çatdı",
+    "gotText": "Şirkət fərqi yoxlayıb sizə yazacaq.",
+    "said": {
+      "payment": "Yazmısınız: {sum} ödənişiniz görünmür",
+      "invoice": "Yazmısınız: {number} hesabı sizin deyil",
+      "balance": "Yazmısınız: sizdə qalıq {sum}"
+    },
+    "by": "{name}, {day}",
+    "reply": "{company} cavab yazıb",
+    "lines": "Hesablar və ödənişlər",
+    "opening": "Əvvəlki qalıq",
+    "closing": "Qalıq",
+    "move": {
+      "invoice": "Hesab {number}",
+      "payment": "{number} üzrə ödəniş",
+      "advance": "Avans"
+    },
+    "noLines": "Bu dövrdə hesab və ödəniş olmayıb.",
+    "pdf": "PDF yüklə",
+    "refused": {
+      "NAME": "Adınızı yazın",
+      "SUM": "Məbləği rəqəmlə yazın",
+      "INVOICE": "Hesabı seçin",
+      "SAME": "Bu qalıq bizimki ilə eynidir. «Hər şey düzdür» düyməsini basın.",
+      "FILE_SIZE": "Fayl 8 MB-dan böyükdür",
+      "FILE_TYPE": "PDF, JPG və ya PNG faylı seçin",
+      "NOT_OPEN": "Bu akta artıq cavab verilib. Səhifəni yeniləyin.",
+      "SLOW": "Çox tez-tez. Bir dəqiqədən sonra yoxlayın.",
+      "other": "Göndərmək olmadı. Yenidən yoxlayın."
+    }
   }
 }
