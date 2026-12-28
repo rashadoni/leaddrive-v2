@@ -4482,7 +4482,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-511: the costs of the group go to what was made of it, by the planned sum; the difference stands on the last second of the month without a",
+     "what each product of the workshop came to u2-B-511: a product stands with what one piece came to beside its plan, and what the whole of it is made of",
+     "what each product of the workshop came to u2-B-511: a product cheaper than its plan says so with a minus",
+     "what the output of a month cost u2-B-511, u2-B-512: the costs over the planned sum, and a third of it with the one piece of three that was sold"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-511а",
@@ -4493,7 +4508,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-511a: a material that names its product is that product's; the rest of the group is shared by the planned sum",
+     "what the output of a month cost u2-B-511a: a material that names a product is that product's"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-512",
@@ -4504,7 +4532,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-512: what was sold by the end of the month takes its share of the difference by quantity, onto the account it was sold to; the sale stays ",
+     "what the output of a month cost u2-B-511, u2-B-512: the costs over the planned sum, and a third of it with the one piece of three that was sold"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-513",
@@ -4515,7 +4556,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-513: what stays in work at the end of the month stays on the account and goes to the next month; another word about it asks the month to b",
+     "what a person writes there u2-B-513: the work that is not finished is written by a group; more than was spent is refused in words",
+     "what the output of a month cost u2-B-513: what stays in work is taken off first; more than was spent is said, and nothing is left"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-514",
@@ -4526,7 +4581,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-514: the costs of a group nothing was made of stay on the account, and the screen names them",
+     "what a person writes there u2-B-514: a group nothing was made of is named: its costs stay for the next month",
+     "what the output of a month cost u2-B-514, u2-B-515: a group nothing was made of keeps its costs; the costs of no group go to everything"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-515",
@@ -4537,7 +4606,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-515: the costs of no group are shared by everything made in the month, whatever group it is of",
+     "what the output of a month cost u2-B-514, u2-B-515: a group nothing was made of keeps its costs; the costs of no group go to everything"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-516",
@@ -4548,7 +4630,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-516: the two sheets — the cost of what was made with its coefficient, and the calculation of each product by articles and materials",
+     "what each product of the workshop came to u2-B-516: «Cədvəl» has the two sheets of the program"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-517",
@@ -4559,7 +4654,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-517: a product that went into another product brings its difference there",
+     "what the output of the workshop cost, on a real Postgres u2-B-517: products made of each other without end are named, and nothing is written for them",
+     "the third operation of the closing u2-B-517: its entries are told in words, with the group of the workshop's costs",
+     "what the output of a month cost u2-B-517: a product that went into another takes its difference there; two that go into one another without end are named"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-518",
@@ -4570,7 +4680,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-518: a product a buyer brings back after the month is closed comes back at what it cost"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-704",
@@ -9980,7 +10102,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: the third operation has a document of its own; cancelled, its entries go and the goods stand at the planned price; nothing is made —",
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: month after month — the documents of the next month take the new price of the batches before it is closed; a wage written later asks",
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: what is written after the closing makes the page say that the written price is not this one",
+     "the third operation of the closing u4-D-5.16: once the month is closed the real price is said to be written; what came after it asks to close again",
+     "the third operation of the closing u4-D-5.16: the closing names it and leads to what it counts"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.17",
@@ -9991,7 +10129,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.17: before a month is closed it is said what the workshop did not get right: a report without a material, costs of a group nothing was m",
+     "the third operation of the closing u4-D-5.17: the check before it says each thing it found, and warns only"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.18",
@@ -10002,7 +10153,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.18: an expense nobody counts here is written from the screen as an «Операция»; who only reads writes nothing",
+     "what a person writes there u4-D-5.18: the wages of the workshop are added by a sum: the account is known, and it goes to all the products",
+     "what a person writes there u4-D-5.18: another expense asks what it is and where it comes from, and may be of one group; a refusal stays beside the form"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.10.1",
