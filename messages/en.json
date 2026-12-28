@@ -51970,6 +51970,7 @@
           "purchase": "How many per cent above?"
         },
         "byHand": "You will write the prices in “Table” later. An item without one is sold at the retail price.",
+        "then": "Once it is made, you will add the customers who buy at it.",
         "make": "Create",
         "save": "Save",
         "made": "The kind is made",

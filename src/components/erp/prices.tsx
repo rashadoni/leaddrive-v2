@@ -136,7 +136,7 @@ function Row({ row, data }: { row: PriceRow; data: PricesAnswer }) {
             {isLoss(row.stays) && <Tag tone="bad" testId="price-loss">{t("atLoss")}</Tag>}
           </span>
         </span>
-        {data.seesCost && <span className="max-[52rem]:col-span-full max-[52rem]:row-start-2 @max-[52rem]:col-span-full @max-[52rem]:row-start-2"><PriceBar purchase={row.price ? row.purchase : null} stays={row.stays} /></span>}
+        {data.seesCost && <span className="max-[52rem]:col-span-full max-[52rem]:row-start-2 @max-[52rem]:col-span-full @max-[52rem]:row-start-2"><PriceBar purchase={row.purchase} stays={row.stays} /></span>}
         <strong className="whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{row.price ? manat(row.price) : <span className="text-base font-semibold text-muted-foreground">{t("noPrice")}</span>}</strong>
       </Link>
     </li>

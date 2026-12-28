@@ -78,8 +78,8 @@ export function PriceKindPage({ id }: { id: string }) {
       <BackLink href={PRICES_ADDRESS}>{t("name")}</BackLink>
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="kind-failed">{failed}</p>}
       {!base ? !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("name")} /></div> : missing ? <section className={BLOCK} data-testid="kind-missing">{t("kind.missing")}</section> : (
-        <div className={cn("grid items-start gap-4", !isRetail && !isNew && "@[60rem]:grid-cols-2")}>
-          <section className={cn(BLOCK, "@container space-y-6", (isRetail || isNew) && "max-w-3xl")}>
+        <div className={cn("grid items-start gap-4", !isRetail && "@[60rem]:grid-cols-2")}>
+          <section className={cn(BLOCK, "@container space-y-6", isRetail && "max-w-3xl")}>
             <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl" data-testid="kind-title">{isNew ? t("newKind") : words.name(kind!)}</h1>
             {isRetail && <p className="text-muted-foreground">{t("kind.retail")}</p>}
             {!isRetail && (
@@ -92,13 +92,6 @@ export function PriceKindPage({ id }: { id: string }) {
               </>
             )}
             {(isRetail || form.basis !== "hand") && <div><h2 className="mb-2 font-bold">{t("round")}</h2><StepChoice value={form.step} onChange={(step) => setForm({ ...form, step })} /></div>}
-            {!isRetail && form.basis !== "hand" && example && result && (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-muted/60 p-3.5" data-testid="kind-example">
-                <Badge name={example.name} /><span className="min-w-0"><b className="block break-words leading-snug">{example.name}</b><span className="tabular-nums">{form.basis === "retail" ? <s className="text-muted-foreground">{manat(example.price!)}</s> : null} <strong className="text-2xl font-extrabold" data-testid="kind-example-price">{manat(result)}</strong></span></span>
-                {base.seesCost && example.purchase && <span className="col-span-full"><PriceBar big purchase={example.purchase} stays={stays(result, example.purchase, example.rate, base.mode)} /></span>}
-              </div>
-            )}
-            {!isRetail && form.basis === "hand" && <p className="rounded-2xl bg-muted/60 p-3.5" data-testid="kind-by-hand">{t("kind.byHand")}</p>}
             {base.mayWrite && (
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button className="min-h-12 px-7 text-base font-semibold max-sm:w-full" disabled={busy || !changed} onClick={() => void save()} data-testid="kind-save">{busy && <Loader2 className="size-5 animate-spin" aria-hidden />} {t(isNew ? "kind.make" : "kind.save")}</Button>
@@ -108,7 +101,21 @@ export function PriceKindPage({ id }: { id: string }) {
               </div>
             )}
           </section>
-          {!isNew && !isRetail && <Customers kindId={id} mayWrite={base.mayWrite} today={base.today} />}
+          {!isRetail && (
+            <div className="space-y-4">
+              {(form.basis === "hand" || result) && <section className={cn(BLOCK, "space-y-3")}>
+                <h2 className="text-xl font-extrabold leading-tight">{t("changing.out")}</h2>
+                {!isRetail && form.basis !== "hand" && example && result && (
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3" data-testid="kind-example">
+                    <Badge name={example.name} /><span className="min-w-0"><b className="block break-words leading-snug">{example.name}</b><span className="tabular-nums">{form.basis === "retail" ? <s className="text-muted-foreground">{manat(example.price!)}</s> : null} <strong className="text-2xl font-extrabold" data-testid="kind-example-price">{manat(result)}</strong></span></span>
+                    {base.seesCost && example.purchase && <span className="col-span-full"><PriceBar big purchase={example.purchase} stays={stays(result, example.purchase, example.rate, base.mode)} /></span>}
+                  </div>
+                )}
+                {!isRetail && form.basis === "hand" && <p data-testid="kind-by-hand">{t("kind.byHand")}</p>}
+              </section>}
+              {isNew ? <section className={cn(BLOCK, "text-muted-foreground")} data-testid="kind-then">{t("kind.then")}</section> : <Customers kindId={id} mayWrite={base.mayWrite} today={base.today} />}
+            </div>
+          )}
         </div>
       )}
       {base && kind?.basis === "hand" && !isRetail && <Button asChild variant="outline" className="min-h-11"><Link href={PRICES_ADDRESS} data-testid="kind-to-list">{t("kind.write")}</Link></Button>}

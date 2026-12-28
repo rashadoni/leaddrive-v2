@@ -62,7 +62,7 @@ export function PriceItemPage({ id }: { id: string }) {
             <Badge name={data.name} />
             <div className="min-w-0 flex-1 basis-60"><h1 className="break-words text-2xl font-extrabold leading-tight sm:text-3xl" data-testid="item-name">{data.name}</h1>
               <p className={cn("text-muted-foreground", isLoss(data.stays) && "font-semibold text-red-700 dark:text-red-300")} data-testid="item-stays">{!retail.price ? t("item.noPrice") : data.stays === null ? t("item.price", { price: figure(retail.price) }) : t(isLoss(data.stays) ? "item.loss" : "item.stays", { sum: figure(data.stays.replace("-", "")), unit: data.unit || t("item.unit") })}</p></div>
-            {data.mayWrite && !data.byOffer && <Button className="min-h-12 px-6 text-base font-semibold max-sm:w-full" onClick={() => edit(RETAIL)} data-testid="item-change">{t("changeOne")}</Button>}
+            {data.mayWrite && !data.byOffer && !kind && <Button className="min-h-12 px-6 text-base font-semibold max-sm:w-full" onClick={() => edit(RETAIL)} data-testid="item-change">{t("changeOne")}</Button>}
           </section>
           {data.byOffer && <section className={cn(BLOCK, "text-muted-foreground")} data-testid="item-offer">{t("item.byOffer")}</section>}
           {written && <WrittenBand written={written.done} today={data.today} retail={written.kindId === RETAIL} />}
@@ -118,18 +118,20 @@ function Story({ data }: { data: Answer }) {
   const measured = net("100.00", data.rate, data.mode) === "100.00"
   const nice = [bottom + (top - bottom) * 0.2, bottom + (top - bottom) * 0.5, bottom + (top - bottom) * 0.8]
   const last = sold.at(-1), bought = paid.at(-1)
-  const near = last && bought && Math.abs(y(Number(last.price)) - y(Number(bought.price))) < 22
+  // The two figures stand at the right end, clear of the lines there: the sale above whatever is highest, the purchase below whatever is lowest.
+  const ending = (all: readonly { from: string; price: string }[]) => all.filter((_, index) => index === all.length - 1 || x(at(all[index + 1].from)) > W - RIGHT - 70).map((one) => y(Number(one.price)))
+  const ends = [...ending(sold), ...ending(paid)]
   return (
     <figure className="m-0" data-testid="story">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={t("item.drawn", { sold: sold.map((one) => `${figure(one.price)} (${day(one.from)})`).join(", ") || "—", paid: paid.map((one) => `${figure(one.price)} (${day(one.from)})`).join(", ") || "—" })}>
-        {nice.map((sum) => <g key={sum}><path d={`M${LEFT} ${y(sum)}H${W - RIGHT}`} className="stroke-border" fill="none" /><text x={0} y={y(sum) + 5} className="fill-muted-foreground text-[13px] font-semibold tabular-nums">{sum.toFixed(sum < 10 ? 1 : 0).replace(".", ",")}</text></g>)}
+        {nice.map((sum) => <g key={sum}><path d={`M${LEFT} ${y(sum)}H${W - RIGHT}`} className="stroke-border" fill="none" /><text x={0} y={y(sum) + 5} className="fill-muted-foreground text-[13px] font-semibold @max-[40rem]:text-[24px] tabular-nums">{sum.toFixed(sum < 10 ? 1 : 0).replace(".", ",")}</text></g>)}
         {measured && spans.map((one) => <rect key={one.moment} x={x(one.moment)} width={Math.max(0, x(one.until) - x(one.moment))} y={Math.min(y(one.price), y(one.buy))} height={Math.abs(y(one.price) - y(one.buy))} className={one.price >= one.buy ? "fill-emerald-600/20" : "fill-red-600/25"} />)}
         <path d={line(paid)} className="stroke-[#ea580c]" strokeWidth={3.5} fill="none" strokeLinejoin="round" />
         <path d={line(sold)} className="stroke-foreground" strokeWidth={4} fill="none" strokeLinejoin="round" />
         {bought && <circle cx={x(at(bought.from))} cy={y(Number(bought.price))} r={6} className="fill-[#ea580c]" />}
-        {last && <text x={W - RIGHT} y={y(Number(last.price)) - 9} textAnchor="end" className="fill-foreground text-[17px] font-extrabold tabular-nums">{figure(last.price)}</text>}
-        {bought && <text x={W - RIGHT} y={y(Number(bought.price)) + (near && last && Number(last.price) < Number(bought.price) ? -9 : 22)} textAnchor="end" className="fill-orange-800 text-[16px] font-extrabold tabular-nums dark:fill-orange-300">{figure(bought.price)}</text>}
-        <text x={LEFT} y={H - 6} className="fill-muted-foreground text-[13px] font-semibold">{day(new Date(begin).toISOString())}</text><text x={W - RIGHT} y={H - 6} textAnchor="end" className="fill-muted-foreground text-[13px] font-semibold">{t("item.today")}</text>
+        {last && <text x={W - RIGHT} y={(bought && Number(last.price) < Number(bought.price) ? Math.max(...ends) + 22 : Math.min(...ends) - 9)} textAnchor="end" className="fill-foreground text-[17px] font-extrabold @max-[40rem]:text-[30px] tabular-nums">{figure(last.price)}</text>}
+        {bought && <text x={W - RIGHT} y={(last && Number(last.price) < Number(bought.price) ? Math.min(...ends) - 9 : Math.max(...ends) + 22)} textAnchor="end" className="fill-orange-800 text-[16px] font-extrabold @max-[40rem]:text-[30px] tabular-nums dark:fill-orange-300">{figure(bought.price)}</text>}
+        <text x={LEFT} y={H - 6} className="fill-muted-foreground text-[13px] font-semibold @max-[40rem]:text-[24px]">{day(new Date(begin).toISOString())}</text><text x={W - RIGHT} y={H - 6} textAnchor="end" className="fill-muted-foreground text-[13px] font-semibold @max-[40rem]:text-[24px]">{t("item.today")}</text>
       </svg>
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-2"><span className="h-1 w-5 rounded bg-foreground" aria-hidden />{t("item.sold")}</span>

@@ -38,7 +38,7 @@ export function useKindWords() {
 /** One price, split: what the goods were bought for and what stays of it. Red — it is sold for less than it was bought. */
 export function PriceBar({ purchase, stays, big = false, testId }: { purchase: string | null; stays: string | null; big?: boolean; testId?: string }) {
   const t = useTranslations("erpWork.prices")
-  if (!purchase || stays === null) return <span className="block text-sm text-muted-foreground" data-testid={testId}>{t("neverBought")}</span>
+  if (!purchase || stays === null) return <span className="block text-sm tabular-nums text-muted-foreground" data-testid={testId}>{purchase ? t("bar.bought", { sum: figure(purchase) }) : t("neverBought")}</span>
   const buy = Number(cents(purchase)), left = Number(cents(stays)), bad = left <= 0
   // A narrow part still holds its figure.
   const part = Math.max(Math.abs(left), buy * 0.18)

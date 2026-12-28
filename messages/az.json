@@ -51864,7 +51864,7 @@
       "round": "Yuvarlaqlaşdır",
       "toList": "Bütün qiymətlər",
       "goods": "{count} mal",
-      "put": "{since} qoy: {count} mal",
+      "put": "{count} qiyməti {since} qoy",
       "from": {
         "name": "Nə vaxtdan?",
         "today": "Bu gün",
@@ -51966,6 +51966,7 @@
           "purchase": "Neçə faiz çox?"
         },
         "byHand": "Qiymətləri sonra «Cədvəl»də yazacaqsınız. Yazılmayan mal pərakəndə qiymətə satılır.",
+        "then": "Yaratdıqdan sonra bu qiymətə alan müştəriləri əlavə edəcəksiniz.",
         "make": "Yarat",
         "save": "Yadda saxla",
         "made": "Qiymət növü yaradıldı",
@@ -52001,7 +52002,7 @@
         "unit": "ədəd",
         "byOffer": "Bu malın qiymətini kataloq hesablayır. Onu məhsulun öz səhifəsində dəyişin.",
         "new": "Yeni qiymət: {kind}",
-        "put": "{since} qoy",
+        "put": "Qiyməti {since} qoy",
         "byRule": "Yenə özü hesablansın",
         "change": "Dəyiş",
         "how": "Qiymət necə dəyişib?",
