@@ -84,7 +84,7 @@ afterEach(async () => {
 describe("the third step of closing a month", () => {
   const closing = async (answer: MonthAnswer, more: { locale?: string; look?: "sheet"; put?: (call: Call) => Answer; then?: MonthAnswer } = {}) => {
     let now = answer
-    respond = (call) => { if (call.method !== "PUT") return ok(now); const said = more.put?.(call) ?? ok({ bans: [] }); if (!said.status && more.then) now = more.then; return said }
+    respond = (call) => { if (call.method !== "PUT") return ok(now); const said: Answer = more.put?.(call) ?? ok({ bans: [] }); if (!said.status && more.then) now = more.then; return said }
     if (more.look) window.localStorage.setItem("ld-erp-look", more.look)
     await show(createElement(MonthClosePage), more.locale)
   }
