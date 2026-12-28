@@ -1,5 +1,5 @@
 /**
- * «Деньги у сотрудников» (ERP card 047i, rules B-651–B-658; the owner's drawing docs/mockups/erp-accountable): what an employee was given, what his report says he
+ * «Деньги у сотрудников» (ERP card 047i, rules D-12.1–D-12.8; the owner's drawing docs/mockups/erp-accountable): what an employee was given, what his report says he
  * spent it on, and what is left with him. Pure: the form counts with the same functions the books are written by.
  *
  * As in the program (note 39): the money stands on 244.01 by the person — on the debit while he holds it, on the credit when he spent his own. What he bought comes
@@ -11,7 +11,7 @@ import { lineFigures, MAX_AMOUNT, readNumber, SCALE, fromUnits, toUnits, VAT_RAT
 import { DOCUMENT_DATE, type DocumentState } from "@/lib/erp/documents"
 import { vatInside } from "@/lib/erp/payments"
 
-/** «Digər əməliyyat xərcləri»: where the VAT of a purchase through an employee goes (rule B-655). */
+/** «Digər əməliyyat xərcləri»: where the VAT of a purchase through an employee goes (rule D-12.5). */
 export const LOST_VAT_ACCOUNT = "731.10"
 /** What money is usually spent on: each with its picture and its article of costs. */
 export const SPENT_ON = ["fuel", "transport", "hotel", "food", "office", "repair", "other"] as const
@@ -21,7 +21,7 @@ export const SPENT_ARTICLE: Record<SpentOn, { id: string; name: string }> = {
   food: { id: "supplied:spent-trip", name: "Ezamiyyə" }, office: { id: "supplied:spent-office", name: "Dəftərxana və təsərrüfat malları" }, repair: { id: "supplied:spent-repair", name: "Təmir" },
   other: { id: "supplied:spent-other", name: "Digər xərclər" },
 }
-/** Whose expense it is (rule B-654): the office, the sales, the workshop — into the cost of what it makes at the close of the month. */
+/** Whose expense it is (rule D-12.4): the office, the sales, the workshop — into the cost of what it makes at the close of the month. */
 export const SPENT_PLACES = ["office", "sales", "making"] as const satisfies readonly AssetPlace[]
 export type SpentPlace = (typeof SPENT_PLACES)[number]
 export const SPENT_ACCOUNTS: Record<SpentPlace, string> = { office: PLACE_ACCOUNTS.office, sales: "711.05", making: PLACE_ACCOUNTS.making }
@@ -48,7 +48,7 @@ export const reportSchema = z.object({
   legalEntityId: id, personId: id, date: z.string().regex(DOCUMENT_DATE).optional(), warehouseId: id.nullable().default(null), comment: z.string().trim().max(1000).default(""),
   goods: z.array(reportGoodsSchema).max(200).default([]), expenses: z.array(reportExpenseSchema).max(200).default([]), debts: z.array(reportDebtSchema).max(100).default([]),
   updatedAt: z.string().datetime().optional(), post: z.boolean().optional(), key: z.string().trim().min(8).max(80).optional(),
-  /** What becomes of the rest once the report is taken: it stays, or goes to the cash desk or to an account of ours — or from there, when he spent his own (rule B-656). */
+  /** What becomes of the rest once the report is taken: it stays, or goes to the cash desk or to an account of ours — or from there, when he spent his own (rule D-12.6). */
   rest: z.object({ to: z.enum(["stays", "cash", "bank"]), bankAccountId: id.nullable().default(null) }).strict().optional(),
 }).strict()
 export type ReportInput = z.output<typeof reportSchema>
@@ -63,7 +63,7 @@ export function sumTyped(text: string): string | null {
   const read = text.trim() ? readNumber(text) : null
   return read === null || read.startsWith("-") || units(read) <= 0n || units(read) > units(MAX_AMOUNT) ? null : money(units(read))
 }
-/** A line of goods by the receipt: the sum it was paid, the VAT inside it (rule B-653). */
+/** A line of goods by the receipt: the sum it was paid, the VAT inside it (rule D-12.3). */
 export function goodsFigures(line: { quantity: string; amount: string; vatRate?: VatRate }): LineFigures | null {
   const sum = sumTyped(line.amount), quantity = readNumber(line.quantity)
   if (!sum || quantity === null || toUnits(quantity, SCALE.quantity) <= 0n) return null
@@ -78,7 +78,7 @@ export function reportSums(report: { goods: readonly { quantity: string; amount:
   for (const line of report.debts) { const sum = sumTyped(line.amount); if (sum) debts += units(sum) }
   return { goods: money(goods), expenses: money(expenses), debts: money(debts), vat: money(vat), total: money(goods + expenses + debts) }
 }
-/** What an employee holds of ours: below zero — we owe him, he spent his own (rule B-651). */
+/** What an employee holds of ours: below zero — we owe him, he spent his own (rule D-12.1). */
 export const restOf = (held: string, spent: string): string => money(units(held) - units(spent))
 export const isBelow = (sum: string): boolean => units(sum) < 0n
 export const isNothing = (sum: string): boolean => units(sum) === 0n

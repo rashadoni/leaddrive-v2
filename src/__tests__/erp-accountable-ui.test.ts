@@ -86,7 +86,7 @@ const again = async () => { await act(async () => root.unmount()); root = create
 const sent = () => calls.filter((call) => call.method !== "GET").map((call) => [call.method, new URL(call.url, "http://localhost").pathname.replace("/api/v1/accounting", ""), call.body])
 
 describe("«Деньги у сотрудников»", () => {
-  it("u4-B-651: says who holds how much, since when, and whom the company owes; each has the one act that is due", async () => {
+  it("u4-D-12.1: says who holds how much, since when, and whom the company owes; each has the one act that is due", async () => {
     await open(createElement(AccountablePage))
     expect(text("accountable-title")).toBe("Əməkdaşlarda 800,00 ₼ pulumuz var")
     expect([text("accountable-samira"), text("accountable-elchin"), text("accountable-tural")]).toEqual([
@@ -107,7 +107,7 @@ describe("«Деньги у сотрудников»", () => {
 })
 
 describe("«Выдать деньги»", () => {
-  it("u4-B-651 u4-B-652: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk", async () => {
+  it("u4-D-12.1 u4-D-12.2: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk", async () => {
     nav.query = "person=elchin"; own = (call) => (call.method === "POST" ? { status: 201, body: { success: true, data: { payment: {} } } } : null)
     await open(createElement(AccountableGivePage), "ru")
     await write("give-amount", "120,50"); await press("give-for-goods")
@@ -124,7 +124,7 @@ describe("«Выдать деньги»", () => {
     expect(sent()).toEqual([["POST", "/accountable/people", expect.objectContaining({ name: "Rauf Səfərov" })]]); expect(text("give-effect")).toContain("Rauf Səfərov")
     await press("give-save"); expect(sent()).toHaveLength(1); expect(container.textContent).toContain("Məbləği yazın, məsələn 120,50")
   })
-  it("u4-B-657: who spent their own money is paid exactly that, in one press", async () => {
+  it("u4-D-12.7: who spent their own money is paid exactly that, in one press", async () => {
     nav.query = "person=tural"; await open(createElement(AccountableGivePage), "ru"); await press("give-all")
     expect((one("give-amount") as HTMLInputElement).value).toMatch(/^10([.,]00)?$/); expect(text("give-effect")).toContain("0,00 ₼"); expect(text("give-effect")).toContain("Это возврат своих денег: чеки уже приняты.")
   })
@@ -132,7 +132,7 @@ describe("«Выдать деньги»", () => {
 
 describe("«Принять отчёт»", () => {
   const start = async (locale = "ru") => { nav.query = "person=elchin"; await open(createElement(AccountableReportPage, { id: null }), locale) }
-  it("u4-B-653 u4-B-655 u4-B-656: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed", async () => {
+  it("u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed", async () => {
     own = (call) => (call.method === "POST" ? { status: 201, body: { success: true, data: { report: SCENE.report.report } } } : null)
     await start()
     expect(text("report-title")).toBe("Elçin: на что ушли деньги?"); expect(text("report-about")).toBe("26 декабря выдали 500,00 ₼")
@@ -148,7 +148,7 @@ describe("«Принять отчёт»", () => {
       goods: [expect.objectContaining({ itemId: "item-box", quantity: "40", amount: "180.00" })], expenses: [expect.objectContaining({ spentOn: "hotel", amount: "118.00", vatRate: "18", paper: "118", costAccount: "711.05" })],
     })]]); expect(nav.pushed.at(-1)).toContain("/accounting/accountable/person/elchin")
   })
-  it("u4-B-657: spent more than was given — the difference is what the company owes, and it is asked whether to pay it now", async () => {
+  it("u4-D-12.7: spent more than was given — the difference is what the company owes, and it is asked whether to pay it now", async () => {
     await start(); await press("add-expenses"); await write("row-amount", "560"); await press("row-done")
     expect(text("report-sums")).toContain("Из своих60,00 ₼"); expect(text("report-sums")).toContain("Вернём эти деньги?"); expect(one("rest-stays")!.getAttribute("aria-pressed")).toBe("true")
   })
@@ -158,7 +158,7 @@ describe("«Принять отчёт»", () => {
     own = (call) => (call.method === "POST" ? { status: 409, body: { error: "closed", code: "PERIOD_CLOSED", until: "2026-12-31" } } : null)
     await write("row-amount", "5"); await press("report-accept"); expect(text("report-failed")).not.toBe(""); expect(text("report-failed")).not.toContain("closed")
   })
-  it("u4-B-658: a report that is taken stands as text; it is corrected in place with its own version, and what is in the books is one press away", async () => {
+  it("u4-D-12.8: a report that is taken stands as text; it is corrected in place with its own version, and what is in the books is one press away", async () => {
     own = (call) => (call.method === "PATCH" ? ok({ report: SCENE.report.report }) : null)
     await open(createElement(AccountableReportPage, { id: "report-elchin" }), "ru")
     expect([text("report-about"), text("report-state"), text("report-left")]).toEqual(["Отчёт № 4, сегодня", "принят", "76,50 ₼"]); expect(container.querySelector("input")).toBeNull()
@@ -177,13 +177,13 @@ describe("«Принять отчёт»", () => {
 })
 
 describe("one employee, and the books", () => {
-  it("u4-B-651: his money from the first day: what was given, spent and brought back, and how much stood after each", async () => {
+  it("u4-D-12.1: his money from the first day: what was given, spent and brought back, and how much stood after each", async () => {
     await open(createElement(AccountablePersonPage, { id: "elchin" }), "ru")
     expect([text("person-title"), text("person-held"), text("total-given"), text("total-spent"), text("total-back")]).toEqual(["Elçin Məmmədov", "на руках 500,00 ₼", "Выдали700,00 ₼", "Потрачено182,00 ₼", "Возвращено18,00 ₼"])
     const story = text("person-story"); expect(story).toContain("Выдали из кассы26 декабря · Gəncəyə yol+500,00 ₼стало 500,00 ₼"); expect(story).toContain("Возврат в кассу14 декабря−18,00 ₼стало 0,00 ₼")
     expect(text("person-main")).toBe("Принять отчёт")
   })
-  it("u4-B-653 u4-B-655 u4-B-656: «Что записано в учёт» tells the entries of the report in plain words", async () => {
+  it("u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words", async () => {
     nav.query = "document=report-elchin"; await open(createElement(DocumentEntriesPage), "ru")
     const said = container.textContent!; for (const words of ["Как этот отчёт записан в учёт?", "Сотрудник купил товар", "Сотрудник потратил", "Сотрудник оплатил наш долг", "НДС ушёл в расход"]) expect(said).toContain(words)
     expect(said).not.toContain("erpWork.")

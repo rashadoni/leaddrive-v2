@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * «Авансовый отчёт» (ERP card 047i, rules B-653–B-658; the owner's drawing docs/mockups/erp-accountable): on the left what the employee did with the money, on the right how much of
+ * «Авансовый отчёт» (ERP card 047i, rules D-12.3–D-12.8; the owner's drawing docs/mockups/erp-accountable): on the left what the employee did with the money, on the right how much of
  * it is left and what becomes of that. A taken report is read as it stands, and is corrected in place.
  */
 import { useCallback, useEffect, useState } from "react"

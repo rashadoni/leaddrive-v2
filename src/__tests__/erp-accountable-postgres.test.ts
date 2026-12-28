@@ -1,5 +1,5 @@
 /**
- * «Деньги у сотрудников» on a real Postgres (ERP card 047i; rules B-651–B-658): money is given to an employee, he buys goods, spends some of it and pays a debt of ours, brings
+ * «Деньги у сотрудников» on a real Postgres (ERP card 047i; rules D-12.1–D-12.8): money is given to an employee, he buys goods, spends some of it and pays a debt of ours, brings
  * the rest back — and every book says the same as the program's own entries do (note 39).
  */
 import { spawnSync } from "node:child_process"
@@ -191,7 +191,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
 
   beforeEach(() => as("admin"))
 
-  it("u4-B-651: money given to an employee stands on 244.01 by his name until he accounts for it", async () => {
+  it("u4-D-12.1: money given to an employee stands on 244.01 by his name until he accounts for it", async () => {
     const x = await firm(), elchin = await who("Elçin Məmmədov"), id = await give(x, elchin, "500", "2026-12-01")
     expect(await wrote(id)).toEqual(["244.01 221.01 500.00"])
     expect((await about(id))[0][0]).toBe("Elçin Məmmədov")
@@ -205,7 +205,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(journal.rows.map((row) => [row.operation, row.counterpartyName, row.amount])).toEqual([["accountable_given", "Elçin Məmmədov", "500.00"]])
   })
 
-  it("u4-B-652: a person is written once — by his name, or as somebody of the program", async () => {
+  it("u4-D-12.2: a person is written once — by his name, or as somebody of the program", async () => {
     const x = await firm(), one = await who("Aygün Əliyeva")
     expect(await who("  aygün ƏLIYEVA ".trim())).toBe(await who("AYGÜN ƏLIYEVA"))
     expect(await who("Aygün Əliyeva")).toBe(one)
@@ -218,7 +218,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await call(people.POST(req(`${MONEY}/people`, "POST", { name: " " })))).status).toBe(400)
   })
 
-  it("u4-B-653: what he bought comes to the warehouse as a batch of his report, at what it cost without VAT", async () => {
+  it("u4-D-12.3: what he bought comes to the warehouse as a batch of his report, at what it cost without VAT", async () => {
     const x = await firm(), elchin = await who("Orxan Quliyev"), box = await item("Hədiyyə qutusu")
     await give(x, elchin, "500", "2026-12-01")
     const card = await told(tell(x, elchin, "2026-12-02", { goods: [{ itemId: box, quantity: "40", amount: "236", vatRate: "18", paper: "118" }] }))
@@ -237,7 +237,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await holds(x, elchin)).toBe("264.00")
   })
 
-  it("u4-B-654: each expense goes to whoever it was for, with its article", async () => {
+  it("u4-D-12.4: each expense goes to whoever it was for, with its article", async () => {
     const x = await firm(), elchin = await who("Nigar Həsənova")
     await give(x, elchin, "300", "2026-12-01")
     const card = await told(tell(x, elchin, "2026-12-02", { expenses: [{ spentOn: "fuel", name: "Benzin", amount: "64.50", paper: "4471" }, { spentOn: "food", amount: "20", costAccount: "711.05" }, { spentOn: "repair", amount: "15,50", costAccount: "202.03.1" }] }))
@@ -253,7 +253,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await holds(x, elchin)).toBe("199.00")
   })
 
-  it("u4-B-655: the VAT of what was bought through an employee is never taken: it goes to the costs the same day", async () => {
+  it("u4-D-12.5: the VAT of what was bought through an employee is never taken: it goes to the costs the same day", async () => {
     const x = await firm(), elchin = await who("Tural Rzayev")
     await give(x, elchin, "500", "2026-12-01")
     // The hotel of the program's own report: 500,00 with VAT inside is 423,73 and 76,27.
@@ -264,7 +264,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await rows((db) => db.erpVatEvent.count({ where: { organizationId: ORG, documentId: card.id } }))).toBe(0)
   })
 
-  it("u4-B-656: what is left goes back to the cash desk, and what he spent of his own is given to him — once, however often the button is pressed", async () => {
+  it("u4-D-12.6: what is left goes back to the cash desk, and what he spent of his own is given to him — once, however often the button is pressed", async () => {
     const x = await firm(), elchin = await who("Kamran Babayev"), rest = { to: "cash" }
     await give(x, elchin, "500", "2026-12-01")
     const asked = { expenses: [{ spentOn: "fuel", amount: "423.50" }], rest, key: "press-of-kamran-1" }
@@ -280,7 +280,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await story(x, elchin)).rows[0]).toMatchObject({ kind: "given", document: "cash_out", amount: "25.00", held: "0.00" })
   })
 
-  it("u4-B-657: a supplier he paid is owed less — the oldest invoice first — and what is over is an advance", async () => {
+  it("u4-D-12.7: a supplier he paid is owed less — the oldest invoice first — and what is over is an advance", async () => {
     const x = await firm(), elchin = await who("Leyla Səfərova"), box = await item("Karton")
     await buy(x, box, "1", "100", "2026-11-01")
     await buy(x, box, "1", "50", "2026-11-02")
@@ -300,7 +300,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await balance(x, "244.01", "2026-12-31")).toBe("400.00")
   })
 
-  it("u4-B-658: a report is corrected, taken back and marked as every document is; a closed day keeps it", async () => {
+  it("u4-D-12.8: a report is corrected, taken back and marked as every document is; a closed day keeps it", async () => {
     const x = await firm(), elchin = await who("Samir Nəbiyev"), box = await item("Lent")
     await give(x, elchin, "100", "2026-12-01")
     const draft = await told(tell(x, elchin, "2026-12-02", { post: false, expenses: [{ spentOn: "office", amount: "10" }] }))
@@ -332,7 +332,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await read(draft.id)).closed).toBe("2026-12-31")
   })
 
-  it("u4-B-651: who holds money is seen by those who see costs, given by those who pay, and stays in its own company", async () => {
+  it("u4-D-12.1: who holds money is seen by those who see costs, given by those who pay, and stays in its own company", async () => {
     const x = await firm(), elchin = await who("Rəşad Vəliyev")
     await give(x, elchin, "5", "2026-12-01")
     as("viewer")

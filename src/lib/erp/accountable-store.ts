@@ -1,5 +1,5 @@
 /**
- * «Деньги у сотрудников» in the database (ERP card 047i, rules B-651–B-658): the people, what each of them holds, and «Avans hesabatı». The money is given and brought
+ * «Деньги у сотрудников» in the database (ERP card 047i, rules D-12.1–D-12.8): the people, what each of them holds, and «Avans hesabatı». The money is given and brought
  * back by the ordinary documents of the bank and of the cash desk (payments-store.ts); the report brings the goods to the warehouse as a batch of its own, writes what was
  * spent, and pays a debt of ours as a payment would — only the money left us earlier.
  */
@@ -45,7 +45,7 @@ export async function readUsers(orgId: string): Promise<{ id: string; name: stri
   const users: { id: string; name: string | null; email: string }[] = await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 })
   return users.map((one) => ({ id: one.id, name: one.name?.trim() || one.email }))
 }
-/** A person who may be given money: one name once — a name already here is that person (rule B-652). */
+/** A person who may be given money: one name once — a name already here is that person (rule D-12.2). */
 export async function savePerson(orgId: string, userId: string, input: PersonInput): Promise<PersonGlance> {
   const user: { id: string; name: string | null } | null = input.userId ? await prisma.user.findFirst({ where: { organizationId: orgId, id: input.userId }, select: { id: true, name: true } }) : null
   if (input.userId && !user) throw new ErpRefusal("PERSON_NOT_FOUND", 404, { field: "userId" })
@@ -66,7 +66,7 @@ export async function savePerson(orgId: string, userId: string, input: PersonInp
   }
 }
 
-/** What each person was given, brought back and spent — by the documents, and by the entries written by hand on his account (rule B-651). */
+/** What each person was given, brought back and spent — by the documents, and by the entries written by hand on his account (rule D-12.1). */
 interface MovedRow { personId: string; given: string; back: string; spent: string; held: string; lastId: string | null; lastOn: string | null; lastAmount: string | null; lastPurpose: string | null }
 function movedRows(orgId: string, asked: { legalEntityId?: string; personId?: string; without?: string }): Promise<MovedRow[]> {
   const of = (one: Prisma.Sql) => Prisma.sql`${asked.legalEntityId ? Prisma.sql`AND ${one}."legalEntityId" = ${asked.legalEntityId}` : Prisma.empty} ${asked.without ? Prisma.sql`AND ${one}."documentId" <> ${asked.without}` : Prisma.empty}`
@@ -305,8 +305,8 @@ async function lockReport(tx: Tx, orgId: string, id: string): Promise<Locked> {
 }
 
 /**
- * Posts the locked report as it is written now: the goods come as its own batch at what they cost without VAT (B-653), each expense goes to its account with its article
- * (B-654), their VAT is named and sent to the costs in the same breath (B-655), and a supplier's debt falls by what was paid — the oldest invoice first (B-657).
+ * Posts the locked report as it is written now: the goods come as its own batch at what they cost without VAT (D-12.3), each expense goes to its account with its article
+ * (D-12.4), their VAT is named and sent to the costs in the same breath (D-12.5), and a supplier's debt falls by what was paid — the oldest invoice first (D-12.7).
  */
 async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now: string): Promise<number> {
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as Head
@@ -399,7 +399,7 @@ export async function writeReport(orgId: string, userId: string, input: ReportIn
 }
 
 /**
- * What is left once the report is taken (rule B-656): brought back to the cash desk or to the account — or given on top, when he spent his own. A document of money of its own, the
+ * What is left once the report is taken (rule D-12.6): brought back to the cash desk or to the account — or given on top, when he spent his own. A document of money of its own, the
  * day of the report; the sum is what the books say he holds, not what the screen said.
  */
 async function settleRest(orgId: string, userId: string, reportId: string, rest: NonNullable<ReportInput["rest"]>, key?: string): Promise<void> {

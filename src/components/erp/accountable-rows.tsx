@@ -1,6 +1,6 @@
 "use client"
 
-/** The rows of «Авансовый отчёт» (ERP card 047i, rules B-653–B-655, B-657): each says in words what the money became, and opens to be corrected where it stands. */
+/** The rows of «Авансовый отчёт» (ERP card 047i, rules D-12.3–D-12.5, D-12.7): each says in words what the money became, and opens to be corrected where it stands. */
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Trash2 } from "lucide-react"

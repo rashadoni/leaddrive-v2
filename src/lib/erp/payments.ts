@@ -271,7 +271,7 @@ export function paymentCommands(state: DocumentState | null): PaymentCommand[] {
   return state === "posted" ? ["write", "post", "unpost", "mark"] : ["write", "post", "mark"]
 }
 
-/** «Təhtəlhesab şəxslərlə hesablaşmalar»: what an employee holds of ours stands on the debit, what we owe him — on the credit (card 047i, rule B-651). */
+/** «Təhtəlhesab şəxslərlə hesablaşmalar»: what an employee holds of ours stands on the debit, what we owe him — on the credit (card 047i, rule D-12.1). */
 export const ACCOUNTABLE_ACCOUNT = "244.01"
 /** «Счет дебета» the program puts by itself (rules D-20, D-24): other taxes and fees, other operating costs. A person changes it. */
 export const COUNTER_ACCOUNT: Partial<Record<MoneyOperation, string>> = { tax: "521.10", bank_fee: "731.10", accountable_given: ACCOUNTABLE_ACCOUNT, accountable_back: ACCOUNTABLE_ACCOUNT }

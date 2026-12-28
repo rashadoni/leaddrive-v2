@@ -1,6 +1,6 @@
 "use client"
 
-/** «У кого деньги?» (ERP card 047i, rules B-651, B-652; the owner's drawing docs/mockups/erp-accountable): a card of each employee with our money, how long he has had it, and the one thing to do about it. */
+/** «У кого деньги?» (ERP card 047i, rules D-12.1, D-12.2; the owner's drawing docs/mockups/erp-accountable): a card of each employee with our money, how long he has had it, and the one thing to do about it. */
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"

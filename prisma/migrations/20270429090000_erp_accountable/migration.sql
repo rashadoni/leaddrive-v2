@@ -1,4 +1,4 @@
--- ERP card 047i (rules B-651–B-658): money given to an employee — who has how much of it, his report («Avans hesabatı») on what he spent, and what he brings back.
+-- ERP card 047i (rules D-12.1–D-12.8): money given to an employee — who has how much of it, his report («Avans hesabatı») on what he spent, and what he brings back.
 
 -- 1. «Fiziki şəxslər»: who may be given money. A name, and the login of the program when the person has one. A directory: the trial goes and the people stay.
 CREATE TABLE "erp_people" (

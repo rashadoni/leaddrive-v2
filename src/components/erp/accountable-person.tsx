@@ -1,6 +1,6 @@
 "use client"
 
-/** One employee (ERP card 047i, rule B-651; the owner's drawing docs/mockups/erp-accountable): how much of our money is with him, and everything that was given, spent and brought back — the latest first. */
+/** One employee (ERP card 047i, rule D-12.1; the owner's drawing docs/mockups/erp-accountable): how much of our money is with him, and everything that was given, spent and brought back — the latest first. */
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"

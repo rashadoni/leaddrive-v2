@@ -34,7 +34,7 @@ export const SpentPicture = ({ on, size = "md" }: { on: SpentOn | "goods" | "deb
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
 
 /**
- * Whom the money is given to (rule B-652): the people who are here already, then a name — of somebody who works in the program, or a new one. A name is written once; the
+ * Whom the money is given to (rule D-12.2): the people who are here already, then a name — of somebody who works in the program, or a new one. A name is written once; the
  * same one typed again is the same person.
  */
 export function PersonPick({ people, users, value, onPick, wrong = "", disabled = false }: { people: readonly PersonGlance[]; users: readonly { id: string; name: string }[]; value: string | null; onPick: (person: PersonGlance) => void; wrong?: string; disabled?: boolean }) {

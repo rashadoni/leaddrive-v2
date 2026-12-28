@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * «Выдать деньги» and «Вернул деньги» (ERP card 047i, rules B-651, B-656; the owner's drawing docs/mockups/erp-accountable): who, how much, from where and what for — and beside
+ * «Выдать деньги» and «Вернул деньги» (ERP card 047i, rules D-12.1, D-12.6; the owner's drawing docs/mockups/erp-accountable): who, how much, from where and what for — and beside
  * the questions what it changes. It is an ordinary document of the cash desk or of the bank, posted at once.
  */
 import { useEffect, useState } from "react"
