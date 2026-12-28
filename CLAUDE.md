@@ -383,6 +383,7 @@ from current main before staging» (`booking_artifact_admission=BLOCKED`), не
   работы… человеку, который первый раз»): шестнадцать роликов, сценарии — `video/scenarios/warehouse-accounting.mjs`, пример —
   `scripts/help-video/warehouse-film-seed.mjs`, порядок съёмки — `docs/help-video-scripts/warehouse-accounting.md`. Ролики жмут
   настоящие кнопки, поэтому база возвращается из шаблона перед каждым. **Карточка ERP меняет экран — его ролик переснимается.**
+  Бухгалтерия сняла ещё четырнадцать 2026-12-28 (`video/scenarios/accounting.mjs`, три месяца учёта — `accounting-film-seed.mjs`).
 - **Разделы инбокса сняты на выдуманном застройщике** (2026-12-23): «Cavabsız müştəri xəbərdarlığı», «Susan müştərilər»,
   «AI müştərini xatırlayır» — сценарии `video/scenarios/inbox-sections.mjs`, пример `scripts/help-video/inbox-sections-film-seed.ts`
   (пишет только на `localhost`). Уведомление, напоминание, платный шаблон, задачу и ответ ИИ в кадре делает само приложение;

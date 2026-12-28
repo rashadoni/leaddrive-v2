@@ -186,6 +186,14 @@ published as `time-v1.0.0-1062`, public redownload hash verified. On the owner's
 kept the session; «Profil» shows the desk card. Pairing a desk and a break from it end to end wait for the
 server's desk screen and the company's switches. Evidence: `docs/evidence/time-public-release-1062.json`.
 
+## Release 1073 — 2026-12-28
+
+1072 plus how a leave paid by the salary came out in «Maaşım» (leaddrive-mtm#283): the count by the average, the count
+by the salary for the same working days and what was added; the CRM counts leave so since the same day (#2607). Main
+`ddb8d5f` built as 1073 (hosted Jest 336 suites, 3109 tests), published as `time-v1.0.0-1073`, permissions identical to
+1072. The page was looked at in a browser at the width of a phone; on a phone NOT run, the owner was told so before
+«Давай, выпускай Time». Evidence: `docs/evidence/time-public-release-1073.json`.
+
 ## Release 1072 — 2026-12-26
 
 1070 plus «Maaşım» and «Arayışlar» in «Kabinetim» (leaddrive-mtm#279): the approved payslips with how each line came
