@@ -163,14 +163,14 @@ export default {
           "Tez-tez təkrarlanan işlər plitələrdədir. «Kuryerə verildi» basın: CRM əvvəlcə nə dəyişəcəyini göstərir, sonra təsdiq edirsiniz.",
           "Частые действия собраны плитками. Нажмите «Передано курьеру»: CRM сначала покажет, что изменится, потом вы подтвердите.",
           "Things you do often are tiles. Press «Handed to the courier»: the CRM first shows what will change, then you confirm."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(0.52); await press(p, h, `${DIALOG} button:has-text(${quoted(say(l, "macrosPage.confirmApply"))})`); },
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(l === "en" ? 0.36 : 0.52); await press(p, h, `${DIALOG} button:has-text(${quoted(say(l, "macrosPage.confirmApply"))})`); },
       },
       {
         voice: v(
           "Problem həll olunanda yuxarıda «Həll olundu» basın. Müştəri yenə yazsa, müraciəti yenidən açmaq olar.",
           "Когда вопрос решён, нажмите наверху «Решено». Если клиент напишет снова, обращение можно открыть ещё раз.",
           "When the problem is solved, press «Solved» at the top. If the customer writes again, the request can be opened again."),
-        do: async (p, l, h) => { await p.locator(DIALOG).first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {}); await p.evaluate(() => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })); await toastGone(p); await press(p, h, T("case-solve")); await waitFor(p, T("case-reopen")); await p.waitForTimeout(400); await toastGone(p); await h.moveTo([T("case-reopen")]); },
+        do: async (p, l, h) => { await p.locator(DIALOG).first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {}); await p.evaluate(() => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })); await toastGone(p); await press(p, h, T("case-solve")); await waitFor(p, T("case-reopen")); await h.moveTo([T("case-time")]); await toastGone(p); await h.moveTo([T("case-reopen")]); },
       },
     ],
   },

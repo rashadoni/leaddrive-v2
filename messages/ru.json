@@ -40771,6 +40771,7 @@
     "balanceDue": "К оплате",
     "payButton": "Оплатить картой {amount} {currency}",
     "paying": "Открываем страницу оплаты банка…",
+    "downloadPdf": "Скачать PDF",
     "secureNote": "Оплата проходит на защищённой странице Kapital Bank. {seller} не видит данных вашей карты.",
     "paidTitle": "Счёт оплачен",
     "paidOn": "Оплачен {date}. Спасибо!",
