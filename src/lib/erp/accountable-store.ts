@@ -11,7 +11,7 @@ import {
 } from "@/lib/erp/accountable"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { groupCodes } from "@/lib/erp/account-rules"
-import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { BOOKS_CURRENCY, shortAccount } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import { readChart } from "@/lib/erp/chart-store"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
@@ -40,6 +40,11 @@ const byName = <T extends { name: string }>(one: T, two: T) => one.name.localeCo
 const PERSON = { id: true, name: true, userId: true } as const
 export const readPeople = (orgId: string): Promise<PersonGlance[]> => prisma.erpPerson.findMany({ where: { organizationId: orgId }, select: PERSON, orderBy: { name: "asc" } })
 
+/** Whoever works in the program: offered beside the people who are here already. */
+export async function readUsers(orgId: string): Promise<{ id: string; name: string }[]> {
+  const users: { id: string; name: string | null; email: string }[] = await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 })
+  return users.map((one) => ({ id: one.id, name: one.name?.trim() || one.email }))
+}
 /** A person who may be given money: one name once — a name already here is that person (rule B-652). */
 export async function savePerson(orgId: string, userId: string, input: PersonInput): Promise<PersonGlance> {
   const user: { id: string; name: string | null } | null = input.userId ? await prisma.user.findFirst({ where: { organizationId: orgId, id: input.userId }, select: { id: true, name: true } }) : null
@@ -104,17 +109,13 @@ async function draftsOf(orgId: string, legalEntityId: string, personId?: string)
 export async function readAccountableHome(orgId: string, asked: { legalEntityId?: string } = {}): Promise<AccountableHome> {
   const [now, entities] = await Promise.all([organizationNow(orgId), readEntities(orgId)])
   const legalEntityId = entityOf(entities, asked.legalEntityId), today = now.slice(0, 10)
-  const [known, rows, drafts, users] = await Promise.all([
-    readPeople(orgId), movedRows(orgId, { legalEntityId }), draftsOf(orgId, legalEntityId),
-    prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }) as Promise<{ id: string; name: string | null; email: string }[]>,
-  ])
+  const [known, rows, drafts, users] = await Promise.all([readPeople(orgId), movedRows(orgId, { legalEntityId }), draftsOf(orgId, legalEntityId), readUsers(orgId)])
   const people = known.map((one) => moneyOf(one, rows.find((row) => row.personId === one.id), today, drafts.get(one.id) ?? null)).filter((one) => units(one.held) !== 0n || one.draft)
-  const taken = new Set(known.flatMap((one) => one.userId ?? []))
   const sum = (list: readonly PersonMoney[]) => fromUnits(list.reduce((all, one) => all + units(one.held), 0n), SCALE.money)
   return {
     today, legalEntityId, legalEntities: entities, known, held: sum(people.filter((one) => units(one.held) > 0n)), owed: sum(people.filter((one) => units(one.held) < 0n)).replace("-", ""),
     people: people.sort((one, two) => Number(units(two.held) > 0n) - Number(units(one.held) > 0n) || (two.last?.days ?? 0) - (one.last?.days ?? 0) || byName(one, two)),
-    users: users.filter((one) => !taken.has(one.id)).map((one) => ({ id: one.id, name: one.name?.trim() || one.email })),
+    users: users.filter((one) => !known.some((own) => own.userId === one.id)),
   }
 }
 
@@ -146,7 +147,7 @@ export async function readPerson(orgId: string, id: string, asked: { legalEntity
   const story = rows.map((row): StoryRow => {
     const moves = row.moved === null ? null : units(row.moved)
     if (moves !== null) held += moves
-    return { id: row.id, kind: WAY[row.kind], document: row.kind, number: row.number, date: row.date, state: row.state, note: row.note, amount: moves !== null ? fromUnits(moves < 0n ? -moves : moves, SCALE.money) : written.get(row.id) ?? money(row.written), held: moves === null ? null : fromUnits(held, SCALE.money) }
+    return { id: row.id, kind: WAY[row.kind], document: row.kind, number: row.number, date: row.date, state: row.state, note: row.note, plus: moves === null ? WAY[row.kind] === "given" : moves > 0n, amount: moves !== null ? fromUnits(moves < 0n ? -moves : moves, SCALE.money) : written.get(row.id) ?? money(row.written), held: moves === null ? null : fromUnits(held, SCALE.money) }
   })
   return { ...moneyOf(person, moved, today, drafts.get(id) ?? null), today, legalEntityId, legalEntities: entities, rows: story.reverse() }
 }
@@ -209,8 +210,9 @@ export async function readReportPlace(orgId: string, asked: { legalEntityId?: st
   await ensureAccountRules(orgId)
   const entities = await readEntities(orgId)
   const legalEntityId = entityOf(entities, asked.legalEntityId)
-  const [now, people, warehouses, moved, accounts, chart, costItems] = await Promise.all([
-    organizationNow(orgId), readPeople(orgId),
+  const [now, people, users, [cash], warehouses, moved, accounts, chart, costItems] = await Promise.all([
+    organizationNow(orgId), readPeople(orgId), readUsers(orgId),
+    prisma.erpCashBalance.findMany({ where: { organizationId: orgId, legalEntityId, bankAccountId: "" }, select: { amount: true } }) as Promise<{ amount: unknown }[]>,
     prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
     asked.personId ? movedRows(orgId, { legalEntityId, personId: asked.personId, without: asked.without }) : [],
     readBankAccounts(orgId, legalEntityId), readChart(orgId),
@@ -218,8 +220,8 @@ export async function readReportPlace(orgId: string, asked: { legalEntityId?: st
   ])
   const groups = groupCodes(chart)
   return {
-    now, legalEntities: entities, people, warehouses, held: money(moved[0]?.held), given: moved[0]?.lastOn ? { on: moved[0].lastOn, amount: money(moved[0].lastAmount) } : null,
-    accounts: accounts.filter((one) => one.currency === BOOKS_CURRENCY && one.kind !== "vat_deposit").map((one) => ({ id: one.id, name: [one.bankName, one.accountNumber].filter(Boolean).join(", ") })),
+    now, legalEntities: entities, people, users: users.filter((one) => !people.some((own) => own.userId === one.id)), cash: money(cash?.amount), warehouses, held: money(moved[0]?.held), given: moved[0]?.lastOn ? { on: moved[0].lastOn, amount: money(moved[0].lastAmount) } : null,
+    accounts: accounts.filter((one) => one.currency === BOOKS_CURRENCY && one.kind !== "vat_deposit").map((one) => ({ id: one.id, name: [one.bankName, one.accountNumber && shortAccount(one.accountNumber)].filter(Boolean).join(" "), balance: one.balance })),
     chart: chart.filter((one) => !groups.has(one.code) && !one.offBalance).map(({ code, name }) => ({ code, name })), costItems,
   }
 }

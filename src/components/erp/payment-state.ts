@@ -100,7 +100,7 @@ function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null,
     otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : operation === "own_transfer" && start.accounts.some((one) => one.id === asked.to) ? asked.to! : null, amount: line ? typed(line.amount) : operation === "own_transfer" || (operation && asked.against) ? typed(readSum(asked.sum ?? "") ?? "") : "", lines: based && based.lines.length === 1 && asked.rest && isSum(readSum(asked.rest)) ? [{ ...freshLine(), ...based.lines[0], amount: typed(readSum(asked.rest)!), vatAmount: null }] : based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId }))
       // What is left of the invoice and of its VAT, to the kopeck: 120,00 and 18,30 after 80,00 of 200,00 (rule CH-04a).
       : [{ ...freshLine(), ...(line ? { amount: typed(line.amount) } : crm ? { amount: typed(crm.line.amount), vatRate: crm.line.vatRate, vatAmount: crm.line.vatAmount === vatInside(crm.line.amount, crm.line.vatRate) ? null : typed(crm.line.vatAmount) || "0" } : {}) }], paperNumber: line?.paperNumber ?? "", paperDate: line?.day ?? "", purpose: line?.purpose || null, comment: "", cashFlowItemId: undefined,
-    moneyAccount: null, costAccount: (operation && ((OPERATION_FORMS[operation].counter && asked.against) || COUNTER_ACCOUNT[operation])) || null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: Boolean(line), orderWords: { person: "", basis: "", attached: "" },
+    personId: null, personName: "", moneyAccount: null, costAccount: (operation && ((OPERATION_FORMS[operation].counter && asked.against) || COUNTER_ACCOUNT[operation])) || null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: Boolean(line), orderWords: { person: "", basis: "", attached: "" },
   }
 }
 
@@ -154,7 +154,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
       const lines = now.settles ? (keepsParty ? before.lines.map((line) => ({ ...line, repay: "auto" as RepayWay, settlementDocumentId: null })) : [{ ...freshLine(), amount: before.lines[0]?.amount || before.amount }]) : [freshLine()]
       return {
         ...before, operation: next, cashFlowItemId: undefined, costAccount: COUNTER_ACCOUNT[next] ?? null, costItemId: null, lines, amount: now.settles ? "" : before.amount || typed(paymentTotal("customer_payment", { lines: before.lines.map((line) => ({ amount: readSum(line.amount) ?? "0" })) })),
-        otherBankAccountId: now.other === "bank" ? before.otherBankAccountId ?? usualAccount(start, before.legalEntityId) : null, vatFromDeposit: false, ...(keepsParty ? {} : { counterpartyId: null, counterpartyName: "" }),
+        ...(now.person ? {} : { personId: null, personName: "" }), otherBankAccountId: now.other === "bank" ? before.otherBankAccountId ?? usualAccount(start, before.legalEntityId) : null, vatFromDeposit: false, ...(keepsParty ? {} : { counterpartyId: null, counterpartyName: "" }),
       }
     })
   }
@@ -284,7 +284,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   const problemOf = (field: FormField, line?: number) => wrong.find((one) => one.field === field && (line === undefined || one.line === undefined || one.line === line))?.problem ?? null
 
   const body = () => ({
-    legalEntityId: form.legalEntityId, date: form.date, operation: operation as string, bankAccountId: form.bankAccountId, otherBankAccountId: form.otherBankAccountId, counterpartyId: form.counterpartyId, ...(settles ? {} : { amount: form.amount }),
+    legalEntityId: form.legalEntityId, date: form.date, operation: operation as string, bankAccountId: form.bankAccountId, otherBankAccountId: form.otherBankAccountId, counterpartyId: form.counterpartyId, ...(op?.person ? { personId: form.personId } : {}), ...(settles ? {} : { amount: form.amount }),
     paperNumber: form.paperNumber, paperDate: form.paperDate || null, purpose, comment: form.comment, ...(form.cashFlowItemId === undefined ? {} : { cashFlowItemId: form.cashFlowItemId }), moneyAccount: form.moneyAccount, costAccount: form.costAccount, costItemId: form.costItemId,
     vatDue: form.vatDue, vatPayment: form.vatPayment, vatFromDeposit: form.vatFromDeposit, bankConfirmed: form.bankConfirmed, orderWords: form.orderWords, ...(!saved && start.line ? { statementLineId: start.line.id } : {}),
     invoiceId: operation === "customer_payment" ? form.invoice?.id ?? null : null, ...(!saved && start.crm?.takes && form.invoice?.id === start.crm.invoice.id ? { takesPaymentId: start.crm.takes.id } : {}),

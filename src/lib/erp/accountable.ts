@@ -122,7 +122,7 @@ export interface AccountableHome {
   held: string; owed: string
 }
 export type StoryKind = "given" | "back" | "report" | "entry"
-export interface StoryRow { id: string; kind: StoryKind; document: "bank_in" | "bank_out" | "cash_in" | "cash_out" | "expense_report" | "operation"; number: string; date: string; state: DocumentState; amount: string; note: string; /** What he held after it; null — it is not in the books. */ held: string | null }
+export interface StoryRow { id: string; kind: StoryKind; document: "bank_in" | "bank_out" | "cash_in" | "cash_out" | "expense_report" | "operation"; number: string; date: string; state: DocumentState; amount: string; /** His money grew by it. */ plus: boolean; note: string; /** What he held after it; null — it is not in the books. */ held: string | null }
 export interface PersonStory extends PersonMoney { today: string; legalEntityId: string; legalEntities: { id: string; name: string }[]; rows: StoryRow[] }
 
 export interface ReportGoods { itemId: string; name: string; unit: string; quantity: string; amount: string; vatRate: VatRate; vat: string; paper: string }
@@ -134,6 +134,7 @@ export interface ReportCard {
 }
 /** The form of a report: what it needs beside itself. `held` — what the person holds without this report. */
 export interface ReportPlace {
-  now: string; legalEntities: { id: string; name: string }[]; people: PersonGlance[]; warehouses: { id: string; name: string }[]; held: string; given: { on: string; amount: string } | null
-  accounts: { id: string; name: string }[]; chart: { code: string; name: string }[]; costItems: { id: string; name: string }[]
+  now: string; legalEntities: { id: string; name: string }[]; people: PersonGlance[]; users: { id: string; name: string }[]; warehouses: { id: string; name: string }[]; held: string; given: { on: string; amount: string } | null
+  /** Our places of money, with what is in each now. */
+  cash: string; accounts: { id: string; name: string; balance: string }[]; chart: { code: string; name: string }[]; costItems: { id: string; name: string }[]
 }

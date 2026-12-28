@@ -214,6 +214,9 @@ export interface PaymentPlace {
   chart: { code: string; name: string }[]
   /** «Статьи затрат», for the counter account that keeps them. */
   costItems: { id: string; name: string }[]
+  /** Whom money may be given to (card 047i): the people who are here, and who else works in the program. */
+  people: { id: string; name: string; userId: string | null }[]
+  users: { id: string; name: string }[]
   /** «Выделение НДС из дохода» of this day: the VAT of a sale waits for the money, and the money sends it to the budget. */
   split: boolean
   /** «Создать на основании»: the invoice the payment is made from. */
@@ -250,16 +253,18 @@ export async function readPaymentPlace(orgId: string, legalEntityId = "", on?: s
   await ensureAccountRules(orgId)
   const now = await organizationNow(orgId)
   const day = on ?? now.slice(0, 10)
-  const [legalEntities, accounts, items, rules, chart, costItems, mode] = await Promise.all([
+  const [legalEntities, accounts, items, rules, chart, costItems, mode, people, users] = await Promise.all([
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
     readBankAccounts(orgId), readCashFlowItems(orgId), readRulesInForce(orgId), readChart(orgId),
     prisma.erpCostItem.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
     legalEntityId ? saleVatMode(prisma, orgId, legalEntityId, day) : null,
+    prisma.erpPerson.findMany({ where: { organizationId: orgId }, select: { id: true, name: true, userId: true }, orderBy: { name: "asc" } }) as Promise<PaymentPlace["people"]>,
+    prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }) as Promise<{ id: string; name: string | null; email: string }[]>,
   ])
   const code = (role: AccountRule["role"], groupKey: string) => accountFor(rules, { role, legalEntityId, groupKey, day }).code ?? ""
   const groups = groupCodes(chart)
   return {
-    now, legalEntities, accounts, items, costItems, split: mode?.split === true, based: null,
+    now, legalEntities, accounts, items, costItems, people, users: users.filter((one) => !people.some((own) => own.userId === one.id)).map((one) => ({ id: one.id, name: one.name?.trim() || one.email })), split: mode?.split === true, based: null,
     rules: {
       money: Object.fromEntries([CASH_DESK, ...accounts.map((one) => one.id)].map((place) => [place, code("money", place)])),
       settlements: { supplier: code("supplier", ""), advanceOut: code("advanceOut", ""), customer: code("customer", ""), advanceIn: code("advanceIn", "") },
