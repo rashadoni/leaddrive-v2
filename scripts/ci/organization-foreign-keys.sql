@@ -209,6 +209,8 @@ BEGIN
     'erp_document_lines',
     'erp_documents',
     'erp_eqaime_entries',
+    'erp_express_runs',
+    'erp_express_settings',
     'erp_facts',
     'erp_goods_tolerances',
     'erp_item_folders',

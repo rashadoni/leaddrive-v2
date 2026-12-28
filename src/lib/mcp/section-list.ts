@@ -386,6 +386,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["accounting/month/money", "Bank and cash of a month beside the bank statement; month is YYYY-MM", () => import("@/app/api/v1/accounting/month/money/route"), { filters: "month organization" }],
     ["accounting/ban", "Up to which day the documents of an organization are closed for changes, for whom, and who moved it", () => import("@/app/api/v1/accounting/ban/route"), { filters: "organization" }],
     ["accounting/reports/books", "The books of goods, money and debts beside the entries of a period; from and to, YYYY-MM-DD", () => import("@/app/api/v1/accounting/reports/books/route"), { filters: "from to organization" }],
+    ["accounting/reports/express", "The express check of the books of a month: what the last run found and what is in order; month is YYYY-MM", () => import("@/app/api/v1/accounting/reports/express/route"), { filters: "month organization" }],
     ["accounting/vat/[id]", "One VAT offset", () => import("@/app/api/v1/accounting/vat/[id]/route")],
     ["accounting/vat/writeoff", "The write-off a receipt's VAT would make; nothing is written", () => import("@/app/api/v1/accounting/vat/writeoff/route"), { filters: "source" }],
     ["accounting/vat/writeoff/[id]", "One VAT write-off", () => import("@/app/api/v1/accounting/vat/writeoff/[id]/route")],

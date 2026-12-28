@@ -545,6 +545,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/money", icon: Landmark, tKey: "accountingMoneyFlow", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/unpaid", icon: Receipt, tKey: "accountingUnpaid", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  // ERP card 048: is everything in order in the books of a month.
+  { module: "accounting", href: "/accounting/reports/express", icon: ListChecks, tKey: "accountingExpressCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/ban", icon: Lock, tKey: "accountingChangeBan", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
@@ -868,6 +870,9 @@ export function isNavItemOrgSettingEnabled(org: OrgNavContext, item: NavItem): b
   return !item.orgSetting || isNavOrgSettingOn(item.orgSetting, org.orgSettings?.[item.orgSetting])
 }
 
+/** What the profile of «Склад» and «Бухгалтерия» says of reading a scope: null — it has no say, and the role decides. The notices ask the same as the menu. */
+export const profileOpens = (who: { role: string; erpProfile?: string | null }, scope: string): boolean | null => profileAnswer(who, scope, "read")
+
 /**
  * Роль-гейт для поверхностей с более строгой границей, чем у модуля: модуль
  * отвечает «купил ли это тенант», это — «можно ли этому человеку сюда».
@@ -884,7 +889,7 @@ export function isNavItemRoleAllowed(org: OrgNavContext, item: NavItem): boolean
   // them whatever the role says — the server lets the same section's routes
   // through (lib/settings-sections.ts). Deal and lead fields are such a section's page in the Sales group.
   if (settingsGrantOpensPage({ role, settingsSections: org.settingsSections }, navItemPathname(item.href))) return true
-  if (item.permissionScope && !(profileAnswer({ role, erpProfile: org.erpProfile }, item.permissionScope, "read") ?? checkPermission(role, item.permissionScope, "read"))) return false
+  if (item.permissionScope && !(profileOpens({ role, erpProfile: org.erpProfile }, item.permissionScope) ?? checkPermission(role, item.permissionScope, "read"))) return false
   if (item.allowedRoles && !item.allowedRoles.includes(role)) return false
   if (item.orgWide && (org.hiddenModules?.length ?? 0) > 0) return false
   return true

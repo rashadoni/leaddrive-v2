@@ -1,0 +1,270 @@
+{
+ "now": "2026-12-05T09:30:00",
+ "legalEntities": [
+  {
+   "id": "ld",
+   "name": "Nümunə Ticarət MMC"
+  }
+ ],
+ "mayRun": true,
+ "mayNight": true,
+ "express": {
+  "month": "2026-11",
+  "legalEntityId": "ld",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "settings": {
+   "skipped": [],
+   "nightly": false
+  },
+  "missed": false,
+  "run": {
+   "id": "doc-1",
+   "month": "2026-11",
+   "night": true,
+   "authorName": "",
+   "at": "2026-12-05T03:10:00",
+   "old": false,
+   "skipped": [],
+   "results": [
+    {
+     "day": null,
+     "key": "policy",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "policyStable",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "policyVat",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "signers",
+     "sum": null,
+     "note": "chief_accountant",
+     "count": 2,
+     "state": "look",
+     "places": [
+      {
+       "id": "chief_accountant",
+       "sum": null,
+       "date": "",
+       "kind": "name",
+       "name": "",
+       "number": ""
+      },
+      {
+       "id": "cashier",
+       "sum": null,
+       "date": "",
+       "kind": "name",
+       "name": "",
+       "number": ""
+      }
+     ]
+    },
+    {
+     "day": null,
+     "key": "chart",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "opening",
+     "sum": null,
+     "note": "none",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "toClose",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "sides",
+     "sum": null,
+     "note": "supplier",
+     "count": 1,
+     "state": "look",
+     "places": [
+      {
+       "id": "531.01",
+       "sum": "354.00",
+       "date": "",
+       "kind": "account",
+       "name": "Kofe İdxal MMC",
+       "number": "531.01"
+      }
+     ]
+    },
+    {
+     "day": null,
+     "key": "pairs",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "drafts",
+     "sum": null,
+     "note": "",
+     "count": 4,
+     "state": "look",
+     "places": [
+      {
+       "id": "doc-2",
+       "sum": null,
+       "date": "2026-11-26T12:00:00",
+       "kind": "surplus",
+       "name": "",
+       "number": "NT00-000005"
+      },
+      {
+       "id": "doc-3",
+       "sum": null,
+       "date": "2026-11-27T12:00:00",
+       "kind": "surplus",
+       "name": "",
+       "number": "NT00-000006"
+      },
+      {
+       "id": "doc-4",
+       "sum": null,
+       "date": "2026-11-28T12:00:00",
+       "kind": "sale",
+       "name": "Kafe Nar MMC",
+       "number": "NT00-000003"
+      },
+      {
+       "id": "doc-5",
+       "sum": null,
+       "date": "2026-11-29T12:00:00",
+       "kind": "surplus",
+       "name": "",
+       "number": "NT00-000007"
+      }
+     ]
+    },
+    {
+     "day": null,
+     "key": "negative",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": "2026-11-12",
+     "key": "eqaime",
+     "sum": null,
+     "note": "",
+     "count": 2,
+     "state": "look",
+     "places": [
+      {
+       "id": "doc-6",
+       "sum": null,
+       "date": "2026-11-12T12:00:00",
+       "kind": "sale",
+       "name": "Mağaza Şərq MMC",
+       "number": "NT00-000001"
+      },
+      {
+       "id": "doc-7",
+       "sum": null,
+       "date": "2026-11-25T12:00:00",
+       "kind": "sale",
+       "name": "Kafe Nar MMC",
+       "number": "NT00-000002"
+      }
+     ]
+    },
+    {
+     "day": null,
+     "key": "money",
+     "sum": "120.00",
+     "note": "less",
+     "count": 1,
+     "state": "look",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "accounts",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "books",
+     "sum": null,
+     "note": "",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "vat",
+     "sum": "540.00",
+     "note": "",
+     "count": 1,
+     "state": "look",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "returns",
+     "sum": null,
+     "note": "none",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    },
+    {
+     "day": null,
+     "key": "invoices",
+     "sum": null,
+     "note": "none",
+     "count": 0,
+     "state": "fine",
+     "places": []
+    }
+   ]
+  }
+ }
+}

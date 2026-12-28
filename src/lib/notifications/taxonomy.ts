@@ -89,6 +89,8 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   finance:        "finance",
   /** Monday's letter about the money ahead (src/lib/finance/forecast/letter-run.ts). */
   cash_forecast:  "finance",
+  /** The night's check of the books (EXPRESS_NOTICE_ENTITY, src/lib/notifications/erp-express-notice.ts): whoever reads the accounting, a profile of the books included. */
+  erp_express_check: "accounting",
   // A quote is read with the `offers` right (the scope of /api/v1/quotes and of the Quotes screen) in
   // the `sales` module. Until 2026-12-06 it stood here as "quotes" — a legacy id with no row in the role
   // matrix, so the role gate refused everybody but an administrator: a manager or a seller was never
@@ -295,6 +297,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "bill.payment_recorded",   entityType: "bill" },
     // The consent to pay (src/lib/finance/pay): asked of administrators, answered to whoever raised the payment.
     { kind: "cash_forecast.weekly", entityType: "cash_forecast" },
+    { kind: "erp_express_check.found",  entityType: "erp_express_check" },
+    { kind: "erp_express_check.missed", entityType: "erp_express_check" },
     { kind: "bill.consent_asked",      entityType: "bill" },
     { kind: "bill.consent_answered",   entityType: "bill" },
     { kind: "finance.deadlines",       entityType: "finance" },

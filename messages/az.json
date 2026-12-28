@@ -811,7 +811,8 @@
     "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun",
     "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
     "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
-    "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi"
+    "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
+    "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1487,7 +1488,8 @@
     "accountingBooksCheck": "Uçot düz gəlirmi",
     "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
     "accountingMonthOpen": "Bağlı ayı aç",
-    "accountingMonthCompare": "Köhnə proqramla tutuşdurma"
+    "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
+    "accountingExpressCheck": "Ekspress-yoxlama"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -35610,7 +35612,8 @@
       "Public Sector": "Dövlət Sektoru",
       "Media Cloud": "Media Buludu",
       "Energy & Utilities": "Enerji və Kommunal",
-      "Settings": "Tənzimləmələr"
+      "Settings": "Tənzimləmələr",
+      "Accounting": "Mühasibat"
     },
     "groupDesc": {
       "CRM": "Tapşırıqlar, sövdələşmələr, lidlər, kontaktlar, şirkətlər",
@@ -35735,7 +35738,9 @@
       "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır",
       "cash_forecast_weekly": "Həftəlik pul hesabatı hazırdır",
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
-      "bill_consent_answered": "Ödənişə razılıq və ya imtina"
+      "bill_consent_answered": "Ödənişə razılıq və ya imtina",
+      "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
+      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -44640,6 +44645,21 @@
           "text": "Baş mühasib ayı imzalayır, sonra düzəlişi qadağan edir."
         },
         "trouble": "İmzadan sonra sənəd dəyişdi? İmza özü götürülür: rəqəmləri yenidən yoxlayıb imzalayın."
+      },
+      "express": {
+        "one": {
+          "name": "«Yoxla» düyməsini basın",
+          "text": "Proqram ayın ayarlarına, hesablarına, sənədlərinə və üzləşdirmələrinə özü baxacaq."
+        },
+        "two": {
+          "name": "Hər yeri açın",
+          "text": "Əvvəl qırmızıları, sonra narıncıları. Düymə onu düzəldən yerə aparır."
+        },
+        "three": {
+          "name": "Gecə yoxlamasını açın",
+          "text": "Onda yeni tapılan haqqında baş mühasib səhər özü biləcək."
+        },
+        "trouble": "Düzəltdiniz, amma yer qalıb? «Yoxla» düyməsini yenidən basın: ekranda əvvəlki yoxlamanın nəticəsidir."
       }
     },
     "start": {
@@ -47407,6 +47427,10 @@
         "cashBook": {
           "name": "Kassa kitabı",
           "text": "Hər günün vərəqi: nə alındı, nə verildi, nə qaldı."
+        },
+        "express": {
+          "name": "Hər şey qaydasındadırmı?",
+          "text": "Ayın uçotuna on səkkiz sual və hər səhvə aparan düymə."
         }
       },
       "mine": "Mənim hesabatlarım",
@@ -50369,6 +50393,256 @@
         "said": "Köhnə proqramda",
         "difference": "Fərq"
       }
+    },
+    "express": {
+      "title": "Uçotda hər şey qaydasındadırmı?",
+      "back": "Hesabatlar",
+      "text": "Ekspress-yoxlama: uçotunuza {count} sual",
+      "month": "Ay",
+      "organization": "Təşkilat",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "run": "Yoxla",
+      "running": "Yoxlanılır…",
+      "readOnly": "Yoxlamanı mühasib başladır.",
+      "when": "Yoxlanılıb: {moment}",
+      "whenNight": "Yoxlanılıb: {moment}, gecə",
+      "whenBy": "Yoxlanılıb: {moment}, {name}",
+      "old": "bir gündən çox keçib",
+      "never": "{month} hələ yoxlanılmayıb",
+      "neverText": "«Yoxla» düyməsini basın: bir neçə saniyə çəkir.",
+      "neverRead": "Mühasib yoxlamanı başladanda nə tapıldığı burada görünəcək.",
+      "look": "{count, plural, =1 {Bir yerə baxın} =2 {İki yerə baxın} =3 {Üç yerə baxın} =4 {Dörd yerə baxın} other {# yerə baxın}}",
+      "allFine": "Hamısı qaydasındadır",
+      "inOrder": "{count} yoxlama qaydasındadır",
+      "show": "Göstər",
+      "hide": "Gizlət",
+      "open": "Aç",
+      "rest": "və daha {count}",
+      "document": "{kind} № {number}, {day}",
+      "invoice": "Müştəriyə hesab",
+      "asked": "Nə yoxlanıldı",
+      "of": "{fine} / {all}",
+      "choose": "Nəyi yoxlamağı seç",
+      "chosen": "Hazırdır",
+      "chooseText": "İşarəsi götürülən yoxlamalar nə düymə ilə, nə də gecə aparılır.",
+      "shelves": {
+        "policy": {
+          "name": "Uçot siyasəti",
+          "text": "uçot qaydaları və imzalar"
+        },
+        "state": {
+          "name": "Uçotun vəziyyəti",
+          "text": "hesablar, qalıqlar, yazılışlar"
+        },
+        "own": {
+          "name": "Sənədlər və üzləşdirmələr",
+          "text": "qaimələr, çıxarış, ƏDV"
+        },
+        "later": {
+          "name": "Kassa və ƏDV kitabları",
+          "text": "hələ yoxlama yoxdur"
+        }
+      },
+      "night": {
+        "name": "Hər gecə yoxla",
+        "text": "Yeni nəsə tapsa, baş mühasibə yazacaq",
+        "on": "Açıqdır. Baş mühasib dəyişir",
+        "off": "Bağlıdır. Baş mühasib açır",
+        "missed": "Ötən gecə yoxlama keçmədi. «Yoxla» düyməsini özünüz basın."
+      },
+      "checks": {
+        "policy": {
+          "name": "Uçot siyasəti yazılıb",
+          "fine": "",
+          "found": "{note, select, account {ƏDV hesabı seçilməyib} other {Uçot siyasəti yoxdur}}",
+          "text": "{note, select, account {Uçot siyasətində ƏDV-nin ayrılması açıqdır, hesabı isə boşdur} other {Bu ay üçün yazılmayıb}}",
+          "do": "Aç",
+          "about": "Təşkilatın bu ay üçün uçot siyasəti varmı və orada ƏDV hesabı seçilibmi."
+        },
+        "policyStable": {
+          "name": "Uçot siyasəti il ərzində dəyişməyib",
+          "fine": "",
+          "found": "Uçot siyasəti ilin ortasında dəyişib",
+          "text": "Yenisi {day} tarixindən işləyir. Ondan əvvəlki və sonrakı rəqəmlər fərqli hesablanır",
+          "do": "Aç",
+          "about": "Uçot qaydaları bütün il üçün yazılır. İlin ortasında dəyişibsə, burada görünür."
+        },
+        "policyVat": {
+          "name": "Satışlarda ƏDV dərəcələri uyğundur",
+          "fine": "",
+          "found": "{note, select, exempt {ƏDV ilə {count} satış} other {ƏDV-siz {count} satış}}",
+          "text": "{note, select, exempt {Ayarlarda təşkilatın ƏDV-dən azad olduğu yazılıb} other {Təşkilat ƏDV ödəyir. Bu sənədlərdə dərəcəni yoxlayın}}",
+          "do": "Göstər",
+          "about": "Satışlardakı dərəcələr təşkilatın ƏDV ödəyib-ödəmədiyinə uyğundurmu."
+        },
+        "signers": {
+          "name": "İmza sahibləri yazılıb",
+          "fine": "",
+          "found": "{count, plural, =1 {Yazılmayıb: {who}} other {Yazılmayıblar: {who}}}",
+          "text": "{count, plural, =1 {Adı} other {Adları}} kassa kitabında və çap sənədlərində olmayacaq",
+          "do": "Yaz",
+          "about": "Direktor və baş mühasib yazılıbmı, nağd pul olubsa, kassir də.",
+          "roles": {
+            "director": "direktor",
+            "chief_accountant": "baş mühasib",
+            "cashier": "kassir"
+          }
+        },
+        "chart": {
+          "name": "Hesablar planı tamdır",
+          "fine": "{count, plural, =0 {} other {Öz hesablarınız: #}}",
+          "found": "Hesablar planında {count} hesab çatmır",
+          "text": "{names}",
+          "do": "Aç",
+          "about": "Proqramla gələn bütün hesablar sizdə varmı. Öz subhesablarınız mane olmur."
+        },
+        "opening": {
+          "name": "Başlanğıc qalıqları yazılıb",
+          "fine": "{note, select, none {Uçot qalıqsız başlayıb} other {}}",
+          "found": "{note, select, draft {Başlanğıc qalıqları keçirilməyib} other {Başlanğıc qalıqları tutuşdurulmayıb}}",
+          "text": "{note, select, draft {{count} sənəd qaralama qalıb} other {Baş mühasib onları köhnə proqramla tutuşdurub hələ imzalamayıb}}",
+          "do": "Aç",
+          "about": "Uçotun başlanğıc qalıqları olan sənədlər keçirilibmi və baş mühasib onları imzalayıbmı."
+        },
+        "toClose": {
+          "name": "Xərc hesabları bağlanıb",
+          "fine": "",
+          "found": "Xərc hesabları bağlanmayıb: {sum}",
+          "text": "{names}. Bağlanışı əl ilə yazın, yazılışı köhnə proqram verəcək",
+          "do": "Aç",
+          "about": "711, 712 və 721 hesabları ayın sonunda bağlanır. Hələlik bunu köhnə proqram hesablayır, onun yazılışı isə bura əl ilə yazılır."
+        },
+        "sides": {
+          "name": "Qalıqlar öz tərəfindədir",
+          "fine": "",
+          "found": "{note, select, supplier {Təchizatçıya borc mənfidir} customer {Alıcının borcu mənfidir} account {{number} hesabı mənfidir} other {{count} qalıq mənfidir}}",
+          "text": "{note, select, supplier {{place}, {placeSum}: görünür, artıq ödənilib} customer {{place}, {placeSum}: görünür, artıq ödəyib} account {{place}, {placeSum}} other {{names}{more, plural, =0 {} other { və daha #}}}}",
+          "do": "Hesabı aç",
+          "about": "Pul, mal və borc sıfırdan az olmur. Mənfi rəqəm səhvi və ya artıq ödənişi göstərir."
+        },
+        "pairs": {
+          "name": "Əl ilə yazılanlar adidir",
+          "fine": "",
+          "found": "Əl ilə {count} qeyri-adi yazılış",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: hesablar adətən belə bağlanmır",
+          "do": "Göstər",
+          "about": "Yalnız əl ilə yazılanlara baxır: bir hesab iki tərəfdə durmurmu, gəlir və ya xərc ilin nəticəsindən yan keçib azalmayıbmı."
+        },
+        "drafts": {
+          "name": "Bütün sənədlər keçirilib",
+          "fine": "",
+          "found": "{count} sənəd keçirilməyib",
+          "text": "Onların malı və pulu uçota düşməyib",
+          "do": "Aç",
+          "about": "Qaralamalar uçota daxil olmur. Onları keçirmək və ya silmək lazımdır."
+        },
+        "negative": {
+          "name": "Anbarda mənfi qalıq yoxdur",
+          "fine": "",
+          "found": "{count} malın qalığı mənfi olub",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: olduğundan çox çıxıb",
+          "do": "Göstər",
+          "about": "Hansısa malın qalığı bir gün də olsa sıfırdan aşağı düşübmü."
+        },
+        "eqaime": {
+          "name": "Qaimələrin e-qaimə nömrəsi var",
+          "fine": "",
+          "found": "{count} qaimənin e-qaiməsi yoxdur",
+          "text": "{late, select, yes {Son gün {day} idi} other {Son gün: {day}}}",
+          "do": "Yaz",
+          "about": "Satış və qaytarma vaxtında portalda rəsmiləşdirilir. Burada hələ nömrəsi olmayanlardır."
+        },
+        "money": {
+          "name": "Bank və kassa çıxarışla düz gəlir",
+          "fine": "",
+          "found": "{note, select, unsaid {Bank və kassa tutuşdurulmayıb} many {{count} hesab çıxarışla düz gəlmir} other {Bank çıxarışla düz gəlmir}}",
+          "text": "{note, select, unsaid {Bank çıxarışındakı qalığı yazın} less {Burada {sum} azdır} more {Burada {sum} çoxdur} other {Açın və fərqə baxın}}",
+          "do": "Tutuşdur",
+          "about": "Ayın sonuna qalıq burada və bank çıxarışında eyni olmalıdır."
+        },
+        "accounts": {
+          "name": "Sənədlərin hesabı var",
+          "fine": "",
+          "found": "{count} sənədin hesabı yoxdur",
+          "text": "Hesab göstərilməyincə sənəd yazılışlarda yoxdur",
+          "do": "Hesabı göstər",
+          "about": "Proqram hansı sənədlərə hesab tapmayıb."
+        },
+        "books": {
+          "name": "Anbar, pul və borclar yazılışlarla düz gəlir",
+          "fine": "",
+          "found": "{count} qalıq düz gəlmir",
+          "text": "{names}{more, plural, =0 {} other { və daha #}}: bölmədə bir məbləğ, hesabda başqası",
+          "do": "Bax",
+          "about": "Anbar, pul və borc qalıqları öz bölməsində və hesablarda eynidirmi."
+        },
+        "vat": {
+          "name": "Ayın ƏDV-si əvəzləşdirilib",
+          "fine": "{note, select, none {Əvəzləşdiriləcək ƏDV yoxdur} other {}}",
+          "found": "ƏDV əvəzləşdirilməyi gözləyir: {sum}",
+          "text": "Ay üçün büdcəyə bu qədər az ödəniləcək",
+          "do": "Əvəzləşdir",
+          "about": "Təchizatçılara ödənilmiş ƏDV əvəzləşdirilibmi."
+        },
+        "returns": {
+          "name": "Qaytarmalar təsdiqlənib",
+          "fine": "{note, select, none {Qaytarma olmayıb} other {}}",
+          "found": "{count} qaytarma təsdiqlənməyib",
+          "text": "Portalda {day} tarixinədək təsdiqlənməlidir, yoxsa ləğv olunacaq",
+          "do": "Göstər",
+          "about": "Qarşı tərəf qaytarmaları və düzəlişləri portalda təsdiqləyibmi."
+        },
+        "invoices": {
+          "name": "Hesabların ödənişi borclarla düz gəlir",
+          "fine": "{note, select, none {Müştəri hesabları üzrə satış olmayıb} other {}}",
+          "found": "{count, plural, =1 {{number} hesabının ödənişi düz gəlmir} other {# hesabın ödənişi düz gəlmir}}",
+          "text": "{note, select, crm {«Maliyyə»də uçotdan {sum} çox ödənilib} books {Uçotda «Maliyyə»dən {sum} çox ödənilib} other {{names}{more, plural, =0 {} other { və daha #}}: fərq {sum}}}",
+          "do": "Aç",
+          "about": "Müştəri hesab üzrə nə qədər ödəyib və onun qaiməsi üzrə nə qədər borc bağlanıb. Məbləğlər eyni olmalıdır."
+        }
+      },
+      "sheet": {
+        "title": "Hesabın aparılmasının ekspress-yoxlaması",
+        "period": "Dövr",
+        "run": "Yoxlamanı yerinə yetirmək",
+        "showSettings": "Tənzimləmələri göstər",
+        "hideSettings": "Tənzimləmələri gizlət",
+        "list": "Mümkün yoxlamaların siyahısı",
+        "subject": "Kontrolun predmeti",
+        "notAsked": "Yoxlanılmayıb",
+        "noErrors": "Səhv aşkar edilməyib",
+        "errors": "Aşkar edilən səhvlər: {count}",
+        "empty": "Bu qrupda hələ yoxlama yoxdur.",
+        "groups": {
+          "policy": "Uçot siyasətinin müddəaları",
+          "state": "Mühasibat uçotunun vəziyyətinin analizi",
+          "cash": "Kassa üzrə əməliyyatlar",
+          "salesBook": "Əlavə dəyər vergisi üzrə satış kitabının aparılması",
+          "purchaseBook": "Əlavə dəyər vergisi üzrə alış kitabının aparılması",
+          "own": "{brand} yoxlamaları"
+        },
+        "names": {
+          "policy": "Təşkilatın uçot siyasətinin olması",
+          "policyStable": "Uçot siyasətinin il ərzində dəyişməməsi",
+          "policyVat": "ƏDV-dən azad və ya 0% dərəcə ilə əməliyyatların uçot siyasətinə uyğunluğu",
+          "signers": "Təşkilatın məsul şəxsləri haqqında məlumatın olması",
+          "chart": "İşçi hesablar planının tövsiyə olunana uyğunluğu",
+          "opening": "Uçota başlamazdan əvvəl qalıqların tam daxil edilməsi",
+          "toClose": "Hesabat dövrünün sonunda bağlanmalı hesablar üzrə qalıqların olmaması",
+          "sides": "Debet və kredit qalıqlarının hesabın növünə uyğunluğu (aktiv/passiv)",
+          "pairs": "Yazılışlarda hesabların müxabirləşməsinin düzgünlüyü",
+          "drafts": "Keçirilməmiş sənədlər",
+          "negative": "Malların mənfi qalıqları",
+          "eqaime": "Rəsmiləşdiriləcək e-qaimə",
+          "money": "Ayın sonuna çıxarış üzrə qalıq",
+          "accounts": "Uçot hesabları qurulmayıb",
+          "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi",
+          "vat": "ƏDV-nin əvəzləşdirilməsi",
+          "returns": "Portalda təsdiqlənməmiş qaytarmalar",
+          "invoices": "Müştəri hesablarının ödənişinin qaimələr üzrə hesablaşmalara uyğunluğu"
+        }
+      },
+      "questions": "Uçota {count} sual"
     }
   },
   "erpSettings": {
@@ -54569,7 +54843,8 @@
       "money": "Pul vəsaitlərinin qalıqları və hərəkəti",
       "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar",
       "cashBook": "Kassa kitabı",
-      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi"
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi",
+      "express": "Hesabın aparılmasının ekspress-yoxlaması"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",

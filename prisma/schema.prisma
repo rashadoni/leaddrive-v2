@@ -27817,6 +27817,37 @@ model ErpMonthSignature {
   @@map("erp_month_signatures")
 }
 
+/// A run of «Экспресс-проверка» (ERP card 048, rules D-7.12–D-7.15): `results` — ExpressResult[] of lib/erp/express-check.ts; by the button or at night. Old runs of a month go.
+model ErpExpressRun {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  month          DateTime @db.Date
+  night          Boolean  @default(false)
+  /// The checks that were not asked.
+  skipped        String[] @default([])
+  results        Json
+  authorId       String   @default("")
+  authorName     String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, month, createdAt(sort: Desc)], map: "erp_express_runs_month_idx")
+  @@map("erp_express_runs")
+}
+
+/// Which checks a company does not want, and whether they are asked every night (rule D-7.14).
+model ErpExpressSetting {
+  organizationId String    @id
+  skipped        String[]  @default([])
+  nightly        Boolean   @default(false)
+  nightlySince   DateTime?
+  updatedById    String    @default("")
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@map("erp_express_settings")
+}
+
 /// «Дата запрета изменения» (ERP card 046): section "" — every document, "operations", "accounting"; scope "all", "others" — everyone but whoever closes the months, "user".
 model ErpChangeBan {
   organizationId String
