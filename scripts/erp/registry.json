@@ -11734,7 +11734,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.2",
@@ -11745,7 +11758,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.3",
@@ -11756,7 +11781,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.4",
@@ -11767,7 +11804,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.5",
@@ -11778,7 +11828,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "the wages of a month in the books, on a real Postgres u4-D-11.5 the organization is asked where there are several, and only whoever approves the pay writes it",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 one press writes the month and leads to it; the file for another program is a press away",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 asks which organization where there are several, and says a refusal in words"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.6",
@@ -11789,7 +11854,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.6 the month opened again leaves the books by itself and comes back in the same document; by hand the entry is only read, and a closed mont",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.6 says the books hold the earlier answer about a unit, and till which day the month is closed there",
+     "wages of a month u4-D-11.6 a unit that does another work now is another month to the books; the order of the units is not"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.7",
@@ -11800,7 +11879,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.7 opens the payment with the account and the sum in it, and a paid month says so",
+     "wages of a month u4-D-11.7 what stands on the account belongs to the latest months: the earliest is paid first"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.8",
@@ -11811,7 +11904,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.8 the pay of the workshop goes into the cost of what it made, and a month of pay written late asks to close anew"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.9",
@@ -11822,7 +11927,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 shows what the month cost, what is still owed and to whom, the dearest unit first, and the entries when they are asked for",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 opens the month it was asked for, offers no payment to whoever writes none, and says where the months come from"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   }
  ]
 }
