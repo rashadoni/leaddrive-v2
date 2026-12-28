@@ -100,9 +100,12 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
   if (taken.length > 0) todo.push({ kind: "take", count: taken.length, year: day(taken[0].paymentDate).slice(0, 4), sums: sumsOf(taken.map((row) => ({ who: null, amount: decimalToNumber(row.amount), currency: row.currency.toUpperCase() }))), top: largest(taken.map((row) => ({ who: row.invoice.company?.name ?? row.invoice.recipientName, amount: decimalToNumber(row.amount), currency: row.currency }))) })
   if (question) todo.push({ kind: "vat", count: question.questions.length, month: question.month, days: Math.round((Date.parse(question.due) - today.getTime()) / DAY_MS) })
 
+  const setAside = cents((funds as { currentBalance: unknown; currency: string }[]).filter((fund) => fund.currency.toUpperCase() === own.currency).reduce((sum, fund) => sum + decimalToNumber(fund.currentBalance), 0))
+
   const open = (side: "receivables" | "payables") => standing.figures.reduce((total, one) => total + one[side].aging.reduce((sum, bucket) => sum + bucket.count, 0), 0)
   return {
     today: day(today), currency: own.currency, figures: own, others: figures.filter((one) => one !== own && (one.cash !== null || one.owed.total > 0 || one.owe.total > 0)),
+    free: own.cash === null || setAside <= 0 ? null : { setAside, left: cents(own.cash - setAside) },
     statement: { on: cash?.on ? day(cash.on) : null, unknown: cash?.unknown.length ?? 0, desk: inDesk(own.currency) !== null },
     todo,
     books: onlyThere && { waiting: bank.books?.waiting ?? 0, owe: onlyThere.owe, owed: onlyThere.owed },

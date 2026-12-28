@@ -203,7 +203,6 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     // Money: the sum of current balances in the dominant currency.
     model: "fund",
     permission: "finance", module: "finance",
-    navSection: "finance",
     createdField: "createdAt",
     amountField: "currentBalance", currencyField: "currency",
     baseWhere: { isActive: true },

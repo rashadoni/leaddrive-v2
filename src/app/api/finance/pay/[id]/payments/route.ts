@@ -10,6 +10,8 @@ const schema = z.object({
   place: z.string().max(64).nullish(),
   date: z.string().min(1).max(50),
   reference: z.string().max(200).nullish(),
+  /** The envelope of «Ayrılmış pul» the money was kept in: what it holds of the sum is taken from there. */
+  envelope: z.string().max(100).nullish(),
 }).strict()
 
 /** POST — «Ödədim, yaz»: the money has been sent by the person; here it is written down. */
@@ -18,7 +20,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Validation failed" }, { status: 400 })
   try {
-    const { amount, place, date, reference } = parsed.data
-    return NextResponse.json({ data: await recordPay(auth, id, { amount: amount ?? null, place: place || null, date, reference }) }, { status: 201 })
+    const { amount, place, date, reference, envelope } = parsed.data
+    return NextResponse.json({ data: await recordPay(auth, id, { amount: amount ?? null, place: place || null, date, reference, envelope: envelope || null }) }, { status: 201 })
   } catch (error) { return payRefused(error) }
 })

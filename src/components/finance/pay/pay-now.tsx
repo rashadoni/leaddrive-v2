@@ -12,7 +12,10 @@ import { Choice, fieldClass, Labelled, LIGHT, localDay, QUIET } from "@/componen
 import { typedNumber } from "@/lib/clm/contract-documents"
 import type { PayAccount, PayRow } from "@/lib/finance/pay/board"
 import { useFinanceAccess } from "@/lib/finance/hooks"
+import type { EnvelopeOf } from "@/lib/finance/envelopes/plan"
 import { cn } from "@/lib/utils"
+import { envelopeOfRow, PayFrom } from "../funds/pay-from"
+import { useEnvelopeWords } from "../funds/kit"
 import { askPay, PAY_API, usePayWords } from "./kit"
 
 /** The accounts of the payment's currency, then the till. With no account of it — the till alone is asked nothing. */
@@ -34,7 +37,7 @@ export function Shortage({ accounts, place, sum, dark }: { accounts: readonly Pa
   return <p data-testid="pay-shortage" className={cn("text-sm font-semibold", dark ? "text-[#ffc99f]" : "text-amber-800 dark:text-amber-300")}>{t("pay.short", { sum: money(Math.round((sum - account.amount) * 100) / 100, account.currency) })}</p>
 }
 
-export function PayNow({ row, accounts, dark, onDone, onClose }: { row: PayRow; accounts: readonly PayAccount[]; dark?: boolean; onDone: () => void; onClose: () => void }) {
+export function PayNow({ row, accounts, envelopes = [], dark, onDone, onClose }: { row: PayRow; accounts: readonly PayAccount[]; /** Money set aside that it may be taken from. */ envelopes?: readonly EnvelopeOf[]; dark?: boolean; onDone: () => void; onClose: () => void }) {
   const words = usePayWords()
   const { t, money } = words
   const { canDelete } = useFinanceAccess()
@@ -43,6 +46,8 @@ export function PayNow({ row, accounts, dark, onDone, onClose }: { row: PayRow; 
   const [sum, setSum] = useState(() => money(row.balance, row.currency).replace(/\s*[^\d\s.,\u00a0]+$/, "").trim())
   const [when, setWhen] = useState<"today" | "yesterday" | "other">("today")
   const [date, setDate] = useState(localDay(-2))
+  const [envelope, setEnvelope] = useState<string | null>(() => envelopeOfRow(row, envelopes)?.id ?? null)
+  const aside = useEnvelopeWords()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const typed = Math.round((typedNumber(sum) ?? Number.NaN) * 100) / 100
@@ -55,10 +60,11 @@ export function PayNow({ row, accounts, dark, onDone, onClose }: { row: PayRow; 
     setBusy(true)
     try {
       const paidOn = when === "today" ? localDay() : when === "yesterday" ? localDay(-1) : date
-      const { paymentId } = await askPay<{ paymentId: string }>(`${PAY_API}/${row.key}/payments`, "POST", { amount: typed, place, date: paidOn })
+      const { paymentId, taken } = await askPay<{ paymentId: string; taken: { name: string; amount: number } | null }>(`${PAY_API}/${row.key}/payments`, "POST", { amount: typed, place, date: paidOn, ...(envelope ? { envelope } : {}) })
       const left = Math.round((row.balance - typed) * 100) / 100
       toast.success(left > 0 ? t("pay.part", { sum: money(typed, row.currency), left: money(left, row.currency) }) : t("pay.done"), {
         duration: 8000,
+        description: taken ? aside.t("pay.taken", { sum: aside.round(taken.amount, row.currency), name: taken.name }) : undefined,
         action: canDelete ? { label: t("undo"), onClick: () => { void askPay(`${PAY_API}/${row.key}/payments/${paymentId}`, "DELETE").then(() => { toast.success(t("pay.takenBack")); onDone() }, (error) => toast.error(words.refusal(error))) } } : undefined,
       })
       onDone()
@@ -83,6 +89,7 @@ export function PayNow({ row, accounts, dark, onDone, onClose }: { row: PayRow; 
         </Labelled>
       </div>
       <Shortage accounts={accounts} place={place} sum={typed} dark={dark} />
+      <PayFrom row={row} envelopes={envelopes} sum={typed > 0 ? typed : 0} value={envelope} onChange={setEnvelope} dark={dark} />
       <div className="flex flex-wrap items-center gap-2">
         {dark
           ? <><button type="button" className={LIGHT} data-testid="pay-go" disabled={busy} onClick={() => void save()}>{sign}{t("pay.go")}</button><button type="button" className={QUIET} onClick={onClose}>{t("close")}</button></>

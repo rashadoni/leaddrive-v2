@@ -11,7 +11,6 @@
  *
  * Set FINANCE_OPEN_ITEMS_TEST_DATABASE_URL to an admin connection. CI runs it in «Finance open items database gate».
  */
-import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -214,8 +213,7 @@ function fundGuards(): string {
       as("admin")
       // A payment recorded before the rule is not counted: the rule counts from the moment it is on.
       await pay("inv-A", 200)
-      // Exactly what «Add rule» on the screen sends: until 2026-12-15 it carried the fund's id and was refused.
-      const created = await add(fundRuleBody({ fundId: "fund-tax", name: "Vergi 10%", triggerType: "revenue_percentage", percentage: 0.1 }))
+      const created = await add({ name: "Vergi 10%", triggerType: "revenue_percentage", percentage: 0.1 })
       expect(created.status).toBe(201)
       percentRule = created.data.id
       await settle()

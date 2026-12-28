@@ -17,6 +17,7 @@ const short = (text: string) => text.replace(/[.,]00(?=\u00a0)/, "")
 
 export function MoneyToday({ data, canWrite, onCurrency }: { data: FinancePanel; canWrite: boolean; onCurrency: (currency: string) => void }) {
   const t = useTranslations("finance.panel")
+  const aside = useTranslations("setAside")
   const locale = useLocale()
   const money = (amount: number, currency = data.currency) => sumText(amount, currency, locale)
   const { cash, owed, owe } = data.figures
@@ -44,6 +45,13 @@ export function MoneyToday({ data, canWrite, onCurrency }: { data: FinancePanel;
             ? <h2 className="text-balance text-[30px] font-bold leading-tight tracking-tight @[760px]:text-[36px]" data-testid="today-cash">{t("cash.none")}</h2>
             : <strong className={cn("whitespace-nowrap text-[38px] font-bold leading-none tracking-[-0.035em] tabular-nums @[1010px]:text-[48px]", cash < 0 && "text-[#ffb3a8]")} data-testid="today-cash">{money(cash)}</strong>}
           <p className="max-w-[48ch] text-[#dcc9ba]">{cash === null ? t("cash.noneText") : [on && t("cash.on", { day: dayText(on, locale) }), unknown > 0 && t("cash.unknown", { count: unknown })].filter(Boolean).join(" ")}</p>
+          {data.free && (
+            <Link href="/finance/funds" data-testid="today-free" className="-mx-2 flex flex-wrap items-baseline gap-x-2.5 rounded-xl px-2 py-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]">
+              <span className="text-[#dcc9ba]">{aside("panel.free")}</span>
+              <strong className={cn("whitespace-nowrap text-[22px] font-bold tracking-tight tabular-nums @[1010px]:text-[25px]", data.free.left < 0 ? "text-[#ffb3a8]" : "text-[#8fe2b5]")}>{money(data.free.left)}</strong>
+              <span className="text-[14.5px] text-[#dcc9ba]">{aside(data.free.left < 0 ? "panel.over" : "panel.aside", { sum: short(money(data.free.left < 0 ? -data.free.left : data.free.setAside)) })}</span>
+            </Link>
+          )}
           {data.others.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#dcc9ba]">{t("cash.others")}
               {data.others.map((one) => <button key={one.currency} type="button" data-testid={`today-${one.currency}`} onClick={() => onCurrency(one.currency)} className="whitespace-nowrap rounded font-semibold text-[#fff8f2] underline decoration-white/40 underline-offset-4 hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]">{one.cash === null ? one.currency : money(one.cash, one.currency)}</button>)}

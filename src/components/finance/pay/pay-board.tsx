@@ -142,7 +142,7 @@ export function PayBoard() {
                       <span className="text-[14.5px] font-medium text-muted-foreground tabular-nums">{t("payments", { count: part.rows.length })}, {sums(part.id, part.rows)}</span>
                     </div>
                     {part.rows.slice(0, limit).map((row, index) => (
-                      <PayRowView key={row.key} row={row} first={index === 0} open={open === row.key} canWrite={canWrite} director={board.mayRule} accounts={board.accounts} card={row.party.companyId ? board.requisites[row.party.companyId] ?? null : null} onOpen={(next) => setOpen(next ? row.key : null)} onDone={() => void read()} />
+                      <PayRowView key={row.key} row={row} first={index === 0} open={open === row.key} canWrite={canWrite} director={board.mayRule} accounts={board.accounts} envelopes={board.envelopes} card={row.party.companyId ? board.requisites[row.party.companyId] ?? null : null} onOpen={(next) => setOpen(next ? row.key : null)} onDone={() => void read()} />
                     ))}
                     {part.rows.length > limit && <div className="px-3 pb-1 pt-2"><Button variant="outline" className="h-10 !rounded-xl" data-testid={`more-${part.id}`} onClick={() => setShown({ ...shown, [part.id]: limit + 100 })}>{t("showMore", { count: part.rows.length - limit })}</Button></div>}
                   </div>

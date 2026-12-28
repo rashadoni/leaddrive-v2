@@ -36,8 +36,7 @@ vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => {}, useTo
 vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () => null }))
 vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 vi.mock("@/components/setup-helper/setup-helper-invite", () => ({ SetupHelperInvite: () => null }))
-vi.mock("@/components/finance/fund-manager", () => ({ FundManager: () => createElement("i", { "data-testid": "funds" }) }))
-vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => null }))
+vi.mock("@/components/finance/vat-dashboard", () => ({ VatDashboard: () => createElement("i", { "data-testid": "vat" }) }))
 
 import FinancePage from "@/app/(dashboard)/finance/page"
 import { FinancePanel } from "@/components/finance/panel/finance-panel"
@@ -218,10 +217,8 @@ describe("the former addresses", () => {
     expect(await goes("tab=overview")).toBe("/finance")
     expect(await goes("tab=receivables")).toBe("/invoices?view=customers")
     expect(await goes("tab=payables&billId=b1")).toBe("/finance/pay/bill-b1")
-    expect(await goes("tab=funds")).toBeNull()
-    place.search = "tab=funds"
-    await show(FinancePage)
-    expect(find("funds")).toBeTruthy()
+    expect(await goes("tab=funds")).toBe("/finance/funds")
+    expect(await goes("tab=vat")).toBeNull()
   })
 })
 

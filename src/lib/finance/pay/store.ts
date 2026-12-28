@@ -8,6 +8,8 @@ import { filterEntityFields, getFieldPermissions } from "@/lib/field-filter"
 import { loadAccountsNow } from "@/lib/finance/accounts-now"
 import { billRefusalOf } from "@/lib/finance/e-qaime-analysis"
 import { billTitle } from "@/lib/finance/e-qaime-bill"
+import type { EnvelopeOf } from "@/lib/finance/envelopes/plan"
+import { envelopesToPayFrom } from "@/lib/finance/envelopes/store"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents, OPEN_BILL_STATUSES, openBillsWhere } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
@@ -201,6 +203,8 @@ export interface PayBoardAnswer {
   truncated: boolean
   /** Debts to suppliers only «Бухгалтерия» knows of, in no sum here; null — the company keeps no books in the program. */
   books: BooksDebt | null
+  /** Money set aside that a payment may be taken from (src/lib/finance/envelopes). */
+  envelopes: EnvelopeOf[]
 }
 
 export async function loadPayBoard(reader: PayReader, options: { allPaid?: boolean } = {}, now = new Date()): Promise<PayBoardAnswer> {
@@ -210,7 +214,7 @@ export async function loadPayBoard(reader: PayReader, options: { allPaid?: boole
   const month = new Date(Date.UTC(scene.today.getUTCFullYear(), scene.today.getUTCMonth(), 1))
   const lately = new Date(scene.today.getTime() - OFF_DAYS * DAY_MS)
   const paidNow = options.allPaid ? {} : { OR: [{ paidAt: { gte: month } }, { payments: { some: { paymentDate: { gte: month } } } }] }
-  const [held, onlyThere] = await Promise.all([billsInBooks(orgId), debtsOnlyInBooks(orgId)])
+  const [held, onlyThere, envelopes] = await Promise.all([billsInBooks(orgId), debtsOnlyInBooks(orgId), envelopesToPayFrom(orgId, dayOf(scene.today))])
   const [open, paid, off, orders, executed, eqaime, linked, accounts, admins, anyPaid] = await Promise.all([
     prisma.bill.findMany({ where: { organizationId: orgId, status: { in: [...OPEN_BILL_STATUSES, "draft"] } }, select: BILL_SELECT, orderBy: { dueDate: "asc" }, take: OPEN_MAX + 1 }),
     prisma.bill.findMany({ where: { organizationId: orgId, status: "paid", ...paidNow }, select: BILL_SELECT, orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { issueDate: "desc" }], take: PAID_MAX }),
@@ -241,7 +245,7 @@ export async function loadPayBoard(reader: PayReader, options: { allPaid?: boole
   const currency = dues[0]?.currency ?? scene.own
   return {
     today: dayOf(scene.today), currency, rows, dues, accounts, money: moneyAhead(accounts, rows, currency), rule: scene.rule, requisites: Object.fromEntries(cards), mayRule: isAdmin(reader.role as Role),
-    approver: admins.length === 1 ? admins[0].name || admins[0].email : null, empty: rows.length === 0 && !anyPaid, earlier: !!anyPaid || (!options.allPaid && open.some(before)), truncated: open.length > OPEN_MAX, books: onlyThere?.owe ?? null,
+    approver: admins.length === 1 ? admins[0].name || admins[0].email : null, empty: rows.length === 0 && !anyPaid, earlier: !!anyPaid || (!options.allPaid && open.some(before)), truncated: open.length > OPEN_MAX, books: onlyThere?.owe ?? null, envelopes,
   }
 }
 

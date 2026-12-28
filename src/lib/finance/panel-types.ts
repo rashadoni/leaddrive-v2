@@ -34,6 +34,8 @@ export interface FinancePanel {
   figures: PanelFigures
   /** Money and debts in the other currencies: said beside, never added. */
   others: PanelFigures[]
+  /** Money of this currency set aside on «Ayrılmış pul», and what is left free; null — nothing is, or the money is not known. */
+  free: { setAside: number; left: number } | null
   /** The newest statement's day; accounts no statement speaks for; is the cash desk in the sum. */
   statement: { on: string | null; unknown: number; desk: boolean }
   todo: TodoItem[]
