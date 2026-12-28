@@ -148,7 +148,8 @@ export function WhatsappReminders() {
       ))}
     </dl>
   )
-  const setup = <><div className="grid gap-4 @[1010px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">{line}{numbers}</div>{facts(false)}</>
+  // Without one number there is nothing to pick from: the way to connect it is the button above.
+  const setup = <><div className={cn("grid gap-4", page.numbers.length > 0 && "@[1010px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]")}>{line}{page.numbers.length > 0 && numbers}</div>{facts(false)}</>
 
   return (
     <div className="grid gap-4 @container" data-testid="whatsapp-reminders" data-state={page.state}>

@@ -58681,7 +58681,8 @@
       "notSent": "Not sent",
       "bySchedule": "Made by its schedule",
       "written": "Written: {day}",
-      "readWhatsapp": "{day}: read in WhatsApp"
+      "readWhatsapp": "{day}: read in WhatsApp",
+      "answered": "{day}: the customer answered"
     },
     "method": {
       "bank_transfer": "Bank transfer",

@@ -58681,7 +58681,8 @@
       "notSent": "Не отправлен",
       "bySchedule": "Создан сам по расписанию",
       "written": "Написан: {day}",
-      "readWhatsapp": "{day}: прочитано в WhatsApp"
+      "readWhatsapp": "{day}: прочитано в WhatsApp",
+      "answered": "{day}: клиент ответил"
     },
     "method": {
       "bank_transfer": "Перевод в банк",

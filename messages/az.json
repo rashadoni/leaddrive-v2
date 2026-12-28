@@ -58677,7 +58677,8 @@
       "notSent": "Göndərilməyib",
       "bySchedule": "Özü yaranıb: hər ayın hesabı",
       "written": "Yazılıb: {day}",
-      "readWhatsapp": "{day}: WhatsApp-da oxunub"
+      "readWhatsapp": "{day}: WhatsApp-da oxunub",
+      "answered": "{day}: müştəri cavab yazıb"
     },
     "method": {
       "bank_transfer": "Bank köçürməsi",

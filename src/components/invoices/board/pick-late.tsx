@@ -122,11 +122,11 @@ export function PickLate({ onClose, onDone }: { onClose: () => void; onDone: () 
                 <input type="checkbox" className="h-5 w-5 accent-[#c8450c]" data-testid="pick-one" data-way={row.way} disabled={!reach(row)} checked={picked.has(row.id)} onChange={() => setPicked((before) => { const next = new Set(before); if (!next.delete(row.id)) next.add(row.id); return next })} />
                 <b className="truncate text-[15px] font-semibold">{row.customer.name ?? t("noCustomer")}</b>
                 <span className="whitespace-nowrap font-semibold tabular-nums">{money(row.balance, row.currency)}</span>
-                <span className="col-[2/-1] flex min-w-0 items-center gap-1.5 text-[13.5px] text-[#dcc9ba]">
-                  <span className="shrink-0">{t("state.late", { days: row.late ?? 0 })} ·</span>
+                <span className="col-[2/-1] flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13.5px] text-[#dcc9ba]">
+                  <span className="shrink-0">{t("state.late", { days: row.late ?? 0 })},</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {!row.answered && row.way === "whatsapp" && <img src="/icons/documents/whatsapp.svg" alt="" className="h-[18px] w-[18px]" />}
-                  <span className="truncate">{how(row)}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{how(row)}</span>
                 </span>
               </label>
             </li>
