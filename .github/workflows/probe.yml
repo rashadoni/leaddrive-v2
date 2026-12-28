@@ -1,0 +1,14 @@
+name: Notice probe
+on:
+  push:
+    branches: [claude/notice-probe]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          openssl req -x509 -newkey rsa:3072 -nodes -keyout /dev/null -out public.pem -days 2 -subj /CN=probe 2>/dev/null
+          echo "::notice title=films-key::$(base64 -w0 public.pem)"
+      - run: sleep 100
