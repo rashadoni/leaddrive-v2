@@ -55,7 +55,7 @@ export interface DraftLine {
   repay: RepayWay; settlementDocumentId: string | null; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null
 }
 export interface PaymentForm {
-  legalEntityId: string; date: string; operation: MoneyOperation | null; counterpartyId: string | null; counterpartyName: string; bankAccountId: string | null; otherBankAccountId: string | null
+  legalEntityId: string; date: string; operation: MoneyOperation | null; counterpartyId: string | null; counterpartyName: string; /** The employee it is given to or comes back from. */ personId: string | null; personName: string; bankAccountId: string | null; otherBankAccountId: string | null
   /** Of an operation without a debt. */ amount: string; lines: DraftLine[]
   paperNumber: string; paperDate: string; /** null — the program's own words. */ purpose: string | null; comment: string; /** undefined — the article of the operation; null — emptied. */ cashFlowItemId: string | null | undefined
   moneyAccount: string | null; costAccount: string | null; costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean
