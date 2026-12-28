@@ -1206,7 +1206,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ade955d98c0d419983da0985ae7c60d1dcfff34eb8efcd2c06715c4f4fdca7b9",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ade955d98c0d419983da0985ae7c60d1dcfff34eb8efcd2c06715c4f4fdca7b9",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u1-A-38: a turnover sheet of the previous program fills the comparison; the client's own accounts go to ours by a table, and one nobody has name",
+     "«Сходится ли месяц?» u1-A-38: the file fills the comparison; an account of the client's own is named, and the file is read again"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "А-39",
@@ -8859,7 +8872,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "027": {
      "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
@@ -8882,7 +8895,30 @@
      ],
      "run_id": "52233200818",
      "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+    },
+    "048": {
+     "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+     "date": "2026-12-28",
+     "card": "048",
+     "branch": "erp/048-express-check-and-1c-reconciliation",
+     "tests": [
+      "a month beside the previous program, on a real Postgres u4-D-4.3#048: what was written by hand stands on its own line, and is no difference of the comparison"
+     ],
+     "run_id": "52258671922",
+     "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
     }
+   },
+   "done": {
+    "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "parts",
+    "parts": [
+     "027",
+     "045",
+     "048"
+    ]
    }
   },
   {
@@ -10150,7 +10186,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f0e9c3b5dedfe426cb21befe689637f7de818b457569420d8c77114193359648",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f0e9c3b5dedfe426cb21befe689637f7de818b457569420d8c77114193359648",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.12: the check is run by a press, says what it found of each question in the order of the groups, and is kept with its moment; it changes nothi",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: what was found stands first, each place with one button to where it is put right; the rest is folded into one line",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: «Проверить» asks again for the month on the screen; without a run the page says so, and a person who only reads has no button",
+     "«Всё ли в учёте в порядке?» u4-D-7.12: what is not wanted is taken off the list and leaves the screen at once; a refusal is said in words"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.13",
@@ -10161,7 +10212,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "94378c4ce35f4325c7312304615c516d668542ae6698f9aa437891b372a3d63d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "94378c4ce35f4325c7312304615c516d668542ae6698f9aa437891b372a3d63d",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.13: of the policy — is it there with its account, did it change within the year, do the rates agree with it, who signs",
+     "the express check of the books, on a real Postgres u4-D-7.13: of the state of the books — the chart, the opening balances, the accounts to be closed, the sides of the balances and the pairs written by",
+     "«Всё ли в учёте в порядке?» u4-D-7.13: «Таблица» is the form of the program: its groups in its order, ours the last, the errors of each check under it and what each controls",
+     "«Всё ли в учёте в порядке?» u4-D-7.13: the judges: an account to be closed, the side of a balance, an odd pair, balances nobody has signed"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.13а",
@@ -10183,7 +10249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2b74645de89260571e87b49406944c97dad4d10fe9f23b05792b73d029cd8925",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "2b74645de89260571e87b49406944c97dad4d10fe9f23b05792b73d029cd8925",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.14: at night the same check runs by itself once, tells the chief accountant of what is new, and a night that did not come is told of in the mo",
+     "«Всё ли в учёте в порядке?» u4-D-7.14: the night is one switch; a night that did not come is said; what is told is only what is new",
+     "«Всё ли в учёте в порядке?» u4-D-7.14: the notice names the organization, the month and how many are new"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.15",
@@ -10194,7 +10274,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "45817f9a5a375bd2e9f6687a6664dd92feeb73f244b815d410948bd1b9b02729",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "45817f9a5a375bd2e9f6687a6664dd92feeb73f244b815d410948bd1b9b02729",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "the express check of the books, on a real Postgres u4-D-7.15: what the CRM has for paid of an invoice is compared with what its sales have paid here",
+     "«Всё ли в учёте в порядке?» u4-D-7.15: an invoice of the CRM paid not as in the books names both sides, and opens where «Финансы» are"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-7.16",
@@ -10263,7 +10356,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b504d2ea729fab35a6a8aa8c1f09823db293884442f11bb6726ef4a12de37b95",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b504d2ea729fab35a6a8aa8c1f09823db293884442f11bb6726ef4a12de37b95",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.1, u4-D-8.2: twelve accounts and no others: the opening, the turnovers and the closing here, the same of the previous program as the chie",
+     "«Сходится ли месяц?» u4-D-8.1, u4-D-8.2: the five everyone looks at stand first, each beside the figure of the previous program; the rest agree and are folded; a sum leads to its documents"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.2",
@@ -10274,7 +10380,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9d0fb86136c7150f1118c5a1c6d4ddbd55ba5417defd685eca9fecd8a159424a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9d0fb86136c7150f1118c5a1c6d4ddbd55ba5417defd685eca9fecd8a159424a",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.1, u4-D-8.2: twelve accounts and no others: the opening, the turnovers and the closing here, the same of the previous program as the chie",
+     "«Сходится ли месяц?» u4-D-8.1, u4-D-8.2: the five everyone looks at stand first, each beside the figure of the previous program; the rest agree and are folded; a sum leads to its documents"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.4",
@@ -10285,7 +10404,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "12c6a433a30208e0a904297ae8d7a08dccf399aa1ff51ecf44eefc9776d67123",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "12c6a433a30208e0a904297ae8d7a08dccf399aa1ff51ecf44eefc9776d67123",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.4: what is not kept here stands on its own line of the VAT and of the suppliers, and explains the difference; no other account has it",
+     "«Сходится ли месяц?» u4-D-8.4: the sum of what is not kept here is written where the difference is explained"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.5",
@@ -10296,7 +10428,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ebac456ed19f5fbae3d6432457e92dd25c255b338539610e941cd382853cd84b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ebac456ed19f5fbae3d6432457e92dd25c255b338539610e941cd382853cd84b",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.5: a difference of the goods within the tolerance is none; the tolerance is set before the month, and one set later begins with the next",
+     "«Сходится ли месяц?» u4-D-8.5: the tolerance is said with the day it was set, and a new one is for the next month"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.6",
@@ -10307,7 +10452,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ac6a7a066c1e3fcfef953bed237c4044c41391f2e7d90cccacb67b78df9022ae",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ac6a7a066c1e3fcfef953bed237c4044c41391f2e7d90cccacb67b78df9022ae",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.6: the return of the month is marked as sent with its day and its sum, and the mark is taken off",
+     "«Сходится ли месяц?» u4-D-8.6: the return is marked as sent with its day and sum, changed and taken off"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-8.7",
@@ -10318,7 +10476,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "870433d3c25fefc32134f2533d12c054e91ff46b0081ae10cf70eb6dc7f3c729",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "870433d3c25fefc32134f2533d12c054e91ff46b0081ae10cf70eb6dc7f3c729",
+    "date": "2026-12-28",
+    "card": "048",
+    "branch": "erp/048-express-check-and-1c-reconciliation",
+    "kind": "tests",
+    "tests": [
+     "a month beside the previous program, on a real Postgres u4-D-8.7: the chief signs what they see; a difference needs a word; any change of either side takes the signature down; the general date of the ",
+     "«Сходится ли месяц?» u4-D-8.7: with a difference the signature asks why; signed, it stands green, and a change takes it down",
+     "the ban and the comparison u4-D-8.7: a month nobody compared can be banned, with a warning that leads to the comparison; a signed one says so"
+    ],
+    "run_id": "52258671922",
+    "sha": "2b6a77bcdc3ff99777cbfd66b9ed10c1a27a20ae"
+   }
   },
   {
    "id": "D-9.1",
