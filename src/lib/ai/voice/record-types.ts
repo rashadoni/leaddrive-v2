@@ -110,6 +110,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "finance/funds/[id]": "pending",
   // An invoice that writes itself: a schedule, or a contract («c-<id>»).
   "invoices/recurring/[id]": "pending",
+  // A customer's statement of account: the customer and the period, not a record of its own.
+  "invoices/reconcile/[key]": "nested",
   // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
   "contracts/templates/[id]": "config",
   // An organization the books are kept for: its requisites and signatures.
