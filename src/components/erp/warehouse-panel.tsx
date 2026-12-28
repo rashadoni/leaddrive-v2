@@ -17,6 +17,7 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 import { BOOK_PAGES, type DocumentKind } from "@/lib/erp/documents"
 import { movesByDay, plainQuantity, weekOf, type DocumentGlance, type StockGlance, type WarehouseSummary } from "@/lib/erp/warehouse-work"
 import { useMayWriteKind } from "@/components/erp/use-may-write"
@@ -33,6 +34,12 @@ export const WAREHOUSE_MORE = [
   ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
   ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
+/** A company that produces receives from its workshop every day (card 047a): the job takes the place of the write-off, which goes to the rarer ones. */
+export const WAREHOUSE_MAKING = ["production", "/warehouse/production"] as const
+function useTiles() {
+  const making = useOrgModules().has("manufacturing")
+  return { wall: making ? WAREHOUSE_WALL.map((one) => (one[0] === "writeoff" ? WAREHOUSE_MAKING : one)) : WAREHOUSE_WALL, more: making ? [...WAREHOUSE_WALL.filter((one) => one[0] === "writeoff"), ...WAREHOUSE_MORE] : WAREHOUSE_MORE }
+}
 /** The directories and the settings, by the name the menu gives them. */
 export const WAREHOUSE_DIRECTORIES = [
   ["warehouseCounterparties", "/warehouse/counterparties"], ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
@@ -48,6 +55,7 @@ export function WarehousePanel() {
   const [place, setPlace] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const guide = useScreenGuide("panel")
+  const { wall } = useTiles()
   const mayWriteKind = useMayWriteKind()
   /** A job opens for whoever may do it; its list — for whoever reads (lib/erp/access.ts). */
   const opensNew = (tile: string) => { const kind = OPENS_NEW[tile]; return Boolean(kind && data?.mayWrite && mayWriteKind(kind)) }
@@ -85,7 +93,7 @@ export function WarehousePanel() {
       {data && !empty && <Figures data={data} week={week} place={place} />}
       <section className={BLOCK} aria-label={t("jobs")}>
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4" data-testid="warehouse-wall">
-          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={opensNew(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
+          {wall.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={opensNew(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
         </div>
       </section>
       {!data && !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>}
@@ -281,6 +289,7 @@ function StockSearch({ warehouses, mayWrite }: { warehouses: readonly { id: stri
 function Rest() {
   const t = useTranslations("erpWork.panel")
   const menu = useTranslations("nav")
+  const { more } = useTiles()
   const [open, setOpen] = useState(false)
   return (
     <section className={BLOCK} aria-label={t("rest")}>
@@ -290,7 +299,7 @@ function Rest() {
       </button>
       <div hidden={!open} className="mt-4 space-y-4">
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-3">
-          {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
+          {more.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
         </div>
         {/* The names are the program's; what each is for is said in plain words beside it. */}
         <div className="grid gap-2 @[34rem]:grid-cols-3" data-testid="warehouse-directories">

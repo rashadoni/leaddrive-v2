@@ -39,7 +39,17 @@ export default function ManufacturingOrdersHelpEn() {
 
       <HelpCallout kind="tip">If a stage was started long ago, the system asks how long the work took: a night is not working time.</HelpCallout>
 
-      <HelpCallout kind="warning">The CRM does not count stock: the foreman marks what is there.</HelpCallout>
+      <HelpSection title="If the company has “Warehouse”">
+        <HelpStep n={1}>
+          <p>The <HelpKey>Materials</HelpKey> tab says how much of each material is in stock and how much will go. What lies in the warehouse needs no mark; purchasing is asked only for what is missing.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>The order is ready — press <HelpKey>Hand over to the warehouse</HelpKey>. The materials are written off, the ready goods come into stock, and the sale to the customer is made afterwards.</p>
+          <HelpCallout kind="see" label="On screen">Only a part is ready? Write how many: the rest waits in the order.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpCallout kind="warning">Without the “Warehouse” module the CRM does not count stock: the foreman marks what is there.</HelpCallout>
 
       <HelpCallout kind="security">Sales see the stage and the due day, not the cost. Assigning people, moving the date and cancelling belong to administrators and managers.</HelpCallout>
     </div>

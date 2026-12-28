@@ -5,7 +5,7 @@ import { useWorkshopText } from "@/components/manufacturing/workshop"
 import type { WorkshopOrder } from "@/components/manufacturing/types"
 
 /** The plan of an order in money: what it is made of, what stays. The route sends it only to those who see costs. */
-export function OrderCost({ cost, actualMinutes }: { cost: NonNullable<WorkshopOrder["cost"]>; actualMinutes: number }) {
+export function OrderCost({ cost, actualMinutes, spent = 0 }: { cost: NonNullable<WorkshopOrder["cost"]>; actualMinutes: number; /** Written off the warehouse for it, in manats. */ spent?: number }) {
   const t = useTranslations("manufacturing.cost")
   const say = useWorkshopText()
   const { plan, revenue, profit, currency, hourlyRate } = cost
@@ -40,7 +40,7 @@ export function OrderCost({ cost, actualMinutes }: { cost: NonNullable<WorkshopO
       <table className="w-full text-sm">
         <thead><tr className="text-muted-foreground"><th /><th className="px-2 py-2 text-right font-medium sm:px-4">{t("plan")}</th><th className="px-2 py-2 text-right font-medium sm:px-4">{t("fact")}</th></tr></thead>
         <tbody>
-          {row(t("materials"), say.money(plan.materials, currency), t("afterWarehouse"))}
+          {row(t("materials"), say.money(plan.materials, currency), spent > 0 && currency === "AZN" ? say.money(spent, currency) : t("afterWarehouse"))}
           {row(<>{t("work")}<span className="block text-[13px] font-normal text-muted-foreground">{say.time(plan.minutes)}{hourlyRate !== null && ` × ${say.money(hourlyRate, currency)}`}</span></>, say.money(plan.work, currency), actualMinutes > 0 && cost.actualWork !== null ? <span className="text-foreground">{say.money(cost.actualWork, currency)}</span> : "—")}
           {row(t("total"), say.money(plan.total, currency), null, true)}
           {row(t("revenue"), say.money(revenue, currency))}

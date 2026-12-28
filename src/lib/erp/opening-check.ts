@@ -182,7 +182,7 @@ export const TRIAL_GROUPS = ["receipts", "sales", "money", "stock", "entries", "
 export type TrialGroup = (typeof TRIAL_GROUPS)[number]
 const GROUP_OF: Readonly<Record<string, TrialGroup>> = {
   receipt: "receipts", supplier_return: "receipts", receipt_correction: "receipts", sale: "sales", customer_return: "sales", bank_in: "money", bank_out: "money", cash_in: "money", cash_out: "money",
-  transfer: "stock", surplus: "stock", writeoff: "stock", requisition: "stock", stocktaking: "stock", operation: "entries",
+  transfer: "stock", surplus: "stock", writeoff: "stock", requisition: "stock", stocktaking: "stock", production: "stock", operation: "entries",
 }
 export const trialGroup = (kind: string): TrialGroup => GROUP_OF[kind] ?? "other"
 /** The documents the balances themselves are made of; the rest is what a person made while learning. */

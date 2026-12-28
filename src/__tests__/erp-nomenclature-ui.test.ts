@@ -102,13 +102,13 @@ describe("«Номенклатура»", () => {
     expect(at("[data-testid=item-create]").getAttribute("href")).toBe("/warehouse/nomenclature/new")
   })
 
-  it("u1-A-45#012: «Виды номенклатуры» are goods, materials and services, and materials are not used yet", async () => {
+  it("u1-A-45#012: «Виды номенклатуры» are goods, materials, services and what the workshop makes, and materials are not used yet", async () => {
     nav.query = "tab=kinds"
     respond = (call) => directories(call) ?? ok({ folders: [], items: [], more: false, mayWrite: true, mayLoad: true })
     await show(createElement(NomenclatureList), "ru")
     const ru = words("ru").erpNomenclature
     const rows = [...at("[data-testid=kinds-list]").querySelectorAll("div")].map((row) => row.textContent)
-    expect(rows).toEqual([`${ru.kinds.goods}${ru.kindUsed}`, `${ru.kinds.materials}${ru.kindNotUsed}`, `${ru.kinds.services}${ru.kindUsed}`])
+    expect(rows).toEqual([`${ru.kinds.goods}${ru.kindUsed}`, `${ru.kinds.materials}${ru.kindNotUsed}`, `${ru.kinds.services}${ru.kindUsed}`, `${ru.kinds.product}${ru.kindUsed}`])
   })
 })
 

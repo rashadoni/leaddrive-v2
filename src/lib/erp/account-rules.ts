@@ -48,6 +48,7 @@ export const PROGRAM_ITEM_ACCOUNTS: Record<ItemKind, Accounts> = {
   goods: { stock: "205.01", inputVat: "241.03", income: "601.01.1", expense: "701.01", saleVat: "701.05.1" },
   materials: { stock: "201.01", inputVat: "241.03" },
   services: { inputVat: "241.04", income: "601.01.1", expense: "701.01", saleVat: "701.05.1" },
+  product: { stock: "204.01", inputVat: "241.03", income: "601.01.1", expense: "701.01", saleVat: "701.05.1" },
 }
 /**
  * «Счета учёта денежных средств» (rules A-39, A-60, A-60a): one account of the chart for every bank account, whatever its

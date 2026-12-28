@@ -22,7 +22,7 @@ export const PUT = withRlsAuth("accounting", "write", (req, { orgId, userId }) =
   return ok(await readCostStart(orgId))
 }))
 
-const next = z.object({ after: z.object({ date: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/), takes: z.boolean(), id: z.string().min(1).max(100) }).strict().nullable() }).strict()
+const next = z.object({ after: z.object({ date: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/), takes: z.union([z.boolean(), z.number().int().min(0).max(2)]), id: z.string().min(1).max(100) }).strict().nullable() }).strict()
 /** Counts the next posted documents in the order of their days; the screen asks again until `next` is empty. */
 export const POST = withRlsAuth("accounting", "write", (req, { orgId, userId }) => answer(async () => {
   const parsed = next.safeParse(await req.json().catch(() => null))

@@ -8,6 +8,7 @@ import { answer, ok, refuse } from "@/lib/manufacturing/http"
 import { notifyProduction } from "@/lib/manufacturing/notify"
 import { productionNumber } from "@/lib/manufacturing/order-state"
 import { changeOrder, dayDate, dayOf, ORDER_INCLUDE, OrderRefusal, orderView, peopleOf, writeEvent, type OrderRow } from "@/lib/manufacturing/orders"
+import { markedByWarehouse } from "@/lib/manufacturing/on-warehouse"
 import { namesOf, workshopPeople } from "@/lib/manufacturing/people"
 import { workshopContext } from "@/lib/manufacturing/settings"
 
@@ -16,13 +17,14 @@ type Ctx = { params: Promise<{ id: string }> }
 export const GET = withRlsAuth("manufacturing", "read", (_req, auth, { params }: Ctx) => answer(async () => {
   const { orgId, role, userId } = auth
   const { id } = await params
-  const [order, events, { today }, purchasing] = await Promise.all([
+  const [found, events, { today }, purchasing] = await Promise.all([
     prisma.productionOrder.findFirst({ where: { id, organizationId: orgId }, include: ORDER_INCLUDE }) as Promise<OrderRow | null>,
     prisma.productionOrderEvent.findMany({ where: { orderId: id, organizationId: orgId }, orderBy: { createdAt: "desc" }, take: 200 }),
     workshopContext(orgId),
     readerHasModule(auth, "procurement"),
   ])
-  if (!order) return refuse("NOT_FOUND", 404)
+  if (!found) return refuse("NOT_FOUND", 404)
+  const [order] = await markedByWarehouse(orgId, [found])
   const names = await namesOf(orgId, [...peopleOf([order]), ...events.map((event: { actorId: string | null }) => event.actorId)])
   const manage = mayManageProduction(role)
   return ok({

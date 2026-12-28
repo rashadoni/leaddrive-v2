@@ -11,6 +11,7 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { ERP_BOOK_TABLES, erpMigrations } from "./helpers/erp-books"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import type { DocumentCost } from "@/lib/erp/cost-store"
 import type { CostStart } from "@/lib/erp/cost-start-store"
@@ -52,22 +53,6 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 }
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
-const BOOK_TABLES = [
-  "erp_payment_lines", "erp_vat_offset_lines", "erp_opening_lines", "erp_vat_writeoff_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
-  "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
-  "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
-  "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
-  "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
-  "erp_counterparty_folders", "erp_item_vat_rates", "erp_units", "erp_nomenclature_groups", "erp_item_folders",
-  "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts",
-]
-const MIGRATIONS = [
-  "20270302090000_erp_legal_entities", "20270303090000_erp_accounts", "20270304090000_erp_accounting_settings", "20270305090000_erp_nomenclature",
-  "20270306090000_erp_nomenclature_item_links", "20270308090000_erp_warehouses_counterparties", "20270310090000_erp_document_frame",
-  "20270311090000_erp_receipt_posting", "20270314090000_erp_sale_posting", "20270315090000_erp_stock_in_out",
-  "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
-  "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime",
-]
 const THIS_CARD = "20270325090000_erp_cost_of_goods"
 
 /** A policy written while «По средней» stood as the only way. */
@@ -172,7 +157,7 @@ describe.skipIf(!databaseUrl)("what goods cost on a real Postgres", () => {
     writeFileSync(schema, readFileSync("prisma/schema.prisma", "utf8").split("\n").filter((one) => !/Unsupported\("vector/.test(one)).join("\n"))
     cli(["db", "push", "--schema", schema, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb, DIRECT_URL: scratch!.adminDb })
     sql(scratch!.adminDb, organizationForeignKeys())
-    sql(scratch!.adminDb, `DROP TABLE ${BOOK_TABLES.map((one) => `"${one}"`).join(", ")};
+    sql(scratch!.adminDb, `DROP TABLE ${ERP_BOOK_TABLES.map((one) => `"${one}"`).join(", ")};
 DROP INDEX "products_organizationId_id_key";
 DROP INDEX "companies_organizationId_id_key";
 DROP INDEX "e_qaime_invoices_organizationId_id_key";
@@ -182,23 +167,9 @@ ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "bank_accounts" DROP COLUMN "legalEntityId", DROP COLUMN "accountKind", DROP COLUMN "openedOn", DROP COLUMN "closedOn";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ALTER TABLE "invoice_payments" DROP COLUMN "erpDocumentId";
-${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
+${erpMigrations({ before: THIS_CARD })}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
-    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
-${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")}
-${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
-${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270331090000_erp_money_directories/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270401090000_erp_payments/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270402090000_erp_payment_entries/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270403090000_erp_payment_vat/migration.sql", "utf8")}
-${readFileSync("prisma/migrations/20270403150000_erp_statement_lines/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270404090000_erp_advance_offset/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270405090000_erp_crm_invoices_adjustment/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270406090000_erp_vat_offset/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270407090000_erp_returns/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270408090000_erp_vat_deposit/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270409090000_erp_opening_balances/migration.sql", "utf8")} COMMIT;
+    sql(scratch!.adminDb, `${erpMigrations({ from: THIS_CARD })}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries", "erp_cash_entries" FROM "${scratch!.role}";

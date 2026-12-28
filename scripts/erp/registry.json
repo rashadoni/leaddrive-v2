@@ -3905,7 +3905,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "131e2bbbac726bd3280d38df02c7da48274225fecd996c29a7e5b40104089861",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "131e2bbbac726bd3280d38df02c7da48274225fecd996c29a7e5b40104089861",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-491: the head of «Отчёт производства за смену» and its list",
+     "the output of the workshop, as its people see it u2-B-491: the accountant's list has the program's columns"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-492",
@@ -3916,7 +3929,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "161955ca5627af37a9a5cab7e60beac16c2e04bd7f8e132c8bbf921e0496612d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "161955ca5627af37a9a5cab7e60beac16c2e04bd7f8e132c8bbf921e0496612d",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-492: a line of the output — the planned price and the planned sum, one from the other, the account of ready goods, the group of the product",
+     "the output of the workshop, as its people see it u2-B-492: the accountant's form has the tables of the program, the plan and the account of ready goods"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-493",
@@ -3927,7 +3953,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1a1d41d8c1bee81e290971d16461d861a6c683fd6f7e7ff76102804420f2053c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1a1d41d8c1bee81e290971d16461d861a6c683fd6f7e7ff76102804420f2053c",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-493: «Заполнить» takes the composition times the quantity, a material names what it went into and its cost item",
+     "the output of the workshop, as its people see it u2-B-493: less is ready — the materials follow the composition; the report goes with the order, the norm and the planned price"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-494",
@@ -3938,7 +3977,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "11784c070b92b9dd1d2d07e26703eb5da1cc7e22008684f365b5b78046e3528d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "11784c070b92b9dd1d2d07e26703eb5da1cc7e22008684f365b5b78046e3528d",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-494: what was cut off comes back to the same warehouse as a batch of the report and makes the costs less",
+     "the output of the workshop, as its people see it u2-B-494: what was cut off is a line of its own, with its price"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-495",
@@ -3949,7 +4001,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5da89cf8cf87dd07e218c08da091bc22b8aa4a8eb7d92dadc9693f8f03fb2ee4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5da89cf8cf87dd07e218c08da091bc22b8aa4a8eb7d92dadc9693f8f03fb2ee4",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-495: without output, without its planned sum or without the material it is not posted, and nothing is left of the try; without materials it is",
+     "the output of the workshop, as its people see it u2-B-495: without the planned price it is not posted, and the place is named; a draft may wait without it"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-496",
@@ -3960,7 +4025,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "771bb95565a7238e9ce18cbb944077bc756ab45cce0e7af01fef371ade364f94",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "771bb95565a7238e9ce18cbb944077bc756ab45cce0e7af01fef371ade364f94",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-496: the entries are the program's own — the output at the plan, the materials by FIFO, the waste with a minus",
+     "the output of the workshop, as its people see it u2-B-496: «Что записано в учёт?» says the entries of the report in plain words"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-497",
@@ -3971,7 +4049,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1f2fef62a0128fab44e0a8b750a9baad5385f7a502ec2be80db2d7c929d33fd0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1f2fef62a0128fab44e0a8b750a9baad5385f7a502ec2be80db2d7c929d33fd0",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-497: until the month is closed what was made stands at its planned price and is sold by it"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-498",
@@ -3982,7 +4072,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b5a7177b90ad0714bfd623622a873f8d22d7dc022939d70990910c49f4b98029",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b5a7177b90ad0714bfd623622a873f8d22d7dc022939d70990910c49f4b98029",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-498: the planned price is offered — by the composition first, by the last output of the product then; the person's own stands"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-499",
@@ -3993,7 +4095,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d67778ae7c3251a1564b15458538caa0f483225677f731ef2b0ba0a05e912bec",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d67778ae7c3251a1564b15458538caa0f483225677f731ef2b0ba0a05e912bec",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-499: the composition comes from «Производство» with its waste; a material nobody tied is named once; more than the norm is no refusal",
+     "the output of the workshop, as its people see it u2-B-499: a material nobody tied to the warehouse is asked for by its name, and the order remembers the answer"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-499а",
@@ -4004,7 +4119,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7ef04b36d0deee1a1c0b7e13b9896282417507fbbc05a2a08ed069043f435c0e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7ef04b36d0deee1a1c0b7e13b9896282417507fbbc05a2a08ed069043f435c0e",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-499a: an order of the workshop is handed over in parts and never above what was ordered without a word; its card shows the warehouse",
+     "the output of the workshop, on a real Postgres u2-B-499a: the workshop's card marks what lies on the warehouse and asks «Закупки» only for what is missing there",
+     "the output of the workshop, as its people see it u2-B-499a: the orders that wait stand first, with their materials against the warehouse; a ready one is received by one press",
+     "the output of the workshop, as its people see it u2-B-499a: who only reads is offered nothing to receive",
+     "the output of the workshop, as its people see it u2-B-499a: more than was ordered is asked about first"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-499б",
@@ -4015,7 +4146,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eba44d2e0f88464287ec5bdeaddd937c65f45a96fde4e7b63a03608ea6d2ed9f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eba44d2e0f88464287ec5bdeaddd937c65f45a96fde4e7b63a03608ea6d2ed9f",
+    "date": "2026-12-28",
+    "card": "047a",
+    "branch": "erp/047a-production-output-to-warehouse",
+    "kind": "tests",
+    "tests": [
+     "the output of the workshop, on a real Postgres u2-B-499b: a material is short — how many, where else it is, and the request to «Закупки»; the program does none of it by itself",
+     "the output of the workshop, as its people see it u2-B-499b: a material is short — receive what it suffices for, ask «Закупки», or name another material; nothing goes by itself",
+     "the output of the workshop, as its people see it u2-B-499b: as many as the materials suffice for"
+    ],
+    "run_id": "52355130883",
+    "sha": "18fb85bbf35f67011988e1ead76a467effbed9c2"
+   }
   },
   {
    "id": "B-501",

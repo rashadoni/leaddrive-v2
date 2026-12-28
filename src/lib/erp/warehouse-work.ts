@@ -4,7 +4,7 @@
  * `documents.ts` and its store.
  */
 import { formatFigure, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { STOCK_DIRECTION, type BookKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
+import { PRODUCTION_KIND, STOCK_DIRECTION, type BookKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
 
 /** A document in a line of a feed: who, what, how many. */
 export interface DocumentGlance {
@@ -22,8 +22,9 @@ export interface DocumentGlance {
 export const SHELVES = ["all", "in", "out", "eqaime", "draft"] as const
 export type Shelf = (typeof SHELVES)[number]
 export const isShelf = (text: string): text is Shelf => (SHELVES as readonly string[]).includes(text)
+/** A production report (card 047a) goes both ways: the materials leave, what was made of them comes. */
 export const kindsGoing = (way: "in" | "out"): StockKind[] =>
-  (Object.entries(STOCK_DIRECTION) as [StockKind, "in" | "out"][]).filter(([kind, direction]) => direction === way && kind !== "transfer").map(([kind]) => kind)
+  [...(Object.entries(STOCK_DIRECTION) as [StockKind, "in" | "out"][]).filter(([kind, direction]) => direction === way && kind !== "transfer").map(([kind]) => kind), PRODUCTION_KIND]
 
 /** Posted documents of a day, counted by kind and warehouse. */
 export interface DayCount { day: string; kind: StockKind; warehouseId: string | null; toWarehouseId: string | null; count: number }
@@ -44,6 +45,7 @@ export function movesByDay(days: readonly string[], counts: readonly DayCount[],
   for (const one of counts) {
     const day = moves.get(one.day)
     const way = STOCK_DIRECTION[one.kind]
+    if (day && one.kind === PRODUCTION_KIND && (!warehouseId || one.warehouseId === warehouseId)) { day.in += one.count; day.out += one.count }
     if (!day || !way) continue
     if (one.kind === "transfer") {
       if (!warehouseId) continue
