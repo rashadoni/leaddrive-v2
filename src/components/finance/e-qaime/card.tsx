@@ -92,7 +92,7 @@ function CardHero({ card }: { card: EQaimeCard }) {
             <div className="min-w-0"><h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{row.party.companyId ? <Link href={`/companies/${row.party.companyId}`} className="underline-offset-4 hover:underline">{row.party.name}</Link> : row.party.name}</h1><p className="text-[14.5px] text-[#dcc9ba] [overflow-wrap:anywhere]">{t(`card.${row.direction}`)} {row.number}</p></div>
           </div>
           <h2 className="mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="eqaime-card-state">{title}</h2>
-          {sub && <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]">{sub}</p>}
+          {sub && <p className="max-w-[60ch] text-balance text-[#dcc9ba] [overflow-wrap:anywhere]">{sub}</p>}
           <div className="mt-2 flex flex-wrap gap-2.5 empty:hidden">
             {canWrite && (row.group === "answer" || row.group === "refused") && <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-portal"><ExternalLink aria-hidden />{t(row.group === "answer" ? "hero.answer" : "card.fix")}</a>}
             {row.pay && row.group === "done" && <Link href={pagePath(row.pay.key)} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-payment"><ArrowRight aria-hidden />{t("card.openPayment")}</Link>}
