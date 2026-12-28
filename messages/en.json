@@ -12443,14 +12443,17 @@
         "TARGET_GONE": "That document is paid, deleted or changed already. Reload the page.",
         "SUM_DIFFERS": "The sum does not match the statement.",
         "ALREADY_LINKED": "That payment is linked to another statement line already.",
-        "SUM_TOO_BIG": "The sum in the statement is more than is left to pay on this document. If one transfer paid several documents, record the payments on them by hand.",
+        "SUM_TOO_BIG": "The sum in the statement is more than is left on this document. Press “Several invoices” and divide the money.",
         "STATEMENT_DECIDED": "Some lines of this statement are sorted out. Undo them first.",
         "STATEMENT_NOT_FOUND": "This statement no longer exists.",
         "other": "That did not work. Please try again.",
         "INVOICE_IN_BOOKS": "Money for this invoice is received in “Accounting”: open its “Bank” page.",
         "LINE_IN_BOOKS": "The statement of this account is checked in Accounting: answer it there.",
         "BILL_IN_BOOKS": "This bill is taken into the books: write the payment in Accounting.",
-        "PAYMENT_IN_BOOKS": "This payment is a document of “Accounting”: cancel it there."
+        "PAYMENT_IN_BOOKS": "This payment is a document of “Accounting”: cancel it there.",
+        "PARTLY_ANSWERED": "A part of this transfer is already recorded. Divide only the rest.",
+        "SPLIT_MOVED": "One of the documents was changed or paid meanwhile. Check the division again.",
+        "REST_UNSAID": "Choose what the money left over is."
       }
     },
     "eqaime": {
@@ -59387,7 +59390,9 @@
       "transfer": "To our own account",
       "refund": "Money returned",
       "income": "Other income",
-      "expense": "Other expense"
+      "expense": "Other expense",
+      "advance": "Advance",
+      "surplus": "Extra money, to be returned"
     },
     "money": {
       "whole": "All of {year}",
@@ -59440,6 +59445,85 @@
       "nodateSub": "Marked paid, no payment written",
       "skipped": "Left out",
       "own": "Between your accounts, not counted"
+    },
+    "advance": {
+      "has": "This customer has an advance of {sum}",
+      "weHave": "You have an advance of {sum} with this supplier",
+      "came": "It came on {day} and is not recorded on any invoice.",
+      "went": "It was sent on {day} and is not recorded on any bill.",
+      "several": "Collected from {count, plural, one {# transfer} other {# transfers}} and not recorded anywhere.",
+      "draft": "Once the invoice is sent, the advance can pay it.",
+      "owedAfter": "{left} will stay owed after the advance.",
+      "stays": "{left} of the advance will be left.",
+      "closes": "It will be paid in full.",
+      "use": "Use {sum} of the advance",
+      "used": "{sum} of the advance is recorded"
+    },
+    "split": {
+      "many": "Several invoices",
+      "title": "Is this a payment for {count, plural, one {# invoice} other {# invoices}}?",
+      "titleOne": "Is this a payment for one invoice?",
+      "titleIn": "Which invoices does it pay?",
+      "titleOut": "Which of the supplier's bills does it pay?",
+      "titleRest": "What is the remaining {sum}?",
+      "why": {
+        "numbers": "The bank wrote these numbers in the purpose.",
+        "exact": "The other side is the same, and exactly these add up to the transfer.",
+        "oldest": "The bank named no numbers. The CRM started from the oldest debt; you can change it.",
+        "over": "The other side is the same. Everything open is paid, and some money is left.",
+        "hand": "You choose the documents yourself. The money goes first to the one due earliest."
+      },
+      "written": "{sum} of this transfer is already recorded. Not divided: {left}.",
+      "bar": "How the money is divided",
+      "came": "Came to the account",
+      "went": "Left the account",
+      "all": "All of it is divided",
+      "unshared": "Not divided yet",
+      "open": "Open documents",
+      "late": "{days, plural, one {# day} other {# days}} late",
+      "due": "Due {day}",
+      "noDue": "No due day",
+      "recorded": "A payment recorded by hand, {day}",
+      "whole": "Paid in full",
+      "part": "{sum} is recorded, {left} stays owed",
+      "spent": "The money has run out. To pay this one, untick another first.",
+      "notWhole": "The payment recorded by hand is more than the money left. Untick another document first.",
+      "dropped": "No money was left for {numbers}, so it was unticked.",
+      "addIn": "Add another customer's invoice",
+      "addOut": "Add another supplier's bill",
+      "addWhich": "Which one to add?",
+      "find": "Number, name or sum",
+      "none": "Nothing open in this currency.",
+      "more": "Show {count} more",
+      "restTitle": "{sum} is left over. What is it?",
+      "restFirst": "Choose this first, then it will be recorded.",
+      "restIn": {
+        "advance": "An advance, let it wait for the next invoice",
+        "income": "Other income",
+        "surplus": "Sent by mistake, we will return it"
+      },
+      "restOut": {
+        "advance": "An advance, let it stay with the supplier",
+        "expense": "Another expense",
+        "surplus": "We sent too much, we will ask for it back"
+      },
+      "save": "Yes, record on {count, plural, one {# document} other {# documents}}",
+      "saveOne": "Yes, record on this one",
+      "saveRest": "Yes, record it so",
+      "tick": "Tick at least one or choose another answer.",
+      "done": "Recorded: {count, plural, one {# document} other {# documents}}",
+      "doneRest": "Recorded",
+      "payDay": "Paid on {day}",
+      "paid": "Paid",
+      "still": "{left} still owed",
+      "advanceIn": "The CRM will offer the advance on this customer's next invoice.",
+      "advanceOut": "The CRM will offer the advance on this supplier's next bill.",
+      "nextQuestion": "Next question",
+      "finish": "Close",
+      "undoAll": "A mistake, take it all back",
+      "undone": "All of it is taken back, the question waits again",
+      "row": "{count, plural, one {# document} other {# documents}}: {numbers}",
+      "divided": "What it was divided between"
     }
   },
   "bankExpenses": {

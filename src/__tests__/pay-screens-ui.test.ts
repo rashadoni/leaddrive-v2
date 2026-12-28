@@ -344,6 +344,18 @@ describe("one payment", () => {
     expect(at("pay-now")).toBeTruthy()
   })
 
+  it("what the supplier was sent ahead pays this bill by one press", async () => {
+    answers["GET /api/finance/pay/bill-late"] = card(LATE, { advance: { total: LATE.balance + 40, currency: "AZN", parts: [{ id: "a", amount: 40, on: "2026-12-01" }, { id: "b", amount: LATE.balance, on: "2026-12-12" }] } })
+    answers["POST /api/finance/payables/late/advance"] = { used: LATE.balance, currency: "AZN" }
+    place.id = "bill-late"
+    await show(PayCardPage)
+    expect(text(at("advance-strip"))).toContain("2 köçürmədən yığılıb, heç bir hesaba yazılmayıb. Avansdan 40,00 ₼ qalacaq.")
+    refuse = { path: "/api/finance/payables/late/advance", status: 409, body: { error: "TARGET_GONE", code: "TARGET_GONE" } }
+    await press(at("advance-use"))
+    expect(sent).toEqual([{ method: "POST", path: "/api/finance/payables/late/advance", body: null }])
+    expect(said.at(-1)!.text).toContain(az.finance.bank.refused.TARGET_GONE)
+  })
+
   it("a manager is not offered to take a payment back, nor to delete", async () => {
     session.data.user.role = "manager"
     place.id = "bill-late"

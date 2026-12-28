@@ -33,10 +33,10 @@ export async function loadAccountsNow(orgId: string): Promise<AccountNow[]> {
   const oldest = known.reduce((day, one) => (one.day < day ? one.day : day), known[0].day)
   const after = { gt: oldest }
   const [paid, carried, received, books] = await Promise.all([
-    prisma.billPayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true, bankAccountId: true } }),
+    prisma.billPayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, bankPart: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true, bankAccountId: true } }),
     prisma.paymentOrder.findMany({ where: { organizationId: orgId, status: "executed", billId: null, executedAt: after, bankLine: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, executedAt: true, bankAccountId: true } }),
     // One a document of the books wrote is that document below: it knows its account.
-    prisma.invoicePayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, erpDocumentId: null, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true } }),
+    prisma.invoicePayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, bankPart: { is: null }, erpDocumentId: null, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true } }),
     booksMoney(orgId, { gte: oldest, lte: new Date("2100-01-01T00:00:00Z") }),
   ]) as [{ amount: unknown; currency: string; paymentDate: Date; bankAccountId: string | null }[], { amount: number; currency: string; executedAt: Date; bankAccountId: string | null }[], { amount: unknown; currency: string; paymentDate: Date }[]]
   const move = (amount: number, currency: string, at: Date, accountId: string | null) => {
