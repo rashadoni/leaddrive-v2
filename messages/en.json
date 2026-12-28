@@ -51708,7 +51708,6 @@
       "find": "Customer or item",
       "more": "Show more",
       "nothingHere": "Nothing here",
-      "how": "How to keep goods for a customer?",
       "howMeans": "Open a deal, a quote or an invoice and press “Keep the goods”. From a sale too: “Only keep for now” on the last step.",
       "bar": {
         "mine": "this customer",
@@ -51775,8 +51774,8 @@
         "paidMeans": "Goods of invoices paid from now on are kept without a press."
       },
       "refused": {
-        "title": "{asked} cannot be sold: {held} is kept for somebody else",
-        "titleOther": "{asked} cannot be taken: {held} is kept for a customer",
+        "title": "{asked} cannot be sold: {held} is kept for other customers",
+        "titleOther": "{asked} cannot be taken: {held} is kept for customers",
         "text": "{item}: {stock} in the warehouse, {free} free.",
         "take": "Take the {free} that are free",
         "letGo": "Let go what is kept for {customer}",

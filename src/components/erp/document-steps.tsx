@@ -210,6 +210,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             <>
               <CheckStep work={work} onGo={go} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
+              <KeepInstead work={work} onKept={() => router.push("/warehouse/reserved")} />
               <p className="-mb-2 mt-5 text-sm leading-snug text-muted-foreground" data-testid="post-means">{t(posted ? "postAgainMeans" : "postMeans")}</p>
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
@@ -218,7 +219,6 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
                 // A posted document has no draft: its correction is posted (rule D-1.3).
                 !posted && <Button variant="outline" className={SIDE} onClick={() => void write("write", "/warehouse")} disabled={busy} data-testid="step-draft">{t("draft")}</Button>,
               )}
-              <KeepInstead work={work} onKept={() => router.push("/warehouse/reserved")} />
             </>
           )}
         </section>

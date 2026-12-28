@@ -100,7 +100,7 @@ function Sheet({ sheet, onChanged, className }: { sheet: KeepAnswer; onChanged: 
             <Button variant="outline" className="min-h-11" onClick={() => { setAsking((now) => !now); setOpen(true) }} disabled={busy} aria-expanded={asking} data-testid="keep-longer">{t("longer")}</Button>
             <Button variant="outline" className="min-h-11" onClick={() => void letGo()} disabled={busy} data-testid="keep-free">{t("letGo")}</Button>
           </span>
-        ) : <Button className="min-h-11" onClick={() => { setAsking((now) => !now); setOpen(true) }} disabled={busy} aria-expanded={asking} data-testid="keep-ask">{t("keep")}</Button>)}
+        ) : <Button className="min-h-11 max-sm:w-full" onClick={() => { setAsking((now) => !now); setOpen(true) }} disabled={busy} aria-expanded={asking} data-testid="keep-ask">{t("keep")}</Button>)}
       </div>
       {failed && <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="keep-failed">{failed}</p>}
       {asking && sheet.mayKeep && (

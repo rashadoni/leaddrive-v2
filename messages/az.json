@@ -51704,7 +51704,6 @@
       "find": "Müştəri və ya mal",
       "more": "Daha göstər",
       "nothingHere": "Burada heç nə yoxdur",
-      "how": "Malı müştəriyə necə saxlamaq olar?",
       "howMeans": "Sövdələşməni, təklifi və ya hesabı açın və «Malı saxla» basın. Satış yazarkən də olar: axırıncı addımda «Hələlik saxla».",
       "bar": {
         "mine": "bu müştəriyə",
@@ -51771,8 +51770,8 @@
         "paidMeans": "Bundan sonra ödənilən hesabların malı düyməsiz saxlanılır."
       },
       "refused": {
-        "title": "{asked} satmaq olmaz: {held} başqasına saxlanılıb",
-        "titleOther": "{asked} götürmək olmaz: {held} müştəriyə saxlanılıb",
+        "title": "{asked} satmaq olmaz: {held} başqa müştərilərə saxlanılıb",
+        "titleOther": "{asked} götürmək olmaz: {held} müştərilərə saxlanılıb",
         "text": "{item}: anbarda {stock}, sərbəst {free}.",
         "take": "Sərbəst olan {free} qalsın",
         "letGo": "{customer} üçün saxlananı burax",

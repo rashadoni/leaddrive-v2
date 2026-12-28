@@ -50,7 +50,7 @@ export function DayChoice({ today, most, value, onChange }: { today: string; mos
         })}
         <label className={cn("grid content-center gap-1 rounded-2xl border-2 bg-card px-3 py-2 text-center text-[0.82rem] font-medium text-muted-foreground", value && !shown.some((days) => dayAfter(today, days) === value) ? "border-primary bg-primary/10" : "border-border")}>
           {t("otherDay")}
-          <Input type="date" className="h-8 border-0 bg-transparent px-0 text-center font-bold text-foreground shadow-none" value={value} min={today} max={dayAfter(today, most)} onChange={(event) => onChange(event.target.value)} data-testid="keep-until" />
+          <Input type="date" className="h-8 w-full min-w-0 border-0 bg-transparent px-0 text-center text-sm font-bold text-foreground shadow-none" value={value} min={today} max={dayAfter(today, most)} onChange={(event) => onChange(event.target.value)} data-testid="keep-until" />
         </label>
       </div>
       {problem && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300" role="alert" data-testid="problem-until">{t(`problems.${problem}`, { days: most })}</p>}

@@ -65,7 +65,7 @@ export function ReservedPage({ filter }: { /** «Организация:» (rule
           <Picture name="reserve" size="lg" />
           <div className="min-w-0 flex-1 basis-64">
             <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl" data-testid="reserved-title">{!data ? t("name") : data.counts.all === 0 ? t("none") : data.total ? t("title", { customers: data.customers, amount: withUnit(data.total.quantity, data.total.unit) }) : t("titlePlain", { customers: data.customers })}</h1>
-            <p className="text-muted-foreground">{t("means")}</p><GuideButton guide={guide} />
+            <p className="text-muted-foreground">{t(data?.counts.all === 0 ? "howMeans" : "means")}</p><GuideButton guide={guide} />
           </div>
         </div>
         {data && data.counts.all > 0 && (
@@ -87,9 +87,7 @@ export function ReservedPage({ filter }: { /** «Организация:» (rule
         <>
           {data.rows.length > 0 ? (
             <div className="grid gap-4 @[44rem]:grid-cols-2 @[70rem]:grid-cols-3" data-testid="reserved-cards">{data.rows.map((row) => <Kept key={row.id} row={row} data={data} onChanged={again} />)}</div>
-          ) : (
-            <section className={cn(BLOCK, "text-center")} data-testid="reserved-empty"><p className="font-semibold">{t(data.counts.all ? "nothingHere" : "how")}</p>{!data.counts.all && <p className="mx-auto mt-1 max-w-xl text-muted-foreground">{t("howMeans")}</p>}</section>
-          )}
+          ) : data.counts.all > 0 && <section className={cn(BLOCK, "text-center font-semibold")} data-testid="reserved-empty">{t("nothingHere")}</section>}
           {data.more && <Button variant="outline" className="min-h-11 w-full bg-card" onClick={() => void more()} data-testid="reserved-more">{t("more")}</Button>}
           {data.maySet && <Rules key={JSON.stringify(data.settings)} settings={data.settings} invoices={data.invoices} onSaved={(settings) => setData({ ...data, settings })} />}
         </>
