@@ -248,6 +248,8 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
   finance: [
     ["invoices/[id]", "One invoice with its lines", () => import("@/app/api/v1/invoices/[id]/route")],
     ["invoices/[id]/payments", "Payments of an invoice", () => import("@/app/api/v1/invoices/[id]/payments/route")],
+    ["invoices/board", "Customer invoices by what there is to do: late, waiting, drafts, paid, with what is owed in each currency; view=customers — who owes", () => import("@/app/api/v1/invoices/board/route"), { filters: "view group age currency search take" }],
+    ["invoices/whatsapp", "Payment reminders in WhatsApp: whether they work, who answered, what goes today and next, and what came of them in 30 days", () => import("@/app/api/v1/invoices/whatsapp/route")],
     ["invoices/stats", "Invoices in total: sent, paid, overdue", () => import("@/app/api/v1/invoices/stats/route")],
     ["recurring-invoices", "Repeating invoices", () => import("@/app/api/v1/recurring-invoices/route")],
     ["payment-intents", "Online payments", () => import("@/app/api/v1/payment-intents/route"), { filters: "status providerId contactId subscriptionId invoiceId" }],

@@ -23,11 +23,11 @@ export default function InvoicesHelpEn() {
       <HelpSection title="How to remind of a late payment">
         <HelpStep n={1}>
           <p>Press <HelpKey>Remind the late ones</HelpKey>, check the list and press <HelpKey>Send</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">One letter an invoice: what is left, the link and the PDF. A customer without an e-mail stands unticked. Those reminded today are not offered again.</HelpCallout>
+          <HelpCallout kind="see" label="What you will see">One reminder an invoice. Its row says whether WhatsApp or a letter goes. A customer who has already answered stands unticked. Those reminded today are not offered again.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>To write to one, press <HelpKey>Remind</HelpKey> in its row. You can change the text or choose WhatsApp.</p>
-          <HelpCallout kind="see" label="What you will see">WhatsApp opens with the text ready, and you send it there.</HelpCallout>
+          <p>To write to one, press <HelpKey>Remind</HelpKey> in its row. You can change the text of a letter or choose WhatsApp.</p>
+          <HelpCallout kind="see" label="What you will see">With WhatsApp reminders on, the message goes by itself from the company&apos;s number. Without them WhatsApp opens with the text ready, and you send it.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

@@ -27,7 +27,11 @@ export default function InvoiceDetailHelpAz() {
       <HelpSection title="CRM özü xatırlatsın">
         <HelpStep n={1}>
           <p><HelpKey>CRM özü xatırladır</HelpKey> açarını yandırın. Günləri <HelpKey>Günləri dəyiş</HelpKey> ilə dəyişin.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər gün üçün müştəriyə bir məktub gedir, səhər 9-dan axşam 6-ya qədər. Hesab ödəniləndə dayanır. Yandırmasanız, müştəriyə yalnız siz yazırsınız.</HelpCallout>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər gün üçün müştəriyə bir xatırlatma gedir: WhatsApp yandırılıbsa mesaj, yoxdursa məktub, səhər 9-dan axşam 6-ya qədər. Hesab ödəniləndə dayanır. Yandırmasanız, müştəriyə yalnız siz yazırsınız.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Müştəri WhatsApp-da cavab yazıbsa, <HelpKey>3 gün sonra</HelpKey>, <HelpKey>Bir həftə sonra</HelpKey> və ya <HelpKey>Daha yazma</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Müştərinin sözü səhifənin yuxarısında durur. Siz seçənə qədər CRM bu hesab üzrə yazmır.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

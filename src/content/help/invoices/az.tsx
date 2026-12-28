@@ -23,11 +23,11 @@ export default function InvoicesHelpAz() {
       <HelpSection title="Gecikənlərə necə xatırlatmalı">
         <HelpStep n={1}>
           <p><HelpKey>Gecikənlərə xatırlat</HelpKey> düyməsini basın, siyahıya baxın və <HelpKey>Göndər</HelpKey> basın.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər hesaba bir məktub gedir: qalan məbləğ, hesabın linki və PDF. E-poçtu olmayan müştəri siyahıda işarəsiz durur. Bu gün xatırladılanlar ikinci dəfə təklif olunmur.</HelpCallout>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər hesaba bir xatırlatma gedir. Kimə WhatsApp, kimə məktub gedəcəyi sətrində yazılıb. Cavab yazmış müştəri işarəsiz durur, bu gün xatırladılanlar ikinci dəfə təklif olunmur.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Bir müştəriyə yazmaq üçün onun sətrində <HelpKey>Xatırlat</HelpKey> basın. Mətni dəyişə və ya WhatsApp seçə bilərsiniz.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">WhatsApp hazır mətnlə açılır, mesajı orada siz göndərirsiniz.</HelpCallout>
+          <p>Bir müştəriyə yazmaq üçün onun sətrində <HelpKey>Xatırlat</HelpKey> basın. Məktubun mətnini dəyişə və ya WhatsApp seçə bilərsiniz.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">WhatsApp xatırlatmaları yandırılıbsa, mesaj şirkətin nömrəsindən özü gedir. Yandırılmayıbsa, WhatsApp hazır mətnlə açılır və mesajı siz göndərirsiniz.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

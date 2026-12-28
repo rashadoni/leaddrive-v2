@@ -185,6 +185,7 @@ export type HelpSlug =
   | "profile"
   | "invoice-create"
   | "invoices-recurring"
+  | "invoice-whatsapp"
   | "complaint-new"
   | "complaints-import"
   | "whatsapp-channel"
@@ -2597,6 +2598,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./invoice-create/en")),
       ru: lazy(() => import("./invoice-create/ru")),
       az: lazy(() => import("./invoice-create/az")),
+    },
+  },
+  "invoice-whatsapp": {
+    title: { en: "WhatsApp reminders of payment", ru: "Напоминания об оплате в WhatsApp", az: "WhatsApp ilə ödəniş xatırlatmaları" },
+    subtitle: {
+      en: "The CRM reminds a customer from the company's own number and waits for you once they answer.",
+      ru: "CRM сама напоминает клиенту с номера компании, а после его ответа ждёт вас.",
+      az: "CRM müştəriyə şirkətin nömrəsindən özü xatırladır, cavab gələndə sizi gözləyir.",
+    },
+    content: {
+      en: lazy(() => import("./invoice-whatsapp/en")),
+      ru: lazy(() => import("./invoice-whatsapp/ru")),
+      az: lazy(() => import("./invoice-whatsapp/az")),
     },
   },
   "invoices-recurring": {
