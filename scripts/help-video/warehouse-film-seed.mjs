@@ -27,6 +27,9 @@ const ORG = "warehouse-film";
 export const PEOPLE = [
   ["film-anbar", "admin", "anbar@numune.example", "Rauf Qasımov"],
   ["film-muhasib", "admin", "muhasib@numune.example", "Aysel Məmmədova"],
+  // Nobody's job in the books is chosen for them yet: the film «Kim nə edir» chooses it.
+  ["film-elvin", "manager", "elvin@numune.example", "Elvin Quliyev"],
+  ["film-gunay", "sales", "gunay@numune.example", "Günay Əliyeva"],
 ];
 
 async function company() {

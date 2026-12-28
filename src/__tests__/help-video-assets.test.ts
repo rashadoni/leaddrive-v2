@@ -272,7 +272,8 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
         "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
       ])
-      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-policy", "accounting-chart", "accounting-eqaime"])
+      // The work first, the rules and the accounts it goes by at the end.
+      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-eqaime", "accounting-policy", "accounting-chart"])
       for (const [path, slug] of [
         ["/warehouse/opening-stock/new", "warehouse-start"],
         ["/warehouse/receipts/cm1", "warehouse-receipts"],
