@@ -344,6 +344,19 @@ pgDescribe("«Счета» on a real Postgres", () => {
     expect((await stored("late")).status).toBe("sent")
   })
 
+  it("the customer downloads the same PDF from the link, and a wrong link gives nothing", async () => {
+    await invoice("late")
+    as(null)
+    const { GET } = await import("@/app/api/v1/public/invoices/[token]/pdf/route")
+    const pdf = (token: string) => GET(request(`/api/v1/public/invoices/${token}/pdf`) as never, { params: Promise.resolve({ token }) })
+    const answer = await pdf("token-late")
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get("content-type")).toBe("application/pdf")
+    expect(answer.headers.get("content-disposition")).toMatch(/^attachment; filename="[\w.-]+\.pdf"$/)
+    expect(Buffer.from(await answer.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-")
+    expect((await pdf("token-nobody")).status).toBe(404)
+  })
+
   it("the database itself refuses a reminder that is neither a person's nor a day of the plan", async () => {
     await invoice("late")
     const write = (data: Record<string, unknown>) => bypass(() => prisma.invoiceReminder.create({ data: { organizationId: ORG, invoiceId: "late", channel: "email", ...data } }))

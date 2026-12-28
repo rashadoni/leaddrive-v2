@@ -7459,7 +7459,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "040": {
      "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
@@ -7472,7 +7472,30 @@
      ],
      "run_id": "52136861903",
      "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+    },
+    "045": {
+     "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
+     "date": "2026-12-28",
+     "card": "045",
+     "branch": "erp/045-pre-close-checks",
+     "tests": [
+      "the checks before a month is closed, on a real Postgres u3-E-09#045: a return the other side has not confirmed is named with the last day it can; it holds nothing, and confirmed it is fine",
+      "the checks before a month is closed u3-E-09#045: returns nobody confirmed say till what day they have to be, and one of them is opened at once"
+     ],
+     "run_id": "52233200818",
+     "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
     }
+   },
+   "done": {
+    "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "parts",
+    "parts": [
+     "040",
+     "045"
+    ]
    }
   },
   {
@@ -8809,6 +8832,17 @@
      ],
      "run_id": "51685981449",
      "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+    },
+    "045": {
+     "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+     "date": "2026-12-28",
+     "card": "045",
+     "branch": "erp/045-pre-close-checks",
+     "tests": [
+      "the checks before a month is closed, on a real Postgres u4-D-5.10.7, u4-D-5.10.8, u4-D-4.3#045: by each account and object the books stand beside the entries in three lines; what was written by hand s"
+     ],
+     "run_id": "52233200818",
+     "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
     }
    }
   },
@@ -9167,7 +9201,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "09815f5d14703bab6c29d7a773fb2c02082d1b6a474f55493a600507c2164592",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "09815f5d14703bab6c29d7a773fb2c02082d1b6a474f55493a600507c2164592",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10, u4-D-5.10.1, u4-D-5.10.2, u4-D-5.10.3: what is not posted, what is below zero and what waits for its e-qaimə are counted and named; n",
+     "the checks before a month is closed u4-D-5.10: what asks to be looked at stands first with its number and one button to where it is put right; what is fine stands under it"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.11",
@@ -9178,7 +9225,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9fe1c2f8a96eb002fdafdd60ddd7e085792791231b3c0843e5413a6988ca81af",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9fe1c2f8a96eb002fdafdd60ddd7e085792791231b3c0843e5413a6988ca81af",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.11: the VAT of the month is a document of its own and no operation of the closing: until it is posted the check says how much waits"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.13",
@@ -9189,7 +9248,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1a9d50c9242d800bad16fd0d5e532695854136920a576af3f063d359a2c53736",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1a9d50c9242d800bad16fd0d5e532695854136920a576af3f063d359a2c53736",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.13: one person closes the month of an organization at a time, and the other is told who"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.14",
@@ -9200,7 +9271,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f5d85556f00042d845b45baa9b46f5b4206b6feb17fef936c8a201b299776970",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f5d85556f00042d845b45baa9b46f5b4206b6feb17fef936c8a201b299776970",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed u4-D-5.14, u4-D-5.15: the order of the work is told by the guide, and what the previous program still does stands under the list"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.15",
@@ -9211,7 +9294,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "27038302ebf56e13c907971e0210e5047897c155b94c9e7339aa7a4f60095e44",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "27038302ebf56e13c907971e0210e5047897c155b94c9e7339aa7a4f60095e44",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed u4-D-5.14, u4-D-5.15: the order of the work is told by the guide, and what the previous program still does stands under the list"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.1",
@@ -9222,7 +9317,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "da0fcf7432e28a529fa0ad0ec71988014d56fa11e1e16c028109e276107ebe8b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "da0fcf7432e28a529fa0ad0ec71988014d56fa11e1e16c028109e276107ebe8b",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10, u4-D-5.10.1, u4-D-5.10.2, u4-D-5.10.3: what is not posted, what is below zero and what waits for its e-qaimə are counted and named; n",
+     "the checks before a month is closed u4-D-5.10.1: the documents not posted are opened under their line, each by itself"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.2",
@@ -9233,7 +9341,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08333e4b3e4705813e0036d852f27019d42d3a3eab94c027499c61f0415c339a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "08333e4b3e4705813e0036d852f27019d42d3a3eab94c027499c61f0415c339a",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10, u4-D-5.10.1, u4-D-5.10.2, u4-D-5.10.3: what is not posted, what is below zero and what waits for its e-qaimə are counted and named; n"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.3",
@@ -9244,7 +9364,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7e0ad10c8b8c11a566bce6321e993c66f4bc133c4213795ba809adc2abe7b470",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7e0ad10c8b8c11a566bce6321e993c66f4bc133c4213795ba809adc2abe7b470",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10, u4-D-5.10.1, u4-D-5.10.2, u4-D-5.10.3: what is not posted, what is below zero and what waits for its e-qaimə are counted and named; n"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.4",
@@ -9255,7 +9387,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b92198c640aa33f501cc6e3f671660cc296570c681d252ae11e0da2735e0f9dc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b92198c640aa33f501cc6e3f671660cc296570c681d252ae11e0da2735e0f9dc",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10.4, u4-D-5.10.5: bank and cash have the four figures of the month; what the statement says is written, compared and explained, and chan",
+     "«Банк и касса» of a month u4-D-5.10.4: each account and the cash desk with what it began with, what came, what went and what is left"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.5",
@@ -9266,7 +9411,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "decd824dc1595f31f9f357b8aa85953ed4aa48ba444fcdc6697c6cb7c9474320",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "decd824dc1595f31f9f357b8aa85953ed4aa48ba444fcdc6697c6cb7c9474320",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10.4, u4-D-5.10.5: bank and cash have the four figures of the month; what the statement says is written, compared and explained, and chan",
+     "«Банк и касса» of a month u4-D-5.10.5: the difference is seen while it is typed and is said where it comes from; only what was changed is kept, and an empty field takes it back"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.6",
@@ -9277,7 +9435,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3c12301f500b22fa210858cc5ef3ca1cd83e84c7e2fb7ec5a9dbcf12d927bdec",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3c12301f500b22fa210858cc5ef3ca1cd83e84c7e2fb7ec5a9dbcf12d927bdec",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10.6: while a document has no account the month is not «Выполнено»; the account set, it is, and nothing is closed again",
+     "the checks before a month is closed u4-D-5.10.6: a document without an account comes before all, in red, and leads to where the account is set; closed with it, the month says there is nothing to close"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.7",
@@ -9288,7 +9459,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "340efbd5b9e6d997fb1b1aaeac88befe3c3dfe6c4b53e7569b8bc508422a5dc0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "340efbd5b9e6d997fb1b1aaeac88befe3c3dfe6c4b53e7569b8bc508422a5dc0",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10.7, u4-D-5.10.8, u4-D-4.3#045: by each account and object the books stand beside the entries in three lines; what was written by hand s",
+     "«Сверка данных оперативного и бухгалтерского учета» u4-D-5.10.7: names what does not agree, by how much and what it may be from; where everything agrees says so",
+     "the rules themselves u4-D-5.10.7: a warning leaves the month «Выполнено»; a missing account and a difference do not; what is not carried out weighs more"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-5.10.8",
@@ -9299,7 +9484,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1998c9b92f0c29a5e7cfc7c2dc2a863f625f85d40243b5279d20ea8635833f29",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1998c9b92f0c29a5e7cfc7c2dc2a863f625f85d40243b5279d20ea8635833f29",
+    "date": "2026-12-28",
+    "card": "045",
+    "branch": "erp/045-pre-close-checks",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed, on a real Postgres u4-D-5.10.7, u4-D-5.10.8, u4-D-4.3#045: by each account and object the books stand beside the entries in three lines; what was written by hand s",
+     "«Сверка данных оперативного и бухгалтерского учета» u4-D-5.10.8: three lines for each account and object with the four figures, the sections, the two flags and the red line over them",
+     "the rules themselves u4-D-5.10.8: an entry by hand stands on a line of its own and is no difference; what the book has over the entries stands on the side it went to"
+    ],
+    "run_id": "52233200818",
+    "sha": "09184d3f4265fcc528e35926e6ec16db395ed8ba"
+   }
   },
   {
    "id": "D-6.1",

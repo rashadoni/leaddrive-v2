@@ -14,6 +14,7 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fundRulesSoon } from "@/lib/finance/fund-rules"
+import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
@@ -144,6 +145,16 @@ export async function recordInvoicePaymentInTx(
   }
 
   return { kind: "created", invoice, payment, newBalanceDue }
+}
+
+/**
+ * The state of an invoice whose sum was changed after money came in: the payments decide it, as they do when one is
+ * recorded. Nothing paid, a draft or a cancelled one — the state is not the payments' to say. An overdue one stays so.
+ */
+export function stateAfterNewSum(row: { status: string; paidAmount: unknown; paidAt: Date | null }, balance: number): { status?: string; paidAt?: Date | null } {
+  if (decimalToNumber(row.paidAmount) <= 0 || !(row.status === "paid" || OPEN_INVOICE_STATUSES.includes(row.status))) return {}
+  if (balance <= 0) return { status: "paid", paidAt: row.paidAt ?? new Date() }
+  return { status: row.status === "overdue" ? "overdue" : "partially_paid", paidAt: null }
 }
 
 /**

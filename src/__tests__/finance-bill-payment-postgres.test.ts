@@ -129,6 +129,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
   let payInvoice!: typeof import("@/app/api/v1/invoices/[id]/payments/route").POST
   let deleteInvoicePayment!: typeof import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route").DELETE
   let deleteInvoice!: typeof import("@/app/api/v1/invoices/[id]/route").DELETE
+  let editInvoice!: typeof import("@/app/api/v1/invoices/[id]/route").PUT
   let readRegistry!: typeof import("@/app/api/finance/registry/route").GET
   let orders!: {
     create: typeof import("@/app/api/finance/payment-orders/route").POST
@@ -176,6 +177,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
     payInvoice = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
     deleteInvoicePayment = (await import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")).DELETE
     deleteInvoice = (await import("@/app/api/v1/invoices/[id]/route")).DELETE
+    editInvoice = (await import("@/app/api/v1/invoices/[id]/route")).PUT
     readRegistry = (await import("@/app/api/finance/registry/route")).GET
     orders = {
       create: (await import("@/app/api/finance/payment-orders/route")).POST,
@@ -539,6 +541,37 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
     const registryRowsFor = (sourceType: string, sourceId: string) =>
       bypass(() => prisma.paymentRegistryEntry.count({ where: { sourceType, sourceId } }))
     const invoiceRow = (id: string) => bypass(() => prisma.invoice.findUniqueOrThrow({ where: { id } }))
+
+    describe("the sum of an invoice changed after money came in", () => {
+      const edit = async (invoiceId: string, sum: number) => {
+        const res = await editInvoice(put(`/api/v1/invoices/${invoiceId}`, { includeVat: false, items: [{ name: "Services", quantity: 1, unitPrice: sum }] }), idParams(invoiceId))
+        expect(res.status).toBe(200)
+      }
+      const state = async (invoiceId: string) => {
+        const row = await invoiceRow(invoiceId)
+        return [row.totalAmount.toFixed(2), row.paidAmount.toFixed(2), row.balanceDue.toFixed(2), row.status, row.paidAt !== null]
+      }
+
+      it("the state follows the payments: what is paid whole is no debt any more", async () => {
+        const invoiceId = await newInvoice("100")
+        await edit(invoiceId, 120)
+        expect(await state(invoiceId)).toEqual(["120.00", "0.00", "120.00", "sent", false])
+        await receive(invoiceId, 40)
+        await edit(invoiceId, 90)
+        expect(await state(invoiceId)).toEqual(["90.00", "40.00", "50.00", "partially_paid", false])
+        // It stood here as «partially paid» with nothing left to pay, and with a minus when less than the paid was asked.
+        await edit(invoiceId, 40)
+        expect(await state(invoiceId)).toEqual(["40.00", "40.00", "0.00", "paid", true])
+      })
+
+      it("a payment recorded while the form is being saved stays counted", async () => {
+        for (let round = 0; round < 5; round += 1) {
+          const invoiceId = await newInvoice("100")
+          await Promise.all([edit(invoiceId, 80), receive(invoiceId, 30)])
+          expect(await state(invoiceId), `round ${round}`).toEqual(["80.00", "30.00", "50.00", "partially_paid", false])
+        }
+      })
+    })
 
     it("a deleted invoice payment is gone from the registry and from its totals", async () => {
       const invoiceId = await newInvoice("100")

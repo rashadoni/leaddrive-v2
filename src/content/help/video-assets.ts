@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261227-social-languages"
+const HELP_VIDEO_ASSET_VERSION = "20261228-service-desk"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -183,7 +183,16 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "surveys-send", routes: [] },
   { slug: "account-engagement", routes: ["/accounts/engagement"], helpSlugs: ["account-engagement"] },
   { slug: "ai-actions", routes: ["/ai/actions"], helpSlugs: ["ai-actions"] },
-  { slug: "tickets", routes: ["/tickets"] },
+  // Service Desk (filmed 2026-12-28 on a made-up company, the day after its screens were redone): «Müraciətlər», the
+  // module's first item, plays the whole path; each screen has its own. The last film is the knowledge base and what a
+  // customer sees of it in the portal.
+  {
+    slug: "tickets",
+    routes: ["/tickets"],
+    tour: true,
+    more: ["ticket-detail", "complaints", "sla-policies", "skill-routing", "knowledge-base"],
+  },
+  { slug: "ticket-detail", routes: ["/tickets/*"], helpSlugs: ["ticket-detail"] },
   {
     slug: "inbox-automation",
     routes: ["/inbox/automation"],
@@ -359,19 +368,26 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "personnel-kabinet", routes: [] },
   { slug: "personnel-documents", routes: ["/mtm/attendance/documents"], more: ["personnel-certificates"] },
   { slug: "personnel-announcements", routes: ["/mtm/attendance/announcements"] },
-  // Personnel, the other sections (filmed 2026-12-22 on a stand with an invented company). The first menu entry plays them all.
+  // Personnel, the other sections, on a stand with an invented company. The first menu entry plays the whole way, and begins
+  // with the lesson for somebody who has never opened the module (owner 2026-12-26).
   {
-    slug: "personnel-today",
+    slug: "personnel-start",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
+    more: ["personnel-today", "personnel-time", "personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-analytics", "personnel-reports", "personnel-settings", "personnel-shifts", "personnel-door", "personnel-company", "personnel-kabinet"],
   },
+  { slug: "personnel-today", routes: [] },
+  { slug: "personnel-time", routes: [] },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
-  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
+  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-time", "personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
   { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
   { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
-  { slug: "personnel-reports", routes: ["/mtm/attendance/reports"] },
-  { slug: "personnel-settings", routes: ["/mtm/attendance/settings"] },
+  { slug: "personnel-analytics", routes: ["/mtm/attendance/analytics"] },
+  { slug: "personnel-reports", routes: ["/mtm/attendance/reports"], more: ["personnel-analytics"] },
+  { slug: "personnel-settings", routes: ["/mtm/attendance/settings"], more: ["personnel-shifts", "personnel-door", "personnel-company"] },
+  { slug: "personnel-shifts", routes: [] },
+  { slug: "personnel-door", routes: [] },
+  { slug: "personnel-company", routes: ["/mtm/attendance/company"] },
   // Personnel, the papers around a person's work (filmed 2026-12-25 on the same invented company): certificates, issued things, leaving.
   { slug: "personnel-certificates", routes: [] },
   { slug: "personnel-payroll", routes: ["/mtm/attendance/payroll"], more: ["personnel-positions"] },
@@ -536,6 +552,11 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "all-modules": "All Modules",
   davinci: "Da Vinci",
   "record-discussion": "Discussion on a Card",
+  "personnel-start": "Personnel · Where to Start",
+  "personnel-time": "Personnel · Time on the Employee's Phone",
+  "personnel-door": "Personnel · The QR at the Door",
+  "personnel-shifts": "Personnel · Shifts",
+  "personnel-company": "Personnel · Company Details",
   "personnel-leave": "Personnel · Leave",
   "personnel-dossier": "Personnel · The Personal File",
   "personnel-kabinet": "Personnel · My Kabinet",
@@ -546,14 +567,19 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-people": "Personnel · Employees",
   "personnel-positions": "Personnel · Positions and Pay",
   "personnel-explanations": "Personnel · Explanations",
+  "personnel-analytics": "Personnel · Analytics",
   "personnel-reports": "Personnel · Reports",
   "personnel-settings": "Personnel · Settings",
   "personnel-certificates": "Personnel · Certificates",
   "personnel-payroll": "Personnel · Pay",
   "personnel-property": "Personnel · Company Property",
   "personnel-leaving": "Personnel · Leaving",
-  "skill-routing": "Skill Routing",
-  "sla-policies": "SLA Policies",
+  tickets: "Requests: Who Is Waiting for an Answer",
+  "ticket-detail": "A Request's Card: Answer and Solve",
+  complaints: "Complaints: the Most Dangerous First",
+  "knowledge-base": "The Knowledge Base & the Customer Portal",
+  "skill-routing": "Who Does What",
+  "sla-policies": "When We Answer the Customer",
   "voip-insights": "Conversation Intelligence",
   "voip-insights-call": "A Call's Card",
   "voip-insights-people": "Operators & the Quality Checklist",
@@ -746,6 +772,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-template-word": { az: "Word faylından şablon", ru: "Шаблон из Word" },
   "intake-forms": { az: "Qəbul formaları", ru: "Формы заявок" },
   "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
+  tickets: { az: "Müraciətlər: kim cavab gözləyir", ru: "Обращения: кто ждёт ответа" },
+  "ticket-detail": { az: "Müraciətin kartı: cavab və həll", ru: "Карточка обращения: ответ и решение" },
+  complaints: { az: "Şikayətlər: ən təhlükəlisi birinci", ru: "Жалобы: самая опасная первой" },
+  "knowledge-base": { az: "Bilik bazası və müştəri portalı", ru: "База знаний и портал клиента" },
+  "skill-routing": { az: "Kim nəyə baxır", ru: "Кто чем занимается" },
+  "sla-policies": { az: "Müştəriyə nə vaxt cavab veririk", ru: "Когда мы отвечаем клиенту" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
   deals: { az: "Sövdələşmələr", ru: "Сделки" },
   "deal-detail": { az: "Sövdələşmənin səhifəsi", ru: "Страница сделки" },
@@ -786,6 +818,11 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "inbox-materials": { az: "Materiallar", ru: "Материалы" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
+  "personnel-start": { az: "Haradan başlamalı", ru: "С чего начать" },
+  "personnel-time": { az: "Time: əməkdaşın telefonu", ru: "Time: телефон сотрудника" },
+  "personnel-door": { az: "Girişdə QR", ru: "QR на входе" },
+  "personnel-shifts": { az: "Növbələr", ru: "Смены" },
+  "personnel-company": { az: "Şirkət məlumatları", ru: "Данные компании" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
   "personnel-dossier": { az: "Şəxsi iş", ru: "Личное дело" },
   "personnel-kabinet": { az: "Kabinetim", ru: "Кабинет сотрудника" },
@@ -796,6 +833,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
   "personnel-positions": { az: "Vəzifələr və maaş", ru: "Должности и оклад" },
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
+  "personnel-analytics": { az: "Analitika: şirkətin insanları", ru: "Аналитика: люди компании" },
   "personnel-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "personnel-settings": { az: "Parametrlər", ru: "Настройки" },
   "personnel-certificates": { az: "Arayışlar", ru: "Справки" },
