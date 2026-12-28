@@ -44783,7 +44783,7 @@
       "wages": {
         "one": {
           "name": "Əmək haqqı özü gəlir",
-          "text": "Kadrlarda ayı təsdiqləyib «Mühasibata yaz» basırlar. Əl ilə yazmaq lazım deyil."
+          "text": "Kadrlar ayı təsdiqləyir və bir düymə ilə mühasibata yazır. Burada əl ilə yazmaq lazım deyil."
         },
         "two": {
           "name": "Kimə borcumuz var?",
@@ -44793,7 +44793,7 @@
           "name": "Bu kimin xərcidir?",
           "text": "Şöbədən asılıdır: satış, ofis və ya sex. Sexin maaşı məhsulların maya dəyərinə daxil olur."
         },
-        "trouble": "Məbləğ düz deyil? Kadrlarda ayı yenidən açsınlar: yazı buradan özü çıxacaq və yeni məbləğlə qayıdacaq."
+        "trouble": "Məbləğ düz deyil? Kadrlar ayı yenidən açsın: yazı buradan özü çıxacaq və yeni məbləğlə qayıdacaq."
       }
     },
     "start": {

@@ -289,7 +289,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([second.documentId, second.number]).toEqual([first.documentId, first.number])
     expect((await entries(second.documentId)).filter(([debit, credit]) => debit === "711.02" && credit === "533.01")).toEqual([["711.02", "533.01", "3000.00"]])
     // The accountant has closed the month for changes: «Кадры» cannot open theirs.
-    await rls.runWithRlsBypass(() => prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId, scope: "all", until: new Date(`${last(month)}T00:00:00Z`), setById: `admin-${ORG}` } }))
+    await rls.runWithTenant(ORG, () => prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId, scope: "all", until: new Date(`${last(month)}T00:00:00Z`), setById: `admin-${ORG}` } }))
     expect(await stands(month)).toMatchObject({ written: true, closed: last(month) })
     expect(refused(await again(month))).toBe("MTM_ATTENDANCE_PAYROLL_BOOKS_CLOSED")
     expect((await listed(legalEntityId)).months).toHaveLength(1)
