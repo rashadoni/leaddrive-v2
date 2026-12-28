@@ -31,6 +31,7 @@ type Sent = { id: string; number: string; lines: Basket[string][] }
 const cost = (quantity: string, price: string) => (price ? fromUnits((toUnits(quantity, SCALE.quantity) * toUnits(price, SCALE.price) + 500n) / 1000n, SCALE.money) : "")
 const total = (sums: readonly string[]) => fromUnits(sums.reduce((all, one) => all + toUnits(one || "0", SCALE.money), 0n), SCALE.money)
 export const addressOf = (id: string, organization: string) => `${SUPPLY_PAGE_ADDRESS}/${id}${organization ? `?${new URLSearchParams({ [ORGANIZATION_PARAM]: organization })}` : ""}`
+const dueOf = (items: readonly SupplyItem[]): Basket => Object.fromEntries(items.filter((one) => one.group === "now" && one.order !== "0.000").map((item) => [item.id, { item, quantity: item.order }]))
 const daysTo = (day: string, today: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000)
 
 export function SupplyPage({ filter }: { /** «Организация:» (rule A-04). */ filter?: ReactNode }) {
@@ -46,6 +47,9 @@ export function SupplyPage({ filter }: { /** «Организация:» (rule A
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState<Sent | null>(null)
   const [turn, setTurn] = useState(0)
+  // Another organization has another warehouse: what was ticked in the first one is not its request.
+  const [of, setOf] = useState(organization)
+  if (of !== organization) { setOf(organization); setBasket(null); setGroup("now") }
   const sheet = look === "sheet"
   const query = (skip = 0) => `/supply?${new URLSearchParams({ ...(sheet ? {} : { group }), ...(organization ? { [ORGANIZATION_PARAM]: organization } : {}), ...(skip ? { skip: String(skip) } : {}) })}`
   const address = query()
@@ -57,7 +61,7 @@ export function SupplyPage({ filter }: { /** «Организация:» (rule A
       setShelf({ of: address, ...next })
       setFailed("")
       // What has to be ordered today is in the request from the start; what a person took out stays out.
-      setBasket((now) => now ?? (group === "now" ? Object.fromEntries(next.items.filter((one) => one.group === "now" && one.order !== "0.000").map((item) => [item.id, { item, quantity: item.order }])) : now))
+      setBasket((now) => now ?? (group === "now" ? dueOf(next.items) : now))
     }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [address, group, look, problemText, turn])
@@ -74,6 +78,7 @@ export function SupplyPage({ filter }: { /** «Организация:» (rule A
     try {
       const next = await warehouseRequest<SupplyAnswer>(query(shelf.items.length))
       setShelf((now) => (now?.of === address ? { ...now, items: [...now.items, ...next.items], more: next.more } : now))
+      if (group === "now") setBasket((now) => ({ ...dueOf(next.items), ...now }))
     } catch (error) { setFailed(problemText(error)) } finally { setBusy(false) }
   }
   const send = async () => {

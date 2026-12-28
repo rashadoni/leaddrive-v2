@@ -22,5 +22,5 @@ ALTER TABLE "erp_item_supply" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "erp_item_supply" USING ("organizationId" = erp_require_org()) WITH CHECK ("organizationId" = erp_require_org());
 
 -- The item a line asks for. A line the workshop or a deal wrote before has none and is found by its name, as until now.
-ALTER TABLE "purchase_request_items" ADD COLUMN "productId" TEXT;
-CREATE INDEX "purchase_request_items_organizationId_productId_idx" ON "purchase_request_items" ("organizationId", "productId");
+ALTER TABLE "purchase_request_items" ADD COLUMN IF NOT EXISTS "productId" TEXT;
+CREATE INDEX IF NOT EXISTS "purchase_request_items_organizationId_productId_idx" ON "purchase_request_items" ("organizationId", "productId");

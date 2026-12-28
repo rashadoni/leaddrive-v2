@@ -6,7 +6,7 @@
  */
 import { withJobLease } from "@/lib/cron/job-lease"
 import { effectiveProfile, erpRights } from "@/lib/erp/access"
-import { organizationNow } from "@/lib/erp/organization-clock"
+import { organizationClock } from "@/lib/erp/organization-clock"
 import { readSupply, type SupplyItem } from "@/lib/erp/supply-store"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
 import { supplyOrderNotice } from "@/lib/notifications/crm-notice-text"
@@ -53,7 +53,7 @@ export async function tellSupply(orgId: string): Promise<number> {
   return told
 }
 
-export async function runSupplyMornings(): Promise<SupplyMorning> {
+export async function runSupplyMornings(now: Date): Promise<SupplyMorning> {
   const run: SupplyMorning = { organizations: 0, told: 0, failed: 0 }
   const holders = (await prisma.$queryRaw`SELECT DISTINCT "organizationId" AS "id" FROM "wh_balances" WHERE "quantity" <> 0`) as { id: string }[]
   if (!holders.length) return run
@@ -62,7 +62,7 @@ export async function runSupplyMornings(): Promise<SupplyMorning> {
     if (!orgFieldsHaveModule(org, "warehouse")) continue
     try {
       await runWithTenant(org.id, async () => {
-        const hour = Number((await organizationNow(org.id)).slice(11, 13))
+        const hour = Number((await organizationClock(org.id))(now).slice(11, 13))
         if (hour < SUPPLY_NOTICE_HOURS.from || hour >= SUPPLY_NOTICE_HOURS.to) return
         rememberRoleAccess(org.id, org.settings)
         run.organizations += 1
@@ -80,7 +80,7 @@ export async function runSupplyMornings(): Promise<SupplyMorning> {
 export async function supplyNoticeTick(now: Date): Promise<void> {
   if (now.getUTCMinutes() >= 10) return
   try {
-    const run = await withJobLease({ name: "erp-supply-notice", ttlMs: 10 * 60_000 }, () => runSupplyMornings())
+    const run = await withJobLease({ name: "erp-supply-notice", ttlMs: 10 * 60_000 }, () => runSupplyMornings(now))
     if (run.status !== "skipped" && run.value.told + run.value.failed > 0) console.info("[erp supply] morning", JSON.stringify(run.value))
   } catch (error) {
     console.error("[erp supply] morning run failed", error instanceof Error ? error.name : typeof error)

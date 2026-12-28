@@ -86,7 +86,9 @@ export async function readSupply(orgId: string, asked: { legalEntityId?: string;
         LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
        WHERE m."organizationId" = ${orgId} ${of(asked.legalEntityId, "m")} ${only('m."itemId"')} ORDER BY m."itemId", d."date" DESC, d."number" DESC` as Promise<{ itemId: string; counterpartyId: string | null; name: string; day: string }[]>,
   ])
-  const prices = await linePrices(orgId, "receipt", goods.map((one) => one.id), seesCost)
+  // The last price is what was paid the last time, without VAT; an item nobody received yet is priced by its purchase card.
+  const all = goods.map((one) => one.id)
+  const [paid, kept] = await Promise.all([linePrices(orgId, "surplus", all, seesCost, asked.legalEntityId), linePrices(orgId, "receipt", all, seesCost)])
   const card = new Map(cards.map((one) => [one.productId, one])), pack = new Map<string, string>(), last = new Map(received.map((one) => [one.itemId, one]))
   for (const one of words) if (!pack.has(one.itemId)) pack.set(one.itemId, quantity(one.factor))
   // Two goods of one name are not guessed between: only an item written on the line is.
@@ -122,7 +124,7 @@ export async function readSupply(orgId: string, asked: { legalEntityId?: string;
       })
       return counted ? [{
         ...counted, id: one.id, name: one.name, unit: one.unit ?? "", held: stands, used, usedDays, leadDays, leadFrom: mine?.leadTimeDays != null ? "card" : road !== null ? "orders" : "none", keepDays, pack: packSize, own: own !== null,
-        supplier: mine?.defaultSupplier?.name ?? last.get(one.id)?.name ?? "", supplierId: mine?.defaultSupplierId ?? last.get(one.id)?.counterpartyId ?? "", price: prices.get(one.id) ?? "", coming: on,
+        supplier: mine?.defaultSupplier?.name ?? last.get(one.id)?.name ?? "", supplierId: mine?.defaultSupplierId ?? last.get(one.id)?.counterpartyId ?? "", price: paid.get(one.id) ?? kept.get(one.id) ?? "", coming: on,
       }] : []
     }),
   }
