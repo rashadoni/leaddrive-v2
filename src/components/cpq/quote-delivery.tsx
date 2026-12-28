@@ -2,16 +2,16 @@
 
 import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ExternalLink, MessageCircleQuestion, Send } from "lucide-react"
+import { MessageCircleQuestion } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { quoteClientPath } from "@/lib/cpq/client-quote"
+import { Block, useCardDays } from "@/components/tasks/card/kit"
 
 /**
- * The quote on its way to the customer, on the quote card (owner 2026-12-06, mock «КП клиенту по ссылке»):
- * the strip under the header — sent how and when, whether the customer opened it, what they answered —
- * and «Что было с этим предложением», the history in the order it happened. Both read the rows the
- * server keeps (`quote_events`, `GET /api/v1/quotes/[id]` → `history`); nothing here is guessed.
+ * What went on between the quote and its customer (owner 2026-12-06, mock «КП клиенту по ссылке»): the
+ * customer's question with the manager's answer, and «Что было с этим предложением», the history in the order
+ * it happened. Both read the rows the server keeps (`quote_events`, `GET /api/v1/quotes/[id]` → `history`);
+ * nothing here is guessed. How it was sent and whether it was opened the band says (`card/quote-hero.tsx`).
  */
 
 export interface QuoteHistoryRow {
@@ -28,12 +28,6 @@ export interface QuoteHistoryRow {
   answerToId?: string | null
 }
 
-function useWhen() {
-  const locale = useLocale()
-  return (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "—"
-}
-
 const who = (row: Pick<QuoteHistoryRow, "personName" | "personTitle">) => [row.personName, row.personTitle].filter(Boolean).join(", ")
 
 /** The last row of a kind — the history is oldest first. */
@@ -44,20 +38,22 @@ export const unansweredQuestions = (history: readonly QuoteHistoryRow[]) =>
   history.filter((row) => row.kind === "question" && !history.some((other) => other.kind === "answer" && other.answerToId === row.id))
 
 /**
- * The customer's question on the quote's strip, and the manager's answer to it (owner 2026-12-11: «первый
+ * The customer's question under the quote's band, and the manager's answer to it (owner 2026-12-11: «первый
  * вариант»): the answer stands under the question on the customer's page, and the customer gets a letter at
  * the address the quote was e-mailed to — or, sent by WhatsApp, a ready message the manager sends.
  */
-export function QuoteQuestionAnswer({ quoteId, question, canAnswer, onAnswered }: {
+export function QuoteQuestionAnswer({ quoteId, question, canAnswer, startOpen = false, onAnswered }: {
   quoteId: string
   question: QuoteHistoryRow
   canAnswer: boolean
+  /** «Ответить» was pressed in the band: the field is open and has the cursor. */
+  startOpen?: boolean
   onAnswered: () => void | Promise<void>
 }) {
   const t = useTranslations("quotesDetail.delivery")
   const locale = useLocale()
-  const when = useWhen()
-  const [open, setOpen] = useState(false)
+  const { moment } = useCardDays()
+  const [open, setOpen] = useState(startOpen)
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -102,12 +98,12 @@ export function QuoteQuestionAnswer({ quoteId, question, canAnswer, onAnswered }
   }
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 dark:border-amber-700 dark:bg-amber-950/40" data-testid="quote-question">
+    <div className="flex w-full flex-col gap-2 rounded-[22px] border border-amber-300 bg-amber-50 px-4 py-3.5 dark:border-amber-700 dark:bg-amber-950/40" data-testid="quote-question">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
         <MessageCircleQuestion className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="text-xs text-amber-800 dark:text-amber-200">
-            {question.personName ? t("questionFrom", { name: question.personName }) : t("question")} · {when(question.at)}
+            {question.personName ? t("questionFrom", { name: question.personName }) : t("question")} · {moment(question.at)}
           </div>
           <div className="whitespace-pre-line break-words text-sm font-medium" data-testid="quote-question-text">«{question.body}»</div>
         </div>
@@ -147,67 +143,9 @@ export function QuoteQuestionAnswer({ quoteId, question, canAnswer, onAnswered }
   )
 }
 
-export function QuoteDeliveryStrip({ quote, history, canSend, onSendAgain, onAnswered }: {
-  quote: { id?: string; status: string; sentAt: string | null; viewCount?: number | null; lastViewedAt?: string | null; silenceRemindedAt?: string | null; trackingToken: string | null }
-  history: readonly QuoteHistoryRow[]
-  canSend: boolean
-  onSendAgain: () => void
-  /** Reads the quote again after an answer; without it the strip offers no answer. */
-  onAnswered?: () => void | Promise<void>
-}) {
-  const t = useTranslations("quotesDetail.delivery")
-  const when = useWhen()
-  const sent = lastOf(history, "sent")
-  const to = sent?.recipient ?? ""
-  const how = sent?.channel === "email" ? t("how_email", { to })
-    : sent?.channel === "whatsapp" ? t("how_whatsapp", { to })
-    : sent?.channel === "link" ? t("how_link") : t("how_manual")
-  const waitingQuestions = unansweredQuestions(history)
-  const opened = quote.viewCount && quote.viewCount > 0
-    ? t("openedTimes", { count: quote.viewCount, when: when(quote.lastViewedAt ?? null) })
-    : quote.status === "viewed" ? t("openedYes") : t("openedNever")
-  return (
-    <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-border bg-card px-4 py-3" data-testid="quote-delivery-strip">
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{t("sent")}</div>
-        <div className="text-sm font-medium" data-testid="quote-delivery-sent">{how} · {when(quote.sentAt)}</div>
-      </div>
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{t("opened")}</div>
-        <div className="text-sm font-medium" data-testid="quote-delivery-opened">{opened}</div>
-      </div>
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{t("answer")}</div>
-        <div className={waitingQuestions.length > 0 ? "text-sm font-medium text-amber-700 dark:text-amber-300" : "text-sm font-medium"} data-testid="quote-delivery-answer">
-          {waitingQuestions.length > 0 ? t("questionsWaiting", { count: waitingQuestions.length }) : quote.silenceRemindedAt ? t("waitingReminded") : t("waiting")}
-        </div>
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        {quote.trackingToken && (
-          <Button asChild variant="ghost" size="sm">
-            <a href={quoteClientPath(quote.trackingToken)} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-1 h-4 w-4" />
-              {t("clientPage")}
-            </a>
-          </Button>
-        )}
-        {canSend && (
-          <Button variant="outline" size="sm" onClick={onSendAgain} data-testid="quote-send-again">
-            <Send className="mr-1 h-4 w-4" />
-            {t("sendAgain")}
-          </Button>
-        )}
-      </div>
-      {quote.id && waitingQuestions.map((question) => (
-        <QuoteQuestionAnswer key={question.id} quoteId={quote.id!} question={question} canAnswer={canSend && !!onAnswered} onAnswered={onAnswered ?? (() => undefined)} />
-      ))}
-    </div>
-  )
-}
-
 export function QuoteHistory({ history }: { history: readonly QuoteHistoryRow[] }) {
   const t = useTranslations("quotesDetail.history")
-  const when = useWhen()
+  const { moment } = useCardDays()
   if (history.length === 0) return null
 
   const line = (row: QuoteHistoryRow): { head: string; tail: string | null } => {
@@ -237,14 +175,13 @@ export function QuoteHistory({ history }: { history: readonly QuoteHistoryRow[] 
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4" data-testid="quote-history" aria-labelledby="quote-history-title">
-      <h2 id="quote-history-title" className="text-base font-semibold">{t("title")}</h2>
-      <ol className="mt-2 divide-y divide-border">
+    <Block title={t("title")} testId="quote-history">
+      <ol className="-my-2.5 divide-y divide-border">
         {history.map((row) => {
           const { head, tail } = line(row)
           return (
             <li key={row.id} className="flex gap-4 py-2.5 text-sm" data-quote-history={row.kind}>
-              <time className="w-32 shrink-0 text-xs leading-5 text-muted-foreground" dateTime={row.at}>{when(row.at)}</time>
+              <time className="w-32 shrink-0 text-xs leading-5 text-muted-foreground" dateTime={row.at}>{moment(row.at)}</time>
               <span className="min-w-0 break-words">
                 <span className="font-medium">{head}</span>
                 {tail ? <span className="text-muted-foreground"> — {tail}</span> : null}
@@ -253,6 +190,6 @@ export function QuoteHistory({ history }: { history: readonly QuoteHistoryRow[] 
           )
         })}
       </ol>
-    </section>
+    </Block>
   )
 }
