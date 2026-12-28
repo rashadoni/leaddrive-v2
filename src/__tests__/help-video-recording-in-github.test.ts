@@ -57,12 +57,32 @@ describe("films made outside the recording workflow", () => {
     expect(() => checkBrought("oops\n", [])).toThrow(/cannot read/)
   })
 
-  it("comes only from a draft, which people outside the repository cannot see", () => {
+  it("comes sealed: only the run that made the key opens it, and the bytes are checked before anything is published", () => {
+    const root = mkdtempSync(join(tmpdir(), "sealed-"))
+    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe" })
+    try {
+      const at = (name: string) => join(root, name)
+      mkdirSync(at("made"))
+      writeFileSync(at("made/x.az.VOICE.mp4"), "the film nobody outside may see")
+      tool("key", at("run")); tool("key", at("other"))
+      tool("seal", at("run/public.pem"), at("made"), at("films.cms"))
+      expect(readFileSync(at("films.cms"), "latin1")).not.toMatch(/nobody outside|x\.az\.VOICE/)
+      expect(() => tool("open", at("other"), at("films.cms"), at("stolen"))).toThrow()
+      tool("open", at("run"), at("films.cms"), at("films"))
+      expect(readdirSync(at("films"))).toEqual(["x.az.VOICE.mp4"])
+      expect(readFileSync(at("films/x.az.VOICE.mp4"), "utf8")).toBe("the film nobody outside may see")
+      expect(readdirSync(at("run"))).toEqual(["public.pem"])
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it("the run shows only the public half of its key", () => {
     const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
-    const draft = workflow.indexOf("--json isDraft"), download = workflow.indexOf("gh release download"), check = workflow.indexOf("brought-films.mjs films")
-    expect(draft).toBeGreaterThan(0)
-    expect(download).toBeGreaterThan(draft)
-    expect(check).toBeGreaterThan(download)
+    const open = workflow.indexOf("sealed-films.sh open"), check = workflow.indexOf("brought-films.mjs films"), upload = workflow.indexOf("Upload as a new version")
+    expect(open).toBeGreaterThan(0)
+    expect(check).toBeGreaterThan(open)
+    expect(upload).toBeGreaterThan(check)
+    expect([...workflow.matchAll(/^ +path: (.*)$/gm)].map((found) => found[1])).toEqual(["${{ runner.temp }}/films-key/public.pem"])
+    expect(workflow).toContain("contents: read")
     expect(workflow).toContain("persist-credentials: false")
   })
 })

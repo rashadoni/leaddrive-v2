@@ -6,6 +6,7 @@ import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { loadCardExtras } from "@/lib/invoices/screen-data"
+import { stateAfterNewSum } from "@/lib/invoices/record-invoice-payment"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
 import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
@@ -102,6 +103,8 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
   }
 })
 
+class InvoiceGone extends Error {}
+
 export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
@@ -173,6 +176,10 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     // The rows and the totals are one fact: a failure between them used to leave an invoice without its rows.
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       if (items || repricing) {
+        // What is paid is read under the lock every payment takes: one recorded while this form was being saved stays counted.
+        const [held] = await tx.$queryRaw<{ paidAmount: Prisma.Decimal; status: string; paidAt: Date | null }[]>`
+          SELECT "paidAmount", "status", "paidAt" FROM "invoices" WHERE "id" = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
+        if (!held) throw new InvoiceGone()
         if (items) {
           await tx.invoiceItem.deleteMany({ where: { invoiceId: id } })
           await tx.invoiceItem.createMany({
@@ -212,7 +219,10 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
         updateData.discountAmount = totals.discountAmount
         updateData.taxAmount = totals.taxAmount
         updateData.totalAmount = totals.totalAmount
-        updateData.balanceDue = calculateBalance(totals.totalAmount, decimalToNumber(existing.paidAmount))
+        const balance = calculateBalance(totals.totalAmount, decimalToNumber(held.paidAmount))
+        updateData.balanceDue = Math.max(0, balance)
+        // A new sum is paid whole or in part by the money already in: the state follows it, unless the person names one.
+        if (d.status === undefined || d.status === existing.status) Object.assign(updateData, stateAfterNewSum(held, balance))
       }
 
       await tx.invoice.updateMany({
@@ -237,6 +247,7 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
       },
     })
   } catch (e) {
+    if (e instanceof InvoiceGone) return NextResponse.json({ error: "Not found" }, { status: 404 })
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

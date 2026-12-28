@@ -1,0 +1,15 @@
+{
+ "key": "046",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/046-lock-dates",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/046-lock-dates"
+   }
+  ]
+ }
+}
