@@ -57,6 +57,8 @@ export type AgentRequestFilters = {
   q?: string | null
   /** Decided requests of the last N days. */
   days?: number
+  /** The agent's own requests only («Sorğularım»): a route change counts when he sent it, not when it is on his route. */
+  ownOnly?: boolean
 }
 
 export type AgentRequestPage = {
@@ -160,8 +162,8 @@ export async function loadAgentRequests(
           organizationId,
           status,
           ...when,
-          // A route change is the manager's when the agent is his or the route is.
-          ...(scoped ? { OR: [{ requestedByAgentId: { in: scoped } }, { route: { agentId: { in: scoped } } }] } : {}),
+          // A route change is the manager's when the agent is his or the route is; the agent's own list holds what he sent.
+          ...(filters.ownOnly ? byAgent() : scoped ? { OR: [{ requestedByAgentId: { in: scoped } }, { route: { agentId: { in: scoped } } }] } : {}),
         },
         select: { id: true, changeType: true, reason: true, status: true, submittedAt: true, reviewedAt: true, decisionComment: true, route: { select: { id: true, name: true, date: true } }, routePoint: { select: { customer: { select: { name: true } } } }, requestedByAgent: agent },
         orderBy: { submittedAt: "desc" },
@@ -272,4 +274,25 @@ export async function countWaitingAgentRequests(client: Client, organizationId: 
     }),
   ])
   return counts.reduce((sum, value) => sum + value, 0)
+}
+
+/**
+ * «Sorğularım» in the agent's app (owner 2026-12-28): what he sent and what
+ * became of it — waiting first, then decided in the last `days` days with the
+ * manager's comment. Only his own; nobody else's request is in it.
+ */
+export async function loadOwnAgentRequests(
+  client: Client,
+  organizationId: string,
+  agentId: string,
+  days = 60,
+  now = new Date(),
+): Promise<{ waiting: AgentRequestRow[]; decided: AgentRequestRow[] }> {
+  const own: MtmRouteActor = { agentId, role: "AGENT", scopedAgentIds: [agentId] }
+  const [waiting, decided] = await Promise.all([
+    loadAgentRequests(client, organizationId, own, { status: "open", ownOnly: true }, now),
+    loadAgentRequests(client, organizationId, own, { status: "decided", ownOnly: true, days }, now),
+  ])
+  // Waiting: the newest first — the agent looks for what he just sent.
+  return { waiting: [...waiting.rows].reverse(), decided: decided.rows }
 }

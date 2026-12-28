@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { contactArea } from "@/lib/mtm/contact-breakdown"
 import { findAzArea } from "@/lib/mtm/az-areas"
-import { countWaitingAgentRequests, foldRequestText, loadAgentRequests, matchesRequestSearch, mayReviewAgentRequests } from "@/lib/mtm/agent-requests"
+import { countWaitingAgentRequests, foldRequestText, loadAgentRequests, loadOwnAgentRequests, matchesRequestSearch, mayReviewAgentRequests } from "@/lib/mtm/agent-requests"
 import type { MtmRouteActor } from "@/lib/mtm/route-permissions"
 
 const agent = (id: string, name: string) => ({ id, name })
@@ -105,6 +105,14 @@ describe("«Sorğular»: the agents' requests in one list", () => {
     expect(page.rows.map((row) => row.id)).toEqual(["ch-1", "l-1"])
     expect(asked.find((one) => one.table === "route")!.where).toMatchObject({ OR: [{ requestedByAgentId: { in: [GULLU.id] } }, { route: { agentId: { in: [GULLU.id] } } }] })
     expect(await countWaitingAgentRequests(client, "org", manager)).toBe(2)
+  })
+
+  it("gives an agent his own requests — waiting newest first, then decided — and a route change only when he sent it", async () => {
+    const { client, asked } = fakeClient(tables())
+    const own = await loadOwnAgentRequests(client, "org", ELNUR.id, 60, at(25))
+    expect(own.waiting.map((row) => row.id)).toEqual(["p-1", "d-1", "r-1"])
+    expect(own.decided.map((row) => row.id)).toEqual(["ch-2"])
+    expect(asked.filter((one) => one.table === "route").every((one) => !("OR" in one.where) && JSON.stringify(one.where.requestedByAgentId) === JSON.stringify({ in: [ELNUR.id] }))).toBe(true)
   })
 
   it("is open to those who decide requests, not to an agent", () => {
