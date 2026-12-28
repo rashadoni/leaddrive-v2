@@ -101,7 +101,7 @@ pgDescribe("what a customer says on the page of an invoice, on a real Postgres",
   const request = (url: string, method = "GET", body?: unknown) => new NextRequest(`http://localhost:3000${url}`, {
     method,
     // Each call as another visitor: the limit of eight presses a minute is not what these cases ask about.
-    headers: { "x-forwarded-for": `198.51.100.${(limits = (limits + 1) % 250) + 1}`, ...(body === undefined || body instanceof FormData ? {} : { "content-type": "application/json" }) },
+    headers: { "x-real-ip": `198.51.100.${(limits = (limits + 1) % 250) + 1}`, ...(body === undefined || body instanceof FormData ? {} : { "content-type": "application/json" }) },
     ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
   })
   const token = (key: string): WithToken => ({ params: Promise.resolve({ token: `token-${key}` }) })

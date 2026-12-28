@@ -231,7 +231,7 @@ const picturesIn = (pdf: Buffer) => (pdf.toString("latin1").match(/\/SMask \d+ 0
       expect((await ask("publicLogo", "GET", { params: { token: token.replace(ORG, OTHER) } })).status).toBe(404)
       const row = (await bypass(() => prisma.invoice.findUniqueOrThrow({ where: { id: "logo" } }))) as { viewToken: string; status: string }
       expect(row.status).toBe("sent")
-      expect((await call("publicInvoice", "GET", { params: { token: row.viewToken } })).body!.data).toMatchObject({ sellerName: "«Nümunə Servis» MMC", color: "#0b6f6a", logo: link.pathname })
+      expect((await call("publicInvoice", "GET", { params: { token: row.viewToken } })).body!.data).toMatchObject({ seller: { name: "«Nümunə Servis» MMC", color: "#0b6f6a", logo: link.pathname } })
 
       // Another picture: the old file is gone, and the link of the letter already sent shows the new one.
       as("admin")
