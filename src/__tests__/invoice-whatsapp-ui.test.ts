@@ -165,17 +165,19 @@ describe("the page", () => {
   })
 })
 
-const late = (id: string, over: Record<string, unknown> = {}) => ({ id, number: id, late: 12, balance: 100, currency: "AZN", customer: { name: `Şirkət ${id}`, email: `${id}@example.az` }, way: "whatsapp", why: null, answered: false, ...over })
+const late = (id: string, over: Record<string, unknown> = {}) => ({ id, number: id, late: 12, balance: 100, currency: "AZN", customer: { name: `Şirkət ${id}`, email: `${id}@example.az` }, way: "whatsapp", why: null, answered: false, putOff: null, ...over })
 
 describe("«remind the late ones»", () => {
   it("each goes its own way, who answered is not ticked, and the statuses come in", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
-    replies["GET /api/v1/invoices/remind"] = { working: true, priceUsd: 0.0212, sentence: "x", rows: [late("a"), late("b"), late("c", { way: "email", why: "no_whatsapp" }), late("d", { answered: true })] }
+    replies["GET /api/v1/invoices/remind"] = { working: true, priceUsd: 0.0212, sentence: "x", rows: [late("a"), late("b"), late("c", { way: "email", why: "no_whatsapp" }), late("d", { answered: true }), late("e", { putOff: "2026-12-31" }), late("f", { putOff: "never" })] }
     replies["POST /api/v1/invoices/remind"] = { sent: 3, failed: [], reminders: [{ invoiceId: "a", reminderId: "r-a", way: "whatsapp" }, { invoiceId: "b", reminderId: "r-b", way: "whatsapp" }, { invoiceId: "c", reminderId: "r-c", way: "email" }] }
     replies["GET /api/v1/invoices/remind?ids=r-a,r-b"] = { statuses: [{ id: "r-a", status: "read", channel: "whatsapp" }, { id: "r-b", status: "sent", channel: "email" }] }
     const done = vi.fn()
     await show(createElement(PickLate, { onClose: vi.fn(), onDone: done }))
-    expect((all("pick-one") as HTMLInputElement[]).map((box) => box.checked)).toEqual([true, true, true, false])
+    expect((all("pick-one") as HTMLInputElement[]).map((box) => box.checked)).toEqual([true, true, true, false, false, false])
+    expect(byId("pick-late").textContent).toContain("31 dekabr xatırladılacaq")
+    expect(byId("pick-late").textContent).toContain("yazmamağa qərar verilib")
     expect(byId("pick-cost").textContent).toBe("2 WhatsApp, təxminən 7\u00a0qəpik, 1 məktub")
     await press(byId("pick-go"))
     expect(sent[0].body).toEqual({ invoiceIds: ["a", "b", "c"] })

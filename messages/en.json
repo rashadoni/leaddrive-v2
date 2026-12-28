@@ -58711,6 +58711,8 @@
       "some": "{sent} sent, {failed} not sent. Those are still in the list.",
       "whatWhatsapp": "Whoever has answered is not ticked. Whoever has no WhatsApp gets a letter.",
       "answered": "the customer answered",
+      "later": "to be reminded on {day}",
+      "never": "decided not to write",
       "letter": "Letter",
       "whatsapp": "{count} in WhatsApp, about {sum}",
       "letters": "{count, plural, one {# letter} other {# letters}}",

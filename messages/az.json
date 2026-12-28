@@ -58707,6 +58707,8 @@
       "some": "{sent} məktub getdi, {failed} məktub getmədi. Getməyənlər siyahıda qalıb.",
       "whatWhatsapp": "Cavab yazanlar seçilməyib. WhatsApp-ı olmayana məktub gedir.",
       "answered": "cavab yazıb",
+      "later": "{day} xatırladılacaq",
+      "never": "yazmamağa qərar verilib",
       "letter": "Məktub",
       "whatsapp": "{count} WhatsApp, təxminən {sum}",
       "letters": "{count} məktub",
