@@ -253,8 +253,10 @@ export default function MtmLeaderboardPage() {
             {/* With two field employees there is a top two, not nothing. */}
             {rankings.length >= 2 && (
               <div className="rounded-lg border border-border bg-card p-4">
-                <h3 className="font-semibold text-sm mb-1">{t("top3Weekly")}</h3>
-                <p className="mb-3 text-xs text-muted-foreground">{t("top3FromRanking")}</p>
+                {/* The three of the period on screen: «Həftəlik» stood here over a month's numbers (audit 2026-12-28). */}
+                <h3 className="font-semibold text-sm mb-1">{period === "weekly" ? t("top3Weekly") : period === "monthly" ? t("top3Monthly") : t("top3All")}</h3>
+                <p className="mb-1 text-xs text-muted-foreground">{t("top3FromRanking")}</p>
+                <p className="mb-3 text-xs text-muted-foreground" data-testid="mtm-leaderboard-formula">{t("scoreFormula")}</p>
                 <div className="space-y-2" data-testid="mtm-leaderboard-top3">
                   {/* `rankings`, never `sortedRankings`: see the note on the memo. */}
                   {rankings.slice(0, 3).map((agent: any) => (
