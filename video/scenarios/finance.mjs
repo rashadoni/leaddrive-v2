@@ -584,7 +584,7 @@ export default {
         voice: v("Qaimənin öz səhifəsi var: mallar, yolu və şirkət. Eyni kağızı keçən ay ucuz almışdıq. Proqram qiymətin nə qədər qalxdığını özü deyir.",
           "У накладной есть своя страница: товары, её путь и компания. Ту же бумагу в прошлом месяце мы купили дешевле. На сколько выросла цена, программа говорит сама.",
           "Each invoice has a page of its own: the goods, its way and the company. We bought the same paper cheaper last month. The program tells you itself how much the price has gone up."),
-        do: async (p, l, h) => { await press(p, h, `${tid("eqaime-row")}[data-group='done']:has-text('Rəngli Çap') a >> nth=0`); await waitFor(p, tid("eqaime-card"), 20000); await h.holdUntil(0.3); await show(p, h, tid("card-goods")); await h.holdUntil(0.56); await show(p, h, tid("card-prices")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await press(p, h, `${tid("eqaime-row")}[data-group='done']:has-text('Rəngli Çap') a >> nth=0`); await waitFor(p, tid("eqaime-card"), 20000); await h.holdUntil(0.24); await h.moveTo([tid("eqaime-way")]); await h.holdUntil(0.38); await show(p, h, tid("card-company")); await h.holdUntil(0.56); await show(p, h, tid("card-prices")); await h.holdUntil(0.95); },
       },
       {
         route: "/finance/e-qaime?view=checks", ready: tid("checks-title"),
