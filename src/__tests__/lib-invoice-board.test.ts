@@ -100,6 +100,10 @@ describe("the form of an invoice", () => {
     expect(monthlyBody(filled())).toMatchObject({ startDate: "2027-01-27", dayOfMonth: 27, frequency: "monthly", autoSend: false })
     expect(monthlyBody(filled({ issueDate: "2027-01-31" }))).toMatchObject({ startDate: "2027-02-28", dayOfMonth: 31 })
     expect(monthlyBody(filled({ title: "Abunə" })).titleTemplate).toBe("Abunə — {month} {year}")
+    // Unnamed: by what it is for, never by the date of the first one.
+    const unnamed = monthlyBody(filled())
+    expect(unnamed.title).toBe((unnamed.items as { name: string }[])[0].name)
+    expect(unnamed.titleTemplate).toBe(`${unnamed.title} — {month} {year}`)
   })
 })
 

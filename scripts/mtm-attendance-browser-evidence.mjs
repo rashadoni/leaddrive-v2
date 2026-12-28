@@ -28,7 +28,7 @@ const st = key => { const value = english.attendanceBranchScreen?.[key]; assert.
  * may take one line or several: «personnel-today» takes several, and its window stood over five scenarios (2026-12-23). */
 const personnelVideoSlugs = [...(await readFile('src/content/help/video-assets.ts', 'utf8')).matchAll(/slug:\s*"([a-z0-9-]+)",\s*routes:\s*\[([^\]]*)\]/g)]
   .filter(([, , paths]) => paths.includes('"/mtm/attendance')).map(([, slug]) => slug)
-assert.ok(['personnel-leave', 'personnel-today'].every(slug => personnelVideoSlugs.includes(slug)), 'the help-video registry is not read as expected')
+assert.ok(['personnel-leave', 'personnel-start'].every(slug => personnelVideoSlugs.includes(slug)), 'the help-video registry is not read as expected')
 assert.ok(personnelVideoSlugs.length <= 50, 'more Personnel films than one preference write takes')
 const lt = key => { const value = english.personnelLeave[key]; assert.equal(typeof value, 'string', `Missing label personnelLeave.${key}`); return value }
 const t = (key, vars = {}) => {
@@ -105,8 +105,9 @@ async function run(name, transport, action) {
     // Never dump response bodies, headers, auth tokens, raw SQL or runtime logs.
     const code = String(error?.message ?? '').match(/\bMTM_[A-Z_]+\b/)?.[0]
     const diagnostic = error?.safeDiagnostic ?? (error?.code === 'ERR_ASSERTION' ? 'Assertion mismatch' : error?.name || 'Error')
-    manifest.cases.push({ name, transport, status: 'FAIL', startedAt, completedAt: new Date().toISOString(), diagnostic, ...(code ? { code } : {}), sourceLine: error?.stack?.match(/mtm-attendance-browser-evidence\.mjs:(\d+):/)?.[1] ?? null })
-    console.log(`FAIL ${name}: ${diagnostic}`)
+    const sourceLine = error?.stack?.match(/mtm-attendance-browser-evidence\.mjs:(\d+):/)?.[1] ?? null
+    manifest.cases.push({ name, transport, status: 'FAIL', startedAt, completedAt: new Date().toISOString(), diagnostic, ...(code ? { code } : {}), sourceLine })
+    console.log(`FAIL ${name}: ${diagnostic}${sourceLine ? ` (line ${sourceLine})` : ''}`)
     if (page && !page.isClosed()) await page.screenshot({ path: `${output}/failure-${name.replace(/[^a-z0-9-]/gi, '-')}.png`, fullPage: false }).catch(() => {})
     const silence = await serverSilence()
     if (silence) {
@@ -784,7 +785,8 @@ try {
       await poll(async () => await toggle.getAttribute('aria-checked') === 'true', 'QR enabled')
       assert.equal((await api('admin', '/branch-qr')).enabled, true)
       // A signed-in browser shows no code and cannot mint one (owner, 2026-10-29).
-      assert.equal(await page.locator('main img').count(), 0)
+      // The page's own block, not the whole page: the film card above it draws a small frame of every film of this screen.
+      assert.equal(await page.getByTestId('attendance-qr-display').locator('img').count(), 0)
       await api('admin', '/branch-qr', { method: 'POST', body: { branchId: state.branch.id }, status: 410 })
       const row = page.getByTestId('attendance-qr-branch').filter({ hasText: state.branch.name })
       await row.getByTestId('attendance-qr-branch-unscreened').waitFor({ timeout: 120000 })

@@ -40771,6 +40771,7 @@
     "balanceDue": "Ödəniləcək",
     "payButton": "Kartla ödə · {amount} {currency}",
     "paying": "Bankın ödəniş səhifəsi açılır…",
+    "downloadPdf": "PDF yüklə",
     "secureNote": "Ödəniş Kapital Bank-ın təhlükəsiz səhifəsində olur. {seller} kart məlumatlarınızı görmür.",
     "paidTitle": "Faktura ödənilib",
     "paidOn": "{date} tarixində ödənilib. Təşəkkür edirik!",
