@@ -84,6 +84,20 @@ export function resumeDay(schedule: Schedule, today: Date): Date | null {
   return nextScheduleDay(schedule, new Date(utcDay(today).getTime() - DAY))
 }
 
+/** A schedule of months has one invoice in each of its months. */
+export const ofMonths = (frequency: string) => frequency in MONTHS_A_STEP
+
+/**
+ * The next day of a schedule whose days were changed after it has made invoices. A day behind is not owed, and a month
+ * that has its invoice does not get a second one: moved from the 5th to the 15th in the middle of December, it goes on
+ * from January.
+ */
+export function nextAfterChange(schedule: Schedule, lastRun: Date, today: Date): Date | null {
+  const done = ofMonths(schedule.frequency) ? new Date(Date.UTC(lastRun.getUTCFullYear(), lastRun.getUTCMonth() + 1, 0)) : utcDay(lastRun)
+  const yesterday = new Date(utcDay(today).getTime() - DAY)
+  return nextScheduleDay(schedule, done > yesterday ? done : yesterday)
+}
+
 /**
  * A schedule's payment terms as an invoice's. Until 2026-12-15 the schedule form wrote «net_15» while every invoice
  * reads «net15», so its invoices fell to the default 30 days whatever was chosen; a schedule saved so is read here.

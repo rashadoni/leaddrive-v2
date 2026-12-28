@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { nextScheduleDay, resumeDay } from "@/lib/invoices/recurring-issue"
+import { nextAfterChange, resumeDay } from "@/lib/invoices/schedule"
 import { organizationToday } from "@/lib/finance/today"
 import { withRls } from "@/lib/with-rls"
 import { percentageSchema, taxRateSchema } from "@/lib/validation/numeric"
@@ -104,13 +104,24 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     if (scheduleChanged) updateData.skippedDays = schedule.skippedDays = []
     // New lines are new prices: what was written down for a month ahead was about the old ones.
     if (items) updateData.nextPrices = Prisma.DbNull
-    if (rest.isActive === true && !existing.isActive) {
+    const todayOf = async () => {
       const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
-      updateData.nextRunDate = resumeDay(schedule, organizationToday(org?.settings, new Date()).today)
+      return organizationToday(org?.settings, new Date()).today
+    }
+    // The day of its last invoice, not the moment it was made: one made late is of its own month.
+    const lastRunOf = async (): Promise<Date | null> => {
+      if (!existing.lastRunDate) return null
+      const last = await prisma.invoice.findFirst({ where: { organizationId: orgId, recurringInvoiceId: id, recurringRunAt: { not: null } }, orderBy: { recurringRunAt: "desc" }, select: { recurringRunAt: true } })
+      return last?.recurringRunAt ?? existing.lastRunDate
+    }
+    if (rest.isActive === true && !existing.isActive) {
+      // Turned on again on the very day it was made for, it does not make that invoice a second time.
+      const last = await lastRunOf()
+      updateData.nextRunDate = last ? nextAfterChange(schedule, last, await todayOf()) : resumeDay(schedule, await todayOf())
     } else if (scheduleChanged && existing.totalGenerated === 0) {
       updateData.nextRunDate = schedule.startDate
     } else if (scheduleChanged && existing.lastRunDate) {
-      updateData.nextRunDate = nextScheduleDay(schedule, existing.lastRunDate)
+      updateData.nextRunDate = nextAfterChange(schedule, (await lastRunOf()) ?? existing.lastRunDate, await todayOf())
     }
 
     if (items) {

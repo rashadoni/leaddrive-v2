@@ -58769,7 +58769,7 @@
       "deleteAsk": "Aylıq hesab silinsin?",
       "deleteText": "Yeni hesablar yaranmayacaq. Yaranmış hesablar yerində qalır.",
       "deleted": "Silindi",
-      "extraText": "Hesabın adı, valyuta, qeyd, sövdələşmə",
+      "extraText": "Hesabın adı, nə vaxta qədər, valyuta, qeyd",
       "name": "Hesabın adı",
       "namePlaceholder": "Yazmasanız, xidmətin adı",
       "dayWrong": "Günü 1 ilə 31 arasında yazın."

@@ -75,7 +75,7 @@ function Hero({ answer, words, canWrite, raising, picked, onPick, onRaise, onDon
   answer: MonthlyAnswer; words: MonthlyWords; canWrite: boolean; raising: boolean; picked: { from: string; to: string } | null
   onPick: (range: { from: string; to: string } | null) => void; onRaise: (open: boolean) => void; onDone: () => void
 }) {
-  const { t, money, round, inDay, day, during, up } = words
+  const { t, money, round, day, during, up } = words
   const [main, ...others] = answer.sums
   if (!main) {
     return <section className={HERO} data-testid="monthly-hero"><div className="grid gap-1.5 p-5 @[760px]:p-7"><h2 className="text-[26px] font-bold leading-tight tracking-tight">{t("hero.nothing")}</h2><p className="max-w-[60ch] text-[#dcc9ba]">{t("hero.nothingText")}</p></div></section>
@@ -109,7 +109,6 @@ function Hero({ answer, words, canWrite, raising, picked, onPick, onRaise, onDon
                 <b className="whitespace-nowrap text-[13px] font-semibold tracking-tight tabular-nums @[1010px]:text-[15px]">{round(bar.amount, main.currency)}</b>
                 <i aria-hidden className={cn("w-full max-w-[58px] rounded-b rounded-t-[10px] transition-[height] duration-500 motion-reduce:transition-none", done ? "bg-[#a98a72]" : "bg-[#ff9a4a]")} style={{ height: `${Math.round(14 + (bar.amount / highest) * 84)}px` }} />
                 <span className="text-[13.5px] leading-tight">{bar.from === bar.to ? <>{Number(bar.from.slice(8))} <span className="max-[480px]:hidden">{words.monthName(bar.from)}</span></> : `${Number(bar.from.slice(8))}–${Number(bar.to.slice(8))}`}<small className="block text-[13px] text-[#dcc9ba]">{done ? t("hero.all") : t("bills", { count: bar.count })}</small></span>
-                <span className="sr-only">{bar.from === bar.to ? inDay(bar.from) : ""}</span>
               </button>
             )
           })}
@@ -123,7 +122,7 @@ function Hero({ answer, words, canWrite, raising, picked, onPick, onRaise, onDon
 const DOT = { ok: "", late: "text-red-700 dark:text-red-400", draft: "text-amber-800 dark:text-amber-300", quiet: "text-muted-foreground" }
 
 function Row({ row, first, words, canWrite, onDone }: { row: MonthlyRow; first: boolean; words: MonthlyWords; canWrite: boolean; onDone: () => void }) {
-  const { t, money, round, inDay, day, it, from, bill, per, refusal } = words
+  const { t, money, round, inDay, day, from, bill, per, refusal } = words
   const [busy, setBusy] = useState(false)
   const href = cardHref(row)
   const state = row.state === "stopped" ? t("row.stopped") : row.state === "over" ? t("row.over")
@@ -145,7 +144,7 @@ function Row({ row, first, words, canWrite, onDone }: { row: MonthlyRow; first: 
         <Link href={href} className="block rounded text-[15.5px] font-semibold leading-snug [overflow-wrap:anywhere] hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{row.customer ?? t("noCustomer")}</Link>
         <span className="block text-[13.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{row.contract ? `${t("contractNumber", { number: row.contract })}, ${row.what}` : row.what}</span>
       </span>
-      <span className="col-span-2 col-start-2 row-start-2 min-w-0 pr-1 max-[859px]:col-span-1 @[860px]:col-span-1 @[860px]:col-start-3 @[860px]:row-start-1">
+      <span className="col-start-2 row-start-2 min-w-0 @[860px]:col-start-3 @[860px]:row-start-1">
         <b className={cn("block text-[14.5px] font-semibold leading-snug", row.state !== "runs" && "text-muted-foreground")} data-testid="monthly-state">{state}</b>
         <span className={cn("block text-[13.5px] leading-snug", DOT[tone])} data-testid="monthly-last">{sub}</span>
       </span>
@@ -158,7 +157,6 @@ function Row({ row, first, words, canWrite, onDone }: { row: MonthlyRow; first: 
           ? <Button variant="outline" disabled={busy} className="h-11 w-full !rounded-xl px-3.5 text-[14.5px]" data-testid="monthly-resume" onClick={() => void goOn()}>{t("row.resume")}</Button>
           : <Button asChild variant="outline" className="h-11 w-full !rounded-xl px-3.5 text-[14.5px]"><Link href={href} data-testid="monthly-open" aria-label={`${t("row.open")}: ${row.customer ?? row.what}`}>{t("row.open")}</Link></Button>}
       </span>
-      {row.skipped && <span className="sr-only">{it(row.skipped)}</span>}
     </div>
   )
 }

@@ -24,11 +24,13 @@ export function useMonthlyWords() {
   /** A name that begins a sentence. */
   const up = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
   return {
-    t, locale, money, day, monthName, up,
+    t, /** The words «Счета» already has: the same question reads the same in both forms. */ invoice: words.t, locale, money, day, monthName, up,
     /** «354 ₼» for a figure that is looked at, not copied. */
     round: (amount: number, currency: string) => money(amount, currency).replace(/[.,]00(?=\u00a0)/, ""),
-    /** «1 yanvarda» / «1 января». */
-    inDay: (value: string) => `${Number(value.slice(8))}\u00a0${t("monthIn", { month: month(value) })}`,
+    /** «1 yanvar 2027»: a day in a list of days, its year always said. */
+    full: (value: string) => formatDate(at(value), locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/, ""),
+    /** «1 yanvarda» / «1 января»; English puts the month first, as its dates do everywhere else. */
+    inDay: (value: string) => (locale === "en" ? day(value) : `${Number(value.slice(8))}\u00a0${t("monthIn", { month: month(value) })}`),
     during: (value: string) => t("monthDuring", { month: month(value) }),
     from: (value: string) => t("monthFrom", { month: month(value) }),
     it: (value: string) => t("monthIt", { month: month(value) }),

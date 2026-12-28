@@ -58773,7 +58773,7 @@
       "deleteAsk": "Delete the monthly invoice?",
       "deleteText": "No new invoices will be made. The ones already made stay.",
       "deleted": "Deleted",
-      "extraText": "Invoice name, currency, note, deal",
+      "extraText": "Invoice name, until when, currency, note",
       "name": "Invoice name",
       "namePlaceholder": "If left empty, the name of the service",
       "dayWrong": "Write a day from 1 to 31."

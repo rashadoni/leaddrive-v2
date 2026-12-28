@@ -19,7 +19,7 @@ import type { MonthlyWords } from "./words"
 const PERCENTS = ["5", "10", "15"] as const
 /** A long list is opened whole by a press: it does not push the button off the page. */
 const SHOWN = 12
-const BOX = "h-6 w-6 shrink-0 cursor-pointer appearance-none rounded-lg border-2 border-white/45 bg-[length:14px] bg-center bg-no-repeat checked:border-[#c8450c] checked:bg-[#c8450c] checked:bg-[url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M5%2012.5l4.5%204.5L19%207.500'/%3E%3C/svg%3E\")] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
+const BOX = "h-6 w-6 shrink-0 cursor-pointer accent-[#c8450c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
 
 export function RaisePrices({ answer, words, onClose, onDone }: { answer: MonthlyAnswer; words: MonthlyWords; onClose: () => void; onDone: () => void }) {
   const { t, round, money, monthName, from, up, refusal } = words
@@ -51,7 +51,7 @@ export function RaisePrices({ answer, words, onClose, onDone }: { answer: Monthl
       const done = await askInvoices<RaiseOutcome>("/api/v1/recurring-invoices/prices", "POST", { ids: chosen.map((row) => row.id), percent: rate, from: month, tell })
       const letters = !tell ? [] : done.nowhere ? [t("raise.nowhere")] : [done.told > 0 && t("raise.told", { count: done.told }), done.noEmail > 0 && t("raise.noEmailDone", { count: done.noEmail }), done.failed > 0 && t("raise.failedDone", { count: done.failed })].filter(Boolean)
       const say = tell && (done.nowhere || done.failed > 0) ? toast.warning : toast.success
-      say(t("raise.done", { month: from(month), bills: t("bills", { count: done.changed }) }), { description: letters.join(" ") || undefined, duration: 9000 })
+      say(up(t("raise.done", { month: from(month), bills: t("bills", { count: done.changed }) })), { description: letters.join(" ") || undefined, duration: 9000 })
       onDone()
     } catch (error) { toast.error(refusal(error)); setBusy(false) }
   }
