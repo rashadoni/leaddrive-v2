@@ -29,8 +29,10 @@ export const GET = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params }
   const billId = operation === "services" ? req.nextUrl.searchParams.get("bill")?.trim() || undefined : undefined
   const mayBills = operation === "services" && (await billsOpen(auth))
   if (billId && !mayBills) return refuse("BILLS_CLOSED", 403)
+  // `?reservation=` — the goods kept for a customer (card 047f, rule B-625).
+  const reservationId = kind === "sale" && !invoiceId ? req.nextUrl.searchParams.get("reservation")?.trim() || undefined : undefined
   const sums = seesSums(rightsOf(auth), kind)
-  const [draft, legalEntities] = await Promise.all([newDocument(orgId, userId, kind, invoiceId, eqaimeId, { operation, billId }), listLegalEntities(orgId)])
+  const [draft, legalEntities] = await Promise.all([newDocument(orgId, userId, kind, invoiceId, eqaimeId, { operation, billId, reservationId }), listLegalEntities(orgId)])
   const banks = await bankAccounts(orgId, legalEntities.map(({ id }) => id))
   return ok({ document: sums ? draft : { ...draft, lines: draft.lines.map(lineWithoutSums) }, sums, accountsOpen: rightsOf(auth).reads.accounting, legalEntities: legalEntities.map(({ id, name }) => ({ id, name, bankAccount: banks.get(id) ?? "" })), invoicesOpen: mayInvoices, billsOpen: mayBills })
 }))

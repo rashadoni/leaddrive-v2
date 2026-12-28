@@ -28,6 +28,7 @@ import { isSocialReportMinute, socialReportTick } from "@/lib/social/report/mail
 import { moneyLetterTick } from "@/lib/finance/forecast/letter-run"
 import { expressNightTick } from "@/lib/erp/express-check-night"
 import { supplyNoticeTick } from "@/lib/erp/supply-notice"
+import { reserveTick } from "@/lib/erp/reserve-notice"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isReportMailingMinute, reportMailingTick } from "@/lib/reports/mailing"
@@ -188,6 +189,8 @@ async function quietHourTick(now: Date) {
   await expressNightTick(now)
   // «Пора заказать»: what runs out sooner than new goods come, in the morning (lib/erp/supply-notice).
   await supplyNoticeTick(now)
+  // Goods kept for customers: what ends tomorrow, and an invoice paid a moment ago (lib/erp/reserve-notice).
+  await reserveTick(now)
 }
 
 /**

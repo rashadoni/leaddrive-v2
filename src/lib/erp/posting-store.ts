@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import { settleReservations } from "@/lib/erp/reserve-take"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { costOf, type CostedDocument, type CostedLine } from "@/lib/erp/cost-store"
 import { hasMoney, moneyInForce, negateMoney, NO_MONEY, sameMoney, summedMoney, withCost, writeMoney, type MoneyLines } from "@/lib/erp/money-books"
@@ -267,6 +268,8 @@ export async function bringBookTo(tx: Tx, orgId: string, userId: string, documen
     }
     const shortage = await shortageOf(tx, orgId, inForce, target, wanted, now)
     if (shortage) await refuseShortage(tx, orgId, shortage)
+    // What is there may be promised to somebody else (card 047f): asked when the quantities are written, under the same locks.
+    await settleReservations(tx, orgId, document.id, inForce, target, wanted, now)
     await tx.$executeRawUnsafe('SET CONSTRAINTS "wh_balances_not_below_zero" IMMEDIATE')
   } catch (error) {
     if (String((error as { message?: string })?.message ?? "").includes("ERP_NEGATIVE_STOCK")) throw new ErpRefusal("NEGATIVE_STOCK", 409)

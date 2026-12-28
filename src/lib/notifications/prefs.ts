@@ -126,6 +126,8 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   "erp_express_check.missed",
   // Goods run out sooner than new ones come: the card of an item promises to say it (src/lib/erp/supply-notice.ts).
   "erp_supply.order",
+  "erp_reserve.ends",
+  "erp_reserve.released",
   // The same of social monitoring (src/lib/social/report/mail.ts).
   "social.weekly_report",
   // «Narazı yazı çıxanda kimə deyək»: these very people were named to be told (src/lib/social/complaints.ts).
