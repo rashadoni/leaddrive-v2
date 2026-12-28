@@ -268,6 +268,20 @@ describe("who films what", () => {
     expect(() => filmPlan("personnel-today personnel-today", "az")).toThrow("twice")
   })
 
+  // The recorder opens an address only when it differs from the last one it opened itself: a scene that clicked its way
+  // elsewhere and names that address again stays where it is (2026-12-28: «raise the prices» was told over another page).
+  it("never asks a finance film to open the address it opened last", async () => {
+    const films = (await import("../../video/scenarios/finance.mjs")).default as Record<string, { route: string; scenes: { route?: unknown }[] }>
+    for (const [name, film] of Object.entries(films)) {
+      let open: unknown = film.scenes[0]?.route ?? film.route
+      film.scenes.slice(1).forEach((scene, index) => {
+        if (scene.route === undefined) return
+        expect(scene.route, `${name}, scene ${index + 2}`).not.toBe(open)
+        open = scene.route
+      })
+    }
+  })
+
   // «Maliyyə» (2026-12-27): its company lives by the day the films are set on, so its machines are given the hour too.
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
