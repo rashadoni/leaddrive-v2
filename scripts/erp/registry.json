@@ -4273,6 +4273,94 @@
    "status": "not_started"
   },
   {
+   "id": "B-611",
+   "slug": "u2-B-611",
+   "title": "Штрихкоды товара",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "6b9e73a9ac295fc8d1cb277f88bace7c765d64631507e2902436f6d0e48fb6ef",
+   "status": "not_started"
+  },
+  {
+   "id": "B-612",
+   "slug": "u2-B-612",
+   "title": "Код в документе",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "04bf46347a7957ff28644eb036968edd7da4ba2d16e7d25cc0050f155b502b5b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-613",
+   "slug": "u2-B-613",
+   "title": "Незнакомый код",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "2cc8349e09478faf8126e1a3ea35f5910880e0bcaf98aeaafdc5059dd38f2e68",
+   "status": "not_started"
+  },
+  {
+   "id": "B-614",
+   "slug": "u2-B-614",
+   "title": "Пересчёт сканером",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4b0f970185fa567ba11146ca4de45b482d5027e8845fc341b77adc2cbc0a09bd",
+   "status": "not_started"
+  },
+  {
+   "id": "B-615",
+   "slug": "u2-B-615",
+   "title": "Свой код товара",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "63f9bf45ca5a22ff061279f44fa0869d248a4b7cbd18b94acc85926339032db6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-616",
+   "slug": "u2-B-616",
+   "title": "Этикетки",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "75ec77489400572b794c2c4c2a577c5ecd05d4b5bd9bc2c5bba22ca63630c516",
+   "status": "not_started"
+  },
+  {
+   "id": "B-617",
+   "slug": "u2-B-617",
+   "title": "Камера телефона",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0f1c07e60de1c10d29d8278c5eea9ac381d1bb97df3e347887ca97d1dbe6c246",
+   "status": "not_started"
+  },
+  {
+   "id": "B-618",
+   "slug": "u2-B-618",
+   "title": "Кто сканирует и что на этикетке",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0b696b63f59fda3b9eed5087856b651416e573e21608cd3328ef0f3d099187c0",
+   "status": "not_started"
+  },
+  {
    "id": "B-501",
    "slug": "u2-B-501",
    "title": "Стоимость расхода «По средней» при проведении",

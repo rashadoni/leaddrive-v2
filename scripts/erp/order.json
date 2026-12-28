@@ -1218,6 +1218,28 @@
    "steps": 9
   },
   {
+   "number": "047e",
+   "slice": 5,
+   "slug": "barcodes-and-labels",
+   "title": "Штрихкоды и этикетки",
+   "kind": "work",
+   "after": [
+    "047d"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-611",
+    "u2-B-612",
+    "u2-B-613",
+    "u2-B-614",
+    "u2-B-615",
+    "u2-B-616",
+    "u2-B-617",
+    "u2-B-618"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1252,7 +1274,8 @@
     "047b",
     "048",
     "047c",
-    "047d"
+    "047d",
+    "047e"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1272,7 +1295,8 @@
     "047a",
     "047b",
     "047c",
-    "047d"
+    "047d",
+    "047e"
    ],
    "parallel_ok": false,
    "rules": [],
