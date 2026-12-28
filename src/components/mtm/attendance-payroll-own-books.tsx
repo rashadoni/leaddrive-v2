@@ -43,7 +43,7 @@ export function PayrollOwnBooks({ month, version, onKnown }: { month: string; /*
   if (!view?.available) return null
   const button = (word: string, testId: string) => <Button type="button" className={ROUND} disabled={busy} onClick={() => void send()} data-testid={testId}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{word}</Button>
   return (
-    <section className={cn("mt-4 rounded-2xl border-2 p-4 sm:p-5", view.written && !view.changed ? "border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/30" : "border-orange-400/70 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-950/25")} data-testid="own-books">
+    <section className={cn("mt-4 rounded-2xl border border-l-4 bg-card p-4 sm:p-5", view.written && !view.changed ? "border-l-emerald-600" : "border-l-orange-500")} data-testid="own-books">
       {view.written ? (
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
           <div className="min-w-0 flex-1 basis-72">

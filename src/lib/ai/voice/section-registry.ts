@@ -405,6 +405,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_reports_express: "surface",
   accounting_cost: "config",
   accounting_entries: "surface",
+  accounting_wages: "surface",
   accounting_operations: "surface",
   accounting_reports: "surface",
   accounting_reports_balance: "surface",
