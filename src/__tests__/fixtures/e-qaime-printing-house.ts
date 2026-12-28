@@ -103,7 +103,7 @@ export function printingHouse() {
       row: shown, comment: one.comment, check: found, old: found?.checkedAt.startsWith("2026-11") ?? false, prices: priceNews(one, state.invoices), goods: ["paper", "led"].includes(one.party), tied: !!shown.pay && shown.pay.number !== shown.number,
       sheet: {
         id, number: one.serialNumber, day: one.day, seller: seller[0], sellerVoen: seller[1], buyer: buyer[0], buyerVoen: buyer[1], net: shown.net, vat: shown.vat, total: shown.total, more: 0, pdf: true,
-        lines: one.items.map((item) => ({ name: item.name, quantity: `${item.quantity} ${item.unit}`, price: Number(item.cost) / Number(item.quantity), amount: Number(item.cost) })),
+        lines: one.items.map((item) => ({ name: item.name ?? "", quantity: `${item.quantity} ${item.unit}`, price: Number(item.cost) / Number(item.quantity), amount: Number(item.cost) })),
       },
     }
   }
