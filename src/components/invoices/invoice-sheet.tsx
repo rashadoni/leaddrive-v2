@@ -8,10 +8,9 @@
  */
 import type { CSSProperties, ReactNode } from "react"
 import { CreditCard } from "lucide-react"
-import { formatDate } from "@/lib/format-date"
 import { sheetHex, sheetLetter } from "@/lib/invoices/look"
 import type { InvoiceSeller } from "@/lib/invoices/screen-data"
-import { sheetLanguage, SHEET_WORDS } from "@/lib/invoices/sheet-words"
+import { sheetDay, sheetLanguage, SHEET_WORDS } from "@/lib/invoices/sheet-words"
 import { cn } from "@/lib/utils"
 import { sumText } from "./board/kit"
 
@@ -63,7 +62,7 @@ export function InvoiceSheet({ invoice, seller, small, place, pictures, payable 
   const w = SHEET_WORDS[language]
   const at: DrawPlace = place ?? ((_, body, filled) => (filled ? body : null))
   const bare = (amount: number) => sumText(amount, invoice.currency, language).replace(/\u00a0[^\u00a0]*$/, "")
-  const day = (value: string | null) => (value ? formatDate(new Date(`${value.slice(0, 10)}T00:00:00.000Z`), language === "en" ? "en-GB" : language, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—")
+  const day = (value: string | null) => sheetDay(value ? `${value.slice(0, 10)}T00:00:00.000Z` : null, language)
   const figure = (value: number) => String(value).replace(".", language === "en" ? "." : ",")
   const name = seller?.name || w.from
   const notes = [invoice.notes, invoice.terms || seller?.terms, invoice.footer || seller?.footer].filter((one): one is string => !!one?.trim())
@@ -119,7 +118,7 @@ export function InvoiceSheet({ invoice, seller, small, place, pictures, payable 
       {!small && (
         <footer className="grid gap-x-6 gap-y-3 empty:hidden">
           {(place || seller?.account || seller?.signer) && (
-            <div className="grid items-start gap-x-5 gap-y-3 border-t border-[#e7e2dd] pt-4 @[420px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <div className="grid items-start gap-x-5 gap-y-3 border-t border-[#e7e2dd] pt-4 @[500px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
               <div className="min-w-0">{at("bank", (
                 <>
                   <span className={cn("block text-[13px]", MUTED)}>{w.bank}</span>

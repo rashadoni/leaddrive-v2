@@ -109,7 +109,7 @@ function Preview({ text, language, group }: { text: FinanceLetterText; language:
   const { t } = useSettingsWords()
   const words = text(language)
   return (
-    <section className={cn(HERO, "p-4 @[760px]:p-5")} data-testid="notice-preview">
+    <section className={cn(HERO, "p-4 @[640px]:@max-[1009px]:row-span-2 @[760px]:p-5")} data-testid="notice-preview">
       <h2 className="text-[17px] font-bold tracking-tight">{t("notices.preview")}</h2>
       <div className="mt-3 grid gap-2.5 rounded-[18px] bg-[#e9dfd3] p-3 text-[#1f1a16]">
         <p className="flex items-center gap-2.5 text-[14.5px] font-semibold"><span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-[#c8450c] text-[14px] font-bold text-white">{(group ?? "L").replace(/[«»"]/g, "").slice(0, 1).toLocaleUpperCase("az")}</span><span className="min-w-0 [overflow-wrap:anywhere]">{group ?? "LeadDrive"}</span></p>

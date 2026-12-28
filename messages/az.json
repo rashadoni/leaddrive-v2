@@ -40440,7 +40440,7 @@
     "pageLoading": "Faktura yüklənir…",
     "notFoundTitle": "Faktura tapılmadı",
     "notFoundDesc": "Link səhvdir və ya faktura silinib.",
-    "invoiceNumber": "Faktura {number}",
+    "invoiceNumber": "Hesab-faktura {number}",
     "billedTo": "Ödəyici",
     "issueDate": "Tarix",
     "dueDate": "Son ödəniş",

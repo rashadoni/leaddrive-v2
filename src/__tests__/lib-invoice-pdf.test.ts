@@ -3,7 +3,8 @@
  * (src/lib/clm/contract-pack-pdf.ts). Read back with the very pdf.js the browser uses.
  */
 import { describe, expect, it } from "vitest"
-import { generateInvoicePdf, invoiceDate, invoiceMoney } from "@/lib/invoice-pdf"
+import { generateInvoicePdf, invoiceMoney } from "@/lib/invoice-pdf"
+import { sheetDay } from "@/lib/invoices/sheet-words"
 
 async function pagesOf(bytes: Uint8Array): Promise<string[]> {
   const address = new URL("../../public/vendor/pdfjs/pdf.min.mjs", import.meta.url).href
@@ -79,8 +80,10 @@ describe("an invoice as a PDF", () => {
     expect(invoiceMoney(1234.5, "az")).toBe("1 234,50")
     expect(invoiceMoney(1234.5, "en")).toBe("1,234.50")
     expect(invoiceMoney(-5, "ru")).toBe("-5,00")
-    expect(invoiceDate("2027-03-05T00:00:00Z", "az")).toBe("5 mart 2027")
-    expect(invoiceDate("2027-03-05T00:00:00Z", "en")).toBe("5 March 2027")
-    expect(invoiceDate(null, "az")).toBe("—")
+    expect(sheetDay("2027-03-05T00:00:00Z", "az")).toBe("5 mart 2027")
+    expect(sheetDay("2027-03-05T00:00:00Z", "en")).toBe("5 March 2027")
+    // A sentence of the letter ends right after it: «… 5 марта 2027.», not «2027 г..».
+    expect(sheetDay("2027-03-05T00:00:00Z", "ru")).toBe("5 марта 2027")
+    expect(sheetDay(null, "az")).toBe("—")
   })
 })

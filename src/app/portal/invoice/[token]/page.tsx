@@ -16,6 +16,7 @@ import { CheckCircle2, CircleAlert, Clock, CreditCard, Download, Loader2, Lock, 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
 import { sheetLetter } from "@/lib/invoices/look"
+import { sheetMoney } from "@/lib/invoices/sheet-words"
 
 interface PublicInvoice {
   sellerName: string
@@ -57,7 +58,8 @@ function PublicInvoice() {
   const search = useSearchParams()
   const returned = search.get("payment")
   const t = useTranslations("onlinePayment")
-  const locale = INTL_LOCALE[useLocale()] ?? "az-AZ"
+  const language = useLocale()
+  const locale = INTL_LOCALE[language] ?? "az-AZ"
   const [invoice, setInvoice] = useState<PublicInvoice | null>(null)
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -106,7 +108,8 @@ function PublicInvoice() {
     }
   }
 
-  const money = (value: number) => value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // The browser has no Azerbaijani numbers either («2,360.00»): written as the invoice itself writes them.
+  const money = (value: number) => sheetMoney(value, language)
   // format-date renders Azerbaijani without the browser's ICU data, which
   // some builds lack (they print "2026-10-23").
   const date = (value: string | null) => (value ? formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric" }) : "—")

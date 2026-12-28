@@ -98,13 +98,13 @@ export function InvoiceTab({ data, language, onLanguage, onSaved, onDirty }: {
   const place: DrawPlace = (id, body, filled) => {
     if (!may) return filled ? <div className="px-2.5 py-2">{body}</div> : null
     if (!filled) return (
-      <button type="button" data-testid={`place-${id}`} aria-pressed={open === id} onClick={() => { setStep(null); go(id) }}
+      <button type="button" data-crm-color-role="toggle" data-testid={`place-${id}`} aria-pressed={open === id} onClick={() => { setStep(null); go(id) }}
         className="flex min-h-[52px] w-full items-center gap-2 rounded-[11px] bg-[#fff8f3] px-3 py-2 text-left font-semibold text-[#a83e06] shadow-[inset_0_0_0_1.5px_#f0b48e] transition-colors hover:bg-[#fff0e6] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#c2500e] aria-pressed:shadow-[inset_0_0_0_2px_#c2500e]">
         <Plus aria-hidden className="h-[18px] w-[18px] shrink-0" />{t(`add.${id}`)}
       </button>
     )
     return (
-      <button type="button" data-testid={`place-${id}`} aria-pressed={open === id} onClick={() => { setStep(null); go(id) }} className={cn("group", PLACE, RIGHT.includes(id) && "@[420px]:text-right", id === "due" && "text-right", id === "card" && "w-auto")}>
+      <button type="button" data-crm-color-role="toggle" data-testid={`place-${id}`} aria-pressed={open === id} onClick={() => { setStep(null); go(id) }} className={cn("group", PLACE, RIGHT.includes(id) && "@[420px]:text-right", id === "due" && "text-right", id === "card" && "w-auto")}>
         {body}
         <span aria-hidden className={cn("pointer-events-none absolute -top-2.5 rounded-full bg-[#c2500e] px-2.5 py-px text-[11.5px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100 group-aria-pressed:opacity-100", TAG[id] ?? "right-2")}>{t("change")}</span>
       </button>

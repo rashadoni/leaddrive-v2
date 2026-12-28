@@ -6,9 +6,8 @@
  * Pure: the settings page draws the same text the send puts into the letter.
  */
 import { getCurrencySymbol } from "@/lib/currency"
-import { formatDate } from "@/lib/format-date"
 import { sheetHex, sheetLetter } from "@/lib/invoices/look"
-import { sheetLanguage, SHEET_WORDS, type SheetLanguage } from "@/lib/invoices/sheet-words"
+import { sheetDay, sheetLanguage, sheetMoney, SHEET_WORDS, type SheetLanguage } from "@/lib/invoices/sheet-words"
 
 export const LETTER_FIELDS = ["company", "number", "sum", "due"] as const
 export type LetterField = (typeof LETTER_FIELDS)[number]
@@ -53,12 +52,10 @@ export const fillLetter = (text: string, values: LetterValues) => text.replace(/
 
 /** «2 360,00 ₼» and «12 yanvar 2027», as the letter says them. */
 export function letterValues(language: SheetLanguage, facts: { company: string; number: string; amount: number; currency: string; dueDate: string | Date | null | undefined }): LetterValues {
-  const [whole, part] = Math.abs(facts.amount || 0).toFixed(2).split(".")
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, language === "en" ? "," : "\u00a0")
   return {
     company: facts.company, number: facts.number,
-    sum: `${facts.amount < 0 ? "−" : ""}${grouped}${language === "en" ? "." : ","}${part}\u00a0${getCurrencySymbol(facts.currency)}`,
-    due: facts.dueDate ? formatDate(facts.dueDate, language === "en" ? "en-GB" : language, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—",
+    sum: `${sheetMoney(facts.amount, language)}\u00a0${getCurrencySymbol(facts.currency)}`,
+    due: sheetDay(facts.dueDate, language),
   }
 }
 

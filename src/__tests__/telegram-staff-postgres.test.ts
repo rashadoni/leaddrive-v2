@@ -211,7 +211,7 @@ pgDescribe("the employees' Telegram bot on a real Postgres", () => {
     expect(row!.tokenCiphertext).not.toContain(TOKEN)
     const setWebhook = tg.calls.find((call) => call.method === "setWebhook")!.body
     expect(setWebhook.url).toBe(`https://app.leaddrivecrm.org/api/v1/webhooks/telegram-staff/${row!.id}`)
-    expect(setWebhook.allowed_updates).toEqual(["message", "callback_query"])
+    expect(setWebhook.allowed_updates).toEqual(["message", "callback_query", "my_chat_member"])
     expect(JSON.stringify(await (await settings.GET(request("GET", "/api/v1/settings/telegram-bot"))).json())).not.toContain(TOKEN)
   })
 

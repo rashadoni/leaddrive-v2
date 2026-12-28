@@ -10,9 +10,8 @@
 import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { companySigner } from "@/lib/company-signer"
-import { formatDate } from "@/lib/format-date"
 import { sheetHex, sheetLetter } from "@/lib/invoices/look"
-import { sheetLanguage, SHEET_WORDS } from "@/lib/invoices/sheet-words"
+import { sheetDay, sheetLanguage, sheetMoney, SHEET_WORDS } from "@/lib/invoices/sheet-words"
 import { vatPercent } from "@/lib/invoices/vat-rate"
 
 export interface InvoicePdfInput {
@@ -36,19 +35,8 @@ const rgb = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, a
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 const picture = (value: unknown) => (typeof value === "string" && value.startsWith("data:image/") ? value : "")
 
-export function invoiceMoney(value: unknown, lang: string): string {
-  const amount = Number(value ?? 0)
-  if (!Number.isFinite(amount)) return "—"
-  const [whole, cents] = Math.abs(amount).toFixed(2).split(".")
-  const sign = amount < 0 ? "-" : ""
-  return lang === "en" ? `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}` : `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`
-}
-
-/** «10 yanvar 2027»: a day kept at midnight UTC, in the language of the document. */
-export function invoiceDate(value: unknown, lang: string): string {
-  if (!value) return "—"
-  return formatDate(value as string | Date, lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) || "—"
-}
+/** An ordinary space between the thousands: the letters of the file are set one by one, and nothing wraps here. */
+export const invoiceMoney = (value: unknown, lang: string): string => sheetMoney(value, lang).replaceAll("\u00a0", " ")
 
 /** The name of the file: the invoice's number without what a file name cannot carry. */
 export function invoicePdfFilename(invoiceNumber: string | null | undefined): string {
@@ -125,7 +113,7 @@ export function generateInvoicePdf({ invoice, orgName, settings }: InvoicePdfInp
   }
   write(w.invoice, right, y + 1, { size: 16, bold: true, color: accent, align: "right" })
   write(text(invoice.invoiceNumber), right, y + 8, { size: 10, bold: true, align: "right" })
-  write(invoiceDate(invoice.issueDate, lang), right, y + 13, { size: 8.5, color: MUTED, align: "right" })
+  write(sheetDay(invoice.issueDate, lang), right, y + 13, { size: 8.5, color: MUTED, align: "right" })
   y = Math.max(sellerY, y + 15) + 8
 
   // ── To whom, and by when ──
@@ -136,7 +124,7 @@ export function generateInvoicePdf({ invoice, orgName, settings }: InvoicePdfInp
   const buyerVoen = text(invoice.voen) || text(buyer?.voen)
   for (const line of [buyerVoen && `VÖEN ${buyerVoen}`, text(buyer?.address)]) if (line) buyerY += write(line, MARGIN, buyerY, { size: 8.5, color: MUTED, wide: width * 0.58 })
   write(w.due, right, y, { size: 8.5, color: MUTED, align: "right" })
-  write(invoiceDate(invoice.dueDate, lang), right, y + step(8.5) + 0.6, { size: 10.5, bold: true, align: "right" })
+  write(sheetDay(invoice.dueDate, lang), right, y + step(8.5) + 0.6, { size: 10.5, bold: true, align: "right" })
   y = Math.max(buyerY, y + 11) + 6
 
   // ── The lines ──

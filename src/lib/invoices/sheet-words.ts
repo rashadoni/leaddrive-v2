@@ -3,6 +3,8 @@
  * (src/components/invoices/invoice-sheet.tsx), the PDF (src/lib/invoice-pdf.ts) and the letter (letter.ts): until
  * 2026-12-28 the sheet and the file had their own, and the file called the same things otherwise.
  */
+import { formatDate } from "@/lib/format-date"
+
 export const SHEET_LANGUAGES = ["az", "ru", "en"] as const
 export type SheetLanguage = (typeof SHEET_LANGUAGES)[number]
 
@@ -30,4 +32,21 @@ export const SHEET_WORDS: Record<SheetLanguage, SheetWords> = {
     net: "Without VAT", subtotal: "Subtotal", discount: "Discount", vat: "VAT", noVat: "No VAT", pay: "To pay", paid: "Paid", left: "Left to pay",
     bank: "Bank details", bankCode: "Code", corr: "Correspondent account", from: "Your company's name", payByCard: "Pay by card", open: "Open the invoice",
   },
+}
+
+/**
+ * «12 yanvar 2027», «12 января 2027», «12 January 2027»: a day as the sheet, the PDF and the letter say it. Days of an
+ * invoice are kept at midnight UTC. The Russian «г.» is left out: a sentence of the letter ends right after the day.
+ */
+export function sheetDay(value: unknown, language: string): string {
+  if (!value) return "—"
+  return formatDate(value as string | Date, language === "en" ? "en-GB" : language, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/, "") || "—"
+}
+
+/** «2 360,00» and «2,360.00»: a sum without its currency, as the documents of the language write it. */
+export function sheetMoney(value: unknown, language: string): string {
+  const amount = Number(value ?? 0)
+  if (!Number.isFinite(amount)) return "—"
+  const [whole, cents] = Math.abs(amount).toFixed(2).split(".")
+  return `${amount < 0 ? "-" : ""}${whole.replace(/\B(?=(\d{3})+$)/g, language === "en" ? "," : "\u00a0")}${language === "en" ? "." : ","}${cents}`
 }
