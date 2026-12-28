@@ -350,9 +350,6 @@ export default {
       },
     ],
   },
-};
-
-export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v, LAST, BEFORE, DEBTOR,
 
   // ── What went back, and a price that has changed ──────────────────────────
   "accounting-returns": {
@@ -458,3 +455,5 @@ export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v
     ],
   },
 };
+
+export { tid, missing, waitFor, visible, centre, top, press, show, type, file, v, LAST, BEFORE, DEBTOR };
