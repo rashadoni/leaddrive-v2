@@ -246,6 +246,7 @@ BEGIN
     'erp_vat_filings',
     'erp_vat_offset_lines',
     'erp_vat_writeoff_lines',
+    'erp_wage_months',
     'erp_warehouse_responsibles',
     'erp_warehouses',
     'escalation_rules',

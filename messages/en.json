@@ -822,7 +822,8 @@
     "accountingExpressCheck": "Is everything in order in the books of a month",
     "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse",
     "accountingMonthOutput": "See what each product of the month came to",
-    "warehouseSupply": "What has to be ordered and how much, a request to purchasing"
+    "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
+    "accountingWages": "What is owed to people and the State by month"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1501,7 +1502,8 @@
     "accountingExpressCheck": "Express check",
     "warehouseProduction": "From the workshop",
     "accountingMonthOutput": "Cost of what the workshop made",
-    "warehouseSupply": "What is running out?"
+    "warehouseSupply": "What is running out?",
+    "accountingWages": "Wages"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44939,6 +44941,21 @@
           "text": "One request goes. Purchasing makes the order, and the goods move to «On its way»."
         },
         "trouble": "Not what you expected? Open the item: there you choose for how many days to keep stock, how long it travels and how many are in a pack."
+      },
+      "wages": {
+        "one": {
+          "name": "Wages come by themselves",
+          "text": "Personnel approve the month and write it into the books with one button. Nothing is typed here."
+        },
+        "two": {
+          "name": "Whom do we owe?",
+          "text": "People and the State. When the bank has paid, the debt here goes down by itself."
+        },
+        "three": {
+          "name": "Whose expense is it?",
+          "text": "It depends on the department: sales, office or workshop. The pay of the workshop goes into the cost of its products."
+        },
+        "trouble": "Is the sum wrong? Let Personnel open the month again: the entry leaves by itself and comes back with the new sum."
       }
     },
     "start": {
@@ -47493,6 +47510,10 @@
         "bank_out": "{party}: bank payment",
         "cash_in": "{party}: money came to the cash desk",
         "cash_out": "{party}: cash payment"
+      },
+      "wages": {
+        "text": "This is a month of wages written by Personnel. Here it is only read.",
+        "open": "Open Wages"
       }
     },
     "ledger": {
@@ -51485,6 +51506,76 @@
           "supplier": "Source",
           "group": "State"
         }
+      }
+    },
+    "wages": {
+      "name": "Wages",
+      "titleOf": "Wages for {month}",
+      "from": "Came from Personnel on {day}, document {number}. Written by {name}",
+      "about": "Months approved in Personnel: what is owed to people and to the State",
+      "months": "Months",
+      "paid": "paid",
+      "owed": "to be paid",
+      "part": "left of {sum}",
+      "none": {
+        "title": "No month is written yet",
+        "text": "When the pay is approved in Personnel and «Write into the books» is pressed, the month appears here.",
+        "open": "Open the pay in Personnel"
+      },
+      "expense": {
+        "name": "Expense of the company",
+        "text": "pay {gross} and the company's insurance {company}",
+        "parts": {
+          "people": "to people",
+          "state": "to the State",
+          "others": "held by writs and other"
+        }
+      },
+      "people": {
+        "name": "Owed to employees",
+        "text": "{count, plural, one {# person} other {# people}}, take-home pay",
+        "done": "{sum} paid, the debt is closed",
+        "pay": "Pay the employees"
+      },
+      "state": {
+        "name": "Owed to the State",
+        "text": "income tax and insurance",
+        "done": "{sum} paid, the debt is closed",
+        "pay": "Pay a tax or insurance",
+        "which": "Which tax or insurance?",
+        "one": "Pay",
+        "fromPeople": "from employees",
+        "fromCompany": "from the company",
+        "kinds": {
+          "income": "Income tax",
+          "social": "Social insurance (DSMF)",
+          "unemployment": "Unemployment insurance",
+          "medical": "Medical insurance"
+        }
+      },
+      "units": {
+        "title": "By department",
+        "unnamed": "No department named",
+        "people": "{count, plural, one {# person} other {# people}}",
+        "making": "The pay of the workshop goes into the cost of its products when you close the month."
+      },
+      "kinds": {
+        "sales": "sales",
+        "making": "production",
+        "office": "office and management"
+      },
+      "lines": {
+        "show": "Show the entries",
+        "hide": "Hide the entries",
+        "document": "Open the document",
+        "debit": "Debit",
+        "credit": "Credit",
+        "what": "For what",
+        "sum": "Sum, ₼"
+      },
+      "names": {
+        "text": "Names and salaries stay in Personnel. They are seen by whoever has salaries open.",
+        "open": "Who got how much?"
       }
     }
   },
@@ -55658,7 +55749,10 @@
       "ORDER_OVER": "This is more than is left in the order. If more were made, confirm it.",
       "PRODUCTION_ORDER_NOT_FOUND": "This order of the workshop was not found or is cancelled.",
       "PROCUREMENT_OFF": "«Purchasing» is not open to you.",
-      "SUPPLY_RULES": "Check the figures: something is not right"
+      "SUPPLY_RULES": "Check the figures: something is not right",
+      "WAGES_OWNED": "This entry came from Personnel. It changes when the month is opened again there.",
+      "WAGES_NOT_FOUND": "There is no such month in the books.",
+      "WAGES_WRONG": "The sums of the month do not add up. Refresh the pay page in Personnel."
     }
   },
   "erpReports": {
@@ -57047,6 +57141,18 @@
       "medicalCompany": "Medical, company",
       "writ": "Writs, alimony",
       "held": "Other deductions"
+    },
+    "own": {
+      "about": "The month is written by one document: the expense by department, what is owed to people and to the State. Names and salaries are not passed on.",
+      "send": "Write into the books",
+      "which": "Which organization?",
+      "sent": "Written into the books",
+      "sentAbout": "A month is written once. If it is opened again, the entry is taken back by itself.",
+      "open": "Open in the books",
+      "closed": "The month is closed in the books till {day}. The accountant opens it there first.",
+      "file": "Need a file for another program?",
+      "changed": "You changed what a department does. The books still hold the earlier entry.",
+      "again": "Write again"
     }
   },
   "personnelPayroll": {
@@ -57458,7 +57564,14 @@
       "PAYROLL_ADJUSTED": "The difference of this month stands in a later one, so it cannot be opened.",
       "PAYROLL_ORDER_SENT": "A payment order is on its way already. Cancel it in Finance first.",
       "PAYROLL_ORDERS_MADE": "The drafts exist already.",
-      "PAYROLL_FINANCE_FORBIDDEN": "You may not write to Finance."
+      "PAYROLL_FINANCE_FORBIDDEN": "You may not write to Finance.",
+      "PAYROLL_BOOKS_UNITS": "First say what each department does",
+      "PAYROLL_BOOKS_CURRENCY": "Somebody's pay is not in manats. The accountant writes such a month",
+      "PAYROLL_BOOKS_EMPTY": "There is nothing to write for this month",
+      "PAYROLL_BOOKS_OFF": "The company does not have Accounting",
+      "PAYROLL_BOOKS_ENTITY": "Choose the organization",
+      "PAYROLL_BOOKS_CLOSED": "This month is closed in the books. The accountant opens it first",
+      "PAYROLL_BOOKS_REFUSED": "The books did not take the entry. Ask the accountant to look at the chart of accounts"
     }
   },
   "payslip": {

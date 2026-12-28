@@ -822,7 +822,8 @@
     "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı",
     "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir",
     "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın",
-    "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu"
+    "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu",
+    "accountingWages": "Aylar üzrə işçilərə və dövlətə borc"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1501,7 +1502,8 @@
     "accountingExpressCheck": "Ekspress-yoxlama",
     "warehouseProduction": "İstehsaldan anbara",
     "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
-    "warehouseSupply": "Nə qurtarır?"
+    "warehouseSupply": "Nə qurtarır?",
+    "accountingWages": "Əmək haqqı"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44935,6 +44937,21 @@
           "text": "Bir sorğu gedir. Təchizat sifariş verir, mal isə «Artıq yoldadır» bölməsinə keçir."
         },
         "trouble": "Düz təklif etmir? Malı açın: orada neçə günlük ehtiyat saxlanacağı, neçə gün yolda olduğu və qutuda neçə olduğu seçilir."
+      },
+      "wages": {
+        "one": {
+          "name": "Əmək haqqı özü gəlir",
+          "text": "Kadrlar ayı təsdiqləyir və bir düymə ilə mühasibata yazır. Burada əl ilə yazmaq lazım deyil."
+        },
+        "two": {
+          "name": "Kimə borcumuz var?",
+          "text": "İşçilərə və dövlətə. Bankdan ödəyəndə borc burada özü azalır."
+        },
+        "three": {
+          "name": "Bu kimin xərcidir?",
+          "text": "Şöbədən asılıdır: satış, ofis və ya sex. Sexin maaşı məhsulların maya dəyərinə daxil olur."
+        },
+        "trouble": "Məbləğ düz deyil? Kadrlar ayı yenidən açsın: yazı buradan özü çıxacaq və yeni məbləğlə qayıdacaq."
       }
     },
     "start": {
@@ -47489,6 +47506,10 @@
         "bank_out": "{party}: bankdan ödəniş",
         "cash_in": "{party}: kassaya pul gəldi",
         "cash_out": "{party}: kassadan ödəniş"
+      },
+      "wages": {
+        "text": "Bu, ayın əmək haqqıdır, onu Kadrlar yazıb. Burada yalnız baxmaq olar.",
+        "open": "«Əmək haqqı»nı aç"
       }
     },
     "ledger": {
@@ -51481,6 +51502,76 @@
           "supplier": "Təminat mənbəyi",
           "group": "Vəziyyət"
         }
+      }
+    },
+    "wages": {
+      "name": "Əmək haqqı",
+      "titleOf": "Əmək haqqı, {month}",
+      "from": "{day} Kadrlardan gəlib, sənəd {number}. Yazan: {name}",
+      "about": "Kadrlarda təsdiqlənmiş aylar: işçilərə və dövlətə nə qədər borc var",
+      "months": "Aylar",
+      "paid": "ödənilib",
+      "owed": "ödənilməlidir",
+      "part": "{sum} məbləğindən qalıb",
+      "none": {
+        "title": "Hələ heç bir ay yazılmayıb",
+        "text": "Kadrlarda maaş təsdiqlənəndə və «Mühasibata yaz» basılanda ay burada görünəcək.",
+        "open": "Kadrlarda əmək haqqını aç"
+      },
+      "expense": {
+        "name": "Şirkətin xərci",
+        "text": "maaş {gross} və şirkətin sığorta payı {company}",
+        "parts": {
+          "people": "işçilərə",
+          "state": "dövlətə",
+          "others": "icra vərəqəsi və digər tutulmalar"
+        }
+      },
+      "people": {
+        "name": "Əməkdaşlara verilməlidir",
+        "text": "{count} nəfər, əlinə çatan məbləğ",
+        "done": "{sum} ödənilib, borc bağlanıb",
+        "pay": "Əməkdaşlara ödə"
+      },
+      "state": {
+        "name": "Dövlətə verilməlidir",
+        "text": "gəlir vergisi və sığorta haqları",
+        "done": "{sum} ödənilib, borc bağlanıb",
+        "pay": "Vergi və ya sığorta ödə",
+        "which": "Hansı vergi və ya sığorta?",
+        "one": "Ödə",
+        "fromPeople": "işçidən",
+        "fromCompany": "şirkətdən",
+        "kinds": {
+          "income": "Gəlir vergisi",
+          "social": "DSMF",
+          "unemployment": "İşsizlik sığortası",
+          "medical": "Tibbi sığorta"
+        }
+      },
+      "units": {
+        "title": "Şöbələr üzrə",
+        "unnamed": "Şöbəsi yazılmayıb",
+        "people": "{count} nəfər",
+        "making": "Sexin maaşı ayı bağlayanda məhsulların maya dəyərinə daxil olacaq."
+      },
+      "kinds": {
+        "sales": "satış",
+        "making": "istehsal",
+        "office": "ofis və idarəetmə"
+      },
+      "lines": {
+        "show": "Müxabirləşmələri göstər",
+        "hide": "Müxabirləşmələri gizlət",
+        "document": "Sənədi aç",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "what": "Nə üçün",
+        "sum": "Məbləğ, ₼"
+      },
+      "names": {
+        "text": "Adlar və maaşlar Kadrlarda qalır. Onları maaşlar açıq olan şəxs görür.",
+        "open": "Kim nə qədər alıb?"
       }
     }
   },
@@ -55654,7 +55745,10 @@
       "ORDER_OVER": "Bu, sifarişdə qalandan çoxdur. Artıq düzəldilibsə, təsdiq edin.",
       "PRODUCTION_ORDER_NOT_FOUND": "Sexin bu sifarişi tapılmadı və ya ləğv olunub.",
       "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil.",
-      "SUPPLY_RULES": "Rəqəmləri yoxlayın: nəsə düz yazılmayıb"
+      "SUPPLY_RULES": "Rəqəmləri yoxlayın: nəsə düz yazılmayıb",
+      "WAGES_OWNED": "Bu yazı Kadrlardan gəlib. Orada ayı yenidən açanda dəyişir.",
+      "WAGES_NOT_FOUND": "Mühasibatda belə ay yoxdur.",
+      "WAGES_WRONG": "Ayın məbləğləri düz gəlmir. Kadrlarda «Əmək haqqı» səhifəsini yeniləyin."
     }
   },
   "erpReports": {
@@ -57043,6 +57137,18 @@
       "medicalCompany": "Tibbi sığorta, şirkətin payı",
       "writ": "İcra sənədləri, aliment",
       "held": "Digər tutulmalar"
+    },
+    "own": {
+      "about": "Ay bir sənədlə yazılacaq: şöbələr üzrə xərc, işçilərə və dövlətə borc. Adlar və maaşlar göndərilmir.",
+      "send": "Mühasibata yaz",
+      "which": "Hansı təşkilata?",
+      "sent": "Mühasibata yazılıb",
+      "sentAbout": "Ay bir dəfə yazılır. Onu yenidən açsanız, yazı özü geri götürülür.",
+      "open": "Mühasibatda aç",
+      "closed": "Bu ay mühasibatda {day} tarixinə qədər bağlanıb. Onu burada açmaq üçün əvvəlcə mühasib açmalıdır.",
+      "file": "Başqa proqram üçün fayl lazımdır?",
+      "changed": "Şöbənin nə ilə məşğul olduğunu dəyişmisiniz. Mühasibatda hələ əvvəlki yazıdır.",
+      "again": "Yenidən yaz"
     }
   },
   "personnelPayroll": {
@@ -57454,7 +57560,14 @@
       "PAYROLL_ADJUSTED": "Bu ayın fərqi artıq növbəti aya yazılıb, ona görə açılmır.",
       "PAYROLL_ORDER_SENT": "Ödəniş tapşırığı artıq təsdiqə gedib. Əvvəlcə onu «Maliyyə»də ləğv edin.",
       "PAYROLL_ORDERS_MADE": "Qaralamalar artıq yaradılıb.",
-      "PAYROLL_FINANCE_FORBIDDEN": "«Maliyyə»yə yazmaq hüququnuz yoxdur."
+      "PAYROLL_FINANCE_FORBIDDEN": "«Maliyyə»yə yazmaq hüququnuz yoxdur.",
+      "PAYROLL_BOOKS_UNITS": "Əvvəlcə hər şöbənin nə ilə məşğul olduğunu yazın",
+      "PAYROLL_BOOKS_CURRENCY": "Kiminsə maaşı manatla deyil. Belə ayı mühasib özü yazır",
+      "PAYROLL_BOOKS_EMPTY": "Bu ayda yazılacaq heç nə yoxdur",
+      "PAYROLL_BOOKS_OFF": "Şirkətdə «Mühasibat» qoşulmayıb",
+      "PAYROLL_BOOKS_ENTITY": "Təşkilatı seçin",
+      "PAYROLL_BOOKS_CLOSED": "Bu ay mühasibatda bağlanıb. Əvvəlcə onu mühasib açmalıdır",
+      "PAYROLL_BOOKS_REFUSED": "Mühasibat yazını qəbul etmədi. Mühasib hesablar planını yoxlasın"
     }
   },
   "payslip": {
