@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowDown, Check, Hand, Loader2, PackageCheck, Plus, Send, ShoppingCart, Truck } from "lucide-react"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
+import { RecordWay } from "@/components/record-card/way"
 import { cn } from "@/lib/utils"
 import { bandActs, daysTo, isLate, isOpen, liveOrders, orderToOpen, quoteTotal, type RequestAct, type RequestDetail, type RequestGroup, type RequestQuote } from "./model"
 
@@ -28,8 +29,7 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
   const tc = useTranslations("procurement.common")
   const locale = useLocale()
   const { day } = useCardDays()
-  const way = useRef<HTMLOListElement>(null), band = useRef<HTMLElement>(null)
-  useEffect(() => { const list = way.current, here = list?.querySelector<HTMLElement>("[aria-current]"); if (list && here) list.scrollLeft = here.offsetLeft - (list.clientWidth - here.offsetWidth) / 2 }, [request.status])
+  const band = useRef<HTMLElement>(null)
   // A supplier is chosen far down the page: the question about it is asked here.
   useEffect(() => { if (asking) band.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }) }, [asking])
 
@@ -129,25 +129,8 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
           </dl>
         </div>
       </div>
-      <ol ref={way} className="relative flex gap-[3px] overflow-x-auto bg-black/20 [scrollbar-width:none]" aria-label={t("way")}>
-        {stages.map((stage, index) => {
-          const here = index === current
-          return (
-            <li
-              key={stage.key} aria-current={here ? "step" : undefined} data-stage={stage.key}
-              className={cn(
-                "-mr-[11px] flex min-h-[56px] min-w-[7.4rem] flex-1 flex-col items-center justify-center bg-white/[0.07] px-4 py-1.5 text-center text-[12px] font-semibold leading-tight text-[#dcc9ba] last:mr-0 @[760px]:text-sm",
-                index === 0 ? "[clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%)]" : index === stages.length - 1 ? "[clip-path:polygon(0_0,100%_0,100%_100%,0_100%,11px_50%)]" : "[clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)]",
-                here && "bg-[#ffdcc4] text-[#6b2703]",
-              )}
-            >
-              {/* A cancelled request did not go through the steps in between: they are not ticked. */}
-              <span className="flex items-center gap-1.5">{index < current && (!ended || stage.at) && <Check className="h-4 w-4 shrink-0" aria-hidden />}{t(`stage.${stage.key}`)}</span>
-              {stage.at && <span className="text-[11px] font-medium opacity-85 @[760px]:text-xs">{day(stage.at)}</span>}
-            </li>
-          )
-        })}
-      </ol>
+      {/* A cancelled request did not go through the steps in between: they are not ticked. */}
+      <RecordWay label={t("way")} current={current} stages={stages.map((stage, index) => ({ key: stage.key, label: t(`stage.${stage.key}`), day: day(stage.at), passed: index < current && (!ended || Boolean(stage.at)) }))} />
     </section>
   )
 }
