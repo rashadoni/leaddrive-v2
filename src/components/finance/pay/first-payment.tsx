@@ -10,7 +10,7 @@ import { PAY_TONE, usePayWords } from "./kit"
 
 const WAYS = [
   { id: "file", href: "/finance/pay/new?read=1", icon: "/icons/modules/davinci.svg" },
-  { id: "eqaime", href: "/finance?tab=e-qaime", icon: "/icons/documents/pdf.svg" },
+  { id: "eqaime", href: "/finance/e-qaime", icon: "/icons/documents/pdf.svg" },
   { id: "hand", href: "/finance/pay/new", icon: "/icons/accounting/pay.svg" },
 ] as const
 const SAMPLE = [{ id: "late", tone: "bad", sum: 1416 }, { id: "rent", tone: "good", sum: 2400 }, { id: "net", tone: "good", sum: 177 }] as const

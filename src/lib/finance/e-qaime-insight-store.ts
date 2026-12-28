@@ -4,13 +4,14 @@ import { prisma } from "@/lib/prisma"
 import { readTaxChecks } from "@/lib/clm/counterparty-check-store"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { zoneDay } from "@/lib/sequence-touch-digest"
-import { analyseEQaime, analysisSince, shiftMonths, type AnalysisInvoice, type AnalysisPeriod, type EQaimeAnalysis } from "@/lib/finance/e-qaime-analysis"
+import { analyseEQaime, analysisSince, readPeriod, shiftMonths, type AnalysisInvoice, type AnalysisPeriod, type EQaimeAnalysis } from "@/lib/finance/e-qaime-analysis"
 import { VOEN, eQaimeRisks, type EQaimeRisks } from "@/lib/finance/e-qaime-risks"
 
 /** The newest ones are read; the answer says when there were more. */
 export const INSIGHT_MAX_INVOICES = 10_000
 
-async function calendar(orgId: string, now: Date) {
+/** The organization's own days. */
+export async function eQaimeCalendar(orgId: string, now: Date) {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
   const zone = organizationTimezone(org?.settings) ?? "Asia/Baku"
   return { dayOf: (at: Date) => zoneDay(at, zone).day, today: zoneDay(now, zone).day }
@@ -18,13 +19,14 @@ async function calendar(orgId: string, now: Date) {
 /** A day wider than asked: the invoice's own day is on the organization's calendar and is compared after. */
 const since = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000)
 
-export async function loadEQaimeAnalysis(orgId: string, query: { period: AnalysisPeriod; own: string | null }, now = new Date()): Promise<EQaimeAnalysis & { capped: boolean }> {
-  const { dayOf, today } = await calendar(orgId, now)
+export async function loadEQaimeAnalysis(orgId: string, query: { period: string | null; own: string | null }, now = new Date()): Promise<EQaimeAnalysis & { period: AnalysisPeriod; capped: boolean }> {
+  const { dayOf, today } = await eQaimeCalendar(orgId, now)
+  const period = readPeriod(query.period, today)
   const rows: Array<{
     id: string; serialNumber: string; direction: string; kind: string | null; status: string; issuedAt: Date
     counterpartyVoen: string | null; counterpartyName: string; netAmount: Prisma.Decimal; vatAmount: Prisma.Decimal; items: unknown
   }> = await prisma.eQaimeInvoice.findMany({
-    where: { organizationId: orgId, ...(query.own ? { ownVoen: query.own } : {}), issuedAt: { gte: since(analysisSince(query.period, today)) } },
+    where: { organizationId: orgId, ...(query.own ? { ownVoen: query.own } : {}), issuedAt: { gte: since(analysisSince(period, today)) } },
     select: { id: true, serialNumber: true, direction: true, kind: true, status: true, issuedAt: true, counterpartyVoen: true, counterpartyName: true, netAmount: true, vatAmount: true, items: true },
     orderBy: [{ issuedAt: "desc" }, { id: "asc" }],
     take: INSIGHT_MAX_INVOICES + 1,
@@ -34,11 +36,11 @@ export async function loadEQaimeAnalysis(orgId: string, query: { period: Analysi
     counterpartyVoen: row.counterpartyVoen, counterpartyName: row.counterpartyName, net: row.netAmount.toString(), vat: row.vatAmount.toString(),
     items: Array.isArray(row.items) ? (row.items as AnalysisInvoice["items"]) : [],
   }))
-  return { ...analyseEQaime(invoices, query.period, today), capped: rows.length > INSIGHT_MAX_INVOICES }
+  return { ...analyseEQaime(invoices, period, today), period, capped: rows.length > INSIGHT_MAX_INVOICES }
 }
 
 export async function loadEQaimeRisks(orgId: string, query: { own: string | null }, now = new Date()): Promise<EQaimeRisks & { capped: boolean }> {
-  const { dayOf, today } = await calendar(orgId, now)
+  const { dayOf, today } = await eQaimeCalendar(orgId, now)
   const where = { organizationId: orgId, ...(query.own ? { ownVoen: query.own } : {}) }
   const [rows, companies]: [
     Array<{ direction: string; kind: string | null; status: string; issuedAt: Date; counterpartyVoen: string | null; counterpartyName: string; netAmount: Prisma.Decimal; vatAmount: Prisma.Decimal }>,

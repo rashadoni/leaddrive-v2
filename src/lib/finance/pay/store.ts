@@ -128,6 +128,21 @@ export function billRow(bill: StoredBill, scene: PayScene, reader: PayReader, or
   }
 }
 
+/** These bills as «Biz ödəyirik» shows them, by their id: another screen says of a payment what that list says. */
+export async function loadBillRows(reader: PayReader, ids: readonly string[], now = new Date()): Promise<Map<string, PayRow>> {
+  if (ids.length === 0) return new Map()
+  const { orgId } = reader
+  const [scene, bills, linked, held] = await Promise.all([
+    payScene(orgId, now),
+    prisma.bill.findMany({ where: { organizationId: orgId, id: { in: [...ids] } }, select: BILL_SELECT }) as Promise<StoredBill[]>,
+    prisma.paymentOrder.findMany({ where: { organizationId: orgId, billId: { in: [...ids] }, status: { in: ["pending_approval", "approved"] } }, select: { billId: true, status: true, approvedAt: true, approvedBy: true } }) as Promise<Pending[]>,
+    billsInBooks(orgId, ids),
+  ])
+  await nameThem(scene, orgId, [...bills.flatMap((bill) => [bill.approvedBy, bill.refusedBy]), ...linked.map((order) => order.approvedBy)])
+  const beside = new Map(linked.map((order) => [order.billId!, order]))
+  return new Map(bills.map((bill) => [bill.id, billRow(bill, scene, reader, beside.get(bill.id) ?? null, held.get(bill.id) ?? null)]))
+}
+
 export function orderRow(order: StoredOrder, scene: PayScene, reader: PayReader): PayRow {
   const state = order.status === "rejected" ? "refused" as const : order.status === "pending_approval" ? "asked" as const : order.status === "draft" ? "none" as const : "given" as const
   const paid = order.status === "executed"
