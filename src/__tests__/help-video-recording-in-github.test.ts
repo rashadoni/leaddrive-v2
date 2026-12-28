@@ -108,6 +108,45 @@ describe("a film made again", () => {
   })
 })
 
+describe("the films of a run", () => {
+  // `gh` answers as GitHub does: what a run ended as, its machines, and a film for every artifact asked of it.
+  const taken = (run: string, jobs: string) => {
+    const root = mkdtempSync(join(tmpdir(), "run-"))
+    try {
+      writeFileSync(join(root, "gh"), `#!/bin/bash
+case "$*" in
+  *"/jobs?"*) printf '%s' "$JOBS" ;;
+  "api "*) echo "$RUN" ;;
+  "run download "*) mkdir -p "$7"; echo film > "$7/$5" ;;
+esac
+`, { mode: 0o755 })
+      const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, GITHUB_REPOSITORY: "a/b", RUN: run, JOBS: jobs }
+      try {
+        const said = execFileSync("bash", ["scripts/help-videos/films-of-run.sh", "7", join(root, "films")], { env, encoding: "utf8" })
+        return { said: said.trim(), films: readdirSync(join(root, "films")).sort() }
+      } catch (error) { return { said: String((error as { stdout: string }).stdout).trim(), films: null } }
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+  const main = ".github/workflows/record-personnel-lessons.yml main completed"
+  const jobs = "Voice az-x-1 success\nVoice en-x-1 success\nVoice ru-x-1 success\nFilm az-x-1 success\nFilm en-x-1 failure\nFilm ru-x-1 success\n"
+
+  it("a green run gives its whole set, a partly failed one only what passed", () => {
+    expect(taken(`${main} success`, "")).toEqual({ said: "", films: ["films"] })
+    expect(taken(`${main} failure`, jobs)).toEqual({ said: "LEFT OUT 7 en-x-1: its films did not pass", films: ["part-az-x-1", "part-ru-x-1"] })
+  })
+  it("a silent rehearsal, a cancelled run, another branch and a run where nothing passed give nothing", () => {
+    expect(taken(`${main} failure`, "Film az-x-1 success\nFilm en-x-1 failure\n").films).toBeNull()
+    expect(taken(`${main} cancelled`, jobs).films).toBeNull()
+    expect(taken(`${main.replace(" main ", " claude/x ")} success`, jobs).films).toBeNull()
+    expect(taken(`${main} failure`, "Voice en-x-1 success\nFilm en-x-1 failure\n").said).toContain("no machine of 7 finished its films")
+  })
+  it("the publishing takes a run's films only this way", () => {
+    const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
+    expect(workflow).toContain('bash scripts/help-videos/films-of-run.sh "$run" "films-$run"')
+    expect(workflow).not.toContain("gh run download")
+  })
+})
+
 describe("the voice and the camera", () => {
   it("each machine is given the voice of the very lessons it films", () => {
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")

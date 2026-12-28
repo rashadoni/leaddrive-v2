@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films, and a film made again is taken from the run named later. Leave empty for brought films"
+        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films, and a film made again is taken from the run named later. A partly failed run gives the films of its good machines. Leave empty for brought films"
         required: false
         default: ""
         type: string
@@ -79,10 +79,6 @@ jobs:
           fi
           [[ "$VERSION" =~ ^20[0-9]{6}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::version must look like 20261223-name"; exit 1; }
           ! grep -qF "\"$VERSION\"" src/content/help/video-assets.ts || { echo "::error::the site already uses this version"; exit 1; }
-          for run in $RUN_ID; do
-            said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .conclusion] | join(" ")')"
-            [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::$run is not a finished recording from main: $said"; exit 1; }
-          done
       - name: A key for the brought films
         id: key
         if: inputs.brought
@@ -109,7 +105,7 @@ jobs:
             node scripts/help-videos/brought-films.mjs films
           fi
           for run in $RUN_ID; do
-            gh run download "$run" --name films --dir "films-$run"
+            bash scripts/help-videos/films-of-run.sh "$run" "films-$run"
             # A film made again is in two of the runs: the person who named them put the better take last.
             for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || echo "AGAIN ${film##*/}: the one of $run is taken"; mv -f -- "$film" films/; done
           done
