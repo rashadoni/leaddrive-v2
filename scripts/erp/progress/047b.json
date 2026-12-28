@@ -1,0 +1,59 @@
+{
+ "key": "047b",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/047b-output-cost-at-month-close",
+  "taken_at": "2026-12-28",
+  "history": [
+   {
+    "date": "2026-12-28",
+    "what": "take",
+    "branch": "erp/047b-output-cost-at-month-close"
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-28",
+    "what": "step",
+    "step": 7
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ }
+}

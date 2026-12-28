@@ -4163,6 +4163,116 @@
    }
   },
   {
+   "id": "B-601",
+   "slug": "u2-B-601",
+   "title": "Как держать запас товара",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
+   "status": "not_started"
+  },
+  {
+   "id": "B-602",
+   "slug": "u2-B-602",
+   "title": "Сколько уходит в день",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
+   "status": "not_started"
+  },
+  {
+   "id": "B-603",
+   "slug": "u2-B-603",
+   "title": "Минимальный и максимальный запас",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
+   "status": "not_started"
+  },
+  {
+   "id": "B-604",
+   "slug": "u2-B-604",
+   "title": "Что уже едет и сколько едет",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
+   "status": "not_started"
+  },
+  {
+   "id": "B-605",
+   "slug": "u2-B-605",
+   "title": "Состояния товара и полоса дней",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
+   "status": "not_started"
+  },
+  {
+   "id": "B-606",
+   "slug": "u2-B-606",
+   "title": "Сколько заказать, целыми упаковками",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
+   "status": "not_started"
+  },
+  {
+   "id": "B-607",
+   "slug": "u2-B-607",
+   "title": "Одна заявка в «Закупки»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
+   "status": "not_started"
+  },
+  {
+   "id": "B-608",
+   "slug": "u2-B-608",
+   "title": "Настройка запаса у товара",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
+   "status": "not_started"
+  },
+  {
+   "id": "B-609",
+   "slug": "u2-B-609",
+   "title": "Кто видит и кто отправляет",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
+   "status": "not_started"
+  },
+  {
+   "id": "B-610",
+   "slug": "u2-B-610",
+   "title": "Панель склада и утреннее уведомление",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
+   "status": "not_started"
+  },
+  {
    "id": "B-501",
    "slug": "u2-B-501",
    "title": "Стоимость расхода «По средней» при проведении",
@@ -4284,7 +4394,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-511а",
@@ -4295,7 +4405,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-512",
@@ -4306,7 +4416,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-513",
@@ -4317,7 +4427,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-514",
@@ -4328,7 +4438,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-515",
@@ -4339,7 +4449,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-516",
@@ -4350,7 +4460,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-517",
@@ -4361,7 +4471,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-518",
@@ -4372,7 +4482,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-704",
@@ -9782,7 +9892,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.17",
@@ -9793,7 +9903,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.18",
@@ -9804,7 +9914,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-5.10.1",
@@ -10933,6 +11043,105 @@
    "blocked_by": [],
    "text_hash": "8be02e22c9ad3d6e977286416ae938c587afbe44df1732a3b8b879af8a060ca2",
    "status": "blocked_to_look"
+  },
+  {
+   "id": "D-11.1",
+   "slug": "u4-D-11.1",
+   "title": "Месяц зарплаты одним документом",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.2",
+   "slug": "u4-D-11.2",
+   "title": "Чей расход: счёт по делу отдела",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.3",
+   "slug": "u4-D-11.3",
+   "title": "Взносы компании",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.4",
+   "slug": "u4-D-11.4",
+   "title": "Удержания с людей",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.5",
+   "slug": "u4-D-11.5",
+   "title": "Без имён и окладов",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.6",
+   "slug": "u4-D-11.6",
+   "title": "Запись снимается и возвращается сама",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.7",
+   "slug": "u4-D-11.7",
+   "title": "Сколько ещё должны",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.8",
+   "slug": "u4-D-11.8",
+   "title": "Зарплата цеха в стоимости изделий",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
+   "status": "not_started"
+  },
+  {
+   "id": "D-11.9",
+   "slug": "u4-D-11.9",
+   "title": "Страница «Зарплата»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
+   "status": "not_started"
   }
  ]
 }

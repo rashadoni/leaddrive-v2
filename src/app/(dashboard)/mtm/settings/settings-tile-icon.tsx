@@ -185,6 +185,13 @@ const ICONS = {
       <path d="M16 26l8 8M20 22l8 8" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
     </>
   ),
+  stand: (
+    <>
+      <path d="M9 4h30v11H9z" fill={O} /><path d="M14 8h20M14 11.500h12" stroke="#fff" strokeWidth="2" />
+      <path d="M11 15h26v29H11z" fill={LT} /><path d="M11 25h26M11 35h26" stroke={N} strokeWidth="3" />
+      <rect x="14" y="17" width="5" height="7" rx="1" fill={Y} /><rect x="22" y="17" width="5" height="7" rx="1" fill={R} /><rect x="29" y="27" width="5" height="7" rx="1" fill={G} /><rect x="15" y="27" width="5" height="7" rx="1" fill={B} />
+    </>
+  ),
   shelf: (
     <>
       <rect x="5" y="6" width="38" height="36" rx="4" fill={LT} /><path d="M5 18h38M5 30h38" stroke={N} strokeWidth="3" />
