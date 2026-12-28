@@ -133,6 +133,8 @@ describe.skipIf(!databaseUrl)("the wages of a month in the books, on a real Post
       await prisma.mtmPayrollSlip.upsert({ where: { organizationId_runId_agentId: { organizationId: ORG, runId: run.id, agentId } }, create: { organizationId: ORG, runId: run.id, agentId, slip: sealed, updatedBy: `admin-${ORG}` }, update: { slip: sealed } })
     }
   })
+  /** «Bu şöbə nə edir?»: answered once for the company. */
+  const does = async (answers: Record<string, "sales" | "making" | "office"> = { "Satış": "sales", Sex: "making", Ofis: "office" }) => { good(await call(units.PUT(req(`${PAYROLL}/books`, "PUT", { units: answers }), ctx({})))) }
   const press = (month: string, legalEntityId?: string) => call(entry.POST(req(`${PAYROLL}/books/entry`, "POST", { month, ...(legalEntityId ? { legalEntityId } : {}) }), ctx({})))
   const stands = async (month: string) => good<PayrollEntryView>(await call(entry.GET(req(`${PAYROLL}/books/entry?month=${month}`), ctx({}))))
   const again = (month: string) => call(reopen.POST(req(`${PAYROLL}/reopen`, "POST", { month, reason: "Səhv düzəldilir" }), ctx({})))
@@ -224,7 +226,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await stands(month)).toMatchObject({ available: true, written: false, changed: false, closed: null })
     // Nobody has said yet what the units do.
     expect(refused(await press(month))).toBe("MTM_ATTENDANCE_PAYROLL_BOOKS_UNITS")
-    good(await call(units.PUT(req(`${PAYROLL}/books`, "PUT", { units: { "Satış": "sales", Sex: "making", Ofis: "office" } }), ctx({}))))
+    await does()
     good(await press(month))
     const { wages: written, lines } = await read(month)
     const booked = (await entries(written.documentId)).map((one) => one.join(" "))
@@ -251,6 +253,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u4-D-11.5 the organization is asked where there are several, and only whoever approves the pay writes it", async () => {
     as("admin")
     const legalEntityId = await firm(), month = back(6)
+    await does()
     await approve(month, people())
     expect(refused(await press(month))).toBe("MTM_ATTENDANCE_PAYROLL_BOOKS_ENTITY")
     expect(refused(await press(month, "other-ld"))).toBe("MTM_ATTENDANCE_PAYROLL_BOOKS_ENTITY")
@@ -265,18 +268,19 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u4-D-11.6 the month opened again leaves the books by itself and comes back in the same document; by hand the entry is only read, and a closed month waits for the accountant", async () => {
     as("admin")
     const legalEntityId = await firm(), month = back(7), slips = people()
+    await does()
     await approve(month, slips); good(await press(month, legalEntityId))
     const first = (await read(month)).wages
     const byHand = { updatedAt: new Date().toISOString(), legalEntityId, date: `${last(month)}T12:00:00`, content: "x", comment: "", lines: [{ debit: "721.05", credit: "533.01", amount: "1", content: "", debitAbout: [], creditAbout: [] }] }
     expect(refused(await call(operation.PATCH(req(`${ACCOUNTING}/operations/${first.documentId}`, "PATCH", byHand), ctx({ id: first.documentId }))))).toBe("WAGES_OWNED")
     expect(refused(await call(marking.POST(req(`${ACCOUNTING}/operations/${first.documentId}/mark`, "POST", { marked: true }), ctx({ id: first.documentId }))))).toBe("WAGES_OWNED")
     // «Bu şöbə nə edir?» was answered anew: the books are told of it by the same button.
-    good(await call(units.PUT(req(`${PAYROLL}/books`, "PUT", { units: { Ofis: "sales" } }), ctx({}))))
+    await does({ Ofis: "sales" })
     expect(await stands(month)).toMatchObject({ written: true, changed: true })
     good(await press(month))
     expect((await entries(first.documentId)).filter(([debit]) => debit === "721.04")).toEqual([])
     expect(await stands(month)).toMatchObject({ written: true, changed: false })
-    good(await call(units.PUT(req(`${PAYROLL}/books`, "PUT", { units: { Ofis: "office" } }), ctx({}))))
+    await does()
     good(await again(month))
     expect((await listed(legalEntityId)).months).toEqual([])
     expect(good<{ operation: OperationCard }>(await call(operation.GET(req(`${ACCOUNTING}/operations/${first.documentId}`), ctx({ id: first.documentId })))).operation.state).toBe("marked")
@@ -294,17 +298,20 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first", async () => {
     as("admin")
     const legalEntityId = await firm(), older = back(9), newer = back(8)
+    await does()
     await rls.runWithRlsBypass(() => prisma.bankAccount.create({ data: { organizationId: ORG, id: `bank-${count}`, legalEntityId, bankName: "Nümunə Bank", accountName: "Əsas hesab", accountNumber: `AZ${count}`, currency: "AZN" } }))
     for (const month of [older, newer]) { await approve(month, people()); good(await press(month, legalEntityId)) }
     expect((await listed(legalEntityId)).months.map((one) => [one.month, one.peopleLeft, one.stateLeft])).toEqual([[newer, "5738.00", "2117.00"], [older, "5738.00", "2117.00"]])
     await pay(legalEntityId, "other_out", "533.01", "6000", last(newer))
     await pay(legalEntityId, "tax", "521.01", "82", last(newer)); await pay(legalEntityId, "tax", "522.01", "1085", last(newer))
     expect((await listed(legalEntityId)).months.map((one) => [one.month, one.peopleLeft, one.stateLeft])).toEqual([[newer, "5476.00", "2117.00"], [older, "0.00", "950.00"]])
+    expect((await read(older)).wages.state).toContainEqual({ account: "522.01", sum: "1085.00", left: "0.00" })
   })
 
   it("u4-D-11.8 the pay of the workshop goes into the cost of what it made, and a month of pay written late asks to close anew", async () => {
     as("admin")
     const legalEntityId = await firm(), month = back(10), supplier = `party-${count}`, day = `${month}-10T12:00:00`
+    await does()
     await rls.runWithRlsBypass(async () => {
       await prisma.company.create({ data: { organizationId: ORG, id: supplier, name: "LD Təchizatçı MMC" } })
       for (const [id, erpKind] of [["steel", "goods"], ["shelf", null]] as const) await prisma.product.create({ data: { organizationId: ORG, id, name: id === "steel" ? "Polad" : "Metal rəf", unit: "ədəd", erpKind, price: 1 } })

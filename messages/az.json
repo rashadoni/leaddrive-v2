@@ -51176,7 +51176,7 @@
     "wages": {
       "name": "Əmək haqqı",
       "titleOf": "Əmək haqqı, {month}",
-      "from": "Kadrlardan gəlib, sənəd {number}. Yazan: {name}",
+      "from": "{day} Kadrlardan gəlib, sənəd {number}. Yazan: {name}",
       "about": "Kadrlarda təsdiqlənmiş aylar: işçilərə və dövlətə nə qədər borc var",
       "months": "Aylar",
       "paid": "ödənilib",
@@ -51189,7 +51189,12 @@
       },
       "expense": {
         "name": "Şirkətin xərci",
-        "text": "maaş {gross} və şirkətin sığorta payı {company}"
+        "text": "maaş {gross} və şirkətin sığorta payı {company}",
+        "parts": {
+          "people": "işçilərə",
+          "state": "dövlətə",
+          "others": "icra vərəqəsi və digər tutulmalar"
+        }
       },
       "people": {
         "name": "Əməkdaşlara verilməlidir",
@@ -51201,7 +51206,17 @@
         "name": "Dövlətə verilməlidir",
         "text": "gəlir vergisi və sığorta haqları",
         "done": "{sum} ödənilib, borc bağlanıb",
-        "pay": "Vergi və ya sığorta ödə"
+        "pay": "Vergi və ya sığorta ödə",
+        "which": "Hansı vergi və ya sığorta?",
+        "one": "Ödə",
+        "fromPeople": "işçidən",
+        "fromCompany": "şirkətdən",
+        "kinds": {
+          "income": "Gəlir vergisi",
+          "social": "DSMF",
+          "unemployment": "İşsizlik sığortası",
+          "medical": "Tibbi sığorta"
+        }
       },
       "units": {
         "title": "Şöbələr üzrə",
@@ -51224,9 +51239,8 @@
         "sum": "Məbləğ, ₼"
       },
       "names": {
-        "title": "Kim nə qədər alıb?",
         "text": "Adlar və maaşlar Kadrlarda qalır. Onları maaşlar açıq olan şəxs görür.",
-        "open": "Kadrlarda aç"
+        "open": "Kim nə qədər alıb?"
       }
     }
   },

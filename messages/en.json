@@ -51180,7 +51180,7 @@
     "wages": {
       "name": "Wages",
       "titleOf": "Wages for {month}",
-      "from": "Came from Personnel, document {number}. Written by {name}",
+      "from": "Came from Personnel on {day}, document {number}. Written by {name}",
       "about": "Months approved in Personnel: what is owed to people and to the State",
       "months": "Months",
       "paid": "paid",
@@ -51193,7 +51193,12 @@
       },
       "expense": {
         "name": "Expense of the company",
-        "text": "pay {gross} and the company's insurance {company}"
+        "text": "pay {gross} and the company's insurance {company}",
+        "parts": {
+          "people": "to people",
+          "state": "to the State",
+          "others": "held by writs and other"
+        }
       },
       "people": {
         "name": "Owed to employees",
@@ -51205,7 +51210,17 @@
         "name": "Owed to the State",
         "text": "income tax and insurance",
         "done": "{sum} paid, the debt is closed",
-        "pay": "Pay a tax or insurance"
+        "pay": "Pay a tax or insurance",
+        "which": "Which tax or insurance?",
+        "one": "Pay",
+        "fromPeople": "from employees",
+        "fromCompany": "from the company",
+        "kinds": {
+          "income": "Income tax",
+          "social": "Social insurance (DSMF)",
+          "unemployment": "Unemployment insurance",
+          "medical": "Medical insurance"
+        }
       },
       "units": {
         "title": "By department",
@@ -51228,9 +51243,8 @@
         "sum": "Sum, ₼"
       },
       "names": {
-        "title": "Who got how much?",
         "text": "Names and salaries stay in Personnel. They are seen by whoever has salaries open.",
-        "open": "Open in Personnel"
+        "open": "Who got how much?"
       }
     }
   },

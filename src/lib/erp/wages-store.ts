@@ -10,14 +10,14 @@ import { OPERATION_KIND } from "@/lib/erp/documents"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { markOperation, readBalances, readOperation, writeOperation, type OperationLine } from "@/lib/erp/operations-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
-import { leftOf, sameUnits, STATE_ACCOUNTS, WAGE_COST_ITEMS, WAGE_DEBTS, wageDay, wageProblem, type WageArticle, type WageMonthInput, type WageUnit } from "@/lib/erp/wages"
+import { leftOf, sameUnits, STATE_ACCOUNTS, sumOfWages, WAGE_COST_ITEMS, WAGE_DEBTS, wageDay, wageProblem, type WageArticle, type WageMonthInput, type WageUnit } from "@/lib/erp/wages"
 
 const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.money), SCALE.money)
 const first = (month: string) => new Date(`${month}-01T00:00:00.000Z`)
 interface Row { month: Date; legalEntityId: string; documentId: string; people: number; expense: unknown; toPeople: unknown; toState: unknown; toOthers: unknown; units: unknown; sentById: string; sentAt: Date; takenBackAt: Date | null }
 export interface WageMonth {
   month: string; legalEntityId: string; legalEntityName: string; documentId: string; number: string; people: number
-  expense: string; toPeople: string; toState: string; toOthers: string; /** What of it is still to be paid. */ peopleLeft: string; stateLeft: string; units: WageUnit[]; sentByName: string; sentAt: string
+  expense: string; toPeople: string; toState: string; toOthers: string; /** What of it is still to be paid. */ peopleLeft: string; stateLeft: string; /** Income tax and each insurance by its own account: how much, and what of it is left. */ state: { account: string; sum: string; left: string }[]; units: WageUnit[]; sentByName: string; sentAt: string
 }
 
 /** «Əmək haqqı» and «Sığorta xərcləri»: the articles of the program; a person's own of that name is taken as it is. */
@@ -76,13 +76,17 @@ export async function listWages(orgId: string, legalEntityId?: string): Promise<
   const today = (await organizationNow(orgId)).slice(0, 10)
   const rows: Row[] = await prisma.erpWageMonth.findMany({ where: { organizationId: orgId, takenBackAt: null, ...(legalEntityId ? { legalEntityId } : {}) }, orderBy: { month: "desc" }, take: 60 })
   if (!rows.length) return { months: [], today }
-  const entities = new Map((await listLegalEntities(orgId)).map((one) => [one.id, one.name])), left = new Map<string, { people: string; state: string }>()
+  const entities = new Map((await listLegalEntities(orgId)).map((one) => [one.id, one.name])), left = new Map<string, { people: string; state: WageMonth["state"] }>()
+  const taxes: { documentId: string; credit: string; _sum: { amount: unknown } }[] = await prisma.erpOperationLine.groupBy({ by: ["documentId", "credit"], where: { organizationId: orgId, documentId: { in: rows.map((one) => one.documentId) }, credit: { in: [...STATE_ACCOUNTS] } }, _sum: { amount: true } })
+  const taxOf = (documentId: string, account: string) => money(taxes.find((one) => one.documentId === documentId && one.credit === account)?._sum.amount)
   for (const entity of new Set(rows.map((one) => one.legalEntityId))) {
     const own = rows.filter((one) => one.legalEntityId === entity), stands = await readBalances(orgId, { legalEntityId: entity, day: today, codes: [WAGE_DEBTS.people, ...STATE_ACCOUNTS] })
     // Debit less credit: what is owed stands below zero.
-    const owed = (codes: readonly string[]) => fromUnits(-codes.reduce((all, code) => all + toUnits(stands[code], SCALE.money), 0n), SCALE.money)
-    const people = leftOf(owed([WAGE_DEBTS.people]), own.map((one) => money(one.toPeople))), state = leftOf(owed(STATE_ACCOUNTS), own.map((one) => money(one.toState)))
-    own.forEach((one, index) => left.set(one.documentId, { people: people[index], state: state[index] }))
+    const owed = (code: string) => fromUnits(-toUnits(stands[code], SCALE.money), SCALE.money)
+    const people = leftOf(owed(WAGE_DEBTS.people), own.map((one) => money(one.toPeople)))
+    // Every tax by its own account: a payment of one does not close another.
+    const state = STATE_ACCOUNTS.map((account) => ({ account, left: leftOf(owed(account), own.map((one) => taxOf(one.documentId, account))) }))
+    own.forEach((one, index) => left.set(one.documentId, { people: people[index], state: state.map((tax) => ({ account: tax.account, sum: taxOf(one.documentId, tax.account), left: tax.left[index] })).filter((tax) => /[1-9]/.test(tax.sum)) }))
   }
   const [documents, people]: [{ id: string; number: string }[], { id: string; name: string | null }[]] = await Promise.all([
     prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: rows.map((one) => one.documentId) } }, select: { id: true, number: true } }),
@@ -92,7 +96,7 @@ export async function listWages(orgId: string, legalEntityId?: string): Promise<
     today,
     months: rows.map((one) => ({
       month: one.month.toISOString().slice(0, 7), legalEntityId: one.legalEntityId, legalEntityName: entities.get(one.legalEntityId) ?? "", documentId: one.documentId, number: documents.find((row) => row.id === one.documentId)?.number ?? "", people: one.people,
-      expense: money(one.expense), toPeople: money(one.toPeople), toState: money(one.toState), toOthers: money(one.toOthers), peopleLeft: left.get(one.documentId)!.people, stateLeft: left.get(one.documentId)!.state, units: one.units as WageUnit[],
+      expense: money(one.expense), toPeople: money(one.toPeople), toState: money(one.toState), toOthers: money(one.toOthers), peopleLeft: left.get(one.documentId)!.people, stateLeft: sumOfWages(left.get(one.documentId)!.state.map((tax) => tax.left)), state: left.get(one.documentId)!.state, units: one.units as WageUnit[],
       sentByName: people.find((row) => row.id === one.sentById)?.name ?? "", sentAt: one.sentAt.toISOString(),
     })),
   }
