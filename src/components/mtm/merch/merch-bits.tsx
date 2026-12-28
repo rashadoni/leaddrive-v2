@@ -64,7 +64,7 @@ export function CheckPhoto({ url, onWay, alt, fallback, className }: { url: stri
   if (url && !lost) {
     return (
       <a href={url} target="_blank" rel="noreferrer" title={t("openPhoto")} className={cn("block overflow-hidden bg-muted", className)}>
-        <PhotoThumbnailImg src={mtmPhotoThumbnailUrl(url, 320)} alt={alt} className="h-full w-full object-cover" onFinalError={() => setLost(true)} />
+        <PhotoThumbnailImg src={mtmPhotoThumbnailUrl(url, 240)} alt={alt} className="h-full w-full object-cover" onFinalError={() => setLost(true)} />
       </a>
     )
   }
