@@ -144,9 +144,15 @@ function Simple({ work, answer, express, choosing, setChoosing }: Parts) {
   return (
     <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <Block className="min-w-0" testId="express-found">
-        {!run ? (
-          <div className="flex flex-wrap items-center gap-4 py-2"><Picture name="count" /><div className="min-w-0 flex-1 basis-60"><h2 className="text-xl font-extrabold leading-tight">{t("never", { month: month(express.month) })}</h2><p className="mt-1 leading-snug text-muted-foreground">{t(answer.mayRun ? "neverText" : "neverRead")}</p></div></div>
-        ) : <>
+        {!run ? <>
+          <div className="flex flex-wrap items-center gap-4"><Picture name="count" /><div className="min-w-0 flex-1 basis-60"><h2 className="text-xl font-extrabold leading-tight">{t("never", { month: month(express.month).replace(/ г\.$/, "") })}</h2><p className="mt-1 leading-snug text-muted-foreground">{t(answer.mayRun ? "neverText" : "neverRead")}</p></div></div>
+          <div className="mt-5 grid gap-x-8 gap-y-5 border-t pt-4 @[40rem]:grid-cols-2 @[78rem]:grid-cols-3" data-testid="express-questions">
+            {SHELVES.filter((shelf) => shelf.key !== "later").map((shelf) => (
+              <div key={shelf.key} className="min-w-0"><h3 className="mb-2.5 flex items-center gap-2.5 font-bold leading-snug"><Picture name={shelf.picture} size="sm" />{t(`shelves.${shelf.key}.name`)}</h3>
+                <ul className="grid gap-2">{shelf.groups.flatMap((group) => [...EXPRESS_GROUPS[group]] as ExpressKey[]).filter((key) => !express.settings.skipped.includes(key)).map((key) => <li key={key} className="flex items-start gap-2.5 leading-snug"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />{t(`checks.${key}.name`)}</li>)}</ul></div>
+            ))}
+          </div>
+        </> : <>
           <div className="mb-4 flex items-center gap-3.5">
             <span className={cn("grid size-14 shrink-0 place-items-center rounded-full text-2xl font-extrabold tabular-nums", hot.length ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-emerald-600/12 text-emerald-700 dark:text-emerald-300")} data-testid="express-count">{hot.length || <Check className="size-7" aria-hidden />}</span>
             <div className="min-w-0"><h2 className="text-xl font-extrabold leading-tight">{hot.length ? t("look", { count: hot.length }) : t("allFine")}</h2><p className="text-sm text-muted-foreground"><Moment run={run} now={answer.now} /></p></div>
@@ -161,7 +167,7 @@ function Simple({ work, answer, express, choosing, setChoosing }: Parts) {
         </>}
       </Block>
       <div className="grid min-w-0 gap-4">
-        <Block title={t("asked")} testId="express-asked">
+        <Block title={t(run ? "asked" : "toAsk")} testId="express-asked">
           <ul className="grid gap-2.5">{SHELVES.map((shelf) => <Shelf key={shelf.key} shelf={shelf} results={results} ran={run !== null} />)}</ul>
           {answer.mayRun && <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)} className={cn("mt-3 min-h-10 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} data-testid="express-choose">{t("choose")}</button>}
         </Block>

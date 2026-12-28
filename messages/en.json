@@ -50646,7 +50646,8 @@
           "invoices": "Payments of customer invoices agree with the settlements of their sales"
         }
       },
-      "questions": "{count, plural, one {# question} other {# questions}} to the books"
+      "questions": "{count, plural, one {# question} other {# questions}} to the books",
+      "toAsk": "What will be checked"
     }
   },
   "erpSettings": {

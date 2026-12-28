@@ -50646,7 +50646,8 @@
           "invoices": "Соответствие оплаты счетов клиентам расчетам по их накладным"
         }
       },
-      "questions": "{count, plural, one {# вопрос} few {# вопроса} many {# вопросов} other {# вопроса}} к учёту"
+      "questions": "{count, plural, one {# вопрос} few {# вопроса} many {# вопросов} other {# вопроса}} к учёту",
+      "toAsk": "Что проверим"
     }
   },
   "erpSettings": {

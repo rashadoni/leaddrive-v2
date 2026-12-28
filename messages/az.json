@@ -50642,7 +50642,8 @@
           "invoices": "Müştəri hesablarının ödənişinin qaimələr üzrə hesablaşmalara uyğunluğu"
         }
       },
-      "questions": "Uçota {count} sual"
+      "questions": "Uçota {count} sual",
+      "toAsk": "Nə yoxlanılacaq"
     }
   },
   "erpSettings": {

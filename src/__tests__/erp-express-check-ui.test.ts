@@ -113,7 +113,7 @@ describe("«Всё ли в учёте в порядке?»", () => {
   it("u4-D-7.12: «Проверить» asks again for the month on the screen; without a run the page says so, and a person who only reads has no button", async () => {
     const clean = scene((one) => { set(one); one.express.run.night = false; one.express.run.authorName = "Aysel"; one.express.run.old = false })
     await open(scene((one) => { (one.express as { run: unknown }).run = null }), { answer: (call) => (call.method === "POST" ? ok({ express: clean.express }) : undefined) })
-    expect([text("express-found").includes("Ноябрь"), text("express-shelf-policy").endsWith("—"), at("express-count")]).toEqual([true, true, null])
+    expect([text("express-found").startsWith("Ноябрь 2026 ещё не проверяли"), at("express-questions")!.querySelectorAll("li").length, text("express-shelf-policy").endsWith("—"), at("express-count")]).toEqual([true, EXPRESS_KEYS.length, true, null])
     await press("express-run")
     expect(sent("POST")).toEqual([["/api/v1/accounting/reports/express", { legalEntityId: "ld", month: "2026-11" }]])
     expect([text("express-when"), at("express-found")!.querySelectorAll("li").length]).toEqual(["Проверено сегодня, 03:10, Aysel", 0])
