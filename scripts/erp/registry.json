@@ -8426,7 +8426,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a808e2eb40f1219c13d39748c236c4b8aa0b15ee9965c3e7198937345832ddd2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "a808e2eb40f1219c13d39748c236c4b8aa0b15ee9965c3e7198937345832ddd2",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-1.6: a document of a closed day is not posted, taken back, marked, changed or made anew, and none is moved there; the number of its e-qaimə is written",
+     "what the ban says elsewhere u4-D-1.6: a refused change names the day and who moves it"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-1.6а",
@@ -8755,7 +8768,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97b21b02e823424610d8061aaf6cf194c19e5611fd2d22184247b850fefd9444",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "97b21b02e823424610d8061aaf6cf194c19e5611fd2d22184247b850fefd9444",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-4.1",
@@ -9509,7 +9534,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "65d91fcd89327d3a19e4613752b6e97983069d5e070e56fa0b6341ecb181b0df",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "65d91fcd89327d3a19e4613752b6e97983069d5e070e56fa0b6341ecb181b0df",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.1, u4-D-6.2: the date is a setting of its own, set by whoever closes the months: for everyone, for a section, for a person; closing a month sets none",
+     "the third step of closing a month u4-D-6.1: a closed month opens on it: three answers in words, one button with the day, and then who holds the month",
+     "the form «Даты запрета изменения» u4-D-6.1, u4-D-6.10: moved back, a date asks why before it is kept; whoever moved it is listed with the reason"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.2",
@@ -9520,7 +9559,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8b85f3b01586198b60930c8240913c4c7d88b747cbce200f89ad74b1b05f8689",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8b85f3b01586198b60930c8240913c4c7d88b747cbce200f89ad74b1b05f8689",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.1, u4-D-6.2: the date is a setting of its own, set by whoever closes the months: for everyone, for a section, for a person; closing a month sets none",
+     "the dates of the ban, on a real Postgres u4-D-6.2: closed to everyone but the chief, the chief alone goes on; a person's own date stops that person",
+     "the third step of closing a month u4-D-6.2: each answer sets its own date: everyone but the chief, or the section of documents alone",
+     "the form «Даты запрета изменения» u4-D-6.2: the general date, the two sections, everyone but the chief and the people, each with its own day; a person is added"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.2а",
@@ -9553,7 +9607,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8596cd6bdd9290b5a4bef5d7549f8d265fe78b063945e8bd05895ad52e461296",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8596cd6bdd9290b5a4bef5d7549f8d265fe78b063945e8bd05895ad52e461296",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.4, u4-D-6.6: while only the documents are closed, the entry by hand, the VAT of the month and the closing with its late documents go on"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.5",
@@ -9564,7 +9630,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "57a49706e38842d5b0be233a97680cd48b3db1c6fb917938d8ca127c52afdf02",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "57a49706e38842d5b0be233a97680cd48b3db1c6fb917938d8ca127c52afdf02",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.5а",
@@ -9575,7 +9653,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f602386a68b337a29c3f1cb04268e396b57fea0b6a2f1a995bc19a055a9e3b6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3f602386a68b337a29c3f1cb04268e396b57fea0b6a2f1a995bc19a055a9e3b6",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.5a: the general date waits for its month and every one before it: the month and the reason are named; the other dates wait for nothing",
+     "the third step of closing a month u4-D-6.5a: a month that is not closed is named with the reason, and nothing is set"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.6",
@@ -9586,7 +9677,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f49670bdf1ab710acea7f2922b58cf12a52f781940909de9c7a1159e868565f1",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f49670bdf1ab710acea7f2922b58cf12a52f781940909de9c7a1159e868565f1",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-6.4, u4-D-6.6: while only the documents are closed, the entry by hand, the VAT of the month and the closing with its late documents go on"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-6.8",
@@ -9894,7 +9997,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5a571b8207ff48c824eef96b7b9799564792d9eea403b206e2576f13cba2c8d7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "5a571b8207ff48c824eef96b7b9799564792d9eea403b206e2576f13cba2c8d7",
+    "date": "2026-12-28",
+    "card": "046",
+    "branch": "erp/046-lock-dates",
+    "kind": "tests",
+    "tests": [
+     "the dates of the ban, on a real Postgres u4-D-3.5, u4-D-6.5, u4-D-7.10: the entries of a pinned month stay as they were whatever is set afterwards; those of the month after follow; moved back with a r",
+     "what the ban says elsewhere u4-D-7.10: a report says up to which day its figures stand; of several organizations — the day all of them are pinned to"
+    ],
+    "run_id": "52241838605",
+    "sha": "a3df8662dc63c719711b6cb4950931450a60fec8"
+   }
   },
   {
    "id": "D-7.11",
