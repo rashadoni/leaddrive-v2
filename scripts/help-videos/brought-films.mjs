@@ -2,7 +2,7 @@
 /**
  * Films made outside the recording workflow, checked before they are published: the directory holds exactly the files
  * named in brought-films.sha256, byte for byte. That list comes from main, so what is published was reviewed there and
- * a file swapped in the draft release afterwards is refused.
+ * a file swapped on the way is refused.
  *
  *   node scripts/help-videos/brought-films.mjs <directory>
  */
