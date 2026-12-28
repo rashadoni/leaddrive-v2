@@ -1105,7 +1105,7 @@ export function moneyWeeklyNotice(state: "short" | "low" | "enough"): NoticeText
 /** The night's check of the books found what was in order before (ERP card 048). Whose books and which month; what exactly is on the screen, not on a locked phone. */
 export function expressFoundNotice(found: { organization: string; month: string; count: number }): NoticeText {
   const { organization, count } = found
-  const month = (locale: Locale) => formatDate(`${found.month}-01T00:00:00Z`, locale, { month: "long", year: "numeric", timeZone: "UTC" }).toLocaleLowerCase(locale)
+  const month = (locale: Locale) => formatDate(`${found.month}-01T00:00:00Z`, locale, { month: "long", year: "numeric", timeZone: "UTC" }).toLocaleLowerCase(locale).replace(/ г\.$/, "")
   return say({
     az: { title: "Uçotun yoxlanması: baxmaq lazımdır", message: `${organization}, ${month("az")}. Yeni tapılan: ${count}. Nəyi düzəltmək lazım olduğu orada yazılıb.` },
     ru: { title: "Проверка учёта: есть на что посмотреть", message: `${organization}, ${month("ru")}. Новых находок: ${count}. Там же написано, что исправить.` },

@@ -25,6 +25,7 @@ import SCENE from "./fixtures/erp-express-check.json"
 import { ExpressCheckPage } from "@/components/erp/express-check"
 import type { ExpressAnswer } from "@/components/erp/express-check-state"
 import { closedAccounts, EXPRESS_GROUPS, EXPRESS_KEYS, foundFirst, isMissed, isOddPair, monthToCheck, newlyFound, openingWhole, rightSides, type ExpressKey, type ExpressResult } from "@/lib/erp/express-check"
+import { expressFoundNotice, expressMissedNotice } from "@/lib/notifications/crm-notice-text"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const Provider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps<typeof NextIntlClientProvider>, "children"> & { children?: ReactNode }>
@@ -172,6 +173,12 @@ describe("«Всё ли в учёте в порядке?»", () => {
     expect([isMissed(now, hours(200), hours(5)), isMissed(now, hours(200), hours(30)), isMissed(now, hours(5), null), isMissed(now, null, null)]).toEqual([false, true, false, false])
     expect(foundFirst([drafts(1), found("books", { state: "error" })]).map((one) => one.key)).toEqual(["books", "drafts"])
     expect([monthToCheck("2026-12-05", true), monthToCheck("2026-12-21", true), monthToCheck("2026-12-05", false)]).toEqual(["2026-11", "2026-12", "2026-12"])
+  })
+
+  it("u4-D-7.14: the notice names the organization, the month and how many are new", () => {
+    const said = (["az", "ru", "en"] as const).map((locale) => expressFoundNotice({ organization: "Nur MMC", month: "2026-11", count: 3 })(locale).message)
+    expect(said).toEqual(["Nur MMC, noyabr 2026. Yeni tapılan: 3. Nəyi düzəltmək lazım olduğu orada yazılıb.", "Nur MMC, ноябрь 2026. Новых находок: 3. Там же написано, что исправить.", "Nur MMC, November 2026. New: 3. It says there what to put right."])
+    expect(expressMissedNotice({ organization: "Nur MMC", last: "2026-11-26" })("ru").message).toBe("Nur MMC. Последний раз проверяли 26 ноября. Откройте и нажмите «Проверить».")
   })
 
   it("u4-D-7.15: an invoice of the CRM paid not as in the books names both sides, and opens where «Финансы» are", async () => {
