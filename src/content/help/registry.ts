@@ -104,6 +104,7 @@ export type HelpSlug =
   | "finance-bank"
   | "finance-e-qaime"
   | "finance-funds"
+  | "finance-settings"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -165,8 +166,6 @@ export type HelpSlug =
   | "forms"
   | "offers"
   | "billing"
-  | "invoice-settings"
-  | "finance-notifications"
   | "approval-rules"
   | "approval-delegates"
   | "sla-policies"
@@ -1482,6 +1481,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: lazy(() => import("./finance-e-qaime/az")),
     },
   },
+  "finance-settings": {
+    title: { en: "Finance settings", ru: "Настройки финансов", az: "Maliyyə parametrləri" },
+    subtitle: {
+      en: "The invoice your customer sees, the letter it goes with, and where news about money comes.",
+      ru: "Счёт, который видит клиент, письмо к нему и куда приходят уведомления о деньгах.",
+      az: "Müştərinin gördüyü hesab, onunla gedən məktub və pul bildirişləri hara gəlir.",
+    },
+    content: {
+      en: lazy(() => import("./finance-settings/en")),
+      ru: lazy(() => import("./finance-settings/ru")),
+      az: lazy(() => import("./finance-settings/az")),
+    },
+  },
   "finance-funds": {
     title: { en: "Money set aside", ru: "Отложенные деньги", az: "Ayrılmış pul" },
     subtitle: {
@@ -2352,32 +2364,6 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./billing/en")),
       ru: lazy(() => import("./billing/ru")),
       az: lazy(() => import("./billing/az")),
-    },
-  },
-  "invoice-settings": {
-    title: { en: "Invoice Settings", ru: "Настройки счетов", az: "Hesab-faktura parametrləri" },
-    subtitle: {
-      en: "Set company details, invoice defaults, bank info, signature/stamp and email templates.",
-      ru: "Реквизиты компании, значения счёта по умолчанию, банк, подпись/печать и шаблоны писем.",
-      az: "Şirkət rekvizitləri, faktura defoltları, bank, imza/möhür və e-poçt şablonları.",
-    },
-    content: {
-      en: lazy(() => import("./invoice-settings/en")),
-      ru: lazy(() => import("./invoice-settings/ru")),
-      az: lazy(() => import("./invoice-settings/az")),
-    },
-  },
-  "finance-notifications": {
-    title: { en: "Payment Notifications", ru: "Уведомления об оплатах", az: "Ödəniş Bildirişləri" },
-    subtitle: {
-      en: "Configure when/where financial alerts go — overdue, advance warning, payment orders, bills.",
-      ru: "Настройте когда/куда идут финуведомления — просрочка, предупреждение, поручения, счета.",
-      az: "Maliyyə bildirişlərinin vaxtını/kanalını qurun — gecikmə, xəbərdarlıq, ödəniş tapşırıqları.",
-    },
-    content: {
-      en: lazy(() => import("./finance-notifications/en")),
-      ru: lazy(() => import("./finance-notifications/ru")),
-      az: lazy(() => import("./finance-notifications/az")),
     },
   },
   "approval-rules": {

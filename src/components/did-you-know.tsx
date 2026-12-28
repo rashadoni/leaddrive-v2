@@ -106,7 +106,7 @@ const TIPS: Record<string, Tip[]> = {
   ],
   finance: [
     { id: "finance-aging", titleKey: "finAgingTitle", descKey: "finAgingDesc", ctaKey: "finAgingCta", href: "/invoices?view=customers" },
-    { id: "finance-approval", titleKey: "finApprTitle", descKey: "finApprDesc", ctaKey: "finApprCta", href: "/settings/finance-notifications" },
+    { id: "finance-approval", titleKey: "finApprTitle", descKey: "finApprDesc", ctaKey: "finApprCta", href: "/finance/settings?tab=notices" },
     { id: "finance-funds", titleKey: "finFundsTitle", descKey: "finFundsDesc", ctaKey: "finFundsCta", href: "/finance/funds" },
   ],
   budgeting: [

@@ -9,15 +9,19 @@
  * (set by /api/v1/public/invoices/[token]/kapital-return after it has asked
  * the bank itself).
  */
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react"
+import { Suspense, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useParams, useSearchParams } from "next/navigation"
 import { CheckCircle2, CircleAlert, Clock, CreditCard, Download, Loader2, Lock, RefreshCw, XCircle } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
+import { sheetLetter } from "@/lib/invoices/look"
 
 interface PublicInvoice {
   sellerName: string
+  /** The address of the company's logo; none — its first letter in the company's colour. */
+  logo: string | null
+  color: string
   invoiceNumber: string
   title: string
   status: string
@@ -157,10 +161,16 @@ function InvoiceBody({
   const isCancelled = invoice.status === "cancelled" || invoice.status === "refunded"
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={{ "--sheet": invoice.color } as CSSProperties} data-testid="public-invoice">
       <header className="space-y-1">
-        <p className="text-sm font-medium text-muted-foreground">{invoice.sellerName}</p>
-        <h1 id="invoice-title" className="text-2xl font-bold tracking-tight">{t("invoiceNumber", { number: invoice.invoiceNumber })}</h1>
+        <div className="mb-4 flex items-center gap-3">
+          {invoice.logo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={invoice.logo} alt="" className="max-h-14 max-w-[160px] rounded-md bg-white object-contain" data-testid="public-invoice-logo" />
+            : <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--sheet)] text-lg font-bold text-white">{sheetLetter(invoice.sellerName)}</span>}
+          <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{invoice.sellerName}</p>
+        </div>
+        <h1 id="invoice-title" className="text-2xl font-bold tracking-tight text-[var(--sheet)] dark:text-foreground">{t("invoiceNumber", { number: invoice.invoiceNumber })}</h1>
         {invoice.title ? <p className="text-sm text-muted-foreground">{invoice.title}</p> : null}
       </header>
 
@@ -196,7 +206,7 @@ function InvoiceBody({
       {invoice.items.length > 0 ? (
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="border-b-2 border-[var(--sheet)] text-left text-muted-foreground">
               <th className="py-2 font-medium">{t("colItem")}</th>
               <th className="py-2 text-right font-medium">{t("colQty")}</th>
               <th className="py-2 text-right font-medium">{t("colAmount")}</th>
@@ -240,7 +250,7 @@ function InvoiceBody({
           </div>
           {invoice.onlinePayment.available ? (
             <>
-              <Button className="min-h-12 w-full text-base" onClick={onPay} disabled={paying}>
+              <Button className="min-h-12 w-full bg-[var(--sheet)] text-base text-white hover:bg-[var(--sheet)] hover:opacity-90" onClick={onPay} disabled={paying}>
                 {paying
                   ? <><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("paying")}</>
                   : <><CreditCard className="h-5 w-5" aria-hidden="true" />{t("payButton", { amount: money(invoice.onlinePayment.amount), currency: invoice.onlinePayment.currency })}</>}

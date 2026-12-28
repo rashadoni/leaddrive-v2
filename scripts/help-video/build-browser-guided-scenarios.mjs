@@ -269,8 +269,6 @@ function targetBaseFor(slug) {
     "loyalty-dashboard": "loyalty",
     "task-templates": "task-templates",
     "email-templates": "email-templates",
-    "invoice-settings": "inv-settings",
-    "finance-notifications": "fin-notif",
     "portal-users": "portal",
     "settings-voip": "voip",
     "sla-policies": "sla",

@@ -359,8 +359,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "accounting-eqaime", routes: ["/accounting/eqaime"] },
   { slug: "profitability", routes: ["/profitability"] },
   { slug: "pricing", routes: ["/pricing"] },
-  { slug: "invoice-settings", routes: ["/settings/invoice-settings"] },
-  { slug: "finance-notifications", routes: ["/settings/finance-notifications"] },
+  { slug: "finance-settings", routes: ["/finance/settings"], helpSlugs: ["finance-settings"] },
   // Purchasing (docs/sales-procurement/README.md): the whole way of a
   // customer order on the module's first screen, one short film per other
   // screen (owner, 2026-11-19). A request's page shares the overview.
@@ -538,7 +537,6 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "contract-templates": "Contract Templates",
   "email-log": "Email Log",
   "email-templates": "Email Templates",
-  "finance-notifications": "Finance Notifications",
   finance: "Finance Panel",
   "finance-cycle-client": "A Customer: From Invoice to Money",
   "finance-cycle-supplier": "A Supplier: From Bill to Payment",
@@ -558,7 +556,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "forecast-snapshots": "Forecast Snapshots",
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
-  "invoice-settings": "Invoice Settings",
+  "finance-settings": "Finance settings",
   "inbox-ai-agent": "AI Agent: Price Questions",
   "inbox-ai-memory": "AI Remembers the Customer",
   "inbox-unanswered-alert": "Unanswered Customer Alert",

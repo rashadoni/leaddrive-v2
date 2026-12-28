@@ -20,18 +20,6 @@ const ROUTE_COPY = [
     primaryHref: "/settings/channels",
     primaryLabelKey: "openChannels",
   },
-  {
-    match: "/settings/invoice-settings",
-    key: "invoiceSettings",
-    primaryHref: "/settings/billing",
-    primaryLabelKey: "openBilling",
-  },
-  {
-    match: "/settings/finance-notifications",
-    key: "financeNotifications",
-    primaryHref: "/settings/billing",
-    primaryLabelKey: "openBilling",
-  },
 ] as const
 
 /**

@@ -212,7 +212,7 @@ function StepActions({ children, skip, onSkip, busy = false }: { children: React
   )
 }
 
-const requisitesPath = (home: SetupHelperData["home"]) => (home === "finance" ? "/settings/invoice-settings" : "/contracts/requisites")
+const requisitesPath = (home: SetupHelperData["home"]) => (home === "finance" ? "/finance/settings" : "/contracts/requisites")
 
 function CompanyStep({ facts, home, onSaved, onSkip, onRegister }: { facts: SetupFacts; home: SetupHelperData["home"]; onSaved: () => void; onSkip: () => void; onRegister: (vat: boolean | null) => void }) {
   const t = useTranslations("setupHelper")
