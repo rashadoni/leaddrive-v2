@@ -474,7 +474,7 @@ export default {
         voice: v("Solda köhnə proqramın rəqəmi, yanında buradakı. Kassanı yazırıq: 850 manat. Düz gəlir. Əl ilə yazmaq istəmirsinizsə, dövriyyə cədvəlini fayl kimi yükləyin.",
           "Слева цифра прежней программы, рядом здешняя. Пишем кассу: 850 манатов. Сходится. Не хотите набирать руками — загрузите оборотную ведомость файлом.",
           "On the left is the figure of the previous program, beside it the one from here. We type the cash: 850 manats. It agrees. If you would rather not type, load the turnover sheet as a file."),
-        do: async (p, l, h) => { await h.holdUntil(0.22); await type(p, h, tid("said-221.01-closing"), "850", 0.42); await p.keyboard.press("Tab"); await h.holdUntil(0.6); await show(p, h, tid("state-221.01")); await h.holdUntil(0.76); await top(p); await show(p, h, `label:has(${tid("compare-file")})`); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await h.holdUntil(0.22); await type(p, h, tid("said-221.01-closing"), "850", 0.42); await p.keyboard.press("Tab"); await h.holdUntil(0.6); await show(p, h, tid("compare-rest")); await h.holdUntil(0.76); await top(p); await show(p, h, `label:has(${tid("compare-file")})`); await h.holdUntil(0.95); },
       },
       {
         voice: v("Bir sətir narıncıdır: təchizatçılara borc köhnə proqramda 1180 manat çoxdur. Səbəbi sağda axtarırıq. Şirkət həmin ay kompüter alıb, belə alış isə burada hələ aparılmır.",
@@ -495,7 +495,7 @@ export default {
         voice: v("ƏDV bəyannaməsini göndərmisinizsə, gününü və məbləğini burada qeyd edin. Ay sonradan açılsa, proqram bunu xatırladacaq.",
           "Если декларация по НДС отправлена, отметьте здесь день и сумму. Если месяц потом откроют, программа об этом напомнит.",
           "If the VAT declaration has been filed, note its day and its sum here. If the month is opened later, the program will remind you of it."),
-        do: async (p, l, h) => { await show(p, h, tid("compare-filing")); await h.holdUntil(0.4); await type(p, h, tid("filing-sum"), "406,80", 0.6); await press(p, h, tid("filing-save")); await waitFor(p, tid("filing-said")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await show(p, h, tid("compare-filing")); await h.holdUntil(0.4); await type(p, h, tid("filing-sum"), "976,35", 0.6); await press(p, h, tid("filing-save")); await waitFor(p, tid("filing-said")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Hamısı düz gəlir, baş mühasib imzalayır. Bundan sonra malı, pulu, borcları və ƏDV-ni yalnız burada aparırsınız. Rəqəm dəyişsə, imza özü götürülür.",
