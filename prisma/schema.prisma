@@ -5045,6 +5045,11 @@ model RecurringInvoice {
   autoSend   Boolean @default(false)
   dayOfMonth Int? // e.g. 25 = generate on 25th
 
+  /// Days of the schedule it passes over, YYYY-MM-DD (src/lib/invoices/schedule.ts).
+  skippedDays String[] @default([])
+  /// The prices from a day on: { from, prices: { itemId: unitPrice }, told? } (src/lib/invoices/schedule.ts).
+  nextPrices  Json?
+
   isActive  Boolean  @default(true)
   createdBy String?
   createdAt DateTime @default(now())

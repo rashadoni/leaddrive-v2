@@ -4338,6 +4338,23 @@ has expired», и об этом не сказал никто: нашли слу�
   «Finance open items database gate» в `static-checks` и в деплое), `lib-bank-statement-read.test.ts`,
   `lib-bank-statement-match.test.ts`, `bank-board-ui.test.ts`.
 
+## «Каждый месяц» — `src/lib/invoices/schedule.ts`, `monthly-store.ts`, `src/components/invoices/monthly` (2026-12-28)
+
+Владелец по макету `docs/mockups/invoice-monthly` — «Давай, строй». `/invoices?view=monthly`: счета, которые создаются сами, — свои и по договорам;
+карточка `/invoices/recurring/<id>` (договор — `c-<id>`), новый — `/invoices/recurring/new`. Прежней страницы с окном больше нет, её адрес ведёт сюда.
+
+- **Дни и цену решают чистые функции `schedule.ts`** — их же считают задача, список, карточка, форма и прогноз денег. Новое правило — туда.
+- **Цена действует с месяца, а не с минуты** (`nextPrices`): счёт берёт цену своего дня, даже если создан поздно. Созданные счета не меняются никогда. Поменяли строки —
+  записанная наперёд цена стирается, форма об этом предупреждает.
+- **Пропущенный день** (`skippedDays`) — не день расписания. Сменили день — пропуски уходят.
+- **Месяц не выставляется дважды** (`nextAfterChange`): день перенесли в середине месяца или включили снова в тот же день — следующий счёт за следующий месяц. Пока
+  расписание стояло, месяцы не копятся.
+- **«Поднять цены»** берёт только свои расписания; цену договора меняет доп. соглашение. Письмо клиенту — после записи цены: почта отказала — цена записана, экран
+  говорит, что письма не ушли.
+- Счета по договору берутся из `contract-months.ts` — тем же правилом, что в прогнозе; здесь их только смотрят.
+- Стерегут `invoice-monthly-postgres.test.ts` (шаг «Finance open items database gate»), `lib-invoice-monthly.test.ts`, `invoice-monthly-ui.test.ts` (выдуманная компания —
+  `fixtures/monthly-company.ts`).
+
 ## Правила фондов и регулярные счета — `src/lib/finance/fund-rules.ts`, `src/lib/invoices/recurring-issue.ts` (2026-12-15)
 
 Владелец: «Да, начни» на четвёртый этап разбора «Финансов». Правила фондов писались, но не срабатывали никогда; регулярный
@@ -4387,7 +4404,7 @@ has expired», и об этом не сказал никто: нашли слу�
   и такие счета получали 30 дней. Старое написание читается при выпуске; форма пишет как счёт.
 - Стерегут `fund-rules-recurring-postgres.test.ts` (настоящие маршруты оплаты, фонда и регулярных счетов, проверки фонда при
   COMMIT из миграции пилота; шаг «Finance open items database gate» в `static-checks` и в деплое),
-  `lib-fund-rules-recurring.test.ts`, `recurring-invoice-send-ui.test.ts`.
+  `lib-fund-rules-recurring.test.ts`, `invoice-monthly-ui.test.ts`.
 
 ## ƏDV-декларация: расчёт — `src/lib/finance/vat-declaration.ts` (2026-12-21)
 

@@ -74,12 +74,13 @@ export function InvoiceCard() {
 
   // «Yoxla və göndər» of the form lands here: the invoice is a draft until its letter is taken. The address forgets it, or a reload would ask again.
   const loaded = !!invoice && typeof invoice === "object"
-  const sendAsked = params?.get("send") === "1"
+  // «Xatırlat» of a late month («Hər ay») lands here the same way.
+  const formAsked = params?.get("send") === "1" ? "send" : params?.get("remind") === "1" ? "remind" : null
   useEffect(() => {
-    if (!sendAsked || !loaded) return
-    if (canWrite) setAct("send")
+    if (!formAsked || !loaded) return
+    if (canWrite) setAct(formAsked)
     window.history.replaceState(null, "", window.location.pathname)
-  }, [sendAsked, loaded, canWrite])
+  }, [formAsked, loaded, canWrite])
 
   if (invoice === null) return <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-72 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>
   if (typeof invoice === "string") return <div className="grid justify-items-center gap-4 py-20 text-center" data-testid="card-none"><p className="text-muted-foreground">{t(invoice === "none" ? "card.none" : "failed")}</p>{invoice === "failed" ? <Button variant="outline" onClick={() => { setInvoice(null); void read() }}>{t("again")}</Button> : <Button asChild variant="outline"><Link href="/invoices">{t("title")}</Link></Button>}</div>
