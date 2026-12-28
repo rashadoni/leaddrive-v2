@@ -27764,6 +27764,21 @@ model ErpMonthBalance {
   @@map("erp_month_balances")
 }
 
+/// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
+model ErpVatFiling {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  filedOn        DateTime @db.Date
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("erp_vat_filings")
+}
+
 /// «Дата запрета изменения» (ERP card 046): section "" — every document, "operations", "accounting"; scope "all", "others" — everyone but whoever closes the months, "user".
 model ErpChangeBan {
   organizationId String

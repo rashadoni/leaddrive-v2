@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, LockKeyhole } from "lucide-react"
 import { Refused, Waiting } from "@/components/erp/ledger-parts"
+import { openAddress } from "@/components/erp/month-open"
 import { GO } from "@/components/erp/payment-parts"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
@@ -67,7 +68,7 @@ export function BanStep({ month, now, mayClose, onDone }: { month: MonthClose; n
         <p className="mb-2 mt-4 font-semibold">{t("who")}</p>
         <div className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5"><Picture name={PICTURE[held]} size="sm" /><span className="min-w-0"><b className="block leading-snug">{t(`choices.${held}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`choices.${held}.text`)}</span></span></div>
         {failed && <p className="mt-3 text-destructive" role="alert" data-testid="ban-failed">{failed}</p>}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">{dates}{held !== "nobody" && mayClose && <Button disabled={busy} onClick={() => void set("nobody")} className="min-h-11 px-6 font-semibold max-sm:w-full" data-testid="ban-everyone">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {t("everyone")}</Button>}</div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">{dates}{held !== "chief" && mayClose && <Button asChild variant="outline" className="min-h-11 bg-card px-6 font-semibold max-sm:w-full"><Link href={openAddress(month.legalEntityId, month.month)} data-testid="ban-open">{t("open", { whom: word(month.month, "whom"), whomFirst: word(month.month, "whom", true) })}</Link></Button>}{held !== "nobody" && mayClose && <Button disabled={busy} onClick={() => void set("nobody")} className="min-h-11 px-6 font-semibold max-sm:w-full" data-testid="ban-everyone">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {t("everyone")}</Button>}</div>
       </Block>
     )
   }

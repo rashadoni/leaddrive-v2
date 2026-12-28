@@ -441,7 +441,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const now = await read("customer_return", card.id)
     expect([now.state, now.incomingNumber, now.incomingDate, now.confirmedOn, (await entries(card.id)).length]).toEqual(["posted", "MT260612345678", "2026-06-09", "2026-06-11", 3])
     expect((await number(card.id, { confirmedOn: "2026-06-12", updatedAt: card.updatedAt })).body.code).toBe("DOCUMENT_STALE")
-    expect((await number(sale.id, { confirmedOn: "2026-06-12" })).status).toBe(404)
+    // A sale takes its number here too (card 047), and has no day of confirmation.
+    expect(await number(sale.id, { confirmedOn: "2026-06-12" })).toMatchObject({ status: 400, body: { code: "INVALID" } })
     // A correction has the same mark.
     const price = await corrected(x.april.id, "2026-06-19", [["1", "90"]], { confirmedOn: "2026-06-20" })
     expect(price.confirmedOn).toBe("2026-06-20")

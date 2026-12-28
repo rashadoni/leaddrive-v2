@@ -47,3 +47,11 @@ export function readBanError(text: string): { until: string; section: BanSection
   const found = /ERP_PERIOD_CLOSED until=(\d{4}-\d{2}-\d{2}) section=(operations|accounting) day=(\d{4}-\d{2}-\d{2})/.exec(text)
   return found && { until: found[1], section: found[2] as BanSection, day: found[3] }
 }
+
+/** The last closed day for a document of a kind and a person: `erp_banned_until` of the base says the same (the test holds them together). `closes` — whoever closes the months. */
+export function bannedUntil(bans: readonly (Ban & { setById?: string })[], kind: string, who: { userId: string; closes: boolean }): string | null {
+  const own = (ACCOUNTING_SECTION_KINDS as readonly string[]).includes(kind) ? "accounting" : "operations"
+  const holds = ({ section, scope, userId, setById }: Ban & { setById?: string }) =>
+    scope === "all" ? section === "" || section === "accounting" || section === own : scope === "user" ? (section === "" || section === own) && userId === who.userId : who.userId !== "" && who.userId !== setById && !who.closes
+  return bans.filter(holds).map((one) => one.until).sort().at(-1) ?? null
+}

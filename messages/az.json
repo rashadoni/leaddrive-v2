@@ -810,7 +810,9 @@
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
     "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun",
     "eqaime": "Hansı qaimə cavab, hansı ödəniş gözləyir, kimdən nə almısınız",
-    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir"
+    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
+    "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
+    "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1486,7 +1488,9 @@
     "accountingBooksCheck": "Uçot düz gəlirmi",
     "eqaime": "E-qaimə",
     "eqaimeFormer": "Elektron qaimə, vergi riskləri, e-Taxes",
-    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri"
+    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
+    "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
+    "accountingMonthOpen": "Bağlı ayı aç"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44465,6 +44469,21 @@
           "text": "Bağlı günün sənədini açmaq və çap etmək olar, dəyişmək olmaz. E-qaimənin nömrəsi yazılır."
         },
         "trouble": "Bağlı ayda səhv tapdınız? Tarixi geri çəkin və səbəbini yazın: kim və niyə açdığı burada qalacaq."
+      },
+      "monthOpen": {
+        "one": {
+          "name": "Açmaq lazımdırmı?",
+          "text": "Çox səhvi açmadan, yeni ayın sənədi ilə düzəltmək olar. Yollar sağdadır."
+        },
+        "two": {
+          "name": "Səbəbi yazın və açın",
+          "text": "Qadağa tarixi ayın əvvəlinə çəkilir, ayın bağlanması ləğv olunur. Sənədlər yerində qalır."
+        },
+        "three": {
+          "name": "Düzəldin və yenidən bağlayın",
+          "text": "Unudulmuş sənədi öz günü ilə yazın. Sonra bu ayı və ondan sonrakıları bağlayın, qadağanı qaytarın."
+        },
+        "trouble": "Səhvən açdınız? Heç nə dəyişməyibsə, ayı yenidən bağlayın və qadağanı qaytarın: rəqəmlər əvvəlki kimi qalacaq."
       }
     },
     "start": {
@@ -49772,7 +49791,8 @@
         "cancel": "Əməliyyatı ləğv et",
         "nothing": "Əməliyyat hələ yerinə yetirilməyib",
         "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
-        "ban": "Qadağa tarixləri"
+        "ban": "Qadağa tarixləri",
+        "cancelMonth": "Ayın bağlanmasını ləğv et"
       },
       "checkedAgain": "Bir daha yoxlanacaq",
       "reasons": {
@@ -50023,7 +50043,56 @@
         "accounts": "{month}: hesabı olmayan sənəd var. Hesabı göstərin.",
         "books": "{month}: anbar, pul və ya borclar hesablarla düz gəlmir."
       },
-      "who": "Kim dəyişə bilər?"
+      "who": "Kim dəyişə bilər?",
+      "open": "{whomFirst} yenidən aç"
+    },
+    "monthOpen": {
+      "back": "Ayın bağlanması",
+      "title": "{whomFirst} açaq?",
+      "banned": "{day} tarixinədək düzəliş qadağandır",
+      "notBanned": "Bu aya qadağa qoyulmayıb: sənədləri elə indi də düzəltmək olar.",
+      "filed": "{ofFirst} bəyannaməsi {day} göndərilib: ƏDV {sum}. ƏDV dəyişsə, dəqiqləşdirilmiş bəyannamə lazım olacaq.",
+      "again": "Yenidən etmək lazım olacaq",
+      "stays": "Dəyişməyəcək",
+      "close": "{whom} bağlamaq",
+      "ban": "{day} tarixinədək düzəlişi qadağan etmək",
+      "corrected": "bəyannamə artıq göndərilibsə və {of} ƏDV-si dəyişsə, dəqiqləşdirilmiş bəyannamə göndərmək",
+      "correctedFiled": "{of} ƏDV-si dəyişsə, dəqiqləşdirilmiş bəyannamə göndərmək",
+      "numbers": "sənədlərin nömrələri və tarixləri",
+      "earlier": "{before} və ondan əvvəlki aylar",
+      "why": "Niyə açırsınız?",
+      "whyExample": "Məsələn: malın mədaxili yazılmayıb",
+      "open": "{whomFirst} aç",
+      "cancel": "Ləğv et",
+      "readOnly": "Bağlı ayı baş mühasib açır.",
+      "instead": "Açmamaq da olar",
+      "ways": {
+        "price": {
+          "name": "Qiymətdə və ya miqdarda səhv",
+          "text": "Yeni ayda düzəliş və ya qaytarma yazın."
+        },
+        "whole": {
+          "name": "Bütün sənəd səhvdir",
+          "text": "Onu yeni ayın tarixi ilə ləğv edin."
+        },
+        "debt": {
+          "name": "Ödəniş başqa qaiməyə yazılıb",
+          "text": "«Borcun düzəlişi» ilə köçürün."
+        }
+      },
+      "opened": "Kim açıb?",
+      "nobody": "Hələ heç kim.",
+      "document": {
+        "title": "{day} tarixinədək düzəliş qadağandır",
+        "number": "E-qaimənin nömrəsini və tarixini yazmaq olar.",
+        "nothing": "Sənədi açmaq və çap etmək olar, dəyişmək olmaz.",
+        "open": "{whomFirst} aç",
+        "ask": "Ayı baş mühasib açır.",
+        "eqaime": "E-qaimənin nömrəsi",
+        "from": "Tarixi",
+        "save": "Nömrəni yaz"
+      },
+      "whyFirst": "Əvvəlcə səbəbini yazın."
     }
   },
   "erpSettings": {

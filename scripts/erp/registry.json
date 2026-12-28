@@ -7424,7 +7424,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "09f235610e9a0a8e4a10211f0e5c5f20a7c2e5ece4f02665c601099f4fdc3ee2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "09f235610e9a0a8e4a10211f0e5c5f20a7c2e5ece4f02665c601099f4fdc3ee2",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u3-E-07: the number of an e-qaimə is written into a document of a closed month without opening it; who wrote it and when is kept, and the month stays cl",
+     "a document of a closed day u3-E-07: takes the number of its e-qaimə and nothing else, in both looks; the chief has the way to open the month",
+     "a document of a closed day u3-E-07: in the queue of numbers a sale of a closed month takes its number by the same way"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "Э-08",
@@ -9204,7 +9218,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6696d60c382006c6c0b1094f59b0daa076e7046cb1a8f64ab3e1f91175829774",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6696d60c382006c6c0b1094f59b0daa076e7046cb1a8f64ab3e1f91175829774",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-5.9, u4-D-5.9a: «Отменить закрытие месяца» goes at once: what was carried out is taken back, its document stays unposted under its number, the docu"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-5.9а",
@@ -9215,7 +9241,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e6fc73684fb0e9b92ce0c1040fe959824eb5985e5cae082501be7afa749a2d6e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e6fc73684fb0e9b92ce0c1040fe959824eb5985e5cae082501be7afa749a2d6e",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-5.9, u4-D-5.9a: «Отменить закрытие месяца» goes at once: what was carried out is taken back, its document stays unposted under its number, the docu",
+     "the closing u4-D-5.9a: «Отменить закрытие месяца» of the form goes at once, without a question; with nothing carried out it waits"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-5.10",
@@ -9700,7 +9739,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dfb1ba853f6fcad6ab773831b4cdb690de93cd91c646f6241ba1272cc06ebac5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dfb1ba853f6fcad6ab773831b4cdb690de93cd91c646f6241ba1272cc06ebac5",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.8: the ban is moved back with a reason, the closing is cancelled, the same document is changed under its number and its day, and this month and t",
+     "«Открыть месяц?» u4-D-6.8: says what is closed anew and what stays, and opens the month with the reason; without one it asks for it",
+     "the closing u4-D-6.8: a banned month has the way to open it; one closed to everyone but the chief does not need it"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.9",
@@ -9711,7 +9764,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1aafe4e917a601c963ec75d944cbfe3c1d4389f698330928a97c1c0370d741f4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1aafe4e917a601c963ec75d944cbfe3c1d4389f698330928a97c1c0370d741f4",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.9: a document that was missed is entered on its own day once the month is open; no other day is asked of it"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.10",
@@ -9722,7 +9787,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ef9e233cdb06e0351d71a5a03757ea3c6941f760bd60a2a4e323758d988b8e6e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ef9e233cdb06e0351d71a5a03757ea3c6941f760bd60a2a4e323758d988b8e6e",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "the form «Даты запрета изменения» u4-D-6.1, u4-D-6.10: moved back, a date asks why before it is kept; whoever moved it is listed with the reason",
+     "a closed month opened again, on a real Postgres u4-D-6.10: opening is written down with who, when, from which day to which and why; without a reason nothing is opened",
+     "«Открыть месяц?» u4-D-6.10: who opened months before is listed with the reason; a refusal stays on the page"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.11",
@@ -9733,7 +9812,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9b98777a65af383d68aeb6f1e22a21d8152bc65f4a21fd1f2e47bd67094cf2a1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9b98777a65af383d68aeb6f1e22a21d8152bc65f4a21fd1f2e47bd67094cf2a1",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.11: with the month closed, what is wrong in it is put right by a document of the open one: the whole of it by «Сторно документа», goods by a retu",
+     "«Открыть месяц?» u4-D-6.11: beside it stand the ways without opening, each to its own page; the correction of a sale, which the first version has not, is not named"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-6.12",
@@ -9744,7 +9836,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7af59758fccfbf55f195e303313cfeac54536f1b0342803665bca0d9207d6eac",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7af59758fccfbf55f195e303313cfeac54536f1b0342803665bca0d9207d6eac",
+    "date": "2026-12-28",
+    "card": "047",
+    "branch": "erp/047-reopen-closed-month",
+    "kind": "tests",
+    "tests": [
+     "a closed month opened again, on a real Postgres u4-D-6.12: a return marked as sent is named with its sum before the month is opened, and nothing is held by it",
+     "«Открыть месяц?» u4-D-6.12: a return marked as sent is named with its day and its sum over everything else"
+    ],
+    "run_id": "52252774239",
+    "sha": "0c93cdb114ee5938dd3fcfd11e75d65f6d44c845"
+   }
   },
   {
    "id": "D-7.1",
