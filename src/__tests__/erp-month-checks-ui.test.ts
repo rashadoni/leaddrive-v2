@@ -128,6 +128,17 @@ describe("the checks before a month is closed", () => {
     expect([places.every((one) => one > 0), [...places].sort((a, b) => a - b)]).toEqual([true, places])
   })
 
+  it("u3-E-09#045: returns nobody confirmed say till what day they have to be, and one of them is opened at once", async () => {
+    const warned = month("warns"), one = { id: "back", kind: "customer_return" as const, number: "NT00-000002", date: "2026-11-26T12:00:00", counterpartyName: "Otel Mərmər MMC" }
+    const having = (...documents: (typeof one)[]): MonthAnswer => ({ ...warned, month: { ...warned.month!, checks: [...warned.month!.checks!, { key: "returns", state: documents.length ? "look" : "fine", count: documents.length, sum: null, day: documents.length ? "2026-11-30" : null, documents, names: [] }] } })
+    await closing(having(one), { locale: "ru" })
+    expect([text("check-returns").includes("Возвраты без подтвержденияИх нужно подтвердить на портале до 30 ноября, иначе они аннулируются"), text("check-number-returns"), hrefOf("check-go-returns")]).toEqual([true, "1", "/warehouse/returns/customer_return/back"])
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await closing(having(), { locale: "ru" })
+    expect([at("check-returns")!.dataset.state, text("check-returns").includes("Все подтверждены на портале")]).toEqual(["fine", true])
+  })
+
   it("the form of the program has them in the order of the rule, with its own words, and the full line of what is not done here", async () => {
     await closing(month("wrong"), { locale: "ru", look: "sheet" })
     const rows = [...at("sheet-checks")!.querySelectorAll<HTMLElement>("li[data-state]")].map((one) => one.dataset.testid!.replace("sheet-check-", ""))
