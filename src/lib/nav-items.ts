@@ -545,6 +545,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/settings/ban", icon: Lock, tKey: "accountingChangeBan", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters", icon: ListChecks, tKey: "accountingParameters", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

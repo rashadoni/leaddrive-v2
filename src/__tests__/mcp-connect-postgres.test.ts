@@ -173,7 +173,11 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     const bodies = new Map<string, string>()
     for (const name of readdirSync(path.join(ROOT, "prisma/migrations")).filter((one) => one.includes("_erp_")).sort()) {
       const text = readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
-      for (const [body, fn] of text.matchAll(/^CREATE (?:OR REPLACE )?FUNCTION (?:public\.)?(acc_\w+)[\s\S]*?^\$\$;/gm)) bodies.set(fn, body)
+      // In the order they are written: a function may be renamed and another put in its place in one migration.
+      for (const [step, fn, was, became] of text.matchAll(/^CREATE (?:OR REPLACE )?FUNCTION (?:public\.)?(acc_\w+)[\s\S]*?^\$\$;|^ALTER FUNCTION (?:public\.)?(acc_\w+)\([^)]*\) RENAME TO (\w+);/gm)) {
+        if (fn) bodies.set(fn, step)
+        else if (bodies.has(was)) { bodies.set(became, bodies.get(was)!.replace(was, became)); bodies.delete(was) }
+      }
     }
     sql(scratch!.adminDb, `SET check_function_bodies = off;\n${[...bodies.values()].join("\n")}`)
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
