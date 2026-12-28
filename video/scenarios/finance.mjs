@@ -93,7 +93,7 @@ export default {
         voice: v("Panelin sonunda bölmələr var: hesab-fakturalar, ödənişlər, bank, fondlar. Hər plitə içində indi nə olduğunu deyir. İlin cədvəlini isə yuxarıdakı Excel düyməsi verir.",
           "В конце панели стоят разделы: счета, платежи, банк, фонды. Каждая плитка говорит, что в ней сейчас. А таблицу за год даёт кнопка Excel наверху.",
           "At the end of the panel are the sections: invoices, payments, bank, funds. Each tile says what is in it now. The table for the whole year comes from the Excel button at the top."),
-        do: async (p, l, h) => { await press(p, h, tid("bank-back")); await waitFor(p, tid("panel-wall"), 15000); await show(p, h, tid("panel-tile-invoices")); await h.holdUntil(0.32); await h.moveTo([tid("panel-tile-pay")]); await h.holdUntil(0.42); await h.moveTo([tid("panel-tile-bank")]); await h.holdUntil(0.66); await top(p); await h.sleep(500); await h.moveTo([tid("panel-excel")]); },
+        do: async (p, l, h) => { await press(p, h, tid("bank-back")); await waitFor(p, LAST_MONTH, 15000); await show(p, h, tid("panel-wall")); await h.moveTo([tid("panel-tile-invoices")]); await h.holdUntil(0.32); await h.moveTo([tid("panel-tile-pay")]); await h.holdUntil(0.42); await h.moveTo([tid("panel-tile-bank")]); await h.holdUntil(0.66); await top(p); await h.sleep(500); await h.moveTo([tid("panel-excel")]); },
       },
     ],
   },
