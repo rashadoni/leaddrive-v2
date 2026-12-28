@@ -46622,7 +46622,9 @@
         "customer_return": "{count, plural, one {# return from a buyer} other {# returns from buyers}}",
         "supplier_return": "{count, plural, one {# return to a supplier} other {# returns to suppliers}}",
         "receipt_correction": "{count, plural, one {# price change} other {# price changes}}",
-        "production": "{count, plural, one {# output} other {# outputs}}"
+        "production": "{count, plural, one {# output} other {# outputs}}",
+        "asset_in": "{count, plural, one {# thing taken into the books} other {# things taken into the books}}",
+        "asset_out": "{count, plural, one {# thing taken off the books} other {# things taken off the books}}"
       }
     },
     "openingSums": {

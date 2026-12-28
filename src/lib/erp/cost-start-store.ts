@@ -5,7 +5,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import type { StockKind } from "@/lib/erp/documents"
+import type { BookKind } from "@/lib/erp/documents"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
@@ -20,7 +20,7 @@ export interface CostStart {
   offered: string
   today: string
   /** Of the asked month: how many posted documents get a cost, by kind. */
-  documents: { kind: StockKind; count: number }[]
+  documents: { kind: BookKind; count: number }[]
   /** Goods that stood on the shelves before the month and whose cost nothing says. */
   unknown: { count: number; names: string[] }
   /** Lines of the opening stock without a sum: until it is written, the price of the last purchase is taken (rule B-485). */
@@ -47,7 +47,7 @@ export async function readCostStart(orgId: string, asked?: string): Promise<Cost
       SELECT "kind", COUNT(*)::int AS "count" FROM "erp_documents"
        WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join([...COSTED_KINDS])})
          AND ("date" >= ${month}::date OR ("kind" = 'opening' AND "date" >= ${eve}::date))
-       GROUP BY "kind" ORDER BY "count" DESC, "kind"` as Promise<{ kind: StockKind; count: number }[]>,
+       GROUP BY "kind" ORDER BY "count" DESC, "kind"` as Promise<{ kind: BookKind; count: number }[]>,
     prisma.$queryRaw`
       SELECT p."name" FROM "wh_stock_moves" m
         JOIN "erp_documents" d ON d."organizationId" = m."organizationId" AND d."id" = m."documentId"
@@ -78,7 +78,7 @@ export async function writeCostFrom(orgId: string, userId: string, from: string)
 }
 
 /** Counts the next documents after `after`; `left` — how many wait still, `next` — null when all are counted. */
-export async function countCost(orgId: string, userId: string, after: CountedTo | null): Promise<{ done: number; left: number; next: CountedTo | null; failed: { id: string; kind: StockKind; number: string }[] }> {
+export async function countCost(orgId: string, userId: string, after: CountedTo | null): Promise<{ done: number; left: number; next: CountedTo | null; failed: { id: string; kind: BookKind; number: string }[] }> {
   const from = await readCostFrom(prisma, orgId)
   if (!from) throw new ErpRefusal("COST_NOT_STARTED", 409)
   // What carries a cost by the setting, and what carries one written under an earlier month that is no longer kept.

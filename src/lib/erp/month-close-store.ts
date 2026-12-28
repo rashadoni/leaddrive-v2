@@ -9,7 +9,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { bringWear, takeBackWear } from "@/lib/erp/assets-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-writes"
-import { ASSET_IN_KIND, ASSET_OUT_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type StockKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, partOfClosing, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
 import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
@@ -26,7 +26,7 @@ import { lastDayOf, monthBy, monthsAround } from "@/lib/erp/vat-offset"
 type Tx = any
 export interface Closer { id: string; name: string }
 /** A document the books refused; or, of the output cost, the group or the product it could not count: `name`, without a number. */
-export interface MonthProblem { id: string; kind: StockKind; number: string; date: string; code: string; name?: string }
+export interface MonthProblem { id: string; kind: BookKind; number: string; date: string; code: string; name?: string }
 export interface MonthOperationRow {
   operation: MonthOperation; state: OperationState
   /** The day the first late document stands on: «начиная с …»; null — nothing came after the operation. */

@@ -46618,7 +46618,9 @@
         "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
         "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
         "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}",
-        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}"
+        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}",
+        "asset_in": "{count, plural, other {# avadanlıq uçota alınıb}}",
+        "asset_out": "{count, plural, other {# avadanlıq uçotdan çıxıb}}"
       }
     },
     "openingSums": {
