@@ -1,0 +1,1456 @@
+{
+ "warns": {
+  "now": "2026-12-28T02:25:42",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "none"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d1",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d2",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d3",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d4",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d5",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d6",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 1,
+     "sum": "120.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 2
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "wrong": {
+  "now": "2026-12-28T02:25:43",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "none"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d7",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d8",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d9",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d10",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d11",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d12",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 1,
+     "sum": "120.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "stops",
+     "count": 1,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d13",
+       "kind": "receipt",
+       "number": "NT00-000002",
+       "date": "2026-11-10T12:00:00",
+       "counterpartyName": "Kofe İdxal MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "error",
+     "count": 2,
+     "sum": "700.00",
+     "day": null,
+     "documents": [],
+     "names": [
+      "Keramika fincan",
+      "Kofe İdxal MMC"
+     ]
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 2
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "done": {
+  "now": "2026-12-28T02:25:43",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "done"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "done",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:24:07",
+     "authorName": "Leyla Məmmədova",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "done",
+     "changedFrom": null,
+     "executedAt": "2026-12-28T02:24:07",
+     "authorName": "Leyla Məmmədova",
+     "document": {
+      "id": "d14",
+      "number": "NT00-000003"
+     },
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d15",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d16",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d17",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d18",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d19",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d20",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 1,
+     "sum": "120.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 2,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 0
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [],
+   "run": null
+  }
+ },
+ "unsaid": {
+  "now": "2026-12-28T02:25:44",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "mayClose": true,
+  "month": {
+   "legalEntityId": "ld",
+   "legalEntityName": "Nümunə Ticarət MMC",
+   "month": "2026-11",
+   "months": [
+    {
+     "month": "2026-08",
+     "state": "none"
+    },
+    {
+     "month": "2026-09",
+     "state": "done"
+    },
+    {
+     "month": "2026-10",
+     "state": "done"
+    },
+    {
+     "month": "2026-11",
+     "state": "none"
+    },
+    {
+     "month": "2026-12",
+     "state": "none"
+    }
+   ],
+   "state": "none",
+   "operations": [
+    {
+     "operation": "repost",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    },
+    {
+     "operation": "cost_adjustment",
+     "state": "none",
+     "changedFrom": null,
+     "executedAt": null,
+     "authorName": "",
+     "document": null,
+     "problems": []
+    }
+   ],
+   "checks": [
+    {
+     "key": "drafts",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [
+      {
+       "id": "d21",
+       "kind": "surplus",
+       "number": "NT00-000005",
+       "date": "2026-11-26T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d22",
+       "kind": "surplus",
+       "number": "NT00-000006",
+       "date": "2026-11-27T12:00:00",
+       "counterpartyName": ""
+      },
+      {
+       "id": "d23",
+       "kind": "sale",
+       "number": "NT00-000003",
+       "date": "2026-11-28T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      },
+      {
+       "id": "d24",
+       "kind": "surplus",
+       "number": "NT00-000007",
+       "date": "2026-11-29T12:00:00",
+       "counterpartyName": ""
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "negative",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "eqaime",
+     "state": "look",
+     "count": 2,
+     "sum": null,
+     "day": "2026-11-12",
+     "documents": [
+      {
+       "id": "d25",
+       "kind": "sale",
+       "number": "NT00-000001",
+       "date": "2026-11-12T12:00:00",
+       "counterpartyName": "Mağaza Şərq MMC"
+      },
+      {
+       "id": "d26",
+       "kind": "sale",
+       "number": "NT00-000002",
+       "date": "2026-11-25T12:00:00",
+       "counterpartyName": "Kafe Nar MMC"
+      }
+     ],
+     "names": []
+    },
+    {
+     "key": "money",
+     "state": "look",
+     "count": 4,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "accounts",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "books",
+     "state": "fine",
+     "count": 0,
+     "sum": null,
+     "day": null,
+     "documents": [],
+     "names": []
+    },
+    {
+     "key": "vat",
+     "state": "look",
+     "count": 1,
+     "sum": "540.00",
+     "day": null,
+     "documents": [],
+     "names": []
+    }
+   ],
+   "counts": {
+    "done": 0,
+    "repeat": 0,
+    "failed": 0,
+    "skipped": 0,
+    "none": 2
+   },
+   "begins": "2026-09",
+   "recountFrom": null,
+   "toClose": [
+    "2026-11"
+   ],
+   "run": null
+  }
+ },
+ "money": {
+  "now": "2026-12-28T02:25:44",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "month": "2026-11",
+  "legalEntityId": "ld",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "places": [
+   {
+    "bankAccountId": "kb-ld",
+    "name": "Kapital Bank",
+    "kind": "settlement",
+    "number": "AZ77AIIB…1765",
+    "opening": "62400.00",
+    "came": "48250.00",
+    "went": "3540.00",
+    "closing": "107110.00",
+    "said": "107230.00",
+    "saidBy": "Leyla Məmmədova",
+    "saidAt": "2026-12-28T02:24:04",
+    "offered": "107230.00",
+    "waiting": {
+     "count": 1,
+     "sum": "120.00"
+    },
+    "unconfirmed": 2
+   },
+   {
+    "bankAccountId": "abb-ld",
+    "name": "ABB",
+    "kind": "settlement",
+    "number": "AZ77AIIB…2265",
+    "opening": "0.00",
+    "came": "0.00",
+    "went": "0.00",
+    "closing": "0.00",
+    "said": "0.00",
+    "saidBy": "Leyla Məmmədova",
+    "saidAt": "2026-12-28T02:24:04",
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   },
+   {
+    "bankAccountId": "dep-ld",
+    "name": "Dövlət Xəzinədarlığı",
+    "kind": "vat_deposit",
+    "number": "AZ77AIIB…4365",
+    "opening": "0.00",
+    "came": "0.00",
+    "went": "0.00",
+    "closing": "0.00",
+    "said": "0.00",
+    "saidBy": "Leyla Məmmədova",
+    "saidAt": "2026-12-28T02:24:04",
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   },
+   {
+    "bankAccountId": "",
+    "name": "",
+    "kind": "cash",
+    "number": "",
+    "opening": "0.00",
+    "came": "684.40",
+    "went": "0.00",
+    "closing": "684.40",
+    "said": "684.40",
+    "saidBy": "Leyla Məmmədova",
+    "saidAt": "2026-12-28T02:24:04",
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   }
+  ],
+  "mayWrite": true
+ },
+ "offered": {
+  "now": "2026-12-28T02:25:44",
+  "legalEntities": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ],
+  "month": "2026-11",
+  "legalEntityId": "ld",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "places": [
+   {
+    "bankAccountId": "kb-ld",
+    "name": "Kapital Bank",
+    "kind": "settlement",
+    "number": "AZ77AIIB…1769",
+    "opening": "62400.00",
+    "came": "48250.00",
+    "went": "3540.00",
+    "closing": "107110.00",
+    "said": null,
+    "saidBy": "",
+    "saidAt": null,
+    "offered": "107230.00",
+    "waiting": {
+     "count": 1,
+     "sum": "120.00"
+    },
+    "unconfirmed": 2
+   },
+   {
+    "bankAccountId": "abb-ld",
+    "name": "ABB",
+    "kind": "settlement",
+    "number": "AZ77AIIB…2269",
+    "opening": "0.00",
+    "came": "0.00",
+    "went": "0.00",
+    "closing": "0.00",
+    "said": null,
+    "saidBy": "",
+    "saidAt": null,
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   },
+   {
+    "bankAccountId": "dep-ld",
+    "name": "Dövlət Xəzinədarlığı",
+    "kind": "vat_deposit",
+    "number": "AZ77AIIB…4369",
+    "opening": "0.00",
+    "came": "0.00",
+    "went": "0.00",
+    "closing": "0.00",
+    "said": null,
+    "saidBy": "",
+    "saidAt": null,
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   },
+   {
+    "bankAccountId": "",
+    "name": "",
+    "kind": "cash",
+    "number": "",
+    "opening": "0.00",
+    "came": "684.40",
+    "went": "0.00",
+    "closing": "684.40",
+    "said": null,
+    "saidBy": "",
+    "saidAt": null,
+    "offered": null,
+    "waiting": {
+     "count": 0,
+     "sum": "0.00"
+    },
+    "unconfirmed": 0
+   }
+  ],
+  "mayWrite": true
+ },
+ "apart": {
+  "from": "2026-11-01",
+  "to": "2026-11-30",
+  "legalEntityId": "ld",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "rows": [
+   {
+    "role": "money",
+    "section": "money",
+    "objectId": "",
+    "accounts": [
+     "221.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": ""
+   },
+   {
+    "role": "money",
+    "section": "money",
+    "objectId": "kb-ld",
+    "accounts": [
+     "223.01"
+    ],
+    "book": {
+     "opening": "62400.00",
+     "came": "48250.00",
+     "went": "3540.00",
+     "closing": "107110.00"
+    },
+    "entries": {
+     "opening": "62400.00",
+     "came": "48250.00",
+     "went": "3540.00",
+     "closing": "107110.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "AZ77AIIB…1766, Kapital Bank"
+   },
+   {
+    "role": "stock",
+    "section": "goods",
+    "objectId": "odd",
+    "accounts": [],
+    "book": {
+     "opening": "0.00",
+     "came": "350.00",
+     "went": "0.00",
+     "closing": "350.00"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "350.00",
+     "went": "0.00",
+     "closing": "350.00"
+    },
+    "manual": null,
+    "differsAtEnd": true,
+    "differsInPeriod": true,
+    "name": "Keramika fincan"
+   },
+   {
+    "role": "stock",
+    "section": "goods",
+    "objectId": "cement",
+    "accounts": [
+     "205.01"
+    ],
+    "book": {
+     "opening": "1960.00",
+     "came": "3560.00",
+     "went": "780.00",
+     "closing": "4740.00"
+    },
+    "entries": {
+     "opening": "1960.00",
+     "came": "3560.00",
+     "went": "780.00",
+     "closing": "4740.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Sement 50 kq"
+   },
+   {
+    "role": "supplier",
+    "section": "suppliers",
+    "objectId": "supplier",
+    "accounts": [
+     "531.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "3953.00",
+     "went": "3540.00",
+     "closing": "413.00"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "3603.00",
+     "went": "3540.00",
+     "closing": "63.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "350.00",
+     "went": "0.00",
+     "closing": "350.00"
+    },
+    "manual": null,
+    "differsAtEnd": true,
+    "differsInPeriod": true,
+    "name": "Kofe İdxal MMC"
+   },
+   {
+    "role": "customer",
+    "section": "customers",
+    "objectId": "customer",
+    "accounts": [
+     "211.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "991.20",
+     "went": "991.20",
+     "closing": "0.00"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "991.20",
+     "went": "991.20",
+     "closing": "0.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Mağaza Şərq MMC"
+   },
+   {
+    "role": "customer",
+    "section": "customers",
+    "objectId": "d27",
+    "accounts": [
+     "211.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Kafe Nar MMC"
+   },
+   {
+    "role": "advanceIn",
+    "section": "customers",
+    "objectId": "customer",
+    "accounts": [
+     "543.01"
+    ],
+    "book": {
+     "opening": "62400.00",
+     "came": "47258.80",
+     "went": "0.00",
+     "closing": "109658.80"
+    },
+    "entries": {
+     "opening": "62400.00",
+     "came": "47258.80",
+     "went": "0.00",
+     "closing": "109658.80"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Mağaza Şərq MMC"
+   },
+   {
+    "role": "advanceIn",
+    "section": "customers",
+    "objectId": "d27",
+    "accounts": [
+     "543.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Kafe Nar MMC"
+   }
+  ],
+  "notReflected": 1,
+  "today": "2026-12-28",
+  "organizations": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ]
+ },
+ "agree": {
+  "from": "2026-11-01",
+  "to": "2026-11-30",
+  "legalEntityId": "ld",
+  "legalEntityName": "Nümunə Ticarət MMC",
+  "rows": [
+   {
+    "role": "money",
+    "section": "money",
+    "objectId": "",
+    "accounts": [
+     "221.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": ""
+   },
+   {
+    "role": "money",
+    "section": "money",
+    "objectId": "kb-ld",
+    "accounts": [
+     "223.01"
+    ],
+    "book": {
+     "opening": "62400.00",
+     "came": "48250.00",
+     "went": "3540.00",
+     "closing": "107110.00"
+    },
+    "entries": {
+     "opening": "62400.00",
+     "came": "48250.00",
+     "went": "3540.00",
+     "closing": "107110.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "AZ77AIIB…1765, Kapital Bank"
+   },
+   {
+    "role": "stock",
+    "section": "goods",
+    "objectId": "cement",
+    "accounts": [
+     "205.01"
+    ],
+    "book": {
+     "opening": "1960.00",
+     "came": "3560.00",
+     "went": "780.00",
+     "closing": "4740.00"
+    },
+    "entries": {
+     "opening": "1960.00",
+     "came": "3560.00",
+     "went": "780.00",
+     "closing": "4740.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Sement 50 kq"
+   },
+   {
+    "role": "supplier",
+    "section": "suppliers",
+    "objectId": "supplier",
+    "accounts": [
+     "531.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "3540.00",
+     "went": "3540.00",
+     "closing": "0.00"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "3540.00",
+     "went": "3540.00",
+     "closing": "0.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Kofe İdxal MMC"
+   },
+   {
+    "role": "customer",
+    "section": "customers",
+    "objectId": "customer",
+    "accounts": [
+     "211.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "991.20",
+     "went": "991.20",
+     "closing": "0.00"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "991.20",
+     "went": "991.20",
+     "closing": "0.00"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Mağaza Şərq MMC"
+   },
+   {
+    "role": "customer",
+    "section": "customers",
+    "objectId": "d27",
+    "accounts": [
+     "211.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Kafe Nar MMC"
+   },
+   {
+    "role": "advanceIn",
+    "section": "customers",
+    "objectId": "customer",
+    "accounts": [
+     "543.01"
+    ],
+    "book": {
+     "opening": "62400.00",
+     "came": "47258.80",
+     "went": "0.00",
+     "closing": "109658.80"
+    },
+    "entries": {
+     "opening": "62400.00",
+     "came": "47258.80",
+     "went": "0.00",
+     "closing": "109658.80"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Mağaza Şərq MMC"
+   },
+   {
+    "role": "advanceIn",
+    "section": "customers",
+    "objectId": "d27",
+    "accounts": [
+     "543.01"
+    ],
+    "book": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "entries": {
+     "opening": "0.00",
+     "came": "684.40",
+     "went": "0.00",
+     "closing": "684.40"
+    },
+    "difference": {
+     "opening": "0.00",
+     "came": "0.00",
+     "went": "0.00",
+     "closing": "0.00"
+    },
+    "manual": null,
+    "differsAtEnd": false,
+    "differsInPeriod": false,
+    "name": "Kafe Nar MMC"
+   }
+  ],
+  "notReflected": 0,
+  "today": "2026-12-28",
+  "organizations": [
+   {
+    "id": "ld",
+    "name": "Nümunə Ticarət MMC"
+   }
+  ]
+ }
+}

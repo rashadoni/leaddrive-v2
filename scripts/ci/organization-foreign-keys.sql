@@ -209,6 +209,7 @@ BEGIN
     'erp_item_folders',
     'erp_item_vat_rates',
     'erp_legal_entities',
+    'erp_month_balances',
     'erp_month_operations',
     'erp_month_runs',
     'erp_nomenclature_groups',
