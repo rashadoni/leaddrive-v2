@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { checkBrought } from "../../scripts/help-videos/brought-films.mjs"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { EVENING, filmPlan, MORNING, OWNER_MONEY, SEEDS, sectionOf } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING, OWNER_MONEY, SEEDS, sectionOf, stageOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -243,6 +243,21 @@ describe("who films what", () => {
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
     expect(workflow).toContain("node scripts/help-video/finance-film-seed.mjs")
     expect(workflow).toContain("env.SECTION == 'finance' && 'numune-reklam'")
+  })
+
+  // «Mühasibat uçotu» (2026-12-28): the first balances are entered on books that have nothing, every other film finds three months of them.
+  it("films the lessons of the books with the warehouse's company, each from the state it begins from", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    const lessons = all.filter((name) => sectionOf(name) === "accounting")
+    expect(lessons).toEqual(expect.arrayContaining(["accounting", "accounting-start", "accounting-bank", "accounting-vat"]))
+    expect(lessons.filter((name) => stageOf(name) === "begin")).toEqual(["accounting-start"])
+    expect([stageOf("accounting-bank"), stageOf("warehouse-sales"), stageOf("finance")]).toEqual(["books", "ready", "ready"])
+    const { include } = filmPlan(lessons.join(" "), "az")
+    expect(include.every((one) => one.clock === "14:20" && one.lessons.split(" ").length <= 5)).toBe(true)
+    expect(() => filmPlan("accounting-bank warehouse-sales", "az")).toThrow("two sections")
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    expect(workflow).toContain('node scripts/help-video/accounting-film-seed.mjs "$SITE" "$stage"')
+    expect(workflow).toContain("env.SECTION == 'accounting' && 'muhasib@numune.example'")
   })
 
   // «Günü başlat» pressed at half past two is a lesson about being five hours late.

@@ -23,13 +23,35 @@
 | `invoice-shipment` | в списке «Realizasiya» и панели | счёт CRM → продажа → «Yüklənib» |
 | `accounting`, `-policy`, `-chart`, `-eqaime` | «Mühasibat uçotu» | панель и правила; политика и налоги; план счетов; номера по одному |
 
+Бухгалтерия с 2026-12-28 — второй набор, сценарии `video/scenarios/accounting.mjs`. Компания та же, но с тремя месяцами учёта
+(`scripts/help-video/accounting-film-seed.mjs`): остатки сверены и подписаны, позапрошлый месяц закрыт, в прошлом — всё, что бухгалтер
+встречает перед закрытием, нынешний идёт.
+
+| Ролик | Экран | О чём |
+|---|---|---|
+| `accounting-start` | «Başlanğıc qalıqlar» | первый день: деньги, долги, сверка с прежней программой, начало работы. Единственный на пустом учёте (`begin`) |
+| `accounting-receive` | «Qaimələr» | накладная поставщика → товар на складе; его названия и коробки; пришло меньше |
+| `accounting-bank`, `-statement` | «Bank», «Bank çıxarışı» | деньги пришли; платежи из файла банка |
+| `accounting-debts` | «Bizə kim borcludur?», «Üzləşmə aktı» | кому звонить, кому платить, акт двух компаний |
+| `accounting-returns` | «Qaytarma və qiymət dəyişikliyi» | возврат покупателя и новая цена поставщика |
+| `accounting-entries` | «Uçotda nə yazılıb» | что записал документ, запись руками, отмена |
+| `accounting-reports` | «Nəyi bilmək istəyirsiniz?» | отчёты вопросами, откуда цифра |
+| `accounting-vat` | «Ayın ƏDV-si» | сколько бюджету и что зачитывается |
+| `accounting-month` | «Ayın bağlanması» | проверить, закрыть, запретить правки |
+| `accounting-month-open` | «Ayı açaq?» | ошибка в закрытом месяце: когда открывать, а когда хватит документа нового |
+| `accounting-compare` | «Ay düz gəlirmi?» | цифры прежней программы рядом, разница и её причина, подпись |
+| `accounting-express` | «Uçotda hər şey qaydasındadırmı?» | вопросы к учёту одной кнопкой и каждую ночь |
+| `accounting-people` | «Kim nə edir» | работа вместо галочек |
+
+**Суммы и дни голоса — на 28.12.2026**: опоздания считаются от дня съёмки. Снимать этим днём (`day` в workflow) или переписать фразы.
+
 ## Запись в GitHub (2026-12-26)
 
 Счета клиентам с 2026-12-27 — среди уроков «Финансов» (`finance.md` рядом). Уроки `warehouse-…` и `invoice-shipment` снимаются тем же путём, что уроки «Kadr uçotu» (`docs/help-video-scripts/personnel-kadr-ucotu.md`, «Запись в
 GitHub»): `narrate-help-videos.yml` (только если нужен азербайджанский голос) → `record-personnel-lessons.yml` → `publish-help-videos.yml`.
 Стенд, базу и возврат примера перед каждым роликом workflow делает сам: таблицы склада после `db push` пересобирает
-`scripts/help-video/warehouse-film-db.mjs` из самих миграций. Не снимаются там только `warehouse-start` (ему нужен первый день
-компании) и бухгалтерия. Дальше — ручной стенд.
+`scripts/help-video/warehouse-film-db.mjs` из самих миграций. Не снимается там только `warehouse-start` (ему нужен первый день
+компании). Уроки `accounting…` — тем же путём, отдельным запуском: одна машина снимает не больше пяти. Дальше — ручной стенд.
 
 ## Стенд
 

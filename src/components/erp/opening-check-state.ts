@@ -28,7 +28,7 @@ export function useOpeningCheck(organization: string) {
   const [added, setAdded] = useState<string[]>([])
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle")
   const wants = useRef<{ typed: Record<string, Typed>; others: OldBalance[] } | null>(null)
-  const running = useRef(false)
+  const running = useRef<Promise<OpeningCheck | null> | null>(null)
 
   const take = useCallback((check: OpeningCheck, whole: boolean) => {
     setRead((before) => (before && before.data.check.legalEntityId === check.legalEntityId ? { ...before, data: { ...before.data, check } } : before))
@@ -58,23 +58,28 @@ export function useOpeningCheck(organization: string) {
     }).filter((row) => isSum(row.entered) || typed[row.account] !== undefined || added.includes(row.account))
   }, [added, check, typed])
 
-  const save = async (now: { typed: Record<string, Typed>; others: OldBalance[] }) => {
+  const save = (now: { typed: Record<string, Typed>; others: OldBalance[] }) => {
     if (!check || !data?.mayWrite) return
     wants.current = now
-    if (running.current) return
-    running.current = true
+    running.current ??= keep(check.legalEntityId)
+  }
+  /** The last read of the figures, or null when they were not kept. */
+  const keep = async (legalEntityId: string): Promise<OpeningCheck | null> => {
+    let kept: OpeningCheck | null = null
     setSaving("saving")
     try {
       while (wants.current) {
         const asked: { typed: Record<string, Typed>; others: OldBalance[] } = wants.current
         wants.current = null
         const balances = Object.entries(asked.typed).flatMap(([account, one]): OldBalance[] => { const balance = one.text.trim() ? readFigure(one, one.text) : null; return balance === null ? [] : [{ account, name: "", balance }] })
-        const { check: next } = await erpRequest<{ check: OpeningCheck }>("/opening/check", { method: "PUT", body: { legalEntityId: check.legalEntityId, balances: [...balances, ...asked.others.filter((one) => !(one.account in asked.typed))] } })
+        const { check: next } = await erpRequest<{ check: OpeningCheck }>("/opening/check", { method: "PUT", body: { legalEntityId, balances: [...balances, ...asked.others.filter((one) => !(one.account in asked.typed))] } })
         take(next, false)
+        kept = next
       }
       setSaving("saved")
       setFailed("")
-    } catch (error) { setFailed(problemText(error)); setSaving("idle") } finally { running.current = false }
+      return kept
+    } catch (error) { setFailed(problemText(error)); setSaving("idle"); return null } finally { running.current = null }
   }
   const type = (row: Pick<CheckRow, "account" | "side">, text: string, side: "has" | "owes" = row.side) => { setSaving("idle"); setTyped((before) => ({ ...before, [row.account]: { text, side } })) }
   /** Kept when the field is left; a figure that is not a number waits in its place. */
@@ -82,7 +87,7 @@ export function useOpeningCheck(organization: string) {
     const one = typed[account]
     if (!one || (one.text.trim() && readFigure(one, one.text) === null)) return
     const row = rows.find((it) => it.account === account), kept = check?.rows.find((it) => it.account === account)?.old ?? null
-    if ((row?.old ?? null) !== kept) void save({ typed, others })
+    if ((row?.old ?? null) !== kept) save({ typed, others })
   }
   const add = (account: string) => setAdded((before) => [...before, account])
 
@@ -110,7 +115,15 @@ export function useOpeningCheck(organization: string) {
     return balances.length
   })
   const decide = (key: string, amount: string, decision: VatDecision | null) => run(async () => { const { check: next } = await post("/opening/vat-decision", { key, amount, decision }); take(next, false); return true })
-  const sign = (reason: string) => run(async () => { const { check: next } = await post("/opening/sign", { fingerprint: check?.fingerprint, reason }); take(next, true); return true })
+  /** The press right after the last figure: leaving its field keeps it, and the signature waits for that and signs what was kept. */
+  const sign = (reason: string) => run(async () => {
+    const waiting = running.current
+    const seen = waiting ? await waiting : check
+    if (!seen) return null
+    const { check: next } = await post("/opening/sign", { fingerprint: seen.fingerprint, reason })
+    take(next, true)
+    return true
+  })
   const start = (erase: boolean) => run(async () => { const { check: next } = await post("/opening/trial", { action: "start", erase, seen: check?.trial.total }); take(next, true); return true })
   const erase = (keepOpening: boolean) => run(async () => { const { erased } = await erpRequest<{ erased: number }>("/opening/trial", { method: "POST", body: { action: "erase", legalEntityId: check?.legalEntityId, keepOpening, seen: check?.trial.total } }); setAgain((n) => n + 1); return erased })
   return {
