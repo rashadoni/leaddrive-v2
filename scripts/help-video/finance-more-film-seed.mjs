@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+/**
+ * What two more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
+ *
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|later
+ *
+ *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
+ *              said of four companies (nothing outside is asked on the stand).
+ *   whatsapp — two WhatsApp numbers of the company, before anybody has switched the reminders on.
+ *   later    — a month after they were: Meta has approved the texts, reminders have gone, one customer has answered. The film
+ *              runs it itself, between two scenes (video/scenarios/finance.mjs).
+ *
+ * Invoices and payments go through the application's own API. Only what comes from outside — Meta's callbacks, the registry's
+ * answer, the numbers — is written as rows. Local stands only.
+ */
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { makeScriptPrisma } from "../_rls.mjs";
+
+const [base = "", part = ""] = process.argv.slice(2);
+const password = process.env.FILM_SEED_PASSWORD || "";
+if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw new Error("DATABASE_URL must be a local database");
+if (!process.env.FILM_DIR) throw new Error("FILM_DIR: where the stand keeps the texts «Meta» holds");
+const SLUG = "numune-reklam", EMAIL = "kamran@numune.example", OWN = { voen: "1700987651", name: "Nümunə Reklam MMC" };
+const TODAY = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+const day = (shift, from = TODAY) => new Date(Date.parse(`${from}T00:00:00Z`) + shift * 86_400_000).toISOString().slice(0, 10);
+const inMonth = (back, date) => { const at = new Date(`${TODAY.slice(0, 7)}-01T00:00:00Z`); at.setUTCMonth(at.getUTCMonth() - back); return `${at.toISOString().slice(0, 8)}${String(date).padStart(2, "0")}`; };
+/** An hour of a day in Baku. */
+const at = (date, time) => new Date(`${date}T${time}:00+04:00`);
+
+const jar = new Map();
+async function send(path, { method = "GET", body, form } = {}) {
+  const response = await fetch(base + path, {
+    method, redirect: "manual", body: body ? JSON.stringify(body) : form ? new URLSearchParams(form) : undefined,
+    headers: { origin: base, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "), ...(body ? { "content-type": "application/json", "idempotency-key": randomUUID() } : {}), ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
+  });
+  for (const line of response.headers.getSetCookie()) { const [pair] = line.split(";"); const cut = pair.indexOf("="); jar.set(pair.slice(0, cut), pair.slice(cut + 1)); }
+  return response;
+}
+async function api(method, path, body) {
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await send(path, { method, body });
+    const answer = await response.json().catch(() => null);
+    if (response.status === 429 && attempt < 8) { await new Promise((done) => setTimeout(done, 10_000)); continue; }
+    if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${JSON.stringify(answer).slice(0, 400)}`);
+    return answer?.data ?? answer;
+  }
+}
+async function signIn() {
+  const { csrfToken } = await (await send("/api/auth/csrf")).json();
+  const response = await send("/api/auth/callback/credentials", { method: "POST", form: { csrfToken, email: EMAIL, password, organizationSlug: SLUG, redirect: "false", json: "true" } });
+  if (response.status >= 400) throw new Error(`sign-in ${response.status}`);
+}
+
+const db = await makeScriptPrisma();
+const org = await db.organization.findFirstOrThrow({ where: { slug: SLUG }, select: { id: true, modules: true, features: true } });
+const companies = await db.company.findMany({ where: { organizationId: org.id }, select: { id: true, name: true, voen: true, phone: true, email: true } });
+const company = (name) => { const found = companies.find((one) => one.name.startsWith(name)); if (!found) throw new Error(`no ${name} in the example`); return found; };
+
+// ── Electronic invoices ──────────────────────────────────────────────────────
+async function eqaime() {
+  await signIn();
+  let serial = 10_100;
+  const party = (name) => ({ voen: company(name).voen, name: company(name).name });
+  /** A line: what, the unit, how many, the price before VAT. */
+  const made = (direction, name, on, status, lines) => {
+    serial += 7;
+    return {
+      portalId: `film-${serial}`, direction, serialNumber: `MT2612${String(serial).padStart(8, "0")}`, kind: "defaultInvoice", status, issuedAt: `${on}T11:20:00`,
+      sender: direction === "inbox" ? party(name) : OWN, receiver: direction === "inbox" ? OWN : party(name),
+      items: lines.map(([what, unit, quantity, price]) => ({ name: what, productType: unit === "xidmət" || unit === "ay" ? "service" : "good", unit, quantity, price, cost: quantity * price, vat18: quantity * price })),
+    };
+  };
+  const PAPER = "Parlaq kağız A4, 170 q";
+  const past = [5, 4, 3, 2, 1].flatMap((back, index) => [
+    made("inbox", "Mərkəz Plaza", inMonth(back, 2), "approved", [["Ofis icarəsi", "ay", 1, 1500]]),
+    made("inbox", "Rəngli Çap", inMonth(back, 9), "approved", [[PAPER, "paçka", 24 + index * 2, 12.8], ["Kataloq çapı", "ədəd", 300, 2.4 + index * 0.1]]),
+    made("outbox", "Xəzər Otel", inMonth(back, 6), "approved", [["Sosial şəbəkə idarəsi", "ay", 1, 1000]]),
+    made("outbox", "Bərəkət Market", inMonth(back, 14), "approved", [["Aksiya materialları", "ədəd", 200 + index * 40, 9.5]]),
+  ]);
+  const now = [
+    made("inbox", "Rəngli Çap", day(-6), "onApproval", [["Vitrin çapı", "m²", 34, 25]]),
+    made("inbox", "Sürətli Şəbəkə", day(-1), "onApproval", [["Yeni xəttin çəkilişi", "xidmət", 1, 420]]),
+    // The very printers somebody has already written by hand (finance-film-seed.mjs, TA-318).
+    made("inbox", "Texno Anbar", day(-3), "approved", [["Rəngli printer", "ədəd", 2, 2500]]),
+    made("inbox", "Rəngli Çap", day(-9), "approved", [[PAPER, "paçka", 40, 14.5]]),
+    made("outbox", "Nərgiz Studiyası", day(-10), "rejected", [["Vizit kartlar", "ədəd", 1000, 0.3]]),
+    made("outbox", "Sahil Kafe", day(-5), "onApproval", [["Menyu çapı", "ədəd", 100, 2.5]]),
+    made("outbox", "Bərəkət Market", day(-11), "approved", [["Bayram aksiyası üçün materiallar", "ədəd", 100, 8.5]]),
+  ];
+  const all = [...past, ...now];
+  for (let from = 0; from < all.length; from += 20) await api("POST", "/api/finance/e-qaime/import", { own: OWN, invoices: all.slice(from, from + 20) });
+
+  const said = (name, over = {}) => {
+    const { voen } = company(name);
+    return { organizationId: org.id, voen, questions: Object.keys(over).length, checkedAt: at(day(-2), "12:10"), facts: { voen, card: { active: true, vatPayer: true, director: "Elçin Məmmədov" }, risky: { listed: false, since: null }, changes: [], debt: { amount: 0, asOf: day(-3) }, ...over } };
+  };
+  await db.counterpartyTaxCheck.createMany({ data: [said("Rəngli Çap", { debt: { amount: 1840, asOf: day(-3) } }), said("Mərkəz Plaza"), said("Xəzər Otel"), said("Bərəkət Market", { changes: [{ field: "director", date: day(-70) }] })] });
+  const board = await api("GET", "/api/finance/e-qaime");
+  console.log(JSON.stringify({ eqaime: all.length, groups: board.groups?.map((group) => [group.id, group.count ?? group.rows?.length]) }));
+}
+
+// ── WhatsApp ─────────────────────────────────────────────────────────────────
+const NUMBER = "film-wa-sales", TEXTS = join(process.env.FILM_DIR, "meta-texts.json");
+async function whatsapp() {
+  await db.organization.update({ where: { id: org.id }, data: { modules: { ...org.modules, omnichannel: true }, features: [...new Set([...org.features, "omnichannel"])] } });
+  await db.channelConfig.createMany({ data: [[NUMBER, "Satış şöbəsi", "200000000000001", "+994 12 555 10 10"], ["film-wa-books", "Mühasibat", "200000000000002", "+994 50 555 10 11"]].map(([id, configName, phoneNumberId, displayPhoneNumber]) => ({
+    id, organizationId: org.id, channelType: "whatsapp", configName, isActive: true, phoneNumberId, businessAccountId: "200000000000009", accessToken: "film", settings: { displayPhoneNumber, inboundPurpose: "conversations", replyMode: "agent" },
+  })) });
+  await db.user.updateMany({ where: { organizationId: org.id, email: EMAIL }, data: { phone: "+994505551012" } });
+  const person = await db.contact.create({ data: { organizationId: org.id, companyId: company("Sahil Kafe").id, fullName: "Rəna Quliyeva", phone: company("Sahil Kafe").phone, email: "rena@numune.example" } });
+  await db.invoice.updateMany({ where: { organizationId: org.id, companyId: company("Sahil Kafe").id }, data: { contactId: person.id } });
+  mkdirSync(process.env.FILM_DIR, { recursive: true });
+  writeFileSync(TEXTS, "[]");
+}
+
+/** A month after the switch. */
+async function later() {
+  await signIn();
+  const texts = JSON.parse(readFileSync(TEXTS, "utf8"));
+  if (texts.length !== 6) throw new Error(`Meta was handed ${texts.length} texts, not 6: the film did not switch the reminders on`);
+  writeFileSync(TEXTS, JSON.stringify(texts.map((text) => ({ ...text, status: "APPROVED" }))));
+
+  let sent = 0;
+  const reminder = (invoice, planDay, over = {}) => {
+    const on = at(day(planDay, invoice.due), "10:05"), read = new Date(on.getTime() + 26 * 60_000);
+    return { organizationId: org.id, invoiceId: invoice.id, channel: "whatsapp", status: "read", planDay, dueOn: new Date(`${invoice.due}T00:00:00Z`), recipient: invoice.phone, waPhone: invoice.phone, waMessageId: `wamid.film.month.${++sent}`, category: "UTILITY", createdAt: on, deliveredAt: on, readAt: read, ...over };
+  };
+  async function invoice(name, title, net, due, paidOn = null) {
+    const whom = company(name);
+    const made = await api("POST", "/api/v1/invoices", {
+      title, companyId: whom.id, recipientName: whom.name, recipientEmail: whom.email, currency: "AZN", taxRate: 0.18, includeVat: true, status: "sent", issueDate: day(-15, due), dueDate: due, paymentTerms: "custom", documentLanguage: "az",
+      items: [{ name: title, quantity: 1, unitPrice: net, sortOrder: 0 }],
+    });
+    const row = made.invoice ?? made;
+    if (paidOn) await api("POST", `/api/v1/invoices/${row.id}/payments`, { amount: Math.round(net * 118) / 100, currency: "AZN", paymentMethod: "bank_transfer", paymentDate: paidOn });
+    return { id: row.id, due, phone: whom.phone };
+  }
+  const rows = [];
+  // Reminded three days late, and seven of the nine paid within the next days.
+  const NAMES = ["Xəzər Otel", "Bərəkət Market", "Ağ Gəmi", "Nərgiz Studiyası", "Sahil Kafe"], WHAT = [["Vizit kartlar", 180], ["Loqo dizaynı", 600], ["Reklam lövhəsi", 950], ["Fotosessiya", 400], ["Kataloq dizaynı", 720]];
+  for (let index = 0; index < 9; index += 1) {
+    const due = day(-27 + index * 2), quick = index !== 2 && index !== 6;
+    const one = await invoice(NAMES[index % 5], WHAT[(index * 2) % 5][0], WHAT[(index * 2) % 5][1], due, day(quick ? 4 + (index % 2) : 8, due));
+    rows.push(reminder(one, 3, index === 6 ? { status: "delivered", readAt: null } : {}));
+  }
+  const open = await db.invoice.findMany({ where: { organizationId: org.id, status: { in: ["sent", "viewed", "overdue", "partially_paid"] }, balanceDue: { gt: 0 } }, select: { id: true, title: true, invoiceNumber: true, dueDate: true, companyId: true, balanceDue: true } });
+  const known = (title) => { const found = open.find((one) => one.title === title); if (!found) throw new Error(`no open invoice «${title}»`); return { ...found, due: found.dueDate.toISOString().slice(0, 10), phone: companies.find((one) => one.id === found.companyId).phone }; };
+  const answered = known("Reklam lövhəsi"), silent = known("Sosial şəbəkə idarəsi və fotosessiya");
+  const more = [await invoice("Ağ Gəmi", "Açılış üçün fotosessiya", 400, day(-9)), await invoice("Nərgiz Studiyası", "Loqo dizaynı", 600, day(-2))];
+  await db.invoice.updateMany({ where: { id: { in: [...open.map((one) => one.id), ...more.map((one) => one.id)] } }, data: { reminderPlan: { on: true, days: [-4, 3, 14] } } });
+
+  // The café's conversation: the reminder, and what they wrote this morning.
+  const phone = answered.phone.replace(/\D/g, ""), wrote = at(TODAY, "10:24");
+  const text = `Salam! ${OWN.name} xatırladır: ${answered.invoiceNumber} nömrəli hesab üzrə 1 180,00 AZN qalıb. Artıq ödəmisinizsə, bu mesajı nəzərə almayın.`;
+  const chat = await db.socialConversation.create({ data: { organizationId: org.id, platform: "whatsapp", externalId: phone, channelConfigId: NUMBER, contactName: "Rəna Quliyeva", lastMessage: "Salam, üç günə köçürəcəyik, narahat olmayın", lastMessageAt: wrote } });
+  const last = reminder(answered, 14, { repliedAt: wrote, conversationId: chat.id });
+  rows.push(reminder(answered, 3, { conversationId: chat.id }), last, reminder(more[0], 3),
+    // No WhatsApp on that number: the same reminder went by letter.
+    reminder(silent, 3, { channel: "email", status: "sent", recipient: company("Xəzər Otel").email, waMessageId: null, waProblem: "meta_131026", deliveredAt: null, readAt: null }));
+  await db.channelMessage.createMany({ data: [
+    { organizationId: org.id, channelConfigId: NUMBER, conversationId: chat.id, channelType: "whatsapp", direction: "outbound", from: "system", to: phone, body: text, status: "read", createdAt: last.createdAt, metadata: { invoiceReminder: answered.id } },
+    { organizationId: org.id, channelConfigId: NUMBER, conversationId: chat.id, channelType: "whatsapp", direction: "inbound", from: "Rəna Quliyeva", to: "system", body: "Salam, üç günə köçürəcəyik, narahat olmayın", status: "delivered", createdAt: wrote, metadata: { waPhone: phone } },
+  ] });
+  await db.invoiceReminder.createMany({ data: rows });
+  console.log(JSON.stringify({ reminders: rows.length }));
+}
+
+const parts = { eqaime, whatsapp, later };
+if (!parts[part]) throw new Error("eqaime, whatsapp or later");
+await parts[part]();
+await db.$disconnect();

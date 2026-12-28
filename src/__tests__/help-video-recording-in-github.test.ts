@@ -233,9 +233,11 @@ describe("who films what", () => {
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
-    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "finance-whatsapp", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
-    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 1, 5, 5, 1, 5, 5, 1])
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 1, 1, 1, 5, 5, 1, 1, 1, 5, 5, 1, 1, 1])
+    // The two that need more than the common example stand on machines of their own.
+    expect(include.filter((one) => one.lang === "az").slice(3).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-whatsapp"])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
@@ -271,7 +273,7 @@ describe("who films what", () => {
     expect(filmPlan("warehouse-profit", "az").include).toHaveLength(1)
     expect(() => filmPlan("finance finance-forecast", "az")).toThrow("run of their own")
     const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
-    expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale"].map(more)).toEqual(["finance", "warehouse", "", ""])
+    expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale", "finance-e-qaime", "finance-whatsapp"].map(more)).toEqual(["finance", "warehouse", "", "", "eqaime", "whatsapp"])
   })
 
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {

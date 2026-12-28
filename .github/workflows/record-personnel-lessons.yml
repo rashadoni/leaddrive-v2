@@ -308,7 +308,8 @@ jobs:
           } > "$RUNNER_TEMP/stand.env"
           [ "$SECTION" != personnel ] || echo "TIME_PHONE_DIR=$GITHUB_WORKSPACE/time-phone" >> "$RUNNER_TEMP/stand.env"
           # A word, not a key: the supplier's bill is «read» by events-surveys-film-net.cjs from what the example put in it.
-          [ "$SECTION" != finance ] || echo "ANTHROPIC_API_KEY=film" >> "$RUNNER_TEMP/stand.env"
+          # So is the other one: with it «Meta» tells the stand that a reminder was read.
+          [ "$SECTION" != finance ] || printf 'ANTHROPIC_API_KEY=film\nWHATSAPP_APP_SECRET=film\n' >> "$RUNNER_TEMP/stand.env"
           cat "$RUNNER_TEMP/stand.env" >> "$GITHUB_ENV"
           # A key nobody knows: the site signs its notifications with it, and the stand keeps them for the phone in the frame.
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/push.pem" 2>/dev/null
@@ -366,7 +367,11 @@ jobs:
             else
               if [ "$SECTION" = warehouse ]; then node scripts/help-video/warehouse-film-seed.mjs "$SITE" month; else node scripts/help-video/finance-film-seed.mjs "$SITE"; fi
               more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
-              [ -z "$more" ] || node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more"
+              case "$more" in
+                "") ;;
+                eqaime|whatsapp) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
+                *) node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more" ;;
+              esac
               copy film film_ready
             fi
             for lesson in "${lessons[@]}"; do
