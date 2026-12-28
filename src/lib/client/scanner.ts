@@ -27,7 +27,9 @@ export function listenToScanner(onCode: (code: string) => void): () => void {
     if (swallow) { event.preventDefault(); event.stopPropagation() }
     if (!code) return
     if (before && before.field.isConnected && before.field.value !== before.value) putBack(before.field, before.value)
+    // The next key begins another code, however soon it comes.
     before = null
+    last = -Infinity
     onCode(code)
   }
   window.addEventListener("keydown", listen, true)

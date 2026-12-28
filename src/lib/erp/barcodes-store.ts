@@ -60,23 +60,25 @@ export async function giveOwnCodes(orgId: string, itemIds: readonly string[]): P
   const ids = [...new Set(itemIds)]
   const products: { id: string }[] = await prisma.product.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true } })
   if (products.length !== ids.length) throw new ErpRefusal("ITEM_NOT_FOUND", 404)
-  const given = new Map<string, string>()
-  for (const [id, codes] of await barcodesOf(orgId, ids)) { const own = codes.find((one) => isOwnCode(one.code)); if (own) given.set(id, own.code) }
-  let waiting = ids.filter((id) => !given.has(id))
-  while (waiting.length) {
-    const [counter] = (await prisma.$queryRaw`
-      INSERT INTO "erp_posting_settings" ("organizationId", "lastItemCode", "updatedAt") VALUES (${orgId}, ${waiting.length}, now())
-      ON CONFLICT ("organizationId") DO UPDATE SET "lastItemCode" = "erp_posting_settings"."lastItemCode" + ${waiting.length}
-      RETURNING "lastItemCode" AS "last"`) as { last: number }[]
-    if (counter.last > OWN_CODE_LAST) throw new ErpRefusal("CODES_ENDED", 409)
-    const first = counter.last - waiting.length + 1
-    const rows = waiting.map((productId, index) => ({ organizationId: orgId, productId, code: ownCode(first + index) }))
-    await prisma.posBarcode.createMany({ data: rows, skipDuplicates: true })
-    const written: { productId: string; code: string }[] = await prisma.posBarcode.findMany({ where: { organizationId: orgId, code: { in: rows.map((row) => row.code) } }, select: { productId: true, code: true } })
-    for (const row of rows) if (written.some((one) => one.code === row.code && one.productId === row.productId)) given.set(row.productId, row.code)
-    waiting = waiting.filter((id) => !given.has(id))
-  }
-  return given
+  return prisma.$transaction(async (tx: typeof prisma) => {
+    // The counter's row is held to the end: whoever asks for the same item at the same moment reads the code just made.
+    await tx.$executeRaw`INSERT INTO "erp_posting_settings" ("organizationId", "updatedAt") VALUES (${orgId}, now()) ON CONFLICT ("organizationId") DO NOTHING`
+    const [counter] = (await tx.$queryRaw`SELECT "lastItemCode" AS "last" FROM "erp_posting_settings" WHERE "organizationId" = ${orgId} FOR UPDATE`) as { last: number }[]
+    const codes: { productId: string; code: string }[] = await tx.posBarcode.findMany({ where: { organizationId: orgId, productId: { in: ids } }, orderBy: { createdAt: "asc" }, select: { productId: true, code: true } })
+    const given = new Map<string, string>()
+    for (const { productId, code } of codes) if (isOwnCode(code) && !given.has(productId)) given.set(productId, code)
+    let last = counter.last
+    for (let waiting = ids.filter((id) => !given.has(id)); waiting.length; waiting = waiting.filter((id) => !given.has(id))) {
+      const rows = waiting.map((productId, index) => ({ organizationId: orgId, productId, code: ownCode(last + 1 + index) }))
+      last += rows.length
+      if (last > OWN_CODE_LAST) throw new ErpRefusal("CODES_ENDED", 409)
+      await tx.posBarcode.createMany({ data: rows, skipDuplicates: true })
+      const written: { productId: string; code: string }[] = await tx.posBarcode.findMany({ where: { organizationId: orgId, code: { in: rows.map((row) => row.code) } }, select: { productId: true, code: true } })
+      for (const row of rows) if (written.some((one) => one.code === row.code && one.productId === row.productId)) given.set(row.productId, row.code)
+    }
+    if (last > counter.last) await tx.$executeRaw`UPDATE "erp_posting_settings" SET "lastItemCode" = ${last}, "updatedAt" = now() WHERE "organizationId" = ${orgId}`
+    return given
+  })
 }
 
 /** The goods to print labels for: of a document — as many as it brought, of an item — one. */
