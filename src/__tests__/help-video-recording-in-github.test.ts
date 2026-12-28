@@ -3,6 +3,7 @@
  * and the master set a release pulls is the committed one with only the new films changed.
  */
 import { execFileSync } from "node:child_process"
+import { X509Certificate } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -59,13 +60,16 @@ describe("films made outside the recording workflow", () => {
 
   it("comes sealed: only the run that made the key opens it, and the bytes are checked before anything is published", () => {
     const root = mkdtempSync(join(tmpdir(), "sealed-"))
-    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe" })
+    const tool = (...args: string[]) => execFileSync("bash", ["scripts/help-videos/sealed-films.sh", ...args], { stdio: "pipe", encoding: "utf8" })
     try {
       const at = (name: string) => join(root, name)
       mkdirSync(at("made"))
       writeFileSync(at("made/x.az.VOICE.mp4"), "the film nobody outside may see")
-      tool("key", at("run")); tool("key", at("other"))
-      tool("seal", at("run/public.pem"), at("made"), at("films.cms"))
+      const shown = tool("key", at("run")); tool("key", at("other"))
+      // It is read from the name of a step: one line, short, and nothing but the public half.
+      expect(shown).toMatch(/^[A-Za-z0-9+/]{300,700}=*$/)
+      expect(Buffer.from(shown, "base64").equals(new X509Certificate(readFileSync(at("run/public.pem"))).raw)).toBe(true)
+      tool("seal", shown, at("made"), at("films.cms"))
       expect(readFileSync(at("films.cms"), "latin1")).not.toMatch(/nobody outside|x\.az\.VOICE/)
       expect(() => tool("open", at("other"), at("films.cms"), at("stolen"))).toThrow()
       tool("open", at("run"), at("films.cms"), at("films"))
@@ -81,7 +85,8 @@ describe("films made outside the recording workflow", () => {
     expect(open).toBeGreaterThan(0)
     expect(check).toBeGreaterThan(open)
     expect(upload).toBeGreaterThan(check)
-    expect([...workflow.matchAll(/^ +path: (.*)$/gm)].map((found) => found[1])).toEqual(["${{ runner.temp }}/films-key/public.pem"])
+    expect(workflow).toContain("- name: films-key ${{ steps.key.outputs.public }}")
+    expect(workflow).not.toMatch(/upload-artifact|private\.pem/)
     expect(workflow).toContain("contents: read")
     expect(workflow).toContain("persist-credentials: false")
   })
