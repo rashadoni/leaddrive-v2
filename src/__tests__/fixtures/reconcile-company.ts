@@ -76,8 +76,9 @@ export function reconcileCompany(today: string) {
   }
   /** What the customer's page shows of the act with this token. */
   function page(token: string): PublicAct | null {
-    const { one, act } = every().find((row) => row.act.token === token) ?? {}
-    if (!one || !act) return null
+    const found = every().find((row) => row.act.token === token)
+    if (!found) return null
+    const { one, act } = found
     return {
       seller: SELLER, customer: one.name, currency: one.currency, from: periodOf(act.period, today)!.from, to: act.to, opening: act.opening, closing: act.closing, lines: act.lines, state: act.state === "agreed" || act.state === "differs" ? act.state : "open",
       answeredBy: act.answeredBy, answeredAt: act.answeredAt, answer: act.answer && { ...act.answer, file: act.file }, reply: act.reply,

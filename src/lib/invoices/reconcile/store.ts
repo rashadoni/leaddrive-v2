@@ -3,7 +3,7 @@
  * the card of one — their act, their answer and, when it differs, the money that explains it in the bank's statement.
  * Runs inside the tenant scope of the route.
  */
-import type { Prisma } from "@prisma/client"
+import type { CustomerReconciliation, Prisma } from "@prisma/client"
 import { partyWords } from "@/lib/finance/bank-statement/match"
 import { codeOf, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
@@ -21,7 +21,7 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 /** Customers drawn by one answer; the search of the screen looks among them. */
 const ROWS_MAX = 2_000
 
-export type StoredAct = Prisma.CustomerReconciliationGetPayload<Record<string, never>>
+export type StoredAct = CustomerReconciliation
 export const actPageUrl = (token: string, language: string): string => `${appBaseUrl()}/portal/act/${encodeURIComponent(token)}?lang=${language}`
 
 export interface ReconcileAnswer {
