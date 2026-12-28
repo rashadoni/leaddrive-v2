@@ -6,7 +6,8 @@
  * A balance is what the customer owes: below zero, the company owes the customer.
  */
 
-export type MoveKind = "invoice" | "payment" | "advance"
+const KINDS = ["invoice", "payment", "advance"] as const
+export type MoveKind = (typeof KINDS)[number]
 /** One line of the act. `number` — the invoice, also of its payment; an advance has none. The amount is never negative. */
 export interface Move { id: string; day: string; kind: MoveKind; number: string | null; amount: number }
 export interface Statement { from: string; to: string; opening: number; closing: number; charged: number; paid: number; lines: Move[] }
@@ -21,8 +22,8 @@ export const balanceOn = (moves: readonly Move[], day: string): number => cents(
 /** The act of a period: the balance it begins with, every line of it, the balance it ends with. */
 export function statementOf(moves: readonly Move[], from: string, to: string): Statement {
   const lines = moves.filter((move) => move.day >= from && move.day <= to)
-    // An invoice and its payment of one day stand in this order.
-    .sort((a, b) => a.day.localeCompare(b.day) || Number(a.kind !== "invoice") - Number(b.kind !== "invoice") || (a.number ?? "").localeCompare(b.number ?? "") || a.id.localeCompare(b.id))
+    // Of one day the invoice stands first, then its payment, then what was paid over it.
+    .sort((a, b) => a.day.localeCompare(b.day) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.number ?? "").localeCompare(b.number ?? "") || a.id.localeCompare(b.id))
   const opening = cents(moves.reduce((sum, move) => (move.day < from ? sum + signed(move) : sum), 0))
   const charged = cents(lines.reduce((sum, move) => (move.kind === "invoice" ? sum + move.amount : sum), 0))
   const paid = cents(lines.reduce((sum, move) => (move.kind === "invoice" ? sum : sum + move.amount), 0))
@@ -83,6 +84,9 @@ export interface ActStanding {
   difference: number
 }
 
+/** Its letter is leaving this moment, or the mail did not take it: the customer has nothing yet. */
+export const notGone = (state: string): boolean => state === "made" || state === "failed"
+
 /** The period is over and more was invoiced or paid in it than the act tells of: it was sent before the end, and another is due. */
 export const outgrown = (actTo: string, statement: Pick<Statement, "to" | "lines">, today: string): boolean => statement.to < today && statement.lines.some((move) => move.day > actTo)
 
@@ -92,7 +96,7 @@ export function standingOf(act: ActFacts | null, now: number, old = false): ActS
   return old && stands.state !== "differs" ? { state: "none", settled: false, stale: false, difference: 0 } : stands
 }
 function standsBy(act: ActFacts | null, now: number): ActStanding {
-  if (!act || act.state === "made") return { state: "none", settled: false, stale: false, difference: 0 }
+  if (!act || notGone(act.state)) return { state: "none", settled: false, stale: false, difference: 0 }
   const stale = !same(act.closing, now)
   if (act.state === "agreed") return { state: "agreed", settled: false, stale, difference: 0 }
   if (act.state === "differs" && act.theirs !== null) {

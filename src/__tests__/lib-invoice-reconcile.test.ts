@@ -62,7 +62,7 @@ describe("how an act stands", () => {
   })
 
   it("is not sent while its letter has not left, or when the period went on without it", () => {
-    expect(standingOf({ state: "made", closing: 1, theirs: null }, 1).state).toBe("none")
+    for (const state of ["made", "failed"]) expect(standingOf({ state, closing: 1, theirs: null }, 1).state).toBe("none")
     const year = statementOf(MOVES, "2026-01-01", "2026-12-31")
     expect(outgrown("2026-10-31", year, "2027-01-15")).toBe(true)
     // While the year runs an act of October is an act of October.

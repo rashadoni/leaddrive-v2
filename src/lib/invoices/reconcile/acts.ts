@@ -2,14 +2,14 @@
  * What happens to an act of reconciliation: it goes to the customer, they are reminded of it, they answer on its page, and
  * the company settles what does not match (rules: rules.ts, reading: store.ts). Runs inside the tenant scope of the caller.
  *
- * An act is written down before its letter leaves and becomes «sent» only once the letter is taken: a letter that failed
- * leaves it «made», and nobody is told that the customer has it.
+ * An act is written down before its letter leaves and becomes «sent» only once the letter is taken: one the mail refused is
+ * «failed», and nobody is told that the customer has it.
  */
 import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { invoiceSettingsWithPictures } from "@/lib/company-marks"
+import { divide, docKey } from "@/lib/finance/bank-statement/split"
 import { splitLine } from "@/lib/finance/bank-statement/split-store"
-import { cents as minor } from "@/lib/finance/bank-statement/store"
 import { notifyActAnswered } from "@/lib/finance/telegram-notify"
 import { organizationToday } from "@/lib/finance/today"
 import { removeAnswerFiles, storeAnswerFile, type AnswerFile } from "@/lib/invoices/answer-files"
@@ -17,7 +17,7 @@ import { publicLogoPath } from "@/lib/invoices/logo-link"
 import { InvoiceMailRefusedError, invoiceMailRoad, mailInvoice, type MailRoad } from "@/lib/invoices/mail-out"
 import { actPdfFilename, generateActPdf } from "@/lib/invoices/reconcile/act-pdf"
 import { customersOf, type Customer } from "@/lib/invoices/reconcile/moves"
-import { balanceOn, mayRemind, outgrown, periodOf, readActAnswer, REPLY_MAX, standingOf, statementOf, type ActAnswerProblem, type AnswerKind, type Move, type Period } from "@/lib/invoices/reconcile/rules"
+import { balanceOn, mayRemind, notGone, outgrown, periodOf, readActAnswer, REPLY_MAX, standingOf, statementOf, type ActAnswerProblem, type AnswerKind, type Move, type Period } from "@/lib/invoices/reconcile/rules"
 import { actPageUrl, findTransfer, linesOf, loadCustomer, openInvoicesOf, sceneOf, statementOfAct, type StoredAct } from "@/lib/invoices/reconcile/store"
 import { actLetter, actReplyLetter, answerWords } from "@/lib/invoices/reconcile/words"
 import { sellerOf, type InvoiceSeller } from "@/lib/invoices/screen-data"
@@ -34,6 +34,8 @@ type Scene = Awaited<ReturnType<typeof sceneOf>>
 const LIVE = { not: "replaced" }
 /** Pressed again within a minute — the same press. */
 const SAME_PRESS_MS = 60_000
+/** A letter that has been leaving for longer was cut off with the program. */
+const LEAVING_MS = 5 * 60_000
 export const SEND_MAX = 25
 
 const looksLikeEmail = (value: string | null): value is string => !!value && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value)
@@ -47,9 +49,11 @@ async function make(orgId: string, userId: string | null, customer: Customer, pe
     return await prisma.$transaction(async (tx: Tx) => {
       const live = await tx.customerReconciliation.findFirst({ where: { ...key, state: LIVE } }) as StoredAct | null
       if (live) {
-        const fresh = now.getTime() - (live.sentAt ?? live.createdAt).getTime() < SAME_PRESS_MS
+        const age = now.getTime() - (live.sentAt ?? live.createdAt).getTime()
+        // Its letter is leaving this moment: a second one would reach the customer as well.
+        if (live.state === "made" && age < LEAVING_MS) return "SENT_ALREADY" as const
         const old = live.state !== "differs" && outgrown(live.toDay.toISOString().slice(0, 10), statement, how.today)
-        if (live.state !== "made" && ((!how.again && !old) || fresh)) return "SENT_ALREADY" as const
+        if (!notGone(live.state) && ((!how.again && !old) || age < SAME_PRESS_MS)) return "SENT_ALREADY" as const
         // Taken by its state too: an answer that came this second is not replaced.
         const { count } = await tx.customerReconciliation.updateMany({ where: { id: live.id, organizationId: orgId, state: live.state }, data: { state: "replaced" } })
         if (count === 0) return null
@@ -114,6 +118,7 @@ export async function sendActs(orgId: string, userId: string | null, asked: { pe
     if (!act || typeof act === "string") { refuse(target, "SENT_ALREADY"); continue }
     const went = await post(orgId, scene, mail, act, customer.email, "act")
     if (went !== "sent") {
+      await prisma.customerReconciliation.updateMany({ where: { id: act.id, organizationId: orgId, state: "made" }, data: { state: "failed" } })
       refuse(target, went === "nowhere" ? "MAIL_NOT_CONNECTED" : "MAIL_FAILED")
       // With no mail of its own the company reaches nobody else either.
       if (went === "nowhere") break
@@ -203,7 +208,7 @@ export type GiveActRefusal = ActAnswerProblem | "NOT_OPEN"
 /** The customer pressed «everything is right» or said what does not match. Once: a new act asks again. */
 export async function answerAct(orgId: string, id: string, asked: Parameters<typeof readActAnswer>[0], file: AnswerFile | null, now = new Date()): Promise<{ ok: true } | { ok: false; code: GiveActRefusal }> {
   const act = await prisma.customerReconciliation.findFirst({ where: { id, organizationId: orgId } }) as StoredAct | null
-  if (!act || (act.state !== "sent" && act.state !== "made")) return { ok: false, code: "NOT_OPEN" }
+  if (!act || (act.state !== "sent" && !notGone(act.state))) return { ok: false, code: "NOT_OPEN" }
   const read = readActAnswer(asked, { closing: decimalToNumber(act.closing), lines: linesOf(act) })
   if (typeof read === "string") return { ok: false, code: read }
   const kept = file && read.kind === "payment" ? { fileName: file.name, fileType: file.mimeType, fileKey: await storeAnswerFile(orgId, file) } : null
@@ -286,15 +291,11 @@ export async function settleWithTransfer(orgId: string, userId: string | null, i
   // The transfer is looked for again: what the person saw may have been answered in the Bank meanwhile.
   const found = await findTransfer(orgId, loaded.customer, amount)
   if (!found || found.lineId !== lineId) return { ok: false, code: "MOVED" }
-  let left = minor(found.amount)
-  const parts: { kind: "invoice"; id: string; amount: number }[] = []
-  for (const invoice of await openInvoicesOf(orgId, loaded.customer, loaded.scene.own)) {
-    if (left <= 0) break
-    const share = Math.min(left, minor(decimalToNumber(invoice.balanceDue)))
-    if (share > 0) parts.push({ kind: "invoice", id: invoice.id, amount: share / 100 })
-    left -= share
-  }
-  await splitLine(orgId, userId, lineId, { parts, rest: left > 0 ? "advance" : null })
+  const open = await openInvoicesOf(orgId, loaded.customer, loaded.scene.own)
+  // Divided by the Bank's own rule: what is proposed here is what it will find under the lock.
+  const { shares, rest } = divide(found.amount, open.map((row) => ({ kind: "invoice" as const, id: row.id, number: row.invoiceNumber, party: null, amount: decimalToNumber(row.balanceDue), currency: act.currency, day: null, due: row.dueDate?.toISOString().slice(0, 10) ?? null })))
+  const parts = open.flatMap((row) => { const share = shares.find((one) => one.key === docKey({ kind: "invoice", id: row.id })); return share && share.amount > 0 ? [{ kind: "invoice" as const, id: row.id, amount: share.amount }] : [] })
+  await splitLine(orgId, userId, lineId, { parts, rest: rest > 0 ? "advance" : null })
   const after = await loadCustomer(orgId, asked, now)
   const balance = after ? balanceOn(after.customer.moves, act.toDay.toISOString().slice(0, 10)) : 0
   return { ok: true, now: balance, settled: standingOf({ state: "differs", closing: decimalToNumber(act.closing), theirs: act.theirs === null ? null : decimalToNumber(act.theirs) }, balance).settled }

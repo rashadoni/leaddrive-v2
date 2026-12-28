@@ -4991,7 +4991,7 @@ model CustomerReconciliation {
   lines          Json
   language       String
   token          String    @unique
-  /// made | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
+  /// made | failed | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
   state          String    @default("made")
   email          String?
   sentAt         DateTime?

@@ -5,11 +5,11 @@
  */
 import type { Prisma } from "@prisma/client"
 import { partyWords } from "@/lib/finance/bank-statement/match"
-import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
+import { codeOf, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { organizationToday } from "@/lib/finance/today"
 import { customersOf, type Customer } from "@/lib/invoices/reconcile/moves"
 import { inTurn, rowOfAct, type ActSeen, type ReconcileRow } from "@/lib/invoices/reconcile/rows"
-import { firstPeriod, monthEnds, periodOf, periodsOf, statementOf, type ActState, type AnswerKind, type Move, type Period, type Statement } from "@/lib/invoices/reconcile/rules"
+import { firstPeriod, monthEnds, notGone, periodOf, periodsOf, statementOf, type ActState, type AnswerKind, type Move, type Period, type Statement } from "@/lib/invoices/reconcile/rules"
 import { sellerOf, type InvoiceSeller } from "@/lib/invoices/screen-data"
 import type { SheetLanguage } from "@/lib/invoices/sheet-words"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -115,13 +115,16 @@ export async function findTransfer(orgId: string, customer: Pick<Customer, "name
   return line ? { lineId: line.id, day: line.bookedAt.toISOString().slice(0, 10), amount: decimalToNumber(line.amount as never), party: line.counterpartyName, purpose: line.purpose } : null
 }
 
-const openOf = (orgId: string, customer: Pick<Customer, "companyId" | "contactId" | "name" | "currency">, own: string): Prisma.InvoiceWhereInput => ({
-  organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, balanceDue: { gt: 0 }, ...(customer.currency === own ? {} : { currency: customer.currency }),
-  ...(customer.companyId ? { companyId: customer.companyId } : customer.contactId ? { companyId: null, contactId: customer.contactId } : { companyId: null, contactId: null, recipientName: customer.name }),
-})
-/** Their unpaid invoices, the longest awaited first. */
-export const openInvoicesOf = (orgId: string, customer: Pick<Customer, "companyId" | "contactId" | "name" | "currency">, own: string) =>
-  prisma.invoice.findMany({ where: openOf(orgId, customer, own), select: { id: true, invoiceNumber: true, balanceDue: true, currency: true, dueDate: true }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { issueDate: "asc" }], take: 60 }) as Promise<{ id: string; invoiceNumber: string; balanceDue: Prisma.Decimal; currency: string; dueDate: Date | null }[]>
+type OpenInvoice = { id: string; invoiceNumber: string; balanceDue: Prisma.Decimal; currency: string; dueDate: Date | null }
+/** Their unpaid invoices of this currency, the longest awaited first. */
+export async function openInvoicesOf(orgId: string, customer: Pick<Customer, "companyId" | "contactId" | "name" | "currency">, own: string): Promise<OpenInvoice[]> {
+  const whose = customer.companyId ? { companyId: customer.companyId } : customer.contactId ? { companyId: null, contactId: customer.contactId } : { companyId: null, contactId: null, recipientName: customer.name }
+  const rows: OpenInvoice[] = await prisma.invoice.findMany({
+    where: { organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, balanceDue: { gt: 0 }, ...whose },
+    select: { id: true, invoiceNumber: true, balanceDue: true, currency: true, dueDate: true }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { issueDate: "asc" }], take: 200,
+  })
+  return rows.filter((row) => codeOf(row, own) === customer.currency)
+}
 
 export interface Asked { key: string; currency: string; period: string | null }
 
@@ -149,7 +152,7 @@ export async function loadReconcileCard(orgId: string, asked: Asked, now = new D
   ])
   return {
     ...row, companyId: customer.companyId, language: customer.language, period, statement, months: monthEnds(customer.moves, period.to),
-    sent: act && act.state !== "made" ? { closing: decimalToNumber(act.closing), url: actPageUrl(act.token, act.language) } : null,
+    sent: act && !notGone(act.state) ? { closing: decimalToNumber(act.closing), url: actPageUrl(act.token, act.language) } : null,
     file: act?.fileName ?? null, reply: act?.reply && act.repliedAt ? { text: act.reply, at: act.repliedAt.toISOString() } : null,
     found, bankUntil: last?.bookedAt.toISOString().slice(0, 10) ?? null, payOn: open[0]?.id ?? null, seller: sellerOf(scene.name, scene.settings, orgId),
   }

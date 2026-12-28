@@ -1,5 +1,5 @@
 /** A row of «Üzləşmə»: one customer, what they owe at the end of the period and how their act stands. Pure (rules: rules.ts). */
-import { ACT_STATES, balanceOn, outgrown, standingOf, type ActStanding, type AnswerKind, type Move, type Statement } from "@/lib/invoices/reconcile/rules"
+import { ACT_STATES, balanceOn, notGone, outgrown, standingOf, type ActStanding, type AnswerKind, type Move, type Statement } from "@/lib/invoices/reconcile/rules"
 
 export interface ActSeen {
   id: string; sentAt: string | null; email: string | null; openedAt: string | null; remindedAt: string | null
@@ -26,12 +26,12 @@ export interface RowCustomer { key: string; currency: string; name: string; emai
 
 /** `act` — the live act of the period with its last day; one whose letter never left counts as not sent. */
 export function rowOfAct(customer: RowCustomer, statement: Statement, act: (ActSeen & { to: string }) | null, today: string): ReconcileRow {
-  const ours = act ? balanceOn(customer.moves, act.to) : statement.closing, made = act?.state === "made"
-  const old = !!act && !made && outgrown(act.to, statement, today)
+  const ours = act ? balanceOn(customer.moves, act.to) : statement.closing, unsent = !!act && notGone(act.state)
+  const old = !!act && !unsent && outgrown(act.to, statement, today)
   const stands = standingOf(act && { state: act.state, closing: act.closing, theirs: act.theirs }, ours, old)
   return {
     key: customer.key, currency: customer.currency, customer: customer.name, email: customer.email, closing: statement.closing, ours, ...stands,
-    outgrown: stands.state === "none" && old ? act.to : null, act: act && !made ? act : null, unsent: made,
+    outgrown: stands.state === "none" && old ? act.to : null, act: unsent ? null : act, unsent,
   }
 }
 

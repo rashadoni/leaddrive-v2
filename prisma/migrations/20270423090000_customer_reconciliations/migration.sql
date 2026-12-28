@@ -22,7 +22,7 @@ CREATE TABLE "customer_reconciliations" (
   "lines" JSONB NOT NULL,
   "language" TEXT NOT NULL,
   "token" TEXT NOT NULL,
-  -- made — nothing has reached the customer; sent; agreed; differs; replaced — a newer act of the same period took its place.
+  -- made — its letter is leaving; failed — the mail did not take it; sent; agreed; differs; replaced — a newer act of the same period took its place.
   "state" TEXT NOT NULL DEFAULT 'made',
   -- The address the letter went to; NULL — the link was copied.
   "email" TEXT,
@@ -47,13 +47,13 @@ CREATE TABLE "customer_reconciliations" (
   "repliedAt" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "customer_reconciliations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "customer_reconciliations_state_check" CHECK ("state" IN ('made', 'sent', 'agreed', 'differs', 'replaced')),
+  CONSTRAINT "customer_reconciliations_state_check" CHECK ("state" IN ('made', 'failed', 'sent', 'agreed', 'differs', 'replaced')),
   CONSTRAINT "customer_reconciliations_period_check" CHECK ("period" ~ '^\d{4}(-[1-4])?$' AND "fromDay" <= "toDay"),
   CONSTRAINT "customer_reconciliations_lines_check" CHECK (jsonb_typeof("lines") = 'array'),
   -- A CHECK passes what is NULL, so every part that must be there is asked for by name.
-  CONSTRAINT "customer_reconciliations_sent_check" CHECK ("state" IN ('made', 'replaced') OR "sentAt" IS NOT NULL),
+  CONSTRAINT "customer_reconciliations_sent_check" CHECK ("state" IN ('made', 'failed', 'replaced') OR "sentAt" IS NOT NULL),
   CONSTRAINT "customer_reconciliations_answer_check" CHECK (
-    ("state" IN ('made', 'sent') AND "answeredAt" IS NULL AND "answeredBy" IS NULL AND "answerKind" IS NULL AND "theirs" IS NULL)
+    ("state" IN ('made', 'failed', 'sent') AND "answeredAt" IS NULL AND "answeredBy" IS NULL AND "answerKind" IS NULL AND "theirs" IS NULL)
     OR ("state" = 'agreed' AND "answeredAt" IS NOT NULL AND "answeredBy" IS NOT NULL AND "answerKind" IS NULL AND "theirs" IS NULL)
     OR ("state" = 'differs' AND "answeredAt" IS NOT NULL AND "answeredBy" IS NOT NULL AND "theirs" IS NOT NULL
         AND COALESCE("answerKind" IN ('payment', 'invoice', 'balance'), false))
