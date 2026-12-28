@@ -80,7 +80,7 @@ const group = () => screen.getByTestId("company-hero").getAttribute("data-group"
 const band = () => [...screen.getByTestId("company-hero").querySelectorAll("button, a")].map((one) => one.getAttribute("data-testid"))
 
 describe("how a company stands", () => {
-  const base = { status: "active", category: "client", externalSource: null, externalRemovedAt: null, contacts: [1], deals: [] as { stage: string }[] }
+  const base = { status: "active", category: "client", externalSource: null as string | null, externalRemovedAt: null as string | null, contacts: [1], deals: [] as { stage: string }[] }
   const now = new Date("2026-12-28T10:00:00Z").getTime()
   const of = (over: Partial<typeof base> & Row, live = 0, last: string | null = null) => companyGroup({ ...base, ...over } as typeof base, { liveContracts: live, lastTouch: last }, now)
 
