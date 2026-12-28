@@ -40771,6 +40771,7 @@
     "balanceDue": "Amount due",
     "payButton": "Pay {amount} {currency} by card",
     "paying": "Opening the bank's payment page…",
+    "downloadPdf": "Download PDF",
     "secureNote": "You pay on Kapital Bank's secure page. {seller} does not see your card details.",
     "paidTitle": "Invoice paid",
     "paidOn": "Paid on {date}. Thank you!",
