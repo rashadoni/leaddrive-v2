@@ -352,6 +352,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     good(await settle({ nightly: true }))
     /** By the clock of Baku. */
     const baku = (text: string) => new Date(`${text}:00+04:00`)
+    const addedAt = (id: string, at: string) => rls.runWithRlsBypass(() => prisma.erpLegalEntity.update({ where: { organizationId_id: { organizationId: NIGHT, id } }, data: { createdAt: baku(at) } }))
+    await addedAt(entity, "2026-11-01T09:00")
     await rls.runWithRlsBypass(() => prisma.erpExpressSetting.updateMany({ where: { organizationId: NIGHT }, data: { nightlySince: baku("2026-12-04T18:00") } }))
     const told = async (who: string) => {
       as(who, NIGHT)
@@ -379,6 +381,15 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await told("chief")).toHaveLength(2)
     await mine("2026-12-08T10:00")
     await mine("2026-12-08T10:10")
+    // An organization added this morning has missed no night: its first one is still ahead.
+    const added = await firm(NIGHT)
+    const ofAdded = () => rows<{ n: number }>(`SELECT COUNT(*)::int AS n FROM notifications WHERE "organizationId" = $1 AND "entityId" LIKE $2`, NIGHT, `${added}:%`)
+    await addedAt(added, "2026-12-08T09:30")
+    await mine("2026-12-08T11:00")
+    expect(await ofAdded()).toEqual([{ n: 0 }])
+    await addedAt(added, "2026-12-06T09:30")
+    await mine("2026-12-08T11:10")
+    expect(await ofAdded()).toEqual([{ n: 1 }])
     const [last] = await told("chief")
     expect([await told("chief"), last.title, last.message.includes("7 dekabr")]).toEqual([expect.objectContaining({ length: 3 }), "Gecə yoxlaması keçmədi", true])
     as("chief", NIGHT)

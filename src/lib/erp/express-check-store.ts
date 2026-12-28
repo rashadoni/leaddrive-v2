@@ -136,6 +136,12 @@ export async function lastRun(orgId: string, entity: Place, month: string): Prom
 }
 export const lastNight = async (orgId: string, legalEntityId?: string): Promise<Date | null> =>
   ((await prisma.erpExpressRun.findFirst({ where: { organizationId: orgId, night: true, ...(legalEntityId ? { legalEntityId } : {}) }, orderBy: { createdAt: "desc" }, select: { createdAt: true } })) as { createdAt: Date } | null)?.createdAt ?? null
+/** Since when its nights are counted: an organization added after the switch was turned on has missed none before it. */
+export async function nightsSince(orgId: string, legalEntityId: string, switched: Date | null): Promise<Date | null> {
+  if (!switched) return null
+  const { createdAt }: { createdAt: Date } = await prisma.erpLegalEntity.findFirstOrThrow({ where: { organizationId: orgId, id: legalEntityId }, select: { createdAt: true } })
+  return createdAt > switched ? createdAt : switched
+}
 /** Was anything posted before the month under way: without it there is no month that is over. */
 export const booksBefore = async (orgId: string, entity: Place, month: string): Promise<boolean> =>
   (await prisma.erpDocument.findFirst({ where: { organizationId: orgId, legalEntityId: entity.id, state: "posted", date: { lt: asDate(first(month)) } }, select: { id: true } })) !== null
@@ -145,9 +151,9 @@ export interface ExpressPage { month: string; legalEntityId: string; legalEntity
 export async function readExpress(orgId: string, entity: Place, asked: string | null, at = new Date()): Promise<ExpressPage> {
   const [clock, setting] = await Promise.all([organizationClock(orgId), settingRow(orgId)])
   const month = asked ?? await usualMonth(orgId, entity, clock(at))
-  const [run, night] = await Promise.all([lastRun(orgId, entity, month), setting?.nightly ? lastNight(orgId, entity.id) : null])
+  const [run, night, since] = await Promise.all([lastRun(orgId, entity, month), setting?.nightly ? lastNight(orgId, entity.id) : null, nightsSince(orgId, entity.id, setting?.nightly ? setting.nightlySince : null)])
   return {
-    month, legalEntityId: entity.id, legalEntityName: entity.name, settings: { skipped: knownKeys(setting?.skipped ?? []), nightly: setting?.nightly ?? false }, missed: isMissed(at, setting?.nightly ? setting.nightlySince : null, night),
+    month, legalEntityId: entity.id, legalEntityName: entity.name, settings: { skipped: knownKeys(setting?.skipped ?? []), nightly: setting?.nightly ?? false }, missed: isMissed(at, since, night),
     run: run && { id: run.id, month, night: run.night, authorName: run.authorName, at: clock(run.createdAt), old: at.getTime() - run.createdAt.getTime() > 86_400_000, skipped: knownKeys(run.skipped), results: run.results as ExpressResult[] },
   }
 }

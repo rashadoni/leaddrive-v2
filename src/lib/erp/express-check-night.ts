@@ -8,7 +8,7 @@ import { withJobLease } from "@/lib/cron/job-lease"
 import { effectiveProfile, erpRights } from "@/lib/erp/access"
 import { isMissed, MISSED_HOURS, newlyFound, NIGHT_HOURS, type ExpressResult } from "@/lib/erp/express-check"
 import { EXPRESS_FOUND_KIND, EXPRESS_MISSED_KIND, EXPRESS_NOTICE_ENTITY, expressNoticeId } from "@/lib/notifications/erp-express-notice"
-import { lastNight, lastRun, runExpress, usualMonth } from "@/lib/erp/express-check-store"
+import { lastNight, lastRun, nightsSince, runExpress, usualMonth } from "@/lib/erp/express-check-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
@@ -53,7 +53,7 @@ async function nightOf(org: Org, since: Date | null, now: Date, run: ExpressNigh
     const last = await lastNight(org.id, entity.id)
     const month = await usualMonth(org.id, entity, local)
     if (inTheMorning) {
-      if (!isMissed(now, since, last)) continue
+      if (!isMissed(now, await nightsSince(org.id, entity.id, since), last)) continue
       run.missed += await tell(org.id, expressMissedNotice({ organization: entity.name, last: last ? clock(last).slice(0, 10) : null }), EXPRESS_MISSED_KIND, expressNoticeId(entity.id, month), `erp-express-missed:v1:${entity.id}:${today}`)
       continue
     }
