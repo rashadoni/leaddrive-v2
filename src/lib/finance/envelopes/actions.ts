@@ -15,7 +15,7 @@ import { MONTHLY_RULE, PERCENT_RULE } from "@/lib/finance/fund-rules"
 import { archiveFundInTx, openFundInTx, updateFundInTx } from "@/lib/finance/fund-write"
 import { cents } from "@/lib/finance/open-items"
 import { runWithTenant } from "@/lib/rls-context"
-import { ENVELOPE_KINDS } from "./plan"
+import { ENVELOPE_KINDS, isPaid } from "./plan"
 import { BY_HAND, envelopeScene, freeMoney, loadAsksNow, OF_BANK_LINE, OF_PAYMENT, openEnvelopes, TAKEN_BACK } from "./store"
 import type { EnvelopeRefusal } from "./types"
 
@@ -104,15 +104,18 @@ async function writeRule(tx: Prisma.TransactionClient, orgId: string, fundId: st
   await tx.fundRule.update({ where: { id: kept.id }, data: { ...amounts, ...(kept.isActive ? {} : { isActive: true, activeSince: new Date() }) } })
 }
 
-export async function updateEnvelope(actor: EnvelopeActor, id: string, raw: EnvelopeInput): Promise<void> {
+export async function updateEnvelope(actor: EnvelopeActor, id: string, raw: EnvelopeInput, now = new Date()): Promise<void> {
   const input = checked(raw)
+  const was = (await openEnvelopes(actor.orgId, await envelopeScene(actor.orgId, now))).find((one) => one.id === id)
+  // A new aim begins from nothing paid; one half paid stays the same purchase, however its sum was corrected.
+  const sameAim = !!was && ((was.goal === input.goal && was.dueOn === input.dueOn && was.repeats === input.repeats) || (was.paid > 0 && !isPaid(was)))
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$executeRaw`SELECT 1 FROM "funds" WHERE "id" = ${id} AND "organizationId" = ${actor.orgId} FOR NO KEY UPDATE`
     const before = await tx.fund.findFirst({ where: { id, organizationId: actor.orgId }, select: { isActive: true, targetAmount: true, plan: true } })
     if (!before) throw new EnvelopeError("NOT_FOUND")
     if (!before.isActive) throw new EnvelopeError("CLOSED")
     await updateFundInTx(tx, actor.orgId, id, { name: input.name, targetAmount: new Prisma.Decimal(input.goal) })
-    const plan = { kind: input.kind, dueOn: dayOf(input.dueOn), repeats: input.repeats }
+    const plan = { kind: input.kind, dueOn: dayOf(input.dueOn), repeats: input.repeats, ...(sameAim ? {} : { paidFrom: now }) }
     await tx.fundPlan.upsert({ where: { fundId: id }, create: { fundId: id, organizationId: actor.orgId, ...plan }, update: plan })
     await writeRule(tx, actor.orgId, id, input)
     await logAudit(actor.orgId, "update", "fund", id, input.name, {
@@ -147,7 +150,7 @@ export async function moveEnvelope(actor: EnvelopeActor, id: string, input: Enve
   if (!(amount >= 0.01 && amount <= MAX_SUM)) throw new EnvelopeError("AMOUNT_INVALID")
   if (input.direction === "in") {
     const scene = await envelopeScene(actor.orgId, now)
-    const envelopes = await openEnvelopes(actor.orgId, scene.today)
+    const envelopes = await openEnvelopes(actor.orgId, scene)
     const currency = envelopes.find((one) => one.id === id)?.currency
     const money = (await freeMoney(actor.orgId, scene, envelopes)).find((one) => one.currency === currency)
     // Only where every account is known: with one the CRM cannot see, the person knows better how much there is.

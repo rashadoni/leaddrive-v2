@@ -11,7 +11,7 @@ export interface EnvelopeWorld { today: string; envelopes: EnvelopeView[]; close
 
 export function envelopesCompany(today = new Date().toISOString().slice(0, 10)) {
   const on = (days: number) => addDays(today, days)
-  const view = (over: Partial<EnvelopeView> & Pick<EnvelopeView, "id" | "name" | "kind" | "sum">): EnvelopeView => ({ currency: "AZN", goal: null, due: over.dueOn ?? null, dueOn: null, repeats: false, rules: [], ...over })
+  const view = (over: Partial<EnvelopeView> & Pick<EnvelopeView, "id" | "name" | "kind" | "sum">): EnvelopeView => ({ currency: "AZN", goal: null, paid: 0, due: over.dueOn ?? null, dueOn: null, repeats: false, rules: [], ...over })
   const world: EnvelopeWorld = {
     today, cash: 48650, usd: false, perDay: 640, refuse: null, closed: [{ id: "f-old", name: "Yeni il korporativi", kind: "bonus", on: on(-40) }],
     envelopes: [
@@ -85,7 +85,7 @@ export function envelopesCompany(today = new Date().toISOString().slice(0, 10)) 
     return [200, { data: { moveId, envelopeId: id } }]
   }
   const written = (body: Record<string, unknown>): Omit<EnvelopeView, "id" | "currency" | "sum"> => ({
-    name: String(body.name), kind: isEnvelopeKind(body.kind) ? body.kind : "other", goal: Number(body.goal), dueOn: (body.dueOn as string | null) ?? null, due: nextDue((body.dueOn as string | null) ?? null, body.repeats === true, today), repeats: body.repeats === true,
+    name: String(body.name), kind: isEnvelopeKind(body.kind) ? body.kind : "other", goal: Number(body.goal), paid: 0, dueOn: (body.dueOn as string | null) ?? null, due: nextDue((body.dueOn as string | null) ?? null, body.repeats === true, today), repeats: body.repeats === true,
     rules: body.how === "hand" ? [] : [{ id: `r-new-${++made}`, share: body.how === "share" ? Number(body.percent) / 100 : null, monthly: body.how === "monthly" ? Number(body.monthly) : null, active: true }],
   })
   return { world, board, card, answer }

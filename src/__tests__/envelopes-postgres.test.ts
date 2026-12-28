@@ -47,7 +47,7 @@ const ROOT = process.cwd()
 const ORG = "org-env"
 const OTHER = "org-env-other"
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const MIGRATION = path.join(ROOT, "prisma/migrations/20270418090000_fund_envelopes/migration.sql")
+const MIGRATIONS = ["20270418090000_fund_envelopes", "20270419090000_fund_plan_paid_from"].map((name) => path.join(ROOT, `prisma/migrations/${name}/migration.sql`))
 const DAY = 86_400_000
 const TABLES = ["funds", "fund_transactions", "fund_rules", "invoices", "invoice_payments", "bills", "bill_payments", "payment_orders", "payment_registry_entries", "bank_accounts", "bank_statements", "bank_statement_lines", "e_qaime_invoices", "notifications"]
 
@@ -114,7 +114,7 @@ CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_s
       ALTER TABLE "fund_rules" DROP COLUMN "activeSince"; DROP INDEX "invoices_recurring_run_key"; ALTER TABLE "invoices" DROP COLUMN "recurringRunAt";`)
     // A payment's share comes once by the partial key of this one, which `db push` does not know.
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270222090000_fund_rules_recurring_invoices/migration.sql"), "utf8"))
-    sql(scratch!.adminDb, readFileSync(MIGRATION, "utf8"))
+    for (const file of MIGRATIONS) sql(scratch!.adminDb, readFileSync(file, "utf8"))
     sql(scratch!.adminDb, fundGuards())
     sql(scratch!.adminDb, TABLES.map(policy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
@@ -173,7 +173,7 @@ CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_s
       expect(new Set(both.map((one) => one.body!.data.id))).toEqual(new Set([body.requestKey]))
       const [one, ...rest] = (await board()).envelopes
       expect(rest).toEqual([])
-      expect(one).toEqual({ id: body.requestKey, name: "Vergilər", kind: "tax", currency: "AZN", sum: 0, goal: 5000, due: iso(20), dueOn: iso(20), repeats: true, rules: [{ id: expect.any(String), share: 0.15, monthly: null, active: true }] })
+      expect(one).toEqual({ id: body.requestKey, name: "Vergilər", kind: "tax", currency: "AZN", sum: 0, goal: 5000, paid: 0, due: iso(20), dueOn: iso(20), repeats: true, rules: [{ id: expect.any(String), share: 0.15, monthly: null, active: true }] })
       await agree()
     })
 
@@ -382,6 +382,50 @@ CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_s
       expect(answer.body!.data.taken).toBeNull()
       const left = await bypass(() => prisma.bill.findUnique({ where: { id: "none" }, select: { status: true } }) as Promise<{ status: string }>)
       expect(left.status).toBe("paid")
+    })
+
+    it("what is bought is not saved for again; taken back it is; given a new sum the count begins anew", async () => {
+      const id = await make({ name: "Yeni printer", kind: "purchase", goal: 500, dueOn: iso(9), repeats: false, how: "hand", percent: null })
+      const view = async () => (await board()).envelopes.find((one) => one.id === id)!
+      await put(id, 200)
+      await bill("bought")
+      expect(await view()).toMatchObject({ sum: 200, paid: 0 })
+      // The envelope held less than the bill: the printer is bought all the same.
+      const paid = await pay("bill-bought", { envelope: id })
+      expect(paid.body!.data.taken).toMatchObject({ amount: 200, left: 0 })
+      expect(await view()).toMatchObject({ sum: 0, paid: 500, goal: 500, due: iso(9) })
+      expect((await card(id)).envelope).toMatchObject({ sum: 0, paid: 500 })
+      const again = { ...form({ name: "Yeni printer", kind: "purchase", goal: 500, dueOn: iso(9), repeats: false, how: "hand", percent: null }), currency: undefined, requestKey: undefined }
+      expect((await call("change", "PUT", { id }, { ...again, name: "Printer" })).status).toBe(200)
+      expect(await view()).toMatchObject({ name: "Printer", paid: 500 })
+      expect((await call("change", "PUT", { id }, { ...again, goal: 900 })).status).toBe(200)
+      expect(await view()).toMatchObject({ goal: 900, paid: 0 })
+      as("admin")
+      expect((await call("unpay", "DELETE", { id: "bill-bought", paymentId: paid.body!.data.paymentId })).status).toBe(200)
+      await until(id, 200)
+      expect(await view()).toMatchObject({ sum: 200, paid: 0 })
+    })
+
+    it("half of it paid, a corrected sum is still the same purchase", async () => {
+      const id = await make({ name: "Yeni printer", kind: "purchase", goal: 1000, dueOn: iso(9), repeats: false, how: "hand", percent: null })
+      await put(id, 700)
+      await bill("half")
+      await pay("bill-half", { envelope: id })
+      const body = { ...form({ name: "Yeni printer", kind: "purchase", goal: 1200, dueOn: iso(12), repeats: false, how: "hand", percent: null }), currency: undefined, requestKey: undefined }
+      expect((await call("change", "PUT", { id }, body)).status).toBe(200)
+      expect((await board()).envelopes.find((one) => one.id === id)).toMatchObject({ goal: 1200, sum: 200, paid: 500, due: iso(12) })
+    })
+
+    it("a monthly one that was paid before its day waits for the next month", async () => {
+      const id = await make({ name: "Maaş", kind: "salary", goal: 700, dueOn: iso(3), repeats: true, how: "hand", percent: null })
+      await put(id, 700)
+      await line("l-pay", { amount: 690, category: "salary", counterpartyName: "Əməkdaşlar", bookedAt: due(0) })
+      const [ask] = (await board()).asks
+      expect(ask).toMatchObject({ envelopeId: id, take: 690 })
+      expect((await call("answer", "POST", { lineId: "l-pay" }, { answer: "take" })).status).toBe(200)
+      const after = (await board()).envelopes.find((one) => one.id === id)!
+      expect(after).toMatchObject({ sum: 10, paid: 0, dueOn: iso(3) })
+      expect(after.due! > iso(27)).toBe(true)
     })
 
     it("an order of the old kind gives and returns the same way", async () => {

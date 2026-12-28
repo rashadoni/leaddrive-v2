@@ -22,6 +22,8 @@ export interface EnvelopeAim {
   /** YYYY-MM-DD: the next day the money is needed; null — no day. */
   due: string | null
   rules: readonly Pick<EnvelopeRule, "share" | "monthly" | "active">[]
+  /** Of the goal: what already left the envelope for what it is kept for (`standing`). It is not missing any more. */
+  paid?: number
 }
 
 const DAY_MS = 86_400_000
@@ -37,6 +39,25 @@ export function nextDue(dueOn: string | null, repeats: boolean, today: string): 
     const on = isoDay(new Date(Date.UTC(year, month, Math.min(day, last))))
     if (on >= today) return on
   }
+}
+
+/** A payment the envelope was kept for: the day it was made and how much was paid — the envelope may have held less. */
+export interface PaidOut { on: string; amount: number }
+/**
+ * By which day the money is needed now, and how much of it is paid already: what is bought is not saved for again.
+ * - For every month: a payment is of the day it is nearest to — a tax paid two days late is of the month behind. Once more
+ *   than half of the sum is paid (the sum is a guess, the bill is not), the envelope is on its way to the next month.
+ * - For one day, or for a purchase: whatever was paid, whenever. A reserve, and an envelope with no day, are filled again.
+ */
+export function standing(plan: { kind: EnvelopeKind; goal: number | null; dueOn: string | null; repeats: boolean }, payments: readonly PaidOut[], today: string): { due: string | null; paid: number } {
+  const all = (paid: readonly PaidOut[]) => cents(paid.reduce((sum, one) => sum + one.amount, 0))
+  const due = nextDue(plan.dueOn, plan.repeats, today)
+  if (!plan.repeats) return { due, paid: plan.kind !== "reserve" && (due || plan.kind === "purchase") ? all(payments) : 0 }
+  const day = Number(plan.dueOn!.slice(8, 10))
+  const [year, month] = [Number(due!.slice(0, 4)), Number(due!.slice(5, 7)) - 1]
+  const before = isoDay(new Date(Date.UTC(year, month - 1, Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()))))
+  const paid = all(payments.filter((one) => Math.abs(daysTo(one.on, due!)) < Math.abs(daysTo(one.on, before))))
+  return plan.goal && paid > plan.goal / 2 ? { due: nextDue(plan.dueOn, true, addDays(due!, 1)), paid: 0 } : { due, paid }
 }
 
 /** The 1sts after `from`, up to and with `to`. */
@@ -55,7 +76,7 @@ export function addedBy(rules: EnvelopeAim["rules"], perDay: number, from: strin
 const HORIZON_DAYS = 5 * 366
 /** The day the envelope is full; null — not in five years, or it takes nothing by itself. */
 export function fullOn(aim: EnvelopeAim, perDay: number, today: string): string | null {
-  const need = (aim.goal ?? 0) - aim.sum
+  const need = (aim.goal ?? 0) - (aim.paid ?? 0) - aim.sum
   if (need <= 0) return today
   if (addedBy(aim.rules, perDay, today, addDays(today, HORIZON_DAYS)) < need) return null
   let [low, high] = [1, HORIZON_DAYS]
@@ -69,10 +90,11 @@ export function fullOn(aim: EnvelopeAim, perDay: number, today: string): string 
 export interface EnvelopeState {
   /**
    * - `full` — the money is there; `intime` — it will be there by the day; `short` — it will not;
+   * - `paid` — it was bought: nothing is left in the envelope, and nothing is missing;
    * - `someday` — no day, and full on `on`; `never` — takes too little by itself, or nothing;
    * - `past` — the day has gone by; `aimless` — nobody said how much is needed.
    */
-  id: "full" | "intime" | "short" | "someday" | "never" | "past" | "aimless"
+  id: "full" | "intime" | "short" | "someday" | "never" | "past" | "aimless" | "paid"
   tone: "good" | "wait" | "off"
   on: string | null
   /** To the goal, from today. */
@@ -81,9 +103,13 @@ export interface EnvelopeState {
   lack: number
 }
 
+/** Bought: nothing is missing and nothing is left inside. */
+export const isPaid = (aim: Pick<EnvelopeAim, "sum" | "goal" | "paid">): boolean => !!aim.goal && !!aim.paid && aim.sum < 0.01 && aim.paid > aim.goal - 0.01
+
 export function stateOf(aim: EnvelopeAim, perDay: number, today: string): EnvelopeState {
   if (!aim.goal) return { id: "aimless", tone: "off", on: null, missing: 0, lack: 0 }
-  const missing = cents(Math.max(0, aim.goal - aim.sum))
+  const missing = cents(Math.max(0, aim.goal - (aim.paid ?? 0) - aim.sum))
+  if (isPaid(aim)) return { id: "paid", tone: "good", on: today, missing, lack: 0 }
   if (missing === 0) return { id: "full", tone: "good", on: today, missing, lack: 0 }
   const on = fullOn(aim, perDay, today)
   if (!aim.due) return { id: on ? "someday" : "never", tone: "off", on, missing, lack: 0 }

@@ -49,6 +49,10 @@ export default function FinanceFundsHelpEn() {
           <p>When you write a payment in “We pay”, its envelope is already chosen. Not needed? Press <HelpKey>Do not take</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">Undo the payment, and the money returns to the envelope too.</HelpCallout>
         </HelpStep>
+        <HelpStep n={3}>
+          <p>The purchase is paid: the envelope says <HelpKey>Paid</HelpKey>. Close it, or press <HelpKey>Edit</HelpKey> and write a new aim.</p>
+          <HelpCallout kind="see" label="What you will see">After its payment a monthly envelope starts saving for the next month by itself.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpSection title="Open an envelope">
