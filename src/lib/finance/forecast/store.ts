@@ -19,6 +19,8 @@ import { monthlyDay } from "@/lib/finance/pay/monthly"
 import { loadPayBoard, type PayReader } from "@/lib/finance/pay/store"
 import { organizationToday } from "@/lib/finance/today"
 import { calculateInvoiceTotals, getPaymentTermsDays } from "@/lib/invoice-calculations"
+import { expectedDay } from "@/lib/invoices/answers"
+import { readStandings } from "@/lib/invoices/answers-store"
 import { invoiceTerms, scheduleDays } from "@/lib/invoices/recurring-issue"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import {
@@ -75,14 +77,17 @@ async function loadComing(orgId: string, today: Date, until: string, own: string
     }),
   ])
 
+  // A day the customer named on the page of the invoice is better than their habit.
+  const stands = await readStandings(orgId, open.map((row) => row.id), day)
   for (const row of [...open, ...drafts]) {
-    const habit = habits.get(customerKey(row) ?? "") ?? 0
+    const named = expectedDay(stands.get(row.id) ?? null, day)
+    const habit = named ? 0 : habits.get(customerKey(row) ?? "") ?? 0
     const due = isoDay(row.dueDate ?? row.issueDate)
-    const on = addDays(due, habit)
+    const on = named ?? addDays(due, habit)
     const amount = cents(decimalToNumber(row.balanceDue))
     const currency = codeOf(row, own)
     if (on < day) debts.push({ id: row.id, who: nameOf(row), number: row.invoiceNumber, amount, days: daysOverdue(due, today), href: `/invoices/${row.id}`, currency })
-    else if (on <= until) items.push({ id: `invoice:${row.id}`, on, amount, who: nameOf(row), what: row.invoiceNumber, source: "invoice", basis: "document", href: `/invoices/${row.id}`, currency, ...(habit ? { habit } : {}) })
+    else if (on <= until) items.push({ id: `invoice:${row.id}`, on, amount, who: nameOf(row), what: row.invoiceNumber, source: "invoice", basis: "document", href: `/invoices/${row.id}`, currency, ...(habit ? { habit } : {}), ...(named ? { named: true } : {}) })
   }
 
   const companyIds = [...new Set(schedules.flatMap((rule) => rule.companyId ?? []))]

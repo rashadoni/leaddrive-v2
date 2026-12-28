@@ -3,9 +3,9 @@
  * the customer's own answer. Called by the number's webhook inside the organization whose number it is.
  */
 import { prisma } from "@/lib/prisma"
-import { checkPermission } from "@/lib/permissions"
 import { OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { letterAfterRefusal } from "@/lib/invoices/remind"
+import { whoIsTold } from "@/lib/invoices/who-is-told"
 import { invoiceReminderAnsweredNotice } from "@/lib/notifications/crm-notice-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
@@ -53,12 +53,4 @@ export async function noteReminderAnswer(orgId: string, conversationId: string, 
       text: invoiceReminderAnsweredNotice({ number: invoice.invoiceNumber, customer: invoice.company?.name ?? invoice.contact?.fullName ?? invoice.recipientName ?? "" }),
     })
   }
-}
-
-/** Who made the invoice, while they still work and read invoices; else the administrators and managers. */
-async function whoIsTold(orgId: string, createdBy: string | null): Promise<string[]> {
-  const author: { id: string; role: string } | null = createdBy ? await prisma.user.findFirst({ where: { id: createdBy, organizationId: orgId, isActive: true }, select: { id: true, role: true } }) : null
-  if (author && checkPermission(author.role as Parameters<typeof checkPermission>[0], "invoices", "read")) return [author.id]
-  const others: { id: string }[] = await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, role: { in: ["admin", "manager"] } }, select: { id: true } })
-  return others.map((user) => user.id)
 }

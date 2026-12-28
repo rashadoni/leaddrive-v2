@@ -297,6 +297,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // WhatsApp reminders (src/lib/invoices/whatsapp): the customer answered; Meta approved the texts.
     { kind: "invoice.reminder_answered", entityType: "invoice" },
     { kind: "invoice.whatsapp_ready", entityType: "invoice" },
+    // What a customer said on the page of the invoice (src/lib/invoices/answers-store.ts, 2026-12-28).
+    { kind: "invoice.customer_answered", entityType: "invoice" },
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },

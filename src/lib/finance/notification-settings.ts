@@ -29,6 +29,8 @@ export interface FinanceNotifSettings {
   telegramVia: "" | "company"
   overdue: FinanceNotifCategory
   advance: FinanceNotifCategory & { daysBeforeDeadline: number }
+  /** A customer answered on the page of an invoice: paid, will pay, a question; and a promised day that passed. */
+  answers: FinanceNotifCategory
   paymentOrders: FinanceNotifCategory
   billPayments: FinanceNotifCategory
 }
@@ -59,6 +61,7 @@ export const FINANCE_NOTIF_DEFAULTS: FinanceNotifSettings = {
   telegramVia: "",
   overdue: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
   advance: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS, daysBeforeDeadline: 7 },
+  answers: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
   paymentOrders: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
   billPayments: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
 }
@@ -121,6 +124,7 @@ export function readFinanceNotifSettings(orgSettings: unknown): FinanceNotifSett
     telegramVia: saved.telegramVia === "company" ? "company" : "",
     overdue: readCategory(saved.overdue, FINANCE_NOTIF_DEFAULTS.overdue),
     advance: { ...advance, daysBeforeDeadline: typeof days === "number" && days >= 1 ? days : advance.daysBeforeDeadline },
+    answers: readCategory(saved.answers, FINANCE_NOTIF_DEFAULTS.answers),
     paymentOrders: readCategory(saved.paymentOrders, FINANCE_NOTIF_DEFAULTS.paymentOrders),
     billPayments: readCategory(saved.billPayments, FINANCE_NOTIF_DEFAULTS.billPayments),
   }
@@ -147,7 +151,7 @@ export function exposeFinanceNotifSettings(settings: FinanceNotifSettings): Expo
   }
 }
 
-export const FINANCE_NOTIF_ROWS = ["overdue", "advance", "paymentOrders", "billPayments"] as const
+export const FINANCE_NOTIF_ROWS = ["overdue", "advance", "answers", "paymentOrders", "billPayments"] as const
 export type FinanceNotifRow = (typeof FINANCE_NOTIF_ROWS)[number]
 
 /** What a row really sends to: a switched-off row sends nowhere, whatever it remembers. */
