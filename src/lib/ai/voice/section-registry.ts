@@ -395,6 +395,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_month: "surface",
   accounting_month_money: "surface",
   accounting_reports_books: "surface",
+  accounting_settings_ban: "config",
+  accounting_month_open: "surface",
   accounting_cost: "config",
   accounting_entries: "surface",
   accounting_operations: "surface",

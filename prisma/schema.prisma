@@ -27764,6 +27764,103 @@ model ErpMonthBalance {
   @@map("erp_month_balances")
 }
 
+/// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
+model ErpVatFiling {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  filedOn        DateTime @db.Date
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("erp_vat_filings")
+}
+
+/// «Дата запрета изменения» (ERP card 046): section "" — every document, "operations", "accounting"; scope "all", "others" — everyone but whoever closes the months, "user".
+model ErpChangeBan {
+  organizationId String
+  legalEntityId  String
+  section        String   @default("")
+  scope          String
+  userId         String   @default("")
+  until          DateTime @db.Date
+  setById        String   @default("")
+  setByName      String   @default("")
+  setAt          DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, section, scope, userId])
+  @@map("erp_change_bans")
+}
+
+/// Who moved a date of the ban, from which day to which and, moved back, why (ERP card 046). Only added to.
+model ErpChangeBanLog {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  section        String
+  scope          String
+  userId         String    @default("")
+  userName       String    @default("")
+  before         DateTime? @db.Date
+  after          DateTime? @db.Date
+  reason         String    @default("")
+  authorId       String    @default("")
+  authorName     String    @default("")
+  at             DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, at(sort: Desc)], map: "erp_change_ban_log_at_idx")
+  @@map("erp_change_ban_log")
+}
+
+/// A month under the general date of the books: its entries stand as they were (ERP card 046).
+model AccPinnedMonth {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  pinnedAt       DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("acc_pinned_months")
+}
+
+/// The entries of a pinned month, as `acc_reflection` read them when the date was set (ERP card 046). Written and read by the database alone.
+model AccPinnedEntry {
+  organizationId       String
+  month                DateTime @db.Date
+  lineNo               Int
+  documentId           String
+  legalEntityId        String
+  date                 DateTime
+  kind                 String
+  itemId               String?
+  itemKind             String?
+  amount               Decimal  @db.Decimal(18, 2)
+  quantity             Decimal? @db.Decimal(18, 3)
+  debitRole            String?
+  creditRole           String?
+  debit                String?
+  credit               String?
+  layerId              String?
+  costItemId           String?
+  vatRate              String?
+  placeId              String?
+  otherPlaceId         String?
+  contractId           String?
+  settlementDocumentId String?
+  cashFlowItemId       String?
+  otherContractId      String?
+  otherDocumentId      String?
+
+  @@id([organizationId, legalEntityId, month, lineNo])
+  @@index([organizationId, documentId], map: "acc_pinned_entries_document_idx")
+  @@index([organizationId, date], map: "acc_pinned_entries_date_idx")
+  @@map("acc_pinned_entries")
+}
+
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
 model ErpAdjustmentLine {
   organizationId       String

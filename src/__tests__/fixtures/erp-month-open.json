@@ -1,0 +1,32 @@
+{
+ "now": "2026-12-28T02:57:00",
+ "legalEntityId": "ld",
+ "legalEntityName": "Nümunə Ticarət MMC",
+ "mayOpen": true,
+ "opening": {
+  "month": "2026-11",
+  "until": "2026-11-30",
+  "choice": "nobody",
+  "again": [
+   "2026-11",
+   "2026-12"
+  ],
+  "filing": {
+   "filedOn": "2026-12-18",
+   "amount": "540.10"
+  },
+  "opened": [
+   {
+    "id": "m1",
+    "section": "operations",
+    "scope": "all",
+    "userName": "",
+    "before": "2026-11-20",
+    "after": "2026-11-10",
+    "reason": "Noyabrın qaiməsi gec gəldi",
+    "authorName": "Leyla Məmmədova",
+    "at": "2026-12-28T02:42:56"
+   }
+  ]
+ }
+}

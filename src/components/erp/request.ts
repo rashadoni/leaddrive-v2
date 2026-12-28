@@ -50,6 +50,8 @@ export function useErpProblem() {
       const { line, stock } = error.more as { line?: number; stock?: string }
       return line && stock !== undefined ? store("NEGATIVE_STOCK_LINE", { ...named, line, stock: plainQuantity(stock) }) : store("NEGATIVE_STOCK_OF", named)
     }
+    // A closed day is named, and who may move the date (card 046, rule D-1.6).
+    if (error instanceof ErpError && code === "PERIOD_CLOSED" && typeof error.more.until === "string") return t("PERIOD_CLOSED_UNTIL", { day: error.more.until.split("-").reverse().join(".") })
     if (store.has(code as never)) return store(code as never)
     return t.has(code as never) ? t(code as never) : t("FAILED")
   }, [t, store])
