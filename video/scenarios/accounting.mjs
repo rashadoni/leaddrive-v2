@@ -444,9 +444,9 @@ export default {
         do: async (p, l, h) => { await type(p, h, "#open-reason", l === "ru" ? "Не записан приход от Kofe İdxal" : l === "en" ? "A receipt from Kofe İdxal was not written" : "Kofe İdxal-dan bir mədaxil yazılmayıb", 0.66); await h.holdUntil(0.84); await press(p, h, tid("open-run")); await waitFor(p, tid("month-run")); await h.holdUntil(0.96); },
       },
       {
-        voice: v("Ay açıqdır. Qaiməni öz tarixi ilə yazırıq, sonra buraya qayıdıb «Bağla» basırıq. Proqram dəyişəndən sonrakı sənədləri özü yenidən hesablayır.",
-          "Месяц открыт. Записываем накладную её датой, возвращаемся сюда и нажимаем «Закрыть». Документы после изменения программа пересчитает сама.",
-          "The month is open. We write the invoice with its own date, come back here and press Close. The program counts the documents after the change again by itself."),
+        voice: v("Ay açıqdır. Qaiməni anbarda öz tarixi ilə yazırsınız, bunun ayrıca dərsi var. Sonra buraya qayıdıb «Bağla» basırıq: proqram qalan sənədləri özü yenidən hesablayır.",
+          "Месяц открыт. Накладную вы записываете на складе её датой, про это есть отдельный урок. Потом возвращаемся сюда и нажимаем «Закрыть»: остальные документы программа пересчитает сама.",
+          "The month is open. You write the invoice in the warehouse with its own date, and there is a separate lesson about that. Then we come back here and press Close: the program counts the other documents again by itself."),
         do: async (p, l, h) => { await show(p, h, tid("month-state")); await h.holdUntil(0.52); await press(p, h, tid("month-run")); await p.locator(`${tid("month-now")} ${tid("month-report")}`).first().waitFor({ timeout: 40000 }).catch(() => missing("month-report")); await h.holdUntil(0.96); },
       },
       {
