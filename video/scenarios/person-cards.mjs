@@ -138,9 +138,9 @@ export default {
       },
       {
         voice: v(
-          "Söhbətdən sonra «Danışdıq» basın, nəticəni seçin və istəsəniz qeyd yazın.",
-          "После разговора нажмите «Поговорили», выберите итог и, если нужно, допишите пару слов.",
-          "After the call, press «We talked», choose the result and add a short note if you like."),
+          "Söhbətdən sonra «Danışdıq» basın, nəticəni seçin, bir neçəsi də ola bilər. İstəsəniz qeyd yazın.",
+          "После разговора нажмите «Поговорили», выберите итог, можно и несколько сразу. Если нужно, допишите пару слов.",
+          "After the call, press «We talked», choose the result, or several at once, and add a short note if you like."),
         do: async (p, l, h) => {
           await h.holdUntil(0.15);
           await press(p, h, T("card-talked"));
