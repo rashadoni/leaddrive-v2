@@ -45545,6 +45545,10 @@
         "low": {
           "name": "Nə qurtarır?",
           "text": "Təchizata vaxtında sorğu"
+        },
+        "label": {
+          "name": "Etiket çap et",
+          "text": "Ad, qiymət, ştrixkod"
         }
       }
     },

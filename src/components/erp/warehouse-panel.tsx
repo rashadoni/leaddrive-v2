@@ -31,7 +31,7 @@ export const WAREHOUSE_WALL = [
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
-  ["low", "/warehouse/supply"], ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
+  ["low", "/warehouse/supply"], ["label", "/warehouse/labels"], ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
   ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
 /** A company that produces receives from its workshop every day (card 047a): the job takes the place of the write-off, which goes to the rarer ones. */
