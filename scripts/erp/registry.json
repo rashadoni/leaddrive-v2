@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-28"
+  "exported": "2026-12-27"
  },
  "rules": [
   {
@@ -77,17 +77,6 @@
    "blocked_by": [],
    "text_hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
    "status": "done",
-   "done": {
-    "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
-    "date": "2026-12-28",
-    "card": "042a",
-    "branch": "erp/042a-opening-check-and-trial-reset",
-    "kind": "parts",
-    "parts": [
-     "008",
-     "042a"
-    ]
-   },
    "parts_done": {
     "008": {
      "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
@@ -112,6 +101,17 @@
      "run_id": "52185912435",
      "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
     }
+   },
+   "done": {
+    "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "parts",
+    "parts": [
+     "008",
+     "042a"
+    ]
    }
   },
   {
@@ -2232,18 +2232,6 @@
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
    "status": "done",
-   "done": {
-    "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-    "date": "2026-12-27",
-    "card": "042",
-    "branch": "erp/042-opening-balances-assistant",
-    "kind": "parts",
-    "parts": [
-     "017",
-     "025",
-     "042"
-    ]
-   },
    "parts_done": {
     "017": {
      "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
@@ -2280,6 +2268,18 @@
      "run_id": "52178277561",
      "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "025",
+     "042"
+    ]
    }
   },
   {
@@ -2387,17 +2387,6 @@
    "blocked_by": [],
    "text_hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
    "status": "done",
-   "done": {
-    "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
-    "date": "2026-12-27",
-    "card": "042",
-    "branch": "erp/042-opening-balances-assistant",
-    "kind": "parts",
-    "parts": [
-     "026",
-     "042"
-    ]
-   },
    "parts_done": {
     "026": {
      "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
@@ -2421,6 +2410,17 @@
      "run_id": "52178277561",
      "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "042"
+    ]
    }
   },
   {
@@ -3933,7 +3933,7 @@
    "slug": "u2-B-502",
    "title": "«Корректировка стоимости номенклатуры» в закрытии месяца",
    "mark": "as_1c",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1630e04cdddd1a4ff5eda4cf60aa53002cd8a380b97356563448d810a4ddebda",
@@ -3944,7 +3944,7 @@
    "slug": "u2-B-503",
    "title": "Дата, округление и знак проводок корректировки стоимости",
    "mark": "to_look",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "3dfc42fba05c973742639f22fc2c252b52d2de209b231d0446f47c072a6b7a88",
@@ -3955,7 +3955,7 @@
    "slug": "u2-B-504",
    "title": "Копеечный остаток стоимости при нулевом количестве",
    "mark": "to_look",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "48db5dfc28de8ecf85f118b5e86c24de5a318a033edc5f3b8edaefab34fcfe4d",
@@ -7944,17 +7944,6 @@
    "blocked_by": [],
    "text_hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
    "status": "done",
-   "done": {
-    "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
-    "date": "2026-12-27",
-    "card": "042",
-    "branch": "erp/042-opening-balances-assistant",
-    "kind": "parts",
-    "parts": [
-     "036",
-     "042"
-    ]
-   },
    "parts_done": {
     "036": {
      "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
@@ -7979,6 +7968,17 @@
      "run_id": "52178277561",
      "sha": "cb46788fcde8b6cbe5025036c241506c81b3c143"
     }
+   },
+   "done": {
+    "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+    "date": "2026-12-27",
+    "card": "042",
+    "branch": "erp/042-opening-balances-assistant",
+    "kind": "parts",
+    "parts": [
+     "036",
+     "042"
+    ]
    }
   },
   {
@@ -8999,7 +8999,7 @@
    "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "d5c363408dee3cb6bcfeeda60d0302d77818281603dc803829693c8591f38ce7",
+   "text_hash": "c4f57f18b0f8a5f09458268272bca67bf429a0e0588bd896f994f9d649d9c869",
    "status": "not_started"
   },
   {
