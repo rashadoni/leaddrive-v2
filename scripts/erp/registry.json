@@ -8426,7 +8426,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a808e2eb40f1219c13d39748c236c4b8aa0b15ee9965c3e7198937345832ddd2",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-1.6а",
@@ -8755,7 +8755,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97b21b02e823424610d8061aaf6cf194c19e5611fd2d22184247b850fefd9444",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-4.1",
@@ -9509,7 +9509,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "65d91fcd89327d3a19e4613752b6e97983069d5e070e56fa0b6341ecb181b0df",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.2",
@@ -9520,7 +9520,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8b85f3b01586198b60930c8240913c4c7d88b747cbce200f89ad74b1b05f8689",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.2а",
@@ -9553,7 +9553,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8596cd6bdd9290b5a4bef5d7549f8d265fe78b063945e8bd05895ad52e461296",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.5",
@@ -9564,7 +9564,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "57a49706e38842d5b0be233a97680cd48b3db1c6fb917938d8ca127c52afdf02",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.5а",
@@ -9575,7 +9575,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f602386a68b337a29c3f1cb04268e396b57fea0b6a2f1a995bc19a055a9e3b6",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.6",
@@ -9586,7 +9586,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f49670bdf1ab710acea7f2922b58cf12a52f781940909de9c7a1159e868565f1",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-6.8",
@@ -9894,7 +9894,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5a571b8207ff48c824eef96b7b9799564792d9eea403b206e2576f13cba2c8d7",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-7.11",
