@@ -77,6 +77,9 @@ ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_operation_check" CHECK
   ELSE "operation" IS NULL OR "operation" = 'goods' END);
 ALTER TABLE "erp_month_operations" DROP CONSTRAINT "erp_month_operations_operation_check";
 ALTER TABLE "erp_month_operations" ADD CONSTRAINT "erp_month_operations_operation_check" CHECK ("operation" IN ('repost', 'cost_adjustment', 'wear', 'rates', 'output_cost') AND ("operation" = 'repost') = ("documentId" IS NULL));
+ALTER TABLE "erp_month_runs" DROP CONSTRAINT "erp_month_runs_month_check";
+ALTER TABLE "erp_month_runs" ADD CONSTRAINT "erp_month_runs_month_check"
+    CHECK (EXTRACT(DAY FROM "month") = 1 AND ("operation" IS NULL OR "operation" IN ('repost', 'cost_adjustment', 'wear', 'rates', 'output_cost')) AND jsonb_typeof("problems") = 'array');
 
 -- 4. The checks of the books, as before, with the rates.
 CREATE OR REPLACE FUNCTION public.erp_money_line_check()
