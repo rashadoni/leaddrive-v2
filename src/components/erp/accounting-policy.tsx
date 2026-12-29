@@ -1,21 +1,28 @@
 "use client"
 
-/** «Учётная политика» (ERP card 010): one page per organization; a change is written only together with the month it applies from. */
+/**
+ * «Учётная политика» (ERP card 010): one page per organization; a change is written only together with the month it applies from. «Sadə» asks the questions behind the fields and draws
+ * what an answer does to a sale of 118; «Cədvəl» is the form with every field of the program the accountant knows.
+ */
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
-import { MonthField, useMonthName } from "@/components/erp/month-field"
+import { Cost } from "@/components/erp/accounting-panel"
+import { MonthField, useMonthInside, useMonthName } from "@/components/erp/month-field"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { SettingsHistory } from "@/components/erp/settings-history"
+import { BLOCK, Picture, Tag, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import {
   latest, needsMonth, STOCK_VALUATIONS, WORKING_VALUATION, type Month, type PolicyFields, type PolicyRecord,
+  type VatRecord,
 } from "@/lib/erp/accounting-settings"
+import { cn } from "@/lib/utils"
 
 interface Account { code: string; name: string }
 interface PolicyData { policy: { records: PolicyRecord[]; seen: string }; mayWrite: boolean }
@@ -37,6 +44,9 @@ export function AccountingPolicy({ organization, onEditing }: { organization: { 
   const [repost, setRepost] = useState<Written["repost"]>(null)
   /** The values of a record being added in the history; null — the history is closed. */
   const [draft, setDraft] = useState<PolicyFields | null>(null)
+  const [look] = useLook()
+  /** Whether it pays VAT at all: a company that does not has nothing to take out of its income. */
+  const [exempt, setExempt] = useState(false)
 
   const show = useCallback((policy: PolicyData["policy"]) => {
     setData((now) => ({ mayWrite: now?.mayWrite ?? false, policy }))
@@ -56,6 +66,12 @@ export function AccountingPolicy({ organization, onEditing }: { organization: { 
     }
   }, [organization.id, problem, show])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (look !== "simple") return
+    let live = true
+    erpRequest<{ vat: { records: VatRecord[] } }>(`/legal-entities/${encodeURIComponent(organization.id)}/taxes`).then(({ vat }) => { if (live) setExempt(latest(vat.records).vatExempt) }).catch(() => {})
+    return () => { live = false }
+  }, [look, organization.id])
 
   const saved = data ? latest(data.policy.records) : null
   const changed = Boolean(saved && form && JSON.stringify(fieldsOf(saved)) !== JSON.stringify(form))
@@ -89,27 +105,28 @@ export function AccountingPolicy({ organization, onEditing }: { organization: { 
       </div>
     )
   }
-  if (!data || !form || !saved) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
+  if (!data || !form || !saved || !look) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
+  const simple = look === "simple"
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className={cn("space-y-4", !simple && "max-w-4xl")}>
       {bar ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm dark:border-rose-900 dark:bg-rose-950/40" data-testid="erp-apply-from">
-          <span className="font-medium">{t("applyFrom")}</span>
+        <div className={cn("flex flex-wrap items-center gap-3 p-3 text-sm", simple ? "sticky top-2 z-10 rounded-2xl border border-primary/40 bg-orange-50 p-4 shadow-sm dark:bg-orange-950" : "rounded-xl border border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/40")} data-testid="erp-apply-from">
+          <span className="font-semibold">{t(simple ? "taxes.vat.from" : "applyFrom")}</span>
           <MonthField value={month} onChange={setMonth} label={t("applyFrom")} testId="erp-apply-month" disabled={busy} />
-          <Button size="sm" onClick={() => void apply()} disabled={busy}>{busy && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}{t("ok")}</Button>
+          <Button size="sm" onClick={() => void apply()} disabled={busy}>{busy && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}{t(simple ? "save" : "ok")}</Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setForm(fieldsOf(saved)); setMonth(saved.validFrom) }}>{t("cancel")}</Button>
           {month < saved.validFrom && <span className="basis-full text-muted-foreground">{t("laterRecord", { month: monthName(saved.validFrom) })}</span>}
         </div>
-      ) : !changed && (
+      ) : !changed && !simple && (
         <button type="button" className="text-sm font-medium underline underline-offset-4" onClick={() => setDraft(fieldsOf(saved))}>{t("history")}</button>
       )}
 
-      <PolicyForm idPrefix="erp-policy" value={form} accounts={accounts} disabled={!data.mayWrite || busy} onChange={setForm}
-        retailAlone={changed && !bar} />
-
-      <p className="text-sm leading-6 text-muted-foreground">
-        {t("policy.note")} <Link href={`/accounting/settings/taxes?organization=${encodeURIComponent(organization.id)}`} className="font-medium text-foreground underline underline-offset-4">{t("taxes.title")}</Link>
-      </p>
+      {simple
+        ? <PolicyQuestions value={form} accounts={accounts} exempt={exempt} disabled={!data.mayWrite || busy} onChange={setForm} records={data.policy.records} onHistory={() => setDraft(fieldsOf(saved))} taxes={`/accounting/settings/taxes?organization=${encodeURIComponent(organization.id)}`} />
+        : <><PolicyForm idPrefix="erp-policy" value={form} accounts={accounts} disabled={!data.mayWrite || busy} onChange={setForm} retailAlone={changed && !bar} />
+          <p className="text-sm leading-6 text-muted-foreground">
+            {t("policy.note")} <Link href={`/accounting/settings/taxes?organization=${encodeURIComponent(organization.id)}`} className="font-medium text-foreground underline underline-offset-4">{t("taxes.title")}</Link>
+          </p></>}
       {!data.mayWrite && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
 
       {draft && (
@@ -134,6 +151,62 @@ export function AccountingPolicy({ organization, onEditing }: { organization: { 
       </Dialog>
       <LeaveGuardDialog guard={guard} />
     </div>
+  )
+}
+
+/** The account 1C keeps the VAT of unpaid sales on. */
+const WAITING_VAT = "217.АВ"
+/** «Sadə»: what the policy decides, asked in words. */
+function PolicyQuestions({ value, accounts, exempt, disabled, onChange, records, onHistory, taxes }: {
+  value: PolicyFields; accounts: readonly Account[]; exempt: boolean; disabled: boolean; onChange: (value: PolicyFields) => void; records: readonly PolicyRecord[]; onHistory: () => void; taxes: string
+}) {
+  const t = useTranslations("erpWork.settings.policy")
+  const form = useTranslations("erpSettings")
+  const month = useMonthInside()
+  const options = useAccountOptions(accounts)
+  // The wholesale tick alone decides how a sale takes its VAT; «Pərakəndə» goes with it.
+  const split = (on: boolean) => onChange({ ...value, vatWholesale: on, vatRetail: on, vatAccount: on ? value.vatAccount || (accounts.some((one) => one.code === WAITING_VAT) ? WAITING_VAT : "") : value.vatAccount })
+  const answer = (on: boolean) => (
+    <button type="button" role="radio" aria-checked={value.vatWholesale === on} disabled={disabled} onClick={() => { if (value.vatWholesale !== on) split(on) }} data-testid={on ? "vat-apart" : "vat-inside"}
+      className={cn("flex flex-col gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", value.vatWholesale === on ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 enabled:hover:border-border enabled:hover:bg-card")}>
+      <span className="flex flex-wrap items-center gap-2 font-bold leading-snug">{t(on ? "apart.name" : "inside.name")}{on && <Tag tone="good">{t("usual")}</Tag>}</span>
+      <span className="flex h-11 w-full gap-1 text-sm font-bold tabular-nums" aria-hidden>
+        <span className="grid place-items-center rounded-lg bg-emerald-600 px-2 text-white" style={{ flexGrow: on ? 100 : 118 }}>{t("income", { sum: on ? "100" : "118" })}</span>
+        <span className={cn("grid place-items-center rounded-lg px-2", on ? "bg-primary text-primary-foreground" : "bg-[repeating-linear-gradient(135deg,#ea580c55_0_6px,transparent_6px_12px)] text-foreground")} style={{ flexGrow: 30 }}>{t("tax", { sum: "18" })}</span>
+      </span>
+      <span className="text-sm leading-snug text-muted-foreground">{t(on ? "apart.text" : "inside.text")}</span>
+    </button>
+  )
+  return (
+    <div className="@container"><div className="grid items-start gap-4 @[64rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="space-y-4">
+        <section className={BLOCK} data-testid="policy-vat">
+          <h2 className="text-xl font-extrabold leading-tight">{t("vatAsk")}</h2>
+          <p className="mb-4 mt-1 text-muted-foreground">{exempt ? t("exempt") : t("vatExample")}</p>
+          {exempt ? <Button asChild variant="outline" className="min-h-11"><Link href={taxes}>{t("toTaxes")}</Link></Button> : <div role="radiogroup" aria-label={t("vatAsk")} className="grid gap-3 @[34rem]:grid-cols-2">{answer(true)}{answer(false)}</div>}
+        </section>
+        <section className={BLOCK} data-testid="policy-cost-rule">
+          <h2 className="text-xl font-extrabold leading-tight">{t("costAsk")}</h2>
+          <p className="mt-1 text-muted-foreground">{t("costText")}</p>
+          <Cost chosen={value.stockValuation} />
+        </section>
+      </div>
+      <div className="space-y-4">
+        <section className={cn(BLOCK, "space-y-3")} data-testid="policy-expenses">
+          <h2 className="text-xl font-extrabold leading-tight">{t("expensesAsk")}</h2>
+          <ul className="flex flex-wrap gap-2">{(["office", "transport", "repair"] as const).map((one) => <li key={one} className="flex items-center gap-2 rounded-full bg-muted/60 py-1 pl-1 pr-3 text-sm font-semibold"><Picture name={`spent-${one}`} from="accounting" size="sm" />{t(`expenses.${one}`)}</li>)}</ul>
+          <SearchableSelect id="policy-questions-cost" value={value.costAccount} options={options} disabled={disabled} onValueChange={(costAccount) => onChange({ ...value, costAccount })} searchPlaceholder={form("policy.findAccount")} noResultsLabel={form("policy.noAccount")} />
+          <p className="text-sm leading-snug text-muted-foreground">{t("expensesText")}</p>
+        </section>
+        <section className={BLOCK} data-testid="policy-before">
+          <h2 className="mb-2 text-lg font-bold leading-tight">{t("before")}</h2>
+          <ul className="divide-y">
+            {records.slice(0, 4).map((record) => <li key={record.validFrom} className="py-2.5 leading-snug"><b className="block first-letter:uppercase">{t("since", { month: month(record.validFrom) })}</b><span className="block text-sm text-muted-foreground">{t(record.vatWholesale ? "saysApart" : "saysInside", { account: record.costAccount })}</span></li>)}
+          </ul>
+          <Button variant="outline" className="mt-3 min-h-11 w-full" onClick={onHistory} data-testid="policy-history">{form("history")}</Button>
+        </section>
+      </div>
+    </div></div>
   )
 }
 

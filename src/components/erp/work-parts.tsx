@@ -186,6 +186,11 @@ export function useLook(): [Look | null, (look: Look) => void] {
     window.dispatchEvent(new Event(LOOK_CHANGED))
   }, [])]
 }
+/** The last tiles of a wall of four in a row (two on a narrower one, from 34rem) take the width that is left: no row ends in a hole. */
+export function fillRow(index: number, count: number): string {
+  const rest = count % 4, last = index === count - 1
+  return cn(last && count % 2 === 1 && "@[34rem]:col-span-2", rest === 1 && last && "@[64rem]:col-span-4", rest === 2 && index >= count - 2 && "@[64rem]:col-span-2")
+}
 /** A choice of two that stand side by side: «Нам должны / Мы должны». */
 export function Segments<K extends string>({ options, value, onPick, label, testId }: { options: readonly { key: K; name: string }[]; value: K; onPick: (key: K) => void; label: string; testId: string }) {
   return (
@@ -211,4 +216,9 @@ export function LookSwitch({ look, onChange }: { look: Look; onChange: (look: Lo
       ))}
     </span>
   )
+}
+/** The switch by itself, for a page whose form reads the look on its own. */
+export function OwnLookSwitch() {
+  const [look, setLook] = useLook()
+  return look && <LookSwitch look={look} onChange={setLook} />
 }

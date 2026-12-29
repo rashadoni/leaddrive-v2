@@ -53429,6 +53429,100 @@
         "text": "İlk satışı keçirin, rəqəmlər özü yaranacaq. Hələlik mebel mağazasının nümunəsində göstəririk.",
         "example": "Nümunə: şkafları 5 000-ə alıb 8 000-ə satmısınız, icarə 1 000"
       }
+    },
+    "settings": {
+      "means": "Proqram uçotu bu qaydalarla aparır. Hər plitədə indi necə qurulduğu yazılıb.",
+      "done": "Hazırdır",
+      "look": "Baxın",
+      "now": {
+        "organizations": {
+          "none": "Hələ əlavə edilməyib",
+          "noVoen": "{name}: VÖEN yazılmayıb",
+          "several": "{count, plural, other {# təşkilat}}"
+        },
+        "policy": {
+          "exempt": "Şirkət ƏDV ödəmir",
+          "split": "ƏDV gəlirdən ayrılır",
+          "inside": "ƏDV gəlirin içində qalır"
+        },
+        "taxes": {
+          "payer": "ƏDV ödəyirik",
+          "free": "ƏDV ödəmirik",
+          "profit": "mənfəət vergisi {rate} %"
+        },
+        "chart": "{count, plural, other {# hesab}}",
+        "accountRules": "{count, plural, =0 {Hamısını proqram qoyur} other {Öz qaydanız: #}}",
+        "money": {
+          "banks": "{count, plural, =0 {Bank hesabı yoxdur} other {# bank hesabı}}",
+          "days": "alıcıya ödəniş üçün {days, plural, other {# gün}}"
+        },
+        "functionality": "{count, plural, other {# hissə işləyir}}",
+        "parameters": {
+          "onTop": "ƏDV qiymətin üstünə gəlir",
+          "inSum": "ƏDV qiymətin içindədir"
+        },
+        "posting": {
+          "from": "Maya dəyəri {month} ayından hesablanır",
+          "none": "Maya dəyəri hələ hesablanmır",
+          "negative": "mənfiyə satmaq olar"
+        },
+        "access": "{count, plural, =0 {İşlər hələ bölünməyib} other {# nəfərin işi seçilib}}",
+        "ban": {
+          "until": "Sonuncu bağlı gün: {day}",
+          "none": "İstənilən günü dəyişmək olar"
+        },
+        "opening": {
+          "on": "Daxil edilib: {day}",
+          "live": "Uçot artıq başlayıb",
+          "none": "Hələ daxil edilməyib"
+        }
+      },
+      "parameters": {
+        "onTop": "Qiymətin üstünə gəlir",
+        "inSum": "Qiymətin içindədir",
+        "chart": "{count, plural, other {# hesab}}",
+        "days": "{days, plural, =0 {Elə həmin gün} other {# gün}}"
+      },
+      "policy": {
+        "vatAsk": "118 manata satdınız. Bunun nə qədəri gəliriniz sayılsın?",
+        "vatExample": "Malın qiyməti 100, ƏDV 18. Alıcı 118 ödəyir.",
+        "exempt": "Şirkət ƏDV ödəmir: bütün gəlir sizindir, ayırmağa bir şey yoxdur.",
+        "toTaxes": "Vergiləri aç",
+        "usual": "adətən belədir",
+        "apart": {
+          "name": "100, ƏDV ayrıca",
+          "text": "18 manat dərhal vergi hesabına keçir. Gəlir və büdcəyə borc ayrı görünür."
+        },
+        "inside": {
+          "name": "118, ƏDV ilə birlikdə",
+          "text": "18 manat gəlirin içində qalır, vergi isə yenə hesablanır. Hesabatda gəlir olduğundan çox görünür."
+        },
+        "income": "gəlir {sum}",
+        "tax": "ƏDV {sum}",
+        "costAsk": "Eyni mal fərqli qiymətə alınıb. Əvvəl hansı gedir?",
+        "costText": "12 manata, sonra 14 və 16 manata almısınız. Birini satırsınız.",
+        "expensesAsk": "Ofisin xərcləri hara yazılsın?",
+        "expenses": {
+          "office": "Ofis",
+          "transport": "Yol",
+          "repair": "Təmir"
+        },
+        "expensesText": "Yeni sənəd bu hesabı özü qoyur. Sənədin özündə onu dəyişmək olar.",
+        "before": "Əvvəl necə idi",
+        "since": "{month} ayından",
+        "saysApart": "ƏDV ayrıca, xərclər {account} hesabında",
+        "saysInside": "ƏDV gəlirin içində, xərclər {account} hesabında"
+      },
+      "taxes": {
+        "now": "indi belədir",
+        "advance": "Alıcı pulu qabaqcadan ödəyib? Bu puldan ƏDV dərhal hesablanır, qaimə veriləndə isə əvəzləşir.",
+        "profit": "Mənfəət vergisi",
+        "profitOn": "{rate} %, proqram özü hesablayır",
+        "profitOff": "Burada hələ hesablanmır",
+        "toProfit": "Mənfəət və vergini aç",
+        "before": "Əvvəl necə idi",
+        "since": "{month} ayından"
+      }
     }
   },
   "erpSettings": {
@@ -53701,9 +53795,9 @@
     },
     "functionality": {
       "title": "Proqramın funksionallığı",
-      "text": "Burada yalnız nəyin işlədiyi göstərilir. Birinci versiyada tərkibi dəyişmək olmur.",
+      "text": "Proqram indi nə edə bilir. Hissəni basın, açılsın.",
       "isOn": "Aktivdir",
-      "notYet": "birinci versiyada yoxdur",
+      "notYet": "Birinci versiyada yoxdur",
       "areas": {
         "settlements": "Hesablaşmalar və ƏDV",
         "warehouse": "Anbar",
@@ -53712,45 +53806,54 @@
       },
       "on": {
         "settlements": "Alıcılar və təchizatçılarla hesablaşmalar",
+        "vat": "Ayın ƏDV-si",
+        "currency": "Valyuta: dollar, avro, lirə",
+        "import": "Gömrük və çatdırılma malın qiymətində",
+        "accountable": "İşçilərdəki pul",
+        "wages": "«Kadr uçotu»ndan əmək haqqı",
+        "debtCorrection": "Borcun düzəlişi",
+        "reconciliation": "Üzləşdirmə aktları",
         "warehouse": "Anbar",
+        "returns": "Qaytarma və qiymət dəyişikliyi",
+        "barcodes": "Ştrixkodlar və etiketlər",
+        "reserve": "Müştəri üçün saxlamaq",
+        "priceTypes": "Qiymətlər: topdan və pərakəndə",
+        "supply": "Nə tezliklə bitəcək",
+        "production": "Sexdən buraxılış",
         "bankAndCash": "Bank və kassa",
-        "cashFlowItems": "Pulların dövriyyəsi maddələri"
+        "statement": "Bank çıxarışı faylla",
+        "cashFlowItems": "Pulların dövriyyəsi maddələri",
+        "monthClose": "Ayın bağlanması",
+        "profit": "Mənfəət və vergi",
+        "assets": "Avadanlıq və köhnəlmə",
+        "operations": "Əl ilə yazılışlar",
+        "reports": "Mühasibin hesabatları"
       },
       "later": {
-        "currency": "Valyuta ilə uçot",
-        "import": "İdxal və gömrük bəyannamələri",
-        "accountable": "Təhtəlhesab şəxslər və avans hesabatları",
-        "payouts": "Əmək haqqı, borclar, kreditlər və dividendlər",
+        "loans": "Borclar, kreditlər və dividendlər",
         "withholding": "Ödəmə mənbəyində vergi və vergi agenti",
-        "debtCorrection": "Borcun düzəlişi",
-        "supplierBills": "Təchizatçılardan hesablar və ödəniş təqvimi",
         "debtExtras": "Faktorinq, cərimələr, hesablaşmaların inventarlaşdırılması",
-        "corrections": "Satışın və daxilolmanın düzəlişi",
-        "variants": "Xüsusiyyətlər, seriyalar, partiyalar, qablaşdırma və ştrixkodlar",
-        "extraCosts": "Daxilolmaya əlavə xərclər",
+        "saleCorrection": "Satışın düzəlişi",
+        "variants": "Xüsusiyyətlər, seriyalar, partiyalar və qablaşdırma",
         "regrading": "Çeşid qarışıqlığı, xarabolma, komplektləşdirmə, əvəzsiz ötürmə",
         "orderWarehouse": "Orderli anbar, xanalar, yerdəyişmə sifarişləri",
-        "priceTypes": "Qiymət növləri və qiymət cədvəli",
-        "reserve": "Malların rezervi",
         "retail": "Pərakəndə satış, komissiya, tara və iş geyimi",
         "shortage": "Təqsirkarı olan əskikgəlmə və dəyərin azalması üzrə ehtiyat",
         "secondValuation": "Ehtiyatların ikinci qiymətləndirmə metodu",
         "valuationByWarehouse": "Ehtiyatların anbarlar üzrə qiymətləndirilməsi",
-        "stockReports": "Maya dəyəri, ümumi mənfəət və dövriyyə hesabatları",
         "paymentOrders": "Ödəniş tapşırıqları və ödəmə tələbləri",
         "cards": "Ödəniş kartları ilə ödəmə",
         "severalCashDesks": "Bir təşkilatda bir neçə kassa",
         "cashControl": "Kassanın inventarlaşdırılması, limiti və növbələri",
         "results": "Rəsmi formada balans, mənfəət və zərər hesabatı",
-        "simplifiedTax": "Sadələşdirilmiş vergi və ƏDV-dən azad təşkilatlar",
+        "simplifiedTax": "Sadələşdirilmiş vergi",
         "chartVariants": "Hesablar planının digər variantları və vergi uçotu",
         "policyExtras": "Uçot siyasətinin əlavə sahələri",
         "accountEditing": "Uçot hesablarını sənədin özündə dəyişmək",
-        "openingExtras": "Əsas vəsaitlər, əmək haqqı və kapital üzrə qalıqlar",
+        "openingExtras": "Əmək haqqı və kapital üzrə qalıqlar",
         "typicalOperations": "Tipik əməliyyatlar və müxabirləşmələrin əl ilə düzəlişi",
-        "groupPosting": "Sənədlərin qrup şəkilində keçirilməsi, ayın cədvəl üzrə bağlanması",
         "extraReports": "Baş kitab, şahmat cədvəli, universal hesabat",
-        "exchange": "1C ilə məlumat mübadiləsi"
+        "exchange": "Köhnə proqramla məlumat mübadiləsi"
       }
     },
     "parameters": {

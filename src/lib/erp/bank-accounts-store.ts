@@ -25,6 +25,9 @@ const entitiesOf = (orgId: string): Promise<Entity[]> => prisma.erpLegalEntity.f
   where: { organizationId: orgId }, select: { id: true, name: true, bankName: true, bankAccount: true }, orderBy: { createdAt: "asc" },
 })
 
+/** How many open bank accounts an organization has. */
+export const countOpenAccounts = (orgId: string, legalEntityId: string): Promise<number> => prisma.bankAccount.count({ where: { organizationId: orgId, legalEntityId, closedOn: null } })
+
 /**
  * Our accounts with what is on them. An account nobody gave to an organization is of the only one there is; with several
  * it belongs to none until somebody says whose it is.
