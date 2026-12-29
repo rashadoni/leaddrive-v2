@@ -451,6 +451,7 @@ BEGIN
     'mtm_external_sales_lines',
     'mtm_field_potential_evidence',
     'mtm_field_potentials',
+    'mtm_file_requests',
     'mtm_hrm_requests',
     'mtm_import_jobs',
     'mtm_import_row_errors',

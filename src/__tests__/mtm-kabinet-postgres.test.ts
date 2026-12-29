@@ -181,8 +181,8 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Kabinet fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The documents' tables as their own migrations make them: the checks, the keys and the tenant policy.
-    sql(scratch!.adminDb, "DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    sql(scratch!.adminDb, "DROP TABLE mtm_file_requests; DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement", "20270505090000_personnel_file_requests"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     // The announcements and the birthday beside the file as their migration makes them: checks and the tenant policy.
     sql(scratch!.adminDb, 'DROP TABLE mtm_announcements; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";')
     sql(scratch!.adminDb, readFileSync("prisma/migrations/20270302090000_mtm_announcements_birthdays/migration.sql", "utf8"))
@@ -739,6 +739,36 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(after.find((row) => row.id === id)).toMatchObject({ state: "declined", declineReason: "Maaş hələ yazılmayıb" })
     expect((await json(await panel.GET(kab("/panel", { cookie })))).body.data.certificates).toEqual({ waiting: 0, ready: 0 })
     expect((await kCert.DELETE(kab(`/certificates/${id}`, { method: "DELETE", cookie }), byId(id))).status, "HR already answered").toBe(409)
+  })
+
+  it("«Şəxsi məlumatlarım»: what HR ask is answered in the kabinet or in Time, one set of answers, and only by its owner", async () => {
+    const kFile = await import("@/app/api/v1/public/kabinet/file-request/route"), kPhoto = await import("@/app/api/v1/public/kabinet/file-request/photo/route")
+    const tFile = await import("@/app/api/v2/mtm/mobile/route-field/attendance/file-request/route"), tPhoto = await import("@/app/api/v2/mtm/mobile/route-field/attendance/file-request/photo/route"), hrAsk = await import("@/app/api/v1/mtm/attendance/file-requests/route")
+    const cookie = (await signIn("+994501234567", PASSWORD)).cookie.value!, rauf = (await signIn("+994551112233", PASSWORD)).cookie.value!
+    expect((await kFile.GET(kab("/file-request"))).status).toBe(401); expect((await tFile.GET(time("/file-request"))).status).toBe(401)
+    const asked = await json(await hrAsk.POST(new NextRequest(`${HR}/file-requests`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topics: ["document", "address"], agentIds: ["kab-aynur"], days: 7 }) }), {} as never))
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201)
+    expect((await json(await panel.GET(kab("/panel", { cookie })))).body.data.fileRequest).toMatchObject({ state: "asked", origin: "hr", questions: 4, answered: 0 })
+    expect((await json(await panel.GET(kab("/panel", { cookie: rauf })))).body.data.fileRequest).toBeNull()
+
+    // One answer from the kabinet, one from Time: both see both. A refusal names the field in either.
+    expect((await kFile.PUT(kab("/file-request", { method: "PUT", cookie, body: { question: "address", value: { registered: "Bakı 1" } }, origin: "https://elsewhere.example" }))).status, "another site's page").toBe(403)
+    expect(await json(await kFile.PUT(kab("/file-request", { method: "PUT", cookie, body: { question: "numbers", value: { fin: "7TEST", docNumber: "AA1" } } })))).toMatchObject({ status: 400, body: { success: false, code: "MTM_ATTENDANCE_FILE_REQUEST_INVALID", problem: "numbers.fin:FIN_INVALID" } })
+    expect((await json(await kFile.PUT(kab("/file-request", { method: "PUT", cookie, body: { question: "address", value: { registered: "Bakı, Nümunə küçəsi 1", same: true } } })))).body.data.answered).toEqual(["address"])
+    expect((await json(await tFile.PUT(time("/file-request", { method: "PUT", token: cookie, body: { question: "numbers", value: { fin: "7TEST4P", docNumber: "AA1" } } })))).body.data.answered).toEqual(["numbers", "address"])
+    expect((await json(await tFile.GET(time("/file-request", { token: cookie })))).body.data).toEqual((await json(await kFile.GET(kab("/file-request", { cookie })))).body.data)
+    expect(await json(await tFile.POST(time("/file-request", { method: "POST", token: cookie, body: { action: "send" } })))).toMatchObject({ status: 409, body: { problem: "photos:unanswered" } })
+
+    // The photograph is its owner's: a colleague has no request to look at, and a page of another site puts nothing.
+    const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+    const form = () => { const body = new FormData(); body.set("side", "front"); body.set("file", new File([new Uint8Array(picture)], "a.png", { type: "image/png" })); return body }
+    const put = await json(await tPhoto.POST(new NextRequest(time("/file-request/photo", { method: "GET", token: cookie }).url, { method: "POST", headers: { authorization: `Bearer ${cookie}` }, body: form() })))
+    expect(put.body.data, JSON.stringify(put.body)).toMatchObject({ photos: { front: true, back: false } })
+    const seen = await kPhoto.GET(kab("/file-request/photo?side=front", { cookie })) as Response
+    expect([seen.status, seen.headers.get("content-type")]).toEqual([200, "image/png"]); expect(Buffer.from(await seen.arrayBuffer()).equals(picture)).toBe(true)
+    expect((await kPhoto.GET(kab("/file-request/photo?side=front", { cookie: rauf }))).status).toBe(404)
+    expect((await json(await kFile.GET(kab("/file-request", { cookie: rauf })))).body.data).toMatchObject({ request: null, changeable: expect.arrayContaining(["address", "account"]) })
+    await bypass(() => prisma.mtmFileRequest.deleteMany({}))
   })
 
   it("shows the person's file read-only, saves the language, and closes when the password changes elsewhere", async () => {

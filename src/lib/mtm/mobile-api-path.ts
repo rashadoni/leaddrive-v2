@@ -42,6 +42,9 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   // «Maaşım» (2026-12-25): the person's own approved payslips and one of them as a PDF.
   "/api/v2/mtm/mobile/route-field/attendance/pay",
   "/api/v2/mtm/mobile/route-field/attendance/pay/file",
+  // «Şəxsi iş anketi» (2026-12-29): the person answers what HR ask for their file, and reports a change.
+  "/api/v2/mtm/mobile/route-field/attendance/file-request",
+  "/api/v2/mtm/mobile/route-field/attendance/file-request/photo",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",

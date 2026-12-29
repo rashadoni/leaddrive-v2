@@ -19,7 +19,7 @@ const API = `${BASE}/deadlines`, SHOWN = 4
 const HOME = { probation: "exit", contract: "contract", document: "person" } as const
 
 export function PersonnelDeadlines({ agentId, revision, onOpen, className }: { agentId?: string; revision?: unknown; /** On the card: opens the section there. */ onOpen?: (tab: "exit" | "contract" | "person") => void; className?: string }) {
-  const t = useTranslations("personnelDeadlines"), when = useDay()
+  const t = useTranslations("personnelDeadlines"), a = useTranslations("personnelFiles"), when = useDay()
   const [rows, setRows] = useState<PersonnelDeadlineRow[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(false), [all, setAll] = useState(false), [undo, setUndo] = useState<PersonnelDeadlineRow | null>(null)
   const load = useCallback(async () => {
     const answer = await askJson(`${API}${agentId ? `?agentId=${encodeURIComponent(agentId)}` : ""}`)
@@ -44,7 +44,7 @@ export function PersonnelDeadlines({ agentId, revision, onOpen, className }: { a
     {undo ? <p role="status" className="flex flex-wrap items-center gap-2 py-2 text-sm">{t("closed", { name: undo.employee.name })}<button type="button" className="min-h-10 font-semibold underline" disabled={busy} data-testid="deadline-undo" onClick={() => void mark(undo, false)}>{t("undo")}</button></p> : null}
     <ul className="m-0 list-none divide-y p-0">{(all ? rows : rows.slice(0, SHOWN)).map((row) => <li key={`${row.employee.id}:${row.kind}:${row.dueOn}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5" data-testid="deadline-row" data-kind={row.kind}>
       <div className="min-w-0 flex-[1_1_16rem]"><p className="break-words font-semibold leading-snug">{agentId ? t(`kinds.${row.kind}`) : row.employee.name}</p><p className="break-words text-sm text-muted-foreground">{agentId ? when.full(row.dueOn) : `${t(`kinds.${row.kind}`)}, ${when.full(row.dueOn)}`} · <span className={cn("font-semibold", row.left <= 7 ? "text-rose-700 dark:text-rose-400" : "text-orange-700 dark:text-orange-300")}>{left(row)}</span></p></div>
-      <div className="flex flex-wrap gap-2">{action(row)}{row.own ? null : <Button type="button" variant="ghost" className="min-h-11 rounded-full" disabled={busy} data-testid="deadline-close" onClick={() => void mark(row, true)}>{t(`close.${row.kind}`)}</Button>}</div></li>)}</ul>
+      <div className="flex flex-wrap gap-2">{row.kind === "document" && !row.own ? <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={`/mtm/attendance/people?tab=files&ask=${encodeURIComponent(row.employee.id)}&topic=document`} prefetch={false} data-testid="deadline-ask-person">{a("cardAsk")}</Link></Button> : null}{action(row)}{row.own ? null : <Button type="button" variant="ghost" className="min-h-11 rounded-full" disabled={busy} data-testid="deadline-close" onClick={() => void mark(row, true)}>{t(`close.${row.kind}`)}</Button>}</div></li>)}</ul>
     {!all && rows.length > SHOWN ? <Button type="button" variant="ghost" className="mt-1 min-h-11 rounded-full" onClick={() => setAll(true)}>{t("showAll", { count: rows.length })}</Button> : null}
   </section>
 }

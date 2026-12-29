@@ -1334,6 +1334,19 @@ export function certificateAskedNotice(ask: { name: string; kind: "work" | "pay"
   })
 }
 
+/** An employee answered what HR asked for their personal file, or reports a change (src/lib/mtm/file-requests-store.ts). What is in it is not said. */
+export function fileAnswersNotice(sent: { name: string; change: boolean }): NoticeText {
+  return say(sent.change ? {
+    az: { title: "Məlumatı dəyişib", message: `${sent.name} şəxsi işində dəyişiklik bildirir` },
+    ru: { title: "Сообщает об изменении", message: `${sent.name} сообщает об изменении в личном деле` },
+    en: { title: "Reports a change", message: `${sent.name} reports a change in their personal file` },
+  } : {
+    az: { title: "Anketi doldurub", message: `${sent.name} cavablarını göndərib, yoxlamaq qalıb` },
+    ru: { title: "Анкета заполнена", message: `${sent.name}: ответы пришли, осталось проверить` },
+    en: { title: "The questions are answered", message: `${sent.name} sent the answers: they are left to check` },
+  })
+}
+
 const DEADLINE_WORDS: Record<Locale, Record<"probation" | "contract" | "document", string>> = {
   az: { probation: "sınaq müddəti bitir", contract: "əmək müqaviləsi bitir", document: "şəxsiyyət sənədinin vaxtı bitir" },
   ru: { probation: "кончается испытательный срок", contract: "кончается трудовой договор", document: "кончается срок удостоверения" },

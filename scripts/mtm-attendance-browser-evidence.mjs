@@ -49,7 +49,7 @@ const destinations = {
 const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/hiring', '/mtm/attendance/payroll', '/mtm/attendance/documents', '/mtm/attendance/property', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/analytics', '/mtm/attendance/reports', '/mtm/attendance/company', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
-caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-vacancy-and-candidate', 'browser-leaving-order', 'browser-certificate-and-property', 'browser-payroll-month')
+caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-vacancy-and-candidate', 'browser-personal-file-request', 'browser-leaving-order', 'browser-certificate-and-property', 'browser-payroll-month')
 const manifest = {
   version: 1, status: 'RUNNING', headSha: head, workflowSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
@@ -1178,6 +1178,25 @@ try {
     await page.goto(`/mtm/attendance/hiring?vacancy=${vacancy.id}`); assert.equal(await page.getByTestId('hiring-column-offer').getAttribute('data-count'), '1')
     await page.getByTestId('hiring-close').click(); await clickResponse(page.getByTestId('hiring-close-yes'), `${hiring}/vacancies/${vacancy.id}`)
     await page.getByTestId('hiring-reopen').waitFor(); assert.ok((await api('admin', '/hiring')).closed.some(one => one.id === vacancy.id))
+  })
+  // The employee's own questions (2026-12-29): HR ask, the person answers in Time, HR send one answer back and let the other in.
+  await run('browser-personal-file-request', 'browser-action+database-backed-http', async () => {
+    const files = `${apiRoot}/file-requests`, card = await fixture.admin.mtmAgent.update({ where: { id: fixture.agents.employee.id }, data: { phone: '+994500000188' } })
+    await page.goto(`/mtm/attendance/people?tab=files&ask=${card.id}`); await page.getByTestId('files-topic-address').waitFor()
+    for (const topic of ['document', 'address', 'emergency', 'family', 'education', 'account', 'military']) { const tile = page.getByTestId(`files-topic-${topic}`), wanted = ['address', 'emergency'].includes(topic); if (await tile.count() && (await tile.getAttribute('aria-pressed') === 'true') !== wanted) await tile.click() }
+    await clickResponse(page.getByTestId('files-send'), files, 'POST', 201); await page.getByTestId('files-sent').waitFor()
+    const answer = (question, value) => mobile('employee', '/file-request', { method: 'PUT', body: { question, value } })
+    await answer('address', { registered: 'Fixture street 5', same: true }); await answer('emergency', { name: 'Fixture relative', relation: 'Fixture', phone: '+994500000199' })
+    await mobile('employee', '/file-request', { method: 'POST', body: { action: 'send' } })
+    await page.goto('/mtm/attendance/people?tab=files'); await page.getByTestId('files-check-open').first().click()
+    const [row] = (await api('admin', '/file-requests')).requests.filter(one => one.employee.id === card.id); assert.equal(row.state, 'sent')
+    await page.getByTestId('files-answer-address').getByText('Fixture street 5').waitFor()
+    await page.getByTestId('files-wrong-emergency').click(); await page.getByTestId('files-reason-incomplete').click(); await clickResponse(page.getByTestId('files-decide'), `${files}/${row.id}`)
+    await page.getByTestId('files-said').waitFor()
+    const back = (await mobile('employee', '/file-request')).request; assert.deepEqual([back.state, back.questions, back.returned.emergency.reason], ['returned', ['emergency'], 'incomplete'])
+    assert.equal((await api('admin', `/employees/${card.id}/dossier`)).dossier.person.registeredAddress, 'Fixture street 5')
+    await page.getByTestId('files-stop').first().click(); await clickResponse(page.getByTestId('files-stop-yes'), `${files}/${row.id}`, 'DELETE')
+    assert.equal((await mobile('employee', '/file-request')).request, null)
   })
   // Leaving (2026-12-24): the order, the three papers, the handover list, and the sign-in closed on the last day.
   await run('browser-leaving-order', 'browser-action+database-backed-http', async () => {

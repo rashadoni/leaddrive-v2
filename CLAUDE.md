@@ -5062,6 +5062,24 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
   attendance database gate» в `static-checks` и в деплое), `lib-mtm-employee-dossier.test.ts`,
   `mtm-employee-dossier-ui.test.ts`.
 
+## Анкета сотрудника: «Şəxsi işlər» — `src/lib/mtm/file-questions.ts`, `file-requests-store.ts` (2026-12-29)
+
+Владелец по макету `docs/mockups/personnel-self-file` («Давай, строй анкету»): личное дело заполняет сам сотрудник, кадры только сверяют.
+Вкладка `/mtm/attendance/people?tab=files`, вопросы — «Kabinetim» (`kabinet-file.tsx`) и маршруты Time над тем же хранилищем.
+
+- **До «Düzdür» кадров личное дело не меняется.** Ответы и фото лежат в `mtm_file_requests` запечатанными; закрытая строка не хранит ничего из них
+  (CHECK). Верное пишет `changeEmployeeDossier`, счёт — `keepPayAccount`, фото становятся файлами карточки. **Новый путь, меняющий дело не из формы, — через
+  `changeEmployeeDossier`**: он пишет журнал, слепой индекс FİN и день рождения.
+- **Вопрос — строка в `FILE_QUESTIONS`**: чтение ответа (`READ`), куда он идёт (`fileWithAnswers`), что показать кадрам (`linesOf`, `linesInFile`),
+  поля в `kabinet-file.tsx`, слова `fileQuestions` и `kabinet.file` на трёх языках и список в CHECK миграцией.
+- **FİN, номер и счёт человеку не возвращаются** (маска), кадрам показываются целиком, и журнал пишет, кто смотрел. Фото документа не отдаётся ни одному ИИ.
+- **Один открытый запрос на человека**; решение называет момент отправки (`sentAt`): ответ изменился — 409, показать заново. Своё HR не подтверждает;
+  счёт спрашивает и подтверждает только тот, кто видит зарплаты.
+- Пуш — только тем, у кого Time; остальным ссылку отправляют кадры сами (`wa.me`, готовый текст). Напоминание одно, на тике `commitment-escalation`.
+- Не сделано: экраны в приложении Time (старые версии показывают «Mənim məlumatlarım» только для чтения — отвечать по ссылке), урок.
+- Стерегут `mtm-file-requests-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое), `lib-mtm-file-questions.test.ts`,
+  `mtm-attendance-files-ui.test.ts`, `kabinet-file-ui.test.ts`, случай «Şəxsi məlumatlarım» в `mtm-kabinet-postgres.test.ts`.
+
 ## Документы сотрудника в Kadr uçotu — `src/lib/mtm/employee-documents.ts`, `employee-documents-store.ts` (2026-12-20)
 
 Шаг 2а того же макета («Давай»): вкладка «Sənədlər» в карточке сотрудника и пункт меню «Sənədlər». Подпись — «İmzalar»
