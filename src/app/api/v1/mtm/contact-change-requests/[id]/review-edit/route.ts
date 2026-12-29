@@ -20,8 +20,8 @@ import {
 
 type RouteContext = { params: Promise<{ id: string }> }
 
-const refused = (field: string | number | null | undefined, error = "Invalid correction") =>
-  NextResponse.json({ error, code: REQUEST_EDIT_CODES.field, field: field ?? null }, { status: 400 })
+const refused = (field: PropertyKey | null | undefined, error = "Invalid correction") =>
+  NextResponse.json({ error, code: REQUEST_EDIT_CODES.field, field: field == null ? null : String(field) }, { status: 400 })
 
 /**
  * A manager corrects a doctor's data or workplace request before deciding it — whoever may decide it. The corrected
