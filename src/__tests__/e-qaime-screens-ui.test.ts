@@ -32,6 +32,7 @@ const said = vi.hoisted(() => ({ list: [] as string[], undo: null as null | (() 
 vi.mock("sonner", () => ({ toast: { success: (text: string, options?: { action?: { onClick: () => void } }) => { said.list.push(text); if (options?.action) said.undo = options.action.onClick }, error: (text: string) => said.list.push(`! ${text}`) } }))
 import { EQaimeBoardPage } from "@/components/finance/e-qaime/board"
 import { EQaimeCardPage } from "@/components/finance/e-qaime/card"
+import { E_QAIME_EXTENSION_VERSION } from "@/lib/finance/e-qaime-extension"
 
 let house: ReturnType<typeof printingHouse>
 let box: HTMLDivElement
@@ -145,16 +146,43 @@ describe("the extension", () => {
     await click(at("first-go"))
     expect(at("install-steps")!.querySelectorAll("li")).toHaveLength(4)
     expect(at("install-get")!.getAttribute("href")).toBe("/downloads/leaddrive-e-qaime.zip")
+    // Installed from a file: the folder has to stay where it was unpacked.
+    expect(at("install-steps")!.textContent).toContain("silməyin")
   })
   it("«Yenilə» opens the portal where it is installed, and the steps where it is not", async () => {
     const asked = vi.spyOn(window, "postMessage")
     await list()
     await click(at("hero-refresh"))
     expect(at("install-steps")).toBeTruthy()
-    await act(async () => document.documentElement.setAttribute("data-leaddrive-eqaime", "1")); await settle()
+    await act(async () => document.documentElement.setAttribute("data-leaddrive-eqaime", E_QAIME_EXTENSION_VERSION)); await settle()
     expect(at("install-steps")).toBeNull()
+    expect(at("extension-old")).toBeNull()
     await click(at("hero-refresh"))
     expect(asked.mock.calls.at(-1)?.[0]).toEqual({ source: "leaddrive-crm", type: "eqaime-open-portal" })
+  })
+  it("an older one is named with both versions and the way to renew it, and still reads the portal", async () => {
+    document.documentElement.setAttribute("data-leaddrive-eqaime", "0.9")
+    const asked = vi.spyOn(window, "postMessage")
+    await list()
+    expect(at("extension-old")!.textContent).toContain("0.9")
+    expect(at("extension-old")!.textContent).toContain(E_QAIME_EXTENSION_VERSION)
+    expect(at("renew-steps")).toBeNull()
+    await click(at("extension-renew"))
+    expect(at("renew-steps")!.querySelectorAll("li")).toHaveLength(4)
+    expect(at("renew-steps")!.querySelector("a")!.getAttribute("href")).toBe("/downloads/leaddrive-e-qaime.zip")
+    await click(at("hero-refresh"))
+    expect(asked.mock.calls.at(-1)?.[0]).toEqual({ source: "leaddrive-crm", type: "eqaime-open-portal" })
+    // Renewed, and the page read again: nothing to say any more.
+    await act(async () => document.documentElement.setAttribute("data-leaddrive-eqaime", E_QAIME_EXTENSION_VERSION)); await settle()
+    expect(at("extension-old")).toBeNull()
+    expect(at("renew-steps")).toBeNull()
+  })
+  it("who only reads «Finance» is not asked to renew it", async () => {
+    state.role = "viewer"
+    document.documentElement.setAttribute("data-leaddrive-eqaime", "0.9")
+    await list()
+    expect(at("eqaime-hero")).toBeTruthy()
+    expect(at("extension-old")).toBeNull()
   })
 })
 

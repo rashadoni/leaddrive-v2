@@ -12,7 +12,7 @@ export default function FinanceEQaimeHelpAz() {
 
       <HelpSection title="Qaimələri necə yükləmək">
         <HelpStep n={1}>
-          <p>İlk dəfə <HelpKey>Genişlənməni quraşdır</HelpKey> basın və dörd addımı edin. Bu, kompüterdə, Google Chrome-da edilir.</p>
+          <p>İlk dəfə <HelpKey>Genişlənməni quraşdır</HelpKey> basın və dörd addımı edin. Bu, kompüterdə, Google Chrome-da edilir. Çıxardığınız qovluğu sonra silməyin: genişlənmə oradan işləyir.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Portalda sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -22,6 +22,10 @@ export default function FinanceEQaimeHelpAz() {
         <HelpStep n={3}>
           <p>Sonra <HelpKey>Yenilə</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Yuxarıda qaimələrin axırıncı dəfə nə vaxt və kim tərəfindən oxunduğu yazılır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>Səhifənin üstündə <HelpKey>Genişlənmənin yeni versiyası çıxıb</HelpKey> yazılıbsa, <HelpKey>Necə yeniləməli</HelpKey> basın və dörd addımı edin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Köhnə genişlənməni silirsiniz, yenisini fayldan quraşdırırsınız. Səhifəni yeniləyəndən sonra bildiriş itir. Genişlənmə özü yenilənmir.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

@@ -345,7 +345,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "42a1ad81e8d429d36182b1acacdbf8d70e8dd6c54e8ddd32628cb479246be9ce",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "42a1ad81e8d429d36182b1acacdbf8d70e8dd6c54e8ddd32628cb479246be9ce",
+    "date": "2026-12-29",
+    "card": "047m",
+    "branch": "erp/047m-company-without-vat",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-12 u1-A-13: a company says that it pays no VAT, and from which month; until it is saved nothing is changed",
+     "a carrier's bill u1-A-13: of a company that pays no VAT the VAT of the border goes into the price like the rest",
+     "a company that pays no VAT, on a real Postgres u1-A-12 u1-A-13: the record of a month says it, a month with posted documents is not taken, and the forms begin by it",
+     "a company that pays no VAT, on a real Postgres u1-A-13: a purchase lies in the cost whole, a sale has no VAT, and a payment leaves nothing to offset",
+     "a company that pays no VAT, on a real Postgres u1-A-13: money paid ahead, a service, goods given back and a cheaper invoice stay in one sum"
+    ],
+    "run_id": "52473592604",
+    "sha": "afad524f0f1f397a7dfc1f1152bced57af3e4891"
+   }
   },
   {
    "id": "А-13а",
@@ -356,7 +372,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f55d276b132b9ad85a9f24eb5a1d4563d89c04c79ba72ca9504c55de4fa4af5c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f55d276b132b9ad85a9f24eb5a1d4563d89c04c79ba72ca9504c55de4fa4af5c",
+    "date": "2026-12-29",
+    "card": "047m",
+    "branch": "erp/047m-company-without-vat",
+    "kind": "tests",
+    "tests": [
+     "a company that pays no VAT, on a real Postgres u1-A-13a: without the tick the VAT waits on 241.03 as with any company, and put back it goes into the cost again",
+     "a company that pays no VAT u1-A-13a: another day takes the VAT out of the price, as the program does — and here it is said, with the way back"
+    ],
+    "run_id": "52473592604",
+    "sha": "afad524f0f1f397a7dfc1f1152bced57af3e4891"
+   }
   },
   {
    "id": "А-14",
@@ -12446,7 +12475,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "104aeee094afe193cfd6ff99bd9df68088288269ee9bc31b0d4044a0c0ffa502",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "104aeee094afe193cfd6ff99bd9df68088288269ee9bc31b0d4044a0c0ffa502",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.1: money given to an employee stands on 244.01 by his name until he accounts for it",
+     "money given to employees, on a real Postgres u4-D-12.1: who holds money is seen by those who see costs, given by those who pay, and stays in its own company",
+     "«Деньги у сотрудников» u4-D-12.1: says who holds how much, since when, and whom the company owes; each has the one act that is due",
+     "«Выдать деньги» u4-D-12.1 u4-D-12.2: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk",
+     "one employee, and the books u4-D-12.1: his money from the first day: what was given, spent and brought back, and how much stood after each"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.2",
@@ -12457,7 +12502,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08db3cea638aa72871cbd1020512746b76e7050cdb8347f57063f8e1ebc24834",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "08db3cea638aa72871cbd1020512746b76e7050cdb8347f57063f8e1ebc24834",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.2: a person is written once — by his name, or as somebody of the program",
+     "«Выдать деньги» u4-D-12.1 u4-D-12.2: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.3",
@@ -12468,7 +12526,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "39d7c3f31fcf67edc77a03acac00e5ee10a74837358e09316a573bb8a79e3909",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "39d7c3f31fcf67edc77a03acac00e5ee10a74837358e09316a573bb8a79e3909",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.3: what he bought comes to the warehouse as a batch of his report, at what it cost without VAT",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.4",
@@ -12479,7 +12551,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "edefbbf9bba14980b89d0292ad550683295594de7b84d8527f7033a6b553e495",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "edefbbf9bba14980b89d0292ad550683295594de7b84d8527f7033a6b553e495",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.4: each expense goes to whoever it was for, with its article"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.5",
@@ -12490,7 +12574,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bdbd7c85091d8d863ce2c4055d46f87f4f70ad12126d7d23477b97bfe82d81b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bdbd7c85091d8d863ce2c4055d46f87f4f70ad12126d7d23477b97bfe82d81b5",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.5: the VAT of what was bought through an employee is never taken: it goes to the costs the same day",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.6",
@@ -12501,7 +12599,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6cf071d68e51afc8e3654e729e08937860f93893aa2f1eb6cd38f6e8806cb9df",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6cf071d68e51afc8e3654e729e08937860f93893aa2f1eb6cd38f6e8806cb9df",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.6: what is left goes back to the cash desk, and what he spent of his own is given to him — once, however often the button is pressed",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.7",
@@ -12512,7 +12624,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "529eb0cee9175cd605684c8ba64a71ac810071c1a36e18dac10194d53c153425",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "529eb0cee9175cd605684c8ba64a71ac810071c1a36e18dac10194d53c153425",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.7: a supplier he paid is owed less — the oldest invoice first — and what is over is an advance",
+     "«Выдать деньги» u4-D-12.7: who spent their own money is paid exactly that, in one press",
+     "«Принять отчёт» u4-D-12.7: spent more than was given — the difference is what the company owes, and it is asked whether to pay it now"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.8",
@@ -12523,7 +12649,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.8: a report is corrected, taken back and marked as every document is; a closed day keeps it",
+     "«Принять отчёт» u4-D-12.8: a report that is taken stands as text; it is corrected in place with its own version, and what is in the books is one press away"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-13.1",
@@ -12534,7 +12673,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.1: the rate of a day comes from the bulletin of the Central Bank, once, and a day off has the one before it",
+     "«Valyuta» u4-D-13.1 u4-D-13.2: the rates are of the Central Bank; one written by hand goes with its day, and the bank's comes back by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.2",
@@ -12545,7 +12697,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.2: a rate written by hand stands above the bank's until it is taken away; a written document keeps the rate it has",
+     "«Valyuta» u4-D-13.1 u4-D-13.2: the rates are of the Central Bank; one written by hand goes with its day, and the bank's comes back by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.3",
@@ -12556,7 +12721,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.3: under a contract in euros a receipt is typed in euros; the goods stand in manats by the rate of its day, the debt in both, and there is no ",
+     "goods bought in currency u4-D-13.3: the prices are typed in dollars, there is no VAT to choose, and the rate of the day makes the manats",
+     "goods bought in currency u4-D-13.3: a written one says both sums, asks for no e-qaimə, is paid on the page of currency and has no return"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.4",
@@ -12567,7 +12746,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.4: before a payment the account and the invoice come to the rate of the day: dearer money is an income, a dearer debt an expense",
+     "a supplier paid in currency u4-D-13.4 u4-D-13.5: the invoice is pressed, what the rate did is said before the press, and the payment names the invoice"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.5",
@@ -12578,7 +12770,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.5: euros pay what is owed in euros — the oldest first, what is over is an advance the next receipt takes; manats do not",
+     "a supplier paid in currency u4-D-13.4 u4-D-13.5: the invoice is pressed, what the rate did is said before the press, and the payment names the invoice",
+     "a supplier paid in currency u4-D-13.5: what is over the invoice is an advance; with nothing pressed the oldest debt goes first; a sum is asked for"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.6",
@@ -12589,7 +12795,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.6: euros bought stand on the account by the Central Bank's rate, and what the bank took above it is an expense",
+     "currency bought u4-D-13.6: the two sums make the bank's own rate, and what it takes above the Central Bank is said as an expense"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.7",
@@ -12600,7 +12819,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.7: euros sold, moved to another account and taken by the bank leave by the rate of the day; an emptied account is empty in manats too",
+     "currency bought u4-D-13.7: currency sold leaves its account and the manats come; the bank that gives less than the Central Bank costs money"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.8",
@@ -12611,7 +12843,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.8: at the end of a month everything in currency comes to the rate of its last day; a later document asks for it again",
+     "foreign currency in the books, on a real Postgres u4-D-13.8: several months closed in one press are all closed: the difference of one is no news to the next"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.9",
@@ -12622,7 +12867,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.9: the page says what there is, what is owed and what the rate did; a payment is corrected, taken back and reversed as every document is",
+     "«Valyuta» u4-D-13.9: says what we have and what we owe in each currency, what it is in manats today, and which invoice is late",
+     "a payment that is written u4-D-13.9: says what it paid and what the rate did, is corrected in place and is taken out of the books by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-14.1",
@@ -12633,7 +12892,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.1 u4-D-14.3: a declaration puts the duty, the fee and the delivery on the batch of the invoice without a quantity, and its VAT is ",
+     "a declaration u4-D-14.1 u4-D-14.5: the sums are copied from the paper, the program says what the percent comes to, and each of the goods shows its new price",
+     "what follows it u4-D-14.1 u4-D-14.3: the entries are said in words — the goods dearer, the VAT of the border taken off"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.2",
@@ -12644,7 +12917,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.2: what is between us and the customs stands on 538.01, the debt and what lies there ahead alike; the first declaration makes both",
+     "a declaration u4-D-14.2 u4-D-14.6: a posted one says what was paid, what is left to pay and what was sold before it came; it is corrected in place",
+     "what follows it u4-D-14.2: the customs are paid by a payment that opens with the sum that is owed"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.3",
@@ -12655,7 +12942,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.1 u4-D-14.3: a declaration puts the duty, the fee and the delivery on the batch of the invoice without a quantity, and its VAT is ",
+     "what follows it u4-D-14.1 u4-D-14.3: the entries are said in words — the goods dearer, the VAT of the border taken off"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.4",
@@ -12666,7 +12966,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.4: a sum is divided by what the goods cost or by how many there are, to the kopeck, and nothing is lost in between",
+     "a declaration u4-D-14.4: divided by quantity every piece takes the same; a rare payment is added by a press and put away again"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.5",
@@ -12677,7 +12990,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.5: a carrier's bill is a supplier's: without its VAT it lies on the goods, the VAT stands on the account of services and is taken ",
+     "a declaration u4-D-14.1 u4-D-14.5: the sums are copied from the paper, the program says what the percent comes to, and each of the goods shows its new price",
+     "a carrier's bill u4-D-14.5: the carrier is chosen, the VAT inside the sum stays out of the price, and the bill is paid as a supplier's"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.6",
@@ -12688,7 +13015,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.6: what was sold before the paper came gets its share at the closing of the month, and what is left keeps its own",
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.6: a batch that is gone leaves no sum behind; goods a buyer brought back take their share with them",
+     "a declaration u4-D-14.2 u4-D-14.6: a posted one says what was paid, what is left to pay and what was sold before it came; it is corrected in place"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.7",
@@ -12699,7 +13040,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.7: a paper is corrected in place and taken off; the invoice is not taken out of the books from under it",
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.7: a sum that is no sum, a service on a declaration, a carrier without a name are refused, and nothing is written"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.8",
@@ -12710,7 +13064,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.8: the page says what came from abroad and waits for its declaration, and what the goods cost with everything; a storekeeper and a",
+     "«Gömrük və daşınma» u4-D-14.8: says which goods wait for the customs, what the others came to, and how much is owed at the border"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-15.1",
@@ -12721,7 +13088,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "80a67b7e1e86dc586d229ccf74fa2730527a3ff728919cbc177f8b55fc8028b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "80a67b7e1e86dc586d229ccf74fa2730527a3ff728919cbc177f8b55fc8028b5",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.1: until the chief accountant says from which month, a closing carries nothing and the month is closed as before",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.8: says what the month earned after the tax, and goes from the sales to it step by step",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.5: the chief accountant begins the counting; a year begun in another program says what it had there"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.2",
@@ -12732,7 +13113,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e2256066dbad0819422894baa3f10b5f9ac904990b6a3e74d88e33091b8052a7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e2256066dbad0819422894baa3f10b5f9ac904990b6a3e74d88e33091b8052a7",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed u4-D-15.2: where the profit is counted here, it is one of the operations of the month, and no other program is spoken of",
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6: the entries of the closing are told in groups: the month, its tax, the year"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.3",
@@ -12743,7 +13139,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6a64597e92e2d946759133f00f5a18509919259340759dd02b5d5c7ac9cbf636",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6a64597e92e2d946759133f00f5a18509919259340759dd02b5d5c7ac9cbf636",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.3 u4-D-15.4: the tax line by line, what is left of it leads to the payment, and what does not lower it is said here"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.4",
@@ -12754,7 +13163,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b0680f0b518369ee3d87ed8c0114d2d1eb3c02198d801e4be0aad8e274822f52",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b0680f0b518369ee3d87ed8c0114d2d1eb3c02198d801e4be0aad8e274822f52",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.4 u4-D-15.5: what does not lower the tax, the losses of earlier years, the year before the books and the rate chang",
+     "«Mənfəət və vergi» u4-D-15.3 u4-D-15.4: the tax line by line, what is left of it leads to the payment, and what does not lower it is said here"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.5",
@@ -12765,7 +13187,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fcd9b5703f5edb6297a34cac6aa8e6d13361db0ccc92757edf2efd066413b17f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "fcd9b5703f5edb6297a34cac6aa8e6d13361db0ccc92757edf2efd066413b17f",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.4 u4-D-15.5: what does not lower the tax, the losses of earlier years, the year before the books and the rate chang",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.5: the chief accountant begins the counting; a year begun in another program says what it had there"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.6",
@@ -12776,7 +13211,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1dd315b714a3118bab281a06fa1c3e028c04aeedc68f7ba0024bee7131ea8c76",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1dd315b714a3118bab281a06fa1c3e028c04aeedc68f7ba0024bee7131ea8c76",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6: the entries of the closing are told in groups: the month, its tax, the year"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.7",
@@ -12787,7 +13236,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08a5b6b93da57bd5757d12bb51ca4b6714f4c8384e4538d4591507555d075969",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "08a5b6b93da57bd5757d12bb51ca4b6714f4c8384e4538d4591507555d075969",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.7: what came later asks for its month and for every tax after it, and one press puts all of them right",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.8",
@@ -12798,7 +13260,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "88c8ee216d5268679e23980cc63fc7af854dfb2fd10c7c4338098c6095a7a6ea",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "88c8ee216d5268679e23980cc63fc7af854dfb2fd10c7c4338098c6095a7a6ea",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.8: a year nobody closed here goes past the tax of this one, and a day closed for changes keeps its months",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.8: says what the month earned after the tax, and goes from the sales to it step by step",
+     "«Mənfəət və vergi» u4-D-15.8: the year is twelve columns, and each opens its month; a loss is said to be one"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   }
  ]
 }

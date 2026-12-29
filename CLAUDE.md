@@ -4511,8 +4511,9 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Одна накладная — один счёт поставщика** (`e_qaime_invoices.billId`, уникален), под замком строки накладной и в одной
   транзакции со счётом (`createBill(…, { before, after })`). Похожий счёт, внесённый руками (тот же поставщик и сумма, 45 дней), сервер
   называет (409 `SIMILAR_BILL`), а не пишет долг второй раз. Удалили счёт — накладная свободна.
-- Не сделано: расширение не лежит в Chrome Web Store (нужен аккаунт владельца, `docs/e-qaime-chrome-web-store.md`); наш счёт пакетом в e-Taxes; вход и
-  подпись SİMA.
+- **Расширение ставят из файла** (владелец 2026-12-29; магазин Chrome не принимает издателей из Азербайджана, `docs/e-qaime-chrome-web-store.md`). Само оно не
+  обновляется: экран сравнивает версию в браузере с версией файла (`isOlderExtension`). Поменял расширение — подними `version` и собери файл.
+- Не сделано: наш счёт пакетом в e-Taxes; вход и подпись SİMA.
 - Стерегут `e-qaime-postgres.test.ts` (шаг «E-qaimə database gate»), `lib-e-qaime-analysis.test.ts`, `lib-e-qaime-board.test.ts`, `e-qaime-screens-ui.test.ts`
   (выдуманная типография — `fixtures/e-qaime-printing-house.ts`).
 
@@ -5249,7 +5250,8 @@ keçirilmə» в карточке сотрудника. Расчёта зарп�
 - `alsoSetting` у пункта меню — второй выключатель поверх `orgSetting`. `PATHS_AWAITING_A_FILM` в `video-assets.ts` держит чужой ролик подальше от
   страницы без своего: записали урок — убрать.
 - В «MCP Connect» вакансий и кандидатов нет намеренно: согласие дано компании, а не чужому помощнику.
-- Не сделано: видеоурок; «сделать кандидатом» из переписки; ИИ-разбор резюме; своих этапов у компании нет.
+- Урок «Vakansiyalar» снят 28.12 без страницы кандидата: открыли её — урок переснять.
+- Не сделано: «сделать кандидатом» из переписки; ИИ-разбор резюме; своих этапов у компании нет.
 - Стерегут `mtm-hiring-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое), `lib-mtm-hiring.test.ts`,
   `mtm-hiring-ui.test.ts`, `api-public-vacancy.test.ts`, `browser-vacancy-and-candidate` в `mtm-attendance-e2e.yml`.
 

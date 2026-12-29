@@ -14983,6 +14983,30 @@
     "leaveConfirm": "Discard"
   },
   "mtmAgentSection": {
+    "today": {
+      "title": "Today",
+      "dayActive": "Day started at {time}",
+      "dayPaused": "On a break · day started at {time}",
+      "dayClosed": "Day over · {from}–{to}",
+      "dayNotStarted": "Day not started yet",
+      "plan": "Plan",
+      "noPlan": "no route",
+      "visits": "Visits",
+      "unplanned": "{count} off the plan",
+      "week": "Visits this week",
+      "signal": "Last signal",
+      "noSignal": "no signal",
+      "signalMinutes": "{count} min ago",
+      "signalHours": "{count} h ago",
+      "signalDays": "{count} d ago",
+      "openWeek": "Open the week on the Panel",
+      "hint": {
+        "plan": "Stops of today's route visited / stops planned.",
+        "visits": "Visits finished today; off the plan — to a client not on the route.",
+        "week": "Visits this week so far. Plan: {planned} stops, {actual} done; days worked: {days}.",
+        "signal": "When the phone last sent its position. Coloured when the day is on and nothing came for over an hour."
+      }
+    },
     "hint": {
       "sectionMap": "Show this employee on the live map — where they are now.",
       "sectionHistory": "Where the employee was during the day: path on the map, stops and visits in time order. Today opens first.",
@@ -15147,6 +15171,7 @@
     "planNone": "No planned route",
     "appActive": "App active",
     "appQuiet": "No app signal",
+    "appQuietSince": "Last signal {ago}",
     "appNever": "Not signed in to the app",
     "appLastSignal": "Last app signal: {time}",
     "notificationsOff": "Notifications not connected",
@@ -15647,6 +15672,7 @@
         "setHours": "Give all selected places the same visiting hours.",
         "rowMore": "Open, edit or delete the institution.",
         "assignOne": "Assign the institution to an employee. We show what changes before applying it.",
+        "throughDoctors": "Nobody is assigned to the institution itself, but the doctors working here have an agent. You can assign the institution too: select it and press «Assign».",
         "colContacts": "How many contacts (doctors, pharmacists) work at the institution now.",
         "quickCategory": "Only institutions of category {category}. Click again to clear.",
         "quickUnassigned": "Institutions no employee is assigned to today. You can assign one right in the row.",
@@ -15774,6 +15800,8 @@
       "selectAllFiltered": "Select all filtered ({count})",
       "clearSelection": "Clear selection",
       "assign": "Assign",
+      "throughDoctors": "through doctors",
+      "throughDoctorsShort": "by doctors",
       "unassign": "Remove assignment",
       "bulkLimit": "Bulk actions are limited to {count} institutions. Narrow the filters.",
       "selectAllError": "Could not select all filtered institutions.",
@@ -17798,6 +17826,10 @@
     "conversation": "Conversation",
     "attachmentOnly": "Message with attachment",
     "recipientCount": "Recipients: {count}",
+    "recipientsNamed": "To: {names}",
+    "readByOne": "Read",
+    "notReadYet": "Not read yet",
+    "notReadBy": "not read: {names}",
     "ackProgress": "Acknowledged {acknowledged} of {total}",
     "readProgress": "Read {read} of {total}",
     "noMessages": "No messages yet. Send the first announcement from the form.",
@@ -18771,7 +18803,7 @@
       "openSummary": "Every open alert of your employees, from any day. Resolved ones are not shown here.",
       "showResolvedToday": "See what was already resolved today.",
       "resolveDay": "Mark every open alert of this day as resolved.",
-      "pickDay": "Show the alerts of one day, resolved ones too."
+      "pickDay": "Only today's alerts, resolved ones too. Pick another day in the date field."
     },
     "title": "Alerts",
     "subtitle": "GPS anomalies, late starts, missed visits",
@@ -18893,7 +18925,7 @@
     "openOfDay": "{count, plural, other {# unresolved}}",
     "resolveDay": "Resolve the whole day",
     "resolveDayConfirm": "{count, plural, one {Resolve # alert of this day?} other {Resolve all # alerts of this day?}}",
-    "pickDay": "Pick a day"
+    "pickDay": "Only today"
   },
   "mtmAreaField": {
     "search": "Find a district or city",
@@ -20049,8 +20081,8 @@
     "ach_photo_champion_desc": "100+ quality photos uploaded",
     "ach_consistent_success_label": "Consistent Success",
     "ach_consistent_success_desc": "10+ days with full reports",
-    "ach_customer_friend_label": "Customer Friend",
-    "ach_customer_friend_desc": "95%+ customer satisfaction",
+    "ach_customer_friend_label": "Clean photos",
+    "ach_customer_friend_desc": "95%+ of photos approved",
     "ach_perfect_week_label": "Perfect Week",
     "ach_perfect_week_desc": "0 delays in a week",
     "tooltipVisits": "Visits",
@@ -20097,6 +20129,7 @@
         "ctaPublish": "Opens routes. An agent does not see a draft until it is published.",
         "ctaAlerts": "Opens alerts from past days that are not yet handled. Today's are in the employee's row.",
         "ctaPhotos": "Opens visit photos nobody has checked yet.",
+        "ctaOverdueTasks": "Tasks past their due day and still open — «Overdue» in the task list.",
         "ctaAttendanceRequests": "Opens employees' workday requests.",
         "ctaAttendanceInstallations": "Opens employees' phones waiting for approval to mark the workday.",
         "ctaPlanNextDay": "Opens the route builder for that day, for the first employee without a route.",
@@ -20113,7 +20146,7 @@
         "stateNoActivity": "No route and no visits today.",
         "weekTotal": "Plan stops visited from the start of the week to today, out of all planned.",
         "recentDuration": "The visit's length. Yellow means suspicious: too long or too short; the limits are in the «{quality}» card.",
-        "footGps": "The share of this week's visits whose place is confirmed by the phone's positions.",
+        "footGps": "The share of this week's visits whose check-in and check-out both carry the phone's position. Whether the agent was at the client is told by «Visit quality».",
         "openResults": "The team's detailed results for this week.",
         "baseVisited": "How many clients of the base were visited at least once this month, out of all. Green from 75%, yellow from 30%.",
         "baseOpenList": "The list of the base's clients.",
@@ -20172,6 +20205,9 @@
       "rowRoutesAwaitingPublish": "{count, plural, one {Route not published} other {# routes not published}}",
       "rowOlderAlerts": "{count, plural, one {# alert from past days unresolved} other {# alerts from past days unresolved}}",
       "rowPhotosPendingReview": "{count, plural, one {# photo not reviewed} other {# photos not reviewed}}",
+      "rowOverdueTasks": "{count, plural, one {# task overdue} other {# tasks overdue}}",
+      "ctaOverdueTasks": "Open tasks",
+      "subDueSince": "the oldest was due {date}",
       "rowNoRouteTomorrow": "No route for tomorrow",
       "rowNoRouteDate": "No route for {date}",
       "subWaitingSince": "waiting since {date}",
@@ -20215,7 +20251,7 @@
       "legendNone": "no plan",
       "legendOff": "day off",
       "footVisits": "{count, plural, one {Week: # visit} other {Week: # visits}}",
-      "footGps": "GPS-confirmed {percent}%",
+      "footGps": "with positions {percent}%",
       "openResults": "Open results",
       "showMore": "{count, plural, one {# more agent} other {# more agents}}",
       "showLess": "Show less",
@@ -39075,7 +39111,8 @@
       "IN_PROGRESS": "In progress",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled",
-      "INCOMPLETE": "Incomplete"
+      "INCOMPLETE": "Incomplete",
+      "PLAN_DONE": "Plan done"
     },
     "task": {
       "PENDING": "To do",
@@ -64078,14 +64115,19 @@
       "title": "How to install the extension",
       "close": "Close",
       "getFile": "Download the file",
-      "fromStore": "Open the Chrome Web Store",
+      "renewTitle": "How to update the extension",
+      "old": "A new version of the extension is out",
+      "oldText": "You have {version}, the new one is {fresh}. It does not update itself: install the new one, it takes four steps.",
+      "renew": "How to update",
       "note": "It works only on a computer, in Chrome. The extension does not ask for your e-Taxes password or send it to LeadDrive: you sign in yourself.",
       "step": {
-        "file": "Press “Download the file” and unpack the zip into a folder.",
+        "file": "Press “Download the file” and unpack the zip into “Documents”. Do not delete that folder later: the extension runs from it.",
         "mode": "In Chrome open chrome://extensions and turn on “Developer mode” at the top right.",
-        "folder": "Press “Load unpacked” and choose that folder.",
+        "folder": "Press “Load unpacked” and choose the folder “leaddrive-e-qaime” that holds the file “manifest”.",
         "enter": "Sign in to e-Taxes: the button “LeadDrive · e-qaimə” shows at the bottom right.",
-        "store": "In the store press “Add to Chrome”."
+        "fileAgain": "Press “Download the file” and unpack the zip into “Documents”. If it asks about the old files, replace them.",
+        "remove": "In Chrome open chrome://extensions and press “Remove” under “LeadDrive e-Qaimə”.",
+        "reload": "Come back here and reload the page: this message goes away."
       }
     },
     "similar": {

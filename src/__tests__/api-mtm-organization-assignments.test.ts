@@ -95,7 +95,11 @@ describe("MTM organization explorer and bulk assignment", () => {
       where: expect.objectContaining({
         region: { equals: "Baku", mode: "insensitive" },
         administrativeDistrict: { equals: "Nasimi", mode: "insensitive" },
-        agentAssignments: { none: expect.any(Object) },
+        // Audit 2026-12-28: «nobody responsible» is neither the institution's own agent nor a doctor's agent here.
+        AND: expect.arrayContaining([expect.objectContaining({
+          agentAssignments: { none: expect.any(Object) },
+          NOT: { contactWorkplaces: { some: expect.objectContaining({ contact: expect.objectContaining({ agentAssignments: { some: expect.any(Object) } }) }) } },
+        })]),
       }),
     }))
   })
@@ -106,17 +110,33 @@ describe("MTM organization explorer and bulk assignment", () => {
     ))
     expect(response.status).toBe(200)
     const args = vi.mocked(prisma.mtmCustomer.findMany).mock.calls[0][0] as any
-    expect(args.where).toMatchObject({
-      organizationId: ORG,
-      agentAssignments: {
-        none: {
-          deletedAt: null,
-          effectiveFrom: { lte: new Date("2026-09-10T00:00:00.000Z") },
-          OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date("2026-09-10T00:00:00.000Z") } }],
-        },
-      },
-    })
+    const day = {
+      deletedAt: null,
+      effectiveFrom: { lte: new Date("2026-09-10T00:00:00.000Z") },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date("2026-09-10T00:00:00.000Z") } }],
+    }
+    expect(args.where.organizationId).toBe(ORG)
+    expect(args.where.AND).toEqual(expect.arrayContaining([{
+      agentAssignments: { none: day },
+      NOT: { contactWorkplaces: { some: { deletedAt: null, endedOn: null, contact: { deletedAt: null, agentAssignments: { some: day } } } } },
+    }]))
     expect((await response.json()).data.asOf).toBe("2026-09-10")
+  })
+
+  it("names the agents of the doctors working at an institution nobody is assigned to", async () => {
+    vi.mocked(prisma.mtmCustomer.findMany).mockResolvedValueOnce([{
+      id: "clinic-1", name: "Poliklinika", agentAssignments: [], visits: [], routePoints: [], attributeFacts: [],
+      contactWorkplaces: [
+        { contact: { agentAssignments: [{ agent: { id: "elnur", name: "Elnur" } }] } },
+        { contact: { agentAssignments: [{ agent: { id: "elnur", name: "Elnur" } }] } },
+        { contact: { agentAssignments: [{ agent: { id: "aysel", name: "Aysel" } }] } },
+        { contact: { agentAssignments: [] } },
+      ],
+      _count: { contactWorkplaces: 4, visits: 0 },
+    }] as never)
+    const body = await (await listOrganizations(new NextRequest("http://localhost:3000/api/v1/mtm/organizations"))).json()
+    expect(body.data.organizations[0].doctorAgents).toEqual([{ id: "elnur", name: "Elnur", doctors: 2 }, { id: "aysel", name: "Aysel", doctors: 1 }])
+    expect(body.data.organizations[0].contactWorkplaces).toBeUndefined()
   })
 
   it("rejects invalid route days and agent access to the unassigned catalogue", async () => {

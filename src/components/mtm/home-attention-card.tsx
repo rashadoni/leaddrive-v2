@@ -4,7 +4,7 @@ import { Hint } from "@/components/hint"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertTriangle, BellRing, CalendarDays, CheckCircle2, Image as ImageIcon, MapPin, Route as RouteIcon, UserPlus, Building2, WifiOff } from "lucide-react"
+import { AlertTriangle, BellRing, CalendarDays, CheckCircle2, ClipboardList, Image as ImageIcon, MapPin, Route as RouteIcon, UserPlus, Building2, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { HomeCard, HOME_ICON, type HomeTone } from "@/components/mtm/home-parts"
 import type { HomeAttentionState } from "@/components/mtm/home-data"
@@ -34,6 +34,7 @@ const ROW_KEY = {
   routeChangeRequests: "rowRouteChangeRequests",
   routesAwaitingPublish: "rowRoutesAwaitingPublish",
   olderAlerts: "rowOlderAlerts",
+  overdueTasks: "rowOverdueTasks",
   photosPendingReview: "rowPhotosPendingReview",
 } as const satisfies Record<MtmPanelAttentionKind, string>
 
@@ -46,6 +47,7 @@ const CTA_KEY = {
   routeChangeRequests: "ctaRequest",
   routesAwaitingPublish: "ctaPublish",
   olderAlerts: "ctaResolve",
+  overdueTasks: "ctaOverdueTasks",
   photosPendingReview: "ctaReviewPhotos",
 } as const satisfies Record<MtmPanelAttentionKind, string>
 
@@ -59,6 +61,7 @@ const CTA_HINT_KEY = {
   routeChangeRequests: "hint.ctaRouteChange",
   routesAwaitingPublish: "hint.ctaPublish",
   olderAlerts: "hint.ctaAlerts",
+  overdueTasks: "hint.ctaOverdueTasks",
   photosPendingReview: "hint.ctaPhotos",
 } as const satisfies Record<MtmPanelAttentionKind, string>
 
@@ -72,6 +75,7 @@ const ROW_TONE: Record<MtmPanelAttentionKind, HomeTone> = {
   routeChangeRequests: "blue",
   routesAwaitingPublish: "amber",
   olderAlerts: "amber",
+  overdueTasks: "amber",
   photosPendingReview: "zinc",
 }
 
@@ -86,6 +90,7 @@ function rowIcon(kind: MtmPanelAttentionKind): ReactNode {
     case "routeChangeRequests": return <RouteIcon className={className} aria-hidden="true" />
     case "routesAwaitingPublish": return <CalendarDays className={className} aria-hidden="true" />
     case "olderAlerts": return <AlertTriangle className={className} aria-hidden="true" />
+    case "overdueTasks": return <ClipboardList className={className} aria-hidden="true" />
     case "photosPendingReview": return <ImageIcon className={className} aria-hidden="true" />
   }
 }
@@ -154,6 +159,9 @@ export function HomeAttentionCard({ state }: { state: HomeAttentionState }) {
               })).join(", ")
             : null,
         )
+        break
+      case "overdueTasks":
+        parts.push(peopleLine(item.people, item.peopleCount), item.date ? t("subDueSince", { date: short(item.date) }) : null)
         break
       case "photosPendingReview":
         parts.push(item.date ? t("subOldest", { date: short(item.date) }) : null)

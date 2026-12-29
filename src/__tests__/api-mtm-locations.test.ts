@@ -292,6 +292,8 @@ describe("GET /api/v1/mtm/locations", () => {
     expect(rosterQuery.select.workdays).toMatchObject({
       where: expect.objectContaining({ OR: expect.any(Array) }),
     })
+    // Office cards of «Kadr uçotu» are not on the field map (audit 2026-12-28).
+    expect(rosterQuery.where.role).toEqual({ not: "EMPLOYEE" })
   })
 
   it("uses closed tenant-local activity ranges and UTC date keys around midnight", async () => {

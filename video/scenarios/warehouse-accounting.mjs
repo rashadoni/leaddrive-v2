@@ -736,30 +736,39 @@ export default {
     route: "/accounting/settings/policy", title: v("Uçot siyasəti və vergilər", "Учётная политика и налоги", "Accounting Policy and Taxes"),
     scenes: [
       {
-        ready: "main input[type=radio]",
-        voice: v("Uçot siyasəti şirkətin öz qaydalarıdır. Birincisi: malın maya dəyəri hansı üsulla hesablanacaq. «FİFO üzrə» — birinci gələn mal birinci satılır, qiyməti də onunla gedir.",
-          "Учётная политика — это собственные правила компании. Первое: каким способом считается себестоимость товара. «По ФИФО» — товар, который пришёл первым, первым и продаётся, вместе со своей ценой.",
-          "The accounting policy is the company's own rules. The first one: how the cost of goods is worked out. First in, first out means that the goods that came first are sold first, at their own price."),
-        do: async (p, l, h) => { await h.holdUntil(0.45); await h.moveTo(["main input[type=radio] >> nth=1"]); await h.holdUntil(0.85); },
+        ready: tid("vat-apart"),
+        voice: v("Uçot siyasəti şirkətin öz qaydalarıdır. Proqram onları sadə soruşur. Malı yüz on səkkiz manata satdınız: bunun nə qədəri sizin gəlirinizdir? Adətən yüz manatı. On səkkiz manat ƏDV-dir və ayrıca hesaba düşür.",
+          "Учётная политика — это собственные правила компании. Программа спрашивает о них просто. Вы продали товар за сто восемнадцать манатов: сколько из них ваш доход? Обычно сто. Восемнадцать — это НДС, он уходит на отдельный счёт.",
+          "The accounting policy is the company's own rules, and the program asks about them simply. You sold goods for one hundred and eighteen manats: how much of it is your income? Usually one hundred. Eighteen is VAT, and it goes to an account of its own."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await h.moveTo([tid("vat-apart")]); await h.holdUntil(0.92); },
       },
       {
-        voice: v("Hər qayda aydan işləyir. Onu dəyişəndə proqram hansı aydan tətbiq edəcəyini soruşur, əvvəlki isə tarixçədə qalır və köhnə aylar dəyişmir.",
-          "Каждое правило действует с месяца. Когда вы его меняете, программа спрашивает, с какого месяца применять, а прежнее остаётся в истории, и старые месяцы не меняются.",
-          "Every rule works from a month. When you change it, the program asks from which month to apply it; the previous one stays in the history, and past months do not change."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.click([BUTTON(l, { az: "Dəyişikliklərin tarixçəsi", ru: "История изменений", en: "History of changes" })]); await h.holdUntil(0.88); },
+        voice: v("Eyni malı üç dəfə, hər dəfə başqa qiymətə almısınız. Satanda hansı gedir? Birinci gələn birinci gedir və öz qiymətini aparır: on iki manatlıq, sonra on dörd, sonra on altı.",
+          "Один и тот же товар вы купили трижды, каждый раз по другой цене. Какой уходит при продаже? Кто первым пришёл, первым и уходит, со своей ценой: сначала тот, что по двенадцать, потом по четырнадцать, потом по шестнадцать.",
+          "You bought the same goods three times, at a different price each time. Which go when you sell? First in, first out, each at its own price: those bought at twelve, then at fourteen, then at sixteen."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo([tid("policy-cost-rule")]); await h.holdUntil(0.94); },
       },
       {
-        route: "/accounting/settings/taxes", ready: tid("erp-tax-system"),
-        voice: v("«Vergilər və hesabatlar»: vergi sistemi ümumidir. Sadələşdirilmiş vergi birinci versiyada yoxdur və ekran bunu açıq deyir.",
-          "«Налоги и отчёты»: система налогообложения — общая. Упрощённого налога в первой версии нет, и экран говорит об этом прямо.",
-          "Taxes and reports: the tax system is the general one. The simplified tax is not in the first version, and the screen says so openly."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([`${tid("erp-tax-system")} input >> nth=0`]); await h.holdUntil(0.6); await h.moveTo([`${tid("erp-tax-system")} input >> nth=1`]); },
+        voice: v("Qaydanı dəyişəndə proqram soruşur: hansı aydan? Keçmiş aylar olduğu kimi qalır, əvvəlki qayda isə «Əvvəl necə idi» siyahısında görünür. Fikrinizi dəyişdinizsə, ləğv edin.",
+          "Когда вы меняете правило, программа спрашивает: с какого месяца? Прошлые месяцы остаются как были, а прежнее правило видно в списке «Как было раньше». Передумали — отмените.",
+          "When you change a rule, the program asks: from which month? Past months stay as they were, and the previous rule is seen in the list How it was before. If you change your mind, cancel."),
+        do: async (p, l, h) => {
+          await h.holdUntil(0.06); await h.click([tid("vat-inside")]); await waitFor(p, tid("erp-apply-from")); await h.holdUntil(0.3); await h.moveTo([tid("erp-apply-month")]);
+          await h.holdUntil(0.56); await h.moveTo([tid("policy-before")]); await h.holdUntil(0.84); await h.click([`${tid("erp-apply-from")} button >> nth=1`]); await h.holdUntil(0.97);
+        },
       },
       {
-        voice: v("İkinci səhifə ƏDV-dir. Birinci versiya ƏDV ödəyən təşkilat üçündür, azad olanlar üçün rejim sonra gələcək. Bu qayda da ay üzrə tarixçə ilə saxlanılır.",
-          "Вторая страница — НДС. Первая версия рассчитана на плательщика НДС, режим для освобождённых появится позже. Это правило тоже хранится с историей по месяцам.",
-          "The second page is VAT. The first version is for an organization that pays VAT; the mode for exempt ones comes later. This rule too is kept with a history by month."),
-        do: async (p, l, h) => { await h.holdUntil(0.1); await h.click([tid("erp-tax-page-vat")]); await waitFor(p, tid("erp-vat")); await h.holdUntil(0.5); await h.moveTo([`${tid("erp-vat")} label >> nth=0`, tid("erp-vat")]); },
+        voice: v("Bütün sahələri bir yerdə görmək istəyən mühasib üçün «Cədvəl» var. Qaydalar eynidir, sadəcə köhnə proqramdakı kimi düzülüb.",
+          "Для бухгалтера, который хочет видеть все поля сразу, есть «Таблица». Правила те же, просто расставлены так, как в прежней программе.",
+          "For an accountant who wants every field at once there is the Table. The rules are the same, only laid out as in the former program."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.click([tid("look-sheet")]); await h.holdUntil(0.9); await h.click([tid("look-simple")]); await waitFor(p, tid("vat-apart")); },
+      },
+      {
+        route: "/accounting/settings/taxes", ready: tid("erp-vat-payer"),
+        voice: v("«Vergilər və hesabatlar» səhifəsi bir sual verir: şirkət ƏDV ödəyirmi? Ödəyirsinizsə, heç nəyə toxunmayın. Mənfəət vergisi də buradadır: proqram onu hesablayırmı və neçə faizlə.",
+          "Страница «Налоги и отчёты» задаёт один вопрос: платит ли компания НДС? Если платите, ничего не трогайте. Здесь же видно налог на прибыль: считает ли его программа и по какой ставке.",
+          "The page Taxes and reports asks one question: does the company pay VAT? If you do, leave it as it is. The profit tax is here too: whether the program counts it, and at what rate."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("erp-vat-payer")]); await h.holdUntil(0.6); await h.moveTo([tid("tax-profit")]); await h.holdUntil(0.95); },
       },
       {
         route: "/accounting/settings/parameters/vat", ready: tid("vat-calculation"),
