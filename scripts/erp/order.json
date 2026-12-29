@@ -1397,6 +1397,37 @@
    "steps": 9
   },
   {
+   "number": "047m",
+   "slice": 5,
+   "slug": "company-without-vat",
+   "title": "Компания без НДС",
+   "kind": "work",
+   "after": [
+    "047l"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u1-A-13",
+    "u1-A-13a"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047n",
+   "slice": 5,
+   "slug": "buyers-vat-on-the-deposit-account",
+   "title": "НДС покупателя на депозитный счёт",
+   "kind": "work",
+   "after": [
+    "047m"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u3-D-31a"
+   ],
+   "steps": 8
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1439,7 +1470,9 @@
     "047i",
     "047j",
     "047k",
-    "047l"
+    "047l",
+    "047m",
+    "047n"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1467,7 +1500,9 @@
     "047i",
     "047j",
     "047k",
-    "047l"
+    "047l",
+    "047m",
+    "047n"
    ],
    "parallel_ok": false,
    "rules": [],

@@ -341,10 +341,10 @@
    "slug": "u1-A-13",
    "title": "Поведение документов у организации, освобождённой от НДС",
    "mark": "as_1c",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "89e72174f11134229fa505685ec86a29416a3f00598864532460bd019b974260",
+   "text_hash": "42a1ad81e8d429d36182b1acacdbf8d70e8dd6c54e8ddd32628cb479246be9ce",
    "status": "not_started"
   },
   {
@@ -352,7 +352,7 @@
    "slug": "u1-A-13a",
    "title": "Входящий НДС у освобождённой организации",
    "mark": "as_1c",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f55d276b132b9ad85a9f24eb5a1d4563d89c04c79ba72ca9504c55de4fa4af5c",
@@ -6766,10 +6766,10 @@
    "slug": "u3-D-31a",
    "title": "Флажок поступления НДС на депозитный счёт",
    "mark": "as_1c",
-   "slice": "later",
+   "slice": 5,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "578fc0dde6d7435548679ecd11d4f16a09882e0fcf3616a36014d2593dcee2cd",
+   "text_hash": "ad684cf9ea7d4a8942869b8e4c53ed14dd6050ea738fc241e07eb58bcbaa878b",
    "status": "not_started"
   },
   {
