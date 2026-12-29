@@ -43960,18 +43960,120 @@
     },
     "approvalSettings": {
       "title": "Approval limits",
-      "subtitle": "Who approves a purchase order, by its total. An order outside every band goes to a manager.",
-      "band": "From {min} up to {max}",
-      "bandOpen": "From {min}",
-      "from": "From",
-      "to": "Up to (empty — no limit)",
-      "approvers": "Approvers in order",
-      "addApprover": "Add approver",
-      "addBand": "Add band",
-      "removeBand": "Remove band",
-      "person": "Person",
-      "adminOnly": "Only an administrator changes the limits.",
-      "overlap": "Bands must not overlap"
+      "adminOnly": "Only an administrator changes the rule.",
+      "reading": "Reading the rule",
+      "notRead": "The rule could not be read.",
+      "readAgain": "Read again",
+      "guide": {
+        "open": "How does it work?",
+        "sum": {
+          "title": "The sum chooses the way",
+          "text": "An order falls on a step by its sum. The steps follow one another. An order in another currency is counted in {currency} at the rate of the day; with no rate it goes through the top step."
+        },
+        "own": {
+          "title": "Nobody approves their own order",
+          "text": "Whoever wrote the order cannot pass it. One person does not approve two steps when somebody else can take the second. An administrator may approve any step."
+        },
+        "new": {
+          "title": "A new rule is for new orders",
+          "text": "An order already waiting for approval goes by the rule it began with."
+        }
+      },
+      "and": "and",
+      "or": "or",
+      "unknownPerson": "Deleted employee",
+      "said": {
+        "manager": "the manager",
+        "finance": "finance",
+        "procurement": "purchasing",
+        "admin": "the administrator"
+      },
+      "onlyThis": "this person only",
+      "nobody": "nobody has this role",
+      "gone": "no longer works here",
+      "closed": "“Purchasing” is closed to them",
+      "severalPeople": "any of {count}",
+      "rule": {
+        "none": "No rule yet: the manager approves every order",
+        "noneHint": "If a second person should look at large orders, choose a ready rule below.",
+        "one": "Every order is approved by {who}",
+        "two": "<nw>Up to {sum}</nw> approved by {first}, above that by {second}",
+        "firstPart": "<nw>Up to {sum}</nw> {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "part": "<nw>up to {sum}</nw> {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "last": "above that {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "long": "Orders are divided by sum into {n} steps"
+      },
+      "range": {
+        "all": "Any sum",
+        "upTo": "<nw>Up to {sum}</nw>",
+        "from": "<nw>From {sum}</nw>",
+        "between": "{from} – {to}"
+      },
+      "try": {
+        "title": "Move the sum and see who the order goes through",
+        "sum": "Sum of the order"
+      },
+      "way": {
+        "written": "Order written",
+        "writtenBy": "in purchasing",
+        "goes": "Approved",
+        "goesHow": "ready to send to the supplier",
+        "waits": "Will wait for an administrator",
+        "emptyRole": "nobody has the role “{role}”"
+      },
+      "hole": {
+        "role": "Nobody has the role “{role}”.",
+        "person": "{name} can no longer approve.",
+        "every": "Only an administrator can pass an order there.",
+        "above": "<nw>From {sum}</nw>, only an administrator can pass an order there.",
+        "choose": "Choose someone else"
+      },
+      "approvals": "{n, select, 1 {one approval} 2 {two approvals} 3 {three approvals} 4 {four approvals} other {five approvals}}",
+      "orders": "{count, plural, one {order} other {orders}} in 3 months",
+      "change": "Change",
+      "add": "Add a step for larger orders",
+      "edit": {
+        "endsAt": "Up to what sum is this step?",
+        "startsAt": "From what sum does this step begin?",
+        "above": "In 3 months, {count, plural, one {# order} other {# orders}} of this sum or more.",
+        "tooLow": "Type a sum above {sum}.",
+        "tooHigh": "The next step begins at {sum}; this sum has to be smaller.",
+        "who": "Who approves?",
+        "whoHint": "The one on top looks first. Until they approve, the order does not go to the next.",
+        "up": "{name}: up",
+        "down": "{name}: down",
+        "takeOut": "{name}: take out",
+        "add": "Whom to add?",
+        "addHint": "Choose a role and anyone who has it can approve. Choose a name and only that person can.",
+        "full": "One step takes no more than {count} approvals. Take somebody out first.",
+        "find": "Find by name",
+        "done": "Done",
+        "remove": "Remove the step"
+      },
+      "ready": {
+        "1": {
+          "title": "One person approves everything",
+          "text": "The manager looks at every order. For a small team."
+        },
+        "2": {
+          "title": "A second person for large orders",
+          "text": "Up to {low} the manager, above that the administrator too."
+        },
+        "3": {
+          "title": "Three steps",
+          "text": "Up to {low} the manager, up to {high} finance too, above that the administrator too."
+        }
+      },
+      "unsaved": "The rule is changed but not saved yet",
+      "undo": "Leave as it was",
+      "save": "Save",
+      "saving": "Saving…",
+      "savedNow": "The rule is saved",
+      "refused": {
+        "person": "One of the chosen people no longer works here. Put somebody else in.",
+        "rules": "The rule was not saved: check the sums.",
+        "other": "It could not be saved. Try again in a little while."
+      }
     },
     "dealTab": {
       "tab": "Purchasing",

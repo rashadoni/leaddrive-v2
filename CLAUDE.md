@@ -4085,6 +4085,11 @@ has expired», и об этом не сказал никто: нашли слу�
   десятой цифре реестр налоговой пишет название, руководителя, город и адрес — только в пустые поля, и своё забирает, когда VÖEN поменяли
   (`supplier-by-voen.ts`). Свой поставщик с этим VÖEN назван сразу, без вопроса реестру; вторая карточка — только по нажатию. Стережёт
   `supplier-by-voen-ui.test.ts`.
+- **Кто утверждает заказ — ступенями** (`/procurement/settings`, `components/procurement/approval-limits`, 2026-12-29; макет `docs/mockups/approval-limits` —
+  «Давай, строй»). Ступень, её границы и «кто может решить» — чистые функции `approval-ladder.ts`; хранится прежнее `approvalRules`, и тест сверяет каждую сумму
+  с `approversFor`. **В какой валюте лимиты, говорит одна `limitCurrency` (`approval-amount.ts`)**: компания, не назвавшая
+  свою, покупает в манатах; по ней же переводится заказ в другой валюте. Роль без людей экран называет заранее: такой заказ пропустит только администратор. Стерегут
+  `lib-approval-ladder.test.ts`, `lib-approval-amount.test.ts`, `approval-limits-ui.test.ts`, два случая в `procurement-orders-postgres.test.ts`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 
