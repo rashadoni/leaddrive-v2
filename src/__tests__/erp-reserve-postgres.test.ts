@@ -332,6 +332,25 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
   })
 
+  it("an invoice looks at the warehouse where its goods are, not at the one that sold last", async () => {
+    await rls.runWithTenant(ORG, () => prisma.erpWarehouse.create({ data: { organizationId: ORG, id: "side", code: "00-000002", name: "Mağaza anbarı" } }))
+    const vase = await item("Güldan"), tray = await item("Məcməyi")
+    await receive([[vase.id, "9"], [tray.id, "9"]])
+    good(await write("receipt", supplier, [[vase.id, "2"], [tray.id, "2"]], { warehouseId: "side" }))
+    good(await write("sale", market, [[vase.id, "1"]], { warehouseId: "side" }))
+    const asked = async (count: number) => look("invoice", await invoice(cafe, [[vase.id, count], [tray.id, 1]]))
+    expect(await asked(4)).toMatchObject({ place: { legalEntityId: "firm", warehouseId: "main" }, lines: [{ needed: "4.000", stock: "9.000", free: "9.000" }, { stock: "9.000" }] })
+    // Enough where it is usually sold, or nowhere: it stays there.
+    expect([(await asked(1)).place, (await asked(40)).place]).toEqual([{ legalEntityId: "firm", warehouseId: "side" }, { legalEntityId: "firm", warehouseId: "side" }])
+    // What is promised to somebody there is not free: the other warehouse has more to give.
+    good(await keep({ counterpartyId: tea.id, warehouseId: "side", items: [{ itemId: vase.id, quantity: "1" }] }))
+    expect((await asked(1)).place).toMatchObject({ warehouseId: "main" })
+    // A warehouse a person has named is the one that is looked at.
+    const named = await invoice(cafe, [[vase.id, 4]])
+    expect(good<KeepSheet>(await call(sheet.GET(req(`${RESERVED}/sheet?kind=invoice&id=${named}&organization=firm&warehouse=side`))))).toMatchObject({ place: { warehouseId: "side" }, lines: [{ stock: "1.000", others: "1.000", free: "0.000" }] })
+    good(await write("sale", market, [[vase.id, "1"]]))
+  })
+
   it("u2-B-626: the trial is erased with its promises: a company that begins to work has nothing kept from the days of learning", async () => {
     const { eraseTrial } = await import("@/lib/erp/opening-check-store")
     const kept = async () => (await list()).counts.all
