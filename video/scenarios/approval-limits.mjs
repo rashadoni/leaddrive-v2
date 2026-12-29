@@ -66,6 +66,13 @@ export default {
       },
       {
         voice: v(
+          "Aşağıda daha iki qayda var. Birincisi: hansı məbləğdən tender keçirmək lazımdır. İkincisi: hamıdan almaq olar, yoxsa yalnız təsdiqlədiyiniz təchizatçıdan. Bunlar basan kimi özləri yadda saxlanılır.",
+          "Ниже есть ещё два правила. Первое: с какой суммы нужен тендер. Второе: покупать можно у всех или только у поставщиков, которых вы одобрили. Они сохраняются сами, как только нажали.",
+          "Below there are two more rules. The first: from what sum a tender is needed. The second: whether to buy from anybody or only from suppliers you have approved. They save themselves as soon as you press."),
+        do: async (p, l, h) => { await h.holdUntil(0.18); await show(p, h, D("tender-from")); await h.holdUntil(0.5); await show(p, h, D("only-approved")); },
+      },
+      {
+        voice: v(
           "Üç şeyi yadda saxlayın, onlar «Necə işləyir?» düyməsindədir. Administratordan başqa heç kim öz sifarişini təsdiqləmir. Dollarla sifariş günün məzənnəsi ilə manata çevrilir və limitlə belə müqayisə olunur. Yeni qayda yeni sifarişlər üçündür: artıq təsdiqdə olanlar köhnə qayda ilə gedir.",
           "Запомните три вещи, они под кнопкой «Как это работает?». Свой заказ не утверждает никто, кроме администратора. Заказ в долларах пересчитывается в манаты по курсу дня и так сравнивается с лимитом. Новое правило — для новых заказов: те, что уже на утверждении, идут по прежнему.",
           "Remember three things; they are under «How does it work?». Nobody but an administrator approves their own order. An order in dollars is counted in manats at the rate of the day and compared with the limit that way. A new rule is for new orders: those already waiting go by the old one."),

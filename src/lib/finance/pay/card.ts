@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { loadAccountsNow } from "@/lib/finance/accounts-now"
 import { loadAdvance } from "@/lib/finance/bank-statement/split-store"
 import { markOverdue } from "@/lib/finance/mark-overdue"
+import { orderOfBill, type BillOrder } from "@/lib/finance/order-bills"
 import { cents } from "@/lib/finance/open-items"
 import { readKey, type PayRow } from "@/lib/finance/pay/board"
 import {
@@ -47,6 +48,8 @@ export interface PayCard {
   supplier: { year: number; last: { amount: number; at: string } | null }
   /** What this supplier was paid ahead and no bill has used yet. */
   advance?: AdvanceSeen | null
+  /** The supplier order it is for, and whether the three papers agree. */
+  purchase?: BillOrder | null
 }
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
@@ -133,9 +136,10 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
     id: payment.id, amount: cents(decimalToNumber(payment.amount)), currency: payment.currency, at: dayOf(payment.paymentDate), account: payment.bankAccount?.accountName ?? null, cash: payment.paymentMethod === "cash", reference: payment.reference, by: name(payment.createdBy),
     confirmed: lineOf(payment) ? { at: dayOf(lineOf(payment)!.bookedAt), account: lineOf(payment)!.bankAccount.accountName } : null,
   }))
+  const purchase = await orderOfBill(orgId, bill.id)
   const owes = row.balance > 0 && !row.books && !["paid", "off"].includes(row.group)
   return {
-    ...base, row, version: bill.updatedAt.toISOString(), requisites: await requisitesOf(row.party), files: bill.files.map((file) => ({ id: file.id, name: file.fileName, mime: file.mimeType, size: file.fileSize })), eqaime: bill.eQaime ? sheetOf(bill.eQaime) : null, payments,
+    ...base, purchase, row, version: bill.updatedAt.toISOString(), requisites: await requisitesOf(row.party), files: bill.files.map((file) => ({ id: file.id, name: file.fileName, mime: file.mimeType, size: file.fileSize })), eqaime: bill.eQaime ? sheetOf(bill.eQaime) : null, payments,
     history: sorted([
       { at: bill.createdAt.toISOString(), kind: "came", by: name(bill.createdBy), note: null, amount: null },
       row.consent.state === "given" && row.consent.at ? { at: row.consent.at, kind: "agreed", by: row.consent.by, note: null, amount: null } : null,

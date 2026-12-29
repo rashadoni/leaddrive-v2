@@ -6,18 +6,17 @@
  * «Purchasing» tab; one without a deal is added here.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { ClipboardList, Loader2, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { RequestStatusBadge } from "@/components/procurement/status-badge"
 import { RequestCreateDialog } from "@/components/procurement/request-create-dialog"
 import { formatDay } from "@/components/procurement/format"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { StatusTabs } from "@/components/procurement/status-tabs"
+import { LIST, ListEmpty, ListHead, ListPills, ListTile, ListWaits, useTab } from "@/components/procurement/lists/parts"
 import { HelpButton } from "@/components/help/help-button"
 
 interface RequestRow {
@@ -47,7 +46,7 @@ export default function PurchaseRequestsPage() {
 
   const [rows, setRows] = useState<RequestRow[]>([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<Tab>("open")
+  const [tab, setTab] = useTab<Tab>(TABS, "open")
   const [createOpen, setCreateOpen] = useState(false)
   const reads = useRef(0)
 
@@ -69,70 +68,29 @@ export default function PurchaseRequestsPage() {
   }, [tab, tc])
 
   useEffect(() => { void load() }, [load])
+  // «Yeni sorğu» of the panel opens the window at once; the word leaves the address.
+  useEffect(() => {
+    if (!canCreate || new URLSearchParams(window.location.search).get("new") !== "1") return
+    setCreateOpen(true)
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [canCreate])
 
   const tabLabel = (value: Tab) => (value === "open" ? tc("open") : value === "all" ? tc("all") : ts(value))
 
+  const add = canCreate && <Button className="h-11 rounded-xl" onClick={() => setCreateOpen(true)} data-testid="request-new"><Plus className="mr-2 h-4 w-4" />{t("new")}</Button>
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <ClipboardList className="h-7 w-7 text-orange-600" />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{t("title")} <HelpButton slug="procurement-requests" variant="label" /></h1>
-            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-          </div>
-        </div>
-        {canCreate && (
-          <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />{t("new")}</Button>
-        )}
-      </div>
-
-      <StatusTabs tabs={TABS.map((value) => ({ id: value, label: tabLabel(value) }))} value={tab} onChange={setTab} />
-
-      {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">{t("empty")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{tc("number")}</th>
-                <th className="px-4 py-2 font-medium">{t("titleField")}</th>
-                <th className="px-4 py-2 font-medium">{tc("deal")}</th>
-                <th className="px-4 py-2 font-medium">{tc("status")}</th>
-                <th className="px-4 py-2 font-medium">{tc("neededBy")}</th>
-                <th className="px-4 py-2 font-medium text-right">{t("quotes")}</th>
-                <th className="px-4 py-2 font-medium text-right">{t("orders")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => router.push(`/procurement/requests/${row.id}`)}>
-                  <td className="px-4 py-2 font-medium tabular-nums">
-                    <Link href={`/procurement/requests/${row.id}`} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{row.number}</Link>
-                  </td>
-                  <td className="px-4 py-2">
-                    {row.title}
-                    <div className="text-xs text-muted-foreground">{t("lines", { count: row._count.items })}</div>
-                    {row.dealChangedAt && <div className="text-xs text-red-600">{tc("dealChanged")}</div>}
-                  </td>
-                  <td className="px-4 py-2">{row.deal ? <Link href={`/deals/${row.deal.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{row.deal.name}</Link> : "—"}</td>
-                  <td className="px-4 py-2"><RequestStatusBadge status={row.status} /></td>
-                  <td className="px-4 py-2">{formatDay(row.neededBy, locale)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{row._count.quotes}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{row._count.orders}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4 py-4" data-testid="requests-page">
+      <ListHead picture="kabinet/ask" title={t("title")} text={t("subtitle")} side={<><HelpButton slug="procurement-requests" variant="label" />{(rows.length > 0 || tab !== "open") && add}</>} />
+      <ListPills label={tc("status")} tabs={TABS.map((value) => ({ id: value, label: tabLabel(value) }))} value={tab} onChange={setTab} />
+      {loading ? <ListWaits /> : rows.length === 0 ? <ListEmpty picture="kabinet/ask" title={t("empty")} text={t("emptyHint")} act={tab === "open" && add} /> : (
+        <ul className={LIST}>{rows.map((row) => (
+          <li key={row.id}><ListTile
+            testId={`request-${row.id}`} href={`/procurement/requests/${row.id}`} over={row.number} name={row.title} side={<RequestStatusBadge status={row.status} />}
+            lines={<>{row.deal && <span className="[overflow-wrap:anywhere]">{row.deal.name}</span>}{row.dealChangedAt && <span className="font-semibold text-red-700 dark:text-red-400">{tc("dealChanged")}</span>}{row.neededBy && <span>{tc("neededBy")}: {formatDay(row.neededBy, locale)}</span>}</>}
+            foot={<span className="text-sm">{[t("lines", { count: row._count.items }), `${t("quotes")}: ${row._count.quotes}`, `${t("orders")}: ${row._count.orders}`].join(" · ")}</span>}
+          /></li>
+        ))}</ul>
       )}
-
       <RequestCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}

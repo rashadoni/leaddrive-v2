@@ -164,10 +164,10 @@ describe("«Bütün modullar»: the wall of modules", () => {
 
   it("a small module stays one list, its set-up pages after the working ones", async () => {
     await mount()
-    await click(tile("procurement"))
+    await click(tile("boards"))
     expect(panel()!.querySelector("[data-group]")).toBeNull()
     const links = [...panel()!.querySelectorAll("a.mw-sec")].map((a) => a.getAttribute("data-setup"))
-    expect(links).toEqual(["false", "false", "false", "false", "true"])
+    expect(links).toEqual(["false", "false", "true"])
   })
 
   it("following a section closes the wall and remembers the visit; the star only pins", async () => {

@@ -154,7 +154,7 @@ describe("«Всё ли в учёте в порядке?»", () => {
   it("u4-D-7.13: the judges: an account to be closed, the side of a balance, an odd pair, balances nobody has signed", () => {
     const row = (code: string, balance: string, kind: "A" | "P" | "AP" = "A", party = "") => ({ code, name: code, kind, balance, party })
     expect(closedAccounts([row("711.01", "0.00"), row("721.05", "250.00"), row("731.10", "40.00")]).places.map((one) => [one.id, one.sum])).toEqual([["721.05", "250.00"]])
-    expect([["531.01", "611.10"], ["601.01.1", "731.10"], ["801", "721.05"], ["221", "221"], ["000", "301"]].map(([debit, credit]) => isOddPair({ debit, credit }))).toEqual([false, true, false, true, true])
+    expect([["531.01", "611.10"], ["601.01.1", "731.10"], ["801", "721.05"], ["221", "221"], ["000", "531.01"], ["000", "301.09"], ["343", "000"]].map(([debit, credit]) => isOddPair({ debit, credit }))).toEqual([false, true, false, true, true, false, false])
     expect([openingWhole({ chosen: false, signed: false, drafts: [] }), openingWhole({ chosen: true, signed: false, drafts: [] }), openingWhole({ chosen: true, signed: true, drafts: [] })].map((one) => [one.state, one.note])).toEqual([["fine", "none"], ["look", "unsigned"], ["fine", ""]])
     // A debt that hides in another's: each counterparty by itself. What may stand on either side, and what takes off the revenue, is no fault.
     const sides = rightSides([row("531.01", "-1000.00", "P", "LD Bir"), row("531.01", "354.00", "P", "LD İki"), row("217", "-5.00", "AP"), row("602", "12.00", "P"), row("221.01", "0.00")])

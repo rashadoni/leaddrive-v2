@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { PurposeFields, type Purpose } from "@/components/procurement/budget/purpose"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 type Line = { dealLineItemId: string | null; name: string; quantity: string; unit: string }
@@ -33,6 +34,7 @@ export function RequestCreateDialog({ open, onOpenChange, onCreated, deal }: {
   const [title, setTitle] = useState("")
   const [neededBy, setNeededBy] = useState("")
   const [note, setNote] = useState("")
+  const [purpose, setPurpose] = useState<Purpose>({ departmentId: null, category: "" })
   const [lines, setLines] = useState<Line[]>([])
   const [submitNow, setSubmitNow] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -42,6 +44,7 @@ export function RequestCreateDialog({ open, onOpenChange, onCreated, deal }: {
     setTitle(deal?.name ?? "")
     setNeededBy("")
     setNote("")
+    setPurpose({ departmentId: null, category: "" })
     setSubmitNow(true)
     setLines(deal && deal.lines.length > 0
       ? deal.lines.map((line) => ({ dealLineItemId: line.id, name: line.name, quantity: String(Number(line.quantity)), unit: line.unit ?? "" }))
@@ -72,6 +75,7 @@ export function RequestCreateDialog({ open, onOpenChange, onCreated, deal }: {
           neededBy: neededBy || null,
           note: note.trim() || null,
           items,
+          ...(purpose.departmentId ? { departmentId: purpose.departmentId, category: purpose.category.trim() || null } : {}),
           submit: submitNow,
         }),
       })
@@ -121,6 +125,7 @@ export function RequestCreateDialog({ open, onOpenChange, onCreated, deal }: {
                 <Plus className="mr-1 h-4 w-4" />{t("addLine")}
               </Button>
             </div>
+            <PurposeFields value={purpose} onChange={setPurpose} />
             <div className="space-y-1.5">
               <Label htmlFor="pr-note">{tc("note")}</Label>
               <Textarea id="pr-note" rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />

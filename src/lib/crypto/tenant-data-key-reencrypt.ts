@@ -30,6 +30,8 @@ import { reencryptForTenantDataKey } from "@/lib/crypto/tenant-pii-encryption"
 export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   // An organization's own AI provider keys (src/lib/ai/gateway/credentials.ts).
   tenant_ai_credentials: ["secret"],
+  // What a supplier answered in a sealed tender (src/lib/procurement/tender).
+  procurement_tender_bids: ["sealed"],
   health_patients: [
     "fullName", "sexAtBirth", "taxId", "addressLine1", "city", "postalCode", "country",
     "insuranceCarrier", "insurancePolicyId", "emergencyContactName", "emergencyContactPhone",

@@ -17,6 +17,8 @@ export default function ProcurementSettingsHelpEn() {
           <HelpDef term="The dark band">the whole rule in one sentence. Move the sum on the ruler below it to see, by name, who the order will go through.</HelpDef>
           <HelpDef term="A step">orders from one sum to another and the people who approve them. Steps follow one another with no gap between them.</HelpDef>
           <HelpDef term="The yellow warning">nobody has the chosen role, or the chosen person no longer works here. Only an administrator can pass such an order.</HelpDef>
+          <HelpDef term="From which sum is a tender needed?">an order of this sum and more is bought by tender; without one the program asks for the reason. It saves as soon as you press.</HelpDef>
+          <HelpDef term="From whom may we buy?">from anybody, or only from suppliers you have approved. A closed supplier gets no order either way.</HelpDef>
         </dl>
       </HelpSection>
 

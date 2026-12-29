@@ -4,6 +4,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { notifyPaymentOrderExecuted } from "@/lib/finance/telegram-notify"
 import { executePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
+import { refuseUnsettled } from "@/lib/finance/order-bills"
 import { orderRefused } from "@/lib/finance/payment-orders"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -21,6 +22,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, a
   let result
   try {
     result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (order.billId) await refuseUnsettled(tx, orgId, order.billId)
       await executePaymentOrderInTx(tx, { orgId, orderId: id, at: now, userId: auth.userId || null })
       return tx.paymentOrder.findFirst({ where: { id, organizationId: orgId } })
     })

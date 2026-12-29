@@ -111,7 +111,7 @@ export default function ProcurementReportsPage() {
                 <tbody>
                   {data.suppliers.map((row) => (
                     <tr key={`${row.supplierId}:${row.currency}`} className="border-t">
-                      <td className="px-4 py-2"><Link href={`/companies/${row.supplierId}`} className="hover:underline">{row.supplier}</Link></td>
+                      <td className="px-4 py-2"><Link href={`/procurement/suppliers/${row.supplierId}`} className="hover:underline">{row.supplier}</Link></td>
                       <td className="px-4 py-2 text-right tabular-nums">{row.orders}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{formatMoney(row.spend, row.currency, locale)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{row.onTime}</td>

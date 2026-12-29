@@ -20,6 +20,7 @@ import { typedNumber } from "@/lib/clm/contract-documents"
 import { defaultCurrencyCode, getCurrencySymbol } from "@/lib/currency"
 import { BILL_READ_ACCEPT, billReadRefusal } from "@/lib/finance/bill-read-file"
 import { needsConsent, type PayApproval } from "@/lib/finance/pay/board"
+import type { OrderBills } from "@/lib/finance/order-bills"
 import type { PayCard } from "@/lib/finance/pay/card"
 import { FinanceApiError, useFinanceAccess, useReadBillFile } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
@@ -51,6 +52,9 @@ export function PaymentForm() {
   const of = params?.get("of") ?? null
   const copy = params?.get("copy") ?? null
   const from = of ?? copy
+  /** The supplier order the bill is for: what it says stands in the form already. */
+  const orderId = params?.get("order") ?? null
+  const [purchase, setPurchase] = useState<OrderBills["order"] | null>(null)
   const [form, setForm] = useState<Form>(() => ({ ...blank(), monthly: params?.get("monthly") === "1" }))
   const [offer, setOffer] = useState<Offer | null>(null)
   const [card, setCard] = useState<PayCard | null | "none">(null)
@@ -81,6 +85,18 @@ export function PaymentForm() {
     askPay<Offer>(`${PAY_API}/offer`).then((answer) => { if (!live) return; setOffer(answer); if (!from) setForm((before) => (dirty.current ? before : { ...before, currency: answer.currency })) }, () => {})
     return () => { live = false }
   }, [from])
+  useEffect(() => {
+    if (!orderId) return
+    let live = true
+    askPay<OrderBills>(`/api/finance/payables/orders/${orderId}`).then(({ order }) => {
+      if (!live) return
+      setPurchase(order)
+      if (from || dirty.current) return
+      const left = Math.max(0, (order.received > order.billed ? order.received : order.ordered) - order.billed)
+      setForm((before) => ({ ...before, company: { id: order.supplier.id, name: order.supplier.name }, companyText: "", title: order.title, sum: cell(Math.round(left * 100) / 100), currency: order.currency }))
+    }, () => {})
+    return () => { live = false }
+  }, [orderId, from])
   useEffect(() => {
     if (!from) return
     let live = true
@@ -148,7 +164,7 @@ export function PaymentForm() {
     try {
       const body = {
         vendorId: form.company?.id ?? null, vendorName, title: form.title.trim(), amount: sum, currency: form.currency, number: form.number.trim() || null, issueDate: form.issueDate || null, dueDate: form.due || null,
-        category: form.category.trim() || null, notes: form.notes.trim() || null, draft: how === "draft", monthly: form.monthly, ...(kind === "eqaime" ? { eqaimeId: of!.slice(7), evenIfSimilar } : of && card && card !== "none" ? { version: card.version } : {}),
+        category: form.category.trim() || null, notes: form.notes.trim() || null, draft: how === "draft", monthly: form.monthly, ...(purchase ? { purchaseOrderId: purchase.id } : {}), ...(kind === "eqaime" ? { eqaimeId: of!.slice(7), evenIfSimilar } : of && card && card !== "none" ? { version: card.version } : {}),
       }
       const { key } = of && kind !== "eqaime" ? await askPay<{ key: string }>(`${PAY_API}/${of}`, "PUT", body) : await askPay<{ key: string }>(PAY_API, "POST", body)
       dirty.current = false
@@ -203,6 +219,8 @@ export function PaymentForm() {
               <input ref={picker} type="file" hidden accept={BILL_READ_ACCEPT} data-testid="file-input" onChange={(event) => { const chosen = event.target.files?.[0]; if (chosen) void take(chosen); event.target.value = "" }} />
             </section>
           )}
+
+          {purchase && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-emerald-50 px-4 py-3 text-[15px] dark:bg-emerald-500/10" data-testid="form-order"><b>{t("order.for", { number: purchase.number })}</b><span className="text-muted-foreground">{t("order.forText", { ordered: money(purchase.ordered, purchase.currency), received: money(purchase.received, purchase.currency) })}</span></p>}
 
           <section className={part} id="part-who">
             <h2 className={question}>{t("form.who")}{mark("company", "companyText")}</h2>

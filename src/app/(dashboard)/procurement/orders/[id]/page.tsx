@@ -14,15 +14,21 @@ import { ArrowLeft, Ban, CalendarClock, Factory, FileDown, Mail, PackageCheck, R
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
-import { OrderAbout, OrderApproval, OrderHistory, OrderLines } from "@/components/procurement/order-card/order-blocks"
+import { OrderAbout, OrderApproval, OrderBudget, OrderHistory, OrderLines } from "@/components/procurement/order-card/order-blocks"
 import { ReceiveDialog, SendDialog, type Letter } from "@/components/procurement/order-card/order-dialogs"
 import { OrderHero, type OrderAsk } from "@/components/procurement/order-card/order-hero"
+import { OrderPapers, useOrderMoney } from "@/components/procurement/order-card/order-papers"
+import { OrderSupplier } from "@/components/procurement/order-card/order-supplier"
+import { ToWarehouse } from "@/components/procurement/order-card/to-warehouse"
 import { allowedActs, bandActs, isEditable, pendingStep, refusalKey, type OrderAct, type OrderDetail, type OrderStep } from "@/components/procurement/order-card/model"
+import { OrderQuality } from "@/components/procurement/supplier-card/quality"
 import { OrderLinesDialog } from "@/components/procurement/order-lines-dialog"
 import { MoreActions } from "@/components/record-actions/record-actions"
 import { Button } from "@/components/ui/button"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { mayActOnStep } from "@/lib/procurement/approval"
+import type { Receiving } from "@/lib/procurement/stock-receipt"
 
 export default function PurchaseOrderPage() {
   const { id } = useParams<{ id: string }>()
@@ -40,9 +46,16 @@ export default function PurchaseOrderPage() {
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<OrderAsk | null>(null)
+  const [over, setOver] = useState<{ over: number; currency: string; name: string } | null>(null)
+  const [why, setWhy] = useState<{ budgetReason?: string; tenderReason?: string }>({})
   const [sendMode, setSendMode] = useState<"send" | "email" | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [linesOpen, setLinesOpen] = useState(false)
+  const [stockOpen, setStockOpen] = useState(false)
+  const [receiving, setReceiving] = useState<(Receiving & { mayWrite: boolean }) | null>(null)
+  const modules = useOrgModules()
+  const keepsStock = modules.has("warehouse"), financed = modules.has("finance") && checkPermission(role, "finance", "read")
+  const [money, readMoney] = useOrderMoney(id, financed, order?.items.map((item) => item.receivedQuantity).join())
   const reads = useRef(0)
   const url = `/api/v1/procurement/orders/${id}`
 
@@ -60,15 +73,24 @@ export default function PurchaseOrderPage() {
     }
   }, [id])
   useEffect(() => { void load() }, [load])
+  const status = order?.status
+  useEffect(() => {
+    if (!keepsStock || !status) return
+    let live = true
+    fetch(`/api/v1/procurement/orders/${id}/receipt`).then(async (res) => (res.ok ? ((await res.json()) as { data: Receiving & { mayWrite: boolean } }).data : null)).then((data) => { if (live) setReceiving(data) }, () => {})
+    return () => { live = false }
+  }, [id, keepsStock, status])
 
   /** Every change: a refusal is said in words and leaves what was typed on the screen; the card then shows what the server holds. */
   const change = async (path: string, method: "POST" | "PATCH", body: unknown, done: (out: { emailed?: boolean }) => void) => {
     setBusy(true)
     try {
       const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      const out = await res.json().catch(() => ({})) as { code?: string; data?: { emailed?: boolean } }
+      const out = await res.json().catch(() => ({})) as { code?: string; budget?: { over: number; currency: string; name: string }; data?: { emailed?: boolean } }
       // A letter that did not leave answers 502 and says so in `emailed`.
       if (res.ok || out.data?.emailed === false) done(out.data ?? {})
+      else if (out.code === "TENDER_NEEDED") setAsking("tender")
+      else if (out.code === "BUDGET_OVER") { setOver(out.budget ?? null); setAsking("budget") }
       else {
         const why = refusalKey(res.status, out.code)
         toast.error(t(`refused.${why}`))
@@ -85,9 +107,12 @@ export default function PurchaseOrderPage() {
   const saved = () => { toast.success(tc("saved")); setAsking(null) }
   const act = (action: string, comment?: string) => void change(`${url}/actions`, "POST", { action, ...(comment ? { comment } : {}) }, saved)
 
+  const agreeDay = () => void change(url, "PATCH", { expectedDeliveryAt: order?.supplierDay, deliveryNote: t("agreedNote") }, saved)
   const onAct = (what: OrderAct) => {
     if (what === "send" || what === "email") setSendMode(what)
     else if (what === "receive") setReceiveOpen(true)
+    else if (what === "stock") setStockOpen(true)
+    else if (what === "agree_day") agreeDay()
     else if (what === "lines") setLinesOpen(true)
     else if (what === "reject" || what === "cancel" || what === "date") setAsking(what)
     else if (what === "seen") void change(url, "PATCH", { acknowledgeDealChange: true }, saved)
@@ -95,6 +120,8 @@ export default function PurchaseOrderPage() {
   }
   const onYes = (ask: OrderAsk, answer: { text: string; day: string }) => {
     if (ask === "date") void change(url, "PATCH", { expectedDeliveryAt: answer.day, ...(answer.text ? { deliveryNote: answer.text } : {}) }, saved)
+    // The two reasons may be asked one after the other: what was said stays with the next press.
+    else if (ask === "budget" || ask === "tender") { const said = { ...why, [ask === "budget" ? "budgetReason" : "tenderReason"]: answer.text }; setWhy(said); void change(`${url}/actions`, "POST", { action: "submit", ...said }, saved) }
     else act(ask, answer.text)
   }
   const onSend = (letter: Letter | null) => {
@@ -125,7 +152,7 @@ export default function PurchaseOrderPage() {
   }
 
   const step = pendingStep(order)
-  const may = { purchase, prices, decide: order.status === "pending_approval" && step !== null && !order.anotherPerson && mayActOnStep(step, order, { userId: me, role }) }
+  const may = { purchase, prices, stock: Boolean(receiving?.mayWrite && !receiving.refusal && receiving.lines.length > 0), decide: order.status === "pending_approval" && step !== null && !order.anotherPerson && mayActOnStep(step, order, { userId: me, role }) }
   const allowed = allowedActs(order, may), shown = bandActs(order, may)
   const rest = (what: OrderAct) => allowed.has(what) && !shown.includes(what)
   const approver = (one: OrderStep) => (one.approverUserId ? order.people?.[one.approverUserId] || t("someone") : one.approverRole && tr.has(one.approverRole) ? tr(one.approverRole as never) : one.approverRole || t("someone"))
@@ -151,7 +178,9 @@ export default function PurchaseOrderPage() {
         </div>
       </div>
 
-      <OrderHero order={order} may={may} me={me} busy={busy} asking={asking} onAsk={setAsking} onYes={onYes} onAct={onAct} approver={approver} mayOpenRequest={checkPermission(role, "purchase-requests", "read")} />
+      <OrderHero order={order} may={may} me={me} busy={busy} asking={asking} short={over} onAsk={setAsking} onYes={onYes} onAct={onAct} approver={approver} mayOpenRequest={checkPermission(role, "purchase-requests", "read")} />
+
+      <OrderPapers order={order} receiving={receiving} money={money} seesPrices={prices} mayBill={financed && prices && checkPermission(role, "finance", "write")} receiveAbove={shown.includes("stock")} onToWarehouse={() => setStockOpen(true)} onChanged={readMoney} />
 
       <div className="grid items-start gap-4 @[860px]:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         {/* One column on a phone: whom to call and who decides stand above the long history. */}
@@ -159,11 +188,12 @@ export default function PurchaseOrderPage() {
           <OrderLines order={order} seesPrices={prices} mayEdit={isEditable(order) && rest("lines")} onEdit={() => setLinesOpen(true)} />
           <div className="order-last min-w-0"><OrderHistory order={order} /></div>
         </div>
-        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
+        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderQuality order={order} mayMark={purchase} onChanged={() => void load()} /><OrderSupplier order={order} mayAct={purchase} seesPrices={prices} busy={busy} agreeAbove={shown.includes("agree_day")} onAgreeDay={agreeDay} /><OrderBudget order={order} mayEdit={purchase && isEditable(order)} busy={busy} onSave={(next) => void change(url, "PATCH", next, saved)} /><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
       </div>
 
       <SendDialog mode={sendMode} order={order} seesPrices={prices} busy={busy} onClose={() => setSendMode(null)} onSend={onSend} />
       <ReceiveDialog key={receiveOpen ? "open" : "shut"} open={receiveOpen} order={order} busy={busy} onClose={() => setReceiveOpen(false)} onReceive={(items) => void change(`${url}/receive`, "POST", { items }, () => { toast.success(tc("saved")); setReceiveOpen(false) })} />
+      {receiving && <ToWarehouse open={stockOpen} onOpenChange={setStockOpen} orderId={order.id} receiving={receiving} />}
       <OrderLinesDialog
         open={linesOpen} onOpenChange={setLinesOpen} busy={busy}
         lines={order.items.map((item) => ({ name: item.name, unit: item.unit, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice ?? 0), requestItemId: item.requestItemId, dealLineItemId: item.dealLineItemId }))}

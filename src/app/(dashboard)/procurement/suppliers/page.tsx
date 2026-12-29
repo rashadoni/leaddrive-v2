@@ -2,18 +2,21 @@
 
 /**
  * Suppliers — the companies an organization buys from (docs/sales-procurement/README.md,
- * task 2.1). A supplier is a company of the category `supplier`, so the row
- * opens the ordinary company card with its contacts and history.
+ * task 2.1), as tiles: how we stand to each, their stars and what waits. A tile
+ * opens the card of the supplier (components/procurement/supplier-card).
  */
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Loader2, Plus, Search, Truck, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { checkPermission, type Role } from "@/lib/permissions"
+import { Badge, Tag } from "@/components/erp/work-parts"
+import { GroupTag, Stars, starText } from "@/components/procurement/supplier-card/parts"
+import type { SupplierGroup } from "@/lib/procurement/supplier-card/rules"
 import { StatusTabs } from "@/components/procurement/status-tabs"
 import { SupplierCreateDialog } from "@/components/procurement/supplier-create-dialog"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
@@ -28,12 +31,16 @@ interface SupplierRow {
   email: string | null
   city: string | null
   status: string
+  group: SupplierGroup
+  stars: number | null
+  orders: number
+  expiring: boolean
 }
 
 type StatusTab = "active" | "inactive" | "all"
 
 export default function SuppliersPage() {
-  const t = useTranslations("procurement.suppliers")
+  const t = useTranslations("procurement.suppliers"), tc = useTranslations("procurement.supplierCard"), locale = useLocale()
   const { data: session } = useSession()
   const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
   const canAdd = checkPermission(role, "procurement", "write")
@@ -125,35 +132,16 @@ export default function SuppliersPage() {
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">{t("count", { count: total })}</p>
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">{t("name")}</th>
-                  <th className="px-4 py-2 font-medium">{t("voen")}</th>
-                  <th className="px-4 py-2 font-medium">{t("phone")}</th>
-                  <th className="px-4 py-2 font-medium">{t("email")}</th>
-                  <th className="px-4 py-2 font-medium">{t("city")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.map((supplier) => (
-                  <tr key={supplier.id} className="border-t hover:bg-muted/30">
-                    <td className="px-4 py-2">
-                      <Link href={`/companies/${supplier.id}`} className="font-medium text-primary hover:underline" title={t("open")}>
-                        {supplier.name}
-                      </Link>
-                      {supplier.director && <div className="text-xs text-muted-foreground">{supplier.director}</div>}
-                    </td>
-                    <td className="px-4 py-2 tabular-nums">{supplier.voen || "—"}</td>
-                    <td className="px-4 py-2">{supplier.phone || "—"}</td>
-                    <td className="px-4 py-2">{supplier.email || "—"}</td>
-                    <td className="px-4 py-2">{supplier.city || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="suppliers-list">
+            {suppliers.map((supplier) => (
+              <li key={supplier.id}>
+                <Link href={`/procurement/suppliers/${supplier.id}`} data-testid={`supplier-${supplier.id}`} className="grid h-full content-between gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="flex items-start gap-3"><Badge name={supplier.name} round /><span className="min-w-0 flex-1"><b className="block leading-snug [overflow-wrap:anywhere]">{supplier.name}</b><span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">{[supplier.city, supplier.phone || supplier.email].filter(Boolean).join(" · ") || (supplier.voen && `VÖEN ${supplier.voen}`) || tc("noContact")}</span></span></span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-2"><GroupTag group={supplier.group} />{supplier.expiring && <Tag tone="hot">{tc("paperEnds")}</Tag>}<span className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums">{supplier.stars !== null && <><Stars value={supplier.stars} size="size-4" />{starText(supplier.stars, locale)}</>}{supplier.stars === null && <span className="font-normal text-muted-foreground">{tc("ordersCount", { count: supplier.orders })}</span>}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

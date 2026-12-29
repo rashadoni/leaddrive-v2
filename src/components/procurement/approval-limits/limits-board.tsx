@@ -10,6 +10,8 @@ import { AlertTriangle, ArrowRight, CircleHelp, Loader2, Pencil, Plus } from "lu
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
+import { OnlyApproved } from "@/components/procurement/supplier-card/only-approved"
+import { TenderFrom } from "@/components/procurement/tender/tender-from"
 import { HERO, PANEL } from "@/components/record-card/look"
 import { Button } from "@/components/ui/button"
 import { getCurrencySymbol } from "@/lib/currency"
@@ -21,7 +23,7 @@ import { emptyStep, TryOrder } from "./try-order"
 import { Faces, Stair, useLimitWords, type LimitsAnswer } from "./words"
 
 const API = "/api/v1/procurement/settings"
-const NOTHING: LimitsAnswer = { approvalRules: [], currency: "AZN", people: [], missing: [], recent: null }
+const NOTHING: LimitsAnswer = { approvalRules: [], currency: "AZN", people: [], missing: [], recent: null, tenderFrom: null, onlyApprovedSuppliers: false }
 
 /** A stair of one, two or three steps with the people on it. */
 const ReadyPicture = ({ count }: { count: number }) => {
@@ -172,6 +174,12 @@ export function LimitsBoard() {
             ))}
           </section>
         )}
+
+        {/* The page's other two rules: each saves itself with its own press. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @[820px]:grid-cols-2">
+          <TenderFrom value={answer.tenderFrom} currency={currency} canEdit={mayEdit} onSaved={(tenderFrom) => setHeld((now) => now && { ...now, tenderFrom })} />
+          <OnlyApproved value={answer.onlyApprovedSuppliers} canEdit={mayEdit} onSaved={(onlyApprovedSuppliers) => setHeld((now) => now && { ...now, onlyApprovedSuppliers })} />
+        </div>
 
         {dirty && (
           <div role="status" data-testid="limits-unsaved" className="sticky bottom-3.5 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border bg-card py-3 pl-5 pr-3.5 shadow-[0_24px_44px_-20px_rgb(40_25_10/0.6)]">

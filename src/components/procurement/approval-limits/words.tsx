@@ -17,6 +17,9 @@ export interface LimitsAnswer {
   missing: LadderMissing[]
   /** The sums of the last three months in the limits' currency; null — this reader sees no purchase prices. */
   recent: Array<number | null> | null
+  /** The two other rules of the page: from which sum the company buys by tender, and whether only from approved suppliers. */
+  tenderFrom: number | null
+  onlyApprovedSuppliers: boolean
 }
 
 const nw = (part: ReactNode) => <span className="whitespace-nowrap">{part}</span>

@@ -6,6 +6,7 @@
  * counterparty and «Ввод остатков», whose lines name their own warehouses (017); «Перемещение» between two warehouses
  * and «Инвентаризация», which only records the count (018). Each document adds its own fields to this frame.
  */
+import { orderBehind, syncOrderOfReceipt } from "@/lib/procurement/stock-receipt"
 import { prisma, logAudit } from "@/lib/prisma"
 import { refuseUnderPapers } from "@/lib/erp/landed-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
@@ -681,6 +682,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
     lines: services ? [] : lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line, head.vatInCost), ...placeOf(line) })),
   })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
+  if (kind === "receipt") await syncOrderOfReceipt(tx, orgId, id, userId)
   return postingNo
 }
 
@@ -729,6 +731,7 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { date: true } })) as { date: Date }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: locked.postingNo, date: wallClock(head.date) }, [], now)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: to, postingNo, updatedAt: new Date() } })
+  await syncOrderOfReceipt(tx, orgId, id, userId)
   return postingNo
 }
 
@@ -829,6 +832,8 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const named = hasTerm(kind) && input.advanceMode !== undefined ? (input.advanceMode === "document" ? input.advances ?? [] : []) : null
   await checkNamed(orgId, named ?? [], id)
 
+  // A «Поступление» of a supplier order: whoever waits for the goods is told once it stands.
+  const tell = await orderBehind(orgId, kind === "receipt" ? id : undefined)
   let written: string
   try {
     written = await inTransaction(async (tx: Tx) => {
@@ -880,6 +885,7 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     }
     throw error
   }
+  await tell(userId)
   const card = await readDocument(orgId, kind, written)
   await logAudit(orgId, id ? "update" : "create", `erp_document_${kind}`, written, card.number, {
     newValue: { legalEntityId: card.legalEntityId, date: card.date, priceMode: card.priceMode, state: card.state, lines: card.lines.length, total: card.totals.total },
@@ -922,6 +928,7 @@ async function press(orgId: string, userId: string, kind: DocumentKind, id: stri
   const before = await pressedBefore(orgId, key)
   if (before) return readDocument(orgId, kind, before.documentId)
   const now = await organizationNow(orgId)
+  const tell = await orderBehind(orgId, kind === "receipt" ? id : undefined)
   let from = ""
   try {
     await inTransaction(async (tx: Tx) => {
@@ -933,6 +940,7 @@ async function press(orgId: string, userId: string, kind: DocumentKind, id: stri
   } catch (error) {
     if (!(isPrisma(error, "P2002") && key)) throw error
   }
+  await tell(userId)
   const card = await readDocument(orgId, kind, id)
   if (from && from !== card.state) await logAudit(orgId, "update", `erp_document_${kind}`, id, card.number, { oldValue: { state: from }, newValue: { state: card.state }, userId })
   return card
