@@ -334,7 +334,7 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
         if (document) documents.push({ ...document, month })
         const failed: MonthProblem[] = operation === "repost" ? run.problems.filter((one) => one.date.slice(0, 7) === month) : operation === "output_cost" && document
           ? (await bringOutputCost(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((one) => ({ id: one.id, kind: PRODUCTION_KIND, number: "", name: one.name, date: lastDayOf(month), code: one.code })) : []
-        if (operation === "rates" && document) failed.push(...(await bringRates(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((currency) => ({ id: document.id, kind: MONTH_OPERATION_KIND, number: "", name: currency, date: lastDayOf(month), code: "RATE_NEEDED" })))
+        if (operation === "rates" && document) failed.push(...(await bringRates(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((currency): MonthProblem => ({ id: document.id, kind: MONTH_OPERATION_KIND, number: "", name: currency, date: lastDayOf(month), code: "RATE_NEEDED" })))
         if (operation === "wear" && document) await bringWear(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))
         failures += failed.length
         await tx.$executeRaw`
