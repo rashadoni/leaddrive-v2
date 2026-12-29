@@ -79,6 +79,7 @@ const directories = (call: Call) => {
   if (call.url.endsWith("/api/v1/warehouse/units")) return ok({ units: UNITS, mayWrite: true, seesCost: true, mayLoad: true })
   if (call.url.endsWith("/api/v1/warehouse/nomenclature-groups")) return ok({ groups: [], mayWrite: true })
   if (call.url.endsWith("/api/v1/warehouse/nomenclature/folders")) return ok({ folders: [{ id: "f1", name: "Metal", parentId: null }] })
+  if (call.url.includes("/api/v1/warehouse/barcodes")) return ok({ codes: [], own: null, mayWrite: false })
   return null
 }
 

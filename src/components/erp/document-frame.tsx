@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl"
 import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, NotebookText, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { DocumentRefusal } from "@/components/erp/document-refusal"
+import { ScanStrip, useDocumentScan } from "@/components/erp/document-scan"
 import { HeadFields } from "@/components/erp/document-head"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
 import { AccountCode, CostFields } from "@/components/erp/document-accounts"
@@ -40,6 +41,7 @@ import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, paymentsOf, re
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { printFormOf } from "@/lib/erp/print-forms"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
 export type { AccountColumn, HeadField } from "@/components/erp/document-state"
@@ -100,6 +102,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const [onAccounts, setOnAccounts] = useState(false)
   /** The lines drawn: the first parts, and always as far as the line that has a problem. */
   const drawn = Math.max(linesShown, shownProblem?.line ?? 0)
+  /** The opening stock is loaded from a table: nobody scans it (card 047e). */
+  const scan = useDocumentScan(work, { add: work.addScanned, live: !byWarehouse && !work.services })
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
   /** An account of a line: read, from the rules of the day; «Счёт затрат» alone is chosen here (rules A-46, A-46a). */
   const accountCell = (line: FormLine, column: AccountColumn, no: number) => {
@@ -251,6 +255,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
               </div>
             )}
             {accountsTab && <div className="p-4 md:p-5" data-testid="document-own-account"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}
+            {!accountsTab && scan.listening && <ScanStrip className="px-4 pt-4" work={work} scan={scan} held={(itemId) => plainQuantity(readNumber(form.lines.find((line) => line.itemId === itemId)?.quantity ?? "") ?? "0")} />}
             <div className={cn("relative overflow-x-auto", accountsTab && "hidden")}>
               <table className="w-full text-sm" data-testid="document-lines">
                 <thead>

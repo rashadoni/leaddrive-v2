@@ -27707,6 +27707,8 @@ model ErpPostingSettings {
   allowNegativeStock Boolean  @default(false)
   /// «Учёт себестоимости товаров ведётся с» (card 025): the first day of a month; null — quantities only.
   costFrom           DateTime? @db.Date
+  /// The number of the last barcode of the company's own (card 047e, rule B-615).
+  lastItemCode       Int      @default(0)
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 

@@ -294,19 +294,20 @@ const STEP_ITEMS_ALL = 120
  * what is there, then the rest by name.
  */
 export async function stepItems(orgId: string, kind: DocumentKind, place: { legalEntityId: string; warehouseId: string; at: string },
-  asked: { counterpartyId?: string; search?: string; own?: readonly string[]; all?: boolean; first?: string }, seesCost: boolean): Promise<StepItems> {
+  asked: { counterpartyId?: string; search?: string; own?: readonly string[]; all?: boolean; first?: string; /** One item, found by its code (card 047e). */ only?: string }, seesCost: boolean): Promise<StepItems> {
   const taking = STOCK_DIRECTION[kind] === "out"
   const past: { id: string }[] = await prisma.erpDocument.findMany({
     where: { organizationId: orgId, kind, state: { not: "marked" }, ...(asked.counterpartyId ? { counterpartyId: asked.counterpartyId } : {}) },
     orderBy: { date: "desc" }, take: USUAL_DOCUMENTS, select: { id: true },
   })
-  const [rows, stock, used, [settings]] = await Promise.all([
+  const [found, stock, used, [settings]] = await Promise.all([
     goods(orgId, asked.search ?? ""), stockOfWarehouse(prisma, orgId, place),
     past.length
       ? (prisma.erpDocumentLine.groupBy({ by: ["itemId"], where: { organizationId: orgId, documentId: { in: past.map((one) => one.id) } }, _count: { _all: true } }) as Promise<{ itemId: string; _count: { _all: number } }[]>)
       : [],
     prisma.$queryRaw`SELECT "allowNegativeStock" AS "allowed" FROM "erp_posting_settings" WHERE "organizationId" = ${orgId}` as Promise<{ allowed: boolean }[]>,
   ])
+  const rows = asked.only ? found.filter((row) => row.id === asked.only) : found
   const times = new Map(used.map((one) => [one.itemId, one._count._all]))
   const there = (id: string) => (taking && toUnits(stock.get(id) ?? "0", SCALE.quantity) > 0n ? 1 : 0)
   // The usual goods stand first; the sort is stable, so equals stay by name.

@@ -19,6 +19,7 @@ import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { AdvanceTaken } from "@/components/erp/document-advances"
+import { LABELS_PAGE } from "@/components/erp/labels"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay, useMayWriteKind, useMayWriteOff } from "@/components/erp/use-may-write"
 import { writeoffOf } from "@/components/erp/vat-writeoff-state"
@@ -57,6 +58,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const returns = work.services || !commands.includes("write") ? [] : returnsOf(kind, card.id).filter((one) => mayWrite(one.kind))
   /** «Списание НДС»: the VAT of this receipt the accountant decides not to take (card 040a, rule P-13). */
   const writesOff = kind === "receipt" && mayWriteOff && card.lines.some((line) => /[1-9]/.test(line.vat ?? ""))
+  /** What has come needs labels (card 047e, rule B-616). */
+  const labels = (kind === "receipt" || kind === "surplus") && !work.services && commands.includes("write") && card.lines.length > 0
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
     <div ref={page} className="@container scroll-mt-20" data-testid="document-text">
@@ -144,12 +147,13 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {wrote && <EntriesOfDocument id={card.id} version={card.updatedAt} />}
           <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
-          {(making.length > 0 || payments.length > 0 || returns.length > 0 || writesOff) && posted && (
+          {(making.length > 0 || payments.length > 0 || returns.length > 0 || writesOff || labels) && posted && (
             <Block title={t("basedOn")} testId="based-on" className="@container">
               <div className="grid gap-2.5 @[34rem]:grid-cols-2">
                 {payments.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(one.kind === "cash_in" ? "make.paidCash" : one.kind === "bank_in" ? "make.paid" : "make.pay")} text={t("wholeInvoice")} href={one.href} testId={`based-on-${one.kind}`} />)}
                 {making.map((target) => <Tile key={target} picture={KIND_PICTURE[target]} name={t(`make.${target}`)} text={t("linesGo")} onPress={() => void basedOn(target)} testId={`based-on-${target}`} />)}
                 {returns.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(`make.${one.kind}`)} text={t(one.kind === "receipt_correction" ? "newPrice" : "howMuchBack")} href={one.href} testId={`based-on-${one.kind}`} />)}
+                {labels && <Tile picture="label" name={t("make.labels")} text={t("labelsText")} href={`${LABELS_PAGE}?document=${encodeURIComponent(card.id)}`} testId="based-on-labels" />}
                 {writesOff && <Tile picture={KIND_PICTURE.vat_writeoff} name={t("make.vat_writeoff")} text={t("vatOff")} href={writeoffOf(card.id)} testId="based-on-vat_writeoff" />}
               </div>
             </Block>

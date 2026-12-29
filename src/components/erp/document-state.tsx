@@ -26,6 +26,7 @@ import { addDays } from "@/lib/erp/payment-terms"
 import type { DocumentCard } from "@/lib/erp/documents-store"
 import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
 import type { OpeningLine } from "@/lib/erp/opening-stock"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
 
 export interface Entity { id: string; name: string; bankAccount?: string }
 export interface FormLine {
@@ -309,6 +310,17 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
     ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
   }] }))
+  /** The item of a code that was read (card 047e, rule B-612): its own line grows, an empty line is filled, or a new one stands. */
+  const addScanned = (item: FoundItem & { stock?: string }, times = 1) => setForm((before) => {
+    if (!before) return before
+    const lines = [...before.lines], own = lines.findIndex((line) => line.itemId === item.id), empty = lines.findIndex((line) => !line.itemId)
+    if (own >= 0) lines[own] = { ...lines[own], quantity: plainQuantity(fromUnits(toUnits(readNumber(lines[own].quantity) ?? "0", SCALE.quantity) + BigInt(times) * 1000n, SCALE.quantity)) }
+    else {
+      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18" as VatRate, accounted: counting ? item.stock ?? "" : "" }
+      lines.splice(empty >= 0 ? empty : lines.length, empty >= 0 ? 1 : 0, line)
+    }
+    return { ...before, lines }
+  })
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
   /** What was counted of an item on the shelf (the simple look of a stocktaking): its line is made or changed; null — it waits to be counted. */
   const countItems = (counted: readonly { id: string; name: string; unit: string; accounted: string; account?: string; quantity: string | null }[]) => setForm((before) => {
@@ -609,7 +621,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
-    change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
+    change, chooseWarehouse, changeLine, addLine, addItem, addScanned, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load,
   }
 }

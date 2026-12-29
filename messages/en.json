@@ -823,7 +823,8 @@
     "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse",
     "accountingMonthOutput": "See what each product of the month came to",
     "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
-    "accountingWages": "What is owed to people and the State by month"
+    "accountingWages": "What is owed to people and the State by month",
+    "warehouseLabels": "Price labels with barcodes, from a receipt or by name"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1503,7 +1504,8 @@
     "warehouseProduction": "From the workshop",
     "accountingMonthOutput": "Cost of what the workshop made",
     "warehouseSupply": "What is running out?",
-    "accountingWages": "Wages"
+    "accountingWages": "Wages",
+    "warehouseLabels": "Labels"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44956,6 +44958,21 @@
           "text": "It depends on the department: sales, office or workshop. The pay of the workshop goes into the cost of its products."
         },
         "trouble": "Is the sum wrong? Let Personnel open the month again: the entry leaves by itself and comes back with the new sum."
+      },
+      "labels": {
+        "one": {
+          "name": "From a receipt",
+          "text": "On the page of a receipt press “Print labels”: the number comes from there."
+        },
+        "two": {
+          "name": "Choose the paper",
+          "text": "A tape for a label printer, an A4 sheet for an ordinary one. A sheet holds 24 labels."
+        },
+        "three": {
+          "name": "An item without a code",
+          "text": "When printed it gets a code of your own. After that the scanner knows it."
+        },
+        "trouble": "The scanner does not read it? Take the larger label: on the small one the bars are thin. Keep the size at 100 % in the printer's window."
       }
     },
     "start": {
@@ -45353,7 +45370,8 @@
         "customer_return": "The buyer brought goods back",
         "supplier_return": "Return to the supplier",
         "receipt_correction": "The supplier changed the price",
-        "vat_writeoff": "We do not take this VAT off"
+        "vat_writeoff": "We do not take this VAT off",
+        "labels": "Print labels"
       },
       "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed",
       "serviceSaid": "{party} provided a service",
@@ -45361,7 +45379,8 @@
       "serviceAnother": "Another service",
       "howMuchBack": "You say how much came back",
       "newPrice": "You write the new price",
-      "vatOff": "The VAT goes to expenses, the debt stays"
+      "vatOff": "The VAT goes to expenses, the debt stays",
+      "labelsText": "As many as came"
     },
     "feed": {
       "title": "Documents",
@@ -45530,6 +45549,10 @@
         "low": {
           "name": "What is running out?",
           "text": "A request to purchasing in time"
+        },
+        "label": {
+          "name": "Print labels",
+          "text": "Name, price, barcode"
         }
       }
     },
@@ -51577,6 +51600,82 @@
         "text": "Names and salaries stay in Personnel. They are seen by whoever has salaries open.",
         "open": "Who got how much?"
       }
+    },
+    "scan": {
+      "title": "Have a scanner? Just scan",
+      "text": "The line appears by itself. The same item again adds one.",
+      "byCamera": "By camera",
+      "byHand": "Type the code",
+      "typeHere": "Digits of the barcode",
+      "add": "Add",
+      "reading": "Looking it up",
+      "inDocument": "{quantity} {unit} in the document now",
+      "notACode": "This does not look like a barcode",
+      "needsWarehouse": "Choose the warehouse first",
+      "notGoods": "This code belongs to an item the warehouse does not keep: {name}",
+      "taken": "Another item already has this code: {name}",
+      "close": "Close",
+      "whose": "Which item is this?",
+      "whoseText": "Show it once; after that the program knows it by itself. Code {code}.",
+      "whoseAsk": "Code {code}. Choose the item and it goes into the document. Codes are remembered by whoever writes the warehouse documents.",
+      "readTimes": "{count, plural, one {Read once.} other {Read # times.}}",
+      "notNow": "Skip this code",
+      "findItem": "Type the item's name",
+      "found": "Found",
+      "offered": "Usual items that have no code yet",
+      "newItem": "Make a new item",
+      "nothing": "No such item.",
+      "cameraHint": "Put the code in the frame",
+      "cameraNone": "This browser cannot open the camera. Type the code.",
+      "cameraDenied": "The camera is not allowed. Allow it in the browser or type the code."
+    },
+    "labels": {
+      "title": "Which goods need labels?",
+      "text": "Scan an item, type its name or choose a receipt.",
+      "ready": "{count, plural, one {# label is ready} other {# labels are ready}}",
+      "asCame": "As many as came. The number can be changed.",
+      "asSaid": "Type how many labels each item needs.",
+      "look": "What a label looks like",
+      "howMany": "How many labels?",
+      "willGive": "No code yet, one is made when printed",
+      "without": "Take out",
+      "paper": "On what paper?",
+      "name": "Name",
+      "price": "Sale price",
+      "print": "{count, plural, one {Print # label} other {Print # labels}}",
+      "mayNot": "Labels are printed by whoever writes the warehouse documents.",
+      "tooMany": "No more than {most} labels at once.",
+      "wrongCount": "The number must be whole, 1000 at most.",
+      "opened": "The labels opened in a new window, print them from there.",
+      "openAgain": "Open again",
+      "which": "Choose an item",
+      "more": "Add another item",
+      "find": "Type the item's name",
+      "nothing": "No such item.",
+      "receipts": "Latest receipts",
+      "toDocument": "Back to the receipt",
+      "toPanel": "Warehouse",
+      "unknownCode": "No item has the code {code} yet.",
+      "papers": {
+        "58x40": "tape 58×40",
+        "40x25": "tape 40×25",
+        "a4": "A4 sheet"
+      }
+    },
+    "codes": {
+      "title": "Barcodes",
+      "text": "An item may have several codes, a code has one item.",
+      "none": "No code yet. Scan the box or make a code of your own.",
+      "own": "Our own code",
+      "trade": "Maker's code",
+      "since": "added {day}",
+      "remove": "Remove the code",
+      "typeHere": "Digits of the barcode",
+      "orScan": "With a scanner, just scan.",
+      "add": "Add",
+      "taken": "Another item already has this code: {name}",
+      "makeOwn": "Make our own code",
+      "label": "Print a label"
     }
   },
   "erpSettings": {
@@ -55752,8 +55851,14 @@
       "SUPPLY_RULES": "Check the figures: something is not right",
       "WAGES_OWNED": "This entry came from Personnel. It changes when the month is opened again there.",
       "WAGES_NOT_FOUND": "There is no such month in the books.",
-      "WAGES_WRONG": "The sums of the month do not add up. Refresh the pay page in Personnel."
-    }
+      "WAGES_WRONG": "The sums of the month do not add up. Refresh the pay page in Personnel.",
+      "CODE_INVALID": "This does not look like a barcode: 4 to 64 digits or Latin letters.",
+      "CODE_TAKEN": "Another item already has this code.",
+      "CODE_NOT_GOODS": "The item with this code is not kept on the warehouse.",
+      "CODES_ENDED": "The numbers of your own codes have run out.",
+      "LABELS_TOO_MANY": "No more than 1000 labels at once."
+    },
+    "withCode": "When saved, the item gets the barcode {code}"
   },
   "erpReports": {
     "panel": "Panel",
