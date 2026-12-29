@@ -288,20 +288,20 @@ export default {
       },
       {
         voice: {
-          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: doqquz məlumat çatmır. Hamısını bir gündə yazmaq lazım deyil. «İndi doldur» basın, bilmədiyiniz sualda «Sonra» deyin — proqram qalanını növbəti dəfə soruşacaq.",
-          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: не хватает девяти полей. Заполнять всё за один день не нужно. Нажмите «Заполнить сейчас», а на вопросе без ответа — «Потом»: остальное программа спросит в следующий раз.",
-          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: nine details are missing. There's no need to fill it all in one day. Press «Fill in now», and on a question you cannot answer press «Later» — the program will ask the rest next time.",
+          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: doqquz məlumat çatmır. Hamısını özünüz yazmayın. «Özündən soruş» basın: suallar Raufun telefonuna gedir, o cavablayır, siz yalnız yoxlayırsınız. Bunun ayrıca dərsi var: «Şəxsi işlər». Vəsiqə əlinizdədirsə, «İndi doldur».",
+          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: не хватает девяти полей. Не пишите всё сами. Нажмите «Спросить у сотрудника»: вопросы уйдут Рауфу на телефон, он ответит, а вы только проверите. Об этом есть отдельный урок, «Личные дела». Если удостоверение у вас под рукой — «Заполнить сейчас».",
+          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: nine details are missing. Do not type it all in yourself. Press «Ask the employee»: the questions go to Rauf's phone, he answers, and you only check. That has a lesson of its own, «Personal files». If you have the document at hand, press «Fill in now».",
         },
         // Not EMPLOYEES itself: the recorder thinks it is still there (the card opened by a click), and would not move.
         route: `${EMPLOYEES}#rauf`,
         ready: [ROW(EMPTY_EMPLOYEE)],
-        do: async (p, l, h) => { await openCard(p, h, EMPTY_EMPLOYEE); await h.holdUntil(0.3); await h.hover([SUMMARY]); },
+        do: async (p, l, h) => { await openCard(p, h, EMPTY_EMPLOYEE); await h.holdUntil(0.26); await h.hover([SUMMARY]); await h.holdUntil(0.4); await h.hover([tid("dossier-ask-person")]); await h.holdUntil(0.84); await h.hover([tid("dossier-ask-start")]); },
       },
       {
         voice: {
-          az: "Şəxsi iş şirkətin açarı ilə şifrələnmiş saxlanılır. Onu kadrlar şöbəsi və administrator aparır; öz şəxsi işinizi isə siz yox, administrator dəyişir. Əməkdaş öz məlumatlarını telefonunda, «Mənim məlumatlarım» bölməsində görür — gizli nömrələr orada da nöqtələrlədir.",
-          ru: "Личное дело хранится зашифрованным ключом компании. Его ведут отдел кадров и администратор, а своё личное дело меняете не вы, а администратор. Сотрудник видит свои данные в телефоне, в разделе «Мои данные», — скрытые номера там тоже точками.",
-          en: "The personal file is kept encrypted with the company's key. HR and administrators keep it; your own file is changed by an administrator, not by you. The employee sees their details on the phone, under «My details» — the hidden numbers are dots there too.",
+          az: "Şəxsi iş şirkətin açarı ilə şifrələnmiş saxlanılır. Onu kadrlar şöbəsi və administrator aparır; öz şəxsi işinizi isə siz yox, administrator dəyişir. Əməkdaş öz məlumatlarını telefonunda görür — gizli nömrələr orada da nöqtələrlədir. Köçübsə və ya vəsiqəsini dəyişibsə, bunu da oradan özü bildirir.",
+          ru: "Личное дело хранится зашифрованным ключом компании. Его ведут отдел кадров и администратор, а своё личное дело меняете не вы, а администратор. Сотрудник видит свои данные в телефоне — скрытые номера там тоже точками. Переехал или сменил удостоверение — сообщает оттуда сам.",
+          en: "The personal file is kept encrypted with the company's key. HR and administrators keep it; your own file is changed by an administrator, not by you. The employee sees their details on the phone — the hidden numbers are dots there too. If they move or change a document, they report it from there themselves.",
         },
         do: async (p, l, h) => { await h.hover([CARD_TILE("person")]); await h.holdUntil(0.48); const phone = await phoneOf(p, h, l, "aynur"); await phone.come(); await phone.press("kabinet-tile-me"); await phone.waitFor("[data-testid^='kabinet-my-data']"); await h.holdUntil(0.97); await phone.away(); },
       },

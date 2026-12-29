@@ -1,8 +1,9 @@
 /**
  * What a phone answers and a page cannot, for the people of the film. `?person=` keeps every phone's own storage apart:
- * Rauf's and Aynur's stand side by side in one browser. The place is the office door, the camera sees the code on it.
+ * Rauf's and Aynur's stand side by side in one browser. The place is the office door, the camera sees the code on it —
+ * or takes a picture, `film.photo`, a drawn one, which the application then keeps, shows and sends as its own file.
  */
-import { useEffect } from "react"
+import { forwardRef, useEffect, useImperativeHandle } from "react"
 import jsQR from "jsqr"
 
 const query = new URLSearchParams(location.search), person = query.get("person") || "phone", prefix = `time-phone:${person}:`
@@ -21,7 +22,7 @@ const storage = {
 
 // The film's own page tells the phone what was tapped on it (a notification) and what the camera sees.
 const film = (window.film = {
-  opened: null, qr: null, online: true, place: { latitude: 40.4093, longitude: 49.8671, accuracy: 12 },
+  opened: null, qr: null, photo: null, online: true, place: { latitude: 40.4093, longitude: 49.8671, accuracy: 12 },
   /** The network goes and comes back. */
   connect(on) { film.online = on; for (const listen of listeners) listen(network()) },
   /** A notification was tapped: the application comes back to the front and opens what it names. */
@@ -57,7 +58,15 @@ export const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZon
 export const findBestLanguageTag = () => ({ languageTag: query.get("lang") || "az", isRTL: false })
 export const { init, wrap, captureException, captureMessage, addBreadcrumb, setUser, setTag, setContext, withScope, addEventListener, useNetInfo } = answers
 export const reactNavigationIntegration = () => ({}), Severity = {}, WebView = () => null
-export const CachesDirectoryPath = "/", DocumentDirectoryPath = "/", exists = async () => false, mkdir = async () => {}, unlink = async () => {}, readFile = async () => "", writeFile = async () => {}
+/** The phone's files, by path: what the camera took and the copies the application made of it. */
+const files = new Map(), plain = (path) => String(path).replace(/^file:\/\//, "")
+export const fileOf = (path) => files.get(plain(path)) ?? null
+export const DocumentDirectoryPath = "/files", CachesDirectoryPath = "/cache", TemporaryDirectoryPath = "/tmp"
+export const exists = async (path) => files.has(plain(path)) || !/\.\w+$/.test(path)
+export const mkdir = async () => {}, unlink = async (path) => { files.delete(plain(path)) }, readDir = async () => []
+export const copyFile = async (from, to) => { files.set(plain(to), fileOf(from)) }, moveFile = async (from, to) => { files.set(plain(to), fileOf(from)); files.delete(plain(from)) }
+export const stat = async (path) => ({ size: Math.round((fileOf(path)?.length ?? 0) * 0.75), isFile: () => true }), readFile = async (path) => fileOf(path)?.split(",")[1] ?? "", writeFile = async (path, base64) => { files.set(plain(path), `data:image/jpeg;base64,${base64}`) }
+Object.assign(answers, { DocumentDirectoryPath, CachesDirectoryPath, TemporaryDirectoryPath, exists, mkdir, unlink, readDir, copyFile, moveFile, stat, readFile, writeFile })
 
 /** The camera: it is given a picture of what stands before it and reads the code in it, as the telephone's own does. */
 async function read(picture) {
@@ -67,11 +76,15 @@ async function read(picture) {
   return jsQR(paper.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data ?? null
 }
 export const useCameraDevice = () => ({ id: "back" }), useCameraPermission = () => ({ hasPermission: true, requestPermission: async () => true }), useCodeScanner = (scanner) => scanner
-export function Camera({ codeScanner, isActive, testID }) {
+let shots = 0
+/** With `codeScanner` it reads the code before it; otherwise it fills the screen and waits for the button. */
+export const Camera = forwardRef(function Camera({ codeScanner, isActive, testID }, ref) {
+  useImperativeHandle(ref, () => ({ takePhoto: async () => { const path = `/cache/shot-${++shots}.jpg`; files.set(path, film.photo); return { path, width: 900, height: 1200 } } }))
   useEffect(() => {
-    if (!isActive || !film.qr) return undefined
-    const seen = setTimeout(async () => { const value = await read(film.qr).catch(() => null); if (value) codeScanner?.onCodeScanned?.([{ type: "qr", value }]) }, 2400)
+    if (!codeScanner || !isActive || !film.qr) return undefined
+    const seen = setTimeout(async () => { const value = await read(film.qr).catch(() => null); if (value) codeScanner.onCodeScanned?.([{ type: "qr", value }]) }, 2400)
     return () => clearTimeout(seen)
   }, [isActive])
-  return <div data-testid={testID} className="film-camera">{film.qr && <img alt="" src={film.qr} />}</div>
-}
+  const picture = codeScanner ? film.qr : film.photo
+  return <div data-testid={testID} className={codeScanner ? "film-camera" : "film-camera whole"}>{picture && <img alt="" src={picture} />}</div>
+})
