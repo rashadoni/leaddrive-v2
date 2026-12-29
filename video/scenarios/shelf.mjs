@@ -1,5 +1,5 @@
 /**
- * The shelves: what is running out, goods read by their barcode and their labels, goods kept for a customer (ERP cards 047c, 047e, 047f).
+ * The shelves: what is running out, goods read by their barcode and their labels, goods kept for a customer (ERP cards 047c, 047e, 047f), prices (047g).
  *
  * Filmed on the trading company of «Anbar»; its busy last week, its barcodes and what is promised come from scripts/help-video/shelf-film-seed.mjs. Names and quantities
  * in the words and the selectors are the seed's, counted for the days from the 28th to the 31st of December.
@@ -23,6 +23,8 @@ const v = (az, ru, en) => ({ az, ru, en });
 
 const SHORT = (name) => `${tid("supply-list")} li:has-text('${name}')`;
 const PARTY = (name) => `${tid("usual-parties")} button:has-text('${name}')`;
+const PRICE = (name) => `${tid("price-rows")} li:has-text('${name}')`;
+const RISE = (name) => `${tid("rise-cards")} > section:has-text('${name}')`;
 const COFFEE = "4760012000257", BEANS = "4760012000479";
 
 export default {
@@ -202,6 +204,59 @@ export default {
           "Программа остановила продажу и сказала, для кого отложено. Выбор за вами: продать столько, сколько свободно, или договориться с клиентом и освободить его товар.",
           "The program has stopped the sale and says whom the goods are kept for. The choice is yours: sell as many as are free, or agree with the customer and let the goods go."),
         do: async (p, l, h) => { await press(p, h, tid("step-next")); await waitFor(p, tid("step-post")); await press(p, h, tid("step-post")); await waitFor(p, tid("kept-for-others")); await h.holdUntil(0.4); await show(p, h, tid("kept-for-others")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // ── Qiymətlər (card 047g; the example — shelf-film-seed.mjs … dearer) ──
+  "warehouse-prices": {
+    route: "/warehouse/prices", title: v("Qiymətlər: mal bahalaşanda nə edək?", "Цены: что делать, когда закупка подорожала", "Prices: What to Do When Goods Cost More"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: PRICE("Qəhvə dənəli"),
+        voice: v("Hər malın qiymətində iki hissə var: onu neçəyə almısınız və satışdan sizə nə qalır. Zolaq məhz bunu göstərir. Yuxarıdakı başlıq isə xəbərdarlıq edir: iki mal alışda bahalaşıb, siz isə onları köhnə qiymətə satırsınız.",
+          "В цене каждого товара две части: за сколько вы его купили и сколько остаётся вам. Полоска показывает как раз это. А заголовок предупреждает: два товара подорожали в закупке, а вы продаёте их по старой цене.",
+          "The price of every item has two parts: what you paid for it and what stays with you. The bar shows exactly that. And the heading warns you: two items have become dearer to buy, while you sell them at the old price."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, PRICE("Qəhvə dənəli")); await h.holdUntil(0.56); await show(p, h, tid("prices-title")); await h.holdUntil(0.94); await press(p, h, tid("prices-rise")); },
+      },
+      {
+        ready: tid("rise-cards"),
+        voice: v("Hər mal üçün üç sətir var: əvvəl nə qalırdı, indi nə qalır və yeni qiymətlə nə qalacaq. Yeni qiyməti proqram özü təklif edir: payınız əvvəlki kimi qalsın.",
+          "Для каждого товара три строки: сколько оставалось раньше, сколько остаётся сейчас и сколько будет с новой ценой. Новую цену программа предлагает сама, чтобы ваша доля осталась прежней.",
+          "There are three lines for each item: what used to stay with you, what stays now, and what will stay at the new price. The program suggests the new price itself, so that your share is the same as before."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, `${RISE("Qəhvə dənəli")} dl`); await h.holdUntil(0.6); await show(p, h, `${RISE("Qəhvə dənəli")} input`); await h.holdUntil(0.94); },
+      },
+      {
+        voice: v("Razı deyilsinizsə, qiyməti özünüz dəyişin və ya «Qalsın» basın. Üyüdülmüş qəhvəni on qəpik qaldıraq. Sonra gün seçirik: bu gündən, sabahdan və ya yeni aydan. Və təsdiqləyirik.",
+          "Не согласны — измените цену сами или нажмите «Оставить». Молотый кофе поднимем ещё немного. Потом выбираем день: с сегодня, с завтра или с нового месяца. И подтверждаем.",
+          "If you do not agree, change the price yourself or press Keep. Let us raise the ground coffee a little more. Then we choose the day: from today, from tomorrow or from the new month. And we confirm."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await press(p, h, `${RISE("Qəhvə üyüdülmüş")} [data-testid$='-more']`); await h.holdUntil(0.56); await show(p, h, tid("rise-foot")); await h.holdUntil(0.88); await press(p, h, tid("rise-write")); await waitFor(p, tid("prices-written")); },
+      },
+      {
+        voice: v("Yeni qiymətlər işləyir. Kassa da, satış da onları özü götürəcək. Yalnız rəfdəki etiketlər köhnə qalıb: onları elə buradan çap etmək olar. Keçmiş satışlar isə olduğu kimi qalır.",
+          "Новые цены работают. И касса, и продажа возьмут их сами. Старыми остались только этикетки на полке: их можно напечатать прямо отсюда. А прошлые продажи остаются какими были.",
+          "The new prices are in force. Both the till and a sale take them by themselves. Only the labels on the shelf are old: you can print them right from here. And past sales stay as they were."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.12); await show(p, h, tid("prices-written")); await h.holdUntil(0.5); await show(p, h, tid("written-labels")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Topdan alan müştəriləriniz də var. Onlara ayrı qiymət açaq: adı «Topdan», pərakəndədən on faiz ucuz. Sağda dərhal nümunə görünür: mal neçəyə olacaq və sizə nə qalacaq.",
+          "У вас есть и оптовые покупатели. Заведём для них отдельную цену: название «Topdan», на десять процентов дешевле розницы. Справа сразу пример: сколько будет стоить товар и сколько останется вам.",
+          "You also have customers who buy wholesale. Let us make a price for them: its name is Topdan, ten per cent below retail. On the right there is an example at once: what an item will cost and what will stay with you."),
+        do: async (p, l, h) => { await go(p, "/warehouse/prices/kinds/new", tid("kind-name")); await h.holdUntil(0.2); await type(p, h, tid("kind-name"), "Topdan", 0.4); await h.holdUntil(0.5); await show(p, h, tid("percent")); await h.holdUntil(0.74); await show(p, h, tid("kind-example")); await h.holdUntil(0.95); await press(p, h, tid("kind-save")); },
+      },
+      {
+        ready: tid("kind-customers"),
+        voice: v("İndi bu qiymətə alanları əlavə edirik: «Dəniz Otel». Qalan hamı pərakəndə qiymətə alacaq.",
+          "Теперь добавим тех, кто покупает по этой цене: «Дениз Отель». Все остальные будут покупать по розничной.",
+          "Now we add who buys at this price: Deniz Hotel. Everybody else will buy at the retail price."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await type(p, h, tid("customer-search"), "Dəniz", 0.4); await waitFor(p, `${tid("customers-found")} button`); await h.holdUntil(0.52); await press(p, h, `${tid("customers-found")} button`); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Yoxlayaq. «Dəniz Otel»ə satış yazırıq və qəhvəni seçirik. Qiyməti heç kim xatırlamalı deyil: topdan qiyməti sətirdə özü durdu.",
+          "Проверим. Пишем продажу «Дениз Отелю» и выбираем кофе. Помнить цену никому не нужно: оптовая встала в строку сама.",
+          "Let us check. We write a sale to Deniz Hotel and choose the coffee. Nobody has to remember the price: the wholesale one stood in the line by itself."),
+        do: async (p, l, h) => { await go(p, "/warehouse/sales/new", `${tid("usual-parties")} button`); await press(p, h, PARTY("Dəniz")); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await h.holdUntil(0.5); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await waitFor(p, tid("sale-kind")); await h.holdUntil(0.72); await show(p, h, tid("sale-kind")); await h.holdUntil(0.95); },
       },
     ],
   },

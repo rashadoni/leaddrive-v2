@@ -58,7 +58,7 @@ for (let after = null, turn = 0; turn < 50; turn += 1) {
   after = counted.next;
 }
 
-const group = await api("POST", "/api/v1/warehouse/nomenclature-groups", { name: "Hədiyyə qutuları" });
+const groupOf = async (name) => { const made = await api("POST", "/api/v1/warehouse/nomenclature-groups", { name }); return (made.group ?? made.row ?? made).id; };
 /** Every item of the company: the list answers one folder at a time. */
 const shelfOf = async () => { const root = await api("GET", "/api/v1/warehouse/nomenclature"), rows = [...root.items]; for (const one of root.folders) rows.push(...(await api("GET", `/api/v1/warehouse/nomenclature?folder=${one.id}`)).items); return rows; };
 const goods = Object.fromEntries((await shelfOf()).map((one) => [one.name, one.id]));
@@ -67,9 +67,9 @@ const item = async (name, erpKind, unit, more = {}) => {
   goods[name] = (made.item ?? made).id;
 };
 await item("Karton qutu", "goods", "ədəd", { price: 0.9, purchasePrice: 0.6 });
-const making = { nomenclatureGroupId: (group.group ?? group.row ?? group).id };
-await item("Hədiyyə qutusu «Səhər»", "product", "ədəd", { ...making, price: 24 });
-await item("Çay dəsti «Axşam»", "product", "ədəd", { ...making, price: 18 });
+// A group each: the materials of one are not shared with the other.
+await item("Hədiyyə qutusu «Səhər»", "product", "ədəd", { nomenclatureGroupId: await groupOf("Hədiyyə qutuları"), price: 24 });
+await item("Çay dəsti «Axşam»", "product", "ədəd", { nomenclatureGroupId: await groupOf("Çay dəstləri"), price: 18 });
 
 // The boxes came yesterday, fifty of them.
 const receipts = listOf(await api("GET", "/api/v1/warehouse/documents/receipt"), "documents", "items");

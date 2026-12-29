@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * The shelves of «Nümunə Ticarət MMC» for three films of video/scenarios/shelf.mjs.
+ * The shelves of «Nümunə Ticarət MMC» for four films of video/scenarios/shelf.mjs.
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/shelf-film-seed.mjs <http://localhost:port> shelf|kept
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/shelf-film-seed.mjs <http://localhost:port> shelf|kept|dearer
  *
  *   shelf — «warehouse-supply» and «warehouse-labels»: a busy last week, so two kinds of goods run out before new ones could arrive and a third has a day left;
  *           one is asked for already. Coffee and tea have their barcodes, the olive oil has none.
  *   kept  — «warehouse-reserved»: the same week, and some of the tea and the honey is promised to two customers; the black tea has come.
+ *   dearer — «warehouse-prices»: the coffee has come again and costs more than before; its selling prices are still the old ones.
  *
  * Run after `warehouse-film-seed.mjs <address> month`, on the same stand and before its database is saved. Everything goes through the application's own API; only
  * the module is switched on in the database. Local stands only.
@@ -17,7 +18,7 @@ const [base = "", stage = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw new Error("DATABASE_URL must be a local database");
-if (!["shelf", "kept"].includes(stage)) throw new Error("shelf or kept");
+if (!["shelf", "kept", "dearer"].includes(stage)) throw new Error("shelf, kept or dearer");
 const SLUG = "numune-ticaret", EMAIL = "anbar@numune.example";
 
 const jar = new Map();
@@ -68,6 +69,12 @@ const post = (kind, head, date, number, rows) => api("POST", `/api/v1/warehouse/
 
 const coffee = await like("receipt", "Kofe"), cafe = await like("sale", "Sahil"), hotel = await like("sale", "Dəniz"), garden = await like("sale", "Bağ");
 const main = coffee.warehouseId, shop = listOf(await api("GET", "/api/v1/warehouse/warehouses"), "warehouses", "items").find((one) => one.id !== main).id;
+if (stage === "dearer") {
+  await post("receipt", coffee, `${day(-1)}T10:15:00`, "MT261228000512", [["Qəhvə dənəli 1 kq", 60, "16.10"], ["Qəhvə üyüdülmüş 250 q", 120, "4.70"]]);
+  const { counts } = await api("GET", "/api/v1/warehouse/prices");
+  console.log(JSON.stringify({ organization: SLUG, stage, counts }));
+  process.exit(0);
+}
 await post("receipt", coffee, "2026-12-05T10:15:00", "MT261205000431", [["Kağız stəkan 200 ml", 500, "0.05"]]);
 // The week before the New Year: the cafés and the hotel take more than in the whole month.
 await post("sale", { ...cafe, warehouseId: main }, "2026-12-25T11:20:00", "MT261225000145", [["Kağız stəkan 200 ml", 2100, "0.09"], ["Qəhvə üyüdülmüş 250 q", 100, "6.50"]]);
