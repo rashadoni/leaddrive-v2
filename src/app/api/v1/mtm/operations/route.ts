@@ -11,7 +11,7 @@ type OperationsThread = {
   subject: string | null
   lastMessageAt: Date
   createdByUserId: string | null
-  participants: Array<{ role: string; agent: { id: string; name: string; role: string } }>
+  participants: Array<{ role: string; lastReadAt?: Date | null; agent: { id: string; name: string; role: string } }>
   messages: Array<{
     id: string
     senderAgentId: string | null
@@ -124,6 +124,7 @@ export const GET = withMtmRlsAuth("mtm", "read", async (_req, auth) => {
             orderBy: { joinedAt: "asc" },
             select: {
               role: true,
+              lastReadAt: true,
               agent: { select: { id: true, name: true, role: true } },
             },
           },
@@ -223,6 +224,18 @@ export const GET = withMtmRlsAuth("mtm", "read", async (_req, auth) => {
             ...thread,
             lastMessage,
             messages: undefined,
+            // Who has read the last message, by name — «Alıcılar: 1» named nobody and said nothing of reading,
+            // though the card promises it (audit 2026-12-28). Read = a READ or ACKNOWLEDGED receipt, or the
+            // thread opened after the message was sent.
+            reading: lastMessage ? (() => {
+              const receipts = new Set(lastMessage.receipts
+                .filter((receipt) => receipt.type === "READ" || receipt.type === "ACKNOWLEDGED")
+                .map((receipt) => receipt.agentId))
+              const readBy = (participant: OperationsThread["participants"][number]) => receipts.has(participant.agent.id)
+                || (participant.lastReadAt != null && new Date(participant.lastReadAt).getTime() >= new Date(lastMessage.sentAt).getTime())
+              const recipients = thread.participants.filter((participant) => participant.agent.id !== lastMessage.senderAgentId)
+              return { total: recipients.length, read: recipients.filter(readBy).length, unread: recipients.filter((participant) => !readBy(participant)).map((participant) => participant.agent.name) }
+            })() : null,
             acknowledgement: lastMessage?.acknowledgementRequired
               ? {
                   required: thread.participants.length,
