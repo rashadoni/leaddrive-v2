@@ -2,6 +2,7 @@
  * How a supplier order stands and what to do with it now. The words and the buttons of the card follow from here
  * (`order-hero.tsx`); a new state or a new button belongs in this file. The statuses themselves — `lib/procurement/order-status.ts`.
  */
+import type { SupplierBlock } from "@/lib/procurement/supplier-card/rules"
 import type { Hint } from "@/components/procurement/budget/purpose"
 import { CANCELLABLE_STATUSES, CLOSED_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, RECEIVABLE_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 
@@ -21,6 +22,9 @@ export interface OrderDetail {
   files?: { id: string; name: string; size: number }[]
   expectedDeliveryAt: string | null; late: boolean; dealChangedAt: string | null; note: string | null; cancelReason: string | null; createdById: string | null
   supplier: { id: string; name: string; email: string | null; phone: string | null }
+  /** Why the company will not order from this supplier. */
+  supplierBlock?: SupplierBlock | null
+  qualityMark?: number | null; qualityNote?: string | null
   /** This person approved an earlier step and somebody else can take this one. */
   anotherPerson?: boolean
   /** Names of the people of the chain and the history, by id. */
@@ -103,10 +107,12 @@ export function wayOf(order: OrderDetail): { current: number; at: (string | null
 }
 
 /** What to say about a refusal of the server, instead of its English: a key of `procurement.orderCard.refused`. */
-export function refusalKey(status: number, code?: string | null): "right" | "notYours" | "moved" | "empty" | "over" | "other" {
+export function refusalKey(status: number, code?: string | null): "right" | "notYours" | "moved" | "empty" | "over" | "supplierClosed" | "supplierNew" | "other" {
   if (code === "NOT_YOUR_STEP") return "notYours"
   if (status === 403) return "right"
   if (code === "EMPTY_ORDER") return "empty"
   if (code === "OVER_RECEIPT") return "over"
+  if (code === "SUPPLIER_CLOSED") return "supplierClosed"
+  if (code === "SUPPLIER_NOT_APPROVED") return "supplierNew"
   return code && ["STALE", "BAD_TRANSITION", "NOT_EDITABLE", "ORDER_CLOSED", "NOT_APPROVED", "NO_PENDING_STEP", "NOT_RECEIVABLE", "NOT_SENT", "FOREIGN_LINE"].includes(code) ? "moved" : "other"
 }

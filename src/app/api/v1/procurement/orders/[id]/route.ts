@@ -5,6 +5,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { EDITABLE_STATUSES, CLOSED_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
+import { supplierBlocks } from "@/lib/procurement/supplier-card/block"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { ORDER_DETAIL_INCLUDE, isLate, orderLines, orderTotal, presentOrder, recordOrderEvent } from "@/lib/procurement/orders"
 import { fileCard } from "@/lib/procurement/inquiry/store"
@@ -39,7 +40,8 @@ export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, user
   const department = order.departmentId ? await prisma.procurementDepartment.findFirst({ where: { id: order.departmentId, organizationId: orgId }, select: { id: true, name: true } }) : null
   // Whoever approves reads why it was sent above the budget.
   const above = canSeeProcurementCosts(role) && order.status === "pending_approval" ? await prisma.procurementBudgetEvent.findFirst({ where: { organizationId: orgId, orderId: id, kind: "over", createdAt: { gte: order.submittedAt ?? order.createdAt } }, orderBy: { createdAt: "desc" }, select: { amount: true, reason: true } }) : null
-  const data = { ...shown, overBudget: above && { sum: Number(above.amount), reason: above.reason }, department, budget: budget && { ...budget, sum: order.status === "pending_approval" ? null : await approvalAmount(orgId, Number(order.totalAmount), order.currency) }, linked: Boolean(supplierToken), files: files.map(fileCard), late: isLate(order), people, anotherPerson }
+  const supplierBlock = undecided ? (await supplierBlocks(prisma, orgId, [order.supplierId], (await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }))?.settings)).get(order.supplierId) ?? null : null
+  const data = { ...shown, supplierBlock, overBudget: above && { sum: Number(above.amount), reason: above.reason }, department, budget: budget && { ...budget, sum: order.status === "pending_approval" ? null : await approvalAmount(orgId, Number(order.totalAmount), order.currency) }, linked: Boolean(supplierToken), files: files.map(fileCard), late: isLate(order), people, anotherPerson }
   return NextResponse.json({ success: true, data: canSeeProcurementCosts(role) ? data : withoutPrices(data) })
 })
 

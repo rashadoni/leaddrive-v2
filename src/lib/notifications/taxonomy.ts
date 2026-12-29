@@ -146,6 +146,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   phone_order:      "deals",
   purchase_order:   "procurement",
   procurement_tender: "procurement",
+  procurement_supplier: "procurement",
   purchase_request: "purchase-requests",
   // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
   // worker's own list, where its two buttons are.
@@ -367,6 +368,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.tender.ended",            entityType: "procurement_tender" },
     { kind: "procurement.tender.question",         entityType: "procurement_tender" },
     { kind: "procurement.tender.pause_over",       entityType: "procurement_tender" },
+    { kind: "procurement.paper.sent",              entityType: "procurement_supplier" },
+    { kind: "procurement.paper.expiring",          entityType: "procurement_supplier" },
     { kind: "procurement.supplier.confirmed",          entityType: "purchase_order" },
     { kind: "procurement.supplier.other_day",          entityType: "purchase_order" },
     { kind: "procurement.supplier.refused",            entityType: "purchase_order" },

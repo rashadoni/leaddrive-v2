@@ -318,6 +318,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["procurement/requests/[id]", "One purchase request", () => import("@/app/api/v1/procurement/requests/[id]/route")],
     ["procurement/requests/[id]/inquiries", "Suppliers asked for prices for one request", () => import("@/app/api/v1/procurement/requests/[id]/inquiries/route")],
     ["procurement/suppliers", "Suppliers", () => import("@/app/api/v1/procurement/suppliers/route"), { filters: "search status limit" }],
+    ["procurement/suppliers/[id]", "One supplier: the decision, papers, tax check, rating, agreed prices, orders", () => import("@/app/api/v1/procurement/suppliers/[id]/route")],
     ["procurement/reports", "Purchases for a period (YYYY-MM-DD)", () => import("@/app/api/v1/procurement/reports/route"), { filters: "from to" }],
     ["procurement/tenders", "Sealed tenders", () => import("@/app/api/v1/procurement/tenders/route"), { filters: "request" }],
     ["procurement/tenders/[id]", "One tender; prices only after the envelopes are opened", () => import("@/app/api/v1/procurement/tenders/[id]/route")],

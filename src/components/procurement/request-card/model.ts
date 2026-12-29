@@ -1,3 +1,4 @@
+import type { AgreedOffer } from "@/lib/procurement/supplier-card/store"
 import type { TenderRow } from "@/lib/procurement/tender/store"
 
 /**
@@ -25,6 +26,8 @@ export interface RequestDetail {
   tender?: TenderRow | null
   /** From which sum the company wants a tender. */
   tenderFrom?: number | null
+  /** Suppliers whose agreed prices cover every line. */
+  agreed?: AgreedOffer[]
   /** The company's own currency. */
   currency?: string
 }

@@ -9,7 +9,7 @@ import { dayInputValue } from "@/components/procurement/format"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { RecordWay } from "@/components/record-card/way"
 import { cn } from "@/lib/utils"
-import { WAY, bandActs, dateNeedsReason, isClosed, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
+import { WAY, bandActs, dateNeedsReason, isClosed, isEditable, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
 
 /** What is asked inside the band before it is done. */
 export type OrderAsk = "reject" | "cancel" | "date" | "budget" | "tender"
@@ -106,7 +106,7 @@ export function OrderHero({ order, may, me, busy, asking, short, onAsk, onYes, o
           <div className="flex items-center gap-3.5">
             <span aria-hidden className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-2xl bg-[#ffdcc4] text-[#7a2c03]"><Truck className="h-6 w-6" /></span>
             <div className="min-w-0">
-              <h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]" data-testid="order-title">{order.supplier.name}</h1>
+              <h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]" data-testid="order-title"><Link href={`/procurement/suppliers/${order.supplier.id}`} className="underline-offset-4 hover:underline">{order.supplier.name}</Link></h1>
               <p className="mt-0.5 text-sm text-[#dcc9ba] [overflow-wrap:anywhere]">
                 {order.number}{order.revision > 1 && ` · ${td("revision", { n: order.revision })}`}
                 {order.request && <> · {mayOpenRequest ? <Link href={`/procurement/requests/${order.request.id}`} className="font-medium text-[#ffcfae] underline-offset-4 hover:underline">{t("request", { number: order.request.number })}</Link> : t("request", { number: order.request.number })}</>}
@@ -129,6 +129,7 @@ export function OrderHero({ order, may, me, busy, asking, short, onAsk, onYes, o
             <p className={cn("mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]", ["late", "changed", "rejected", "refused", "other_day"].includes(group) && "text-[#ffb3a8]")} data-testid="order-state">{t(`state.${group}`)}</p>
             <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]" data-testid="order-sub">{sub}</p>
             {order.dealChangedAt && group !== "changed" && !closed && <p className="font-semibold text-[#ffb3a8]" data-testid="order-deal-changed">{tc("dealChanged")}</p>}
+            {order.supplierBlock && isEditable(order) && <p className="font-semibold text-[#ffb3a8]" data-testid="order-supplier-block">{t(order.supplierBlock === "SUPPLIER_CLOSED" ? "supplierClosed" : "supplierNew")} <Link href={`/procurement/suppliers/${order.supplier.id}`} className="underline underline-offset-4">{t("openSupplier")}</Link></p>}
             {buttons.length > 0 && <div className="mt-2 flex flex-wrap gap-2.5">{buttons}</div>}
           </>}
         </div>

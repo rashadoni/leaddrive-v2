@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { canSeeProcurementCosts, notFound } from "@/lib/procurement/access"
+import { canSeeProcurementCosts, canWriteProcurement, notFound } from "@/lib/procurement/access"
 import { isSealedFile } from "@/lib/procurement/tender/store"
 import { fileResponse, openProcurementFile, removeProcurementFiles } from "@/lib/procurement/files"
 
-/** One file of purchasing. What a supplier attached holds their prices: only for those who see prices. */
+/** One file of purchasing. What a supplier attached holds their prices: only for those who see prices; their papers — for those who buy. */
 type Ctx = { params: Promise<{ id: string }> }
 
 export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, role }, { params }: Ctx) => {
   const row = await prisma.procurementFile.findFirst({ where: { id: (await params).id, organizationId: orgId } })
-  if (!row || (!row.requestId && !canSeeProcurementCosts(role))) return notFound()
+  if (!row || (row.paperId ? !canWriteProcurement(role) : !row.requestId && !canSeeProcurementCosts(role))) return notFound()
   // What came with an envelope of a tender stays closed as long as the envelope does.
   if (row.inviteId && await isSealedFile(orgId, row.inviteId)) return notFound()
   return fileResponse(row, await openProcurementFile(orgId, row.fileName))

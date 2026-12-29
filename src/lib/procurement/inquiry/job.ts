@@ -9,6 +9,7 @@ import { procurementNumber } from "@/lib/procurement/numbering"
 import { notifyProcurement } from "@/lib/procurement/notify"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { tellPausesOver, tenderEnded } from "@/lib/procurement/tender/job"
+import { tellPapersExpiring } from "@/lib/procurement/supplier-card/job"
 import { reminderDue } from "./rules"
 import { writeToSupplier } from "./store"
 
@@ -39,6 +40,7 @@ export async function runSupplierInquiries(now = new Date()): Promise<{ closed: 
   }
 
   await tellPausesOver(now)
+  await tellPapersExpiring(now)
 
   const silent: { id: string; organizationId: string; answeredAt: Date | null; declinedAt: Date | null; emailedAt: Date | null; remindedAt: Date | null; reminders: number; inquiry: { status: string; dueAt: Date } }[] = await prisma.supplierInquiryInvite.findMany({
     where: { answeredAt: null, declinedAt: null, emailedAt: { not: null }, reminders: { lt: 2 }, inquiry: { status: "open", kind: { in: ["open", "sealed"] }, dueAt: { gt: now } } },

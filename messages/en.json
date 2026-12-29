@@ -35907,7 +35907,9 @@
       "procurement_supplier_shipped": "A supplier shipped the goods",
       "procurement_tender_ended": "The time of a tender is over",
       "procurement_tender_question": "A question in a tender",
-      "procurement_tender_pause_over": "The order of a tender can be made"
+      "procurement_tender_pause_over": "The order of a tender can be made",
+      "procurement_paper_sent": "A supplier sent their papers",
+      "procurement_paper_expiring": "A supplier's paper runs out"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -43689,7 +43691,10 @@
       "tenderOffer": "A large purchase?",
       "tenderOfferText": "In a tender prices come in sealed envelopes: nobody sees them before the time.",
       "tenderWanted": "This sum needs a tender",
-      "tenderWantedText": "The company buys from {sum} by tender."
+      "tenderWantedText": "The company buys from {sum} by tender.",
+      "agreedTitle": "The prices are agreed already",
+      "agreedText": "Every line has an agreed price. You can order without asking for prices.",
+      "agreedOrder": "Order"
     },
     "requestDetail": {
       "send": "Send to purchasing",
@@ -43847,7 +43852,9 @@
         "moved": "Someone else has already changed the order. This is how it stands now.",
         "empty": "The order has no total: write the prices first.",
         "over": "No more than what is still due can be received.",
-        "other": "Could not save. Try again."
+        "other": "Could not save. Try again.",
+        "supplierClosed": "This supplier is closed.",
+        "supplierNew": "Approve the supplier first."
       },
       "samePerson": "You have already approved one step of this order. The next one is for another person.",
       "toWarehouse": "Receive onto the warehouse",
@@ -43861,7 +43868,10 @@
         "shipped": "The supplier shipped the goods",
         "file": "The supplier attached a file"
       },
-      "noTender": "Sent without a tender"
+      "noTender": "Sent without a tender",
+      "supplierClosed": "This supplier is closed, the order will not go.",
+      "supplierNew": "The supplier is not approved yet, the order will not go.",
+      "openSupplier": "Open the card"
     },
     "orderDetail": {
       "sendTitle": "Send to supplier",
@@ -44138,7 +44148,8 @@
         "TOO_MANY_SUPPLIERS": "No more than 30 suppliers in one asking.",
         "REQUEST_NOT_OPEN": "This request is already closed.",
         "RIGHT": "You are not allowed to do this.",
-        "FAILED": "It did not work. Try again."
+        "FAILED": "It did not work. Try again.",
+        "SUPPLIER_CLOSED": "One of the chosen suppliers is closed."
       }
     },
     "orderLink": {
@@ -44683,7 +44694,9 @@
         "WEIGHTS": "The weights must make 100%.",
         "FORBIDDEN": "You may not do this.",
         "NOT_FOUND": "Not found.",
-        "OTHER": "It did not work. Try again."
+        "OTHER": "It did not work. Try again.",
+        "SUPPLIER_CLOSED": "The winner is closed as a supplier. Choose another or open their card.",
+        "SUPPLIER_NOT_APPROVED": "The winner is not approved yet. Approve them on their card first."
       },
       "form": {
         "title": "New tender",
@@ -44773,6 +44786,232 @@
         "save": "Save",
         "back": "Back",
         "saved": "Saved"
+      }
+    },
+    "supplierCard": {
+      "back": "Suppliers",
+      "missing": "This supplier was not found.",
+      "failed": "The card did not open.",
+      "again": "Try again",
+      "no": "Close",
+      "save": "Save",
+      "edit": "Edit",
+      "noFacts": "No VÖEN yet",
+      "noContact": "No contacts yet",
+      "paperEnds": "A paper runs out",
+      "ordersCount": "{count, plural, =0 {no orders} one {# order} other {# orders}}",
+      "rating": "Rating",
+      "tooFew": "Stars appear after three orders",
+      "spend": "Bought in 12 months",
+      "contact": "Contacts",
+      "orders": "Orders",
+      "noOrders": "No orders yet.",
+      "noVoen": "Tax check",
+      "noVoenText": "Write the VÖEN and we will check the company in the registry with one press.",
+      "why": "Reason",
+      "whyYes": "Why do you agree all the same?",
+      "papers": "Papers",
+      "noPapers": "No papers yet. Ask the supplier: they open the link and send them themselves.",
+      "add": "Add it myself",
+      "ask": "Ask for papers",
+      "askTitle": "Which papers do we ask for?",
+      "askText": "The supplier opens the link, takes a photo and sends it.",
+      "addTitle": "Which paper is it?",
+      "otherName": "Name of the paper",
+      "pickPaper": "Choose at least one paper.",
+      "mailTo": "Where does the letter go?",
+      "letterLang": "Language of the letter",
+      "untilWhen": "Does it have an end?",
+      "endless": "No end",
+      "hasEnd": "It has a last day",
+      "sendLetter": "Send the letter",
+      "makeLink": "Make a link",
+      "pickFile": "Choose the file",
+      "dropPaper": "{name}: delete",
+      "dropSure": "Delete “{name}” together with its file?",
+      "sentAt": "Sent: {when}",
+      "addedAt": "Added: {when}",
+      "waiting": "Waiting",
+      "validTo": "until {day}",
+      "endedOn": "ran out on {day}",
+      "accept": "Accept",
+      "refuse": "Send back",
+      "whyBack": "What is wrong?",
+      "sendBack": "Send back and write",
+      "openedAt": "Opened the link: {when}",
+      "mailedAt": "The letter went: {when}",
+      "linkText": "Send the link yourself",
+      "copy": "Copy the link",
+      "copied": "The link is copied",
+      "copyByHand": "Copy the link from here",
+      "whatsapp": "Hello! Please send your papers from this page, no registration is needed: {link}",
+      "prices": "Agreed prices",
+      "pricesText": "Agree once, then order with one press.",
+      "newPrice": "Write a price",
+      "noPrices": "No agreed prices yet.",
+      "fromBought": "What you bought before: press and agree",
+      "priceName": "What do we buy?",
+      "priceUnit": "Unit",
+      "unitHint": "pcs",
+      "priceSum": "Price with VAT",
+      "priceUntil": "Until when?",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "currency": "Currency",
+      "savePrice": "Save",
+      "needName": "Write what you buy.",
+      "needPrice": "Write the price.",
+      "renew": "Renew",
+      "less": "Less",
+      "more": "More",
+      "howMany": "{name}: quantity",
+      "dropPrice": "{name}: remove the price",
+      "chosen": "{count, plural, one {# line} other {# lines}}",
+      "makeOrder": "Make the order",
+      "quality": "How were the goods?",
+      "qualityText": "Your answer goes into the supplier's stars.",
+      "qualityKept": "Kept. Press another answer to change it.",
+      "whatWrong": "What was wrong?",
+      "mark": {
+        "3": "Good",
+        "2": "So-so",
+        "1": "Bad"
+      },
+      "lang": {
+        "az": "Azerbaijani",
+        "ru": "Russian",
+        "en": "English"
+      },
+      "paper": {
+        "registration": "Registration",
+        "tax": "Tax registration (VÖEN)",
+        "licence": "Licence",
+        "certificate": "Quality certificate",
+        "bank": "Bank details",
+        "contract": "Contract",
+        "other": "Another paper"
+      },
+      "state": {
+        "wanted": "Waiting",
+        "fresh": "To look at",
+        "refused": "Sent back",
+        "ok": "In order",
+        "expiring": "Runs out soon",
+        "expired": "Ran out"
+      },
+      "tag": {
+        "approved": "Approved",
+        "closed": "Closed",
+        "papers": "Papers came",
+        "decide": "Needs a decision",
+        "new": "Not checked"
+      },
+      "group": {
+        "approved": "Orders may go",
+        "closed": "We do not buy from them",
+        "papers": "{count, plural, one {Look at # paper} other {Look at # papers}}",
+        "decide": "Do we work with them?",
+        "new": "Check the supplier"
+      },
+      "says": {
+        "papers": "The supplier sent papers and waits for your answer.",
+        "decide": "Below is what we know. Look at it and decide.",
+        "new": "One press asks the tax registry: active, debts, risk.",
+        "blocked": "Your company buys only from approved suppliers. No order goes until you approve them."
+      },
+      "act": {
+        "approve": "Approve",
+        "close": "Close them",
+        "reopen": "Open again",
+        "check": "Check in the tax registry",
+        "voen": "Write the VÖEN",
+        "look": "Look at the papers",
+        "order": "Order"
+      },
+      "decide": {
+        "approved": {
+          "title": "Approve them?",
+          "text": "Orders may go to this supplier.",
+          "yes": "Approve"
+        },
+        "closed": {
+          "title": "Close this supplier?",
+          "text": "No new orders or requests for prices will go. Old orders stay.",
+          "yes": "Close them"
+        }
+      },
+      "doubt": {
+        "tax": "The tax check raises a question",
+        "noCheck": "Not checked in the tax registry",
+        "papers": "Not all papers are in order"
+      },
+      "rate": {
+        "onTime": "Delivered on time",
+        "onTimeText": "orders of 12 months",
+        "onTimeNone": "Nothing delivered yet",
+        "price": "Prices",
+        "best": "The best",
+        "bestText": "Beside others in {count} lines",
+        "priceText": "above the best price in {count} lines",
+        "priceNone": "Not compared with others yet",
+        "quality": "Quality",
+        "qualityText": "times answered “good”",
+        "qualityNone": "We ask when the goods arrive"
+      },
+      "field": {
+        "name": "Name",
+        "voen": "VÖEN",
+        "director": "Director",
+        "phone": "Phone",
+        "email": "E-mail",
+        "website": "Website",
+        "city": "City",
+        "address": "Address"
+      },
+      "done": {
+        "asked": "The letter is sent",
+        "askedByHand": "The link is ready, send it below",
+        "added": "The paper is added",
+        "refused": "Sent back",
+        "accepted": "Accepted",
+        "price": "The price is kept",
+        "priceDropped": "The price is removed",
+        "reopened": "The supplier is open again",
+        "closed": "The supplier is closed",
+        "approved": "Approved",
+        "saved": "Saved",
+        "mark": "Thank you, it is kept"
+      },
+      "refused": {
+        "OTHER": "It did not work. Please try again.",
+        "FORBIDDEN": "You may not do this.",
+        "REASON_NEEDED": "Write the reason.",
+        "NO_VOEN": "Write the VÖEN first.",
+        "NOT_IN_REGISTRY": "There is no such VÖEN in the registry.",
+        "REGISTRY_UNAVAILABLE": "The tax registry does not answer. Try a little later.",
+        "SLOW": "Wait a minute.",
+        "EMAIL": "The e-mail is not right.",
+        "PAPER_NAME": "Name the paper.",
+        "PAPER_CHANGED": "The supplier has just replaced the paper. Look again.",
+        "PRICE_DAY": "The last day cannot be in the past.",
+        "INVALID_VOEN": "A VÖEN is ten digits.",
+        "NAME_NEEDED": "Write the name.",
+        "TOO_MANY": "This paper has too many files.",
+        "FILE_SIZE": "The file is larger than 9 MB.",
+        "FILE_TYPE": "Choose a PDF, a picture, Word or Excel.",
+        "DAY": "Pick the last day.",
+        "PRICES_CHANGED": "The prices have changed. Reload the page.",
+        "TWO_CURRENCIES": "One order has one currency.",
+        "SUPPLIER_CLOSED": "This supplier is closed.",
+        "SUPPLIER_NOT_APPROVED": "Approve the supplier first."
+      },
+      "only": {
+        "title": "From whom may we buy?",
+        "on": "Only from approved suppliers",
+        "off": "From everybody except those closed",
+        "anybody": "Everybody",
+        "approved": "Only approved",
+        "saved": "Saved",
+        "failed": "Not saved"
       }
     }
   },

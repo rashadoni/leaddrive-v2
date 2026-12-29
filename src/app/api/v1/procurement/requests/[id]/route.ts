@@ -5,8 +5,9 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
-import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
+import { badRequest, canSeeProcurementCosts, canWriteProcurement, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { agreedFor } from "@/lib/procurement/supplier-card/store"
 import { listTenders, tenderFrom } from "@/lib/procurement/tender/store"
 import { notifyProcurement, purchasersOf } from "@/lib/procurement/notify"
 import { emitPurchaseRequestSubmitted } from "@/lib/procurement/events"
@@ -41,6 +42,8 @@ export const GET = withRlsAuth("purchase-requests", "read", async (_req, { orgId
     department,
     tender: tenders[0] ?? null,
     tenderFrom: canSeeProcurementCosts(role) ? tenderFrom(organization?.settings) : null,
+    // Every line has an agreed price with one supplier: it is ordered with one press.
+    agreed: canSeeProcurementCosts(role) && canWriteProcurement(role) && ["submitted", "in_progress"].includes(request.status) && !(tenders[0] && !["cancelled", "empty"].includes(tenders[0].stage)) ? await agreedFor(orgId, request.items, organization?.settings) : [],
     currency: await resolveOrgDefaultCurrency(orgId),
     requestedBy: nameOf(request.requestedById),
     assignedTo: nameOf(request.assignedToId),

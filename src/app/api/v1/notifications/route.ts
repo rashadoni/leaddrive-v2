@@ -96,6 +96,7 @@ const notificationEntityUrls: Record<string, string> = {
   phone_order: "/orders",
   purchase_order: "/procurement/orders",
   procurement_tender: "/procurement/tenders",
+  procurement_supplier: "/procurement/suppliers",
   purchase_request: "/procurement/requests",
   production_order: "/manufacturing/orders",
 }

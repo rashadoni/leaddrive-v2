@@ -21,6 +21,7 @@ import { OrderPapers, useOrderMoney } from "@/components/procurement/order-card/
 import { OrderSupplier } from "@/components/procurement/order-card/order-supplier"
 import { ToWarehouse } from "@/components/procurement/order-card/to-warehouse"
 import { allowedActs, bandActs, isEditable, pendingStep, refusalKey, type OrderAct, type OrderDetail, type OrderStep } from "@/components/procurement/order-card/model"
+import { OrderQuality } from "@/components/procurement/supplier-card/quality"
 import { OrderLinesDialog } from "@/components/procurement/order-lines-dialog"
 import { MoreActions } from "@/components/record-actions/record-actions"
 import { Button } from "@/components/ui/button"
@@ -187,7 +188,7 @@ export default function PurchaseOrderPage() {
           <OrderLines order={order} seesPrices={prices} mayEdit={isEditable(order) && rest("lines")} onEdit={() => setLinesOpen(true)} />
           <div className="order-last min-w-0"><OrderHistory order={order} /></div>
         </div>
-        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderSupplier order={order} mayAct={purchase} seesPrices={prices} busy={busy} agreeAbove={shown.includes("agree_day")} onAgreeDay={agreeDay} /><OrderBudget order={order} mayEdit={purchase && isEditable(order)} busy={busy} onSave={(next) => void change(url, "PATCH", next, saved)} /><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
+        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderQuality order={order} mayMark={purchase} onChanged={() => void load()} /><OrderSupplier order={order} mayAct={purchase} seesPrices={prices} busy={busy} agreeAbove={shown.includes("agree_day")} onAgreeDay={agreeDay} /><OrderBudget order={order} mayEdit={purchase && isEditable(order)} busy={busy} onSave={(next) => void change(url, "PATCH", next, saved)} /><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
       </div>
 
       <SendDialog mode={sendMode} order={order} seesPrices={prices} busy={busy} onClose={() => setSendMode(null)} onSend={onSend} />

@@ -62,7 +62,7 @@ export function AskSuppliers({ open, onOpenChange, requestId, asked, running, on
         body: JSON.stringify({ suppliers: ids.map((id) => ({ supplierId: id, email: chosen[id].trim() || null })), ...(running ? {} : { dueDay, message: message.trim() || null, lang }) }),
       })
       const out = (await res.json().catch(() => ({}))) as { code?: string; data?: { invited: number; emailed: number } }
-      if (!res.ok || !out.data) { setProblem(res.status === 403 ? "RIGHT" : out.code && ["DUE_PASSED", "DUE_FAR", "EMAIL", "ALREADY_ASKED", "TOO_MANY_SUPPLIERS", "REQUEST_NOT_OPEN"].includes(out.code) ? out.code : "FAILED"); return }
+      if (!res.ok || !out.data) { setProblem(res.status === 403 ? "RIGHT" : out.code && ["DUE_PASSED", "DUE_FAR", "EMAIL", "ALREADY_ASKED", "TOO_MANY_SUPPLIERS", "REQUEST_NOT_OPEN", "SUPPLIER_CLOSED"].includes(out.code) ? out.code : "FAILED"); return }
       if (out.data.emailed === out.data.invited) toast.success(t("done", { count: out.data.invited }))
       else toast.success(t("donePart", { mailed: out.data.emailed, hand: out.data.invited - out.data.emailed }))
       onOpenChange(false); onAsked()

@@ -13,7 +13,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 
 /** Every migration of the module, oldest first: a new one is added here and is then in every gate. */
-export const PROCUREMENT_MIGRATIONS = ["20261222090000_procurement_core", "20261223090000_procurement_product_costs", "20270506090000_procurement_supplier_inquiries", "20270507090000_procurement_order_links", "20270508090000_procurement_budgets", "20270509090000_procurement_tenders"]
+export const PROCUREMENT_MIGRATIONS = ["20261222090000_procurement_core", "20261223090000_procurement_product_costs", "20270506090000_procurement_supplier_inquiries", "20270507090000_procurement_order_links", "20270508090000_procurement_budgets", "20270509090000_procurement_tenders", "20270510090000_procurement_supplier_card"]
 
 /** Named before anything of the app is imported: the client reads DATABASE_URL once. */
 export function scratchDatabase(prefix: string): { admin: string; name: string; url: string } | null {

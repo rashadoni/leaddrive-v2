@@ -35903,7 +35903,9 @@
       "procurement_supplier_shipped": "Təchizatçı malı göndərdi",
       "procurement_tender_ended": "Tender müddəti bitdi",
       "procurement_tender_question": "Tenderdə sual var",
-      "procurement_tender_pause_over": "Tenderdən sifariş vermək olar"
+      "procurement_tender_pause_over": "Tenderdən sifariş vermək olar",
+      "procurement_paper_sent": "Təchizatçı sənədlərini göndərdi",
+      "procurement_paper_expiring": "Təchizatçının sənədi bitir"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -43685,7 +43687,10 @@
       "tenderOffer": "Alış böyükdür?",
       "tenderOfferText": "Tenderdə qiymətlər bağlı zərfdə gəlir: son tarixədək heç kim görmür.",
       "tenderWanted": "Bu məbləğ üçün tender lazımdır",
-      "tenderWantedText": "Şirkət {sum} və daha böyük alışları tenderlə aparır."
+      "tenderWantedText": "Şirkət {sum} və daha böyük alışları tenderlə aparır.",
+      "agreedTitle": "Qiymət artıq razılaşdırılıb",
+      "agreedText": "Bütün mövqelər üçün razılaşdırılmış qiymət var. Sorğu göndərmədən sifariş verə bilərsiniz.",
+      "agreedOrder": "Sifariş ver"
     },
     "requestDetail": {
       "send": "Təchizata göndər",
@@ -43843,7 +43848,9 @@
         "moved": "Sifarişi artıq başqası dəyişib. İndiki vəziyyəti göstərilir.",
         "empty": "Sifarişin məbləği yoxdur: əvvəlcə qiymətləri yazın.",
         "over": "Qalan miqdardan artıq qəbul etmək olmaz.",
-        "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
+        "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin.",
+        "supplierClosed": "Bu təchizatçı bağlıdır.",
+        "supplierNew": "Əvvəl təchizatçını təsdiqləyin."
       },
       "samePerson": "Siz bu sifarişdə artıq imza qoymusunuz. Növbəti addımı başqa əməkdaş təsdiqləyir.",
       "toWarehouse": "Anbara qəbul et",
@@ -43857,7 +43864,10 @@
         "shipped": "Təchizatçı malı göndərdi",
         "file": "Təchizatçı fayl əlavə etdi"
       },
-      "noTender": "Tendersiz göndərildi"
+      "noTender": "Tendersiz göndərildi",
+      "supplierClosed": "Bu təchizatçı bağlıdır, sifariş getməyəcək.",
+      "supplierNew": "Təchizatçı hələ təsdiqlənməyib, sifariş getməyəcək.",
+      "openSupplier": "Kartını aç"
     },
     "orderDetail": {
       "sendTitle": "Təchizatçıya göndər",
@@ -44134,7 +44144,8 @@
         "TOO_MANY_SUPPLIERS": "Bir sorğuda 30-dan çox təchizatçı olmaz.",
         "REQUEST_NOT_OPEN": "Bu sorğu artıq bağlıdır.",
         "RIGHT": "Bunun üçün icazəniz yoxdur.",
-        "FAILED": "Alınmadı. Yenidən cəhd edin."
+        "FAILED": "Alınmadı. Yenidən cəhd edin.",
+        "SUPPLIER_CLOSED": "Seçdiyiniz təchizatçılardan biri bağlıdır."
       }
     },
     "orderLink": {
@@ -44679,7 +44690,9 @@
         "WEIGHTS": "Çəkilərin cəmi 100% olmalıdır.",
         "FORBIDDEN": "Buna hüququnuz yoxdur.",
         "NOT_FOUND": "Tapılmadı.",
-        "OTHER": "Alınmadı. Yenidən cəhd edin."
+        "OTHER": "Alınmadı. Yenidən cəhd edin.",
+        "SUPPLIER_CLOSED": "Qalib təchizatçı bağlıdır. Başqasını seçin və ya kartını açın.",
+        "SUPPLIER_NOT_APPROVED": "Qalib hələ təsdiqlənməyib. Əvvəl kartında təsdiqləyin."
       },
       "form": {
         "title": "Yeni tender",
@@ -44769,6 +44782,232 @@
         "save": "Yadda saxla",
         "back": "Geri",
         "saved": "Yadda saxlanıldı"
+      }
+    },
+    "supplierCard": {
+      "back": "Təchizatçılar",
+      "missing": "Bu təchizatçı tapılmadı.",
+      "failed": "Kart açılmadı.",
+      "again": "Yenidən",
+      "no": "Bağla",
+      "save": "Yadda saxla",
+      "edit": "Dəyiş",
+      "noFacts": "VÖEN hələ yazılmayıb",
+      "noContact": "Əlaqə yazılmayıb",
+      "paperEnds": "Sənəd bitir",
+      "ordersCount": "{count, plural, =0 {sifariş yoxdur} other {# sifariş}}",
+      "rating": "Qiymətləndirmə",
+      "tooFew": "Ulduzlar üç sifarişdən sonra görünəcək",
+      "spend": "Son 12 ayda alınıb",
+      "contact": "Əlaqə",
+      "orders": "Sifarişlər",
+      "noOrders": "Hələ sifariş verilməyib.",
+      "noVoen": "Vergi yoxlaması",
+      "noVoenText": "VÖEN yazın, vergi reyestrindən bir düymə ilə yoxlayaq.",
+      "why": "Səbəb",
+      "whyYes": "Niyə yenə də razısınız?",
+      "papers": "Sənədlər",
+      "noPapers": "Hələ sənəd yoxdur. Təchizatçıdan istəyin: linki açıb özü göndərəcək.",
+      "add": "Özüm əlavə edim",
+      "ask": "Sənəd istə",
+      "askTitle": "Hansı sənədləri istəyək?",
+      "askText": "Təchizatçı linki açır, sənədin şəklini çəkir və göndərir.",
+      "addTitle": "Hansı sənəddir?",
+      "otherName": "Sənədin adı",
+      "pickPaper": "Ən azı bir sənəd seçin.",
+      "mailTo": "Məktub hara getsin?",
+      "letterLang": "Məktubun dili",
+      "untilWhen": "Müddəti var?",
+      "endless": "Müddətsiz",
+      "hasEnd": "Bitmə günü var",
+      "sendLetter": "Məktub göndər",
+      "makeLink": "Link hazırla",
+      "pickFile": "Faylı seç",
+      "dropPaper": "{name}: sil",
+      "dropSure": "«{name}» və faylı silinsin?",
+      "sentAt": "Göndərib: {when}",
+      "addedAt": "Əlavə edilib: {when}",
+      "waiting": "Gözləyirik",
+      "validTo": "{day} tarixinədək",
+      "endedOn": "{day} bitib",
+      "accept": "Qəbul et",
+      "refuse": "Geri qaytar",
+      "whyBack": "Nə düz deyil?",
+      "sendBack": "Qaytar və yaz",
+      "openedAt": "Linki açıb: {when}",
+      "mailedAt": "Məktub gedib: {when}",
+      "linkText": "Linki özünüz göndərin",
+      "copy": "Linki kopyala",
+      "copied": "Link kopyalandı",
+      "copyByHand": "Linki buradan kopyalayın",
+      "whatsapp": "Salam! Sənədlərinizi bu səhifədən göndərin, qeydiyyat lazım deyil: {link}",
+      "prices": "Razılaşdırılmış qiymətlər",
+      "pricesText": "Bir dəfə razılaşın, sonra bir düymə ilə sifariş verin.",
+      "newPrice": "Qiymət yaz",
+      "noPrices": "Hələ razılaşdırılmış qiymət yoxdur.",
+      "fromBought": "Əvvəl aldıqlarınız: basın və razılaşdırın",
+      "priceName": "Nə alırıq?",
+      "priceUnit": "Vahid",
+      "unitHint": "ədəd",
+      "priceSum": "Qiymət, ƏDV daxil",
+      "priceUntil": "Nə vaxtadək?",
+      "months": "{count} ay",
+      "currency": "Valyuta",
+      "savePrice": "Yadda saxla",
+      "needName": "Nə aldığınızı yazın.",
+      "needPrice": "Qiyməti yazın.",
+      "renew": "Yenilə",
+      "less": "Azalt",
+      "more": "Artır",
+      "howMany": "{name}: miqdar",
+      "dropPrice": "{name}: qiyməti sil",
+      "chosen": "{count} mövqe",
+      "makeOrder": "Sifariş yarat",
+      "quality": "Mal necə gəldi?",
+      "qualityText": "Cavabınız təchizatçının ulduzlarına yazılır.",
+      "qualityKept": "Yazılıb. Dəyişmək üçün başqasını basın.",
+      "whatWrong": "Nə düz deyildi?",
+      "mark": {
+        "3": "Yaxşı",
+        "2": "Orta",
+        "1": "Pis"
+      },
+      "lang": {
+        "az": "Azərbaycanca",
+        "ru": "Rusca",
+        "en": "İngiliscə"
+      },
+      "paper": {
+        "registration": "Dövlət qeydiyyatı",
+        "tax": "Vergi uçotu (VÖEN)",
+        "licence": "Lisenziya",
+        "certificate": "Keyfiyyət sertifikatı",
+        "bank": "Bank rekvizitləri",
+        "contract": "Müqavilə",
+        "other": "Başqa sənəd"
+      },
+      "state": {
+        "wanted": "Gözləyirik",
+        "fresh": "Baxmaq lazımdır",
+        "refused": "Qaytarılıb",
+        "ok": "Qaydasındadır",
+        "expiring": "Tezliklə bitir",
+        "expired": "Bitib"
+      },
+      "tag": {
+        "approved": "Təsdiqlənib",
+        "closed": "Bağlıdır",
+        "papers": "Sənəd gəlib",
+        "decide": "Qərar gözləyir",
+        "new": "Yoxlanmayıb"
+      },
+      "group": {
+        "approved": "Sifariş vermək olar",
+        "closed": "Bu təchizatçıdan almırıq",
+        "papers": "{count, plural, other {# sənədə baxın}}",
+        "decide": "Bu təchizatçı ilə işləyək?",
+        "new": "Təchizatçını yoxlayın"
+      },
+      "says": {
+        "papers": "Təchizatçı sənədləri göndərib, cavabınızı gözləyir.",
+        "decide": "Aşağıda bildiklərimiz var. Baxın və qərar verin.",
+        "new": "Bir düymə vergi reyestrini soruşur: fəaliyyəti, borcu, riski.",
+        "blocked": "Şirkətiniz yalnız təsdiqlənmiş təchizatçıdan alır. Təsdiq etməyincə sifariş getməyəcək."
+      },
+      "act": {
+        "approve": "Təsdiqlə",
+        "close": "Bağla",
+        "reopen": "Yenidən aç",
+        "check": "Vergi reyestrindən yoxla",
+        "voen": "VÖEN yaz",
+        "look": "Sənədlərə bax",
+        "order": "Sifariş ver"
+      },
+      "decide": {
+        "approved": {
+          "title": "Təsdiqləyək?",
+          "text": "Bu təchizatçıya sifariş vermək olacaq.",
+          "yes": "Təsdiqlə"
+        },
+        "closed": {
+          "title": "Bu təchizatçını bağlayaq?",
+          "text": "Yeni sifariş və qiymət sorğusu getməyəcək. Köhnə sifarişlər qalır.",
+          "yes": "Bağla"
+        }
+      },
+      "doubt": {
+        "tax": "Vergi yoxlamasında sual var",
+        "noCheck": "Vergi reyestrindən yoxlanmayıb",
+        "papers": "Bütün sənədlər qaydasında deyil"
+      },
+      "rate": {
+        "onTime": "Vaxtında gətirib",
+        "onTimeText": "son 12 ayın sifarişləri",
+        "onTimeNone": "Hələ gələn sifariş yoxdur",
+        "price": "Qiyməti",
+        "best": "Ən yaxşı",
+        "bestText": "Başqaları ilə yanaşı {count} mövqedə",
+        "priceText": "ən yaxşı qiymətdən, {count} mövqe üzrə",
+        "priceNone": "Hələ başqaları ilə müqayisə olunmayıb",
+        "quality": "Keyfiyyət",
+        "qualityText": "dəfə «yaxşı» deyilib",
+        "qualityNone": "Mal gələndə soruşacağıq"
+      },
+      "field": {
+        "name": "Adı",
+        "voen": "VÖEN",
+        "director": "Direktor",
+        "phone": "Telefon",
+        "email": "E-poçt",
+        "website": "Sayt",
+        "city": "Şəhər",
+        "address": "Ünvan"
+      },
+      "done": {
+        "asked": "Məktub getdi",
+        "askedByHand": "Link hazırdır, aşağıdan göndərin",
+        "added": "Sənəd əlavə edildi",
+        "refused": "Qaytarıldı",
+        "accepted": "Qəbul edildi",
+        "price": "Qiymət yazıldı",
+        "priceDropped": "Qiymət silindi",
+        "reopened": "Təchizatçı yenidən açıqdır",
+        "closed": "Təchizatçı bağlandı",
+        "approved": "Təsdiqləndi",
+        "saved": "Yadda saxlanıldı",
+        "mark": "Təşəkkürlər, yazıldı"
+      },
+      "refused": {
+        "OTHER": "Alınmadı. Yenidən cəhd edin.",
+        "FORBIDDEN": "Buna icazəniz yoxdur.",
+        "REASON_NEEDED": "Səbəbi yazın.",
+        "NO_VOEN": "Əvvəl VÖEN yazın.",
+        "NOT_IN_REGISTRY": "Reyestrdə belə VÖEN yoxdur.",
+        "REGISTRY_UNAVAILABLE": "Vergi reyestri cavab vermir. Bir azdan yoxlayın.",
+        "SLOW": "Bir dəqiqə gözləyin.",
+        "EMAIL": "E-poçt düzgün deyil.",
+        "PAPER_NAME": "Sənədin adını yazın.",
+        "PAPER_CHANGED": "Təchizatçı sənədi təzəcə dəyişib. Yenidən baxın.",
+        "PRICE_DAY": "Bitmə günü keçmişdə olmasın.",
+        "INVALID_VOEN": "VÖEN on rəqəmdir.",
+        "NAME_NEEDED": "Adını yazın.",
+        "TOO_MANY": "Bu sənədin faylları çoxdur.",
+        "FILE_SIZE": "Fayl 9 MB-dan böyükdür.",
+        "FILE_TYPE": "PDF, şəkil, Word və ya Excel seçin.",
+        "DAY": "Bitmə gününü seçin.",
+        "PRICES_CHANGED": "Qiymətlər dəyişib. Səhifəni yeniləyin.",
+        "TWO_CURRENCIES": "Bir sifarişdə bir valyuta olur.",
+        "SUPPLIER_CLOSED": "Bu təchizatçı bağlıdır.",
+        "SUPPLIER_NOT_APPROVED": "Əvvəl təchizatçını təsdiqləyin."
+      },
+      "only": {
+        "title": "Kimdən almaq olar?",
+        "on": "Yalnız təsdiqlənmiş təchizatçıdan",
+        "off": "Bağlananlardan başqa hamıdan",
+        "anybody": "Hamıdan",
+        "approved": "Yalnız təsdiqlənmiş",
+        "saved": "Yadda saxlanıldı",
+        "failed": "Yadda saxlanmadı"
       }
     }
   },

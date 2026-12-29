@@ -45,6 +45,7 @@ async function takeSuppliers(orgId: string, asked: readonly AskedSupplier[]) {
     where: { organizationId: orgId, id: { in: ids }, category: SUPPLIER_CATEGORY }, select: { id: true, name: true, email: true, phone: true },
   })
   if (cards.length !== ids.length) throw new InquiryRefusal("NOT_A_SUPPLIER", 400)
+  if (await prisma.procurementSupplier.count({ where: { organizationId: orgId, supplierId: { in: ids }, decision: "closed" } })) throw new InquiryRefusal("SUPPLIER_CLOSED", 409)
   return cards.map((card) => {
     const said = asked.find((one) => one.supplierId === card.id)!
     const email = (said.email === undefined ? card.email : said.email)?.trim() || null

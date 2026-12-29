@@ -14,7 +14,7 @@ export default function ProcurementSuppliersHelpEn() {
 
       <HelpSection title="What's on the page">
         <dl className="rounded-md border p-3">
-          <HelpDef term="List">name (with the director below), VÖEN, phone, e-mail and city.</HelpDef>
+          <HelpDef term="List">every supplier is a tile: how you stand to them, their stars, whether a paper runs out. Press it to open the card.</HelpDef>
           <HelpDef term="Search">«Search by name, VÖEN, phone or e-mail».</HelpDef>
           <HelpDef term="Filters"><HelpKey>Active</HelpKey>, <HelpKey>Inactive</HelpKey>, <HelpKey>All</HelpKey>.</HelpDef>
         </dl>
@@ -47,10 +47,31 @@ export default function ProcurementSuppliersHelpEn() {
       </HelpSection>
 
       <HelpSection title="Supplier and product">
-        <p>In the «Purchase» block of a product card you choose the default supplier — with the purchase price and lead time. When the product is added to a deal, its purchase price becomes the line's planned cost.</p>
+        <p>In the «Purchase» block of a product card you choose the default supplier — with the purchase price and lead time. When the product is added to a deal, its purchase price becomes the line&apos;s planned cost.</p>
       </HelpSection>
 
-      <HelpCallout kind="tip">Don't delete a supplier you no longer work with — make it inactive: old orders and reports stay linked to it.</HelpCallout>
+      <HelpSection title="The card of a supplier">
+        <p>One sentence on top says how you stand to this supplier and what to do now.</p>
+        <HelpStep n={1}>
+          <p><HelpKey>Check in the tax registry</HelpKey></p>
+          <HelpCallout kind="see" label="What you will see">The registry is asked by VÖEN: active, VAT, risk list, director, changes, debt.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Ask for papers</HelpKey></p>
+          <HelpCallout kind="see" label="What you will see">A letter with a link goes to the supplier. They take a photo and send it themselves; you press “Accept” or “Send back”. We remind you a month before a paper runs out.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Approve</HelpKey></p>
+          <HelpCallout kind="see" label="What you will see">Orders may go to this supplier. If something is not in order we ask why. After “Close them” no new orders or requests for prices go.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p><HelpKey>Write a price</HelpKey></p>
+          <HelpCallout kind="see" label="What you will see">Write the agreed price and its last day. Then write the quantity and order with one press. When every line of a request has a price, “Order” appears on the card of the request as well.</HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="tip">The stars come from three things: delivered on time, prices beside others, how the goods were. When goods arrive, the card of the order asks one question: good, so-so, bad.</HelpCallout>
+      </HelpSection>
+
+      <HelpCallout kind="tip">Don&apos;t delete a supplier you no longer work with — make it inactive: old orders and reports stay linked to it.</HelpCallout>
 
       <HelpCallout kind="security">Purchase prices and the default supplier are seen only by management, finance and purchasing.</HelpCallout>
     </div>

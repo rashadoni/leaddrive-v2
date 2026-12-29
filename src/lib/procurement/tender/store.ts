@@ -15,6 +15,7 @@ import { procurementNumber } from "@/lib/procurement/numbering"
 import { formatDate } from "@/lib/format-date"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { supplierBlocks } from "@/lib/procurement/supplier-card/block"
 import { tenderLetter, type TenderLetterKind } from "./letter"
 import { awardProblem, isUnsealed, rankLot, stageNow, tenderNumber, tenderProblem, type AwardAsked, type LotRow, type TenderBid, type TenderCriterion, type TenderLot, type TenderStage } from "./rules"
 import { unsealOffer } from "./seal"
@@ -183,6 +184,9 @@ export async function changeTender(orgId: string, userId: string, id: string, ac
         at(stage, "opened")
         const rows = await rankAll(tx, tender), problem = awardProblem(lotsOf(tender), rows, act.awards)
         if (problem) throw new InquiryRefusal(problem.code, 409)
+        const winners = await namesOf(tx, orgId, ((await tx.procurementTenderBid.findMany({ where: { tenderId: id, organizationId: orgId, id: { in: act.awards.flatMap((award) => award.bidId ?? []) } }, select: { inviteId: true } })) as { inviteId: string }[]).map((one) => one.inviteId))
+        const refused = [...(await supplierBlocks(tx, orgId, [...winners.values()].map((one) => one.supplierId), organization.settings)).values()][0]
+        if (refused) throw new InquiryRefusal(refused, 409)
         // The pause lasts to the end of its last day by the company's clock.
         const pauseUntil = tender.pauseDays ? dueMoment(dayOf(new Date(now.getTime() + tender.pauseDays * DAY), zone), zone, now) : now
         await tx.procurementTenderAward.createMany({ data: act.awards.map((award) => ({ organizationId: orgId, tenderId: id, lotId: award.lotId, bidId: award.bidId, reason: award.reason?.trim() || null })) })

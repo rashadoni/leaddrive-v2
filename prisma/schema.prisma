@@ -26928,6 +26928,7 @@ model ProcurementFile {
   inviteId       String?
   quoteId        String?
   orderId        String?
+  paperId        String?
   fileName       String   @unique
   originalName   String
   fileSize       Int
@@ -26940,6 +26941,7 @@ model ProcurementFile {
   @@index([organizationId, inviteId])
   @@index([organizationId, quoteId])
   @@index([organizationId, orderId])
+  @@index([organizationId, paperId])
   @@map("procurement_files")
 }
 
@@ -27007,6 +27009,11 @@ model PurchaseOrder {
   /// Chosen when it is sent for approval, with its sum in the company's currency; no sum — the rate was not known (lib/procurement/budget).
   budgetId           String?
   budgetAmount       Decimal?         @db.Decimal(18, 2)
+  /// How good the goods were: 1 bad, 2 so-so, 3 good.
+  qualityMark        Int?
+  qualityNote        String?
+  qualityAt          DateTime?
+  qualityById        String?
 
   items     PurchaseOrderItem[]
   approvals PurchaseOrderApprovalStep[]
@@ -27153,6 +27160,70 @@ model ProcurementTenderEvent {
 
   @@index([organizationId, tenderId])
   @@map("procurement_tender_events")
+}
+
+/// What the company knows of a supplier (lib/procurement/supplier-card). The keys are in the migration.
+model ProcurementSupplier {
+  id              String    @id @default(cuid())
+  organizationId  String
+  supplierId      String
+  /// approved | closed; empty — nobody has decided yet.
+  decision        String?
+  decisionReason  String?
+  decidedAt       DateTime?
+  decidedById     String?
+  /// The supplier's own page for their papers (`/supplier/papers/<token>`).
+  papersToken     String?   @unique
+  papersLang      String    @default("az")
+  papersAskedAt   DateTime?
+  papersAskedById String?
+  papersEmailedAt DateTime?
+  papersOpenedAt  DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([organizationId, supplierId])
+  @@map("procurement_suppliers")
+}
+
+model ProcurementSupplierPaper {
+  id             String    @id @default(cuid())
+  organizationId String
+  supplierId     String
+  /// registration | tax | licence | certificate | bank | contract | other
+  kind           String
+  name           String    @default("")
+  wantedAt       DateTime?
+  sentAt         DateTime?
+  bySupplier     Boolean   @default(false)
+  validUntil     DateTime? @db.Date
+  acceptedAt     DateTime?
+  acceptedById   String?
+  refusedReason  String?
+  expiryToldAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([organizationId, supplierId, kind, name], map: "procurement_supplier_papers_one_key")
+  @@index([validUntil])
+  @@map("procurement_supplier_papers")
+}
+
+/// One standing price of a thing with a supplier (partial unique index); a new one closes the former.
+model ProcurementAgreedPrice {
+  id             String    @id @default(cuid())
+  organizationId String
+  supplierId     String
+  name           String
+  unit           String?
+  productId      String?
+  price          Decimal   @db.Decimal(18, 4)
+  currency       String
+  validUntil     DateTime  @db.Date
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  closedAt       DateTime?
+
+  @@index([organizationId, supplierId])
+  @@map("procurement_agreed_prices")
 }
 
 /// Budgets of purchasing (lib/procurement/budget). The keys are in the migration.

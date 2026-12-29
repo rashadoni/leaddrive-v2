@@ -5,6 +5,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
+import { supplierBlocks } from "@/lib/procurement/supplier-card/block"
 import { lacksTender } from "@/lib/procurement/tender/store"
 import { companyToday, takeFromBudget } from "@/lib/procurement/budget/store"
 import { approvalAmount } from "@/lib/procurement/approval-amount"
@@ -113,6 +114,9 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
         if (money(order.totalAmount) <= 0) return bad("An order without a total is not submitted", "EMPTY_ORDER")
         // The band was chosen by the sum read above: an order edited in between is sent again.
         if (!priced || money(priced.totalAmount) !== money(order.totalAmount)) return bad("The order changed meanwhile", "STALE")
+        const { supplierId } = await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, select: { supplierId: true } })
+        const block = (await supplierBlocks(tx, orgId, [supplierId], settings)).get(supplierId)
+        if (block) return bad("The company does not order from this supplier", block)
         const from = await lacksTender(tx, orgId, id, bandAmount, settings)
         if (from !== null && !tenderReason) return { ok: false, response: NextResponse.json({ error: "An order of this sum comes from a tender", code: "TENDER_NEEDED", from }, { status: 409 }) }
         if (from !== null) await recordOrderEvent(tx, { orgId, orderId: id, type: "no_tender", actorId: userId, data: { reason: tenderReason } })
