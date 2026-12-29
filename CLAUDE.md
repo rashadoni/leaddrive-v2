@@ -4527,7 +4527,8 @@ has expired», и об этом не сказал никто: нашли слу�
   транзакции со счётом (`createBill(…, { before, after })`). Похожий счёт, внесённый руками (тот же поставщик и сумма, 45 дней), сервер
   называет (409 `SIMILAR_BILL`), а не пишет долг второй раз. Удалили счёт — накладная свободна.
 - **Расширение ставят из файла** (владелец 2026-12-29; магазин Chrome не принимает издателей из Азербайджана, `docs/e-qaime-chrome-web-store.md`). Само оно не
-  обновляется: экран сравнивает версию в браузере с версией файла (`isOlderExtension`). Поменял расширение — подними `version` и собери файл.
+  обновляется: экран сравнивает версию в браузере с версией файла (`isOlderExtension`). Поменял расширение — подними `version` и собери файл. Каждый шаг в Chrome показывает урок
+  `finance-e-qaime-install` (Chrome и портал рисует `eqaime-install.mjs`): изменились шаги — он переснимается.
 - Стерегут `e-qaime-postgres.test.ts` (шаг «E-qaimə database gate»), `lib-e-qaime-analysis.test.ts`, `lib-e-qaime-board.test.ts`, `e-qaime-screens-ui.test.ts`
   (выдуманная типография — `fixtures/e-qaime-printing-house.ts`).
 

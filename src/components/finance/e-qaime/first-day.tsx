@@ -5,25 +5,34 @@
  * the steps to renew it where it is an old one: the file is installed by hand and Chrome does not renew it.
  */
 import { useState } from "react"
-import { useTranslations } from "next-intl"
-import { Download, Puzzle } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import { Download, Play, Puzzle } from "lucide-react"
 import { HERO, LIGHT, PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
+import { getHelpVideoForSlug, normalizeHelpVideoLocale } from "@/content/help/video-assets"
 import { E_QAIME_EXTENSION_VERSION, E_QAIME_EXTENSION_ZIP } from "@/lib/finance/e-qaime-extension"
 import { cn } from "@/lib/utils"
 
 /** The file and Chrome's own way to add it; an old one is taken away first, or there would be two. */
 const STEPS = { install: ["file", "mode", "folder", "enter"], renew: ["fileAgain", "remove", "folder", "reload"] } as const
 
+/** The lesson that shows every step, Chrome's own pages included (owner 2026-12-29: «Да, снимай»). */
+const LESSON = "finance-e-qaime-install"
+const ACT = "inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-[18px] [&_svg]:w-[18px]"
+
 export function InstallSteps({ renew = false, onClose }: { renew?: boolean; onClose?: () => void }) {
   const t = useTranslations("eqaimeBoard.install")
+  const lesson = getHelpVideoForSlug(LESSON, normalizeHelpVideoLocale(useLocale()))
   return (
     <section className={cn(PANEL, "grid gap-3.5 p-5")} data-testid={renew ? "renew-steps" : "install-steps"}>
       <header className="flex flex-wrap items-center gap-3"><h2 className="mr-auto text-[18px] font-bold tracking-tight">{t(renew ? "renewTitle" : "title")}</h2>{onClose && <button type="button" onClick={onClose} data-testid="install-close" className="min-h-10 rounded-lg px-2 text-[14.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("close")}</button>}</header>
       <ol className="grid gap-2.5">
         {STEPS[renew ? "renew" : "install"].map((id, index) => <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 text-[15px] leading-snug"><i aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-orange-100 text-sm font-bold not-italic text-orange-900 dark:bg-orange-500/20 dark:text-orange-200">{index + 1}</i><span className="self-center">{t(`step.${id}`)}</span></li>)}
       </ol>
-      <a href={E_QAIME_EXTENSION_ZIP} download data-testid="install-get" className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-xl border px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-[18px] [&_svg]:w-[18px]"><Download aria-hidden />{t("getFile")}</a>
+      <div className="flex flex-wrap gap-2.5">
+        <a href={E_QAIME_EXTENSION_ZIP} download data-testid="install-get" className={ACT}><Download aria-hidden />{t("getFile")}</a>
+        {lesson && <button type="button" data-testid="install-lesson" onClick={() => window.dispatchEvent(new CustomEvent("leaddrive:open-help-video", { detail: { slug: LESSON } }))} className={cn(ACT, "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-200")}><Play aria-hidden />{t("lesson")}</button>}
+      </div>
       <p className="text-[14px] leading-snug text-muted-foreground">{t("note")}</p>
     </section>
   )
