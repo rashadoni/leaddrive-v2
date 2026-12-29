@@ -13059,7 +13059,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "80a67b7e1e86dc586d229ccf74fa2730527a3ff728919cbc177f8b55fc8028b5",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "80a67b7e1e86dc586d229ccf74fa2730527a3ff728919cbc177f8b55fc8028b5",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.1: until the chief accountant says from which month, a closing carries nothing and the month is closed as before",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.8: says what the month earned after the tax, and goes from the sales to it step by step",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.5: the chief accountant begins the counting; a year begun in another program says what it had there"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.2",
@@ -13070,7 +13084,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e2256066dbad0819422894baa3f10b5f9ac904990b6a3e74d88e33091b8052a7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e2256066dbad0819422894baa3f10b5f9ac904990b6a3e74d88e33091b8052a7",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the checks before a month is closed u4-D-15.2: where the profit is counted here, it is one of the operations of the month, and no other program is spoken of",
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6: the entries of the closing are told in groups: the month, its tax, the year"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.3",
@@ -13081,7 +13110,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6a64597e92e2d946759133f00f5a18509919259340759dd02b5d5c7ac9cbf636",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6a64597e92e2d946759133f00f5a18509919259340759dd02b5d5c7ac9cbf636",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.3 u4-D-15.4: the tax line by line, what is left of it leads to the payment, and what does not lower it is said here"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.4",
@@ -13092,7 +13134,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b0680f0b518369ee3d87ed8c0114d2d1eb3c02198d801e4be0aad8e274822f52",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b0680f0b518369ee3d87ed8c0114d2d1eb3c02198d801e4be0aad8e274822f52",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.4 u4-D-15.5: what does not lower the tax, the losses of earlier years, the year before the books and the rate chang",
+     "«Mənfəət və vergi» u4-D-15.3 u4-D-15.4: the tax line by line, what is left of it leads to the payment, and what does not lower it is said here"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.5",
@@ -13103,7 +13158,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fcd9b5703f5edb6297a34cac6aa8e6d13361db0ccc92757edf2efd066413b17f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "fcd9b5703f5edb6297a34cac6aa8e6d13361db0ccc92757edf2efd066413b17f",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.4 u4-D-15.5: what does not lower the tax, the losses of earlier years, the year before the books and the rate chang",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.5: the chief accountant begins the counting; a year begun in another program says what it had there"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.6",
@@ -13114,7 +13182,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1dd315b714a3118bab281a06fa1c3e028c04aeedc68f7ba0024bee7131ea8c76",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1dd315b714a3118bab281a06fa1c3e028c04aeedc68f7ba0024bee7131ea8c76",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.2 u4-D-15.3 u4-D-15.6: a month with a profit, a month with a loss and December: 801, the tax from January, the year",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6: the entries of the closing are told in groups: the month, its tax, the year"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.7",
@@ -13125,7 +13207,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08a5b6b93da57bd5757d12bb51ca4b6714f4c8384e4538d4591507555d075969",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "08a5b6b93da57bd5757d12bb51ca4b6714f4c8384e4538d4591507555d075969",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.7: what came later asks for its month and for every tax after it, and one press puts all of them right",
+     "«Mənfəət və vergi» u4-D-15.2 u4-D-15.6 u4-D-15.7: whether the month stands in the books, and the one thing to do about it"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   },
   {
    "id": "D-15.8",
@@ -13136,7 +13231,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "88c8ee216d5268679e23980cc63fc7af854dfb2fd10c7c4338098c6095a7a6ea",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "88c8ee216d5268679e23980cc63fc7af854dfb2fd10c7c4338098c6095a7a6ea",
+    "date": "2026-12-29",
+    "card": "047l",
+    "branch": "erp/047l-profit-and-its-tax",
+    "kind": "tests",
+    "tests": [
+     "the profit of a month, its tax and the closing of a year, on a real Postgres u4-D-15.8: a year nobody closed here goes past the tax of this one, and a day closed for changes keeps its months",
+     "«Mənfəət və vergi» u4-D-15.1 u4-D-15.8: says what the month earned after the tax, and goes from the sales to it step by step",
+     "«Mənfəət və vergi» u4-D-15.8: the year is twelve columns, and each opens its month; a loss is said to be one"
+    ],
+    "run_id": "52464194747",
+    "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
+   }
   }
  ]
 }
