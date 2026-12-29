@@ -5131,6 +5131,26 @@
     "esignErrTooMany": "Həddindən çox imzalayan var: ən çoxu 20.",
     "esignErrNoSigner": "Ən azı bir imzalayan göstərin.",
     "esignErrUnfilled": "Müqavilə mətnində doldurulmamış sahələr qalıb. Onları doldurun, sonra imzaya göndərin.",
+    "esignByDocuSign": "DocuSign-da imzalanıb",
+    "esignRemindDocuSignHint": "DocuSign növbəsi çatan imzalayana məktubu bir də göndərəcək.",
+    "esignVia": "Necə göndərək?",
+    "esignViaNative": "LeadDrive linki ilə",
+    "esignViaNativeHint": "WhatsApp və ya e-poçtla link, nömrəyə təsdiq kodu.",
+    "esignViaDocuSign": "DocuSign ilə",
+    "esignViaDocuSignHint": "Məktubu DocuSign göndərir, imza DocuSign səhifəsində qoyulur.",
+    "esignSendExplainDocuSign": "Hər kəsə DocuSign-dan məktub gedəcək, ona görə hamının e-poçtu yazılmalıdır. İmzalanan kimi müqavilə burada özü qüvvəyə minir, imzalı PDF faylların arasına düşür.",
+    "esignErrDocuSignEmail": "DocuSign e-poçta yazır: hər imzalayanın e-poçtunu yazın.",
+    "esignErrDocuSignAccess": "DocuSign proqramı buraxmır. Administrator onu «Parametrlər → İnteqrasiyalar» bölməsində yenidən qoşmalıdır.",
+    "esignErrDocuSignSilent": "DocuSign cavab vermədi. Bir neçə dəqiqədən sonra yenidən göndərin.",
+    "esignErrDocuSignRefused": "DocuSign müqaviləni qəbul etmədi. E-poçt ünvanlarını və DocuSign hesabınızın limitini yoxlayın.",
+    "esignErrChanged": "Göndərilərkən müqavilə dəyişdi, ona görə dəvət geri götürüldü. Yenidən göndərin.",
+    "esignDocuSignPdfHint": "DocuSign-ın imzalı faylı, sonunda onun sertifikatı ilə.",
+    "esignDocuSignPdfWait": "İmzalı fayl DocuSign-dan hələ gəlməyib, bir neçə dəqiqə çəkir.",
+    "esignDocuSignHint": "İmza DocuSign-da qoyulub. Azərbaycanda qanunla əl imzasına yalnız gücləndirilmiş elektron imza — ASAN İmza və ya SİMA — bərabərdir.",
+    "docusignBounced": "DocuSign-ın məktubu ünvana çatmayıb. E-poçtu yoxlayıb müqaviləni yenidən göndərin.",
+    "docusignNotTaken": "DocuSign-da imzalanıb, amma müqavilənin indiki vəziyyəti imzanı qəbul etmir.",
+    "docusignSignedAfter": "Bu dəvət burada geri götürülüb, amma DocuSign-da artıq imzalanmışdı. Qarşı tərəflə dəqiqləşdirin.",
+    "docusignNotWithdrawn": "Dəvəti DocuSign-da hələ geri götürmək alınmayıb. Proqram yenidən cəhd edir.",
     "esignWaitApproval": "Müqavilə imzaya razılaşdırıldıqdan sonra göndərilir. Əvvəlcə onu razılaşdırmaya göndərin.",
     "esignWaitAlreadySigned": "Bu müqavilə artıq imzalanıb.",
     "esignWaitClosed": "Müqavilə bağlanıb — onu daha imzaya göndərmək olmaz.",
@@ -12884,16 +12904,10 @@
     "contractAlertsLabel": "Müqavilə hadisə bildirişləri",
     "contractAlertsHint": "Bu kanala müqavilənin imzalanması, razılaşdırılması və qərara alınması barədə bildiriş göndər.",
     "esignProvider": "Elektron İmza Provayderi",
-    "esignProviderSubtitle": "Müqavilələr link vasitəsilə daxili imza ilə imzalanır. Heç nə qurmaq lazım deyil.",
+    "esignProviderSubtitle": "Müqavilələr LeadDrive linki ilə imzalanır, bunun üçün heç nə qurmaq lazım deyil. İstəsəniz, öz DocuSign hesabınızı da qoşun.",
     "esignProviderNative": "Daxili",
-    "esignProviderDocuSign": "DocuSign",
     "esignProviderConnected": "Qoşulub",
-    "esignProviderBuiltInOn": "Daxili imza işləyir",
-    "esignProviderSoon": "Tezliklə",
-    "esignProviderDocuSignSoonHint": "Müqavilələri DocuSign vasitəsilə göndərmək hələ mümkün deyil.",
-    "esignProviderDocuSignStoredHint": "DocuSign məlumatları saxlanılıb, lakin DocuSign vasitəsilə göndərmək hələ mümkün deyil: müqavilələr daxili imza ilə imzalanır. Saxlanılmış məlumatları silə bilərsiniz.",
-    "esignProviderRemove": "Sil",
-    "esignProviderRemoveConfirm": "DocuSign məlumatlarını silmək?"
+    "esignProviderBuiltInOn": "Daxili imza işləyir"
   },
   "macrosPage": {
     "title": "Bir düyməlik əməliyyatlar",
@@ -16390,6 +16404,7 @@
       "CONTACT_DELETE": "Müştəri silindi",
       "CONTACT_CHANGE_REQUEST_SUBMIT": "Dəyişiklik təklif edildi",
       "CONTACT_CHANGE_REQUEST_DECISION": "Təklif olunan dəyişiklik üzrə qərar verildi",
+      "CONTACT_CHANGE_REQUEST_EDITED": "Təklif olunan dəyişikliyi rəhbər düzəltdi",
       "CONTACT_DICTIONARY_ASSIGNMENTS_UPDATE": "Müştəri növü və sorğu kitabçaları dəyişdirildi",
       "CONTACT_WORKPLACE_CREATE": "İş yeri əlavə edildi",
       "CONTACT_WORKPLACE_UPDATE": "İş yeri dəyişdirildi",
@@ -19970,6 +19985,9 @@
       "CONTACT_BULK_TRANSFER": "Müştəriləri başqa əməkdaşa verdi",
       "CONTACT_CHANGE_REQUEST_SUBMIT": "Müştəri məlumatının dəyişməsini istədi",
       "CONTACT_CHANGE_REQUEST_DECISION": "Dəyişiklik sorğusuna qərar verdi",
+      "CONTACT_CHANGE_REQUEST_EDITED": "Həkim üzrə sorğu düzəldildi",
+      "CONTACT_CREATE_REQUEST_EDITED": "Yeni həkim sorğusu düzəldildi",
+      "CUSTOMER_CREATE_REQUEST_EDITED": "Yeni yer sorğusu düzəldildi",
       "CONTACT_WORKPLACE_CREATE": "Müştəriyə iş yeri əlavə etdi",
       "CONTACT_WORKPLACE_UPDATE": "Müştərinin iş yerini dəyişdi",
       "CONTACT_WORKPLACE_END": "Müştərinin iş yerini bağladı",
@@ -45482,7 +45500,18 @@
       "whoServed": "Xidməti kim göstərib?",
       "postIn": "Keçir · {sum}",
       "rate": "Məzənnə",
-      "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz."
+      "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz.",
+      "noVat": {
+        "title": "Təchizatçının ƏDV-si",
+        "inCost": "Malın qiymətinə",
+        "apart": "Maldan ayrı",
+        "inCostMeans": "Şirkətiniz ƏDV ödəmir, ona görə təchizatçının ƏDV-si malın qiymətində qalır.",
+        "apartMeans": "Təchizatçının ƏDV-si ayrı hesabda duracaq. ƏDV ödəməyən şirkətə büdcə onu qaytarmır.",
+        "left": "Sənədin günü dəyişdi və ƏDV yenə maldan ayrı durur. Belə lazım olub-olmadığını yoxlayın.",
+        "back": "Qiymətə qaytar",
+        "sale": "Şirkətiniz ƏDV ödəmir: müştərinin qaiməsində ƏDV yoxdur.",
+        "tick": "ƏDV qiymətə daxil et"
+      }
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -47596,9 +47625,30 @@
           "name": "Avansın ƏDV-si",
           "short": "avansın ƏDV-si",
           "means": "depozit hesabından"
+        },
+        "goodsIn": {
+          "name": "Malın pulu gəldi",
+          "short": "mal",
+          "means": "hesablaşma hesabına"
+        },
+        "vatIn": {
+          "name": "ƏDV gəldi",
+          "short": "ƏDV",
+          "means": "depozit hesabına"
+        },
+        "goodsInAhead": {
+          "name": "Alıcının mal üçün avansı",
+          "short": "avans",
+          "means": "hesablaşma hesabına"
+        },
+        "vatInAhead": {
+          "name": "Avansın ƏDV-si",
+          "short": "avansın ƏDV-si",
+          "means": "depozit hesabına"
         }
       },
-      "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır."
+      "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır.",
+      "vatIntoCost": "ƏDV dəyərə daxil"
     },
     "own": {
       "ask": {
@@ -48935,7 +48985,8 @@
         "chooseDocument": "Sənədi seçin",
         "depositAccount": "ƏDV depozit hesabı",
         "employee": "Təhtəlhesab şəxs",
-        "chooseEmployee": "Seçin"
+        "chooseEmployee": "Seçin",
+        "vatToDeposit": "ƏDV-nin depozit hesaba daxil olması"
       },
       "contractNamed": "Müqavilə {name}",
       "ratesRight": "Bəli, dərəcələr düzdür",
@@ -48974,7 +49025,21 @@
         "short": "Depozitdə {sum} çatmır",
         "shortText": "Əvvəl hesabı artırın və ya ödənişi olduğu kimi keçirin. Artırsanız, bu ödəniş qaralamada gözləyəcək.",
         "fill": "Depoziti artır: {sum}",
-        "hint": "Depozitdən həmişə ödənişin 18/118 hissəsi gedir. Siz məbləği dəyişəndə bölgü də dəyişir."
+        "hint": "Depozitdən həmişə ödənişin 18/118 hissəsi gedir. Siz məbləği dəyişəndə bölgü də dəyişir.",
+        "in": {
+          "title": "Pul hansı hesaba gəldi?",
+          "two": {
+            "name": "Mal hesaba, ƏDV depozitə",
+            "text": "Məbləği proqram özü bölür"
+          },
+          "one": {
+            "name": "Hamısı bir hesaba",
+            "text": "ƏDV də hesablaşma hesabına gəlib"
+          },
+          "noVat": "Bu məbləğdə ƏDV yoxdur: depozit hesabına heç nə gəlməyəcək.",
+          "sayVat": "Yuxarıda bu məbləğdə ƏDV olub-olmadığını seçin, proqram pulu özü böləcək.",
+          "hint": "Depozitə bu ödənişin ƏDV-si gəlir, qalanı hesablaşma hesabına. Məbləği və ya ƏDV-ni dəyişəndə bölgü də dəyişir."
+        }
       },
       "vatFrom": "ƏDV bu hesabdan:",
       "vatToTake": "Əvəzləşdirilə bilən ƏDV",
@@ -48983,7 +49048,9 @@
       "noDeposit": "ƏDV depozit hesabı hələ yazılmayıb.",
       "fromDepositAccount": "{account} hesabından {sum} gedəcək",
       "whichEmployee": "Kimə?",
-      "whichEmployeeBack": "Kim qaytardı?"
+      "whichEmployeeBack": "Kim qaytardı?",
+      "vatTo": "ƏDV bu hesaba:",
+      "toDepositAccount": "{account} hesabına {sum} gələcək"
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",
@@ -49821,6 +49888,11 @@
         "title": "Bu ay silinən ƏDV",
         "text": "Bu ƏDV xərcə yazılıb: heç bir ayda əvəzləşməyəcək.",
         "document": "silinmə № {number}, {day} · mədaxil № {receipt}"
+      },
+      "free": {
+        "title": "Şirkətiniz ƏDV ödəmir",
+        "text": "Təchizatçıların ƏDV-si artıq malınızın qiymətindədir, müştərilərə isə ƏDV yazmırsınız. Burada hesablamağa və təqdim etməyə heç nə yoxdur.",
+        "change": "Dəyiş"
       }
     },
     "returns": {
@@ -53260,7 +53332,8 @@
         "counterpartyId": "Kimin daşıdığını seçin",
         "sourceId": "Bu qaimədə qiymət yoxdur: məbləği bölməyə əsas yoxdur"
       },
-      "otherCompany": "Başqa şirkət"
+      "otherCompany": "Başqa şirkət",
+      "vatIntoPrice": "malın qiymətinə daxil olur: şirkətiniz ƏDV ödəmir"
     },
     "profit": {
       "name": "Mənfəət və vergi",
@@ -53472,7 +53545,14 @@
         "heading": "Əlavə dəyər vergisi (ƏDV)",
         "exempt": "Təşkilat ƏDV ödəməkdən azaddır",
         "advance": "Avansa hesab-fakturaların qeydiyyat qaydası",
-        "always": "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"
+        "always": "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq",
+        "question": "Şirkət ƏDV ödəyirmi?",
+        "payer": "ƏDV ödəyirik",
+        "payerText": "Müştərilərin qaimələrində ƏDV var, təchizatçıların ƏDV-si isə ondan çıxılır.",
+        "free": "ƏDV ödəmirik",
+        "freeText": "Təşkilat ƏDV ödəməkdən azaddır. Müştərilərə ƏDV yazmırıq, təchizatçının ƏDV-si isə malın qiymətində qalır.",
+        "from": "Hansı aydan?",
+        "fromText": "Yalnız hələ keçirilmiş sənədi olmayan ayı seçmək olar."
       }
     }
   },
@@ -65024,6 +65104,50 @@
       "GROUP_UNKNOWN": "Bot artıq bu qrupda deyil."
     }
   },
+  "mtmRequestEdit": {
+    "open": "Düzəliş et",
+    "title": "Sorğunu düzəlt",
+    "hint": "Agentin yazdığını düzəldin və yadda saxlayın, sonra təsdiq edin — təsdiq düzəldilmiş məlumatı yaradacaq. Agentin yazdığı tarixçədə qalır.",
+    "save": "Yadda saxla",
+    "cancel": "Ləğv et",
+    "saved": "Düzəliş yadda saxlanıldı",
+    "failed": "Yadda saxlamaq alınmadı",
+    "required": "Bu sahə boş qala bilməz",
+    "stale": "Sorğunu bu vaxt başqası dəyişib. Siyahını yeniləyin və yenidən düzəldin.",
+    "decided": "Bu sorğu artıq həll olunub.",
+    "clinicGone": "Seçilən klinika bazada yoxdur.",
+    "fieldRefused": "Bu sahəni burada düzəltmək olmur.",
+    "own": "Öz sorğunuzu düzəldə bilməzsiniz.",
+    "doctorName": "Həkimin adı",
+    "specialty": "İxtisas",
+    "phone": "Telefon",
+    "clinic": "Klinika",
+    "clinicsInBase": "Bazada olan klinikalar — seçin, ikinci kart yaranmasın:",
+    "clinicPicked": "Bazadakı klinika seçildi",
+    "address": "Ünvan",
+    "notes": "Qeyd",
+    "placeName": "Yerin adı",
+    "placeType": "Növ",
+    "city": "Şəhər",
+    "district": "Rayon",
+    "contactPerson": "Əlaqə şəxsi",
+    "category": "Kateqoriya",
+    "jobTitle": "Vəzifə",
+    "department": "Şöbə",
+    "room": "Otaq",
+    "contactFields": {
+      "displayName": "Tam ad",
+      "qualificationCategory": "Dərəcə",
+      "profile": "Profil",
+      "homePhone": "Ev telefonu",
+      "messengerPhone": "Messenger",
+      "whatsappPhone": "WhatsApp",
+      "viberPhone": "Viber",
+      "telegramPhone": "Telegram",
+      "postalCode": "Poçt indeksi",
+      "addressRegion": "Region"
+    }
+  },
   "mtmRequests": {
     "title": "Agentlərin sorğuları",
     "description": "Agentlərin göndərdiyi hər şey bir yerdə: yeni həkim, iş yeri, yeni yer, xəritədə yer, iş saatları, marşrut. Sorğunu açın və elə burada qərar verin.",
@@ -65397,5 +65521,52 @@
       "SLOW": "Çox tez-tez. Bir dəqiqədən sonra yoxlayın.",
       "other": "Göndərmək olmadı. Yenidən yoxlayın."
     }
+  },
+  "docusign": {
+    "offHint": "Şirkətinizin DocuSign hesabı varsa, müqavilələri onunla da göndərə bilərsiniz.",
+    "connectedHint": "Müqavilələr «{account}» hesabından göndərilir. Göndərmə pəncərəsində LeadDrive linki və ya DocuSign seçilir.",
+    "consentHint": "Bir addım qalıb: DocuSign-da icazə verin, sonra bura qayıdıb yoxlayın.",
+    "demoNote": "Bu, DocuSign-ın sınaq mühitidir: oradakı imzaların hüquqi qüvvəsi yoxdur.",
+    "connected": "Qoşulub",
+    "connect": "Qoş",
+    "change": "Dəyiş",
+    "disconnect": "Ayır",
+    "giveConsent": "DocuSign-da icazə ver",
+    "check": "Yoxla",
+    "cancel": "Ləğv et",
+    "optional": "(vacib deyil)",
+    "intro": "Bu məlumatları DocuSign-da administrator götürür: Settings → Apps and Keys.",
+    "redirectLabel": "Əvvəlcə bu ünvanı DocuSign-a əlavə edin",
+    "redirectWhere": "Apps and Keys → tətbiqiniz → Additional settings → Redirect URIs.",
+    "environment": "DocuSign mühiti",
+    "env": {
+      "production": "İşlək hesab",
+      "demo": "Sınaq hesabı"
+    },
+    "label": {
+      "integrationKey": "Integration Key",
+      "userId": "User ID",
+      "privateKey": "RSA Private Key",
+      "accountId": "API Account ID"
+    },
+    "where": {
+      "integrationKey": "Apps and Keys səhifəsində tətbiqin adının yanında.",
+      "userId": "Apps and Keys səhifəsinin yuxarısında. Müqavilələr bu istifadəçinin adından göndərilir.",
+      "privateKey": "Service Integration → Generate RSA. Açar yalnız bir dəfə göstərilir, onu bütöv köçürün.",
+      "accountId": "Bir neçə hesabınız varsa yazın, yoxsa əsas hesab götürülür."
+    },
+    "field": {
+      "integrationKey": "Integration Key belə görünür: 8-4-4-4-12 işarə. Bütöv köçürün.",
+      "userId": "User ID belə görünür: 8-4-4-4-12 işarə. E-poçt yazmaq olmaz.",
+      "privateKey": "Açar oxunmur. «BEGIN» sətrindən «END» sətrinə qədər hamısını köçürün.",
+      "accountId": "API Account ID belə görünür: 8-4-4-4-12 işarə."
+    },
+    "errAccess": "DocuSign bu məlumatları qəbul etmədi. Açarın, istifadəçinin və mühitin eyni hesabdan olduğunu yoxlayın.",
+    "errUnavailable": "DocuSign cavab vermədi. Bir az sonra yenidən cəhd edin.",
+    "errInUse": "{count, plural, one {# müqavilə} other {# müqavilə}} hələ DocuSign-dadır. Onlar imzalanandan və ya geri götürüləndən sonra ayıra bilərsiniz.",
+    "errOther": "Alınmadı. Yenidən cəhd edin.",
+    "stillWaiting": "DocuSign icazəni hələ görmür. Açılan səhifədə «Accept» düyməsini basdığınızı yoxlayın.",
+    "disconnectTitle": "DocuSign ayrılsın?",
+    "disconnectText": "Müqavilələr yalnız LeadDrive linki ilə göndəriləcək. İmzalanmış fayllar qalır."
   }
 }

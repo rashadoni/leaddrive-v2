@@ -20,6 +20,7 @@ import { runEmploymentExits } from "@/lib/mtm/employment-exits-store"
 import { runSignedContracts } from "@/lib/mtm/labour-contract-store"
 import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { runHiring } from "@/lib/mtm/hiring-store"
+import { docuSignTick } from "@/lib/esign/docusign/sync"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
@@ -71,6 +72,12 @@ export async function POST(req: NextRequest) {
   }
 
   analyseCallsAfterTheAnswer(new Date())
+  // Contracts out for signature at DocuSign (lib/esign/docusign/sync): withdrawals, a look, signed files.
+  try {
+    after(() => docuSignTick(new Date()))
+  } catch (error) {
+    console.warn("[commitment-escalation] docusign not scheduled", error instanceof Error ? error.name : typeof error)
+  }
 
   return runWithRlsBypass(async () => {
     try {

@@ -176,6 +176,11 @@ export default function ContractDetailHelpAz() {
             <strong>mobil nömrə (WhatsApp)</strong> və ya <strong>e-poçt</strong>. Daha çox şəxs üçün{" "}
             <HelpKey>İmzalayan əlavə et</HelpKey> ilə sətir əlavə edin (10-a qədər). Öz mesajınızı istəsəniz əlavə edin.
           </p>
+          <HelpCallout kind="tip" label="DocuSign ilə">
+            Şirkətin DocuSign hesabı «Parametrlər → İnteqrasiyalar» bölməsində qoşulubsa, pəncərə əvvəlcə{" "}
+            <strong>Necə göndərək?</strong> soruşur. <HelpKey>DocuSign ilə</HelpKey> seçəndə məktubu DocuSign göndərir,
+            ona görə hamının e-poçtu lazımdır. İmzalanan kimi müqavilə özü qüvvəyə minir, imzalı PDF faylların arasına düşür.
+          </HelpCallout>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Nömrəsi olan imzalayan keçidi WhatsApp-da alır və imzanı həmin nömrəyə gələn altı rəqəmli kodla
             təsdiqləyir. Nömrəsi olmayan imzalayan e-poçtdakı keçidlə, kodsuz imzalayır. Nömrəni ölkə kodu ilə

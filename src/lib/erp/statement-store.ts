@@ -199,8 +199,8 @@ export async function addPartyOfLine(orgId: string, userId: string, role: string
 /** How much of each payment went through an account: a payment that takes its VAT from the deposit one stands in two statements. */
 async function partsOf(db: Pick<typeof prisma, "erpPaymentLine">, orgId: string, rows: readonly Pick<DocumentRow, "id" | "vatFromDeposit" | "otherBankAccountId">[]): Promise<(row: Pick<DocumentRow, "id" | "kind" | "operation" | "vatFromDeposit" | "otherBankAccountId"> & { amount: unknown }, accountId: string) => string> {
   const divided = rows.filter((row) => row.vatFromDeposit && row.otherBankAccountId).map((row) => row.id)
-  const lines: { documentId: string; amount: unknown }[] = divided.length ? await db.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided } }, select: { documentId: true, amount: true } }) : []
-  return (row, accountId) => partOn(accountId, { ...row, kind: row.kind as MoneyKind, amount: money(row.amount) }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(one.amount) })))
+  const lines: { documentId: string; amount: unknown; vatAmount: unknown }[] = divided.length ? await db.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided } }, select: { documentId: true, amount: true, vatAmount: true } }) : []
+  return (row, accountId) => partOn(accountId, { ...row, kind: row.kind as MoneyKind, amount: money(row.amount) }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(one.amount), vatAmount: money(one.vatAmount) })))
 }
 
 /** A line of the statement opened as a payment of its own: what the bank wrote stands in the form already. */
@@ -260,7 +260,7 @@ export async function readStatements(orgId: string, filter: { legalEntityId?: st
     prisma.erpDocument.findMany({ where: {
       organizationId: orgId, state: { not: "marked" }, date: { gte: new Date(`${earliest}T00:00:00Z`) },
       // The VAT of a payment that left this deposit account is a line of its statement too (card 040a).
-      OR: [{ bankAccountId: account.id, statementLineId: null }, { kind: "bank_out", operation: "supplier_payment", vatFromDeposit: true, otherBankAccountId: account.id, depositLineId: null }],
+      OR: [{ bankAccountId: account.id, statementLineId: null }, { operation: { in: ["supplier_payment", "customer_payment"] }, vatFromDeposit: true, otherBankAccountId: account.id, depositLineId: null }],
     }, select: DOCUMENT }),
     knownParties(orgId), saleVatMode(prisma, orgId, account.legalEntityId as string, to),
     prisma.$queryRaw`

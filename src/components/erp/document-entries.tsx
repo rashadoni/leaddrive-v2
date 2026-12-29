@@ -82,12 +82,12 @@ export function usePlainAccount() {
 
 /** «Topdan satış» off: the VAT of a sale stands on 521.02 the same day, and the revenue stands with it (rule C-01a). */
 const inBudget = (entries: readonly MovementEntry[]) => entries.some((one) => one.kind === "sale.vat" && one.credit.code === "521.02")
-/** A payment that took its VAT from the deposit account says two things: what was paid for the goods, and the VAT (card 040a, rule D-31). */
+/** A payment whose VAT went through the deposit account says two things: what was paid for the goods, and the VAT (rules D-31, D-31a). */
 export type EntryPart = "goods" | "vat"
-const fromDeposit = (one: MovementEntry) => one.credit.code === DEPOSIT_VAT_ACCOUNT
-const TWO_ACCOUNTS: readonly EntryKind[] = ["payment.supplier", "payment.supplierAdvance"]
+const onDeposit = (one: MovementEntry) => one.credit.code === DEPOSIT_VAT_ACCOUNT || one.debit.code === DEPOSIT_VAT_ACCOUNT
+const TWO_ACCOUNTS: readonly EntryKind[] = ["payment.supplier", "payment.supplierAdvance", "receipt.customer", "receipt.customerAdvance"]
 const partsOf = (kind: EntryKind, rows: readonly MovementEntry[]): { part?: EntryPart; rows: readonly MovementEntry[] }[] =>
-  TWO_ACCOUNTS.includes(kind) && rows.some(fromDeposit) && !rows.every(fromDeposit) ? [{ part: "goods", rows: rows.filter((one) => !fromDeposit(one)) }, { part: "vat", rows: rows.filter(fromDeposit) }] : [{ rows }]
+  TWO_ACCOUNTS.includes(kind) && rows.some(onDeposit) && !rows.every(onDeposit) ? [{ part: "goods", rows: rows.filter((one) => !onDeposit(one)) }, { part: "vat", rows: rows.filter(onDeposit) }] : [{ rows }]
 /** How much of their one currency the entries are; null — manats alone. */
 const ownOf = (rows: readonly MovementEntry[]) => {
   const said = rows.flatMap((one) => (one.currency ? [one.currency] : [])), [first] = said
@@ -102,7 +102,7 @@ const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => p
 const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"], landed_cost: ["purchase.goods", "purchase.vat"], month_operation: ["production.output", "sale.cost", "production.material", "writeoff.cost", "requisition.cost"] }
 function useGroupWords(document: string | undefined) {
   const t = useTranslations("erpWork.entries")
-  return useCallback((kind: EntryKind, field: "name" | "short" | "means", part?: EntryPart): string => (part ? t(`ofTwo.${kind === "payment.supplier" ? part : `${part}Ahead`}.${field}` as never) : document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])
+  return useCallback((kind: EntryKind, field: "name" | "short" | "means", part?: EntryPart): string => (part ? t(`ofTwo.${part}${kind.startsWith("receipt.") ? "In" : ""}${kind.endsWith("Advance") ? "Ahead" : ""}.${field}` as never) : document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])
 }
 
 export interface RowSide { code: string | null; name: string; lines: readonly string[] }
@@ -272,8 +272,8 @@ function SheetEntries({ data }: { data: Movements }) {
       { key: "payNumber", value: () => "" }, { key: "payDate", value: () => "" }, { key: "operationCode", value: () => "" },
     ]),
     tabOf("vatPresented", data.vatPresented, [
-      no, { key: "supplier", value: (row) => row.party }, { key: "invoice", value: (row) => paper(row.document) }, { key: "valueKind", value: () => t("returnedGoods") }, { key: "rate", value: (row) => rate(row.rate) }, { key: "vatAccount", value: (row) => row.account },
-      { key: "event", value: () => t("presented") }, { key: "eventDay", value: (row) => documentDateText(row.date) }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
+      no, ...(data.vatPresented.some((row) => row.out) ? [move] : []), { key: "supplier", value: (row) => row.party }, { key: "invoice", value: (row) => paper(row.document) }, { key: "valueKind", value: (row) => (row.itemKind ? kinds(`${row.itemKind}.name`) : t("returnedGoods")) }, { key: "rate", value: (row) => rate(row.rate) }, { key: "vatAccount", value: (row) => row.account },
+      { key: "event", value: (row) => t(row.out ? "vatIntoCost" : "presented") }, { key: "eventDay", value: (row) => documentDateText(row.date) }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
       { key: "net", right: true, value: (row) => figure(row.net) }, { key: "vat", right: true, value: (row) => figure(row.vat) },
     ]),
     tabOf("saleSettlements", data.saleSettlements, [

@@ -63,16 +63,17 @@ export interface SignerDraft {
 
 export const emptySignerDraft = (): SignerDraft => ({ fullName: "", phone: "", email: "", role: "signer" })
 
-export type SignerDraftProblem = "name" | "no_contact" | "bad_email"
+export type SignerDraftProblem = "name" | "no_contact" | "bad_email" | "no_email"
 
 /** What stops the window from sending. A number's format is the server's to judge. */
-export function signerDraftsProblem(rows: readonly SignerDraft[]): SignerDraftProblem | null {
+export function signerDraftsProblem(rows: readonly SignerDraft[], needsEmail = false): SignerDraftProblem | null {
   for (const row of rows) {
     if (!row.fullName.trim()) return "name"
     const phone = row.phone.trim()
     const email = row.email.trim()
     if (!phone && !email) return "no_contact"
     if (email && !signerEmail(email)) return "bad_email"
+    if (needsEmail && !email) return "no_email"
   }
   return null
 }
@@ -281,6 +282,7 @@ export function SignerLine({
   statusClassName,
   actionsUrl,
   openFix = false,
+  viaDocuSign = false,
   onChanged,
 }: {
   signer: SignerView
@@ -290,6 +292,8 @@ export function SignerLine({
   actionsUrl?: string | null
   /** Open the number's window at once: the person came here by «Nömrəni düzəlt». */
   openFix?: boolean
+  /** Out at DocuSign: DocuSign writes to the signer and takes the signature — no link, number or code of ours. */
+  viaDocuSign?: boolean
   onChanged?: () => void
 }) {
   const t = useTranslations("contracts")
@@ -338,7 +342,7 @@ export function SignerLine({
           <p className="text-muted-foreground" data-testid={`signer-signed-${signer.id}`}>
             {t("esignSignedAt")}: {formatDateTime(signer.signedAt, locale)}
             {" · "}
-            {signer.code ? t("esignCodeConfirmed", { phone: signer.code.phoneMasked }) : t("esignNoCode")}
+            {viaDocuSign ? t("esignByDocuSign") : signer.code ? t("esignCodeConfirmed", { phone: signer.code.phoneMasked }) : t("esignNoCode")}
           </p>
         ) : signer.declinedAt ? (
           <p className="text-destructive">
@@ -352,22 +356,22 @@ export function SignerLine({
             </p>
           )
         )}
-        {!signer.signedAt && <SignerDeliveryMarks signer={signer} />}
+        {!signer.signedAt && !viaDocuSign && <SignerDeliveryMarks signer={signer} />}
         {note && <p className={note.kind === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}>{note.text}</p>}
       </div>
       {waiting && actionsUrl && (
         <div className="flex flex-wrap gap-1.5">
-          <Hint text={nextReminder ? t("esignRemindLater", { time: stamp(nextReminder, locale) }) : t("esignRemindHint")} wrap>
+          <Hint text={nextReminder ? t("esignRemindLater", { time: stamp(nextReminder, locale) }) : t(viaDocuSign ? "esignRemindDocuSignHint" : "esignRemindHint")} wrap>
             <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy || Boolean(nextReminder)} onClick={remind} data-testid={`signer-remind-${signer.id}`}>
               {busy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
               {t("esignRemind")}
             </Button>
           </Hint>
-          <Hint text={t("esignFixHint")}>
+          {!viaDocuSign && <Hint text={t("esignFixHint")}>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setFixing(true)} data-testid={`signer-fix-${signer.id}`}>
               {t("esignFixNumber")}
             </Button>
-          </Hint>
+          </Hint>}
         </div>
       )}
       {fixing && actionsUrl && (

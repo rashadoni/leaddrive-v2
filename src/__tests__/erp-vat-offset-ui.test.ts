@@ -240,6 +240,13 @@ describe("the VAT of a month, as its people see it", () => {
     expect(find("vat-no-organization")).not.toBeNull()
   })
 
+  it("u1-A-13: a company that pays no VAT is told that there is nothing to count, and where to change it", async () => {
+    const ofBooks = books()
+    respond = (call) => (call.method === "GET" && /\/vat(\?|$)/.test(call.url) ? ok({ now: VAT.now, legalEntities: [{ id: "firm", name: "Nümunə Ticarət MMC" }], mayWrite: true, month: { ...VAT.none, exempt: true } }) : ofBooks(call))
+    await show(createElement(VatMonthPage), "ru")
+    expect([plain("vat-free").startsWith("Ваша компания НДС не платит"), at("vat-free-change").getAttribute("href"), find("vat-post")]).toEqual([true, `/accounting/settings/taxes?organization=${VAT.none.legalEntityId}`, null])
+  })
+
   it("the guide of the page is one press away and names the page's own buttons; the panel leads to the month", async () => {
     for (const locale of ["az", "ru", "en"]) {
       const said = words(locale), guide = JSON.stringify(said.erpWork.guide.vatMonth), month = said.erpWork.vatMonth

@@ -14,7 +14,7 @@ import type { Contract } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, readNumber, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { comesIn, MONEY_JOURNALS, type MoneyJournalName, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import {
-  asksParty, cashMoves, COUNTER_ACCOUNT, isBank, linesFor, OPERATION_FORMS, offeredOperations, payForOf, paymentCommands, paymentProblems, paymentTotal, RATE_OF_KIND, VAT_KINDS, repay, repayByLine, settlementChange, settlementSide, takesFromDeposit, vatInside,
+  asksParty, cashMoves, COUNTER_ACCOUNT, isBank, linesFor, OPERATION_FORMS, offeredOperations, payForOf, paymentCommands, paymentProblems, paymentTotal, RATE_OF_KIND, VAT_KINDS, repay, repayByLine, settlementChange, settlementSide, mayDivide, throughDeposit, vatInside,
   type PayFor, type PaymentField, type RepayWay, type VatKind,
 } from "@/lib/erp/payments"
 import type { InvoiceBasis } from "@/lib/erp/crm-invoice-store"
@@ -167,11 +167,11 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
       lines: before.lines.map((line) => ({ ...line, contractId: null, settlementDocumentId: null, repay: line.repay === "document" ? "auto" : line.repay })),
     }))
   }
-  /** «Списать НДС с депозитного счета»: the only deposit account stands by itself, of two the first is offered (rule D-31). */
+  /** «Списать НДС с депозитного счета», and of a buyer's money its coming there: the only deposit account stands by itself, of two the first is offered (rules D-31, D-31a). */
   const takeFromDeposit = (vatFromDeposit: boolean) => {
     touched()
     forget("otherBankAccountId")
-    setForm((before) => ({ ...before, vatFromDeposit, ...(before.operation === "supplier_payment" ? { otherBankAccountId: vatFromDeposit ? depositsOf(start, before.legalEntityId, before.bankAccountId)[0]?.id ?? null : null } : {}) }))
+    setForm((before) => ({ ...before, vatFromDeposit, ...(mayDivide(kind, before.operation) ? { otherBankAccountId: vatFromDeposit ? depositsOf(start, before.legalEntityId, before.bankAccountId)[0]?.id ?? null : null } : {}) }))
   }
   const chooseParty = (party: { id: string; name: string } | null) => {
     touched()
@@ -238,7 +238,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   /** Our places before this payment and after it: what a posted one has already moved is put back first. */
   const places = useMemo(() => {
     if (!operation || total === null) return []
-    const moves = cashMoves(kind, operation, form, total, form.lines.map((line) => ({ amount: readSum(line.amount) ?? "0" })))
+    const moves = cashMoves(kind, operation, form, total, form.lines.map((line) => ({ amount: readSum(line.amount) ?? "0", vatAmount: (line.vatAmount !== null ? readSum(line.vatAmount) : vatInside(readSum(line.amount) ?? "0", line.vatRate)) ?? "0" })))
     const stood = saved?.state === "posted" ? cashMoves(kind, saved.operation, saved, saved.amount, saved.lines) : []
     const signed = (rows: typeof moves, id: string) => rows.filter((one) => one.bankAccountId === id).reduce((all, one) => all + (one.direction === "in" ? 1n : -1n) * toUnits(one.amount, SCALE.money), 0n)
     return moves.map(({ bankAccountId, amount }) => {
@@ -246,8 +246,8 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
       return { id: bankAccountId, amount, before: fromUnits(before, SCALE.money), after: fromUnits(before + signed(moves, bankAccountId), SCALE.money) }
     })
   }, [form, kind, operation, saved, start.places, total])
-  /** The payment leaves two of our accounts: the goods one, the VAT the other (rules D-31, D-31b). */
-  const divided = operation !== null && takesFromDeposit({ kind, operation, vatFromDeposit: form.vatFromDeposit })
+  /** The payment is of two of our accounts: the goods go through one, the VAT through the other (rules D-31, D-31a, D-31b). */
+  const divided = operation !== null && throughDeposit({ kind, operation, vatFromDeposit: form.vatFromDeposit })
   /** What the month may take after it (rules P-04, D-26v): by the sum and the rate of what each invoice gets. A posted payment is in that figure already. */
   const taken = useMemo(() => {
     if (kind !== "bank_out" || operation !== "supplier_payment" || posted || !open?.toTake) return null

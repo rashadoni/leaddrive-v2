@@ -6,6 +6,7 @@
  * their sums or by their quantity and lies on the same batch without a quantity. The VAT of the border is no cost: it comes off the VAT of the month at once.
  */
 import { z } from "zod"
+import type { VatHistory } from "@/lib/erp/accounting-settings"
 import { MAX_AMOUNT, readNumber, SCALE, fromUnits, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
 import { DOCUMENT_DATE, type DocumentState } from "@/lib/erp/documents"
 import { vatInside } from "@/lib/erp/payments"
@@ -88,13 +89,13 @@ export function divided(total: string, goods: readonly { quantity: string; amoun
   return parts.map(money)
 }
 
-/** What a line puts on the goods: a service is taken without its VAT, the VAT of the border puts nothing. */
-export const netOf = (line: Pick<LandedLine, "part" | "amount" | "vatRate">): string => (line.part === "vat" ? "0.00" : line.part === "service" ? money(units(line.amount) - units(vatInside(line.amount, line.vatRate))) : line.amount)
+/** What a line puts on the goods: a service is taken without its VAT, the VAT of the border puts nothing. `whole` — of a company that pays no VAT: everything it paid is the cost (rule A-13). */
+export const netOf = (line: Pick<LandedLine, "part" | "amount" | "vatRate">, whole = false): string => (whole ? line.amount : line.part === "vat" ? "0.00" : line.part === "service" ? money(units(line.amount) - units(vatInside(line.amount, line.vatRate))) : line.amount)
 
 export interface LandedSums { /** What the goods become dearer by. */ cost: string; /** Of a carrier: inside his sum, waits to be paid; of the border: off the month at once. */ vat: string; /** What is owed for it. */ total: string }
-export function landedSums(lines: readonly Pick<LandedLine, "part" | "amount" | "vatRate">[]): LandedSums {
+export function landedSums(lines: readonly Pick<LandedLine, "part" | "amount" | "vatRate">[], whole = false): LandedSums {
   let cost = 0n, total = 0n
-  for (const line of lines) { cost += units(netOf(line)); total += units(line.amount) }
+  for (const line of lines) { cost += units(netOf(line, whole)); total += units(line.amount) }
   return { cost: money(cost), vat: money(total - cost), total: money(total) }
 }
 
@@ -103,10 +104,10 @@ export interface DearerGoods extends SourceGoods { extra: string; before: string
 const PRICE = 2
 const perUnit = (sum: bigint, quantity: bigint) => (quantity <= 0n ? "0.00" : fromUnits(half(sum * 10n ** BigInt(SCALE.quantity), quantity), PRICE))
 /** The goods after the lines; null — a line cannot be divided: the invoice has no prices yet. */
-export function dearer(goods: readonly SourceGoods[], lines: readonly Pick<LandedLine, "part" | "amount" | "vatRate" | "spread">[]): DearerGoods[] | null {
+export function dearer(goods: readonly SourceGoods[], lines: readonly Pick<LandedLine, "part" | "amount" | "vatRate" | "spread">[], whole = false): DearerGoods[] | null {
   const extra = goods.map(() => 0n)
   for (const line of lines) {
-    const net = netOf(line)
+    const net = netOf(line, whole)
     if (units(net) === 0n) continue
     const parts = divided(net, goods, line.spread)
     if (!parts) return null
@@ -177,6 +178,8 @@ export interface LandedSource {
   currency: string; currencyAmount: string; rate: string; /** In manats, without VAT. */ amount: string; goods: SourceGoods[]
   /** The papers on it already. */
   papers: LandedGlance[]
+  /** When its organization paid no VAT, by month (rule A-13). */
+  vat?: VatHistory
 }
 export interface LandedParty { id: string; name: string }
 export interface LandedBorder { legalEntityId: string; legalEntityName: string; contractId: string; counterpartyId: string; counterpartyName: string; owed: string }
@@ -195,6 +198,8 @@ export interface LandedCard extends Omit<LandedGlance, "cost" | "total"> {
   lines: LandedLine[]; sums: LandedSums; goods: DearerGoods[]; source: Omit<LandedSource, "goods" | "papers"> & { goods?: undefined; papers?: undefined }; authorName: string; updatedAt: string
   /** Of what is owed for it — how much is not paid. */
   open: string
+  /** The VAT it names lies in the cost of the goods. */
+  vatInCost: boolean
 }
 /** The form: the invoice it is made from, and whom it is paid to. */
 export interface LandedPlace { today: string; mayWrite: boolean; source: LandedSource | null; /** To pick from, when it is not named. */ sources: LandedSource[]; parties: LandedParty[]; customs: LandedParty | null }

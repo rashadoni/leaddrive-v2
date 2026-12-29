@@ -4,7 +4,8 @@ import Link from "next/link"
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { ArrowDown, Check, ExternalLink, X } from "lucide-react"
+import { ArrowDown, Check, ExternalLink, Pencil, X } from "lucide-react"
+import { RequestEditForm, sendRequestEdit, type RequestEditField } from "@/components/mtm/request-edit-form"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { AgentRequestRow } from "@/lib/mtm/agent-requests"
@@ -17,8 +18,11 @@ const FIELD_KEYS = ["firstName", "lastName", "middleName", "phone", "mobilePhone
  * it showed on the doctor's card with no buttons. The decision is the same
  * route the managers' app uses (`contact-change-requests/[id]/decision`).
  */
-export function ContactChangeRequestCard({ row, onDecided }: { row: AgentRequestRow; onDecided: () => void }) {
+export function ContactChangeRequestCard({ row, onDecided, onEdited }: { row: AgentRequestRow; onDecided: () => void; onEdited?: () => void }) {
   const t = useTranslations("mtmRequests")
+  const te = useTranslations("mtmRequestEdit")
+  // «Düzəliş et» (Zeytun 2026-12-29): the agent's values, corrected before the decision.
+  const [editing, setEditing] = useState(false)
   const [comment, setComment] = useState("")
   const [busy, setBusy] = useState(false)
   const [rejecting, setRejecting] = useState(false)
@@ -78,11 +82,49 @@ export function ContactChangeRequestCard({ row, onDecided }: { row: AgentRequest
           <ExternalLink className="h-4 w-4" aria-hidden="true" />{t("openDoctor")}
         </Link>
       ) : null}
+      {editing && row.edit ? (
+        <RequestEditForm
+          testId="mtm-contact-change-edit"
+          fields={editFields(row, t, te)}
+          onCancel={() => setEditing(false)}
+          onSave={async (changed) => {
+            const body = row.subkind === "CONTACT_UPDATE" ? { expectedUpdatedAt: row.edit!.updatedAt, fields: changed } : { expectedUpdatedAt: row.edit!.updatedAt, ...changed }
+            const result = await sendRequestEdit(`/api/v1/mtm/contact-change-requests/${row.id}/review-edit`, body, te)
+            if (result.ok) { setEditing(false); toast.success(te("saved")); onEdited?.() }
+            return result
+          }}
+        />
+      ) : null}
       <Textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={rejecting ? t("rejectReasonNeeded") : t("commentPlaceholder")} aria-invalid={rejecting && !comment.trim()} />
       <div className="flex flex-wrap justify-end gap-2">
+        {row.edit && !editing ? <Button type="button" variant="outline" disabled={busy} data-testid="mtm-contact-change-edit-open" onClick={() => setEditing(true)}><Pencil className="mr-1 h-4 w-4" />{te("open")}</Button> : null}
         <Button type="button" variant="outline" disabled={busy} onClick={() => void decide("REJECTED")}><X className="mr-1 h-4 w-4" />{t("reject")}</Button>
         <Button type="button" disabled={busy} onClick={() => void decide("APPROVED")}><Check className="mr-1 h-4 w-4" />{t("approve")}</Button>
       </div>
     </div>
   )
+}
+
+/** The fields of the correction: the doctor's data the agent sent, or the workplace's post and the new place. */
+function editFields(row: AgentRequestRow, t: ReturnType<typeof useTranslations>, te: ReturnType<typeof useTranslations>): RequestEditField[] {
+  const values = row.edit?.values ?? {}
+  if (row.subkind === "CONTACT_UPDATE") {
+    return Object.entries(values).map(([key, value]) => ({
+      key,
+      label: t.has(`fields.${key}`) ? t(`fields.${key}`) : te.has(`contactFields.${key}`) ? te(`contactFields.${key}`) : key,
+      value,
+      required: key === "firstName" || key === "lastName",
+      multiline: key === "notes",
+    }))
+  }
+  return [
+    ...(row.edit?.newPlace ? [
+      { key: "placeName", label: te("placeName"), value: values.placeName ?? null, required: true },
+      { key: "placeAddress", label: te("address"), value: values.placeAddress ?? null },
+    ] : []),
+    { key: "jobTitle", label: te("jobTitle"), value: values.jobTitle ?? null },
+    { key: "department", label: te("department"), value: values.department ?? null },
+    { key: "room", label: te("room"), value: values.room ?? null },
+    { key: "phone", label: te("phone"), value: values.phone ?? null },
+  ]
 }

@@ -27,7 +27,7 @@ import { NO_MONEY, openVatOf, vatOfInvoices, type CashLine, type MoneyLines, typ
 import { cashItemOf, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import {
-  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repayByLine, settlementSide, partOn, takesFromDeposit, vatInside,
+  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repayByLine, settlementSide, partOn, throughDeposit, vatInside,
   type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepaidByLine, type RepayWay, type Standing, type VatKind,
 } from "@/lib/erp/payments"
 import { paymentFacts, paymentVat } from "@/lib/erp/payment-facts"
@@ -324,7 +324,7 @@ async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?:
   const { legalEntityId } = input
   const counterpartyId = asksParty(operation) ? input.counterpartyId : null
   const personId = form.person ? input.personId : null
-  const fromDeposit = takesFromDeposit({ ...input, kind, operation })
+  const fromDeposit = throughDeposit({ ...input, kind, operation })
   // The deposit account of the VAT is one of an organization, and then the program puts it itself; of two the person says which.
   const deposits = fromDeposit ? (await readBankAccounts(orgId, legalEntityId)).filter((one) => one.kind === "vat_deposit" && one.currency === BOOKS_CURRENCY && one.id !== input.bankAccountId) : []
   const depositId = input.otherBankAccountId ?? (deposits.length === 1 ? deposits[0].id : null)
@@ -396,11 +396,11 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
     repaid = repayByLine(head.operation, kind.endsWith("_in"), lines.map((line) => ({ ...line, contractId: line.contractId as string })), standing)
     settlements = repaid.map((one) => ({ ...place, contractId: one.contractId, settlementDocumentId: one.documentId ?? id, debtKind: one.debtKind, date, amount: one.amount }))
   }
-  const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount), lines).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
   const asked = {
     ...head, kind, id, date, amount: money(head.amount),
     lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId, settlementDocumentId: row.settlementDocumentId })),
   }
+  const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount), asked.lines).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
   // What is between us and the customs stands on an account of its own, the debt and what lies ahead alike (card 047k, rule D-14.2).
   const border = form.settles === "other" ? await customsContracts(tx, orgId, rows.map((row) => row.contractId)) : new Set<string>()
   for (const line of asked.lines) if (line.contractId && border.has(line.contractId)) { line.debtAccount ??= CUSTOMS_ACCOUNT; line.advanceAccount ??= CUSTOMS_ACCOUNT }
@@ -409,7 +409,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
   // Money for goods we returned stands on «Претензии», whether the payment was made from the return or found it by itself (rule D-19).
   const claims: { id: string }[] = head.operation === "supplier_refund" ? await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: "supplier_return", id: { in: [...new Set([...invoices, ...lines.flatMap((line) => line.settlementDocumentId ?? [])])] } }, select: { id: true } }) : []
   const facts = paymentFacts(asked, repaid, mode, new Set(claims.map((one) => one.id)))
-  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, invoices, place.side === "customer" ? "sale" : "purchase", id), claims.map((one) => one.id))
+  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, [...new Set([...invoices, ...claims.map((one) => one.id)])], place.side === "customer" ? "sale" : "purchase", id), claims.map((one) => one.id))
   const said: MoneyLines = { ...NO_MONEY, facts, settlements, vat, cash }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
@@ -455,10 +455,10 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   const tooMuch = data("").findIndex((line) => toUnits(line.vatAmount, SCALE.money) > toUnits(line.amount, SCALE.money))
   if (tooMuch >= 0) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "vatAmount", problem: "tooMuch", line: tooMuch + 1 })
   const stood = id ? await readPayment(orgId, kind, id) : null
-  // What the bank's line of the payment's own account says of it: without the VAT that leaves the deposit one.
+  // What the bank's line of the payment's own account says of it: without the VAT that goes through the deposit one.
   const whole = { kind, operation, vatFromDeposit: fields.vatFromDeposit, otherBankAccountId, amount }
-  const said = { kind, bankAccountId: fields.bankAccountId, amount: partOn(fields.bankAccountId, whole, lines) }
-  const ofDeposit = takesFromDeposit(whole) && otherBankAccountId ? { kind, bankAccountId: otherBankAccountId, amount: partOn(otherBankAccountId, whole, lines) } : null
+  const said = { kind, bankAccountId: fields.bankAccountId, amount: partOn(fields.bankAccountId, whole, data("")) }
+  const ofDeposit = throughDeposit(whole) && otherBankAccountId ? { kind, bankAccountId: otherBankAccountId, amount: partOn(otherBankAccountId, whole, data("")) } : null
   const own: { invoiceId: string | null; takesPaymentId: string | null } | null = id ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { invoiceId: true, takesPaymentId: true } }) : null
   const invoice = await invoiceOf(orgId, operation, counterpartyId, amount, { invoiceId: input.invoiceId === undefined ? own?.invoiceId ?? null : input.invoiceId, takesPaymentId: own ? own.takesPaymentId : input.takesPaymentId ?? null }, id)
 

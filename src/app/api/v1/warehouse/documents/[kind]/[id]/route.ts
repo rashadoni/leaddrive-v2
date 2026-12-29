@@ -4,6 +4,7 @@ import { bankAccounts, readDocument, writeDocument } from "@/lib/erp/documents-s
 import { closedFor } from "@/lib/erp/change-ban-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { invoicesOpen, seenBy } from "@/lib/erp/sale-invoice-store"
+import { withVatHistory } from "@/lib/erp/accounting-settings-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { effectiveProfile } from "@/lib/erp/profiles"
 import { guardsLoss, linesAtLoss } from "@/lib/erp/prices-store"
@@ -23,7 +24,7 @@ export const GET = withRlsAuth<Ctx>("warehouse", "read", (_req, auth, { params }
   const until = mayWrite ? await closedFor(orgId, document, { userId: auth.userId, closes: ["administrator", "chief"].includes(effectiveProfile(auth.role, auth.erpProfile) ?? "") }) : null
   return ok({
     document: { ...(await seenBy(auth, document)), commands: mayWrite && !until ? document.commands : [] }, closed: until && { until, mayOpen: rightsOf(auth).settings },
-    legalEntities: legalEntities.map(({ id: entityId, name }) => ({ id: entityId, name, bankAccount: banks.get(entityId) ?? "" })), mayWrite, invoicesOpen: mayInvoices,
+    legalEntities: await withVatHistory(orgId, legalEntities.map(({ id: entityId, name }) => ({ id: entityId, name, bankAccount: banks.get(entityId) ?? "" }))), mayWrite, invoicesOpen: mayInvoices,
   })
 }))
 

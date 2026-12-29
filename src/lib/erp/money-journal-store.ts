@@ -10,7 +10,7 @@ import { BOOKS_CURRENCY, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { wallClock } from "@/lib/erp/document-writes"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { dayFigures, MONEY_JOURNALS, type DayFigures, type MoneyJournal, type MoneyJournalName, type MoneyKind, type MoneyOperation, type MoneyRow } from "@/lib/erp/money-documents"
-import { partOn, takesFromDeposit } from "@/lib/erp/payments"
+import { partOn, throughDeposit } from "@/lib/erp/payments"
 import { organizationNow } from "@/lib/erp/organization-clock"
 
 const units = (value: unknown) => toUnits(String(value ?? "0"), SCALE.money)
@@ -55,7 +55,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
       where: {
         organizationId: orgId, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}),
         OR: [
-          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: { in: ["own_transfer", "currency_buy", "currency_sell"] } }, { kind: "bank_out", otherBankAccountId: filter.bankAccountId, operation: "supplier_payment", vatFromDeposit: true }] : [{ kind: { in: [...kinds] } }]),
+          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: { in: ["own_transfer", "currency_buy", "currency_sell"] } }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: { in: ["supplier_payment", "customer_payment"] }, vatFromDeposit: true }] : [{ kind: { in: [...kinds] } }]),
           // Cash taken to the bank or from it moves the account too: without it the money of the day would not add up.
           ...(journal === "bank" ? [{ kind: { in: [...MONEY_JOURNALS.cash] }, operation: { in: ["from_bank", "to_bank"] }, otherBankAccountId: filter.bankAccountId ?? { not: null } }] : []),
         ],
@@ -71,13 +71,13 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   ])
   const shown = found.slice(0, MONEY_LIST_LIMIT)
   const ids = (values: (string | null)[]) => [...new Set(values.filter((one): one is string => Boolean(one)))]
-  // A payment that takes its VAT from the deposit account left two of them: the journal of one shows what left that one (rule D-31).
-  const divided = shown.filter((row) => row.otherBankAccountId && takesFromDeposit({ kind: row.kind as MoneyKind, operation: row.operation as MoneyOperation, vatFromDeposit: row.vatFromDeposit }))
-  const lines: { documentId: string; amount: unknown }[] = filter.bankAccountId && divided.length ? await prisma.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided.map((row) => row.id) } }, select: { documentId: true, amount: true } }) : []
+  // A payment whose VAT goes through the deposit account is of two of them: the journal of one shows its part (rules D-31, D-31a).
+  const divided = shown.filter((row) => row.otherBankAccountId && throughDeposit({ kind: row.kind as MoneyKind, operation: row.operation as MoneyOperation, vatFromDeposit: row.vatFromDeposit }))
+  const lines: { documentId: string; amount: unknown; vatAmount: unknown }[] = filter.bankAccountId && divided.length ? await prisma.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided.map((row) => row.id) } }, select: { documentId: true, amount: true, vatAmount: true } }) : []
   const here = (row: HeadRow) => {
     const whole = money(units(row.amount))
     if (!filter.bankAccountId || !divided.includes(row)) return { amount: whole }
-    return { amount: partOn(filter.bankAccountId, { ...row, kind: row.kind as MoneyKind, amount: whole }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(units(one.amount)) }))), whole }
+    return { amount: partOn(filter.bankAccountId, { ...row, kind: row.kind as MoneyKind, amount: whole }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(units(one.amount)), vatAmount: money(units(one.vatAmount)) }))), whole }
   }
   const [parties, entities, people] = await Promise.all([
     nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(met.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),

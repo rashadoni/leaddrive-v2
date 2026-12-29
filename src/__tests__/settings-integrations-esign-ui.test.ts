@@ -6,16 +6,11 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * «Настройки → Интеграции», the e-signature block. A contract is signed with
- * the built-in link signature; DocuSign sends nothing (src/lib/esign/providers
- * is a stub and the send route answers 501 to any external provider). Until
- * 2026-11-30 the page still offered «+ DocuSign», took a client secret and then
- * showed «Подключён» — a promise in the product's own settings. Now the row is
- * named, marked «Скоро», and offers nothing to connect; credentials stored
- * earlier can be removed, and the removal names the stored row (it did not: the
- * button called the handler with no id, so nothing was ever deleted).
+ * «Настройки → Интеграции», the e-signature block: the link signature works by itself, and the organization's
+ * own DocuSign is connected here (src/components/settings/docusign-connect.tsx). The page says «Подключён»
+ * only when the server says DocuSign let the CRM in: until 2026-11-30 it said so about any saved secret.
  *
- * Real React in jsdom, real messages; the network is a recorder.
+ * Real React in jsdom, real messages; the network is a small server.
  */
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -28,37 +23,51 @@ vi.mock("@/components/settings/web-tracking-card", () => ({ WebTrackingCard: () 
 
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8"))
 const m = ru.integrationsPage as Record<string, string>
+const d = ru.docusign as Record<string, string> & { where: Record<string, string>; field: Record<string, string> }
 
-let stored: Array<{ id: string; provider: string; isActive: boolean }>
-let calls: Array<{ url: string; method: string }>
+let connection: null | { state: string; environment: string; accountName: string; consentUrl?: string }
+let answer: { status: number; body: unknown; then?: typeof connection } | null
+let writes: Array<{ method: string; body: Record<string, unknown> | null }>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 let container: HTMLDivElement
 let root: Root
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 async function render() {
   const { default: IntegrationsPage } = await import("@/app/(dashboard)/settings/integrations/page")
   const intl = { locale: "ru", timeZone: "Asia/Baku", messages: ru } as Parameters<typeof NextIntlClientProvider>[0]
   await act(async () => root.render(createElement(NextIntlClientProvider, intl, createElement(IntegrationsPage))))
   await flush()
 }
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 const row = () => container.querySelector('[data-testid="esign-docusign-row"]') as HTMLElement
-const buttons = (within: ParentNode) => [...within.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "")
+const buttons = () => [...row().querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "")
+const press = async (label: string) => {
+  const button = [...document.querySelectorAll("button")].filter((b) => b.textContent?.trim() === label).pop()
+  if (!button) throw new Error(`no button «${label}»`)
+  await act(async () => button.click())
+  await flush()
+}
+const type = async (id: string, value: string) => {
+  const field = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement
+  const proto = field.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(field, value)
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
 
 beforeEach(() => {
-  stored = []
-  calls = []
+  connection = null
+  answer = null
+  writes = []
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
-    const url = String(input)
     const method = init?.method ?? "GET"
-    calls.push({ url, method })
-    if (url.startsWith("/api/v1/integrations/esign-provider")) {
-      if (method === "DELETE") stored = stored.filter((config) => config.id !== new URL(url, "https://crm.test").searchParams.get("id"))
-      return json({ success: true, data: stored })
-    }
-    return json({ success: true, data: [] })
+    if (!String(input).startsWith("/api/v1/integrations/esign-provider")) return json({ success: true, data: [] })
+    if (method === "GET") return json({ success: true, data: { redirectUri: "https://crm.test/settings/integrations", docusign: connection } })
+    writes.push({ method, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (answer && "then" in answer) connection = answer.then ?? null
+    return json(answer?.body ?? { success: true }, answer?.status ?? 200)
   }))
-  vi.stubGlobal("confirm", vi.fn(() => true))
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -70,56 +79,55 @@ afterEach(() => {
 })
 
 describe("the e-signature block of the integrations page", () => {
-  it("is honest about what signs a contract today: the product's own provider refuses to send through DocuSign", async () => {
-    // Asked of the product, not assumed: the day this stops throwing, the page
-    // may offer DocuSign again — and this test is the reminder to say so.
-    const { DocuSignProvider } = await import("@/lib/esign/providers")
-    await expect(new DocuSignProvider().send({ id: "e1", subject: "s" }, [], {})).rejects.toThrow(/DocuSign/)
-  })
-
-  it("names DocuSign as «Скоро» and offers nothing to connect", async () => {
+  it("not connected: the link signature works, DocuSign is an offer and not a promise", async () => {
     await render()
-
-    expect(row().textContent).toContain("DocuSign")
-    expect(row().textContent).toContain(m.esignProviderSoon)
-    expect(row().textContent).toContain(m.esignProviderDocuSignSoonHint)
-    expect(row().textContent).not.toContain(m.esignProviderConnected)
-    expect(buttons(row())).toEqual([])
-    // No way into a credentials form from anywhere on the page.
-    expect(buttons(container).filter((text) => /DocuSign/i.test(text))).toEqual([])
-    expect(container.querySelector('input[type="password"]')).toBeNull()
-    // The built-in signature is what works, and the page says so.
-    expect(container.textContent).toContain(m.esignProviderBuiltInOn)
     expect(container.textContent).toContain(m.esignProviderSubtitle)
-    expect(calls.filter((call) => call.url.includes("esign-provider") && call.method !== "GET")).toEqual([])
+    expect(row().textContent).toContain(d.offHint)
+    expect(row().textContent).not.toContain(d.connected)
+    expect(buttons()).toEqual([d.connect])
   })
 
-  it("does not call stored credentials a connection, and removes the stored row by its id", async () => {
-    stored = [{ id: "cfg-7", provider: "docusign", isActive: true }]
+  it("asks for four things, says where each is, and puts a refusal at its own field", async () => {
     await render()
-
-    expect(row().textContent).toContain(m.esignProviderDocuSignStoredHint)
-    expect(row().textContent).toContain(m.esignProviderSoon)
-    expect(row().textContent).not.toContain(m.esignProviderConnected)
-    expect(buttons(row())).toEqual([m.esignProviderRemove])
-
-    await act(async () => row().querySelector("button")!.click())
+    await press(d.connect)
+    expect(row().textContent).toContain("https://crm.test/settings/integrations")
+    for (const words of Object.values(d.where)) expect(row().textContent).toContain(words)
+    await type("docusign-integrationKey", "key")
+    await type("docusign-userId", "admin@firma.az")
+    await type("docusign-privateKey", "-----BEGIN")
+    answer = { status: 400, body: { code: "FIELD", field: "userId" } }
+    await act(async () => (row().querySelector("form") as HTMLFormElement).requestSubmit())
     await flush()
+    expect(writes).toEqual([{ method: "POST", body: { provider: "docusign", creds: { integrationKey: "key", userId: "admin@firma.az", privateKey: "-----BEGIN", accountId: "", environment: "production" } } }])
+    expect(document.getElementById("docusign-userId")!.getAttribute("aria-invalid")).toBe("true")
+    expect(row().textContent).toContain(d.field.userId)
+    // What was typed is still there to correct.
+    expect((document.getElementById("docusign-integrationKey") as HTMLInputElement).value).toBe("key")
 
-    expect(calls.filter((call) => call.method === "DELETE")).toEqual([{ url: "/api/v1/integrations/esign-provider?id=cfg-7", method: "DELETE" }])
-    expect(row().textContent).toContain(m.esignProviderDocuSignSoonHint)
-    expect(buttons(row())).toEqual([])
+    answer = { status: 200, body: { success: true, data: { state: "consent" } }, then: { state: "consent", environment: "production", accountName: "", consentUrl: "https://account.docusign.com/oauth/auth" } }
+    await act(async () => (row().querySelector("form") as HTMLFormElement).requestSubmit())
+    await flush()
+    // One thing left to do, and it is not called connected.
+    expect(row().textContent).toContain(d.consentHint)
+    expect(row().textContent).not.toContain(d.connected)
+    expect(row().querySelector("form")).toBeNull()
+
+    answer = { status: 200, body: { success: true, data: { state: "connected" } }, then: { state: "connected", environment: "production", accountName: "Bakı Servis" } }
+    await press(d.check)
+    expect(writes.at(-1)).toEqual({ method: "POST", body: { provider: "docusign", recheck: true } })
+    expect(row().textContent).toContain("Bakı Servis")
+    expect(row().textContent).toContain(d.connected)
   })
 
-  it("says the same in all three languages", () => {
-    for (const locale of ["en", "ru", "az"]) {
-      const page = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")).integrationsPage as Record<string, string>
-      for (const key of ["esignProviderSoon", "esignProviderDocuSignSoonHint", "esignProviderDocuSignStoredHint", "esignProviderBuiltInOn", "esignProviderSubtitle"]) {
-        expect(page[key], `${locale}.${key}`).toBeTruthy()
-      }
-      // Nothing left that invites a connection.
-      expect(page.esignProviderSubtitle).not.toMatch(/Connect an external|Подключите внешний|provayderini qoşun/)
-      expect(Object.keys(page).filter((key) => /esignProvider(ClientId|ClientSecret|AccountId|OAuthNote|NotConnected)/.test(key))).toEqual([])
-    }
+  it("a test account says its signatures have no force; disconnecting under a contract is refused in words", async () => {
+    connection = { state: "connected", environment: "demo", accountName: "Test" }
+    await render()
+    expect(row().textContent).toContain(d.demoNote)
+    answer = { status: 409, body: { code: "DOCUSIGN_IN_USE", count: 2 } }
+    await press(d.disconnect)
+    await press(d.disconnect)
+    expect(writes).toEqual([{ method: "DELETE", body: null }])
+    expect(row().textContent).toContain("ещё 2 договора")
+    expect(row().textContent).toContain(d.connected)
   })
 })

@@ -345,7 +345,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "42a1ad81e8d429d36182b1acacdbf8d70e8dd6c54e8ddd32628cb479246be9ce",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "42a1ad81e8d429d36182b1acacdbf8d70e8dd6c54e8ddd32628cb479246be9ce",
+    "date": "2026-12-29",
+    "card": "047m",
+    "branch": "erp/047m-company-without-vat",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-12 u1-A-13: a company says that it pays no VAT, and from which month; until it is saved nothing is changed",
+     "a carrier's bill u1-A-13: of a company that pays no VAT the VAT of the border goes into the price like the rest",
+     "a company that pays no VAT, on a real Postgres u1-A-12 u1-A-13: the record of a month says it, a month with posted documents is not taken, and the forms begin by it",
+     "a company that pays no VAT, on a real Postgres u1-A-13: a purchase lies in the cost whole, a sale has no VAT, and a payment leaves nothing to offset",
+     "a company that pays no VAT, on a real Postgres u1-A-13: money paid ahead, a service, goods given back and a cheaper invoice stay in one sum"
+    ],
+    "run_id": "52473592604",
+    "sha": "afad524f0f1f397a7dfc1f1152bced57af3e4891"
+   }
   },
   {
    "id": "А-13а",
@@ -356,7 +372,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f55d276b132b9ad85a9f24eb5a1d4563d89c04c79ba72ca9504c55de4fa4af5c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f55d276b132b9ad85a9f24eb5a1d4563d89c04c79ba72ca9504c55de4fa4af5c",
+    "date": "2026-12-29",
+    "card": "047m",
+    "branch": "erp/047m-company-without-vat",
+    "kind": "tests",
+    "tests": [
+     "a company that pays no VAT, on a real Postgres u1-A-13a: without the tick the VAT waits on 241.03 as with any company, and put back it goes into the cost again",
+     "a company that pays no VAT u1-A-13a: another day takes the VAT out of the price, as the program does — and here it is said, with the way back"
+    ],
+    "run_id": "52473592604",
+    "sha": "afad524f0f1f397a7dfc1f1152bced57af3e4891"
+   }
   },
   {
    "id": "А-14",
@@ -7026,7 +7055,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ad684cf9ea7d4a8942869b8e4c53ed14dd6050ea738fc241e07eb58bcbaa878b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ad684cf9ea7d4a8942869b8e4c53ed14dd6050ea738fc241e07eb58bcbaa878b",
+    "date": "2026-12-29",
+    "card": "047n",
+    "branch": "erp/047n-buyers-vat-on-the-deposit-account",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31a: a buyer's 1 180,00 comes to two accounts — 1 000,00 to the bank account, its VAT of 180,00 to the deposit one",
+     "a payment from two accounts u3-D-31a: of a buyer's money the same is asked the other way round — its VAT comes to the deposit account, as much as the payment names"
+    ],
+    "run_id": "52480752548",
+    "sha": "05f5c5ab437d9950a37c390321560f672ebcdce7"
+   }
   },
   {
    "id": "Д-31б",

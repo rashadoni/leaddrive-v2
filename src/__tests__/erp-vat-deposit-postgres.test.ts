@@ -336,6 +336,38 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([await register(other.id), await money(entity)]).toEqual([[], { kb: "0.00", vat: "0.00" }])
   })
 
+  it("u3-D-31a: a buyer's 1 180,00 comes to two accounts — 1 000,00 to the bank account, its VAT of 180,00 to the deposit one", async () => {
+    as("accountant")
+    const entity = await firm(), of = await deal(entity, "customer", "LD Alıcı MMC")
+    await invoice("receipt", await deal(entity, "supplier"), "2026-03-01", "100", { lines: [{ itemId: "goods", quantity: "10", price: "100", vatRate: "18" }] })
+    const sold = (date: string, price: string) => invoice("sale", of, date, price)
+    const paper = await sold("2026-03-08", "1000")
+    const body = (amount: string, date: string, more: object = {}, line: Parameters<typeof lineOf>[2] = {}) => paid("bank_in", of, date, lineOf(of, amount, { invoice: paper.id, ...line }), { vatFromDeposit: true, ...more })
+    const card = await body("1180", "2026-03-09")
+    expect([card.otherBankAccountId, await entries(card.id), await register(card.id), await money(entity), Number(await debt(paper.id))]).toEqual([`vat-${entity}`, [["223.01", "211.01", "1000.00"], ["224.04.1", "211.01", "180.00"]], [[paper.id, "paid", "1000.00", "180.00"]], { kb: "1000.00", vat: "180.00" }, 0])
+    // The tick changes nothing of the budget: that is «НДС к начислению» (rule D-16a). «Сумма НДС» as it stands in the payment is what comes to the deposit account.
+    const next = await sold("2026-03-10", "1000")
+    const due = await body("1180", "2026-03-11", { vatDue: true }, { invoice: next.id, vatAmount: "100" })
+    const said = await entries(due.id)
+    expect([said.slice(0, 2), said.some((one) => one[1] === "521.02")]).toEqual([[["223.01", "211.01", "1080.00"], ["224.04.1", "211.01", "100.00"]], true])
+    // Money of a payment without VAT comes to one account, an advance to both.
+    const plain = await paid("bank_in", of, "2026-03-12", lineOf(of, "50", { vatRate: "none" }), { vatFromDeposit: true })
+    const advance = await paid("bank_in", of, "2026-03-12", lineOf(of, "118"), { vatFromDeposit: true })
+    expect([(await entries(plain.id)).map((one) => [one[0], one[2]]), (await entries(advance.id)).map((one) => [one[0], one[2]]), await money(entity)]).toEqual([[["223.01", "50.00"]], [["223.01", "100.00"], ["224.04.1", "18.00"]], { kb: "2230.00", vat: "298.00" }])
+    // The journal of each account shows its part, and the statement of each has its line of the one payment.
+    const seen = async (account: string) => good<{ rows: { id: string; amount: string; whole?: string }[] }>(await call(journal.GET(req(`${ACCOUNTING}/money/bank?organization=${entity}&account=${account}`), ctx({ journal: "bank" })))).rows.find((one) => one.id === card.id)
+    expect([(await seen(`kb-${entity}`))?.amount, (await seen(`vat-${entity}`))?.amount]).toEqual(["1000.00", "180.00"])
+    const booked = new Date("2026-03-09T00:00:00Z"), account = `vat-${entity}`
+    await rls.runWithRlsBypass(async () => {
+      await prisma.bankStatement.create({ data: { organizationId: ORG, id: `st-${account}`, bankAccountId: account, fileName: "x", fileKey: `x-${account}`, format: "table", currency: "AZN", lineCount: 1, addedCount: 1, periodFrom: booked, periodTo: booked } })
+      await prisma.bankStatementLine.create({ data: { organizationId: ORG, id: `ln-${account}`, statementId: `st-${account}`, bankAccountId: account, bookedAt: booked, direction: "in", amount: "180", currency: "AZN", lineKey: `k-${account}` } })
+    })
+    good(await call(statementLine.PATCH(req(`${ACCOUNTING}/statements/lines/ln-${account}`, "PATCH", { payment: card.id }), ctx({ id: `ln-${account}` }))))
+    expect(good<{ payment: PaymentCard }>(await call(payment.GET(req(`${ACCOUNTING}/payments/bank_in/${card.id}`), ctx({ kind: "bank_in", id: card.id })))).payment).toMatchObject({ statementLineId: null, depositLineId: `ln-${account}` })
+    const storno = good<{ operation: { id: string } }>(await call(operations.POST(req(`${ACCOUNTING}/operations`, "POST", { legalEntityId: entity, date: "2026-03-20T12:00:00", reversedId: card.id })))).operation
+    expect([await entries(storno.id), await money(entity)]).toEqual([[["223.01", "211.01", "-1000.00"], ["224.04.1", "211.01", "-180.00"]], { kb: "1230.00", vat: "118.00" }])
+  })
+
   it("u3-P-13: «Списание НДС» is made from a receipt by the accountant's decision; the program writes none by itself, and what is written off no month takes", async () => {
     as("chief")
     const { entity, of } = await place(), paper = await invoice("receipt", of, "2026-11-12", "10000")

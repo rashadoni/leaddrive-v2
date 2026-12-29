@@ -72,18 +72,22 @@ export function vatInside(amount: string, rate: VatRate): string {
 /** «ƏDV-nin depozit hesabı»: the account the tick itself puts, whatever the kind of the bank account says (rules D-31, A-60a). */
 export const DEPOSIT_VAT_ACCOUNT = "224.04.1"
 export interface DepositAsked { kind: MoneyKind; operation: MoneyOperation; vatFromDeposit?: boolean }
-/** Whether the VAT of this payment leaves the deposit account: only of a payment to a supplier from the bank (rules D-30, D-31); of the others the tick says nothing. */
-export const takesFromDeposit = ({ kind, operation, vatFromDeposit }: DepositAsked): boolean => vatFromDeposit === true && kind === "bank_out" && operation === "supplier_payment"
+/** The one of the two operations at the bank whose VAT the deposit account may take part in: ours to a supplier (rules D-30, D-31), a buyer's to us (rule D-31a). */
+export const mayDivide = (kind: MoneyKind, operation: MoneyOperation | null): boolean => kind === "bank_out" ? operation === "supplier_payment" : kind === "bank_in" && operation === "customer_payment"
+/** Whether the VAT of this payment goes through the deposit account; of every other payment the tick says nothing. */
+export const throughDeposit = ({ kind, operation, vatFromDeposit }: DepositAsked): boolean => vatFromDeposit === true && mayDivide(kind, operation)
+export interface DividedLine { amount: string; vatAmount?: string }
 /**
- * How much of a payment leaves the deposit account: 18/118 of the sum of each line, whatever its rate, «Сумма НДС» and «Это оплата НДС» say; the
- * rest, with the kopeck, leaves the payment's own account (rules D-31b, D-31v).
+ * How much of a payment goes through the deposit account. Of ours it is 18/118 of the sum of each line, whatever its rate, «Сумма НДС» and «Это
+ * оплата НДС» say (rules D-31b, D-31v); of a buyer's it is the VAT the payment names, «Сумма НДС» (rule D-31a). The rest, with the kopeck, is the
+ * payment's own account's.
  */
-export const depositShare = (lines: readonly { amount: string }[]): string =>
-  fromUnits(lines.reduce((all, line) => all + toUnits(vatInside(line.amount, "18"), SCALE.money), 0n), SCALE.money)
-/** What of a payment went through one of our accounts: the whole of it, or its part when the VAT left the deposit one. */
-export function partOn(accountId: string | null, one: { kind: MoneyKind; operation: string; vatFromDeposit?: boolean; otherBankAccountId: string | null; amount: string }, lines: readonly { amount: string }[]): string {
-  if (!one.otherBankAccountId || !takesFromDeposit({ ...one, operation: one.operation as MoneyOperation })) return one.amount
-  const vat = depositShare(lines)
+export const depositShare = (operation: string, lines: readonly DividedLine[]): string =>
+  fromUnits(lines.reduce((all, line) => all + toUnits(operation === "customer_payment" ? line.vatAmount ?? "0" : vatInside(line.amount, "18"), SCALE.money), 0n), SCALE.money)
+/** What of a payment went through one of our accounts: the whole of it, or its part when the VAT went through the deposit one. */
+export function partOn(accountId: string | null, one: { kind: MoneyKind; operation: string; vatFromDeposit?: boolean; otherBankAccountId: string | null; amount: string }, lines: readonly DividedLine[]): string {
+  if (!one.otherBankAccountId || !throughDeposit({ ...one, operation: one.operation as MoneyOperation })) return one.amount
+  const vat = depositShare(one.operation, lines)
   return accountId === one.otherBankAccountId ? vat : fromUnits(toUnits(one.amount, SCALE.money) - toUnits(vat, SCALE.money), SCALE.money)
 }
 
@@ -168,7 +172,7 @@ export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, inpu
   } else {
     need("amount", positive(input.amount))
   }
-  if (form.other && operation !== "from_own_account" || takesFromDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit })) {
+  if (form.other && operation !== "from_own_account" || throughDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit })) {
     need("otherBankAccountId", input.otherBankAccountId)
     if (input.otherBankAccountId && input.otherBankAccountId === input.bankAccountId) found.push({ field: "otherBankAccountId", problem: "same" })
   }
@@ -253,16 +257,16 @@ export function repayByLine(operation: MoneyOperation, into: boolean, lines: rea
 // What the money does
 
 export interface CashMove { /** "" — the cash desk. */ bankAccountId: string; direction: "in" | "out"; amount: string }
-/** Where the money of a payment came to and left from: both places of our own when it only changed them, both accounts when the VAT leaves the deposit one. */
-export function cashMoves(kind: MoneyKind, operation: MoneyOperation, input: { bankAccountId: string | null; otherBankAccountId: string | null; vatFromDeposit?: boolean }, amount: string, lines: readonly { amount: string }[] = []): CashMove[] {
+/** Where the money of a payment came to and left from: both places of our own when it only changed them, both accounts when the VAT goes through the deposit one. */
+export function cashMoves(kind: MoneyKind, operation: MoneyOperation, input: { bankAccountId: string | null; otherBankAccountId: string | null; vatFromDeposit?: boolean }, amount: string, lines: readonly DividedLine[] = []): CashMove[] {
   const form = OPERATION_FORMS[operation]
   if (!form.moves || units(amount) <= 0n) return []
-  if (takesFromDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit }) && input.otherBankAccountId) {
-    const vat = depositShare(lines)
-    return [{ bankAccountId: input.bankAccountId ?? "", amount: fromUnits(units(amount) - units(vat), SCALE.money) }, { bankAccountId: input.otherBankAccountId, amount: vat }]
-      .flatMap((one) => (units(one.amount) > 0n ? [{ ...one, direction: "out" as const }] : []))
-  }
   const into = kind.endsWith("_in")
+  if (throughDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit }) && input.otherBankAccountId) {
+    const vat = depositShare(operation, lines)
+    return [{ bankAccountId: input.bankAccountId ?? "", amount: fromUnits(units(amount) - units(vat), SCALE.money) }, { bankAccountId: input.otherBankAccountId, amount: vat }]
+      .flatMap((one) => (units(one.amount) > 0n ? [{ ...one, direction: into ? "in" as const : "out" as const }] : []))
+  }
   const own: CashMove = { bankAccountId: input.bankAccountId ?? "", direction: into ? "in" : "out", amount }
   return form.other && input.otherBankAccountId ? [own, { bankAccountId: input.otherBankAccountId, direction: into ? "out" : "in", amount }] : [own]
 }

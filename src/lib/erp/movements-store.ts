@@ -6,6 +6,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { PROGRAM_ITEM_ACCOUNTS, SUPPLIED_RULES } from "@/lib/erp/account-rules"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { wallClock } from "@/lib/erp/document-writes"
@@ -29,7 +30,7 @@ export interface DebtMove { /** «Вид движения»: a payment is «Ра
 /** «Взаимозачеты НДС» of a purchase, «НДС Разделенные взаиморасчеты с покупателями» of a sale. */
 export interface VatMove { out?: true; party: string; contract: string; document: DocumentGlance; charged: string; chargedVat: string; paid: string; paidVat: string }
 /** «НДС предъявленный» of goods a buyer brought back (rule V-01b): the program takes their VAT in as if they were bought. */
-export interface VatPresented { party: string; contract: string; document: DocumentGlance; account: string; rate: string; date: string; net: string; vat: string }
+export interface VatPresented { party: string; contract: string; document: DocumentGlance; account: string; rate: string; date: string; net: string; vat: string; /** Of what: a return names its goods by itself. */ itemKind?: ItemKind; /** «ƏDV dəyərə daxil»: presented by the supplier and gone into the cost the same moment (rule A-13). */ out?: true }
 /** «НДС Продажи»: `net` is the revenue as it stands on its account less the VAT — the program's own figure (rule C-02a). */
 export interface SaleVatRow { party: string; contract: string; itemKind: ItemKind; rate: string; date: string; net: string; vat: string }
 export interface Movements {
@@ -52,6 +53,8 @@ const money = (sum: bigint) => fromUnits(sum, SCALE.money)
 interface Head {
   /** «Не зачитывать» of an invoice, its own or of the one a storno takes back (rule R-02a). */
   unsettled: boolean
+  /** «ƏDV dəyərə daxil» of a receipt, its own or of the one a storno takes back. */
+  vatInCost: boolean
   id: string; kind: BookKind; operation: string | null; number: string; date: string; state: string; legalEntityName: string; counterpartyId: string | null; counterpartyName: string; contractId: string | null
   /** The document a storno takes back: its counterparty and contract are the ones above. */
   reversedId: string | null; reversedKind: BookKind | null; reversedNumber: string | null; reversedDate: string | null
@@ -59,7 +62,7 @@ interface Head {
 
 async function headOf(orgId: string, id: string): Promise<Head> {
   const [row] = (await prisma.$queryRaw`
-    SELECT d."id", d."kind", d."operation", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(o."advanceMode", d."advanceMode") = 'none' AS "unsettled", COALESCE(e."name", '') AS "legalEntityName",
+    SELECT d."id", d."kind", d."operation", d."number", COALESCE(o."vatInCost", d."vatInCost") AS "vatInCost", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(o."advanceMode", d."advanceMode") = 'none' AS "unsettled", COALESCE(e."name", '') AS "legalEntityName",
            COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(c."name", '') AS "counterpartyName", COALESCE(d."contractId", o."contractId") AS "contractId",
            o."id" AS "reversedId", o."kind" AS "reversedKind", o."number" AS "reversedNumber", to_char(o."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "reversedDate"
       FROM "erp_documents" d
@@ -128,8 +131,16 @@ export async function readMovements(orgId: string, documentId: string): Promise<
     }]
   }
   const moves = (side: "purchase" | "sale") => vat.filter((row) => row.side === side && (units(row.charged) !== 0n || units(row.chargedVat) !== 0n)).map(({ documentId: id, party, charged, chargedVat, paid, paidVat }): VatMove => ({ party, contract, document: place(id), charged, chargedVat, paid, paidVat }))
+  // «ƏDV dəyərə daxil»: the offset has one sum, while the supplier's debt and what he presented still know his VAT (rule A-13).
+  const inCost = head.vatInCost && base.kind === "receipt" ? await linesOf(orgId, base.id) : []
+  const sign = reversed ? -1n : 1n, asked18 = inCost.filter((row) => row.vat !== 0n)
+  const apart = (row: DebtMove): DebtMove => (asked18.length ? { ...row, net: money(sign * inCost.reduce((sum, one) => sum + one.net, 0n)), vat: money(sign * inCost.reduce((sum, one) => sum + one.vat, 0n)) } : row)
+  const presented = asked18.flatMap((row): VatPresented[] => {
+    const one = { party: head.counterpartyName, contract, document: base, account: SUPPLIED_RULES[row.itemKind]?.inputVat ?? PROGRAM_ITEM_ACCOUNTS[row.itemKind]?.inputVat ?? "", rate: row.rate, date: head.date, net: money(sign * row.net), vat: money(sign * row.vat), itemKind: row.itemKind }
+    return [one, { ...one, out: true }]
+  })
   return {
-    ...empty, entries, owed: debts("supplier"), due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
+    ...empty, entries, owed: debts("supplier").map(apart), vatPresented: presented, due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
     saleVat: sales.map((row) => ({ party: head.counterpartyName, contract, itemKind: row.itemKind, rate: row.rate, date: head.date, net: money(row.standing - row.vat), vat: money(row.vat) })),
   }
 }

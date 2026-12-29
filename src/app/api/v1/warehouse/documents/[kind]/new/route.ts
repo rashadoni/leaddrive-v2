@@ -5,6 +5,7 @@ import { bankAccounts, newDocument } from "@/lib/erp/documents-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { invoicesOpen } from "@/lib/erp/sale-invoice-store"
 import { lineWithoutSums } from "@/lib/erp/hidden-sums"
+import { withVatHistory } from "@/lib/erp/accounting-settings-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 
@@ -34,5 +35,5 @@ export const GET = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params }
   const sums = seesSums(rightsOf(auth), kind)
   const [draft, legalEntities] = await Promise.all([newDocument(orgId, userId, kind, invoiceId, eqaimeId, { operation, billId, reservationId }), listLegalEntities(orgId)])
   const banks = await bankAccounts(orgId, legalEntities.map(({ id }) => id))
-  return ok({ document: sums ? draft : { ...draft, lines: draft.lines.map(lineWithoutSums) }, sums, accountsOpen: rightsOf(auth).reads.accounting, legalEntities: legalEntities.map(({ id, name }) => ({ id, name, bankAccount: banks.get(id) ?? "" })), invoicesOpen: mayInvoices, billsOpen: mayBills })
+  return ok({ document: sums ? draft : { ...draft, lines: draft.lines.map(lineWithoutSums) }, sums, accountsOpen: rightsOf(auth).reads.accounting, legalEntities: await withVatHistory(orgId, legalEntities.map(({ id, name }) => ({ id, name, bankAccount: banks.get(id) ?? "" }))), invoicesOpen: mayInvoices, billsOpen: mayBills })
 }))

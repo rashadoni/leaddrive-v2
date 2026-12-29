@@ -31,8 +31,8 @@ export const FIELD_APP_STORE_URL = "https://play.google.com/store/apps/details?i
  * store off and the app goes back to the APK link.
  */
 export const FIELD_APP_PLAY_RELEASE: { versionName: string; versionCode: number } | null = {
-  versionName: "3.17.0",
-  versionCode: 2204,
+  versionName: "3.17.1",
+  versionCode: 2213,
 }
 
 export type FieldAppRelease = {

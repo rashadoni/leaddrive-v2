@@ -5131,6 +5131,26 @@
     "esignErrTooMany": "Too many signers: 20 at most.",
     "esignErrNoSigner": "Add at least one signer.",
     "esignErrUnfilled": "The contract text still has unfilled fields. Fill them in, then send it for signature.",
+    "esignByDocuSign": "signed at DocuSign",
+    "esignRemindDocuSignHint": "DocuSign will write again to whoever's turn it is.",
+    "esignVia": "How to send it?",
+    "esignViaNative": "With a LeadDrive link",
+    "esignViaNativeHint": "A link by WhatsApp or e-mail, a confirmation code to the number.",
+    "esignViaDocuSign": "Through DocuSign",
+    "esignViaDocuSignHint": "DocuSign writes the letter and takes the signature on its own page.",
+    "esignSendExplainDocuSign": "Everybody gets a letter from DocuSign, so everybody needs an e-mail address. Once it is signed, the contract takes effect here by itself and the signed PDF is among its files.",
+    "esignErrDocuSignEmail": "DocuSign writes to an e-mail address: enter one for every signer.",
+    "esignErrDocuSignAccess": "DocuSign does not let the program in. An administrator has to connect it again in Settings → Integrations.",
+    "esignErrDocuSignSilent": "DocuSign did not answer. Send it again in a few minutes.",
+    "esignErrDocuSignRefused": "DocuSign did not accept the contract. Check the e-mail addresses and your DocuSign account's limit.",
+    "esignErrChanged": "The contract changed while it was being sent, so the invitation was withdrawn. Send it again.",
+    "esignDocuSignPdfHint": "DocuSign's signed file, with its certificate at the end.",
+    "esignDocuSignPdfWait": "The signed file has not come from DocuSign yet; it takes a few minutes.",
+    "esignDocuSignHint": "Signed at DocuSign. In Azerbaijan only an enhanced electronic signature — ASAN İmza or SİMA — equals a handwritten one by law.",
+    "docusignBounced": "DocuSign's letter did not reach the address. Check the e-mail and send the contract again.",
+    "docusignNotTaken": "It is signed at DocuSign, but the contract cannot take the signature as it stands now.",
+    "docusignSignedAfter": "This invitation was withdrawn here, but it had already been signed at DocuSign. Check with the other side.",
+    "docusignNotWithdrawn": "The invitation could not be withdrawn at DocuSign yet. The program is trying again.",
     "esignWaitApproval": "A contract goes for signature after it is approved. Send it for approval first.",
     "esignWaitAlreadySigned": "This contract is already signed.",
     "esignWaitClosed": "The contract is closed — it can no longer be sent for signature.",
@@ -12888,16 +12908,10 @@
     "contractAlertsLabel": "Contract event alerts",
     "contractAlertsHint": "Send alerts to this channel for contract signed, approval, and decision events.",
     "esignProvider": "E-Signature Provider",
-    "esignProviderSubtitle": "Contracts are signed with the built-in signature by link. Nothing to set up.",
+    "esignProviderSubtitle": "Contracts are signed with a LeadDrive link; nothing to set up for that. You can also connect your own DocuSign account.",
     "esignProviderNative": "Native (built-in)",
-    "esignProviderDocuSign": "DocuSign",
     "esignProviderConnected": "Connected",
-    "esignProviderBuiltInOn": "Built-in signature is on",
-    "esignProviderSoon": "Coming soon",
-    "esignProviderDocuSignSoonHint": "Sending contracts through DocuSign is not available yet.",
-    "esignProviderDocuSignStoredHint": "DocuSign credentials are stored, but sending through DocuSign is not available yet: contracts are signed with the built-in signature. You can remove the stored credentials.",
-    "esignProviderRemove": "Remove",
-    "esignProviderRemoveConfirm": "Remove DocuSign credentials?"
+    "esignProviderBuiltInOn": "Built-in signature is on"
   },
   "macrosPage": {
     "title": "One-click actions",
@@ -16394,6 +16408,7 @@
       "CONTACT_DELETE": "Client deleted",
       "CONTACT_CHANGE_REQUEST_SUBMIT": "Change suggested",
       "CONTACT_CHANGE_REQUEST_DECISION": "Suggested change decided",
+      "CONTACT_CHANGE_REQUEST_EDITED": "A manager corrected the proposed change",
       "CONTACT_DICTIONARY_ASSIGNMENTS_UPDATE": "Client type and reference lists changed",
       "CONTACT_WORKPLACE_CREATE": "Workplace added",
       "CONTACT_WORKPLACE_UPDATE": "Workplace changed",
@@ -19974,6 +19989,9 @@
       "CONTACT_BULK_TRANSFER": "Handed clients to another employee",
       "CONTACT_CHANGE_REQUEST_SUBMIT": "Asked to change a client's details",
       "CONTACT_CHANGE_REQUEST_DECISION": "Decided on a change request",
+      "CONTACT_CHANGE_REQUEST_EDITED": "A doctor request was corrected",
+      "CONTACT_CREATE_REQUEST_EDITED": "A new doctor request was corrected",
+      "CUSTOMER_CREATE_REQUEST_EDITED": "A new place request was corrected",
       "CONTACT_WORKPLACE_CREATE": "Added a client's workplace",
       "CONTACT_WORKPLACE_UPDATE": "Changed a client's workplace",
       "CONTACT_WORKPLACE_END": "Ended a client's workplace",
@@ -45486,7 +45504,18 @@
       "whoServed": "Who provided the service?",
       "postIn": "Post · {sum}",
       "rate": "Rate",
-      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs."
+      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs.",
+      "noVat": {
+        "title": "The supplier’s VAT",
+        "inCost": "Into the price of the goods",
+        "apart": "Apart from the goods",
+        "inCostMeans": "Your company pays no VAT, so the supplier’s VAT stays in the price of the goods.",
+        "apartMeans": "The supplier’s VAT will stand on an account of its own. A company that pays no VAT does not get it back from the budget.",
+        "left": "The day of the document has changed, and the VAT stands apart from the goods again. Check whether that is right.",
+        "back": "Put it back into the price",
+        "sale": "Your company pays no VAT: there is none on the customer’s invoice.",
+        "tick": "Include VAT in the cost"
+      }
     },
     "paper": {
       "buyer": "Buyer:",
@@ -47600,9 +47629,30 @@
           "name": "VAT of the advance",
           "short": "VAT of the advance",
           "means": "from the deposit account"
+        },
+        "goodsIn": {
+          "name": "Money for the goods",
+          "short": "goods",
+          "means": "to the bank account"
+        },
+        "vatIn": {
+          "name": "The VAT came",
+          "short": "VAT",
+          "means": "to the deposit account"
+        },
+        "goodsInAhead": {
+          "name": "Customer advance for the goods",
+          "short": "advance",
+          "means": "to the bank account"
+        },
+        "vatInAhead": {
+          "name": "VAT of the advance",
+          "short": "VAT of the advance",
+          "means": "to the deposit account"
         }
       },
-      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted."
+      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted.",
+      "vatIntoCost": "VAT included in the cost"
     },
     "own": {
       "ask": {
@@ -48939,7 +48989,8 @@
         "chooseDocument": "Choose the document",
         "depositAccount": "VAT deposit account",
         "employee": "Accountable person",
-        "chooseEmployee": "Choose"
+        "chooseEmployee": "Choose",
+        "vatToDeposit": "VAT comes to the deposit account"
       },
       "contractNamed": "Contract {name}",
       "ratesRight": "Yes, the rates are right",
@@ -48978,7 +49029,21 @@
         "short": "The deposit account is short of {sum}",
         "shortText": "Fill the account first, or post the payment as it is. If you fill it, this payment waits as a draft.",
         "fill": "Fill it: {sum}",
-        "hint": "18/118 of the payment always leaves the deposit account. Change the sum and the division changes too."
+        "hint": "18/118 of the payment always leaves the deposit account. Change the sum and the division changes too.",
+        "in": {
+          "title": "Which account did the money come to?",
+          "two": {
+            "name": "Goods to the bank account, VAT to the deposit one",
+            "text": "The program divides the sum itself"
+          },
+          "one": {
+            "name": "All of it to one account",
+            "text": "The VAT came to the bank account too"
+          },
+          "noVat": "There is no VAT in this sum: nothing comes to the deposit account.",
+          "sayVat": "Say above whether there is VAT in this sum, and the program divides the money.",
+          "hint": "The VAT of this payment comes to the deposit account, the rest to the bank account. Change the sum or the VAT, and the division changes too."
+        }
       },
       "vatFrom": "VAT from:",
       "vatToTake": "VAT that can be taken off",
@@ -48987,7 +49052,9 @@
       "noDeposit": "The VAT deposit account is not entered yet.",
       "fromDepositAccount": "{sum} will leave account {account}",
       "whichEmployee": "To whom?",
-      "whichEmployeeBack": "Who brought it back?"
+      "whichEmployeeBack": "Who brought it back?",
+      "vatTo": "VAT to this account:",
+      "toDepositAccount": "{sum} comes to account {account}"
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -49825,6 +49892,11 @@
         "title": "VAT written off this month",
         "text": "This VAT went to expenses: no month will take it.",
         "document": "write-off No. {number}, {day} · receipt No. {receipt}"
+      },
+      "free": {
+        "title": "Your company pays no VAT",
+        "text": "The VAT of suppliers is already in the price of your goods, and you charge none to customers. There is nothing to count or file here.",
+        "change": "Change"
       }
     },
     "returns": {
@@ -53264,7 +53336,8 @@
         "counterpartyId": "Choose who carried it",
         "sourceId": "This invoice has no prices: there is nothing to divide by"
       },
-      "otherCompany": "Another company"
+      "otherCompany": "Another company",
+      "vatIntoPrice": "goes into the price of the goods: your company pays no VAT"
     },
     "profit": {
       "name": "Profit and tax",
@@ -53476,7 +53549,14 @@
         "heading": "Value added tax (VAT)",
         "exempt": "The organization is exempt from VAT",
         "advance": "How invoices for an advance are registered",
-        "always": "Always register invoices when an advance is received"
+        "always": "Always register invoices when an advance is received",
+        "question": "Does the company pay VAT?",
+        "payer": "We pay VAT",
+        "payerText": "Customers’ invoices have VAT, and the VAT of suppliers is taken off it.",
+        "free": "We pay no VAT",
+        "freeText": "The organization is exempt from VAT. We write none to customers, and the supplier’s VAT stays in the price of the goods.",
+        "from": "From which month?",
+        "fromText": "Only a month with no posted documents yet can be chosen."
       }
     }
   },
@@ -65028,6 +65108,50 @@
       "GROUP_UNKNOWN": "The bot is no longer in this group."
     }
   },
+  "mtmRequestEdit": {
+    "open": "Correct",
+    "title": "Correct the request",
+    "hint": "Correct what the agent wrote, save, then approve — the approval creates the corrected version. The agent's words stay in the history.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Correction saved",
+    "failed": "Could not save",
+    "required": "This field cannot be empty",
+    "stale": "Someone else changed the request meanwhile. Refresh the list and correct it again.",
+    "decided": "This request has already been decided.",
+    "clinicGone": "The clinic picked is not in the base.",
+    "fieldRefused": "This field cannot be corrected here.",
+    "own": "You cannot correct your own request.",
+    "doctorName": "Doctor's name",
+    "specialty": "Specialty",
+    "phone": "Phone",
+    "clinic": "Clinic",
+    "clinicsInBase": "Clinics of the base — pick one so no second card appears:",
+    "clinicPicked": "A clinic of the base is picked",
+    "address": "Address",
+    "notes": "Note",
+    "placeName": "Place name",
+    "placeType": "Type",
+    "city": "City",
+    "district": "District",
+    "contactPerson": "Contact person",
+    "category": "Category",
+    "jobTitle": "Position",
+    "department": "Department",
+    "room": "Room",
+    "contactFields": {
+      "displayName": "Full name",
+      "qualificationCategory": "Qualification",
+      "profile": "Profile",
+      "homePhone": "Home phone",
+      "messengerPhone": "Messenger",
+      "whatsappPhone": "WhatsApp",
+      "viberPhone": "Viber",
+      "telegramPhone": "Telegram",
+      "postalCode": "Postal code",
+      "addressRegion": "Region"
+    }
+  },
   "mtmRequests": {
     "title": "Agents' requests",
     "description": "Everything agents send in, in one place: a new doctor, a workplace, a new place, a pin on the map, opening hours, a route. Open a request and decide it right here.",
@@ -65401,5 +65525,52 @@
       "SLOW": "Too often. Try again in a minute.",
       "other": "It was not sent. Try again."
     }
+  },
+  "docusign": {
+    "offHint": "If your company has a DocuSign account, contracts can be sent through it too.",
+    "connectedHint": "Contracts are sent from the account “{account}”. The send window offers a LeadDrive link or DocuSign.",
+    "consentHint": "One step left: give permission at DocuSign, then come back here and check.",
+    "demoNote": "This is DocuSign's test environment: signatures there have no legal force.",
+    "connected": "Connected",
+    "connect": "Connect",
+    "change": "Change",
+    "disconnect": "Disconnect",
+    "giveConsent": "Give permission at DocuSign",
+    "check": "Check",
+    "cancel": "Cancel",
+    "optional": "(optional)",
+    "intro": "A DocuSign administrator takes these from Settings → Apps and Keys.",
+    "redirectLabel": "First add this address in DocuSign",
+    "redirectWhere": "Apps and Keys → your app → Additional settings → Redirect URIs.",
+    "environment": "DocuSign environment",
+    "env": {
+      "production": "Live account",
+      "demo": "Test account"
+    },
+    "label": {
+      "integrationKey": "Integration Key",
+      "userId": "User ID",
+      "privateKey": "RSA Private Key",
+      "accountId": "API Account ID"
+    },
+    "where": {
+      "integrationKey": "On Apps and Keys, next to the app's name.",
+      "userId": "At the top of Apps and Keys. Contracts are sent in this user's name.",
+      "privateKey": "Service Integration → Generate RSA. The key is shown once; copy all of it.",
+      "accountId": "Only if you have several accounts; otherwise the default one is used."
+    },
+    "field": {
+      "integrationKey": "An Integration Key looks like 8-4-4-4-12 characters. Copy all of it.",
+      "userId": "A User ID looks like 8-4-4-4-12 characters. An e-mail address will not do.",
+      "privateKey": "The key cannot be read. Copy everything from the “BEGIN” line to the “END” line.",
+      "accountId": "An API Account ID looks like 8-4-4-4-12 characters."
+    },
+    "errAccess": "DocuSign did not accept these details. Check that the key, the user and the environment belong to one account.",
+    "errUnavailable": "DocuSign did not answer. Try again a little later.",
+    "errInUse": "{count, plural, one {# contract is} other {# contracts are}} still at DocuSign. Disconnect once they are signed or withdrawn.",
+    "errOther": "It did not work. Try again.",
+    "stillWaiting": "DocuSign does not see the permission yet. Check that you pressed “Accept” on the page that opened.",
+    "disconnectTitle": "Disconnect DocuSign?",
+    "disconnectText": "Contracts will go only with a LeadDrive link. Signed files stay."
   }
 }

@@ -18,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
     organization: { findUnique: vi.fn() },
     contractVersion: { findFirst: vi.fn(), findMany: vi.fn() },
     esignEnvelope: { findFirst: vi.fn(), findMany: vi.fn() },
+    esignProviderConfig: { findFirst: vi.fn(async () => null) },
   },
 }))
 

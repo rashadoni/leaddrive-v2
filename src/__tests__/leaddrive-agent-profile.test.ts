@@ -117,12 +117,9 @@ describe("LeadDrive's own agent profile", () => {
   })
 
   it("names the signatures the owner stands behind — SİMA and the link signature — and never DocuSign or ASAN İmza", async () => {
-    // What the product does today, asked of the product itself: the DocuSign
-    // provider refuses to send. The day it stops refusing, this test goes red
-    // and the profile is rewritten from what then works — not before.
-    const { DocuSignProvider } = await import("@/lib/esign/providers")
-    await expect(new DocuSignProvider().send({ id: "e1", subject: "s" }, [], {})).rejects.toThrow(/DocuSign/)
-
+    // Contracts are sent through an organization's own DocuSign since 2026-12-29 (src/lib/esign/docusign), but
+    // no live DocuSign account has signed one yet: until it has, the agent promises nothing of it. The day it
+    // has, this and the profile are rewritten together.
     const sentences = everything.flatMap((text) => text.split(/(?<=[.!?])\s+|\n/))
     const denied = sentences.filter((sentence) => /DocuSign|ASAN İmza/.test(sentence))
     // The prompt forbids the claim, the knowledge base and the article deny it.

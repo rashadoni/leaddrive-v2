@@ -292,6 +292,8 @@ export const documentSchema = z.object({
   // «Подписан» of «Реализация», «Оригинал получен» of «Поступление» (card 019); left out — they stay as they are.
   signed: z.boolean().optional(),
   originalReceived: z.boolean().optional(),
+  // «ƏDV qiymətə daxil et» of a receipt (card 047m); left out — it stays as it is, a new receipt takes what the organization is on its day.
+  vatInCost: z.boolean().optional(),
   // «Получатель» of «Перемещение», «Məsul şəxs» of «Инвентаризация», the stocktaking of «Оприходование» and «Списание» (card 018).
   toWarehouseId: id.nullable().optional(),
   responsible: z.string().trim().max(DOCUMENT_LIMITS.responsible).optional(),

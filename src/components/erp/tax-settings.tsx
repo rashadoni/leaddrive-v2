@@ -5,14 +5,16 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { useMonthName } from "@/components/erp/month-field"
-import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { MonthField, useMonthName } from "@/components/erp/month-field"
+import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { SettingsHistory } from "@/components/erp/settings-history"
 import { Button } from "@/components/ui/button"
 import { latest, TAX_SYSTEMS, type Month, type TaxSystemRecord, type VatRecord } from "@/lib/erp/accounting-settings"
 import { cn } from "@/lib/utils"
 
 type Page = "tax_system" | "vat"
+/** What the program offers a change from: the beginning of the year (rule A-13). */
+const THIS_JANUARY = `${new Date().getUTCFullYear()}-01`
 interface TaxData { taxSystem: { records: TaxSystemRecord[]; seen: string }; vat: { records: VatRecord[]; seen: string }; mayWrite: boolean }
 
 export function TaxSettings({ organization }: { organization: { id: string; name: string } }) {
@@ -23,6 +25,11 @@ export function TaxSettings({ organization }: { organization: { id: string; name
   const [page, setPage] = useState<Page>("tax_system")
   const [history, setHistory] = useState(false)
   const [failed, setFailed] = useState("")
+  /** Whether the company pays VAT, as it is chosen and not applied yet; of the history — in the record being added there. */
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const [inHistory, setInHistory] = useState<boolean | null>(null)
+  const [month, setMonth] = useState<Month>(THIS_JANUARY)
+  const [busy, setBusy] = useState(false)
   const url = `/legal-entities/${encodeURIComponent(organization.id)}/taxes`
   const load = useCallback(async () => {
     try {
@@ -45,15 +52,42 @@ export function TaxSettings({ organization }: { organization: { id: string; name
 
   const taxSystem = latest(data.taxSystem.records)
   const vat = latest(data.vat.records)
-  /** A record from a new month carries the values the page shows: in the first version there is one of each. */
-  const create = async (validFrom: Month) => {
-    const values = page === "vat" ? { vatExempt: vat.vatExempt, advanceInvoices: vat.advanceInvoices } : { taxSystem: taxSystem.taxSystem }
-    const written = await erpRequest<Omit<TaxData, "mayWrite">>(url, { method: "POST", body: { page, ...values, validFrom, seen: (page === "vat" ? data.vat : data.taxSystem).seen, isNew: true } })
+  /** A record from a new month carries the values the page shows. */
+  const write = async (validFrom: Month, isNew: boolean, vatExempt = inHistory ?? vat.vatExempt) => {
+    const values = page === "vat" ? { vatExempt, advanceInvoices: vat.advanceInvoices } : { taxSystem: taxSystem.taxSystem }
+    const written = await erpRequest<Omit<TaxData, "mayWrite">>(url, { method: "POST", body: { page, ...values, validFrom, seen: (page === "vat" ? data.vat : data.taxSystem).seen, isNew } })
     setData({ ...written, mayWrite: data.mayWrite })
+    setChosen(null)
+    setInHistory(null)
     toast.success(t("written", { month: monthName(validFrom) }))
   }
-  const fields = page === "vat" ? <VatPage value={vat} /> : <TaxSystemPage value={taxSystem} />
-  const common = { organization: organization.name, mayWrite: data.mayWrite, onCreate: create, onClose: () => setHistory(false), children: fields }
+  const apply = async () => {
+    setBusy(true)
+    try {
+      await write(month, false, chosen ?? vat.vatExempt)
+    } catch (error) {
+      toast.error(problem(error))
+      if (error instanceof ErpError && error.code === "SETTINGS_STALE") await load()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const asks = chosen !== null && chosen !== vat.vatExempt
+  const from = asks && (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-orange-50 p-4 text-sm dark:bg-orange-950/40" data-testid="erp-vat-apply">
+      <span className="font-semibold">{t("taxes.vat.from")}</span>
+      <MonthField value={month} onChange={setMonth} label={t("applyFrom")} testId="erp-vat-month" disabled={busy} />
+      <Button size="sm" className="min-h-10" onClick={() => void apply()} disabled={busy} data-testid="erp-vat-ok">{busy && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}{t("save")}</Button>
+      <Button size="sm" variant="ghost" className="min-h-10" disabled={busy} onClick={() => setChosen(null)}>{t("cancel")}</Button>
+      <span className="basis-full leading-snug text-muted-foreground">{t("taxes.vat.fromText")}</span>
+      {month < vat.validFrom && <span className="basis-full leading-snug text-muted-foreground">{t("laterRecord", { month: monthName(vat.validFrom) })}</span>}
+    </div>
+  )
+  const fields = page === "vat" ? <VatPage value={vat} exempt={chosen ?? vat.vatExempt} disabled={!data.mayWrite || busy} onChoose={setChosen} from={from} /> : <TaxSystemPage value={taxSystem} />
+  const common = {
+    organization: organization.name, mayWrite: data.mayWrite, onCreate: (validFrom: Month) => write(validFrom, true), onClose: () => { setHistory(false); setInHistory(null) },
+    children: page === "vat" ? <VatPage value={vat} exempt={inHistory ?? vat.vatExempt} disabled={false} onChoose={setInHistory} /> : fields,
+  }
   return (
     <div className="grid max-w-5xl gap-4 md:grid-cols-[14rem_1fr]">
       <nav aria-label={t("taxes.title")} className="flex gap-1 md:flex-col">
@@ -70,6 +104,7 @@ export function TaxSettings({ organization }: { organization: { id: string; name
           <button type="button" className="text-sm font-medium underline underline-offset-4" onClick={() => setHistory(true)}>{t("history")}</button>
         </div>
         {fields}
+        {!data.mayWrite && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
       </section>
       {history && (page === "vat" ? (
         <SettingsHistory {...common} title={t("taxes.vat.heading")} records={data.vat.records} columns={[
@@ -103,14 +138,21 @@ function TaxSystemPage({ value }: { value: TaxSystemRecord }) {
   )
 }
 
-function VatPage({ value }: { value: VatRecord }) {
+/** «Təşkilat ƏDV ödəməkdən azaddır» in two answers, each with what follows from it (rules A-12, A-13). */
+function VatPage({ value, exempt, disabled, onChoose, from }: { value: VatRecord; exempt: boolean; disabled: boolean; onChoose: (exempt: boolean) => void; /** The month it applies from, asked once the answer is another one. */ from?: ReactNode }) {
   const t = useTranslations("erpSettings")
   return (
-    <div className="space-y-4 text-sm" data-testid="erp-vat">
-      <label className="flex items-start gap-2.5">
-        <input type="checkbox" checked={value.vatExempt} readOnly disabled className="mt-0.5 size-4 shrink-0" />
-        <span>{t("taxes.vat.exempt")}<NotYet>{t("notYet")}</NotYet></span>
-      </label>
+    <div className="space-y-5 text-sm" data-testid="erp-vat">
+      <div role="radiogroup" aria-label={t("taxes.vat.question")} className="grid gap-3 sm:grid-cols-2">
+        {([false, true] as const).map((free) => (
+          <button key={String(free)} type="button" role="radio" aria-checked={exempt === free} disabled={disabled} onClick={() => onChoose(free)} data-testid={`erp-vat-${free ? "exempt" : "payer"}`}
+            className={cn("flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", exempt === free ? "border-orange-600 bg-orange-50 dark:bg-orange-950/40" : "border-transparent bg-muted/60 enabled:hover:bg-muted")}>
+            <span className="block text-base font-bold leading-snug">{t(free ? "taxes.vat.free" : "taxes.vat.payer")}</span>
+            <span className="mt-1 block leading-snug text-muted-foreground">{t(free ? "taxes.vat.freeText" : "taxes.vat.payerText")}</span>
+          </button>
+        ))}
+      </div>
+      {from}
       <label className="block space-y-1.5">
         <span className="block font-medium">{t("taxes.vat.advance")}</span>
         <select value={value.advanceInvoices} onChange={() => {}} className="h-10 w-full max-w-xl rounded-lg border border-input bg-card px-3 text-sm">

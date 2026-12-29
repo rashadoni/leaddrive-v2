@@ -26,6 +26,7 @@ import { AccountCode, CostFields } from "@/components/erp/document-accounts"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { PrintCommand } from "@/components/erp/print-parts"
 import { ACCOUNT_CELL, shown, useDocument, type AccountColumn, type DocumentSource, type DocumentWork, type FormLine } from "@/components/erp/document-state"
+import { VatTick } from "@/components/erp/document-vat"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference } from "@/components/erp/sale-invoice-field"
@@ -90,7 +91,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const own = useTranslations("erpWork.own")
   const {
     kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken,
-    isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
+    isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, rateOf, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
   const mayPay = useMayPay()
   const mayWriteOff = useMayWriteOff()
@@ -238,6 +239,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                   </label>
                 ))}
               </div>
+              <VatTick work={work} />
             </fieldset>
           )}
 
@@ -308,7 +310,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
                           <ItemPicker kind={kind} organization={form.legalEntityId} counterpartyId={form.counterpartyId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
-                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "", account: "" })} />
+                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: rateOf(item), price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>
                         {byWarehouse && (

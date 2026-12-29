@@ -2,7 +2,7 @@ import type { ErpAccountingPolicy, ErpTaxSetting, Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import {
   firstDayOf, firstMonth, monthOf, NEW_POLICY, NEW_TAX_SYSTEM, NEW_VAT, recordOn, repostPeriod, WORKING_VALUATION,
-  type Month, type PolicyRecord, type PolicyWrite, type TaxSystemRecord, type TaxWrite, type VatRecord,
+  type Month, type PolicyRecord, type PolicyWrite, type TaxSystemRecord, type TaxWrite, type VatHistory, type VatRecord,
 } from "@/lib/erp/accounting-settings"
 import { closedThrough, lastPostedDay } from "@/lib/erp/books-state"
 import { ensureChart } from "@/lib/erp/chart-store"
@@ -83,6 +83,27 @@ export async function saleVatMode(db: Tx, orgId: string, legalEntityId: string, 
   return { split: policy?.vatWholesale === true, account: policy?.vatAccount ?? "" }
 }
 
+/** Whether an organization pays no VAT on this day: «Təşkilat ƏDV ödəməkdən azaddır» of its latest record (rules A-10, A-12, A-13). */
+export async function isVatExempt(db: Tx | typeof prisma, orgId: string, legalEntityId: string, day: string): Promise<boolean> {
+  const record: { vatExempt: boolean | null } | null = await db.erpTaxSetting.findFirst({
+    where: { organizationId: orgId, legalEntityId, page: "vat", validFrom: { lte: new Date(`${day}T00:00:00Z`) } }, orderBy: { validFrom: "desc" }, select: { vatExempt: true },
+  })
+  return record?.vatExempt === true
+}
+/** The records of the organizations that ever paid no VAT: a form looks its own day up in them. */
+export async function vatHistories(orgId: string): Promise<Map<string, VatHistory>> {
+  const rows: { legalEntityId: string; validFrom: Date; vatExempt: boolean | null }[] = await prisma.erpTaxSetting.findMany({ where: { organizationId: orgId, page: "vat" }, orderBy: { validFrom: "asc" }, select: { legalEntityId: true, validFrom: true, vatExempt: true } })
+  const free = new Set(rows.filter((row) => row.vatExempt).map((row) => row.legalEntityId))
+  const found = new Map<string, VatHistory>()
+  for (const row of rows) if (free.has(row.legalEntityId)) found.set(row.legalEntityId, [...(found.get(row.legalEntityId) ?? []), { validFrom: row.validFrom.toISOString().slice(0, 7), exempt: row.vatExempt === true }])
+  return found
+}
+/** The organizations of a form, each with its record of VAT where it ever paid none. */
+export async function withVatHistory<T extends { id: string }>(orgId: string, entities: readonly T[]): Promise<(T & { vat?: VatHistory })[]> {
+  const known = await vatHistories(orgId)
+  return entities.map((one) => (known.has(one.id) ? { ...one, vat: known.get(one.id) } : one))
+}
+
 /** One write at a time per organization, and only over the history its author saw. */
 async function writing<T extends { validFrom: Month }, R>(
   orgId: string, entity: Entity, input: { validFrom: Month; seen: string; isNew: boolean },
@@ -126,8 +147,8 @@ export async function writePolicy(orgId: string, userId: string, legalEntityId: 
 /** Writes a page of «Налоги и отчёты» from a month. */
 export async function writeTaxes(orgId: string, userId: string, legalEntityId: string, input: TaxWrite): Promise<{ taxSystem: History<TaxSystemRecord>; vat: History<VatRecord> }> {
   const entity = await entityOf(orgId, legalEntityId)
-  // Neither works in the first version: the form shows them, a record with them is not taken.
-  if (input.page === "tax_system" ? input.taxSystem === "simplified" : input.vatExempt) throw new ErpRefusal("NOT_IN_FIRST_VERSION", 409)
+  // The simplified system does not work yet: the form shows it, a record with it is not taken.
+  if (input.page === "tax_system" && input.taxSystem === "simplified") throw new ErpRefusal("NOT_IN_FIRST_VERSION", 409)
   if (input.page === "vat" && (await lastPostedDay(orgId, legalEntityId, firstDayOf(input.validFrom)))) throw new ErpRefusal("MONTH_HAS_DOCUMENTS", 409)
   const { page, validFrom } = input
   const values = input.page === "tax_system" ? { taxSystem: input.taxSystem } : { vatExempt: input.vatExempt, advanceInvoices: input.advanceInvoices }
