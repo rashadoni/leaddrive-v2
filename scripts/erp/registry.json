@@ -12863,7 +12863,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.1 u4-D-14.3: a declaration puts the duty, the fee and the delivery on the batch of the invoice without a quantity, and its VAT is ",
+     "a declaration u4-D-14.1 u4-D-14.5: the sums are copied from the paper, the program says what the percent comes to, and each of the goods shows its new price",
+     "what follows it u4-D-14.1 u4-D-14.3: the entries are said in words — the goods dearer, the VAT of the border taken off"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.2",
@@ -12874,7 +12888,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.2: what is between us and the customs stands on 538.01, the debt and what lies there ahead alike; the first declaration makes both",
+     "a declaration u4-D-14.2 u4-D-14.6: a posted one says what was paid, what is left to pay and what was sold before it came; it is corrected in place",
+     "what follows it u4-D-14.2: the customs are paid by a payment that opens with the sum that is owed"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.3",
@@ -12885,7 +12913,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.1 u4-D-14.3: a declaration puts the duty, the fee and the delivery on the batch of the invoice without a quantity, and its VAT is ",
+     "what follows it u4-D-14.1 u4-D-14.3: the entries are said in words — the goods dearer, the VAT of the border taken off"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.4",
@@ -12896,7 +12937,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.4: a sum is divided by what the goods cost or by how many there are, to the kopeck, and nothing is lost in between",
+     "a declaration u4-D-14.4: divided by quantity every piece takes the same; a rare payment is added by a press and put away again"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.5",
@@ -12907,7 +12961,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.5: a carrier's bill is a supplier's: without its VAT it lies on the goods, the VAT stands on the account of services and is taken ",
+     "a declaration u4-D-14.1 u4-D-14.5: the sums are copied from the paper, the program says what the percent comes to, and each of the goods shows its new price",
+     "a carrier's bill u4-D-14.5: the carrier is chosen, the VAT inside the sum stays out of the price, and the bill is paid as a supplier's"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.6",
@@ -12918,7 +12986,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.6: what was sold before the paper came gets its share at the closing of the month, and what is left keeps its own",
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.6: a batch that is gone leaves no sum behind; goods a buyer brought back take their share with them",
+     "a declaration u4-D-14.2 u4-D-14.6: a posted one says what was paid, what is left to pay and what was sold before it came; it is corrected in place"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.7",
@@ -12929,7 +13011,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.7: a paper is corrected in place and taken off; the invoice is not taken out of the books from under it",
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.7: a sum that is no sum, a service on a declaration, a carrier without a name are refused, and nothing is written"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-14.8",
@@ -12940,7 +13035,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
+    "date": "2026-12-29",
+    "card": "047k",
+    "branch": "erp/047k-customs-and-delivery-in-the-price",
+    "kind": "tests",
+    "tests": [
+     "customs and carriage in the cost of goods, on a real Postgres u4-D-14.8: the page says what came from abroad and waits for its declaration, and what the goods cost with everything; a storekeeper and a",
+     "«Gömrük və daşınma» u4-D-14.8: says which goods wait for the customs, what the others came to, and how much is owed at the border"
+    ],
+    "run_id": "52459797026",
+    "sha": "059eab429b11eb55e2e859e9ba25dc117d174ac1"
+   }
   },
   {
    "id": "D-15.1",
