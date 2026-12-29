@@ -237,8 +237,10 @@ describe("a payment from two accounts", () => {
     await openPayment("operation=customer_payment&counterparty=kofe&name=Kofe", "ru", "new", "bank_in")
     await type("payment-amount", "11800")
     expect([plain("payment-ways").startsWith("Куда пришли деньги?"), pressed("way-one"), find("way-places")]).toEqual([true, "true", null])
-    // Without a rate there is no VAT to come: the page says so, and divides as soon as it is chosen.
+    // Without a rate there is no VAT to come: the page asks for it, and divides as soon as it is chosen.
     await press("way-two")
+    expect([plain("way-no-vat").startsWith("Ответьте выше"), find("way-places")]).toEqual([true, null])
+    await press("vat-exempt")
     expect([plain("way-no-vat").startsWith("В этой сумме НДС нет"), find("way-places")]).toEqual([true, null])
     await press("vat-vat18")
     expect([find("way-no-vat"), plain("from-account"), plain("from-deposit"), find("deposit-short")]).toEqual([null, expect.stringMatching(/71 340,50 → 81 340,50 ₼.*10 000,00 ₼/), expect.stringMatching(/4 000,00 → 5 800,00 ₼.*1 800,00 ₼/), null])

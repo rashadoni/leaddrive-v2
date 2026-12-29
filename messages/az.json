@@ -48981,7 +48981,8 @@
             "name": "Hamısı bir hesaba",
             "text": "ƏDV də hesablaşma hesabına gəlib"
           },
-          "noVat": "Bu məbləğdə ƏDV yoxdur, depozit hesabına heç nə gəlməyəcək. ƏDV varsa, yuxarıda dərəcəni seçin.",
+          "noVat": "Bu məbləğdə ƏDV yoxdur: depozit hesabına heç nə gəlməyəcək.",
+          "sayVat": "Yuxarıda bu məbləğdə ƏDV olub-olmadığını seçin, proqram pulu özü böləcək.",
           "hint": "Depozitə bu ödənişin ƏDV-si gəlir, qalanı hesablaşma hesabına. Məbləği və ya ƏDV-ni dəyişəndə bölgü də dəyişir."
         }
       },

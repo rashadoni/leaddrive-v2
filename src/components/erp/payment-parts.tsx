@@ -259,7 +259,7 @@ export function AccountWays({ work }: { work: PaymentWork }) {
         <Tile picture="bank" from="accounting" name={said("one.name")} text={said("one.text")} on={!divided} onPress={() => work.takeFromDeposit(false)} testId="way-one" />
       </div>
       {divided && deposits.length > 1 && <div className="mt-3 flex flex-wrap gap-2" data-testid="choose-deposit">{deposits.map((one) => <Pill key={one.id} on={form.otherBankAccountId === one.id} onPress={() => work.change({ otherBankAccountId: one.id })} testId={`deposit-${one.id}`}>{`${one.bankName}, ${shortAccount(one.accountNumber)}`}</Pill>)}</div>}
-      {divided && into && isSum(total) && places.length < 2 && <p className="mt-2.5 rounded-2xl bg-primary/10 p-3.5 leading-snug" data-testid="way-no-vat">{t("ways.in.noVat")}</p>}
+      {divided && into && isSum(total) && places.length < 2 && <p className="mt-2.5 rounded-2xl bg-primary/10 p-3.5 leading-snug" data-testid="way-no-vat">{t(form.lines.every((line) => line.vatKind) ? "ways.in.noVat" : "ways.in.sayVat")}</p>}
       {divided && isSum(total) && places.length === 2 && (
         <div className="mt-2.5 grid gap-2.5 @[40rem]:grid-cols-2" data-testid="way-places">
           {places.map((one) => <PlaceShare key={one.id} part={one.id === form.otherBankAccountId ? "vat" : "goods"} name={placeName(one.id)} amount={one.amount} before={one.before} after={one.after} testId={one.id === form.otherBankAccountId ? "from-deposit" : "from-account"} />)}

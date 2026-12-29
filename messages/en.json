@@ -48985,7 +48985,8 @@
             "name": "All of it to one account",
             "text": "The VAT came to the bank account too"
           },
-          "noVat": "There is no VAT in this sum, so nothing comes to the deposit account. If there is, choose the rate above.",
+          "noVat": "There is no VAT in this sum: nothing comes to the deposit account.",
+          "sayVat": "Say above whether there is VAT in this sum, and the program divides the money.",
           "hint": "The VAT of this payment comes to the deposit account, the rest to the bank account. Change the sum or the VAT, and the division changes too."
         }
       },
