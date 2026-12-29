@@ -7055,7 +7055,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ad684cf9ea7d4a8942869b8e4c53ed14dd6050ea738fc241e07eb58bcbaa878b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ad684cf9ea7d4a8942869b8e4c53ed14dd6050ea738fc241e07eb58bcbaa878b",
+    "date": "2026-12-29",
+    "card": "047n",
+    "branch": "erp/047n-buyers-vat-on-the-deposit-account",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31a: a buyer's 1 180,00 comes to two accounts — 1 000,00 to the bank account, its VAT of 180,00 to the deposit one",
+     "a payment from two accounts u3-D-31a: of a buyer's money the same is asked the other way round — its VAT comes to the deposit account, as much as the payment names"
+    ],
+    "run_id": "52480752548",
+    "sha": "05f5c5ab437d9950a37c390321560f672ebcdce7"
+   }
   },
   {
    "id": "Д-31б",
