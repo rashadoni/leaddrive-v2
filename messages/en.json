@@ -35909,7 +35909,8 @@
       "procurement_tender_question": "A question in a tender",
       "procurement_tender_pause_over": "The order of a tender can be made",
       "procurement_paper_sent": "A supplier sent their papers",
-      "procurement_paper_expiring": "A supplier's paper runs out"
+      "procurement_paper_expiring": "A supplier's paper runs out",
+      "procurement_auction_ended": "An auction is over"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -43627,7 +43628,8 @@
         "closed": "The request is closed",
         "cancelled": "The request is cancelled",
         "asked": "Waiting for the suppliers' prices",
-        "tender": "A tender is running"
+        "tender": "A tender is running",
+        "auction": "An auction is running"
       },
       "text": {
         "draft": "Check the lines and the date, then send it to purchasing.",
@@ -43648,6 +43650,11 @@
           "opened": "The envelopes are open, choose the winner.",
           "decided": "It is decided, the order is made from the tender.",
           "done": "The order was made from the tender."
+        },
+        "auction": {
+          "before": "The invitations have gone, it has not started yet.",
+          "running": "Suppliers are lowering their prices now.",
+          "ended": "The auction is over, choose the winner."
         }
       },
       "orderFrom": "Order from {name}",
@@ -43714,7 +43721,9 @@
       "tenderWantedText": "The company buys from {sum} by tender.",
       "agreedTitle": "The prices are agreed already",
       "agreedText": "Every line has an agreed price. You can order without asking for prices.",
-      "agreedOrder": "Order"
+      "agreedOrder": "Order",
+      "openAuction": "Open auction {number}",
+      "newAuction": "Hold an auction"
     },
     "requestDetail": {
       "send": "Send to purchasing",
@@ -44806,7 +44815,8 @@
         "save": "Save",
         "back": "Back",
         "saved": "Saved"
-      }
+      },
+      "newAuction": "New auction"
     },
     "supplierCard": {
       "back": "Suppliers",
@@ -45032,6 +45042,132 @@
         "approved": "Only approved",
         "saved": "Saved",
         "failed": "Not saved"
+      }
+    },
+    "auctions": {
+      "back": "Tenders",
+      "missing": "This auction was not found.",
+      "failed": "The auction did not open.",
+      "again": "Try again",
+      "no": "Close",
+      "reason": "Reason",
+      "took": "{count} of {all} take part",
+      "stepLine": "step {step}%",
+      "lowest": "The lowest price",
+      "endedAt": "It ended at",
+      "saved": "The auction saved {sum}",
+      "noSteps": "Nobody has gone lower yet",
+      "startsIn": "Starts in",
+      "left": "Left",
+      "extendRule": "A new price at the end adds {count} minutes",
+      "over": "Over",
+      "bidders": "Taking part",
+      "extended": "Extended",
+      "fall": "How the price fell",
+      "fallText": "The price fell from {from} to {to}",
+      "highest": "highest",
+      "lowestShort": "lowest",
+      "who": "Who stands where",
+      "bids": "{count, plural, one {# price} other {# prices}}",
+      "declined": "Does not take part",
+      "opened": "Opened the link, no price",
+      "notOpened": "Not opened yet",
+      "won": "Winner",
+      "leads": "In the lead",
+      "choose": "Choose",
+      "copy": "Copy the link",
+      "copied": "The link is copied",
+      "copyByHand": "Copy the link from here",
+      "whatsapp": "Hello! The auction “{title}”: {when}. Write your price on this page: {link}",
+      "history": "Every price",
+      "what": "What we buy",
+      "cancelSub": "Everybody gets a letter",
+      "stage": {
+        "before": "Waiting",
+        "running": "Running",
+        "ended": "Choose the winner",
+        "empty": "Nobody came",
+        "decided": "Done",
+        "cancelled": "Cancelled"
+      },
+      "line": {
+        "before": "Starts: {when}",
+        "running": "Ends: {when}",
+        "ended": "Choose the winner",
+        "empty": "Invite others",
+        "decided": "The order is made",
+        "cancelled": "Cancelled"
+      },
+      "state": {
+        "before": "The auction has not started yet",
+        "running": "Waiting for prices",
+        "ended": "The auction is over",
+        "empty": "Nobody named a price",
+        "decided": "The winner is chosen",
+        "cancelled": "The auction is cancelled"
+      },
+      "says": {
+        "before": "The invitations have gone. The page comes alive at its hour.",
+        "running": "The first price appears here at once.",
+        "ended": "You do not see the prices.",
+        "empty": "Invite other suppliers or simply ask for prices.",
+        "decided": "The order is made."
+      },
+      "act": {
+        "cancel": "Cancel the auction",
+        "decide": "Order from {name}",
+        "again": "Hold it again",
+        "order": "Open order {number}"
+      },
+      "ask": {
+        "decide": "Make the order: {name}, {sum}?",
+        "decideText": "The order is made as a draft and everybody gets the result.",
+        "decideYes": "Make the order",
+        "whyNotBest": "It is not the lowest price. Why this one?",
+        "cancel": "Cancel the auction?",
+        "cancelText": "The participants will read the reason.",
+        "cancelYes": "Cancel it"
+      },
+      "done": {
+        "decide": "The order is made",
+        "cancel": "The auction is cancelled"
+      },
+      "block": {
+        "SUPPLIER_CLOSED": "Closed supplier",
+        "SUPPLIER_NOT_APPROVED": "Not approved"
+      },
+      "refused": {
+        "OTHER": "It did not work. Please try again.",
+        "START_PASSED": "The start has passed. Choose another time.",
+        "STAGE": "The auction has moved on. Look again.",
+        "AUCTION_RUNS": "An auction for this request is already running."
+      },
+      "form": {
+        "title": "New auction",
+        "text": "Suppliers see the lowest price and go below it. They do not know whose it is.",
+        "name": "Name of the auction",
+        "when": "When does it start?",
+        "day": "Day",
+        "hour": "Hour",
+        "length": "How long?",
+        "lengthText": "A new lowest price in the last 5 minutes adds 5 minutes.",
+        "step": "The smallest step?",
+        "stepText": "In per cent of the lowest price",
+        "whom": "Whom do we invite?",
+        "says": "{count, plural, =0 {Choose suppliers} one {# invitation will go} other {# invitations will go}}. Starts: {start}, lasts: {length}.",
+        "atOnce": "at once",
+        "send": "Invite",
+        "starts": {
+          "now": "Now",
+          "tomorrow": "Tomorrow, 11:00",
+          "own": "Another time"
+        },
+        "lengths": {
+          "30": "30 minutes",
+          "60": "1 hour",
+          "120": "2 hours",
+          "1440": "1 day"
+        }
       }
     }
   },

@@ -29,6 +29,7 @@ export type ProcurementEvent =
   | { kind: "supplier.other_day"; number: string; supplier: string; date: string }
   | { kind: "tender.ended"; number: string; answered: number; asked: number }
   | { kind: "tender.question" | "tender.pause_over"; number: string; title: string }
+  | { kind: "auction.ended"; number: string; answered: number; asked: number }
   | { kind: "paper.sent"; supplier: string }
   | { kind: "paper.expiring"; supplier: string; date: string }
   | { kind: "deal.changed"; number: string; deal: string; change: string }
@@ -92,6 +93,10 @@ function words(lang: Lang, event: ProcurementEvent): { title: string; message: s
       return { type: "info", title: pick(`Вопрос в тендере ${event.number}`, `${event.number} tenderində sual`, `A question in tender ${event.number}`), message: event.title }
     case "tender.pause_over":
       return { type: "success", title: pick(`Тендер ${event.number}: можно делать заказ`, `${event.number} tenderi: sifariş vermək olar`, `Tender ${event.number}: the order can be made`), message: event.title }
+    case "auction.ended":
+      return event.answered
+        ? { type: "success", title: pick(`Аукцион ${event.number} закончился`, `${event.number} auksionu bitdi`, `Auction ${event.number} is over`), message: pick(`Участвовали: ${event.answered} из ${event.asked}. Выберите победителя`, `${event.asked} təchizatçıdan ${event.answered} iştirak edib. Qalibi seçin`, `${event.answered} of ${event.asked} took part. Choose the winner`) }
+        : { type: "warning", title: pick(`Аукцион ${event.number}: никто не пришёл`, `${event.number} auksionu: heç kim gəlmədi`, `Auction ${event.number}: nobody came`), message: pick("Позовите других или запросите цены", "Başqalarını çağırın və ya qiymət istəyin", "Invite others or ask for prices") }
     case "paper.sent":
       return { type: "success", title: pick(`${event.supplier} прислал документы`, `${event.supplier} sənədlərini göndərdi`, `${event.supplier} sent their papers`), message: pick("Посмотрите их и примите решение", "Baxın və qərar verin", "Look at them and decide") }
     case "paper.expiring":
@@ -111,7 +116,7 @@ export async function notifyProcurement(input: {
   /** Never notified about their own action. */
   actorId?: string | null
   event: ProcurementEvent
-  entityType: "purchase_request" | "purchase_order" | "procurement_tender" | "procurement_supplier"
+  entityType: "purchase_request" | "purchase_order" | "procurement_tender" | "procurement_supplier" | "procurement_auction"
   entityId: string
 }): Promise<void> {
   const ids = [...new Set([...input.recipients].filter((id): id is string => !!id && id !== input.actorId))]

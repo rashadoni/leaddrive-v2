@@ -136,7 +136,7 @@ describe("the screens of a tender", () => {
     await press("tender-from-10000"); expect(sent[0]).toMatchObject({ method: "PATCH", body: { tenderFrom: 10000 } }); expect(saved).toHaveBeenCalledWith(10000)
   })
   it("explains itself while there are none", async () => {
-    answers = () => ({ data: { tenders: [], mayWrite: true } }); await show(<TenderBoard />)
+    answers = () => ({ data: { tenders: [], auctions: [], mayWrite: true } }); await show(<TenderBoard />)
     expect(get("tenders-empty").textContent).toContain("Zərflər bağlıdır")
   })
 })

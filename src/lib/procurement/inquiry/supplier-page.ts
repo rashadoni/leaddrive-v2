@@ -3,6 +3,8 @@
  * asking and to answer it. Reads by token run under the bypass (the organization is not known yet) and name the token; everything
  * else runs in the organization's own context. An answer is a `SupplierQuote`, so it stands in the comparison at once.
  */
+import type { BidProblem } from "@/lib/procurement/auction/rules"
+import { auctionForSupplier, bidInAuction } from "@/lib/procurement/auction/supplier"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
@@ -40,11 +42,11 @@ export async function readSupplierOffer(token: string, options: { countOpen: boo
       prisma.supplierQuote.findUnique({ where: { inviteId: invite.id }, include: { items: true, _count: { select: { orders: true } } } }),
     ])
     if (options.countOpen && !invite.openedAt) await prisma.supplierInquiryInvite.updateMany({ where: { id: invite.id, openedAt: null }, data: { openedAt: now } })
-    const own = buyerOf(organization), tender = await tenderForSupplier(invite, now)
+    const own = buyerOf(organization), tender = await tenderForSupplier(invite, now), auction = await auctionForSupplier(invite, now)
     // What lies in an envelope is shown to nobody who merely holds the link; after the opening the supplier reads their own again.
     const shown = tender?.offer ?? null
     return {
-      ...(tender ? { tender: tender.view } : {}),
+      ...(tender ? { tender: tender.view } : {}), ...(auction ? { auction } : {}),
       state: inquiryState(inquiry, now), number: procurementNumber("request", request.seq),
       buyer: { name: own.name, phone: person?.phone ?? own.phone, email: person?.email ?? own.email, person: person?.name ?? null },
       supplier: supplier?.name ?? "", lang: inquiryLang(inquiry.lang), message: inquiry.message, dueAt: inquiry.dueAt.toISOString(), neededBy: dayText(request.neededBy),
@@ -61,7 +63,7 @@ export async function readSupplierOffer(token: string, options: { countOpen: boo
   })
 }
 
-export type AnswerOutcome = { ok: true } | { ok: false; code: OfferProblem | "INVALID" | "ENDED" | "ORDERED" | "STAFF" | "TEXT" | "TOO_MANY"; itemId?: string }
+export type AnswerOutcome = { ok: true } | { ok: false; code: OfferProblem | "INVALID" | "ENDED" | "ORDERED" | "STAFF" | "TEXT" | "TOO_MANY" | "NOT_STARTED" | BidProblem; itemId?: string }
 
 /** Told once per asking, when the last of the invited has answered. */
 async function tellBuyers(invite: Invite, kind: "offer.received" | "offer.changed" | "offer.declined", supplier: string, now: Date): Promise<void> {
@@ -81,6 +83,13 @@ async function tellBuyers(invite: Invite, kind: "offer.received" | "offer.change
   }
 }
 
+/** A bid of an auction. Nobody of the company bids in a supplier's place. */
+export async function bidAtLink(token: string, body: { items?: unknown; total?: unknown; contactName?: unknown }, staff: boolean, now = new Date()): Promise<AnswerOutcome> {
+  const invite = await inviteOf(token)
+  const outcome = invite && await runWithTenant(invite.organizationId, async () => (staff ? { ok: false, code: "STAFF" } as const : bidInAuction(invite, body, now)))
+  return outcome ?? { ok: false, code: "INVALID" }
+}
+
 export async function answerInquiry(token: string, body: unknown, now = new Date(), staff = false): Promise<AnswerOutcome> {
   const invite = await inviteOf(token)
   const outcome = invite && await runWithTenant(invite.organizationId, async (): Promise<AnswerOutcome> => {
@@ -95,6 +104,7 @@ export async function answerInquiry(token: string, body: unknown, now = new Date
     const read = readOffer(body, request.items.map((item: { id: string; quantity: Prisma.Decimal }) => ({ id: item.id, quantity: Number(item.quantity) })), dayOf(now, organizationTimezone(organization.settings) ?? "Asia/Baku"))
     if (!read.ok) return read
     const { offer } = read
+    if (invite.inquiry.kind === "auction") return { ok: false, code: "INVALID" }
     if (invite.inquiry.kind === "sealed") return sealAnswer(invite, offer, now)
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<AnswerOutcome & { changed?: boolean }> => {
       // The end of the asking and the answer meet at the row of the asking: an answer is either in time or refused.
@@ -133,6 +143,8 @@ export async function declineInquiry(token: string, reason: unknown, now = new D
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<AnswerOutcome> => {
       const rows = await tx.$queryRaw<{ status: string; dueAt: Date }[]>`SELECT "status", "dueAt" FROM "supplier_inquiries" WHERE "id" = ${invite.inquiryId} FOR UPDATE`
       if (!rows[0] || inquiryState(rows[0], now) !== "open") return { ok: false, code: "ENDED" }
+      // A bid stands: whoever has named a price does not leave the auction.
+      if (invite.inquiry.kind === "auction" && await tx.procurementAuctionBid.count({ where: { organizationId: orgId, inviteId: invite.id } })) return { ok: false, code: "ORDERED" }
       const quote = await tx.supplierQuote.findUnique({ where: { inviteId: invite.id }, select: { id: true, _count: { select: { orders: true } } } })
       if (quote && quote._count.orders > 0) return { ok: false, code: "ORDERED" }
       if (quote) await tx.supplierQuote.delete({ where: { id: quote.id } })

@@ -591,6 +591,8 @@ BEGIN
     'pricing_services',
     'proactive_alerts',
     'procurement_agreed_prices',
+    'procurement_auction_bids',
+    'procurement_auctions',
     'procurement_budget_events',
     'procurement_budgets',
     'procurement_departments',

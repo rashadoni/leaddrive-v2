@@ -16,6 +16,7 @@ import { formatDate } from "@/lib/format-date"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { supplierBlocks } from "@/lib/procurement/supplier-card/block"
+import { auctionHolds } from "@/lib/procurement/auction/running"
 import { tenderLetter, type TenderLetterKind } from "./letter"
 import { awardProblem, isUnsealed, rankLot, stageNow, tenderNumber, tenderProblem, type AwardAsked, type LotRow, type TenderBid, type TenderCriterion, type TenderLot, type TenderStage } from "./rules"
 import { unsealOffer } from "./seal"
@@ -46,13 +47,15 @@ export async function createTender(orgId: string, userId: string, input: NewTend
   if (input.suppliers.length < 2) throw new InquiryRefusal("TWO_SUPPLIERS", 400)
   const currency = await resolveOrgDefaultCurrency(orgId)
   let id = ""
-  const made = await askSuppliers({ orgId, userId, requestId: input.requestId, suppliers: input.suppliers, dueDay: input.dueDay, message: input.message, lang: input.lang, now, sealed: async (tx, inquiryId, dueAt) => {
+  const made = await askSuppliers({ orgId, userId, requestId: input.requestId, suppliers: input.suppliers, dueDay: input.dueDay, message: input.message, lang: input.lang, now, own: { kind: "sealed", make: async (tx, inquiryId, dueAt) => {
+    const auction = await auctionHolds(tx, orgId, input.requestId, now)
+    if (auction) throw new InquiryRefusal("AUCTION_RUNS", 409)
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`procurement-tender:${orgId}`})::bigint)`
     const seq = ((await tx.procurementTender.aggregate({ where: { organizationId: orgId }, _max: { seq: true } }))._max.seq ?? 0) + 1
     const tender = await tx.procurementTender.create({ data: { organizationId: orgId, inquiryId, requestId: input.requestId, seq, title: input.title.trim(), lots: input.lots as unknown as Prisma.InputJsonValue, criteria: input.criteria as unknown as Prisma.InputJsonValue, currency, pauseDays: input.pauseDays, createdById: userId, createdAt: now } })
     id = tender.id
     await tenderEvent(tx, tender, "created", userId, { suppliers: input.suppliers.length, dueAt: dueAt.toISOString() }, now)
-  } })
+  } } })
   return { id, invited: made.invited, emailed: made.emailed }
 }
 
@@ -358,5 +361,7 @@ export async function isSealedFile(orgId: string, inviteId: string): Promise<boo
 export async function lacksTender(tx: Tx, orgId: string, orderId: string, sum: number | null, settings: unknown): Promise<number | null> {
   const from = tenderFrom(settings)
   if (from === null || (sum !== null && sum < from)) return null
-  return (await tx.procurementTenderAward.count({ where: { organizationId: orgId, orderId } })) > 0 ? null : from
+  if ((await tx.procurementTenderAward.count({ where: { organizationId: orgId, orderId } })) > 0) return null
+  // An auction is a competition as well.
+  return (await tx.procurementAuction.count({ where: { organizationId: orgId, orderId } })) > 0 ? null : from
 }

@@ -7,6 +7,7 @@ import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { badRequest, canSeeProcurementCosts, canWriteProcurement, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { listAuctions } from "@/lib/procurement/auction/store"
 import { agreedFor } from "@/lib/procurement/supplier-card/store"
 import { listTenders, tenderFrom } from "@/lib/procurement/tender/store"
 import { notifyProcurement, purchasersOf } from "@/lib/procurement/notify"
@@ -35,15 +36,16 @@ export const GET = withRlsAuth("purchase-requests", "read", async (_req, { orgId
   const ids = [request.requestedById, request.assignedToId].filter((one): one is string => Boolean(one))
   const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, organizationId: orgId }, select: { id: true, name: true, email: true } }) as { id: string; name: string | null; email: string }[] : []
   const nameOf = (person: string | null) => { const found = people.find((one) => one.id === person); return found ? found.name || found.email : null }
-  const [tenders, organization] = await Promise.all([listTenders(orgId, { requestId: id }), prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })])
+  const [tenders, auctions, organization] = await Promise.all([listTenders(orgId, { requestId: id }), listAuctions(orgId, { requestId: id }), prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })])
   const department = request.departmentId ? await prisma.procurementDepartment.findFirst({ where: { id: request.departmentId, organizationId: orgId }, select: { id: true, name: true } }) : null
   const data = {
     ...request,
     department,
     tender: tenders[0] ?? null,
+    auction: auctions[0] ? { ...auctions[0], best: canSeeProcurementCosts(role) ? auctions[0].best : null } : null,
     tenderFrom: canSeeProcurementCosts(role) ? tenderFrom(organization?.settings) : null,
     // Every line has an agreed price with one supplier: it is ordered with one press.
-    agreed: canSeeProcurementCosts(role) && canWriteProcurement(role) && ["submitted", "in_progress"].includes(request.status) && !(tenders[0] && !["cancelled", "empty"].includes(tenders[0].stage)) ? await agreedFor(orgId, request.items, organization?.settings) : [],
+    agreed: canSeeProcurementCosts(role) && canWriteProcurement(role) && ["submitted", "in_progress"].includes(request.status) && !(tenders[0] && !["cancelled", "empty"].includes(tenders[0].stage)) && !(auctions[0] && ["before", "running", "ended"].includes(auctions[0].stage)) ? await agreedFor(orgId, request.items, organization?.settings) : [],
     currency: await resolveOrgDefaultCurrency(orgId),
     requestedBy: nameOf(request.requestedById),
     assignedTo: nameOf(request.assignedToId),

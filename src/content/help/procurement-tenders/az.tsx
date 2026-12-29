@@ -40,6 +40,22 @@ export default function ProcurementTendersHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Auksion: qiymət gözünüzün qabağında düşür">
+        <p>Auksionda təchizatçılar ən aşağı qiyməti görür və ondan aşağı yazır, kimin qiyməti olduğunu bilmirlər. Eyni malı çoxları satanda işə yarayır.</p>
+        <HelpStep n={1}>
+          <p>Sorğuda <HelpKey>Auksion keçir</HelpKey> basın: nə vaxt başlasın, nə qədər getsin, ən azı neçə faiz endirsinlər və kimi çağırırıq.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Dəvət məktubları gedir. Təchizatçı qeydiyyatsız, öz linki ilə girir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Saatı çatanda səhifəni açıq saxlayın.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Ən aşağı qiymət, qalan vaxt və qiymətin necə düşdüyü öz-özünə yenilənir. Son 5 dəqiqədə yeni ən aşağı qiymət gəlsə, vaxt 5 dəqiqə uzanır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Vaxt bitəndə qalibi seçin.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Sifariş qaralama kimi yaranır, iştirakçılara nəticə yazılır. Ən aşağı qiyməti seçməsəniz, səbəbi soruşacağıq.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="warning">Müddəti yalnız uzatmaq olar. Son tarixdən əvvəl zərfi açmaq mümkün deyil: bunu baza özü qadağan edir.</HelpCallout>
 
       <HelpCallout kind="tip">Bütün iş «Protokol» düyməsi ilə PDF-də saxlanılır: kim dəvət olunub, möhürlər, ballar, səbəblər.</HelpCallout>

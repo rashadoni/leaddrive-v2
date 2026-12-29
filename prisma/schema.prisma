@@ -27162,6 +27162,48 @@ model ProcurementTenderEvent {
   @@map("procurement_tender_events")
 }
 
+/// A reverse auction (lib/procurement/auction). Its end is the `dueAt` of its asking. The keys are in the migration.
+model ProcurementAuction {
+  id             String    @id @default(cuid())
+  organizationId String
+  inquiryId      String    @unique
+  requestId      String
+  seq            Int
+  title          String
+  currency       String
+  startAt        DateTime
+  stepPct        Decimal   @db.Decimal(5, 2)
+  extendMinutes  Int       @default(5)
+  extended       Int       @default(0)
+  /// set | decided | cancelled
+  status         String    @default("set")
+  winnerInviteId String?
+  reason         String?
+  orderId        String?
+  closedAt       DateTime?
+  closedById     String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, requestId])
+  @@map("procurement_auctions")
+}
+
+/// Append-only (trigger): what was bid was bid.
+model ProcurementAuctionBid {
+  id             String   @id @default(cuid())
+  organizationId String
+  auctionId      String
+  inviteId       String
+  total          Decimal  @db.Decimal(18, 2)
+  items          Json
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, auctionId])
+  @@map("procurement_auction_bids")
+}
+
 /// What the company knows of a supplier (lib/procurement/supplier-card). The keys are in the migration.
 model ProcurementSupplier {
   id              String    @id @default(cuid())

@@ -1,3 +1,4 @@
+import type { AuctionRow } from "@/lib/procurement/auction/rules"
 import type { AgreedOffer } from "@/lib/procurement/supplier-card/store"
 import type { TenderRow } from "@/lib/procurement/tender/store"
 
@@ -24,6 +25,8 @@ export interface RequestDetail {
   items: RequestItem[]; quotes: RequestQuote[]; orders: RequestOrder[]
   /** The newest tender of the request; while it stands, the request is bought from only through it. */
   tender?: TenderRow | null
+  /** The newest auction of the request; it holds the request the same way. */
+  auction?: AuctionRow | null
   /** From which sum the company wants a tender. */
   tenderFrom?: number | null
   /** Suppliers whose agreed prices cover every line. */
@@ -35,8 +38,10 @@ export const runningTender = (request: Pick<RequestDetail, "tender">): TenderRow
 /** The best offer is as large as the company buys only by tender. Another currency is left to the server, which knows its rate when the order is sent. */
 export const wantsTender = (request: Pick<RequestDetail, "tenderFrom" | "currency" | "quotes" | "orders" | "tender">): boolean => Boolean(request.tenderFrom) && !runningTender(request) && request.orders.every((order) => order.status === "cancelled") && request.quotes.some((quote) => quote.status !== "rejected" && quote.currency === request.currency && quoteTotal(quote) >= request.tenderFrom!)
 
-export type RequestGroup = "draft" | "changed" | "submitted" | "tender" | "quotes" | "asked" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
-export type RequestAct = "openTender" | "send" | "take" | "seen" | "ask" | "watch" | "quote" | "order" | "compare" | "openOrder" | "close"
+export const runningAuction = (request: Pick<RequestDetail, "auction">): AuctionRow | null => (request.auction && ["before", "running", "ended"].includes(request.auction.stage) ? request.auction : null)
+
+export type RequestGroup = "auction" | "draft" | "changed" | "submitted" | "tender" | "quotes" | "asked" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
+export type RequestAct = "openAuction" | "openTender" | "send" | "take" | "seen" | "ask" | "watch" | "quote" | "order" | "compare" | "openOrder" | "close"
 
 export const isOpen = (status: string) => ["submitted", "in_progress", "ordered"].includes(status)
 export const isLate = (order: RequestOrder) => Boolean(order.overdueAt) && order.status !== "received" && order.status !== "cancelled"
@@ -90,6 +95,7 @@ export function requestGroup(request: RequestDetail, today: string, asking = fal
   const orders = liveOrders(request)
   if (orders.length > 0) return orders.some(isLate) ? "late" : orders.every((order) => order.status === "received") ? "received" : "ordered"
   if (runningTender(request)) return "tender"
+  if (runningAuction(request)) return "auction"
   if (request.status === "submitted") return "submitted"
   return request.quotes.some((quote) => isLive(quote, today)) ? "choose" : asking ? "asked" : "quotes"
 }
@@ -108,6 +114,7 @@ export function bandActs(group: RequestGroup, may: { request: boolean; purchase:
     case "draft": return may.request ? ["send"] : []
     case "changed": return buy("seen")
     case "tender": return open.length ? ["openTender"] : []
+    case "auction": return open.length ? ["openAuction"] : []
     case "submitted": return buy("take", "ask")
     case "quotes": return buy("ask", "quote")
     case "asked": return buy("watch", "quote")

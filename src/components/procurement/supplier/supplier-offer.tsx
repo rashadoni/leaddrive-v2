@@ -10,6 +10,7 @@ import { ArrowLeft, Check, Download, Loader2, Mail, Paperclip, Pencil, Phone, Ro
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { FILE_MAX_BYTES, OFFER_CURRENCIES, typedPrice, type InquiryLang, type SupplierOfferView } from "@/lib/procurement/inquiry/rules"
+import { AuctionRoom } from "./auction-room"
 import { WORDS } from "./offer-words"
 import { TenderQuestions, TenderRules } from "./tender-parts"
 import { TENDER_WORDS } from "./tender-words"
@@ -186,6 +187,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     )
   }
 
+  if (view.auction) return <AuctionRoom token={token} start={view} lang={lang} onLang={setPicked} />
   const open = view.state === "open" && !view.ordered
   const last = view.dueAt, left = Math.max(0, Math.round((Date.parse(new Date(last).toLocaleDateString("en-CA")) - Date.parse(view.today)) / 86_400_000))
   const total = (value: number, currency: string) => moneyText(value, currency, lang)

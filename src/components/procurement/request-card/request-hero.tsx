@@ -4,7 +4,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowDown, Check, Gavel, Hand, Loader2, Mail, PackageCheck, Plus, Send, ShoppingCart, Truck } from "lucide-react"
+import { ArrowDown, Check, Gavel, Timer, Hand, Loader2, Mail, PackageCheck, Plus, Send, ShoppingCart, Truck } from "lucide-react"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { RecordWay } from "@/components/record-card/way"
 import { cn } from "@/lib/utils"
@@ -46,6 +46,7 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
     : group === "asked" ? asked ?? ""
     : group === "choose" ? (best && seesPrices ? t("text.best", { name: best.supplier.name, sum: sumText(quoteTotal(best), best.currency, locale) }) : t("text.choose"))
     : group === "tender" ? t(`text.tender.${request.tender!.stage as "collecting"}`)
+    : group === "auction" ? t(`text.auction.${request.auction!.stage as "running"}`)
     : group === "ordered" || group === "late" ? orderLine
     : t(`text.${group}`)
 
@@ -60,12 +61,14 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
     order: { icon: <ShoppingCart aria-hidden />, label: best ? t("orderFrom", { name: best.supplier.name }) : td("makeOrder") },
     compare: { icon: <ArrowDown aria-hidden />, label: t("compare") },
     openTender: { icon: <Gavel aria-hidden />, label: t("openTender", { number: request.tender?.number ?? "" }) },
+    openAuction: { icon: <Timer aria-hidden />, label: t("openAuction", { number: request.auction?.number ?? "" }) },
     openOrder: { icon: <Truck aria-hidden />, label: t("openOrder", { number: order?.number ?? "" }) },
     close: { icon: <PackageCheck aria-hidden />, label: t("closeRequest") },
   }
   const buttons = bandActs(group, { ...may, best: best !== null && seesPrices }).map((act, index) => {
     const look = LOOK[act], className = index === 0 ? cn(LIGHT, "max-w-full max-[480px]:w-full [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]") : quiet
     if (act === "openTender") return <Link key={act} href={`/procurement/tenders/${request.tender!.id}`} data-testid="request-act-openTender" className={className}>{look.icon}<span>{look.label}</span></Link>
+    if (act === "openAuction") return <Link key={act} href={`/procurement/auctions/${request.auction!.id}`} data-testid="request-act-openAuction" className={className}>{look.icon}<span>{look.label}</span></Link>
     if (act === "openOrder") return order && <Link key={act} href={`/procurement/orders/${order.id}`} data-testid="request-act-openOrder" className={className}>{look.icon}<span>{look.label}</span></Link>
     return (
       <button

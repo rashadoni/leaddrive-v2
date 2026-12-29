@@ -14,6 +14,8 @@ import { procurementNumber } from "@/lib/procurement/numbering"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { tenderLetter } from "@/lib/procurement/tender/letter"
 import { tenderNumber } from "@/lib/procurement/tender/rules"
+import { saleOfRequest } from "@/lib/procurement/auction/running"
+import { writeAboutAuction } from "@/lib/procurement/auction/store"
 import { inquiryLetter } from "./letter"
 import { MAX_SUPPLIERS, inquiryLang, inquiryState, inviteState, supplierOfferPath, type InquiryCard, type InquiryLang } from "./rules"
 
@@ -55,7 +57,7 @@ async function takeSuppliers(orgId: string, asked: readonly AskedSupplier[]) {
 }
 
 /** Writes the asking (or finds the open one) and the invitations of suppliers who have none yet; then the letters. */
-export async function askSuppliers(input: { orgId: string; userId: string; requestId: string; suppliers: AskedSupplier[]; dueDay?: string | null; message?: string | null; lang?: unknown; now?: Date; /** Makes it a sealed tender: called with the new asking, inside its transaction. */ sealed?: (tx: Prisma.TransactionClient, inquiryId: string, dueAt: Date) => Promise<void> }): Promise<{ inquiryId: string; invited: number; emailed: number }> {
+export async function askSuppliers(input: { orgId: string; userId: string; requestId: string; suppliers: AskedSupplier[]; dueDay?: string | null; message?: string | null; lang?: unknown; now?: Date; /** A tender or an auction: `make` is called with the new asking, inside its transaction. */ own?: { kind: "sealed" | "auction"; dueAt?: Date; make: (tx: Prisma.TransactionClient, inquiryId: string, dueAt: Date) => Promise<void> } }): Promise<{ inquiryId: string; invited: number; emailed: number }> {
   const now = input.now ?? new Date()
   const { orgId, userId } = input
   const organization = await prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { settings: true } })
@@ -69,15 +71,16 @@ export async function askSuppliers(input: { orgId: string; userId: string; reque
       await tx.supplierInquiry.update({ where: { id: inquiry.id }, data: { status: "closed", closedAt: now } })
       inquiry = null
     }
-    if (inquiry && input.sealed) throw new InquiryRefusal("ANOTHER_OPEN", 409)
-    if (!input.sealed && !inquiry && await tx.procurementTender.count({ where: { organizationId: orgId, requestId: input.requestId, stage: { notIn: ["cancelled", "empty"] } } })) throw new InquiryRefusal("TENDER_RUNS", 409)
+    if (inquiry && input.own) throw new InquiryRefusal("ANOTHER_OPEN", 409)
+    const sale = input.own || inquiry ? null : await saleOfRequest(tx, orgId, input.requestId, now)
+    if (sale) throw new InquiryRefusal(sale, 409)
     if (!inquiry) {
-      if (!input.dueDay) throw new InquiryRefusal("DUE_NEEDED", 400)
+      if (!input.dueDay && !input.own?.dueAt) throw new InquiryRefusal("DUE_NEEDED", 400)
       inquiry = await tx.supplierInquiry.create({
-        data: { organizationId: orgId, requestId: input.requestId, kind: input.sealed ? "sealed" : "open", dueAt: dueMoment(input.dueDay, zoneOf(organization.settings), now), message: input.message?.trim() || null, lang: inquiryLang(input.lang), createdById: userId, createdAt: now },
+        data: { organizationId: orgId, requestId: input.requestId, kind: input.own?.kind ?? "open", dueAt: input.own?.dueAt ?? dueMoment(input.dueDay!, zoneOf(organization.settings), now), message: input.message?.trim() || null, lang: inquiryLang(input.lang), createdById: userId, createdAt: now },
         select: { id: true, dueAt: true },
       })
-      await input.sealed?.(tx, inquiry.id, inquiry.dueAt)
+      await input.own?.make(tx, inquiry.id, inquiry.dueAt)
     }
     const have = new Set((await tx.supplierInquiryInvite.findMany({ where: { inquiryId: inquiry.id }, select: { supplierId: true } })).map((one) => one.supplierId))
     const fresh = suppliers.filter((one) => !have.has(one.supplierId))
@@ -102,6 +105,12 @@ export async function writeToSupplier(orgId: string, inviteId: string, of: { act
   const now = of.now ?? new Date()
   const invite = await prisma.supplierInquiryInvite.findFirst({ where: { id: inviteId, organizationId: orgId }, include: { inquiry: true } })
   if (!invite?.email) return false
+  if (invite.inquiry.kind === "auction") {
+    const auction = await prisma.procurementAuction.findUniqueOrThrow({ where: { inquiryId: invite.inquiryId } })
+    const done = await writeAboutAuction(auction, invite, of.reminder ? "remind" : "invite", { message: of.reminder ? null : invite.inquiry.message, actorId: of.actorId })
+    await prisma.supplierInquiryInvite.update({ where: { id: inviteId }, data: done ? { emailedAt: invite.emailedAt ?? now, emailFailedAt: null } : { emailFailedAt: now } })
+    return done
+  }
   const [request, organization, person] = await Promise.all([
     prisma.purchaseRequest.findUniqueOrThrow({ where: { id: invite.inquiry.requestId }, select: { seq: true, _count: { select: { items: true } } } }),
     prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { name: true, settings: true } }),

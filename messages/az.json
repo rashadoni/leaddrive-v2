@@ -35905,7 +35905,8 @@
       "procurement_tender_question": "Tenderdə sual var",
       "procurement_tender_pause_over": "Tenderdən sifariş vermək olar",
       "procurement_paper_sent": "Təchizatçı sənədlərini göndərdi",
-      "procurement_paper_expiring": "Təchizatçının sənədi bitir"
+      "procurement_paper_expiring": "Təchizatçının sənədi bitir",
+      "procurement_auction_ended": "Auksion bitdi"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -43623,7 +43624,8 @@
         "closed": "Sorğu bağlanıb",
         "cancelled": "Sorğu ləğv edilib",
         "asked": "Qiymətlər gözlənilir",
-        "tender": "Tender gedir"
+        "tender": "Tender gedir",
+        "auction": "Auksion gedir"
       },
       "text": {
         "draft": "Mövqeləri və tarixi yoxlayın, sonra təchizata göndərin.",
@@ -43644,6 +43646,11 @@
           "opened": "Zərflər açılıb, qalibi seçin.",
           "decided": "Qərar verilib, sifariş tenderdən yaranacaq.",
           "done": "Sifariş tenderdən yaranıb."
+        },
+        "auction": {
+          "before": "Dəvətlər gedib, başlamasını gözləyirik.",
+          "running": "Təchizatçılar indi qiymət endirir.",
+          "ended": "Auksion bitdi, qalibi seçin."
         }
       },
       "orderFrom": "Sifariş et: {name}",
@@ -43710,7 +43717,9 @@
       "tenderWantedText": "Şirkət {sum} və daha böyük alışları tenderlə aparır.",
       "agreedTitle": "Qiymət artıq razılaşdırılıb",
       "agreedText": "Bütün mövqelər üçün razılaşdırılmış qiymət var. Sorğu göndərmədən sifariş verə bilərsiniz.",
-      "agreedOrder": "Sifariş ver"
+      "agreedOrder": "Sifariş ver",
+      "openAuction": "{number} auksionunu aç",
+      "newAuction": "Auksion keçir"
     },
     "requestDetail": {
       "send": "Təchizata göndər",
@@ -44802,7 +44811,8 @@
         "save": "Yadda saxla",
         "back": "Geri",
         "saved": "Yadda saxlanıldı"
-      }
+      },
+      "newAuction": "Yeni auksion"
     },
     "supplierCard": {
       "back": "Təchizatçılar",
@@ -45028,6 +45038,132 @@
         "approved": "Yalnız təsdiqlənmiş",
         "saved": "Yadda saxlanıldı",
         "failed": "Yadda saxlanmadı"
+      }
+    },
+    "auctions": {
+      "back": "Tenderlər",
+      "missing": "Bu auksion tapılmadı.",
+      "failed": "Auksion açılmadı.",
+      "again": "Yenidən",
+      "no": "Bağla",
+      "reason": "Səbəb",
+      "took": "{all} təchizatçıdan {count} iştirak edir",
+      "stepLine": "addım {step}%",
+      "lowest": "Ən aşağı qiymət",
+      "endedAt": "Bu qiymətlə bitdi",
+      "saved": "Auksionda {sum} qənaət",
+      "noSteps": "Hələ heç kim endirməyib",
+      "startsIn": "Başlamağa qalıb",
+      "left": "Qalıb",
+      "extendRule": "Sonda yeni qiymət gəlsə, {count} dəqiqə uzanır",
+      "over": "Bitib",
+      "bidders": "İştirak edir",
+      "extended": "Uzadılıb",
+      "fall": "Qiymət necə düşüb",
+      "fallText": "Qiymət {from} məbləğindən {to} məbləğinədək düşüb",
+      "highest": "ən yüksək",
+      "lowestShort": "ən aşağı",
+      "who": "Kim necə durur",
+      "bids": "{count} qiymət verib",
+      "declined": "İştirak etmir",
+      "opened": "Linki açıb, qiymət yoxdur",
+      "notOpened": "Hələ açmayıb",
+      "won": "Qalib",
+      "leads": "Öndədir",
+      "choose": "Bunu seç",
+      "copy": "Linki kopyala",
+      "copied": "Link kopyalandı",
+      "copyByHand": "Linki buradan kopyalayın",
+      "whatsapp": "Salam! «{title}» auksionu: {when}. Qiymətinizi bu səhifədə yazın: {link}",
+      "history": "Bütün qiymətlər",
+      "what": "Nə alırıq",
+      "cancelSub": "Hamıya məktub gedəcək",
+      "stage": {
+        "before": "Gözləyir",
+        "running": "Gedir",
+        "ended": "Qalibi seçin",
+        "empty": "Heç kim gəlmədi",
+        "decided": "Bitib",
+        "cancelled": "Ləğv edilib"
+      },
+      "line": {
+        "before": "Başlayır: {when}",
+        "running": "Bitir: {when}",
+        "ended": "Qalibi seçin",
+        "empty": "Başqalarını çağırın",
+        "decided": "Sifariş yaradılıb",
+        "cancelled": "Ləğv edilib"
+      },
+      "state": {
+        "before": "Auksion hələ başlamayıb",
+        "running": "Qiymətləri gözləyirik",
+        "ended": "Auksion bitdi",
+        "empty": "Heç kim qiymət vermədi",
+        "decided": "Qalib seçilib",
+        "cancelled": "Auksion ləğv edilib"
+      },
+      "says": {
+        "before": "Dəvət məktubları gedib. Saatı çatanda səhifə özü canlanacaq.",
+        "running": "Birinci qiymət gələn kimi burada görəcəksiniz.",
+        "ended": "Qiymətləri görmək icazəniz yoxdur.",
+        "empty": "Başqa təchizatçıları çağırın və ya sadəcə qiymət istəyin.",
+        "decided": "Sifariş yaradılıb."
+      },
+      "act": {
+        "cancel": "Auksionu ləğv et",
+        "decide": "{name}: sifariş ver",
+        "again": "Yenidən keçir",
+        "order": "{number} sifarişini aç"
+      },
+      "ask": {
+        "decide": "{name}, {sum}: sifariş yaradaq?",
+        "decideText": "Sifariş qaralama kimi yaranacaq, hamıya nəticə yazılacaq.",
+        "decideYes": "Sifariş yarat",
+        "whyNotBest": "Bu ən aşağı qiymət deyil. Niyə onu seçirsiniz?",
+        "cancel": "Auksionu ləğv edək?",
+        "cancelText": "Səbəb iştirakçılara yazılacaq.",
+        "cancelYes": "Ləğv et"
+      },
+      "done": {
+        "decide": "Sifariş yaradıldı",
+        "cancel": "Auksion ləğv edildi"
+      },
+      "block": {
+        "SUPPLIER_CLOSED": "Bağlı təchizatçı",
+        "SUPPLIER_NOT_APPROVED": "Təsdiqlənməyib"
+      },
+      "refused": {
+        "OTHER": "Alınmadı. Yenidən cəhd edin.",
+        "START_PASSED": "Başlama vaxtı keçib. Başqa vaxt seçin.",
+        "STAGE": "Auksionun vəziyyəti dəyişib. Yenidən baxın.",
+        "AUCTION_RUNS": "Bu sorğu üçün auksion artıq gedir."
+      },
+      "form": {
+        "title": "Yeni auksion",
+        "text": "Təchizatçılar ən aşağı qiyməti görür və ondan aşağı yazır. Kimin qiyməti olduğunu bilmirlər.",
+        "name": "Auksionun adı",
+        "when": "Nə vaxt başlasın?",
+        "day": "Gün",
+        "hour": "Saat",
+        "length": "Nə qədər getsin?",
+        "lengthText": "Son 5 dəqiqədə yeni ən aşağı qiymət gəlsə, 5 dəqiqə uzanır.",
+        "step": "Ən azı nə qədər endirsinlər?",
+        "stepText": "Ən aşağı qiymətdən faizlə",
+        "whom": "Kimi çağırırıq?",
+        "says": "{count, plural, =0 {Təchizatçı seçin} other {# təchizatçıya dəvət gedəcək}}. Başlayır: {start}, müddət: {length}.",
+        "atOnce": "dərhal",
+        "send": "Dəvət et",
+        "starts": {
+          "now": "İndi",
+          "tomorrow": "Sabah, 11:00",
+          "own": "Başqa vaxt"
+        },
+        "lengths": {
+          "30": "30 dəqiqə",
+          "60": "1 saat",
+          "120": "2 saat",
+          "1440": "1 gün"
+        }
       }
     }
   },

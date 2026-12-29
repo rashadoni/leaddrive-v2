@@ -4,7 +4,7 @@ import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { insertOrder } from "@/lib/procurement/create-order"
-import { tenderOfRequest } from "@/lib/procurement/tender/store"
+import { saleOfRequest } from "@/lib/procurement/auction/running"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { isPurchaseOrderStatus } from "@/lib/procurement/order-status"
@@ -145,7 +145,8 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     }
   }
 
-  if (requestId && await tenderOfRequest(prisma, orgId, requestId)) return conflict("The request is bought through its tender", "TENDER_RUNS")
+  const sale = requestId ? await saleOfRequest(prisma, orgId, requestId) : null
+  if (sale) return conflict("The request is bought through its tender or auction", sale)
   const order = await prisma.$transaction((tx) => insertOrder(tx, { orgId, userId, supplierId, requestId, dealId, quoteId, ...purpose, currency, expectedDeliveryAt: expected, note: input.note || null, lines }))
   const number = procurementNumber("order", order.seq)
   logAudit(orgId, "create", "purchase_order", order.id, number, { newValue: { supplierId, requestId, dealId, quoteId }, userId })

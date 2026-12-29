@@ -19,7 +19,7 @@ import { inquiryLang, type InquiryLang } from "@/lib/procurement/inquiry/rules"
 import { InquiryRefusal } from "@/lib/procurement/inquiry/store"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
-import { tenderOfRequest } from "@/lib/procurement/tender/store"
+import { saleOfRequest } from "@/lib/procurement/auction/running"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { supplierBlocks } from "./block"
 import { papersLetter } from "./letter"
@@ -305,7 +305,8 @@ export async function orderByPrices(orgId: string, userId: string, supplierId: s
     const request = await prisma.purchaseRequest.findFirst({ where: { id: of.requestId, organizationId: orgId }, include: { items: { orderBy: { sortOrder: "asc" } } } })
     if (!request) throw new InquiryRefusal("NOT_FOUND", 404)
     if (["draft", "closed", "cancelled"].includes(request.status)) throw new InquiryRefusal("REQUEST_NOT_OPEN", 409)
-    if (await tenderOfRequest(prisma, orgId, request.id)) throw new InquiryRefusal("TENDER_RUNS", 409)
+    const sale = await saleOfRequest(prisma, orgId, request.id, now)
+    if (sale) throw new InquiryRefusal(sale, 409)
     const lines = request.items.map((item: { id: string; name: string; unit: string | null; productId: string | null; quantity: Prisma.Decimal; dealLineItemId: string | null }) => ({ item, price: priceFor({ id: item.id, name: item.name, unit: item.unit, productId: item.productId, quantity: Number(item.quantity) }, prices) })) as { item: { id: string; name: string; unit: string | null; quantity: Prisma.Decimal; dealLineItemId: string | null }; price: StandingPrice | null }[]
     if (!lines.length || lines.some((line) => !line.price) || new Set(lines.map((line) => line.price!.currency)).size > 1) throw new InquiryRefusal("PRICES_CHANGED", 409)
     order = await prisma.$transaction(async (tx: Tx) => {
