@@ -21,17 +21,13 @@ async function inviteOf(token: string): Promise<Invite | null> {
   if (!TOKEN_SHAPE.test(token)) return null
   return runWithRlsBypass(() => prisma.supplierInquiryInvite.findUnique({ where: { token }, include: WITH }))
 }
-/** Runs in the organization the link belongs to; a link that opens nothing — null. */
-async function behind<T>(token: string, work: (invite: Invite) => Promise<T>): Promise<T | null> {
-  const invite = await inviteOf(token)
-  return invite && runWithTenant(invite.organizationId, () => work(invite))
-}
 const FILE = { id: true, originalName: true, fileSize: true } as const
 const dayText = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null
 
 export async function readSupplierOffer(token: string, options: { countOpen: boolean; now?: Date }): Promise<SupplierOfferView | null> {
   const now = options.now ?? new Date()
-  return behind(token, async (invite) => {
+  const invite = await inviteOf(token)
+  return invite && await runWithTenant(invite.organizationId, async () => {
     const { organizationId: orgId, inquiry } = invite
     const [request, organization, supplier, person, files, ownFiles, quote] = await Promise.all([
       prisma.purchaseRequest.findUniqueOrThrow({ where: { id: inquiry.requestId }, select: { seq: true, neededBy: true, items: { orderBy: { sortOrder: "asc" } } } }),
@@ -82,7 +78,8 @@ async function tellBuyers(invite: Invite, kind: "offer.received" | "offer.change
 }
 
 export async function answerInquiry(token: string, body: unknown, now = new Date()): Promise<AnswerOutcome> {
-  const outcome = await behind(token, async (invite): Promise<AnswerOutcome> => {
+  const invite = await inviteOf(token)
+  const outcome = invite && await runWithTenant(invite.organizationId, async (): Promise<AnswerOutcome> => {
     const orgId = invite.organizationId
     const [request, organization, supplier] = await Promise.all([
       prisma.purchaseRequest.findUniqueOrThrow({ where: { id: invite.inquiry.requestId }, select: { items: { select: { id: true, quantity: true } } } }),
@@ -122,7 +119,8 @@ export async function answerInquiry(token: string, body: unknown, now = new Date
 
 /** «İştirak etmirəm». A quote given before is taken back with it, unless it was ordered. */
 export async function declineInquiry(token: string, reason: unknown, now = new Date()): Promise<AnswerOutcome> {
-  const outcome = await behind(token, async (invite): Promise<AnswerOutcome> => {
+  const invite = await inviteOf(token)
+  const outcome = invite && await runWithTenant(invite.organizationId, async (): Promise<AnswerOutcome> => {
     const orgId = invite.organizationId
     const text = typeof reason === "string" ? reason.trim().slice(0, 500) || null : null
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<AnswerOutcome> => {
@@ -145,7 +143,8 @@ export async function declineInquiry(token: string, reason: unknown, now = new D
 
 export type FileOutcome = { ok: true; file: ReturnType<typeof fileCard> } | { ok: false; code: "INVALID" | "ENDED" | "TOO_MANY" }
 export async function attachToOffer(token: string, file: IncomingFile, now = new Date()): Promise<FileOutcome> {
-  const outcome = await behind(token, async (invite): Promise<FileOutcome> => {
+  const invite = await inviteOf(token)
+  const outcome = invite && await runWithTenant(invite.organizationId, async (): Promise<FileOutcome> => {
     const orgId = invite.organizationId
     if (inquiryState(invite.inquiry, now) !== "open") return { ok: false, code: "ENDED" }
     const fileName = await storeProcurementFile(orgId, file)
@@ -160,7 +159,8 @@ export async function attachToOffer(token: string, file: IncomingFile, now = new
   return outcome ?? { ok: false, code: "INVALID" }
 }
 export async function detachFromOffer(token: string, fileId: string, now = new Date()): Promise<boolean> {
-  return (await behind(token, async (invite) => {
+  const invite = await inviteOf(token)
+  return (invite && await runWithTenant(invite.organizationId, async () => {
     if (inquiryState(invite.inquiry, now) !== "open") return false
     const row = await prisma.procurementFile.findFirst({ where: { id: fileId, inviteId: invite.id, organizationId: invite.organizationId }, select: { id: true, fileName: true } })
     if (!row) return false
@@ -171,7 +171,8 @@ export async function detachFromOffer(token: string, fileId: string, now = new D
 }
 /** A drawing of the buyer or the supplier's own file; nothing of another supplier. */
 export async function fileOfOffer(token: string, fileId: string): Promise<{ row: { originalName: string; mimeType: string }; bytes: Buffer } | null> {
-  return behind(token, async (invite) => {
+  const invite = await inviteOf(token)
+  return invite && await runWithTenant(invite.organizationId, async () => {
     const row = await prisma.procurementFile.findFirst({
       where: { id: fileId, organizationId: invite.organizationId, OR: [{ requestId: invite.inquiry.requestId }, { inviteId: invite.id }] }, select: { fileName: true, originalName: true, mimeType: true },
     })
