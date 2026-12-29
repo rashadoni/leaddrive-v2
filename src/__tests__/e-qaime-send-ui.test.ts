@@ -25,6 +25,7 @@ const own = { name: "«Nümunə Reklam» MMC", voen: "1700987651" }
 type Kept = { invoice: SendInvoice; stage: SendStage; serial: string | null; refusal: string | null; inBooks?: boolean; changed?: boolean; hints?: { code: string; name: string }[] }
 let base: Record<string, Kept>
 let codes: Record<string, string>
+let booked = 0
 let asked: [string, unknown][]
 let posted: { type: string; text?: string }[]
 const make = (id: string, name: string, over: Partial<SendInvoice> = {}): Kept => ({ stage: "none", serial: null, refusal: null, invoice: {
@@ -42,7 +43,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Object.assign(state, { role: "manager", modules: { finance: true, e_qaime_send: true }, query: "ids=a", went: [] })
   base = { a: make("a", "«Bərəkət Market» MMC"), b: make("b", "«Xəzər Otel» MMC", { lines: [{ id: "l-b", name: "Buklet", quantity: 1, total: 400, unit: "ədəd", code: "4911109000" }] }) }
-  codes = {}; asked = []; posted = []
+  codes = {}; asked = []; posted = []; booked = 0
   document.documentElement.setAttribute("data-leaddrive-eqaime", "1.1.0")
   vi.spyOn(window, "postMessage").mockImplementation(((message: { type: string }) => { posted.push(message) }) as never)
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -52,7 +53,7 @@ beforeEach(() => {
     else if (init?.method === "POST") for (const id of body.invoiceIds) base[id].stage = "ready"
     else if (init?.method === "PUT") base[body.invoiceId].stage = "none"
     const ids = new URL(url, "http://x").searchParams.get("ids")?.split(",")
-    return Response.json({ data: init?.method && init.method !== "GET" ? null : { own, more: false, rows: (ids ?? Object.keys(base)).map((id) => card(base[id])) } })
+    return Response.json({ data: init?.method && init.method !== "GET" ? null : { own, more: false, booked, rows: (ids ?? Object.keys(base)).map((id) => card(base[id])) } })
   }))
   box = document.body.appendChild(document.createElement("div"))
   root = createRoot(box)
@@ -142,6 +143,14 @@ describe("«Göndəriləcək»", () => {
     await click(at("send-picked"))
     expect(state.went).toEqual(["/finance/e-qaime/send?ids=b"])
   })
+})
+
+it("sales kept in the books are not said to have an e-qaimə: the list says where they are sent from", async () => {
+  base = {}; booked = 20
+  await open(createElement(ToSendView, { canWrite: true }))
+  expect(text("to-send")).toContain("Buradan göndəriləcək hesab yoxdur")
+  expect(text("to-send")).not.toContain("Bütün hesabların e-qaiməsi var")
+  expect([text("send-booked"), at("send-booked")!.querySelector("a")!.getAttribute("href")]).toEqual([expect.stringContaining("20 satış «Mühasibat uçotu»nda aparılır"), "/accounting/eqaime"])
 })
 
 describe("on the card of an invoice", () => {
