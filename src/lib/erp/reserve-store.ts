@@ -97,6 +97,13 @@ async function usualPlace(orgId: string): Promise<{ place: Place | null; entitie
   return { place: last ?? (entities[0] && warehouses[0] ? { legalEntityId: entities[0].id, warehouseId: warehouses[0].id } : null), entities, warehouses }
 }
 
+/** The usual warehouse, unless another one lacks fewer of the goods: nobody is told «çatmır» about what lies next door. */
+function fullest(usual: Place, warehouseIds: readonly string[], lacking: (at: Place) => number): Place {
+  let best = usual, least = lacking(usual)
+  for (const warehouseId of warehouseIds) { const at = { ...usual, warehouseId }, missing = lacking(at); if (missing < least) { best = at; least = missing } }
+  return best
+}
+
 export interface KeepLine extends Shelf { itemId: string; name: string; unit: string; needed: string; /** What stands behind this very promise now. */ mine: string }
 export interface KeepSheet {
   source: { kind: ReserveSource; id: string; label: string; paid: boolean }; counterpartyId: string | null; counterparty: string
@@ -112,7 +119,7 @@ export async function readKeepSheet(orgId: string, kind: ReserveSource, id: stri
     prisma.erpReservation.findFirst({ where: { organizationId: orgId, [SOURCE_COLUMN[kind]]: id, releasedAt: null }, select: { id: true, untilOn: true, authorId: true, legalEntityId: true, warehouseId: true } }) as Promise<(Place & { id: string; untilOn: Date; authorId: string }) | null>,
   ])
   const open = own && daysLeft(today, dayText(own.untilOn)) >= 0 ? own : null
-  const place = open ? { legalEntityId: open.legalEntityId, warehouseId: open.warehouseId } : asked.legalEntityId && asked.warehouseId ? { legalEntityId: asked.legalEntityId, warehouseId: asked.warehouseId } : usual
+  const named = open ? { legalEntityId: open.legalEntityId, warehouseId: open.warehouseId } : asked.legalEntityId && asked.warehouseId ? { legalEntityId: asked.legalEntityId, warehouseId: asked.warehouseId } : null
   // What was sold of it already is not asked for again: by the promise's own takes, and of an invoice — by every sale that names it.
   const [took, shipped] = await Promise.all([
     own ? takenOf(prisma, orgId, own.id) : new Map<string, bigint>(), kind === "invoice" ? shippedOf(orgId, id).then((rows) => new Map(rows.map((row) => [row.itemId, units(row.quantity)]))) : new Map<string, bigint>(),
@@ -122,21 +129,27 @@ export async function readKeepSheet(orgId: string, kind: ReserveSource, id: stri
     return left > 0n ? [{ ...one, quantity: text(left) }] : []
   })
   const ids = items.map((one) => one.itemId)
-  const [products, wants, stock, author] = await Promise.all([
+  const [products, everywhere, stock, author] = await Promise.all([
     prisma.product.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, name: true, unit: true } }) as Promise<{ id: string; name: string; unit: string | null }[]>,
-    place ? openWants(prisma, orgId, today, { itemIds: ids, ...place }) : [], shelves(orgId, ids),
+    openWants(prisma, orgId, today, { itemIds: ids, ...(named ?? (usual ? { legalEntityId: usual.legalEntityId } : {})) }), shelves(orgId, ids),
     open ? (prisma.user.findFirst({ where: { organizationId: orgId, id: open.authorId }, select: { name: true } }) as Promise<{ name: string | null } | null>) : null,
   ])
-  const kept = shared(wants, stock)
+  const kept = shared(everywhere, stock)
+  /** What is free of an item on a warehouse, beside what is kept there for others. */
+  const freeAt = (at: Place, itemId: string) => {
+    const others = everywhere.filter((want) => want.itemId === itemId && want.id !== open?.id && want.legalEntityId === at.legalEntityId && want.warehouseId === at.warehouseId).map((want) => text(kept.get(`${want.id}|${itemId}`) ?? 0n))
+    const there = stock.get(shelfKey({ ...at, itemId })) ?? "0"
+    return { stock: text(units(there)), others: text(others.reduce((sum, part) => sum + units(part), 0n)), free: freeOf(there, others) }
+  }
+  const place = named ?? (usual && fullest(usual, warehouses.map((one) => one.id), (at) => items.filter((one) => units(freeAt(at, one.itemId).free) < units(one.quantity)).length))
   return {
     source: { kind, id, label: source.label, paid: source.paid }, counterpartyId: source.counterpartyId, counterparty: source.counterparty, place, entities, warehouses, today, days: settings.days,
     reservation: open ? { id: open.id, until: dayText(open.untilOn), author: author?.name ?? "" } : null,
     lines: items.map((one) => {
-      const product = products.find((row) => row.id === one.itemId), there = place ? stock.get(shelfKey({ ...place, itemId: one.itemId })) ?? "0" : "0"
-      const others = wants.filter((want) => want.itemId === one.itemId && want.id !== open?.id).map((want) => text(kept.get(`${want.id}|${one.itemId}`) ?? 0n))
+      const product = products.find((row) => row.id === one.itemId)
       return {
-        itemId: one.itemId, name: product?.name ?? "", unit: product?.unit ?? "", needed: one.quantity, stock: text(units(there)), others: text(others.reduce((sum, part) => sum + units(part), 0n)),
-        free: freeOf(there, others), mine: open ? text(kept.get(`${open.id}|${one.itemId}`) ?? 0n) : "0.000",
+        itemId: one.itemId, name: product?.name ?? "", unit: product?.unit ?? "", needed: one.quantity, ...(place ? freeAt(place, one.itemId) : { stock: "0.000", others: "0.000", free: "0.000" }),
+        mine: open ? text(kept.get(`${open.id}|${one.itemId}`) ?? 0n) : "0.000",
       }
     }),
   }
