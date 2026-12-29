@@ -1055,6 +1055,15 @@ jobs:
           CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_SIGNING_CODE_DB_GATE: required
 
+      - name: DocuSign contracts database gate
+        # A contract sent through the organization's own DocuSign: in force
+        # once it is signed there, withdrawn there when it is withdrawn here,
+        # and never out there unknown to the CRM (see the test's header).
+        run: npx vitest run src/__tests__/docusign-contracts-postgres.test.ts
+        env:
+          DOCUSIGN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DOCUSIGN_DB_GATE: required
+
       - name: Signatures database gate
         # «İmzalar»: any PDF sent for signature — who sees it, the turn that
         # passes only with the signature before it, the places and text fields

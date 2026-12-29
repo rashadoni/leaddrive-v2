@@ -12,8 +12,8 @@
  * the product's code for truth, by an editor for language, and against the
  * product's commitment guard (src/lib/inbox/omnichannel-commitment-rules.ts):
  * no prices, no promised calls or times, nothing that does not work
- * today (Instagram Direct waits for Meta's review; DocuSign is a stub that
- * sends nothing, so the agent denies it). One exception, by the owner's word
+ * today (Instagram Direct waits for Meta's review; DocuSign has not signed
+ * a contract on a live account yet, so the agent denies it). One exception, by the owner's word
  * (2026-11-30: the contract with SİMA is signed, its integration lands within
  * days, «без скоро… добавляй»): the agent says contracts are signed with SİMA,
  * as the site's /live presentation has since 2026-11-27, although the SİMA

@@ -5131,6 +5131,26 @@
     "esignErrTooMany": "Too many signers: 20 at most.",
     "esignErrNoSigner": "Add at least one signer.",
     "esignErrUnfilled": "The contract text still has unfilled fields. Fill them in, then send it for signature.",
+    "esignByDocuSign": "signed at DocuSign",
+    "esignRemindDocuSignHint": "DocuSign will write again to whoever's turn it is.",
+    "esignVia": "How to send it?",
+    "esignViaNative": "With a LeadDrive link",
+    "esignViaNativeHint": "A link by WhatsApp or e-mail, a confirmation code to the number.",
+    "esignViaDocuSign": "Through DocuSign",
+    "esignViaDocuSignHint": "DocuSign writes the letter and takes the signature on its own page.",
+    "esignSendExplainDocuSign": "Everybody gets a letter from DocuSign, so everybody needs an e-mail address. Once it is signed, the contract takes effect here by itself and the signed PDF is among its files.",
+    "esignErrDocuSignEmail": "DocuSign writes to an e-mail address: enter one for every signer.",
+    "esignErrDocuSignAccess": "DocuSign does not let the program in. An administrator has to connect it again in Settings → Integrations.",
+    "esignErrDocuSignSilent": "DocuSign did not answer. Send it again in a few minutes.",
+    "esignErrDocuSignRefused": "DocuSign did not accept the contract. Check the e-mail addresses and your DocuSign account's limit.",
+    "esignErrChanged": "The contract changed while it was being sent, so the invitation was withdrawn. Send it again.",
+    "esignDocuSignPdfHint": "DocuSign's signed file, with its certificate at the end.",
+    "esignDocuSignPdfWait": "The signed file has not come from DocuSign yet; it takes a few minutes.",
+    "esignDocuSignHint": "Signed at DocuSign. In Azerbaijan only an enhanced electronic signature — ASAN İmza or SİMA — equals a handwritten one by law.",
+    "docusignBounced": "DocuSign's letter did not reach the address. Check the e-mail and send the contract again.",
+    "docusignNotTaken": "It is signed at DocuSign, but the contract cannot take the signature as it stands now.",
+    "docusignSignedAfter": "This invitation was withdrawn here, but it had already been signed at DocuSign. Check with the other side.",
+    "docusignNotWithdrawn": "The invitation could not be withdrawn at DocuSign yet. The program is trying again.",
     "esignWaitApproval": "A contract goes for signature after it is approved. Send it for approval first.",
     "esignWaitAlreadySigned": "This contract is already signed.",
     "esignWaitClosed": "The contract is closed — it can no longer be sent for signature.",
@@ -12888,16 +12908,10 @@
     "contractAlertsLabel": "Contract event alerts",
     "contractAlertsHint": "Send alerts to this channel for contract signed, approval, and decision events.",
     "esignProvider": "E-Signature Provider",
-    "esignProviderSubtitle": "Contracts are signed with the built-in signature by link. Nothing to set up.",
+    "esignProviderSubtitle": "Contracts are signed with a LeadDrive link; nothing to set up for that. You can also connect your own DocuSign account.",
     "esignProviderNative": "Native (built-in)",
-    "esignProviderDocuSign": "DocuSign",
     "esignProviderConnected": "Connected",
-    "esignProviderBuiltInOn": "Built-in signature is on",
-    "esignProviderSoon": "Coming soon",
-    "esignProviderDocuSignSoonHint": "Sending contracts through DocuSign is not available yet.",
-    "esignProviderDocuSignStoredHint": "DocuSign credentials are stored, but sending through DocuSign is not available yet: contracts are signed with the built-in signature. You can remove the stored credentials.",
-    "esignProviderRemove": "Remove",
-    "esignProviderRemoveConfirm": "Remove DocuSign credentials?"
+    "esignProviderBuiltInOn": "Built-in signature is on"
   },
   "macrosPage": {
     "title": "One-click actions",
@@ -65474,5 +65488,52 @@
       "SLOW": "Too often. Try again in a minute.",
       "other": "It was not sent. Try again."
     }
+  },
+  "docusign": {
+    "offHint": "If your company has a DocuSign account, contracts can be sent through it too.",
+    "connectedHint": "Contracts are sent from the account “{account}”. The send window offers a LeadDrive link or DocuSign.",
+    "consentHint": "One step left: give permission at DocuSign, then come back here and check.",
+    "demoNote": "This is DocuSign's test environment: signatures there have no legal force.",
+    "connected": "Connected",
+    "connect": "Connect",
+    "change": "Change",
+    "disconnect": "Disconnect",
+    "giveConsent": "Give permission at DocuSign",
+    "check": "Check",
+    "cancel": "Cancel",
+    "optional": "(optional)",
+    "intro": "A DocuSign administrator takes these from Settings → Apps and Keys.",
+    "redirectLabel": "First add this address in DocuSign",
+    "redirectWhere": "Apps and Keys → your app → Additional settings → Redirect URIs.",
+    "environment": "DocuSign environment",
+    "env": {
+      "production": "Live account",
+      "demo": "Test account"
+    },
+    "label": {
+      "integrationKey": "Integration Key",
+      "userId": "User ID",
+      "privateKey": "RSA Private Key",
+      "accountId": "API Account ID"
+    },
+    "where": {
+      "integrationKey": "On Apps and Keys, next to the app's name.",
+      "userId": "At the top of Apps and Keys. Contracts are sent in this user's name.",
+      "privateKey": "Service Integration → Generate RSA. The key is shown once; copy all of it.",
+      "accountId": "Only if you have several accounts; otherwise the default one is used."
+    },
+    "field": {
+      "integrationKey": "An Integration Key looks like 8-4-4-4-12 characters. Copy all of it.",
+      "userId": "A User ID looks like 8-4-4-4-12 characters. An e-mail address will not do.",
+      "privateKey": "The key cannot be read. Copy everything from the “BEGIN” line to the “END” line.",
+      "accountId": "An API Account ID looks like 8-4-4-4-12 characters."
+    },
+    "errAccess": "DocuSign did not accept these details. Check that the key, the user and the environment belong to one account.",
+    "errUnavailable": "DocuSign did not answer. Try again a little later.",
+    "errInUse": "{count, plural, one {# contract is} other {# contracts are}} still at DocuSign. Disconnect once they are signed or withdrawn.",
+    "errOther": "It did not work. Try again.",
+    "stillWaiting": "DocuSign does not see the permission yet. Check that you pressed “Accept” on the page that opened.",
+    "disconnectTitle": "Disconnect DocuSign?",
+    "disconnectText": "Contracts will go only with a LeadDrive link. Signed files stay."
   }
 }

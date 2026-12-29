@@ -19,6 +19,7 @@ import { withRls } from "@/lib/with-rls"
 import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact"
+import { DOCUSIGN } from "@/lib/esign/docusign/config"
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 
 // ─── Request schema ───────────────────────────────────────────────────────────
@@ -226,6 +227,8 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
       return NextResponse.json({ error: "Contract not found" }, { status: 404 })
     }
 
+    // Which signatures this organization can send with: the card offers a choice only where there is one.
+    const docuSign = await prisma.esignProviderConfig.findFirst({ where: { organizationId: orgId, provider: DOCUSIGN, isActive: true }, select: { id: true } })
     const envelopes = await prisma.esignEnvelope.findMany({
       // The contract's own envelopes: a protocol's or an act's live on that document's page.
       where: { contractId, organizationId: orgId, documentId: null },
@@ -259,6 +262,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
 
     return NextResponse.json({
       success: true,
+      providers: { docusign: Boolean(docuSign) },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: envelopes.map((env: any) => ({
         id: env.id,
@@ -272,6 +276,12 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
         completedAt: env.completedAt,
         createdAt: env.createdAt,
         updatedAt: env.updatedAt,
+        provider: env.provider ?? "native",
+        // At DocuSign: whether the signed file has come, and what the sender has to know.
+        external:
+          env.provider === DOCUSIGN
+            ? { fileReady: Boolean(env.externalFileId), status: env.externalStatus ?? null, problem: env.externalError ?? null }
+            : null,
         signedVersion: signedVersionByEnvelope.get(`esign:${env.id}`) ?? null,
         // Explicitly whitelist signer fields — tokenHash and signaturePayload never exposed
         signers: (env.signers as SignerRow[]).map((s) => signerView(s)),

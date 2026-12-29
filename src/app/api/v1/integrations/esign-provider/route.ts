@@ -1,204 +1,99 @@
 /**
- * CLM Slice 7d — E-sign provider config CRUD.
+ * The organization's DocuSign (src/lib/esign/docusign/config.ts).
  *
- * GET    /api/v1/integrations/esign-provider        — list org's configs (creds MASKED)
- * POST   /api/v1/integrations/esign-provider        — create/update a provider config
- * DELETE /api/v1/integrations/esign-provider?id=…   — delete a config
+ * GET    — how it is connected: the account's name, demo or production, waiting for consent or not.
+ *          `redirectUri` is the address the integration has to know in DocuSign.
+ * POST   — the credentials, tried at DocuSign before anything is stored; `{ provider, recheck: true }` tries
+ *          the stored ones once more, after the person agreed there.
+ * DELETE — disconnects; refused while a contract is still out for signature at DocuSign: without the key the
+ *          CRM would never hear that it was signed.
  *
- * Security:
- *   • requireAuth(contracts, write) + ADMIN role gate (mirrors 7a/7c pattern).
- *   • Creds are ENCRYPTED at rest via encryptForTenant() (AES-256-GCM per-org DEK).
- *   • GET response NEVER returns the config column — only id, provider, isActive.
- *   • Org-scoped: all operations validate organizationId from the session.
- *   • Only providers listed in ALLOWED_PROVIDERS can be stored (defence against
- *     arbitrary blob injection).
+ * Administrators, or a person ticked «Integrations». The credentials are sealed with the organization's key
+ * and never returned — not the RSA key, and not a part of it.
  */
 import { NextResponse } from "next/server"
-import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { encryptForTenant } from "@/lib/crypto/tenant-pii-encryption"
+import { DocuSignError, consentUrl } from "@/lib/esign/docusign/client"
+import { DOCUSIGN, connect, readConnection, readCredentials, reconnect, type ConnectOutcome } from "@/lib/esign/docusign/config"
+import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 import { holdsSettingsSectionForRequest } from "@/lib/settings-sections"
 
-// ─── Allowed providers (whitelist) ────────────────────────────────────────────
-
-const ALLOWED_PROVIDERS = ["docusign"] as const
-type AllowedProvider = (typeof ALLOWED_PROVIDERS)[number]
-
-function isAllowedProvider(p: unknown): p is AllowedProvider {
-  return ALLOWED_PROVIDERS.includes(p as AllowedProvider)
-}
-
-// ─── Admin role gate ──────────────────────────────────────────────────────────
-
 function requireAdminRole(session: { role: string; settingsSections?: string[] }, req: { url: string }): NextResponse | null {
-  const role = session.role
-  // Or a person an admin ticked «Integrations» for (lib/settings-sections).
-  if (role === "admin" || role === "superadmin" || holdsSettingsSectionForRequest(session, req)) return null
-  return NextResponse.json(
-    {
-      error: "Forbidden",
-      message: "E-sign provider configuration requires admin role",
-    },
-    { status: 403 }
-  )
+  if (session.role === "admin" || session.role === "superadmin" || holdsSettingsSectionForRequest(session, req)) return null
+  return NextResponse.json({ error: "Forbidden", message: "E-sign provider configuration requires admin role" }, { status: 403 })
 }
 
-// ─── Schemas ──────────────────────────────────────────────────────────────────
+type Req = { url: string; headers: { get(name: string): string | null } }
+const redirectUri = (req: Req) => `${signingBaseUrl(req)}/settings/integrations`
 
-/**
- * DocuSign creds schema — validated before encrypt.
- * clientId + clientSecret + accountId are required.
- * basePath is optional (defaults to the DocuSign demo/prod base URL).
- */
-const docusignCredsSchema = z.object({
-  clientId: z.string().min(1, "clientId required"),
-  clientSecret: z.string().min(1, "clientSecret required"),
-  accountId: z.string().min(1, "accountId required"),
-  basePath: z.string().url("basePath must be a URL").optional(),
-})
+const answer = (req: Req, outcome: ConnectOutcome) =>
+  NextResponse.json({
+    success: true,
+    data: outcome.state === "connected" ? { state: "connected", accountName: outcome.accountName } : { state: "consent", consentUrl: consentUrl(outcome, redirectUri(req)) },
+  })
 
-const createConfigSchema = z.object({
-  provider: z.string().min(1),
-  creds: z.record(z.string(), z.string()),
-  isActive: z.boolean().optional().default(true),
-})
-
-// ─── GET — list configs (creds masked) ───────────────────────────────────────
+function refused(error: unknown): NextResponse {
+  if (!(error instanceof DocuSignError)) throw error
+  console.error("[docusign] not connected:", error.code, error.apiCode ?? "", error.detail)
+  return error.code === "unavailable"
+    ? NextResponse.json({ error: "DocuSign does not answer", code: "DOCUSIGN_UNAVAILABLE" }, { status: 503 })
+    : NextResponse.json({ error: "DocuSign did not accept these details", code: "DOCUSIGN_ACCESS" }, { status: 422 })
+}
 
 export const GET = withRlsAuth("contracts", "read", async (req, session) => {
-  const { orgId } = session
-  const adminCheck = requireAdminRole(session, req)
-  if (adminCheck) return adminCheck
-
-  const configs = await prisma.esignProviderConfig.findMany({
-    where: { organizationId: orgId },
-    orderBy: { createdAt: "desc" },
-    // Select ONLY safe fields — config (encrypted creds) is intentionally excluded
-    select: {
-      id: true,
-      provider: true,
-      isActive: true,
-      createdBy: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  })
-
+  const denied = requireAdminRole(session, req)
+  if (denied) return denied
+  const connection = await readConnection(session.orgId)
   return NextResponse.json({
     success: true,
-    data: configs,
-    // Explicit note for API consumers
-    note: "Credentials are not returned for security. Re-POST to rotate.",
+    data: {
+      redirectUri: redirectUri(req),
+      docusign: connection
+        ? {
+            state: connection.active ? "connected" : "consent",
+            environment: connection.environment,
+            accountName: connection.accountName,
+            ...(connection.active ? {} : { consentUrl: consentUrl(connection, redirectUri(req)) }),
+          }
+        : null,
+    },
   })
 })
-
-// ─── POST — create or replace a provider config ──────────────────────────────
 
 export const POST = withRlsAuth("contracts", "write", async (req, session) => {
-  const { orgId, userId } = session
-  const adminCheck = requireAdminRole(session, req)
-  if (adminCheck) return adminCheck
-
-  const body = await req.json()
-  const parsed = createConfigSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
-  }
-
-  const { provider, creds, isActive } = parsed.data
-
-  // Whitelist check
-  if (!isAllowedProvider(provider)) {
-    return NextResponse.json(
-      { error: `Unknown provider "${provider}". Allowed: ${ALLOWED_PROVIDERS.join(", ")}` },
-      { status: 400 }
-    )
-  }
-
-  // Validate creds shape per provider
-  if (provider === "docusign") {
-    const credsCheck = docusignCredsSchema.safeParse(creds)
-    if (!credsCheck.success) {
-      return NextResponse.json(
-        { error: `DocuSign creds validation: ${credsCheck.error.issues[0].message}` },
-        { status: 400 }
-      )
-    }
-  }
-
-  // Encrypt creds at rest — NEVER stored plaintext
-  let encryptedConfig: string
+  const denied = requireAdminRole(session, req)
+  if (denied) return denied
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
+  if (body?.provider !== DOCUSIGN) return NextResponse.json({ error: "Unknown provider", code: "UNKNOWN_PROVIDER" }, { status: 400 })
   try {
-    encryptedConfig = encryptForTenant(orgId, JSON.stringify(creds))
-  } catch (e) {
-    console.error("[esign-provider POST] encrypt failed:", e)
-    return NextResponse.json(
-      { error: "Failed to encrypt credentials — TENANT_PII_MASTER_KEY may not be set" },
-      { status: 500 }
-    )
+    if (body.recheck === true) {
+      const outcome = await reconnect(session.orgId, session.userId ?? null)
+      return outcome ? answer(req, outcome) : NextResponse.json({ error: "DocuSign is not connected", code: "DOCUSIGN_NOT_CONNECTED" }, { status: 409 })
+    }
+    const read = readCredentials((body.creds ?? {}) as Record<string, unknown>)
+    if (!read.ok) return NextResponse.json({ error: `Check the field ${read.field}`, code: "FIELD", field: read.field }, { status: 400 })
+    return answer(req, await connect(session.orgId, read.value, session.userId ?? null))
+  } catch (error) {
+    return refused(error)
   }
-
-  // Upsert: one config per (org, provider)
-  const now = new Date()
-  const config = await prisma.esignProviderConfig.upsert({
-    where: { organizationId_provider: { organizationId: orgId, provider } },
-    create: {
-      organizationId: orgId,
-      provider,
-      config: encryptedConfig,
-      isActive,
-      createdBy: userId ?? null,
-      updatedAt: now,
-    },
-    update: {
-      config: encryptedConfig,
-      isActive,
-      updatedAt: now,
-    },
-    select: {
-      id: true,
-      provider: true,
-      isActive: true,
-      createdAt: true,
-      updatedAt: true,
-      // config intentionally excluded from response
-    },
-  })
-
-  return NextResponse.json(
-    {
-      success: true,
-      data: config,
-      note: "Credentials stored encrypted. They are not returned in GET responses.",
-    },
-    { status: 201 }
-  )
 })
 
-// ─── DELETE — remove a config ─────────────────────────────────────────────────
-
 export const DELETE = withRlsAuth("contracts", "write", async (req, session) => {
+  const denied = requireAdminRole(session, req)
+  if (denied) return denied
   const { orgId } = session
-  const adminCheck = requireAdminRole(session, req)
-  if (adminCheck) return adminCheck
-
-  const { searchParams } = new URL(req.url)
-  const id = searchParams.get("id")
-  if (!id) {
-    return NextResponse.json({ error: "id query parameter required" }, { status: 400 })
-  }
-
-  // Verify it belongs to this org (cross-tenant guard)
-  const existing = await prisma.esignProviderConfig.findFirst({
-    where: { id, organizationId: orgId },
-    select: { id: true },
+  const stored = await prisma.esignProviderConfig.findFirst({ where: { organizationId: orgId, provider: DOCUSIGN }, select: { id: true } })
+  if (!stored) return NextResponse.json({ error: "Not connected" }, { status: 404 })
+  const out = await prisma.esignEnvelope.count({
+    where: {
+      organizationId: orgId,
+      provider: DOCUSIGN,
+      externalEnvelopeId: { not: null },
+      OR: [{ externalClosedAt: null }, { status: "completed", externalFileId: null }],
+    },
   })
-  if (!existing) {
-    return NextResponse.json({ error: "Config not found" }, { status: 404 })
-  }
-
-  await prisma.esignProviderConfig.delete({ where: { id } })
-
+  if (out > 0) return NextResponse.json({ error: "Contracts are still out for signature at DocuSign", code: "DOCUSIGN_IN_USE", count: out }, { status: 409 })
+  await prisma.esignProviderConfig.delete({ where: { id: stored.id } })
   return NextResponse.json({ success: true })
 })

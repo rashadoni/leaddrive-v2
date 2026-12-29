@@ -42,7 +42,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ contrac
           select: { id: true, invoiceNumber: true, status: true, totalAmount: true, currency: true, issueDate: true, viewToken: true },
         }),
         prisma.esignEnvelope.findMany({
-          where: { organizationId: user.organizationId, contractId, status: { in: ["sent", "in_progress"] } },
+          where: { organizationId: user.organizationId, contractId, provider: "native", status: { in: ["sent", "in_progress"] } },
           select: WAITING_ENVELOPE_SELECT,
         }),
         prisma.contractVersion.findFirst({
