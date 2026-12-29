@@ -20116,7 +20116,8 @@
     "sortedBy": "Sorted by {column}",
     "openBreakdown": "Open the KPI breakdown for {name}",
     "top3FromRanking": "By the ranking, regardless of how the table is sorted",
-    "breakdownUnavailable": "The KPI breakdown is unavailable right now."
+    "breakdownUnavailable": "The KPI breakdown is unavailable right now.",
+    "breakdownNothing": "This agent has too little to measure in this period yet."
   },
   "mtmDashboardPage": {
     "welcomeBack": "Welcome back, {name}!",
@@ -37693,29 +37694,113 @@
   },
   "leaderboard": {
     "title": "KPI Arena",
-    "description": "Live bubble leaderboard — bubble size is work volume, colour and the number inside show how each agent is tracking against their KPI target.",
+    "description": "Who is reaching the target and who needs help",
     "loading": "Loading…",
-    "empty": "No data for this group and period yet.",
-    "loadError": "Failed to load the leaderboard",
-    "sessionError": "Couldn't load your session, so the Arena can't start. This is usually temporary.",
+    "loadError": "Could not load the board",
     "retry": "Try again",
-    "clickHint": "Click a bubble to see an agent's KPI breakdown.",
     "close": "Close",
-    "ofTarget": "of KPI target",
-    "items": {
-      "sales": "Closed deals",
-      "mtm": "Visited route points",
-      "tickets": "Resolved tickets",
-      "projects": "Completed projects",
-      "tasks": "Completed tasks",
-      "empty": "No items in this period",
-      "onTime": "On time",
-      "late": "Late"
+    "period": "Period",
+    "department": "Department",
+    "viewLabel": "View",
+    "noDepartments": "No department is open to you. An administrator opens them.",
+    "ahead": "{name} leads, {percent}",
+    "noFigures": "no figures yet",
+    "place": "{n, select, 1 {1st place} 2 {2nd place} 3 {3rd place} other {place {n}}}",
+    "placeOf": "Place: {n}",
+    "hero": {
+      "leader": "{name} is ahead: {percent} {group, select, sales {of plan} mtm {of plan} other {on time}}",
+      "reached": "Reached 100%: {count}.",
+      "nobody": "Nobody has reached 100% yet.",
+      "daysLeft": "{days, plural, =0 {Today is the last day.} one {# day left.} other {# days left.}}",
+      "grown": "Grew the most"
     },
-    "trend30d": "last 30 days",
+    "mood": {
+      "done": "Target reached",
+      "near": "On schedule",
+      "behind": "A little behind",
+      "help": "Needs help"
+    },
+    "raceTitle": "How close is everybody to the target?",
+    "raceHint": "The chequered line is 100%, the dashed one is where the person stood {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}. Press a person to see where the percent comes from.",
+    "bubblesHint": "The bigger the bubble, the closer the target. Press a person to see where the percent comes from.",
+    "goal": {
+      "sales": "Target: the sales plan for these days.",
+      "mtm": "Target: visits of the route, tasks on time, photos accepted.",
+      "tickets": "Target: solve a ticket in the promised time.",
+      "projects": "Target: deliver a project on time.",
+      "tasks": "Target: finish a task on time."
+    },
+    "amount": {
+      "visits": "{done} / {total} visits",
+      "photos": "{done} / {total} photos",
+      "sales": "{done} / {total}",
+      "mtm": "{done} / {total} tasks",
+      "tickets": "{done} / {total} tickets",
+      "projects": "{done} / {total} projects",
+      "tasks": "{done} / {total} tasks"
+    },
+    "parts": {
+      "plan": "Sales plan",
+      "visits": "Visits of the plan",
+      "tasks": "Tasks on time",
+      "photos": "Photos accepted",
+      "sla": "Solved in time",
+      "solved": "Solved of those that came",
+      "onTime": "Finished on time"
+    },
+    "from": "Where does this percent come from?",
+    "notAsked": "Not asked in this period, does not change the percent",
+    "leftToPlan": "Left to the plan",
+    "halfYear": "Half a year",
+    "same": "the same as the period before",
+    "more": "{by} points more than {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}",
+    "less_": "{by} points less than {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}",
+    "showAll": "Show all ({count})",
+    "less": "Show less",
+    "waiting": {
+      "title": "No place yet",
+      "hint": "There is nothing to measure yet. It is not 0%.",
+      "no_plan": "No sales plan is set for these days",
+      "few": "Only {count} so far. A place needs at least {from}",
+      "noWork": {
+        "sales": "No sales",
+        "mtm": "No routes or tasks in this period",
+        "tickets": "No tickets in this period",
+        "projects": "No project has reached its deadline",
+        "tasks": "The tasks have no deadline"
+      }
+    },
+    "empty": {
+      "title": "The race has not started",
+      "sales": "Nobody has a sales plan for these days. Once a plan is set, the sellers appear here.",
+      "mtm": "No finished routes and no tasks due in this period. The agents appear here when they start working.",
+      "tickets": "Too few tickets in this period to compare.",
+      "projects": "No project was finished in this period, so there is nothing to compare. When one is closed, its manager appears here.",
+      "tasks": "Few tasks have a deadline in this period. Give the tasks a deadline and people appear here.",
+      "open": {
+        "sales": "Set a sales plan",
+        "mtm": "Open routes",
+        "tickets": "Open tickets",
+        "projects": "Open projects",
+        "tasks": "Open boards"
+      }
+    },
+    "items": {
+      "sales": "These sales are counted",
+      "mtm": "Visited points",
+      "tickets": "These tickets are counted",
+      "projects": "These projects are counted",
+      "tasks": "These tasks are counted",
+      "empty": "No records in this period",
+      "failed": "Could not load the list",
+      "onTime": "on time",
+      "late": "late",
+      "open": "overdue",
+      "due": "due {date}"
+    },
     "groups": {
       "sales": "Sales",
-      "mtm": "Route & Field",
+      "mtm": "Field agents",
       "tickets": "Support",
       "projects": "Projects",
       "tasks": "Tasks"
@@ -37724,81 +37809,42 @@
       "week": "Week",
       "month": "Month",
       "quarter": "Quarter",
-      "all": "All time",
-      "day": "Day",
       "year": "Year"
     },
-    "status": {
-      "exceeding": "Exceeding",
-      "on_track": "On track",
-      "behind": "Behind",
-      "at_risk": "At risk",
-      "critical": "Critical"
-    },
-    "vol": {
-      "salesWon": "Won deals (value)",
-      "visits": "Visits",
-      "resolved": "Tickets resolved",
-      "managed": "Projects managed",
-      "completed": "Tasks completed"
-    },
-    "att": {
-      "quota": "Quota attainment",
-      "compliance": "Field compliance",
-      "sla": "SLA adherence",
-      "onTime": "On-time delivery"
-    },
-    "note": {
-      "salesQuarter": "Sales is measured per quarter"
-    },
-    "legend": {
-      "colorSize": "Colour + size = KPI %",
-      "sizeHint": "bigger = closer to 100%"
+    "view": {
+      "race": "Race",
+      "bubbles": "Bubbles"
     },
     "units": {
-      "min": "min",
-      "days": "d"
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count} days"
     },
     "metrics": {
-      "actualAmount": "Won value",
-      "quotaAmount": "Quota",
-      "attainmentPct": "Attainment",
-      "visits": "Visits",
-      "completedTasks": "Tasks completed",
-      "taskCompletion": "Task completion",
-      "photoApproval": "Photo approval",
-      "routeCompletion": "Route completion",
-      "score": "Score",
-      "resolved": "Resolved",
-      "slaAdherence": "SLA adherence",
-      "csat": "CSAT (avg)",
-      "frtMedianMin": "First response (median)",
-      "avgHandleMin": "Avg handle time",
-      "completed": "Completed",
-      "totalManaged": "Managed",
-      "onTimeDelivery": "On-time delivery",
-      "overdue": "Overdue",
-      "avgDurationDays": "Avg duration",
-      "onTimeCompletion": "On-time completion",
-      "reopenRate": "Reopen rate",
-      "escalationRate": "Escalation rate"
+      "visits": "All visits",
+      "resolved": "Solved",
+      "csat": "Customers' rating (of 5)",
+      "frtMedianMin": "First reply, usually",
+      "avgHandleMin": "Time on one ticket",
+      "completed": "Finished",
+      "totalManaged": "All projects",
+      "overdue": "Overdue and still open",
+      "avgDurationDays": "Average length of a project",
+      "reopenRate": "Opened again",
+      "escalationRate": "Passed to a manager"
     },
-    "view": {
-      "bubbles": "Bubbles",
-      "list": "List"
-    },
-    "table": {
-      "agent": "Agent",
-      "kpi": "KPI",
-      "status": "Status",
-      "volume": "Volume",
-      "search": "Search agent…"
+    "status": {
+      "exceeding": "Above target",
+      "on_track": "On schedule",
+      "behind": "A little behind",
+      "at_risk": "Needs help",
+      "critical": "Needs help now"
     },
     "config": {
       "title": "KPI Arena Configuration",
-      "description": "Tune how the boards score agents — MTM composite weights and the status-band thresholds. Defaults match the built-in scoring; changes apply to the MTM, tickets, projects and tasks boards immediately (sales uses its own quota pacing).",
-      "weightsTitle": "MTM composite weights",
-      "weightsHint": "How much each factor counts toward a field agent's KPI %. Auto-normalized, so the relative balance is what matters.",
+      "description": "Set how the board counts: the weight of each kind of work in a field agent's percent, and the limits of the statuses. A change applies to every department at once. In sales the status allows for how many days have passed.",
+      "weightsTitle": "What a field agent's percent is made of",
+      "weightsHint": "The weight of each kind of work in a field agent's percent. What was not asked of an agent does not change it.",
       "weight": {
         "task": "Task completion",
         "photo": "Photo approval",
@@ -37806,8 +37852,8 @@
       },
       "weightsSum": "Current sum: {sum} (normalized to 100%)",
       "bandsTitle": "Status thresholds",
-      "bandsHint": "Minimum KPI % for each status band. Must descend from Exceeding to At risk.",
-      "bandsOrderError": "Thresholds must descend: Exceeding ≥ On track ≥ Behind ≥ At risk.",
+      "bandsHint": "The percent each status starts from. The numbers go down from top to bottom.",
+      "bandsOrderError": "The numbers must go down from top to bottom: no status above the one over it.",
       "preview": "Live preview",
       "save": "Save",
       "resetBtn": "Reset to defaults",

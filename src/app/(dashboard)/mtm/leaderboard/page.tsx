@@ -1,15 +1,14 @@
 "use client"
 
 import { Hint } from "@/components/hint"
-import { useEffect, useState, useCallback, useMemo, useRef } from "react"
+import { useEffect, useState, useCallback, useMemo } from "react"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
 import { MtmPageHeader } from "@/components/mtm/page-header"
 import { Button } from "@/components/ui/button"
 import { Trophy, Zap, Camera, Target, Heart, Star, ChevronDown, ChevronUp, Info } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { AgentDetailCard } from "@/components/leaderboard/agent-detail-card"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { PersonSheet } from "@/components/leaderboard/person-sheet"
 import type { NormalizedAgent, LeaderboardPeriod } from "@/lib/leaderboard/types"
 import { mtmChipClass } from "@/components/mtm/calm-classes"
 
@@ -66,8 +65,6 @@ export default function MtmLeaderboardPage() {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "rank", desc: false })
   const [arenaAgents, setArenaAgents] = useState<NormalizedAgent[] | null>(null)
   const [selected, setSelected] = useState<NormalizedAgent | null>(null)
-  const lastAgentRef = useRef<NormalizedAgent | null>(null)
-  if (selected) lastAgentRef.current = selected
   const orgId = session?.user?.organizationId
   const headers = orgId ? { "x-organization-id": String(orgId) } : ({} as Record<string, string>)
 
@@ -87,7 +84,7 @@ export default function MtmLeaderboardPage() {
    *
    * The table's figures come from `/api/v1/mtm/leaderboard` and nowhere else —
    * one source, which is what the audit asked for. This second call exists
-   * only to resolve a clicked row into the shape `AgentDetailCard` reads, and
+   * only to resolve a clicked row into the shape `PersonSheet` reads, and
    * it is deliberately not recomputed on the client: attainment is weighted
    * per organization, so a client-side guess would print a different number
    * from the one the panel's own API would give. If the call is refused
@@ -98,7 +95,7 @@ export default function MtmLeaderboardPage() {
     fetch(`/api/v1/leaderboard/arena?group=mtm&period=${ARENA_PERIOD[period]}`, { headers: { "x-organization-id": String(orgId) } })
       .then(async (r) => { if (!r.ok) throw new Error("arena"); return r.json() })
       .then((j) => setArenaAgents(Array.isArray(j?.agents) ? j.agents : []))
-      .catch(() => setArenaAgents([]))
+      .catch(() => setArenaAgents(null))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, period])
 
@@ -145,6 +142,8 @@ export default function MtmLeaderboardPage() {
   const openBreakdown = (agentId: string) => {
     const agent = breakdownById.get(agentId)
     if (agent) setSelected(agent)
+    // An agent with nothing to measure has no percent to open: that is not a failure (KPI Arena, 2026-12-29).
+    else if (arenaAgents) toast.message(t("breakdownNothing"))
     else toast.message(t("breakdownUnavailable"))
   }
 
@@ -279,17 +278,7 @@ export default function MtmLeaderboardPage() {
         </div>
       )}
 
-      <Sheet open={!!selected} onOpenChange={(open) => { if (!open) setSelected(null) }}>
-        <SheetContent side="right" className="w-full overflow-y-auto bg-background/90 backdrop-blur-md sm:max-w-md">
-          <SheetHeader className="sr-only">
-            <SheetTitle>{(selected ?? lastAgentRef.current)?.name ?? ""}</SheetTitle>
-            <SheetDescription>{t("achievements")}</SheetDescription>
-          </SheetHeader>
-          {(selected ?? lastAgentRef.current) && (
-            <AgentDetailCard agent={(selected ?? lastAgentRef.current)!} group="mtm" period={ARENA_PERIOD[period]} orgId={orgId ? String(orgId) : undefined} />
-          )}
-        </SheetContent>
-      </Sheet>
+      <PersonSheet agent={selected} group="mtm" period={ARENA_PERIOD[period]} onClose={() => setSelected(null)} />
     </div>
   )
 }

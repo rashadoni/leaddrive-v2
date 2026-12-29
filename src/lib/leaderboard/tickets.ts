@@ -1,26 +1,13 @@
 /**
- * Tickets (Support) group aggregator — NEW (no per-agent ticket leaderboard
- * existed). Ranks support reps on SLA-resolution quality.
+ * The support board: of the requests with a promised time that were solved in these days or whose time ran out in them, how
+ * many were solved in time. A company that promises no time is judged by how many of the requests that came were solved.
  *
- * volume        = tickets resolved in the window (→ bubble radius)
- * attainmentPct = SLA-adherence % among resolved-with-SLA tickets
- *                 (resolvedAt ≤ slaDueAt). Fallback when no resolved ticket
- *                 carried an SLA target: resolution rate (resolved / assigned).
- *
- * Drill-down also surfaces reopen-rate (tickets reopened ÷ resolved) and
- * escalation-rate (tickets with escalationLevel>0 ÷ resolved) — lower is better;
- * not folded into the attainment score.
+ * Reopened and escalated requests are shown on the card and are not part of the percent.
  */
 import { prisma } from "@/lib/prisma"
-import {
-  DEFAULT_STATUS_THRESHOLDS,
-  type LeaderboardPeriod,
-  type NormalizedAgent,
-  periodStart,
-  round1,
-  statusFromAttainment,
-  type StatusThresholds,
-} from "./types"
+import { board, rankFrom, share, type BoardPerson, type Scored } from "./score"
+import { DEFAULT_STATUS_THRESHOLDS, round1, type LeaderboardBoard, type MetricDetail, type StatusThresholds, type WaitingAgent } from "./types"
+import { within, type ScoreWindow } from "./window"
 
 export interface TicketRow {
   assignedTo: string | null
@@ -34,153 +21,56 @@ export interface TicketRow {
   createdAt: Date
 }
 
-function median(nums: number[]): number {
-  if (nums.length === 0) return 0
-  const s = [...nums].sort((a, b) => a - b)
-  const mid = Math.floor(s.length / 2)
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b), mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-/**
- * Pure ranking math. `users` is the candidate roster (support reps),
- * `resolved` are their resolved tickets in-window. The fallback resolution rate
- * (used only when no resolved ticket carried an SLA) is computed over a SINGLE
- * cohort — tickets CREATED in-window — to avoid the old resolved-in-window ÷
- * created-in-window cross-cohort mismatch: `cohortByUser` = created-in-window
- * count, `cohortResolvedByUser` = how many of that cohort are resolved.
- */
-export function buildTicketAgents(
-  users: { id: string; name: string; avatar: string | null }[],
-  resolved: TicketRow[],
-  cohortByUser: Map<string, number>,
-  cohortResolvedByUser: Map<string, number>,
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-): NormalizedAgent[] {
-  const byUser = new Map<string, TicketRow[]>()
-  for (const t of resolved) {
-    if (!t.assignedTo) continue
-    const arr = byUser.get(t.assignedTo) ?? []
-    arr.push(t)
-    byUser.set(t.assignedTo, arr)
-  }
-
-  const agents = users.map((u) => {
-    const rows = byUser.get(u.id) ?? []
-    const resolvedCount = rows.length
-    const cohort = cohortByUser.get(u.id) ?? 0
-    const cohortResolved = cohortResolvedByUser.get(u.id) ?? 0
-
-    const withSla = rows.filter((r) => r.slaDueAt != null)
-    const metSla = withSla.filter((r) => r.resolvedAt != null && r.resolvedAt <= (r.slaDueAt as Date)).length
-    const slaAdherence = withSla.length > 0 ? round1((metSla / withSla.length) * 100) : null
-
-    // Fallback resolution rate over a single cohort (tickets created in-window):
-    // numerator ⊆ denominator → naturally ≤100, no cross-cohort clamp needed.
-    // SLA adherence is already ≤100 by construction.
-    const resolutionRate = cohort > 0 ? round1((cohortResolved / cohort) * 100) : 0
-    const attainmentPct = slaAdherence ?? resolutionRate
-
-    // Reopen + escalation rates over the resolved-in-window tickets (lower = better;
-    // surfaced as drill-down metrics, not folded into the attainment score).
-    const reopened = rows.filter((r) => r.reopenCount > 0).length
-    const escalated = rows.filter((r) => r.escalationLevel > 0).length
-    const reopenRate = resolvedCount > 0 ? round1((reopened / resolvedCount) * 100) : 0
-    const escalationRate = resolvedCount > 0 ? round1((escalated / resolvedCount) * 100) : 0
-
-    const rated = rows.filter((r) => r.satisfactionRating != null).map((r) => r.satisfactionRating as number)
-    const csat = rated.length > 0 ? round1(rated.reduce((a, b) => a + b, 0) / rated.length) : 0
-
-    const frtMins = rows
-      .filter((r) => r.firstResponseAt != null)
-      .map((r) => ((r.firstResponseAt as Date).getTime() - r.createdAt.getTime()) / 60000)
-      .filter((m) => m >= 0)
-    const frtMedianMin = round1(median(frtMins))
-
-    const handled = rows.filter((r) => r.handleTimeSeconds > 0).map((r) => r.handleTimeSeconds)
-    const avgHandleMin = handled.length > 0 ? round1(handled.reduce((a, b) => a + b, 0) / handled.length / 60) : 0
-
-    return {
-      id: u.id,
-      name: u.name,
-      avatar: u.avatar,
-      rank: 0,
-      volume: resolvedCount,
-      volumeFormat: "count" as const,
-      attainmentPct,
-      status: statusFromAttainment(attainmentPct, thresholds),
+/** `rows` — solved in the window, came in it, or promised for it. */
+export function buildTicketBoard(users: BoardPerson[], rows: TicketRow[], window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): LeaderboardBoard {
+  const scored: Scored[] = [], waiting: WaitingAgent[] = []
+  const solvedBefore = (row: TicketRow, moment: Date) => row.resolvedAt !== null && row.resolvedAt < moment
+  for (const user of users) {
+    const mine = rows.filter((row) => row.assignedTo === user.id)
+    const solved = mine.filter((row) => solvedBefore(row, window.end) && (!window.start || row.resolvedAt! >= window.start))
+    const promised = solved.filter((row) => row.slaDueAt !== null)
+    const late = mine.filter((row) => row.slaDueAt !== null && row.slaDueAt < window.end && (!window.start || row.slaDueAt >= window.start) && !solvedBefore(row, window.end))
+    const came = mine.filter((row) => row.createdAt < window.end && (!window.start || row.createdAt >= window.start))
+    const part = promised.length + late.length > 0
+      ? share("sla", promised.filter((row) => row.resolvedAt! <= row.slaDueAt!).length, promised.length + late.length)
+      : share("solved", came.filter((row) => solvedBefore(row, window.end)).length, came.length)
+    if (part.pct === null || part.total < rankFrom(window.period)) { waiting.push({ ...user, reason: part.total > 0 ? "few" : "no_work", count: part.total }); continue }
+    const rated = solved.flatMap((row) => (row.satisfactionRating === null ? [] : [row.satisfactionRating]))
+    const replies = solved.flatMap((row) => (row.firstResponseAt && row.firstResponseAt >= row.createdAt ? [(row.firstResponseAt.getTime() - row.createdAt.getTime()) / 60_000] : []))
+    const handled = solved.flatMap((row) => (row.handleTimeSeconds > 0 ? [row.handleTimeSeconds / 60] : []))
+    const mean = (values: number[]) => round1(values.reduce((a, b) => a + b, 0) / values.length)
+    const only = (key: string, format: MetricDetail["format"], values: number[], of: (values: number[]) => number): MetricDetail[] => (values.length ? [{ key, value: round1(of(values)), format }] : [])
+    scored.push({
+      ...user, volume: solved.length, volumeFormat: "count", attainmentPct: part.pct, parts: [part],
       metrics: [
-        { key: "resolved", value: resolvedCount, format: "count" as const },
-        { key: "slaAdherence", value: slaAdherence ?? resolutionRate, format: "percent" as const },
-        { key: "csat", value: csat, format: "count" as const },
-        { key: "frtMedianMin", value: frtMedianMin, format: "minutes" as const },
-        { key: "avgHandleMin", value: avgHandleMin, format: "minutes" as const },
-        { key: "reopenRate", value: reopenRate, format: "percent" as const },
-        { key: "escalationRate", value: escalationRate, format: "percent" as const },
+        { key: "resolved", value: solved.length, format: "count" },
+        { key: part.key === "sla" ? "slaAdherence" : "resolutionRate", value: part.pct, format: "percent" },
+        { key: "overdue", value: late.length, format: "count" },
+        // What nobody measured is absent, not a zero.
+        ...only("csat", "count", rated, mean),
+        ...only("frtMedianMin", "minutes", replies, median),
+        ...only("avgHandleMin", "minutes", handled, mean),
+        ...(solved.length ? [
+          { key: "reopenRate", value: round1((solved.filter((row) => row.reopenCount > 0).length / solved.length) * 100), format: "percent" as const },
+          { key: "escalationRate", value: round1((solved.filter((row) => row.escalationLevel > 0).length / solved.length) * 100), format: "percent" as const },
+        ] : []),
       ],
-    }
-  })
-
-  agents.sort((a, b) => b.attainmentPct - a.attainmentPct || b.volume - a.volume)
-  return agents.map((a, i) => ({ ...a, rank: i + 1 }))
+    })
+  }
+  return board(scored, waiting, thresholds)
 }
 
-export async function computeTicketsLeaderboard(
-  orgId: string,
-  period: LeaderboardPeriod,
-  now: Date = new Date(),
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-  timezone?: string,
-): Promise<NormalizedAgent[]> {
-  const start = periodStart(period, now, timezone)
-
-  const users = await prisma.user.findMany({
-    where: { organizationId: orgId, role: "support", isActive: true },
-    select: { id: true, name: true, avatar: true },
+export async function computeTicketsLeaderboard(orgId: string, window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
+  const users: BoardPerson[] = await prisma.user.findMany({ where: { organizationId: orgId, role: "support", isActive: true }, select: { id: true, name: true, avatar: true } })
+  if (users.length === 0) return { agents: [], waiting: [] }
+  const rows: TicketRow[] = await prisma.ticket.findMany({
+    where: { organizationId: orgId, assignedTo: { in: users.map((user) => user.id) }, OR: [{ resolvedAt: within(window) }, { createdAt: within(window) }, { slaDueAt: within(window), OR: [{ resolvedAt: null }, { resolvedAt: { gte: window.end } }] }] },
+    select: { assignedTo: true, resolvedAt: true, slaDueAt: true, firstResponseAt: true, satisfactionRating: true, handleTimeSeconds: true, escalationLevel: true, reopenCount: true, createdAt: true },
   })
-  if (users.length === 0) return []
-  const ids = users.map((u: { id: string; name: string; avatar: string | null }) => u.id)
-
-  const resolvedWhere = {
-    organizationId: orgId,
-    assignedTo: { in: ids },
-    resolvedAt: start ? { not: null, gte: start } : { not: null },
-  }
-  // Single fallback cohort = tickets CREATED in-window (same filter for total + resolved-subset).
-  const cohortWhere = {
-    organizationId: orgId,
-    assignedTo: { in: ids },
-    ...(start ? { createdAt: { gte: start } } : {}),
-  }
-  const [resolved, cohortAgg, cohortResolvedAgg] = await Promise.all([
-    prisma.ticket.findMany({
-      where: resolvedWhere,
-      select: {
-        assignedTo: true,
-        resolvedAt: true,
-        slaDueAt: true,
-        firstResponseAt: true,
-        satisfactionRating: true,
-        handleTimeSeconds: true,
-        escalationLevel: true,
-        reopenCount: true,
-        createdAt: true,
-      },
-    }),
-    prisma.ticket.groupBy({ by: ["assignedTo"], where: cohortWhere, _count: true }),
-    prisma.ticket.groupBy({ by: ["assignedTo"], where: { ...cohortWhere, resolvedAt: { not: null } }, _count: true }),
-  ])
-
-  const toMap = (agg: { assignedTo: string | null; _count: number }[]) => {
-    const m = new Map<string, number>()
-    for (const g of agg) if (g.assignedTo) m.set(g.assignedTo, g._count)
-    return m
-  }
-
-  return buildTicketAgents(
-    users,
-    resolved as TicketRow[],
-    toMap(cohortAgg as { assignedTo: string | null; _count: number }[]),
-    toMap(cohortResolvedAgg as { assignedTo: string | null; _count: number }[]),
-    thresholds,
-  )
+  return buildTicketBoard(users, rows, window, thresholds)
 }

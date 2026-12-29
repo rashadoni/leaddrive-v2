@@ -228,5 +228,47 @@ function schemaWithoutVectors(): string {
     const all = await asSales(() => executeActivities({}, { ...sales, userId: ADMIN, role: "admin" as never })) as { data: { total: number } }
     expect(all.data.total).toBe(2)
   })
-})
 
+  // The KPI Arena (owner, 2026-12-29): a deal counts on the day it was won, not on the day it was last corrected; nothing to
+  // measure is a reason and not a zero; what is late and still open lowers the percent. Last: its rows would move the figures above.
+  it("counts the KPI Arena from the work itself, and only the company's own", async () => {
+    const { computeBoard } = await import("@/lib/leaderboard/board")
+    const { scoreWindow, localDay } = await import("@/lib/leaderboard/window")
+    const { resolveLeaderboardConfig } = await import("@/lib/leaderboard/config-loader")
+    const window = scoreWindow("month", now, "Asia/Baku")!, [year, month] = localDay(now, "Asia/Baku").split("-").map(Number), quarter = Math.floor((month - 1) / 3) + 1
+    const long = new Date(window.start!.getTime() - 200 * DAY), today = new Date(now.getTime() - 1), BARE = "user-metrics-bare", FAR = "user-metrics-far"
+    await bypass(async () => {
+      await prisma.user.create({ data: { id: BARE, organizationId: ORG, email: "bare@example.test", name: "Bare", passwordHash: "x", role: "sales" } })
+      await prisma.user.create({ data: { id: FAR, organizationId: OTHER, email: "far@example.test", name: "Far", passwordHash: "x", role: "sales" } })
+      await prisma.salesQuota.createMany({ data: [{ organizationId: ORG, userId: ADMIN, year, quarter, amount: 30_000, currency: "AZN" }, { organizationId: OTHER, userId: FAR, year, quarter, amount: 9_000, currency: "AZN" }] })
+      const won = (id: string, valueAmount: number, rest: object) => prisma.deal.create({ data: { id, organizationId: ORG, name: id, stage: "WON", valueAmount, currency: "AZN", assignedTo: ADMIN, ...rest } as never })
+      await won("a-won", 6_000, { stageChangedAt: today })
+      await won("a-won-old", 50_000, { stageChangedAt: long, createdAt: long }) // corrected today: its updatedAt is now
+      await won("a-won-usd", 7_000, { stageChangedAt: today, currency: "USD" })
+      const task = (id: string, rest: object) => prisma.task.create({ data: { id, organizationId: ORG, title: id, assignedTo: ADMIN, createdBy: ADMIN, ...rest } as never })
+      for (const id of ["a-1", "a-2", "a-3"]) await task(id, { status: "completed", dueDate: today, completedAt: today })
+      await task("b-1", { status: "completed", dueDate: today, completedAt: today, assignedTo: BARE })
+      await prisma.mtmAgent.createMany({ data: [{ id: "agent-a", organizationId: ORG, name: "Agent", role: "AGENT", status: "ACTIVE" }, { id: "agent-far", organizationId: OTHER, name: "Far agent", role: "AGENT", status: "ACTIVE" }] as never })
+    })
+
+    const { GET } = await import("@/app/api/v1/leaderboard/arena/route")
+    const arena = async (group: string) => (await GET(new NextRequest(`http://localhost/api/v1/leaderboard/arena?group=${group}&period=month`), { params: Promise.resolve({}) } as never)).json()
+    const sales = await arena("sales")
+    expect(sales.agents).toMatchObject([{ id: ADMIN, rank: 1, volume: 6_000, attainmentPct: 60, currency: "AZN", parts: [{ key: "plan", done: 6_000, total: 10_000 }] }])
+    expect(sales.waiting).toMatchObject([{ id: BARE, reason: "no_plan" }, { id: SALES, reason: "no_plan" }]) // and nobody of the other company
+
+    const { GET: items } = await import("@/app/api/v1/leaderboard/agent-items/route")
+    const deals = await (await items(new NextRequest(`http://localhost/api/v1/leaderboard/agent-items?group=sales&agentId=${ADMIN}&period=month`), { params: Promise.resolve({}) } as never)).json()
+    expect(deals.items.map((item: { id: string }) => item.id)).toContain("a-won")
+    expect(deals.items.map((item: { id: string }) => item.id)).not.toContain("a-won-old")
+
+    await rls.runWithTenant(ORG, async () => {
+      const read = (group: "tasks" | "tickets" | "projects" | "mtm") => computeBoard(ORG, group, window, resolveLeaderboardConfig(null))
+      const tasks = await read("tasks")
+      expect(tasks.agents).toMatchObject([{ id: ADMIN, attainmentPct: 100, parts: [{ done: 3, total: 3 }] }])
+      expect(tasks.waiting).toMatchObject([{ id: BARE, reason: "few", count: 1 }])
+      expect((await read("mtm")).waiting).toMatchObject([{ id: "agent-a", reason: "no_work" }])
+      for (const group of ["tickets", "projects"] as const) expect((await read(group)).agents).toEqual([])
+    })
+  })
+})

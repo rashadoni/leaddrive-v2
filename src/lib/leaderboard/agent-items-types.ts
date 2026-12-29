@@ -22,6 +22,10 @@ export interface AgentItem {
   date?: string
   /** Deliverables with a deadline: delivered on time? null = no deadline set. */
   onTime?: boolean | null
+  /** Its deadline has passed and it is still open: `date` is the deadline. */
+  open?: boolean
+  /** Where the record itself opens; absent — it has no page of its own. */
+  href?: string
 }
 
 export interface AgentItemsResult {

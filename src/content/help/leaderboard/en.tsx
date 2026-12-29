@@ -1,210 +1,54 @@
 "use client"
 
-/**
- * KPI Arena (leaderboard) — help article (English).
- * Covers only the /leaderboard page: department tabs, period selector,
- * Bubbles/List view toggle, legend, and the agent detail drawer. The page that
- * tunes how the boards score (Settings → KPI Arena Configuration) is SEPARATE
- * and NOT covered here.
- */
-import {
-  HelpScenario,
-  HelpSection,
-  HelpStep,
-  HelpCallout,
-  HelpKey,
-  HelpDef,
-} from "@/components/help/help-content"
+/** KPI Arena — help article (English): what the page shows and what a percent is made of (2026-12-29). */
+import { HelpCallout, HelpDef, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
 
 export default function LeaderboardHelpEn() {
   return (
     <div className="space-y-6">
-      <HelpScenario
-        persona="You're a team lead, sales manager, or operations manager"
-        goal="See a live KPI picture of the team — who's beating their target, who's falling behind — and drill into the work behind any agent's number"
-      >
-        The page is called <HelpKey>KPI Arena</HelpKey> and shows a live "bubble"
-        leaderboard on a fully dark canvas. Which department tabs you see depends on
-        your permissions: a manager can see all boards, a regular user only their own
-        department. Every number is for your organization only and refreshes live —
-        nothing is saved by hand; this is a page to look at.
-      </HelpScenario>
+      <HelpScenario persona={"You lead people, or want to see how you are doing yourself"} goal={"See who is close to the target, who has grown and who needs help, and open the work a percent is made of"}>{"The page only shows: nothing is filled in here. A manager sees every department, the others see their own. The figures refresh by themselves while the page is open."}</HelpScenario>
 
-      <HelpSection title="What's on the page">
-        <p>
-          The header shows a trophy icon with the title <HelpKey>KPI Arena</HelpKey> and
-          a short description underneath. Below it the control rows appear one after
-          another:
-        </p>
+      <HelpSection title={"What is on the page"}>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Department tabs">
-            Segmented buttons that switch the board — <strong>Sales</strong>,{" "}
-            <strong>Route &amp; Field</strong>, <strong>Support</strong>,{" "}
-            <strong>Projects</strong>, <strong>Tasks</strong>. Only the departments
-            you're allowed to see appear; if none are available, this row isn't shown
-            at all.
-          </HelpDef>
-          <HelpDef term="Period selector">
-            Changes the time window: <strong>Day</strong>, <strong>Week</strong>,{" "}
-            <strong>Month</strong> (default), <strong>Quarter</strong>,{" "}
-            <strong>Year</strong>, <strong>All time</strong>.
-          </HelpDef>
-          <HelpDef term="Legend">
-            Explains what colour and size mean: "Colour + size = KPI %", the status
-            bands (Exceeding → On track → Behind → At risk → Critical) and the hint
-            "bigger = closer to 100%". Shown in the bubbles view only.
-          </HelpDef>
-          <HelpDef term="View toggle">
-            Switches between <strong>Bubbles</strong> and <strong>List</strong>. Every
-            fresh load always opens on Bubbles.
-          </HelpDef>
-          <HelpDef term="Bubble">
-            One agent. Size = work volume; colour and the number inside = how far the
-            agent is toward their KPI target.
-          </HelpDef>
-          <HelpDef term="KPI %">
-            The headline number for how close the agent is to target. It means quota
-            attainment for Sales, field compliance for Route &amp; Field, SLA adherence
-            for Support, and on-time delivery for Projects and Tasks.
-          </HelpDef>
+          <HelpDef term={"Departments"}>{"Sales, field agents, support, projects, tasks. The button already says who is ahead."}</HelpDef>
+          <HelpDef term={"Week, month, quarter, year"}>{"The percent is counted for the chosen days, by your company's clock. The days left are written next to it."}</HelpDef>
+          <HelpDef term={"The top of the page"}>{"Who is ahead, who has grown the most since the period before, and who needs help."}</HelpDef>
+          <HelpDef term={"Race"}>{"Everybody moves to the chequered line, which is 100%. The dashed line is where the person stood in the period before."}</HelpDef>
+          <HelpDef term={"Bubbles"}>{"The same people and percents: the bigger the bubble, the closer the target."}</HelpDef>
+          <HelpDef term={"No place yet"}>{"People with nothing to measure yet, and the reason. It is not a zero."}</HelpDef>
         </dl>
-        <p>
-          If a board has no data yet, the bubble area is replaced by a trophy icon and
-          the text "No data for this group and period yet." When the Sales tab is
-          selected, a "Sales is measured per quarter" note appears next to the period
-          row.
-        </p>
       </HelpSection>
 
-      <HelpSection title="Step by step: read the board and inspect an agent">
+      <HelpSection title={"How to look at a person"}>
         <HelpStep n={1}>
-          <p>
-            Click one of the department tabs at the top (e.g.{" "}
-            <HelpKey>Sales</HelpKey> or <HelpKey>Route &amp; Field</HelpKey>).
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The selected tab is highlighted and the bubble area reloads with that
-            department's agents. A short skeleton (loading) view appears until the data
-            arrives.
-          </HelpCallout>
+          <p>{"Choose a department and a period."}</p>
+          <HelpCallout kind="see" label={"What you will see"}>{"People take their places, the highest percent first."}</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            Pick a time window from the period selector — for example{" "}
-            <HelpKey>Month</HelpKey> or <HelpKey>Quarter</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The bubbles recompute for the new period; sizes and colours change. On the
-            Sales tab the "Sales is measured per quarter" note stays next to the
-            period.
-          </HelpCallout>
+          <p>{"Press a person."}</p>
+          <HelpCallout kind="see" label={"What you will see"}>{"Their card opens on the right: the percent, the place, the change since the period before."}</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>
-            Click an agent's bubble to see their details.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            A light panel slides in from the right. At the top is the agent's avatar,
-            name, and a "#rank · status" line; below that the large{" "}
-            <strong>KPI %</strong> with "of KPI target". Under that a "why this %" line
-            names the driving metric (for Sales it also shows a "won value / quota"
-            figure).
-          </HelpCallout>
+          <p>{"Read “Where does this percent come from?”."}</p>
+          <HelpCallout kind="see" label={"What you will see"}>{"Every part has its own bar: how much is done of how much. What was not asked of the person does not change the percent."}</HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
-          <p>
-            Scroll down inside the panel — there's a metric grid and, below it, the
-            list of completed work behind that percentage.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            A two-column metric grid (e.g. won value, quota, attainment; or visits,
-            photo approval, route completion). Below it the work itself is listed —
-            deals / tickets / tasks / projects; each row shows a title, an optional
-            value, a green <strong>✓</strong> for on-time or an amber clock for late,
-            and a date. If there are many items, the heading count carries a "+".
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={5}>
-          <p>
-            Close the panel with the × icon, by clicking the dimmed area outside it, or
-            by pressing <HelpKey>Esc</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The panel slides back out and you see the full board again. Click a
-            different bubble and the panel updates with that new agent's details.
-          </HelpCallout>
+          <p>{"Scroll to the list of work."}</p>
+          <HelpCallout kind="see" label={"What you will see"}>{"Overdue work stands first. Press a row to open the record itself."}</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: switch to List and sort">
-        <HelpStep n={1}>
-          <p>
-            In the view toggle on the right, click <HelpKey>List</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The floating bubbles are replaced by a ranked table. Columns are:{" "}
-            <strong>#</strong> (rank), <strong>Agent</strong> (avatar + name),{" "}
-            <strong>KPI</strong> (percentage), <strong>Status</strong> (marker + label),
-            and <strong>Volume</strong>. There's also a "Search agent…" box on top.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Click any column header to sort, or type a name into the search box to
-            filter.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Rows reorder by the column you picked; as you type, the table keeps only
-            matching agents. The table paginates (20 agents per page).
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            Click an agent's row.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The same right-side panel opens as in Bubbles — same KPI %, metric grid,
-            and work list. To go back to Bubbles, click{" "}
-            <HelpKey>Bubbles</HelpKey> in the toggle.
-          </HelpCallout>
-        </HelpStep>
+      <HelpSection title={"What the percent is made of"}>
+        <dl className="rounded-md border p-3">
+          <HelpDef term={"Sales"}>{"Deals won against the plan for the same days: a month takes a third of the quarter's plan. A deal counts on the day it was won. The plan is set in Sales targets."}</HelpDef>
+          <HelpDef term={"Field agents"}>{"Visits of the route, tasks on time and photos accepted. An administrator sets the weights."}</HelpDef>
+          <HelpDef term={"Support"}>{"Tickets solved in the promised time."}</HelpDef>
+          <HelpDef term={"Projects and tasks"}>{"What was finished on time. Work that is overdue and still open lowers the percent."}</HelpDef>
+        </dl>
       </HelpSection>
 
-      <HelpCallout kind="tip">
-        <p>
-          The board is live: it refreshes silently every 30 seconds, and also updates
-          the moment you return to this tab after finishing work elsewhere. So you
-          don't need to reload the page to see the latest — the numbers change on their
-          own.
-        </p>
-      </HelpCallout>
-
-      <HelpCallout kind="tip">
-        <p>
-          Read the colours like this: closer to green = beating the target, closer to
-          red = far behind. Size is volume — a big bubble means a lot of work, a small
-          one means a little. For the full key, check the legend on the left in the
-          bubbles view.
-        </p>
-      </HelpCallout>
-
-      <HelpCallout kind="warning">
-        <p>
-          This page is for <strong>viewing</strong> only — you can't change how the KPIs
-          are calculated here. To tune the weights and status thresholds, go to the
-          separate <HelpKey>KPI Arena Configuration</HelpKey> page (under Settings). The
-          Sales board always runs on its own quota logic and isn't changed there.
-        </p>
-      </HelpCallout>
-
-      <HelpCallout kind="security">
-        <p>
-          The whole leaderboard is built only from your organization's data. Which
-          department tabs are visible is governed by your permissions (RBAC + module): a
-          non-manager only sees their own department, and never sees another
-          organization's agents at all.
-        </p>
-      </HelpCallout>
+      <HelpCallout kind="tip">{"One task done on time is not first place yet: a place is given from three pieces of work."}</HelpCallout>
+      <HelpCallout kind="warning">{"An administrator changes the weights and the limits of the statuses in Settings → KPI Arena Config."}</HelpCallout>
     </div>
   )
 }

@@ -177,15 +177,17 @@ describe("renderChatAnalyticsEvidence", () => {
       kind: "kpi_arena_ranking",
       group: "sales",
       requestedPeriod: "month",
-      appliedPeriod: "current_quarter",
+      appliedPeriod: "month",
       rows: [{ name: "A", attainmentPct: 95, volume: 4 }],
-      periodSemantics: "Sales KPI is quota-based and always uses the current quarter.",
+      withoutPlace: [{ name: "B", reason: "no_plan", count: 0 }],
+      periodSemantics: "Sales KPI is what was won against the plan for the same days.",
     }, "az")
     expect(kpiReply).toContain("Satış")
-    expect(kpiReply).toContain("cari rüb")
+    expect(kpiReply).toContain("dövr ay")
+    expect(kpiReply).toContain("Yeri hələ yoxdur: B.")
     expect(kpiReply).toContain("həcm 4")
     expect(kpiReply).not.toContain("Sales KPI")
     expect(kpiReply).not.toContain("volume")
-    expect(kpiReply).not.toContain("текущий квартал")
+    expect(kpiReply).not.toContain("месяц")
   })
 })

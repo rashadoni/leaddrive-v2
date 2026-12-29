@@ -11,18 +11,13 @@ import { VOICE_SECTIONS } from "@/lib/ai/voice/sections"
 import { voiceScopedWhere } from "@/lib/ai/voice/scoped-where"
 import { isNavItemEnabled, navItems, navItemPathname } from "@/lib/nav-items"
 import { buildSalesPeriodSummary } from "@/lib/ai/voice/summaries"
-import { computeSalesLeaderboard } from "@/lib/leaderboard/sales"
-import { computeMtmLeaderboard } from "@/lib/leaderboard/mtm"
-import { computeTicketsLeaderboard } from "@/lib/leaderboard/tickets"
-import { computeProjectsLeaderboard } from "@/lib/leaderboard/projects"
-import { computeTasksLeaderboard } from "@/lib/leaderboard/tasks"
+import { computeBoard } from "@/lib/leaderboard/board"
+import { scoreWindow } from "@/lib/leaderboard/window"
 import { loadLeaderboardConfig } from "@/lib/leaderboard/config-loader"
 import {
   GROUP_TO_MODULE,
-  periodStart,
   type LeaderboardGroup,
   type LeaderboardPeriod,
-  type NormalizedAgent,
 } from "@/lib/leaderboard/types"
 import { canViewGroup, visibleGroups } from "@/lib/leaderboard/visibility"
 import { resolveAnalyticsPeriod, type ResolvedAnalyticsPeriod } from "./analytics-period"
@@ -417,12 +412,7 @@ async function kpiArena(
   }
 
   const config = await loadLeaderboardConfig(ctx.orgId)
-  let agents: NormalizedAgent[]
-  if (group === "sales") agents = await computeSalesLeaderboard(ctx.orgId, period, ctx.now, ctx.timezone)
-  else if (group === "mtm") agents = await computeMtmLeaderboard(ctx.orgId, periodStart(period, ctx.now, ctx.timezone), ctx.now, config.mtmWeights, config.statusThresholds)
-  else if (group === "tickets") agents = await computeTicketsLeaderboard(ctx.orgId, period, ctx.now, config.statusThresholds, ctx.timezone)
-  else if (group === "projects") agents = await computeProjectsLeaderboard(ctx.orgId, period, ctx.now, config.statusThresholds, ctx.timezone)
-  else agents = await computeTasksLeaderboard(ctx.orgId, period, ctx.now, config.statusThresholds, ctx.timezone)
+  const { agents, waiting } = await computeBoard(ctx.orgId, group, scoreWindow(period, ctx.now, ctx.timezone)!, config)
 
   const sortBy = input.sortBy === "volume" ? "volume" : "kpi"
   const direction = input.direction === "bottom" ? "bottom" : "top"
@@ -432,7 +422,6 @@ async function kpiArena(
     return direction === "top" ? bValue - aValue || a.rank - b.rank : aValue - bValue || b.rank - a.rank
   })
   const limit = typeof input.limit === "number" ? input.limit : 5
-  const appliedPeriod = group === "sales" ? "current_quarter" : period
 
   return {
     success: true,
@@ -441,10 +430,10 @@ async function kpiArena(
       source: "KPI Arena",
       group,
       requestedPeriod: period,
-      appliedPeriod,
+      appliedPeriod: period,
       timezone: ctx.timezone,
       periodSemantics: group === "sales"
-        ? "Sales KPI is quota-based and always uses the current quarter."
+        ? "Sales KPI is what was won against the plan for the same days: a month takes a third of the quarter's plan."
         : "KPI Arena day/week are rolling windows; month/quarter/year are calendar-to-date in the Arena engine.",
       sortBy,
       direction,
@@ -458,6 +447,8 @@ async function kpiArena(
         status: agent.status,
         metrics: agent.metrics,
       })),
+      // Not zeros: nothing to measure yet, or no plan.
+      withoutPlace: waiting.map(({ name, reason, count }) => ({ name, reason, count })),
     },
   }
 }

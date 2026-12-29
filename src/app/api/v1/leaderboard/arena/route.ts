@@ -2,7 +2,7 @@
  * GET /api/v1/leaderboard/arena?group=<g>&period=<p>
  *
  * The KPI Arena data feed. Returns one group's agents in the normalised
- * NormalizedAgent shape so the bubble UI can render any of the 5 groups
+ * NormalizedAgent shape so the page can render any of the 5 groups
  * (sales / mtm / tickets / projects / tasks) identically.
  *
  * Auth: session required. RBAC — a non-manager may only pull their own
@@ -13,34 +13,11 @@ import { withRls } from "@/lib/with-rls"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import type { ModuleId } from "@/lib/modules"
 import { canViewGroup } from "@/lib/leaderboard/visibility"
-import {
-  GROUP_TO_MODULE,
-  isLeaderboardGroup,
-  isLeaderboardPeriod,
-  periodStart,
-  type LeaderboardGroup,
-  type LeaderboardMeta,
-  type LeaderboardPeriod,
-  type NormalizedAgent,
-} from "@/lib/leaderboard/types"
-import { computeSalesLeaderboard } from "@/lib/leaderboard/sales"
-import { computeMtmLeaderboard } from "@/lib/leaderboard/mtm"
-import { computeTicketsLeaderboard } from "@/lib/leaderboard/tickets"
-import { computeProjectsLeaderboard } from "@/lib/leaderboard/projects"
-import { computeTasksLeaderboard } from "@/lib/leaderboard/tasks"
+import { GROUP_TO_MODULE, isLeaderboardGroup, isLeaderboardPeriod, type LeaderboardPeriod, type LeaderboardResult } from "@/lib/leaderboard/types"
+import { arenaTimezone, computeBoard } from "@/lib/leaderboard/board"
 import { loadLeaderboardConfig } from "@/lib/leaderboard/config-loader"
-
-const META: Record<LeaderboardGroup, LeaderboardMeta> = {
-  sales: {
-    volumeLabelKey: "leaderboard.vol.salesWon",
-    attainmentLabelKey: "leaderboard.att.quota",
-    noteKey: "leaderboard.note.salesQuarter",
-  },
-  mtm: { volumeLabelKey: "leaderboard.vol.visits", attainmentLabelKey: "leaderboard.att.compliance" },
-  tickets: { volumeLabelKey: "leaderboard.vol.resolved", attainmentLabelKey: "leaderboard.att.sla" },
-  projects: { volumeLabelKey: "leaderboard.vol.managed", attainmentLabelKey: "leaderboard.att.onTime" },
-  tasks: { volumeLabelKey: "leaderboard.vol.completed", attainmentLabelKey: "leaderboard.att.onTime" },
-}
+import { rankFrom } from "@/lib/leaderboard/score"
+import { daysLeft, previousWindow, scoreWindow } from "@/lib/leaderboard/window"
 
 export const GET = withRls(async (req, { orgId, session }) => {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -66,36 +43,21 @@ export const GET = withRls(async (req, { orgId, session }) => {
   const periodParam = searchParams.get("period")
   const period: LeaderboardPeriod = isLeaderboardPeriod(periodParam)
     ? periodParam
-    : group === "sales"
-      ? "quarter"
-      : "month"
+    : "month"
 
   try {
     const now = new Date()
-    // Per-org KPI config (weights + status bands). No row → frozen defaults, so
-    // this is a no-op for orgs that never opened the settings UI (Phase C4).
-    const cfg = await loadLeaderboardConfig(orgId)
-    let agents: NormalizedAgent[]
-    switch (group) {
-      case "sales":
-        // Sales status comes from the quota engine's own pacing bands, not the
-        // Arena statusThresholds — intentionally NOT config-driven here.
-        agents = await computeSalesLeaderboard(orgId, period, now)
-        break
-      case "mtm":
-        agents = await computeMtmLeaderboard(orgId, periodStart(period, now), now, cfg.mtmWeights, cfg.statusThresholds)
-        break
-      case "tickets":
-        agents = await computeTicketsLeaderboard(orgId, period, now, cfg.statusThresholds)
-        break
-      case "projects":
-        agents = await computeProjectsLeaderboard(orgId, period, now, cfg.statusThresholds)
-        break
-      case "tasks":
-        agents = await computeTasksLeaderboard(orgId, period, now, cfg.statusThresholds)
-        break
+    const [config, timezone] = await Promise.all([loadLeaderboardConfig(orgId), arenaTimezone(orgId)])
+    const window = scoreWindow(period, now, timezone)!, before = previousWindow(window, now)
+    const board = await computeBoard(orgId, group, window, config)
+    // Where everybody stood when the period before ended: the dashed line on the track. A list of leaders does not need it.
+    const earlier = before && searchParams.get("brief") !== "1" ? await computeBoard(orgId, group, before, config) : null
+    const stood = new Map(earlier?.agents.map((agent) => [agent.id, agent.attainmentPct]))
+    const result: LeaderboardResult = {
+      group, period, agents: board.agents.map((agent) => ({ ...agent, previousPct: stood.get(agent.id) ?? null })), waiting: board.waiting,
+      daysLeft: daysLeft(window), rankFrom: rankFrom(period),
     }
-    return NextResponse.json({ group, period, agents, meta: META[group] })
+    return NextResponse.json(result)
   } catch (e) {
     console.error("[leaderboard/arena GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
