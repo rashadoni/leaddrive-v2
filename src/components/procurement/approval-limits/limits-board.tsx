@@ -175,8 +175,8 @@ export function LimitsBoard() {
           </section>
         )}
 
-        {/* The page's other two rules: each saves itself with its own press. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @[820px]:grid-cols-2">
+        {/* The page's other two rules: each saves itself with its own press. As tall as each other, their buttons not stretched. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @[820px]:grid-cols-2 [&>section]:content-start">
           <TenderFrom value={answer.tenderFrom} currency={currency} canEdit={mayEdit} onSaved={(tenderFrom) => setHeld((now) => now && { ...now, tenderFrom })} />
           <OnlyApproved value={answer.onlyApprovedSuppliers} canEdit={mayEdit} onSaved={(onlyApprovedSuppliers) => setHeld((now) => now && { ...now, onlyApprovedSuppliers })} />
         </div>
