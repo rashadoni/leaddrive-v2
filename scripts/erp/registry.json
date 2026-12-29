@@ -5042,7 +5042,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "47d8bcb5b782f226d3840c437ba8a48fa9bcc0798cbb453beaec87ce8b34b76b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "47d8bcb5b782f226d3840c437ba8a48fa9bcc0798cbb453beaec87ce8b34b76b",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-641: a thing leaves the warehouse for the books at what it cost there, and stands on its own accounts",
+     "«Поставить на учёт» u2-B-641 u2-B-645: a thing from the warehouse — what it is is guessed by its name, how it will wear is drawn by the count of the books",
+     "«Поставить на учёт» u2-B-641: a day the cost of goods was not counted on is refused in words, with the day it is counted from"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-642",
@@ -5053,7 +5067,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3d59194650062912857aa5702e0170bb1a90e2ce8e1df6a943921324596ec6db",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3d59194650062912857aa5702e0170bb1a90e2ce8e1df6a943921324596ec6db",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-642: several of one kind stand in the books together or each with a card of its own",
+     "«Поставить на учёт» u2-B-642 u2-B-643: several of one thing, a card for each; the accountant's own account"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-643",
@@ -5064,7 +5091,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d3f0b3929048cf0925adb5906cf99a28d83e8325ef82feacb4dbf5d43492e487",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "d3f0b3929048cf0925adb5906cf99a28d83e8325ef82feacb4dbf5d43492e487",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-643: whose expense the wear is goes with where the thing works, and a word about it from a month on makes the months after it wait again",
+     "equipment and its wear, on a real Postgres u2-B-643: the wear of the workshop goes into the cost of what it makes, in the same closing",
+     "«Поставить на учёт» u2-B-642 u2-B-643: several of one thing, a card for each; the accountant's own account",
+     "the wear of a month u2-B-643 u2-B-644: whose expense it is, each thing by itself; the closing of the month writes it"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-644",
@@ -5075,7 +5117,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9ec94f3c1b4261171eb6872ec7f4353333ad3e2d11d62757c3429b7868b4095d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9ec94f3c1b4261171eb6872ec7f4353333ad3e2d11d62757c3429b7868b4095d",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-644, u2-B-645: the closing of a month writes the wear — from the month after, by the program's arithmetic",
+     "the wear of a month u2-B-643 u2-B-644: whose expense it is, each thing by itself; the closing of the month writes it",
+     "the wear of a month u2-B-644: what the closing wrote is told in words, a line a thing",
+     "the wear of a thing u2-B-644: taken in September, it wears from October, and the next year begins from what is left"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-645",
@@ -5086,7 +5143,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e6147de3f9b23c58300e2d8fa006452be058881000f52cc6f3812f62c63e30b6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e6147de3f9b23c58300e2d8fa006452be058881000f52cc6f3812f62c63e30b6",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-644, u2-B-645: the closing of a month writes the wear — from the month after, by the program's arithmetic",
+     "«Поставить на учёт» u2-B-641 u2-B-645: a thing from the warehouse — what it is is guessed by its name, how it will wear is drawn by the count of the books",
+     "the wear of a thing u2-B-645: of a declining balance the year takes a part of what was left in January, the month a twelfth, December the rest",
+     "the wear of a thing u2-B-645: in equal parts it is worn out in its years, and no month of kopecks is left behind"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-646",
@@ -5097,7 +5169,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e3468dd3edeb4a558d30ddb3d203920b15efc7376f960cb47dc834cfd9f7f080",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e3468dd3edeb4a558d30ddb3d203920b15efc7376f960cb47dc834cfd9f7f080",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-646: taken by mistake, the paper is taken back whole — until its wear is written",
+     "the card of a thing u2-B-646: another place and percent from a month on; the sums of what was there before"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-647",
@@ -5108,7 +5193,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4220ee63115293bfc2cb06d1475335ca8ad1401918caa902254640bc5b22cbbe",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4220ee63115293bfc2cb06d1475335ca8ad1401918caa902254640bc5b22cbbe",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-647: a thing that was there before the books stands against 000 with its wear, on the day of the opening balances",
+     "«Поставить на учёт» u2-B-647: what was there before is written with its price and wear; a mistake is said at its field and nothing is sent"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-648",
@@ -5119,7 +5217,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f2373ec0b2d9c474fa2cfa2095197916ec038f28915b98b79d3d31106e3ed7e8",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f2373ec0b2d9c474fa2cfa2095197916ec038f28915b98b79d3d31106e3ed7e8",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-648: broken, it takes its last wear, what was worn goes against its cost, and the rest is a loss; taken back, it wears on",
+     "«Списать или продать» u2-B-648 u2-B-649: says what changes before it is done, by the day that was chosen"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-649",
@@ -5130,7 +5241,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "627696c706234bdda6d5b88d8590b73819caf2901b1559cfbbf64aee76cfa206",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "627696c706234bdda6d5b88d8590b73819caf2901b1559cfbbf64aee76cfa206",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-649: to be sold it goes back to the warehouse at what is left of it, and an ordinary sale of it is made ready",
+     "the card of a thing u2-B-649: given for sale, it leads to its sale and may be brought back; its years end there",
+     "«Списать или продать» u2-B-648 u2-B-649: says what changes before it is done, by the day that was chosen"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-650",
@@ -5141,7 +5266,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ca2bc5567339cc2b8418980f1881cda79aa2a7b3c3c6d70faababdc137d917ec",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ca2bc5567339cc2b8418980f1881cda79aa2a7b3c3c6d70faababdc137d917ec",
+    "date": "2026-12-29",
+    "card": "047h",
+    "branch": "erp/047h-equipment-and-its-wear",
+    "kind": "tests",
+    "tests": [
+     "equipment and its wear, on a real Postgres u2-B-650: the sheet of a period says what each thing stood at, what the period did and where it stands",
+     "«Оборудование» u2-B-650: says what everything is worth, what each thing cost, what of it is worn and what is left",
+     "«Оборудование» u2-B-650: «Cədvəl» is the sheet of a period with its totals and the Excel file; another month asks anew"
+    ],
+    "run_id": "52439920035",
+    "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
+   }
   },
   {
    "id": "B-501",
