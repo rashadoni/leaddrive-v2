@@ -2,10 +2,11 @@
 /**
  * What four more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|whatsapp|funds|monthly|reconcile|later|answers
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|eqsend|whatsapp|funds|monthly|reconcile|later|answers
  *
  *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
  *              said of four companies (nothing outside is asked on the stand).
+ *   eqsend   — the same, and the sending switched on: every sale before the day of the film has its e-qaimə, three do not.
  *   whatsapp — two WhatsApp numbers of the company, before anybody has switched the reminders on.
  *   funds    — the tax envelope is a month old, so the tax the bank has sent since is asked about, and the late bill for the
  *              catalogue was saved for.
@@ -106,6 +107,24 @@ async function eqaime() {
   await db.counterpartyTaxCheck.createMany({ data: [said("Rəngli Çap", { debt: { amount: 1840, asOf: day(-3) } }), said("Mərkəz Plaza"), said("Xəzər Otel"), said("Bərəkət Market", { changes: [{ field: "director", date: day(-70) }] })] });
   const board = await api("GET", "/api/finance/e-qaime");
   console.log(JSON.stringify({ eqaime: all.length, groups: board.groups?.map((group) => [group.id, group.count ?? group.rows?.length]) }));
+}
+
+// ── An e-qaimə from an invoice ───────────────────────────────────────────────
+/** The tax codes are the example's own: which one is right for a service is the accountant's to say. */
+const CODES = { "Menyu və kataloq dizaynı": "9974101100", "Sosial şəbəkə idarəsi və reklam": "9973111100", "Aksiya materialları": "4911109000", "Fasad və reklam lövhəsi": "9405610000" };
+async function eqsend() {
+  await db.organization.update({ where: { id: org.id }, data: { features: [...new Set([...org.features, "e_qaime_send"])] } });
+  await eqaime();
+  const sales = await db.invoice.findMany({ where: { organizationId: org.id, issueDate: { gte: at(day(-65), "00:00"), lt: at(day(-36), "00:00") } }, include: { items: true, company: { select: { voen: true, name: true } } }, orderBy: { issueDate: "asc" } });
+  const late = await db.invoice.findMany({ where: { organizationId: org.id, issueDate: { gte: at(day(-36), "00:00") }, status: "paid" }, include: { items: true, company: { select: { voen: true, name: true } } } });
+  const signed = [...sales, ...late].filter((one) => one.company?.voen).map((one, index) => ({
+    portalId: `film-sale-${index}`, direction: "outbox", serialNumber: `MT2612${String(20_300 + index * 11).padStart(8, "0")}`, kind: "defaultInvoice", status: "approved", issuedAt: `${one.issueDate.toISOString().slice(0, 10)}T15:10:00`,
+    sender: OWN, receiver: one.company, items: one.items.map((item) => ({ name: item.name, code: CODES[item.name] ?? null, productType: "service", unit: "xidmət", quantity: 1, price: Number(item.total), cost: Number(item.total), vat18: Number(item.total) })),
+  }));
+  if (signed.length) await api("POST", "/api/finance/e-qaime/import", { own: OWN, invoices: signed });
+  for (const [name, code] of [["Sosial şəbəkə idarəsi və fotosessiya", "9973111100"], ["Reklam lövhəsi", "9405610000"]]) await api("PUT", "/api/finance/e-qaime/send/code", { name, code });
+  const list = await api("GET", "/api/finance/e-qaime/send");
+  console.log(JSON.stringify({ signed: signed.length, toSend: list.rows.map((row) => [row.customer.name, row.what, row.total, row.gaps.map((gap) => gap.kind).join()]) }));
 }
 
 // ── WhatsApp ─────────────────────────────────────────────────────────────────
@@ -249,7 +268,7 @@ async function answers() {
   await say("Ağ Gəmi", { kind: "payment", name: "Leyla Quliyeva, mühasib", amount: String(PAID_APART), file: new File(["%PDF-1.4\n%the payment order of a film"], "odenis-tapsirigi.pdf", { type: "application/pdf" }) });
 }
 
-const parts = { eqaime, whatsapp, funds, monthly, reconcile, answers, later };
+const parts = { eqaime, eqsend, whatsapp, funds, monthly, reconcile, answers, later };
 if (!parts[part]) throw new Error(`${Object.keys(parts).join(", ")}: not «${part}»`);
 await parts[part]();
 await db.$disconnect();
