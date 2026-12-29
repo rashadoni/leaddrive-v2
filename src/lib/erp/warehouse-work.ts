@@ -98,7 +98,7 @@ export interface ItemStory { id: string; name: string; unit: string; article: st
 /** A counterparty this kind of document was last made with. */
 export interface UsualParty { id: string; name: string; last: { date: string; count: number; /** null — the person sees no sums. */ total: string | null } }
 /** An item of the second step: its price for this document and what the document's warehouse holds. */
-export interface StepItem { id: string; name: string; unit: string; vatRate: "18" | "0" | "none" | null; price: string; stock: string; usual: boolean }
+export interface StepItem { id: string; name: string; unit: string; vatRate: "18" | "0" | "none" | null; price: string; stock: string; usual: boolean; /** What this customer may take, when a part of the stock is kept for others (card 047f). */ free?: string }
 export interface StepItems {
   items: StepItem[]; total: number
   /** What the warehouse holds of the document's own goods. */

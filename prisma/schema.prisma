@@ -4906,6 +4906,7 @@ model Invoice {
   /// The share of a protocol's payment schedule this invoice is for.
   contractPaymentStages ContractPaymentStage[]
   reminders InvoiceReminder[]
+  answers InvoiceAnswer[]
 
   @@map("invoices")
 }
@@ -4944,6 +4945,76 @@ model InvoiceReminder {
   @@index([organizationId, waMessageId])
   @@index([organizationId, conversationId, createdAt])
   @@map("invoice_reminders")
+}
+
+/// What the customer said on the page of the invoice (src/lib/invoices/answers.ts): never a payment, always a person's to act on.
+model InvoiceAnswer {
+  id             String    @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  invoice        Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  /// paid | later | question — DB CHECK
+  kind           String
+  /// open | answered | withdrawn | replaced — DB CHECK. One open `paid` or `later` an invoice (partial unique index in the migration).
+  state          String    @default("open")
+  day            DateTime? @db.Date
+  text           String?
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  toldAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, invoiceId, createdAt])
+  @@map("invoice_answers")
+}
+
+/// «Üzləşmə» (owner 2026-12-28, docs/mockups/customer-reconciliation): an act of reconciliation as it was sent, and the customer's answer to it.
+model CustomerReconciliation {
+  id             String    @id @default(cuid())
+  organizationId String
+  /// «c:<company>», «p:<contact>» or «n:<name>», as the list of invoices keys its customers
+  customerKey    String
+  customerName   String
+  companyId      String?
+  contactId      String?
+  currency       String
+  /// «2026» or «2026-4»
+  period         String
+  fromDay        DateTime  @db.Date
+  toDay          DateTime  @db.Date
+  opening        Decimal   @db.Decimal(18, 2)
+  closing        Decimal   @db.Decimal(18, 2)
+  lines          Json
+  language       String
+  token          String    @unique
+  /// made | failed | sent | agreed | differs | replaced — DB CHECK. One live act a customer, currency and period (partial unique index in the migration).
+  state          String    @default("made")
+  email          String?
+  sentAt         DateTime?
+  sentBy         String?
+  openedAt       DateTime?
+  remindedAt     DateTime?
+  answeredAt     DateTime?
+  answeredBy     String?
+  /// payment | invoice | balance — DB CHECK
+  answerKind     String?
+  answerAmount   Decimal?  @db.Decimal(18, 2)
+  answerInvoice  String?
+  theirs         Decimal?  @db.Decimal(18, 2)
+  fileName       String?
+  fileKey        String?
+  fileType       String?
+  reply          String?
+  repliedBy      String?
+  repliedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, period])
+  @@map("customer_reconciliations")
 }
 
 model InvoiceItem {
@@ -5018,6 +5089,11 @@ model RecurringInvoice {
 
   autoSend   Boolean @default(false)
   dayOfMonth Int? // e.g. 25 = generate on 25th
+
+  /// Days of the schedule it passes over, YYYY-MM-DD (src/lib/invoices/schedule.ts).
+  skippedDays String[] @default([])
+  /// The prices from a day on: { from, prices: { itemId: unitPrice }, told? } (src/lib/invoices/schedule.ts).
+  nextPrices  Json?
 
   isActive  Boolean  @default(true)
   createdBy String?
@@ -7310,6 +7386,9 @@ model MtmAgent {
   presentationSessions                 MtmPresentationSession[]
   planogramChecks                      MtmPlanogramCheck[]
   planogramReports                     MtmPlanogramReport[]
+  merchStock                           MtmMerchStockCount[]
+  merchStandChecks                     MtmMerchStandCheck[]
+  merchVinylChecks                     MtmMerchVinylCheck[]
 
   onboarding MtmOnboarding?
 
@@ -7425,6 +7504,9 @@ model MtmOnboarding {
 
 // MTM Customer — field customers (stores, pharmacies, outlets)
 model MtmCustomer {
+  merchStands      MtmMerchStand[]
+  merchStock       MtmMerchStockCount[]
+  merchVinylChecks MtmMerchVinylCheck[]
   pharmacyOrders PharmacyPhoneOrder[]
   id                     String                @id @default(cuid())
   organizationId         String
@@ -8681,6 +8763,9 @@ model MtmVisit {
   presentationSessions        MtmPresentationSession[]
   planogramChecks             MtmPlanogramCheck[]
   planogramReports            MtmPlanogramReport[]
+  merchStock                  MtmMerchStockCount[]
+  merchStandChecks            MtmMerchStandCheck[]
+  merchVinylCheck             MtmMerchVinylCheck?
 
   @@index([organizationId, locationRequestId])
   @@unique([organizationId, id])
@@ -10006,6 +10091,116 @@ model MtmPlanogramReport {
   @@unique([visitId, planogramId])
   @@index([organizationId, planogramId])
   @@map("mtm_planogram_reports")
+}
+
+/// «Merçendayzinq» (docs/module-plans/merchandising.md): a product whose stock an
+/// agent counts in a pharmacy. Picked by the office out of 1C or «Products».
+model MtmMerchProduct {
+  id              String    @id @default(cuid())
+  organizationId  String
+  /// Which catalog it came from, and its id there. Null = typed by hand.
+  source          String?
+  externalId      String?
+  itemCode        String?
+  name            String
+  brand           String
+  category        String?
+  archivedAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  counts MtmMerchStockCount[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_merch_products")
+}
+
+/// How many of one product stood in the pharmacy on one visit. No row = not checked.
+model MtmMerchStockCount {
+  id             String          @id @default(cuid())
+  organizationId String
+  productId      String
+  product        MtmMerchProduct @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade)
+  visitId        String
+  visit          MtmVisit        @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       MtmCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  quantity       Int
+  /// By the phone: an answer that waited for coverage must not undo a later one.
+  madeAt         DateTime
+  createdAt      DateTime        @default(now())
+
+  @@unique([visitId, productId])
+  @@index([organizationId, customerId, productId, madeAt])
+  @@map("mtm_merch_stock_counts")
+}
+
+/// A stand the company put into a pharmacy.
+model MtmMerchStand {
+  id              String      @id @default(cuid())
+  organizationId  String
+  customerId      String
+  customer        MtmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name            String
+  givenOn         DateTime    @db.Date
+  /// Taken back: the agent is no longer asked about it, its history stays.
+  takenBackAt     DateTime?
+  createdByUserId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  checks MtmMerchStandCheck[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, customerId, takenBackAt])
+  @@map("mtm_merch_stands")
+}
+
+model MtmMerchStandCheck {
+  id             String        @id @default(cuid())
+  organizationId String
+  standId        String
+  stand          MtmMerchStand @relation(fields: [organizationId, standId], references: [organizationId, id], onDelete: Cascade)
+  visitId        String
+  visit          MtmVisit      @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  /// OK | BROKEN | MISSING (CHECK in the migration)
+  state          String
+  /// The phone's own id of the photo: the picture may arrive after the answer.
+  clientPhotoId  String?
+  madeAt         DateTime
+  createdAt      DateTime      @default(now())
+
+  @@unique([visitId, standId])
+  @@index([organizationId, standId, madeAt])
+  @@map("mtm_merch_stand_checks")
+}
+
+model MtmMerchVinylCheck {
+  id             String      @id @default(cuid())
+  organizationId String
+  visitId        String      @unique
+  visit          MtmVisit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       MtmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  agentId        String
+  agent          MtmAgent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  quantity       Int
+  /// GOOD | WORN | REPLACE; null = there are none to judge.
+  condition      String?
+  comment        String?
+  clientPhotoId  String?
+  madeAt         DateTime
+  createdAt      DateTime    @default(now())
+
+  @@index([organizationId, customerId, madeAt])
+  @@map("mtm_merch_vinyl_checks")
 }
 
 model MtmMessage {
@@ -26522,6 +26717,8 @@ model PurchaseRequestItem {
   id             String          @id @default(cuid())
   organizationId String
   requestId      String
+  /// The item of the warehouse it asks for (ERP card 047c): what is on its way is counted by it. No relation — a product deleted leaves the request as it was.
+  productId      String?
   request        PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   dealLineItemId String?
   dealLineItem   DealLineItem?   @relation(fields: [dealLineItemId], references: [id], onDelete: SetNull)
@@ -26536,6 +26733,7 @@ model PurchaseRequestItem {
   productionMaterials ProductionOrderMaterial[]
 
   @@index([organizationId, requestId])
+  @@index([organizationId, productId])
   @@map("purchase_request_items")
 }
 
@@ -27509,6 +27707,12 @@ model ErpPostingSettings {
   allowNegativeStock Boolean  @default(false)
   /// «Учёт себестоимости товаров ведётся с» (card 025): the first day of a month; null — quantities only.
   costFrom           DateTime? @db.Date
+  /// The number of the last barcode of the company's own (card 047e, rule B-615).
+  lastItemCode       Int      @default(0)
+  /// «Сколько дней держать» отложенное at most (card 047f, rule B-623).
+  reserveDays        Int      @default(14)
+  /// «Счёт оплачен — отложить самому» since this moment; null — off.
+  reservePaidSince   DateTime?
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 
@@ -27861,7 +28065,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment
+  /// repost | cost_adjustment | output_cost
   operation      String
   /// done | failed | cancelled
   state          String
@@ -27882,6 +28086,8 @@ model ErpMonthRun {
   legalEntityId  String
   id             String
   month          DateTime  @db.Date
+  /// The month this part of the closing goes to (card 047b): a month whose costs go into batches is closed before the next one.
+  through        DateTime? @db.Date
   operation      String?
   from           DateTime? @db.Timestamp(0)
   after          Json?
@@ -27913,6 +28119,23 @@ model ErpMonthBalance {
 
   @@id([organizationId, legalEntityId, month, bankAccountId])
   @@map("erp_month_balances")
+}
+
+/// «Незавершённое производство» at the end of a month (ERP card 047b, rule B-513): how much of a group's costs stays in work; written by a person.
+model ErpUnfinishedWork {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  account        String
+  itemGroupId    String
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, account, itemGroupId])
+  @@map("erp_unfinished_work")
 }
 
 /// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
@@ -28290,6 +28513,104 @@ model WhValueBalance {
 
   @@id([organizationId, legalEntityId, itemId, costScopeId, layerId])
   @@map("wh_value_balances")
+}
+
+/// A month of pay approved in «Кадры», as it stands in the books (ERP card 047d, rules D-11.1–D-11.9): the entry it is written by and the sums of the units.
+/// The names and the salaries stay in «Кадры».
+model ErpWageMonth {
+  organizationId String
+  /// The first day of the month.
+  month          DateTime  @db.Date
+  legalEntityId  String
+  /// The «Операция» the month stands by: one for the month, however many times it was opened again.
+  documentId     String
+  people         Int
+  expense        Decimal   @db.Decimal(18, 2)
+  /// What was to be handed out: the pay with what was given before it.
+  toPeople       Decimal   @db.Decimal(18, 2)
+  toState        Decimal   @db.Decimal(18, 2)
+  /// By a writ and what else was held.
+  toOthers       Decimal   @default(0) @db.Decimal(18, 2)
+  /// [{ name, kind, people, pay, company }] — sums of a unit, nobody's own.
+  units          Json
+  sentById       String    @default("")
+  sentAt         DateTime  @default(now())
+  /// The month was opened again in «Кадры»: the entry left the books.
+  takenBackAt    DateTime?
+
+  @@id([organizationId, month])
+  @@unique([organizationId, documentId])
+  @@map("erp_wage_months")
+}
+
+/// Goods promised to a customer until a day (ERP card 047f, rules B-621–B-628): for a deal, a quote or an invoice of the CRM, or by hand.
+model ErpReservation {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  warehouseId    String
+  counterpartyId String
+  dealId         String?
+  quoteId        String?
+  invoiceId      String?
+  /// The last day it is kept.
+  untilOn        DateTime  @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  releasedAt     DateTime?
+  releasedById   String?
+  /// The last day the author was told about.
+  toldFor        DateTime? @db.Date
+
+  @@id([organizationId, id])
+  @@map("erp_reservations")
+}
+
+model ErpReservationLine {
+  organizationId String
+  reservationId  String
+  itemId         String
+  lineNo         Int
+  quantity       Decimal @db.Decimal(15, 3)
+
+  @@id([organizationId, reservationId, itemId])
+  @@index([organizationId, itemId], map: "erp_reservation_lines_item_idx")
+  @@map("erp_reservation_lines")
+}
+
+/// What a sale took of a promise; written by the posting (src/lib/erp/reserve-take.ts) and gone with it.
+model ErpReservationTake {
+  organizationId String
+  documentId     String
+  reservationId  String
+  itemId         String
+  quantity       Decimal @db.Decimal(15, 3)
+
+  @@id([organizationId, documentId, reservationId, itemId])
+  @@index([organizationId, reservationId], map: "erp_reservation_takes_reservation_idx")
+  @@map("erp_reservation_takes")
+}
+
+/// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by
+/// itself. How long the goods travel is `product_costs.leadTimeDays`: one word for the warehouse and for purchasing.
+model ErpItemSupply {
+  organizationId String
+  itemId         String
+  /// «Обеспечиваемый период»: the days the stock is kept for; NULL — 30.
+  keepDays       Int?
+  /// So many units in a pack; NULL — by the last supplier's words, else by the unit.
+  packSize       Decimal? @db.Decimal(15, 3)
+  /// «Минимальный запас» and «Максимальный запас»: both or none.
+  least          Decimal? @db.Decimal(15, 3)
+  most           Decimal? @db.Decimal(15, 3)
+  /// Said once that it is time to order; empties when there is enough again.
+  toldAt         DateTime?
+  authorId       String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, itemId])
+  @@map("erp_item_supply")
 }
 
 /// What a supplier calls an item of ours in the e-qaimə, and how many units of storage one of theirs holds (card 024a,

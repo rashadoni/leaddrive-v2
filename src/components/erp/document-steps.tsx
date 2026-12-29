@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
@@ -21,6 +21,9 @@ import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
 import { DocumentRefusal } from "@/components/erp/document-refusal"
+import { KeepInstead, KeptForOthers } from "@/components/erp/kept-refusal"
+import { withUnit } from "@/components/erp/production-parts"
+import { ScanSaid, ScanStrip, useDocumentScan, type DocumentScan } from "@/components/erp/document-scan"
 import { warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference, InvoiceField } from "@/components/erp/sale-invoice-field"
 import { Badge, BLOCK, KIND_PICTURE, Picture, Pill, StepsBar, useDays } from "@/components/erp/work-parts"
@@ -102,6 +105,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const words = useTranslations("erpDocuments")
+  const router = useRouter()
   const { kind, card, form, busy, failed, posted, entities, invoice, left, totals, write, problemFor } = work
   const complete = (step: Step) => {
     const problem = problemFor(true)
@@ -129,6 +133,14 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
     addItem(item)
   }, [addItem, card, goods.data, wanted])
   const top = useRef<HTMLDivElement>(null)
+  const scan = useDocumentScan(work, { add: work.addScanned })
+  /** How many of an item stand in the document: said after each scan. */
+  const inDocument = (itemId: string) => plainQuantity(readNumber(form?.lines.find((line) => line.itemId === itemId)?.quantity ?? "") ?? "0")
+  // A code nobody has is asked about where the goods are.
+  const asking = Boolean(scan.unknown)
+  useEffect(() => {
+    if (asking && step !== "goods") { onStep("goods"); setReached((before) => Math.max(before, STEPS.indexOf("goods"))) }
+  }, [asking, onStep, step])
   if (!form) return null
 
   const way = STOCK_DIRECTION[kind]
@@ -177,6 +189,8 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           </div>
           <StepsBar steps={STEPS.map((key) => ({ key, name: key === "check" ? t("check") : kindWords(`step.${key}`) }))} at={step} reached={reached} onGo={go} />
           <DocumentRefusal text={failed} invoiceId={form.invoiceId} />
+          <KeptForOthers work={work} className="mb-4" />
+          {step !== "goods" && <ScanSaid scan={scan} held={inDocument} />}
 
           {step === "who" && (
             <>
@@ -186,7 +200,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           )}
           {step === "goods" && (
             <>
-              <GoodsStep work={work} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
+              <GoodsStep work={work} scan={scan} inDocument={inDocument} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
               {buttons(<Button className={MAIN} onClick={() => void forward()} data-testid="step-next">{t("toCheck")}</Button>)}
               {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t("noGoods")} testId="problem-goods" />}
@@ -196,6 +210,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             <>
               <CheckStep work={work} onGo={go} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
+              <KeepInstead work={work} onKept={() => router.push("/warehouse/reserved")} />
               <p className="-mb-2 mt-5 text-sm leading-snug text-muted-foreground" data-testid="post-means">{t(posted ? "postAgainMeans" : "postMeans")}</p>
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
@@ -398,9 +413,10 @@ function Reason({ work, kind }: { work: DocumentWork; kind: ReasonKind }) {
 }
 
 /** The goods: cards to press, and under them what is already in the document. */
-function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf }: {
-  work: DocumentWork; goods: ReturnType<typeof useStepItems>; search: string; onSearch: (text: string) => void; all: boolean; onAll: () => void; asked: boolean; missingOf: (line: FormLine) => bigint
+function GoodsStep({ work, scan, inDocument, goods, search, onSearch, all, onAll, asked, missingOf }: {
+  work: DocumentWork; scan: DocumentScan; inDocument: (itemId: string) => string; goods: ReturnType<typeof useStepItems>; search: string; onSearch: (text: string) => void; all: boolean; onAll: () => void; asked: boolean; missingOf: (line: FormLine) => bigint
 }) {
+  const reserve = useTranslations("erpWork.reserve")
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const { kind, form, invoicesOpen, invoice, setInvoice, setLeft, change, addItem, fillings, busy } = work
@@ -428,6 +444,7 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
         </div>
       )}
       <Question>{kindWords("what")}</Question>
+      <ScanStrip work={work} scan={scan} held={inDocument} />
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t("findGoods")} aria-label={t("findGoods")} className="h-12 rounded-xl pl-12 text-base" data-testid="goods-search" autoComplete="off" />
@@ -446,7 +463,7 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
                   <span className="@max-[30rem]:hidden"><Badge name={item.name} size="sm" /></span>
                   <span className="min-w-0 @max-[30rem]:px-1"><span className="block break-words text-[0.95rem] font-bold leading-snug">{item.name}</span>
                     <span className={cn("block text-sm leading-snug text-muted-foreground", selling && none && "text-orange-800 dark:text-orange-300")}>
-                      {selling ? (none ? t("noneThere") : t("there", { amount: plainQuantity(stock), unit: item.unit })) : item.price ? `${shown(item.price, SCALE.price)} ₼` : t("there", { amount: plainQuantity(stock), unit: item.unit })}
+                      {selling ? (none ? t("noneThere") : item.free !== undefined ? reserve("freeOf", { free: plainQuantity(item.free), stock: withUnit(stock, item.unit) }) : t("there", { amount: plainQuantity(stock), unit: item.unit })) : item.price ? `${shown(item.price, SCALE.price)} ₼` : t("there", { amount: plainQuantity(stock), unit: item.unit })}
                     </span></span>
                 </button>
               )

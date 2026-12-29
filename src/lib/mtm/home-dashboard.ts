@@ -191,6 +191,8 @@ export type HomeAgentState =
   | { kind: "at-customer"; customerName: string | null; since: string }
   | { kind: "heading"; customerName: string | null; plannedAt: string | null }
   | { kind: "plan-done" }
+  /** The agent closed today's working day (by hand or by the company's hour): not on the way anywhere. */
+  | { kind: "day-over"; at: string | null }
   | { kind: "not-started" }
   | { kind: "unplanned" }
   | { kind: "last-visit"; customerName: string | null; until: string }
@@ -200,6 +202,9 @@ export function homeAgentState(row: HomeTeamRow): HomeAgentState {
   const where = teamRowWhereabouts({ visits: row.visits, nextStop: row.nextStop, route: row.route })
   if (where?.kind === "at-customer") return { kind: "at-customer", customerName: where.customerName, since: where.since }
   if (row.route && row.route.total > 0 && row.route.visited >= row.route.total) return { kind: "plan-done" }
+  // Audit 2026-12-28: at 20:30 the Panel said «4 yolda» for agents whose day had ended at 17:12, 19:33 and 20:00 —
+  // the next stop of an unfinished route is not where a person who went home is heading.
+  if (row.workday?.kind === "finished") return { kind: "day-over", at: row.workday.at }
   const visitedToday = row.visitCount > 0 || row.visits.length > 0
   // The phone reporting today is what tells «on the way to the first stop»
   // from «has not left yet».
@@ -218,8 +223,9 @@ const STATE_RANK: Record<HomeAgentState["kind"], number> = {
   unplanned: 2,
   "last-visit": 3,
   "plan-done": 4,
-  "not-started": 5,
-  "no-activity": 6,
+  "day-over": 5,
+  "not-started": 6,
+  "no-activity": 7,
 }
 
 export interface HomeTeamEntry<Row extends HomeTeamRow = HomeTeamRow> {
@@ -266,7 +272,7 @@ export function fieldNow(team: readonly HomeTeamEntry[]): HomeFieldNow {
     heading,
     planDone: count("plan-done"),
     notStarted: count("not-started"),
-    idle: count("no-activity") + count("last-visit") + count("unplanned"),
+    idle: count("no-activity") + count("last-visit") + count("unplanned") + count("day-over"),
   }
 }
 

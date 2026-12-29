@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { FieldProblem } from "@/components/contracts/field-problem"
 import { advancesBody, useAhead } from "@/components/erp/document-advances"
 import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-accounts"
+import { readKeptRefusal, type KeptRefusal } from "@/components/erp/kept-refusal"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
@@ -26,6 +27,7 @@ import { addDays } from "@/lib/erp/payment-terms"
 import type { DocumentCard } from "@/lib/erp/documents-store"
 import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
 import type { OpeningLine } from "@/lib/erp/opening-stock"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
 
 export interface Entity { id: string; name: string; bankAccount?: string }
 export interface FormLine {
@@ -149,6 +151,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const [tried, setTried] = useState(false)
   const [triedPosting, setTriedPosting] = useState(false)
   const [failed, setFailed] = useState("")
+  const [kept, setKept] = useState<KeptRefusal | null>(null)
   const [lineProblem, setLineProblem] = useState<{ line: number; field: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [warehouses, setWarehouses] = useState<(Entity & { responsible?: string | null })[]>([])
@@ -309,6 +312,17 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
     ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
   }] }))
+  /** The item of a code that was read (card 047e, rule B-612): its own line grows, an empty line is filled, or a new one stands. */
+  const addScanned = (item: FoundItem & { stock?: string }, times = 1) => setForm((before) => {
+    if (!before) return before
+    const lines = [...before.lines], own = lines.findIndex((line) => line.itemId === item.id), empty = lines.findIndex((line) => !line.itemId)
+    if (own >= 0) lines[own] = { ...lines[own], quantity: plainQuantity(fromUnits(toUnits(readNumber(lines[own].quantity) ?? "0", SCALE.quantity) + BigInt(times) * 1000n, SCALE.quantity)) }
+    else {
+      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18" as VatRate, accounted: counting ? item.stock ?? "" : "" }
+      lines.splice(empty >= 0 ? empty : lines.length, empty >= 0 ? 1 : 0, line)
+    }
+    return { ...before, lines }
+  })
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
   /** What was counted of an item on the shelf (the simple look of a stocktaking): its line is made or changed; null — it waits to be counted. */
   const countItems = (counted: readonly { id: string; name: string; unit: string; accounted: string; account?: string; quantity: string | null }[]) => setForm((before) => {
@@ -443,6 +457,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (problemFor(posting)) return null
     setBusy(true)
     setLineProblem(null)
+    setKept(null)
     try {
       if (keeping.current) await keeping.current
       const settled = await settleContract()
@@ -467,7 +482,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       } else if (error instanceof ErpError && error.code === "REQUIRED" && typeof error.more.field === "string") {
         setLineProblem({ line: 0, field: error.more.field })
       }
-      setFailed(problemText(error))
+      // Goods promised to somebody else (card 047f): said on a shelf of its own, with the ways on.
+      const promised = readKeptRefusal(error)
+      setKept(promised)
+      setFailed(promised ? "" : problemText(error))
       return null
     } finally {
       setBusy(false)
@@ -609,8 +627,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
-    change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
-    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load,
+    change, chooseWarehouse, changeLine, addLine, addItem, addScanned, countItems, removeLine, priceAfter, takePicked, takeOpening,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load, kept, setKept,
   }
 }
 export type DocumentWork = ReturnType<typeof useDocument>

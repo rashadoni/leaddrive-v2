@@ -233,6 +233,10 @@ const FACTS: Partial<Record<AgentPermissionId, Fact[]>> = {
   }],
   visitExecute: [{ check: () => mobileCapabilities("AGENT").includes("FIELD_EXECUTE") && canMutateMtmVisit(agent, "agent-1") }],
   visitPhotos: [{ check: () => canMutateMtmVisit(agent, "agent-1") && !canMutateMtmVisit(agent, "agent-2") }],
+  merchCheck: [{
+    file: "src/app/api/v1/mtm/mobile/merch/reports/route.ts",
+    contains: 'requireMobileCapability(auth, "FIELD_EXECUTE")',
+  }],
   presentations: [{
     file: "src/app/api/v1/mtm/mobile/presentation-sessions/route.ts",
     contains: 'requireMobileCapability(auth, "FIELD_EXECUTE")',

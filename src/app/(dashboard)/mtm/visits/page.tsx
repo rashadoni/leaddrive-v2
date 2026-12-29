@@ -80,6 +80,8 @@ type MtmVisitRow = {
   locationRequest?: { id: string; status: string } | null
   notes?: string | null
   agent?: { id: string; name: string | null } | null
+  /** The doctor the visit was to; the customer is where he works. */
+  contact?: { id: string; displayName: string | null; specialtyName?: string | null } | null
   customer?: {
     id: string
     name: string | null
@@ -97,6 +99,7 @@ type ActiveVisitRow = {
   checkInAt: string
   agent?: { id: string; name: string | null } | null
   customer?: { id: string; name: string | null; address?: string | null } | null
+  contact?: { id: string; displayName: string | null; specialtyName?: string | null } | null
 }
 
 type VisitViewer = { agentId: string | null; role: string }
@@ -576,6 +579,7 @@ export default function MtmVisitsPage() {
     return Boolean(
       visit.agent?.name?.toLowerCase().includes(query)
       || visit.customer?.name?.toLowerCase().includes(query)
+      || visit.contact?.displayName?.toLowerCase().includes(query)
       || visit.customer?.address?.toLowerCase().includes(query),
     )
   }).sort((left, right) => {
@@ -858,7 +862,7 @@ export default function MtmVisitsPage() {
                   className={`flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5 ${visit.id === focusedVisitId ? "bg-muted/60 shadow-[inset_3px_0_0_hsl(var(--primary))]" : ""}`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-foreground">{visit.customer?.name || t("unknownCustomer")}</span>
+                    <span className="block truncate font-medium text-foreground">{visit.contact?.displayName ? `${visit.contact.displayName} · ${visit.customer?.name || t("unknownCustomer")}` : visit.customer?.name || t("unknownCustomer")}</span>
                     <span className="block truncate text-sm text-muted-foreground">{visit.agent?.name || t("unknownAgent")} · {t("activeSince", { time: formattedDate(visit.checkInAt) })}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1000,10 +1004,13 @@ export default function MtmVisitsPage() {
                         className={`cursor-pointer border-b last:border-0 hover:bg-muted/30 ${isFocused ? "bg-muted/60 shadow-[inset_3px_0_0_hsl(var(--primary))]" : ""}`}
                       >
                         <td className="px-4 py-3">
+                          {/* The doctor visited first, where he works under him (audit 2026-12-28: the column named only the institution). */}
                           <Link href={visitHref(visit.id)} onClick={(event) => event.stopPropagation()} className="font-semibold text-foreground hover:underline">
-                            {visit.customer?.name || t("unknownCustomer")}
+                            {visit.contact?.displayName || visit.customer?.name || t("unknownCustomer")}
                           </Link>
-                          <p className="mt-0.5 max-w-64 truncate text-xs text-muted-foreground">{visit.customer?.address || t("noAddress")}</p>
+                          <p className="mt-0.5 max-w-64 truncate text-xs text-muted-foreground">{visit.contact?.displayName
+                            ? [visit.contact.specialtyName, visit.customer?.name].filter(Boolean).join(" · ") || t("noAddress")
+                            : visit.customer?.address || t("noAddress")}</p>
                         </td>
                         <td className="px-4 py-3 text-foreground">
                           {visit.agent?.name || t("unknownAgent")}
@@ -1033,7 +1040,8 @@ export default function MtmVisitsPage() {
                     <Link href={visitHref(visit.id)} className="block" aria-current={isFocused ? "true" : undefined}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="truncate font-semibold text-foreground">{visit.customer?.name || t("unknownCustomer")}</h3>
+                          <h3 className="truncate font-semibold text-foreground">{visit.contact?.displayName || visit.customer?.name || t("unknownCustomer")}</h3>
+                          {visit.contact?.displayName && visit.customer?.name ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{[visit.contact.specialtyName, visit.customer.name].filter(Boolean).join(" · ")}</p> : null}
                           <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
                             <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                             <span>{visit.customer?.address || t("noAddress")}</span>
@@ -1130,7 +1138,7 @@ function LeftOpenVisits({ visits, now, timezone, orgId, focusedVisitId, visitHre
         {visits.map((visit) => (
           <li key={visit.id} className={`flex min-h-14 flex-wrap items-center gap-3 px-4 py-3 sm:px-5 ${visit.id === focusedVisitId ? "bg-muted/60 shadow-[inset_3px_0_0_hsl(var(--primary))]" : ""}`}>
             <Link href={visitHref(visit.id)} aria-current={visit.id === focusedVisitId ? "true" : undefined} className="min-w-0 flex-1 hover:underline">
-              <span className="block truncate font-medium text-foreground">{visit.customer?.name || t("unknownCustomer")}</span>
+              <span className="block truncate font-medium text-foreground">{visit.contact?.displayName ? `${visit.contact.displayName} · ${visit.customer?.name || t("unknownCustomer")}` : visit.customer?.name || t("unknownCustomer")}</span>
               <span className="block truncate text-sm text-muted-foreground">
                 {visit.agent?.name || t("unknownAgent")} · <span className="font-medium text-amber-800 dark:text-amber-300">{t("leftOpenSince", { since: since(visit.checkInAt), openFor: openForText(visit.checkInAt, now) })}</span>
               </span>

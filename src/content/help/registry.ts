@@ -122,6 +122,7 @@ export type HelpSlug =
   | "mtm-promotions"
   | "mtm-tasks"
   | "mtm-planograms"
+  | "mtm-merchandising"
   | "mtm-visits"
   | "mtm-customers"
   | "mtm-agents"
@@ -185,6 +186,7 @@ export type HelpSlug =
   | "profile"
   | "invoice-create"
   | "invoices-recurring"
+  | "invoices-reconcile"
   | "invoice-whatsapp"
   | "complaint-new"
   | "complaints-import"
@@ -1736,6 +1738,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: lazy(() => import("./mtm-promotions/az")),
     },
   },
+  "mtm-merchandising": {
+    title: { en: "Merchandising", ru: "Мерчендайзинг", az: "Merçendayzinq" },
+    subtitle: {
+      en: "Stock, stands and vinyls in pharmacies, as agents saw them.",
+      ru: "Сток, стенды и винилы в аптеках — как их увидели агенты.",
+      az: "Apteklərdə stok, stendlər və vinillər: agentlər necə görüb.",
+    },
+    content: {
+      en: lazy(() => import("./mtm-merchandising/en")),
+      ru: lazy(() => import("./mtm-merchandising/ru")),
+      az: lazy(() => import("./mtm-merchandising/az")),
+    },
+  },
   "mtm-planograms": {
     title: { en: "Planogram", ru: "Планограмма", az: "Planoqram" },
     subtitle: {
@@ -2624,6 +2639,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./invoices-recurring/en")),
       ru: lazy(() => import("./invoices-recurring/ru")),
       az: lazy(() => import("./invoices-recurring/az")),
+    },
+  },
+  "invoices-reconcile": {
+    title: { en: "Statements of account", ru: "Сверка с клиентами", az: "Müştərilərlə üzləşmə" },
+    subtitle: {
+      en: "Do customers see the same debt? Send everybody the statement, get their answer by a link and find the difference.",
+      ru: "Видят ли клиенты тот же долг? Отправьте всем акт, получите ответ по ссылке и найдите разницу.",
+      az: "Müştərilər eyni borcu görürmü? Hamıya akt göndərin, linkdə cavab alın və fərqi tapın.",
+    },
+    content: {
+      en: lazy(() => import("./invoices-reconcile/en")),
+      ru: lazy(() => import("./invoices-reconcile/ru")),
+      az: lazy(() => import("./invoices-reconcile/az")),
     },
   },
   "complaint-new": {

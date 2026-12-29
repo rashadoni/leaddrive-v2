@@ -251,12 +251,7 @@ export function expectedCashCents(money: ShiftMoney): number {
   return money.openingCents + money.cashSalesCents - money.cashReturnsCents
 }
 
-/** A barcode as it is stored: the scanner's characters, nothing else. Null when it is not one. */
-export function readBarcode(value: unknown): string | null {
-  if (typeof value !== "string") return null
-  const code = value.trim()
-  return /^[0-9A-Za-z._-]{4,64}$/.test(code) ? code : null
-}
+export { readBarcode } from "@/lib/products/barcode"
 
 /** Who may take a return of ANY receipt (and see every cashier's shift): the one who may delete at the till. */
 export const POS_ANY_RECEIPT_ACTION = "delete" as const

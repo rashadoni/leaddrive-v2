@@ -11,6 +11,7 @@ import fs from "fs"
 import path from "path"
 import { deleteDnsRecord, isCloudflareConfigured } from "@/lib/cloudflare-dns"
 import { removeAllBillFiles } from "@/lib/finance/bill-files"
+import { removeAllAnswerFiles } from "@/lib/invoices/answer-files"
 import { removeAllReceiptPhotos } from "@/lib/loyalty/campaign/photos"
 import { removeAllStatementFiles } from "@/lib/finance/bank-statement/files"
 import { ADDON_MODULES, withRequiredModules } from "@/lib/modules"
@@ -782,6 +783,7 @@ export async function hardDeleteTenant(
   await deleteTenantFiles(fileNames)
   // Supplier bills stand in a private directory of the organization's own: it goes whole.
   await removeAllBillFiles(orgId).catch((error) => console.error(`[TENANT] bill files of ${orgId}:`, error))
+  await removeAllAnswerFiles(orgId).catch((error) => console.error(`[TENANT] invoice answers of ${orgId}:`, error))
   await removeAllStatementFiles(orgId).catch((error) => console.error(`[TENANT] bank statements of ${orgId}:`, error))
   await removeAllReceiptPhotos(orgId).catch((error) => console.error(`[TENANT] receipt photos of ${orgId}:`, error))
 
@@ -796,7 +798,7 @@ export async function hardDeleteTenant(
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_document_counters", "erp_documents", "erp_document_lines", "erp_payment_lines", "erp_document_advances", "erp_adjustment_lines", "erp_vat_offset_lines", "erp_vat_writeoff_lines", "erp_opening_lines", "erp_opening_checks", "erp_trial_steps", "erp_vat_decisions", "erp_month_operations", "erp_month_runs", "erp_month_balances", "erp_vat_filings", "erp_month_figures", "erp_goods_tolerances", "erp_client_accounts", "erp_month_signatures", "erp_express_runs", "erp_express_settings", "erp_change_bans", "erp_change_ban_log", "acc_pinned_months", "acc_pinned_entries", "erp_reconciliations", "erp_postings", "wh_stock_moves", "wh_balances", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_contracts", "erp_supplier_items", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "wh_value_balances", "erp_operation_lines", "acc_entries", "erp_report_settings", "erp_cash_flow_items", "erp_cash_entries", "erp_cash_balances"]
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_document_counters", "erp_documents", "erp_document_lines", "erp_payment_lines", "erp_document_advances", "erp_adjustment_lines", "erp_vat_offset_lines", "erp_vat_writeoff_lines", "erp_opening_lines", "erp_opening_checks", "erp_trial_steps", "erp_vat_decisions", "erp_month_operations", "erp_month_runs", "erp_unfinished_work", "erp_item_supply", "erp_reservations", "erp_reservation_lines", "erp_reservation_takes", "erp_wage_months", "erp_month_balances", "erp_vat_filings", "erp_month_figures", "erp_goods_tolerances", "erp_client_accounts", "erp_month_signatures", "erp_express_runs", "erp_express_settings", "erp_change_bans", "erp_change_ban_log", "acc_pinned_months", "acc_pinned_entries", "erp_reconciliations", "erp_postings", "wh_stock_moves", "wh_balances", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_contracts", "erp_supplier_items", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "wh_value_balances", "erp_operation_lines", "acc_entries", "erp_report_settings", "erp_cash_flow_items", "erp_cash_entries", "erp_cash_balances"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is

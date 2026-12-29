@@ -10,10 +10,10 @@ export default function ContactdetailHelpAz() {
 
       <HelpSection title="Kart nədən ibarətdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Müştərinin yolu">Adın altındakı xətt: ilk müraciətdən bu günə qədər əsas dönüşlər. Sonuncu nöqtə bu gün harada olduğunuzu göstərir.</HelpDef>
-          <HelpDef term="Əsas addım">Kartın özü seçdiyi ən vacib iş və səbəbi. Növbə belədir: narazı rəy, cavabsız sual, gecikən müraciət, borc, cavabsız təklif, tapşırıq, ad günü. Qalanları altında «Sonra» sırasında durur, onları gözləmədən də basmaq olar.</HelpDef>
+          <HelpDef term="Müştərinin yolu">Tünd zolağın aşağısındakı xətt: ilk müraciətdən bu günə qədər əsas dönüşlər. Sonuncu nöqtə bu gün harada olduğunuzu göstərir.</HelpDef>
+          <HelpDef term="Əsas addım">Tünd zolaqdakı iri sətir və açıq rəngli düymə: kartın özü seçdiyi ən vacib iş və səbəbi. Növbə belədir: narazı rəy, cavabsız sual, gecikən müraciət, borc, cavabsız təklif, tapşırıq, ad günü. Qalanları altında «Sonra» sırasında durur, onları gözləmədən də basmaq olar.</HelpDef>
           <HelpDef term="0-dan 100-ə bal">Münasibətin necə olduğu. Səbəblər balın yanında yazılıb: səbəb aradan qalxanda bal da qalxır. Müştəri ilə hələ heç nə olmayıbsa, bal yoxdur.</HelpDef>
-          <HelpDef term="Bu müştəri üzrə">Yazışma, rəylər, pul, təklif, sövdələşmələr, tapşırıqlar, görüşlər, müqavilə, loyallıq. Boş olan göstərilmir, onu «Hələ yoxdur, əlavə edin» sırasından əlavə etmək olar.</HelpDef>
+          <HelpDef term="Zolağın altındakı bloklar">Yazışma, rəylər, pul, təklif, sövdələşmələr, tapşırıqlar, görüşlər, müqavilə, loyallıq. Boş olan göstərilmir, onu «Hələ yoxdur, əlavə edin» sırasından əlavə etmək olar.</HelpDef>
           <HelpDef term="Tarixçə">Zəng, mesaj, satış, ödəniş, görüş və rəylər bir siyahıda. Adam əvvəl lid olubsa, o vaxtın qeydləri də buradadır.</HelpDef>
           <HelpDef term="Əlavə">Aşağıda: müqavilələr, şəxsiyyət sənədi, saytdakı hərəkətlər, son 3 ayın fəallığı, nə təklif etmək olar.</HelpDef>
         </dl>
@@ -59,7 +59,7 @@ export default function ContactdetailHelpAz() {
 
       <HelpSection title="Məlumatları düzəldin"><p>Sağ yuxarıda <HelpKey>Redaktə et</HelpKey> basın. Şirkəti axtarıb seçin; belə şirkət yoxdursa, elə orada yaradın. Boş sahələrin yanında, məsələn <HelpKey>Doğum gününü yaz</HelpKey>, həmin pəncərəni açan düymə var.</p></HelpSection>
 
-      <HelpCallout kind="tip"><p>Kartı ilk dəfə açırsınızsa, <HelpKey>Necə işləyir?</HelpKey> basın: hissələri bir-bir göstərəcək. Hər blokun adının yanındakı sual işarəsi bu blokun nə olduğunu deyir.</p></HelpCallout>
+      <HelpCallout kind="tip"><p>Kartı ilk dəfə açırsınızsa, yuxarıda sağda <HelpKey>Daha çox</HelpKey>, sonra <HelpKey>Necə işləyir?</HelpKey> basın: hissələri bir-bir göstərəcək. Hər blokun adının yanındakı sual işarəsi bu blokun nə olduğunu deyir.</p></HelpCallout>
       <HelpCallout kind="warning"><p>Bal yalnız kartda görünən faktlardan yığılır: rəylər, cavabsız suallar, borc, açıq müraciətlər və son əlaqə. O, süni intellektin rəyi deyil və müştəriyə göndərilmir.</p></HelpCallout>
       <HelpCallout kind="security"><p>Hansı sahəni görəcəyiniz və dəyişəcəyiniz rolunuzdan asılıdır. Şəxsiyyət sənədini tam halda yalnız kontaktları dəyişə bilən görür, qalanlar FİN-in son üç işarəsini görür. Əməkdaşın yazılmış zəngində nə danışıldığını yalnız rəhbər və həmin əməkdaş görür.</p></HelpCallout>
     </div>

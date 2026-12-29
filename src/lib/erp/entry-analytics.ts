@@ -66,11 +66,12 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
 
 /**
  * «Содержание» as the program words it, by the kind of the entry — and by the document where two of them say it differently: the
- * cash desk «Зачет НДС», the bank «Начисление НДС при поступлении денег» (rule C-04); money taken from the bank and brought to it.
+ * cash desk «Зачет НДС», the bank «Начисление НДС при поступлении денег» (rule C-04); money taken from the bank and brought to it; the closing of a month (B-517).
  */
 export function contentWord(kind: string, document: string): string {
   const cash = document === "cash_in" || document === "cash_out"
   if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
+  if (document === "month_operation") return kind === "production.output" ? "output_adjust" : "cost_adjust"
   if (document === "customer_return" && (kind === "sale.cost" || kind === "sale.revenue")) return "return_goods"
   return kind.replace(".", "_")
 }

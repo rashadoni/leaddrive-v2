@@ -5,8 +5,11 @@
 import { z } from "zod"
 import { MONTH, monthBy } from "@/lib/erp/vat-offset"
 
-/** «Перепроведение документов за месяц», then «Корректировка стоимости номенклатуры». By FIFO the second gives no entries: the cost of an invoice is final. */
-export const MONTH_OPERATIONS = ["repost", "cost_adjustment"] as const
+/**
+ * «Перепроведение документов за месяц», then «Корректировка стоимости номенклатуры» — by FIFO it gives no entries: the cost of an invoice is final —, then, where
+ * the workshop makes something, «Закрытие счетов 202»: what was made is brought from its planned price to what it cost (card 047b, rule D-5.16).
+ */
+export const MONTH_OPERATIONS = ["repost", "cost_adjustment", "output_cost"] as const
 export type MonthOperation = (typeof MONTH_OPERATIONS)[number]
 /** «Выполнено», «Необходимо повторить», «Выполнено с ошибками», «Пропущено», «Не выполнено» (rule D-5.2). Nothing is passed over in the first version. */
 export const OPERATION_STATES = ["done", "repeat", "failed", "skipped", "none"] as const
@@ -23,6 +26,12 @@ export const countsOf = (operations: readonly { state: OperationState }[]): Reco
 
 /** «Выполнить закрытие месяца» carries out only what is not done, or is to be repeated (rule D-5.7); a failed one is tried again. */
 export const waits = (state: OperationState) => state !== "done" && state !== "skipped"
+
+/**
+ * How far one part of a closing goes. A month where something was made changes what the batches cost, and the documents of the next month ask them after that: such
+ * a month is closed whole before the next one begins (rule D-5.16). Otherwise all the months go together. `waiting` — the months to close, the earliest first.
+ */
+export const partOfClosing = (waiting: readonly { month: string; makes: boolean }[], asked: string, after = ""): string => waiting.find((one) => one.makes && one.month > after && one.month <= asked)?.month ?? asked
 
 /** «Регламентная операция» stands on the last second of its month (rule D-5.4). */
 export const closingMoment = (month: string) => `${new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10)}T23:59:59`

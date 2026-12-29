@@ -6,6 +6,8 @@ import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATI
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
 import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
+import { SUPPLY_NOTICE_ENTITY, SUPPLY_NOTICE_URL } from "@/lib/notifications/erp-supply-notice"
+import { RESERVE_NOTICE_ENTITY, RESERVE_NOTICE_URL } from "@/lib/notifications/erp-reserve-notice"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -81,6 +83,8 @@ const notificationEntityUrls: Record<string, string> = {
   contract: "/contracts",
   complaint: "/complaints",
   invoice: "/invoices",
+  // The card finds the customer and the period by the act (src/lib/invoices/reconcile).
+  invoice_act: "/invoices/reconcile/act-",
   quote: "/quotes",
   sign_document: "/signatures",
   approval_request: "/requests",
@@ -121,6 +125,8 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
   if (notification.entityType === PERSONNEL_HIRING_NOTIFICATION_ENTITY) return personnelHiringNotificationUrl(notification.entityId)
   if (notification.entityType === EXPRESS_NOTICE_ENTITY) return expressNoticeUrl(notification.entityId)
+  if (notification.entityType === SUPPLY_NOTICE_ENTITY) return SUPPLY_NOTICE_URL
+  if (notification.entityType === RESERVE_NOTICE_ENTITY) return RESERVE_NOTICE_URL
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
   const finance = financeNoticePath(notification.entityType, notification.entityId)
@@ -129,6 +135,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (list) return list
   const base = notificationEntityUrls[notification.entityType]
   if (!base) return null
+  if (base.endsWith("-")) return notification.entityId ? `${base}${notification.entityId}` : null
   return notification.entityId ? `${base}/${notification.entityId}` : base
 }
 

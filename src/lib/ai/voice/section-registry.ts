@@ -294,6 +294,7 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
   // The calendar section (owner 2026-09-23) reads the same published routes.
   mtm_calendar: { model: "mtmRoute", permission: "tpm", module: "mtm", statusField: "status", createdField: "createdAt" },
   // A draft has no status of its own; what is live has not been archived.
+  mtm_merchandising: { model: "mtmMerchStand", permission: "tpm", module: "mtm", createdField: "createdAt", baseWhere: { takenBackAt: null } },
   mtm_planograms: { model: "mtmPlanogram", permission: "tpm", module: "mtm", createdField: "createdAt", baseWhere: { archivedAt: null } },
   mtm_tasks: {
     model: "mtmTask",
@@ -362,6 +363,9 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   warehouse_sales: "surface",
   warehouse_returns: "surface",
   warehouse_production: "surface",
+  warehouse_supply: "surface",
+  warehouse_labels: "surface",
+  warehouse_reserved: "surface",
   warehouse_requisitions: "surface",
   warehouse_transfers: "surface",
   warehouse_stocktakings: "surface",
@@ -396,6 +400,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_vat: "surface",
   accounting_month: "surface",
   accounting_month_money: "surface",
+  accounting_month_output: "surface",
   accounting_reports_books: "surface",
   accounting_settings_ban: "config",
   accounting_month_open: "surface",
@@ -403,6 +408,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_reports_express: "surface",
   accounting_cost: "config",
   accounting_entries: "surface",
+  accounting_wages: "surface",
   accounting_operations: "surface",
   accounting_reports: "surface",
   accounting_reports_balance: "surface",
@@ -500,6 +506,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_alerts: "pending",
   mtm_agents: "pending",
   mtm_contacts: "pending",
+  mtm_requests: "pending",
   settings_pipelines: "config",
   "settings_deal-naming": "config",
   "settings_sales-fields": "config",

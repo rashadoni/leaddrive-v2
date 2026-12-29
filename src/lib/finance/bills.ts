@@ -44,16 +44,6 @@ export type BillRefusal =
   | "AMOUNT_INVALID"
   | "DATE_INVALID"
 
-/** Which field of the form a refusal is about. */
-export const REFUSED_FIELD: Partial<Record<BillRefusal, "billNumber" | "currency" | "totalAmount" | "vendor" | "dueDate">> = {
-  NUMBER_TAKEN: "billNumber",
-  CURRENCY_HAS_PAYMENTS: "currency",
-  TOTAL_BELOW_PAID: "totalAmount",
-  AMOUNT_INVALID: "totalAmount",
-  SUPPLIER_NOT_FOUND: "vendor",
-  DATE_INVALID: "dueDate",
-}
-
 // ─── The bill itself, as the supplier sent it ────────────────────────────────
 
 export const BILL_FILES_MAX = 10

@@ -40,6 +40,8 @@ import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-dige
 import { discussionNoticeUrl } from "@/lib/discussions/model"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
 import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
+import { SUPPLY_NOTICE_ENTITY, SUPPLY_NOTICE_URL } from "@/lib/notifications/erp-supply-notice"
+import { RESERVE_NOTICE_ENTITY, RESERVE_NOTICE_URL } from "@/lib/notifications/erp-reserve-notice"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
@@ -71,6 +73,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case SEQUENCE_DIGEST_ENTITY: return SEQUENCE_DIGEST_URL
     // The night's check of the books: the organization and the month it is about.
     case EXPRESS_NOTICE_ENTITY: return expressNoticeUrl(entityId)
+    case SUPPLY_NOTICE_ENTITY: return SUPPLY_NOTICE_URL
+    case RESERVE_NOTICE_ENTITY: return RESERVE_NOTICE_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
     // ABOUT a lead is a small lie the recipient pays for with a search.
@@ -83,6 +87,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
     case "invoice": return `/invoices/${entityId}`
+    case "invoice_act": return `/invoices/reconcile/act-${entityId}`
     // «İmzalar» — the document itself (src/app/(dashboard)/signatures/[id]).
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`

@@ -152,3 +152,15 @@ describe("what is left to set up", () => {
     expect(steps).toEqual([])
   })
 })
+
+// Audit 2026-12-28: 24 of Zeytun's 46 visits had a check-in at the client and no position at check-out, and the Panel
+// called all of them «cannot be checked» — «at the client 20 of 46».
+describe("buildHomeQuality and a check-out without a position", () => {
+  it("counts a check-in at the client as at the client", () => {
+    const at = new Date("2026-12-28T08:00:00Z")
+    const quality = buildHomeQuality([
+      { status: "CHECKED_OUT", checkInAt: at, duration: 15, photoCount: 0, checkInLat: 40.4093, checkInLng: 49.8671, checkOutLat: null, checkOutLng: null, checkInCustomerLat: 40.4093, checkInCustomerLng: 49.8671, checkInGeofenceRadius: 100 } as never,
+    ], { now: new Date("2026-12-28T12:00:00Z"), organizationRadius: 100, longMinutes: 120 })
+    expect([quality.atPlace, quality.placeUnknown]).toEqual([1, 0])
+  })
+})

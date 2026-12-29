@@ -81,6 +81,8 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   contract:       "contracts",
   campaign:       "campaigns",
   invoice:        "invoices",
+  // An act of reconciliation a customer answered (src/lib/invoices/reconcile).
+  invoice_act:    "invoices",
   // The treasury (src/lib/finance/telegram-notify.ts): vendor bills, payment orders, and `finance` — the coming
   // deadlines of bills and invoices together. The `finance` right, as /api/finance: a rep reads invoices, not these.
   // Unmapped until 2026-12-13, the rows were written and shown to nobody.
@@ -93,6 +95,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   fund:           "finance",
   /** The night's check of the books (EXPRESS_NOTICE_ENTITY, src/lib/notifications/erp-express-notice.ts): whoever reads the accounting, a profile of the books included. */
   erp_express_check: "accounting",
+  /** Goods that have to be ordered (SUPPLY_NOTICE_ENTITY, src/lib/notifications/erp-supply-notice.ts): whoever reads the warehouse. */
+  erp_supply: "warehouse",
+  /** Goods kept for customers (src/lib/notifications/erp-reserve-notice.ts): whoever promised them. */
+  erp_reserve: "warehouse",
   // A quote is read with the `offers` right (the scope of /api/v1/quotes and of the Quotes screen) in
   // the `sales` module. Until 2026-12-06 it stood here as "quotes" — a legacy id with no row in the role
   // matrix, so the role gate refused everybody but an administrator: a manager or a seller was never
@@ -298,6 +304,10 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // WhatsApp reminders (src/lib/invoices/whatsapp): the customer answered; Meta approved the texts.
     { kind: "invoice.reminder_answered", entityType: "invoice" },
     { kind: "invoice.whatsapp_ready", entityType: "invoice" },
+    // What a customer said on the page of the invoice (src/lib/invoices/answers-store.ts, 2026-12-28).
+    { kind: "invoice.customer_answered", entityType: "invoice" },
+    // Their answer to an act of reconciliation (src/lib/invoices/reconcile, 2026-12-28).
+    { kind: "invoice.act_answered", entityType: "invoice_act" },
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },
@@ -306,6 +316,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "fund.short",              entityType: "fund" },
     { kind: "erp_express_check.found",  entityType: "erp_express_check" },
     { kind: "erp_express_check.missed", entityType: "erp_express_check" },
+    { kind: "erp_supply.order",         entityType: "erp_supply" },
+    { kind: "erp_reserve.ends",         entityType: "erp_reserve" },
+    { kind: "erp_reserve.released",     entityType: "erp_reserve" },
     { kind: "bill.consent_asked",      entityType: "bill" },
     { kind: "bill.consent_answered",   entityType: "bill" },
     { kind: "finance.deadlines",       entityType: "finance" },

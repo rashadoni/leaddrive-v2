@@ -113,7 +113,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   field: [
     { id: "today", work: ["mtmDashboard", "mtmMap", "mtmRoutes", "mtmCalendar", "mtmVisits", "mtmTasks"] },
-    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmProducts", "mtmPromotions", "mtmPlanograms"] },
+    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmRequests", "mtmProducts", "mtmPromotions", "mtmPlanograms", "mtmMerch"] },
     { id: "team", work: ["mtmAgents", "mtmOperations", "mtmAlerts", "mtmPhotos"], setup: ["mtmAccess", "mtmSettings"] },
     { id: "results", work: ["mtmAnalytics", "mtmReports", "mtmLeaderboard", "mtmActivity"] },
   ],
@@ -132,14 +132,14 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [
-    { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseReturns", "warehouseProduction", "warehouseRequisitions", "warehouseTransfers"] },
+    { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseReturns", "warehouseProduction", "warehouseRequisitions", "warehouseTransfers", "warehouseSupply", "warehouseReserved", "warehouseLabels"] },
     { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
     { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseMovementReport", "warehouseNegativeReport", "warehouseCheckReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
   // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
   accounting: [
-    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingBank", "accountingCash", "accountingVat", "accountingMonth", "accountingOperations"], setup: ["accountingSettings"] },
+    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingBank", "accountingCash", "accountingVat", "accountingWages", "accountingMonth", "accountingOperations"], setup: ["accountingSettings"] },
     { id: "reports", work: ["accountingReports", "accountingEqaime"] },
   ],
 }

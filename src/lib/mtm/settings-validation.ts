@@ -49,6 +49,10 @@ export const MTM_SETTING_CHOICES = {
   agentOrderAtClient: ["off", "ask", "required"],
   agentOrderRouteDay: ["off", "ask", "required"],
   agentOrderShelfPhoto: ["off", "ask", "required"],
+  // «Merçendayzinq» (merch/model.ts).
+  merchStock: ["off", "ask", "required"],
+  merchStands: ["off", "ask", "required"],
+  merchVinyl: ["off", "ask", "required"],
 } as const satisfies Record<string, readonly string[]>
 
 export const MTM_SETTING_ERROR_CODES = {

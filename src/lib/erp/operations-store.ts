@@ -157,7 +157,13 @@ export interface OperationCard extends OperationHead {
   /** The entries as they stand in the books, of a storno; null — it is marked, or an «Операция». */
   movements: Movements | null
   effect: Effect | null
+  /** «YYYY-MM» — the entry of a month of wages (card 047d): «Кадры» write it, by hand it is only read. */
+  wages: string | null
   updatedAt: string
+}
+const wagesMonth = async (orgId: string, documentId: string): Promise<string | null> => {
+  const row: { month: Date } | null = await prisma.erpWageMonth.findFirst({ where: { organizationId: orgId, documentId }, select: { month: true } })
+  return row ? row.month.toISOString().slice(0, 7) : null
 }
 
 interface LineRow { lineNo: number; debit: string | null; credit: string | null; debitAbout: AboutValue[]; creditAbout: AboutValue[]; debitQuantity: unknown; creditQuantity: unknown; amount: unknown; content: string }
@@ -169,14 +175,14 @@ export async function readOperation(orgId: string, id: string): Promise<Operatio
   const { updatedAt, postingNo: _no, authorId: _by, ...head } = found
   const stands = head.type === "reversal" && head.state === "posted"
   const [rows, movements, effect] = await Promise.all([lineRows(prisma, orgId, id), stands ? readMovements(orgId, id) : null, stands ? readEffect(orgId, id) : null])
-  const [nameOf, accounts] = await Promise.all([
-    nameAbouts(orgId, rows.flatMap((row) => [...row.debitAbout, ...row.creditAbout])),
+  const [wages, nameOf, accounts] = await Promise.all([
+    head.type === "manual" ? wagesMonth(orgId, id) : null, nameAbouts(orgId, rows.flatMap((row) => [...row.debitAbout, ...row.creditAbout])),
     prisma.erpAccount.findMany({ where: { organizationId: orgId, code: { in: [...new Set(rows.flatMap((row) => [row.debit, row.credit]).filter((code): code is string => code !== null))] } }, select: { code: true, name: true } }) as Promise<{ code: string; name: string }[]>,
   ])
   const account = new Map(accounts.map((one) => [one.code, one.name]))
   const shown = (values: AboutValue[]) => values.map((value) => ({ kind: value.kind, ...nameOf(value) }))
   return {
-    ...head, movements, effect, updatedAt: updatedAt.toISOString(),
+    ...head, movements, effect, wages, updatedAt: updatedAt.toISOString(),
     lines: rows.map((row) => ({
       lineNo: row.lineNo, debit: row.debit, credit: row.credit, debitName: account.get(row.debit ?? "") ?? "", creditName: account.get(row.credit ?? "") ?? "", debitAbout: shown(row.debitAbout), creditAbout: shown(row.creditAbout),
       debitQuantity: quantityOf(row.debitQuantity), creditQuantity: quantityOf(row.creditQuantity), amount: moneyOf(row.amount), content: row.content,
@@ -298,10 +304,16 @@ async function bring(tx: Tx, orgId: string, userId: string, own: { id: string; l
   return postingNo
 }
 
+/** A month of wages is written and taken back by «Кадры» alone (rule D-11.6): by hand its entry is only read. */
+async function notOfWages(orgId: string, id: string | undefined, by: "hand" | "wages"): Promise<void> {
+  if (id && by === "hand" && (await wagesMonth(orgId, id))) throw new ErpRefusal("WAGES_OWNED", 409)
+}
+
 /** The lines of an «Операция» as they will stand, or the first one that cannot. */
-async function checkedLines(orgId: string, input: OperationInput): Promise<CheckedLine[]> {
+async function checkedLines(orgId: string, input: OperationInput, by: "hand" | "wages"): Promise<CheckedLine[]> {
   if (!input.lines.length) throw new ErpRefusal("REQUIRED", 400, { field: "lines" })
-  const accounts = new Map((await readAccounts(orgId)).map((account) => [account.code, account]))
+  // The wages of whoever sells stand on 711.02, which has the wear of assets under it: the program writes there, a person does not (rule D-11.2).
+  const accounts = new Map((await readAccounts(orgId)).map((account) => [account.code, by === "wages" ? { ...account, group: false } : account]))
   const lines = input.lines.map((line, index) => {
     const checked = checkLine(line, accounts)
     if ("problem" in checked) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, ...checked })
@@ -311,7 +323,8 @@ async function checkedLines(orgId: string, input: OperationInput): Promise<Check
 }
 
 /** «Записать»: the document takes its number at the first writing and stands in the books at once (rules D-4.2, D-4.5). */
-export async function writeOperation(orgId: string, userId: string, input: OperationInput & { updatedAt?: string }, id?: string): Promise<OperationCard> {
+export async function writeOperation(orgId: string, userId: string, input: OperationInput & { updatedAt?: string }, id?: string, by: "hand" | "wages" = "hand"): Promise<OperationCard> {
+  await notOfWages(orgId, id, by)
   const before = await pressedBefore(orgId, input.key)
   if (before) return readOperation(orgId, before.documentId)
   const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
@@ -320,7 +333,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
   const reversedId = input.reversedId ?? null
   if (stood && (stood.type === "reversal") !== (reversedId !== null)) throw new ErpRefusal(stood.type === "reversal" ? "REQUIRED" : "INVALID", 400, { field: "reversedId" })
   if (stood?.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
-  const lines = reversedId ? [] : await checkedLines(orgId, input)
+  const lines = reversedId ? [] : await checkedLines(orgId, input, by)
   const now = await organizationNow(orgId)
   const date = input.date ?? now
   const fields = { date: asWallClock(date), content: input.content, comment: input.comment, basedOnId: reversedId }
@@ -376,7 +389,8 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
 }
 
 /** «Пометить на удаление» takes the document out of the books, «Снять пометку» puts it back as it is written (rule D-1.5). */
-export async function markOperation(orgId: string, userId: string, id: string, marked: boolean): Promise<OperationCard> {
+export async function markOperation(orgId: string, userId: string, id: string, marked: boolean, by: "hand" | "wages" = "hand"): Promise<OperationCard> {
+  await notOfWages(orgId, id, by)
   const { reversed } = await readOperation(orgId, id)
   const now = await organizationNow(orgId)
   let effects: InvoiceEffect[] = []

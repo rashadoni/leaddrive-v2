@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, Search } from "lucide-react"
+import { KeptOfItem } from "@/components/erp/kept-of-item"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
@@ -202,6 +203,7 @@ function Story({ story, mayWrite, place, placesOf, nameOf, organization }: {
           {(["receipt", "sale", "transfer"] as const).filter(mayWriteKind).map((kind, index) => <Button key={kind} asChild variant={index ? "outline" : "default"} className="min-h-10 max-sm:px-3.5"><Link href={`${DOCUMENT_PAGES[kind]}/new?item=${encodeURIComponent(story.id)}`}>{t(`do.${kind}`)}</Link></Button>)}
         </div>
       )}
+      <KeptOfItem itemId={story.id} places={story.places} unit={story.unit} />
       <div>
         <h3 className="mb-2 font-bold">{t("story")}</h3>
         {!moves.length && <p className="text-sm text-muted-foreground">{t("noMoves")}</p>}

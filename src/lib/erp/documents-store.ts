@@ -21,6 +21,7 @@ import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
 import { linePrices } from "@/lib/erp/nomenclature-store"
+import { readSaleOf } from "@/lib/erp/reserve-store"
 import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
 import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
@@ -516,9 +517,9 @@ export interface NewDocument {
  * What «Создать» opens: the only organization, the clock now, the general setting of the price mode (rule N-09a),
  * the person's main warehouse, «Товары (накладная)».
  */
-export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string, eqaimeId?: string, asked: { operation?: Operation; billId?: string } = {}): Promise<NewDocument> {
+export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string, eqaimeId?: string, asked: { operation?: Operation; billId?: string; /** The goods kept for a customer (card 047f). */ reservationId?: string } = {}): Promise<NewDocument> {
   const services = isServices(kind, asked.operation)
-  const [entities, date, priceMode, warehouses, filled, received, costFrom, terms, bill] = await Promise.all([
+  const [entities, date, priceMode, warehouses, filled, received, costFrom, terms, bill, promised] = await Promise.all([
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true }, take: 2 }) as Promise<{ id: string }[]>,
     organizationNow(orgId),
     readVatCalculation(orgId),
@@ -528,17 +529,26 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     readCostFrom(prisma, orgId),
     hasTerm(kind) ? readPaymentTerms(orgId) : null,
     services && asked.billId ? fillFromBill(orgId, asked.billId) : null,
+    kind === "sale" && asked.reservationId ? readSaleOf(orgId, asked.reservationId) : null,
   ])
-  const warehouseId = services ? null : warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
+  const kept = promised ? await saleLines(orgId, promised.lines, date) : null
+  const warehouseId = services ? null : promised?.place.warehouseId ?? warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
-    legalEntityId: received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: received?.priceMode ?? filled?.priceMode ?? priceMode,
+    legalEntityId: promised?.place.legalEntityId ?? received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: promised ? "on_top" : received?.priceMode ?? filled?.priceMode ?? priceMode,
     warehouseId, responsible: kind === "stocktaking" && warehouseId ? (await responsibleOnDay(orgId, warehouseId, date.slice(0, 10))) ?? "" : "",
     operation: OPERATION_KINDS.includes(kind) ? (services ? "services" : "goods") : null, commands: commandsOf(null, kind), bill,
-    counterpartyId: bill?.counterpartyId ?? received?.counterpartyId ?? filled?.invoice.counterpartyId ?? null,
-    counterpartyName: bill?.counterpartyId ? bill.counterpartyName : received?.counterpartyName ?? (filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : ""),
-    invoice: filled?.invoice ?? null, lines: received?.lines ?? filled?.lines ?? [], left: filled?.left ?? [],
+    counterpartyId: promised?.counterpartyId ?? bill?.counterpartyId ?? received?.counterpartyId ?? filled?.invoice.counterpartyId ?? null,
+    counterpartyName: promised ? promised.counterparty : bill?.counterpartyId ? bill.counterpartyName : received?.counterpartyName ?? (filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : ""),
+    invoice: filled?.invoice ?? null, lines: kept ?? received?.lines ?? filled?.lines ?? [], left: filled?.left ?? [],
     incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null, costFrom, dueDays: hasTerm(kind) && terms ? termDays(kind, terms) : null,
   }
+}
+
+/** The goods kept for a customer as the lines of a sale: at the price the deal or the quote named, else at the one of the item's card (card 047f). */
+async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string): Promise<FilledLine[]> {
+  const ids = lines.map((line) => line.itemId)
+  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), linePrices(orgId, "sale", ids, true)])
+  return lines.map((line) => ({ itemId: line.itemId, itemName: line.name, unit: line.unit, quantity: line.quantity, price: line.price ?? prices.get(line.itemId) ?? "", vatRate: rates.get(line.itemId) ?? "18" }))
 }
 
 // «Записать», «Провести», «Отменить проведение»

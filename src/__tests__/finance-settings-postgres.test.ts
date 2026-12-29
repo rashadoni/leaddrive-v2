@@ -231,7 +231,7 @@ const picturesIn = (pdf: Buffer) => (pdf.toString("latin1").match(/\/SMask \d+ 0
       expect((await ask("publicLogo", "GET", { params: { token: token.replace(ORG, OTHER) } })).status).toBe(404)
       const row = (await bypass(() => prisma.invoice.findUniqueOrThrow({ where: { id: "logo" } }))) as { viewToken: string; status: string }
       expect(row.status).toBe("sent")
-      expect((await call("publicInvoice", "GET", { params: { token: row.viewToken } })).body!.data).toMatchObject({ sellerName: "«Nümunə Servis» MMC", color: "#0b6f6a", logo: link.pathname })
+      expect((await call("publicInvoice", "GET", { params: { token: row.viewToken } })).body!.data).toMatchObject({ seller: { name: "«Nümunə Servis» MMC", color: "#0b6f6a", logo: link.pathname } })
 
       // Another picture: the old file is gone, and the link of the letter already sent shows the new one.
       as("admin")
@@ -312,7 +312,7 @@ const picturesIn = (pdf: Buffer) => (pdf.toString("latin1").match(/\/SMask \d+ 0
       as("manager")
       const both = await Promise.all([press({ overdue: { enabled: true, channels: ["inApp"] } }), press({ billPayments: { enabled: false, channels: [] } }), press({ advance: { daysBeforeDeadline: 3 } }), press({ recipientEmail: "maliyye@co.test" })])
       expect(both.map((one) => one.status)).toEqual([200, 200, 200, 200])
-      expect((await page()).notices).toEqual({ rows: { overdue: ["inApp"], advance: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: [] }, days: 3, email: "maliyye@co.test" })
+      expect((await page()).notices).toEqual({ rows: { overdue: ["inApp"], advance: ["inApp", "telegram"], answers: ["inApp", "telegram"], paymentOrders: ["inApp", "telegram"], billPayments: [] }, days: 3, email: "maliyye@co.test" })
       expect(await press({ recipientEmail: "nobody" })).toMatchObject({ status: 400, body: { code: "invalid_email" } })
       as("viewer")
       expect((await press({ overdue: { enabled: false } })).status).toBe(403)

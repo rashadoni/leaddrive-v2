@@ -17,6 +17,7 @@ import { REVIEWER_ROLE, reviewerPageClosed } from "@/lib/reviewer-access"
 import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { profileAnswer } from "@/lib/erp/access"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
+import { MerchIcon } from "@/components/mtm/merch/merch-icon"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
   FolderOpen, Laptop, Megaphone,
@@ -37,7 +38,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
   MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
+  ScanBarcode, ShoppingBasket, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
   Upload,
   ArrowLeftRight,
@@ -153,12 +154,12 @@ export interface NavItem {
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
-export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled", "attendanceHiringEnabled"] as const
+export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled", "merchandisingEnabled", "attendanceHiringEnabled"] as const
 export type NavOrgSettingKey = (typeof NAV_ORG_SETTING_KEYS)[number]
 
-/** Attendance and planograms require explicit opt-in, including while loading. */
+/** Attendance, planograms and merchandising require explicit opt-in, including while loading. */
 export function isNavOrgSettingOn(key: NavOrgSettingKey, value: boolean | undefined): boolean {
-  return key === "attendanceEnabled" || key === "planogramsEnabled" ? value === true : value !== false
+  return key === "attendanceEnabled" || key === "planogramsEnabled" || key === "merchandisingEnabled" ? value === true : value !== false
 }
 
 export type SupportNavSection = "work" | "team" | "rules"
@@ -484,6 +485,12 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/returns", icon: Undo2, tKey: "warehouseReturns", group: "Warehouse", permissionScope: "warehouse" },
   // «Отчёт производства за смену» (ERP card 047a): the warehouse's side of «Производство», in the menu of a company that has both.
   { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
+  // «Что скоро закончится?» (ERP card 047c): what to order today, and the request to «Закупки».
+  { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", group: "Warehouse", permissionScope: "warehouse" },
+  // «Кому отложено?» (ERP card 047f): goods promised to customers.
+  { module: "warehouse", href: "/warehouse/reserved", icon: PackageCheck, tKey: "warehouseReserved", group: "Warehouse", permissionScope: "warehouse" },
+  // «Этикетки» with barcodes (ERP card 047e): from a receipt or by name.
+  { module: "warehouse", href: "/warehouse/labels", icon: ScanBarcode, tKey: "warehouseLabels", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
   { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/transfers", icon: ArrowRightLeft, tKey: "warehouseTransfers", group: "Warehouse", permissionScope: "warehouse" },
@@ -528,11 +535,15 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
   // ERP card 039: how much VAT a month owes, and «Взаимозачет НДС» of it.
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 047d: the months of pay «Кадры» have written into the books.
+  { module: "accounting", href: "/accounting/wages", icon: Banknote, tKey: "accountingWages", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/open", icon: LockOpen, tKey: "accountingMonthOpen", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   { module: "accounting", href: "/accounting/month/money", icon: Landmark, tKey: "accountingMonthMoney", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
+  // ERP card 047b: what each product of the workshop came to; opened from «Закрытие месяца» and «Из цеха на склад».
+  { module: "accounting", href: "/accounting/month/output", icon: Hammer, tKey: "accountingMonthOutput", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
@@ -608,9 +619,12 @@ export const navItems: NavItem[] = [
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/visits", icon: CheckSquare, tKey: "mtmVisits", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/planograms", icon: PlanogramIcon, tKey: "mtmPlanograms", group: "Route & Field", mtmSection: "daily", orgSetting: "planogramsEnabled" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/merchandising", icon: MerchIcon, tKey: "mtmMerch", group: "Route & Field", mtmSection: "daily", orgSetting: "merchandisingEnabled" },
   { module: "mtm", href: "/mtm/promotions", icon: FileBadge, tKey: "mtmPromotions", group: "Route & Field", mtmSection: "daily", orgSetting: "pharmacyPromotionsEnabled" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/customers", icon: Building2, tKey: "mtmCustomers", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/contacts", icon: Users, tKey: "mtmContacts", group: "Route & Field", mtmSection: "reference", orgSetting: "fieldContactsEnabled" },
+  // «Sorğular» (owner 2026-12-28): everything agents send for a decision, in one list with search.
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/requests", icon: Inbox, tKey: "mtmRequests", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/agents", icon: UserCog, tKey: "mtmAgents", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/products", icon: PackageOpen, tKey: "mtmProducts", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/alerts", icon: AlertTriangle, tKey: "mtmAlerts", group: "Route & Field", mtmSection: "control" },

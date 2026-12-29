@@ -205,7 +205,9 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       : await Promise.all([
         prisma.mtmAuditLog.count({ where: { ...kpiWhere, action: { in: [...CHECK_IN_ACTIONS] } } }),
         prisma.mtmAuditLog.count({ where: { ...kpiWhere, action: "CHECK_OUT" } }),
-        prisma.mtmAuditLog.count({ where: { ...kpiWhere, action: "PHOTO_UPLOAD" } }),
+        // The photos themselves, not an audit line: a photo sent from the app writes none, and the header said
+        // «Foto yükləmə: 0» on a day «Fotolar» was full (audit 2026-12-28).
+        prisma.mtmPhoto.count({ where: { organizationId: orgId, ...fieldScopeAgentIdWhere(scope), ...(start ? { createdAt: { gte: start } } : {}), ...(agentId ? { agentId } : {}) } }),
         prisma.mtmAuditLog.count({ where: kpiWhere }),
         prisma.mtmAuditLog.count({ where: { ...kpiWhere, action: { in: [...VIOLATION_ACTIONS] } } }),
       ])

@@ -24,13 +24,18 @@ export const GET = withRlsAuth("purchase-requests", "read", async (_req, { orgId
       },
       orders: {
         orderBy: { seq: "asc" },
-        select: { id: true, seq: true, status: true, totalAmount: true, currency: true, expectedDeliveryAt: true, overdueAt: true, supplier: { select: { id: true, name: true } } },
+        select: { id: true, seq: true, status: true, quoteId: true, totalAmount: true, currency: true, expectedDeliveryAt: true, overdueAt: true, supplier: { select: { id: true, name: true } } },
       },
     },
   })
   if (!request) return notFound()
+  const ids = [request.requestedById, request.assignedToId].filter((one): one is string => Boolean(one))
+  const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, organizationId: orgId }, select: { id: true, name: true, email: true } }) as { id: string; name: string | null; email: string }[] : []
+  const nameOf = (person: string | null) => { const found = people.find((one) => one.id === person); return found ? found.name || found.email : null }
   const data = {
     ...request,
+    requestedBy: nameOf(request.requestedById),
+    assignedTo: nameOf(request.assignedToId),
     number: procurementNumber("request", request.seq),
     orders: request.orders.map((order) => ({ ...order, number: procurementNumber("order", order.seq) })),
   }

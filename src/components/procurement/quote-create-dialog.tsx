@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { refusalKey } from "@/components/procurement/request-card/model"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,6 +23,7 @@ export function QuoteCreateDialog({ open, onOpenChange, requestId, items, onCrea
 }) {
   const t = useTranslations("procurement.requestDetail")
   const tc = useTranslations("procurement.common")
+  const refused = useTranslations("procurement.requestCard")
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [supplierId, setSupplierId] = useState("")
   const [currency, setCurrency] = useState("AZN")
@@ -76,7 +78,7 @@ export function QuoteCreateDialog({ open, onOpenChange, requestId, items, onCrea
         }),
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok) { toast.error(body?.error || tc("saveFailed")); return }
+      if (!res.ok) { toast.error(refused(`refused.${refusalKey(res.status, body?.code)}`)); return }
       toast.success(tc("saved"))
       onOpenChange(false)
       onCreated()

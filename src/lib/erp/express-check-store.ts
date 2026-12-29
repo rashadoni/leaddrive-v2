@@ -17,12 +17,12 @@ import { readAccountSums, readSums, type AccountSum } from "@/lib/erp/entries-st
 import {
   chartWhole, closedAccounts, EXPRESS_KEYS, invoicesPaid, isMissed, knownKeys, monthToCheck, ofMonthCheck, openingWhole, policyStable, policyThere, policyVat, rightPairs, rightSides, signersNamed,
   type ExpressKey, type ExpressResult, type ManualPair, type SaleVat, type SideBalance,
+  OWN_CHECKS,
 } from "@/lib/erp/express-check"
 import { signerOn } from "@/lib/erp/legal-entity"
 import { ErpRefusal, readLegalEntity } from "@/lib/erp/legal-entity-store"
 import { readTrialState } from "@/lib/erp/opening-check-store"
 import { OPENING_BALANCE_KIND, type BookKind } from "@/lib/erp/documents"
-import { MONTH_CHECKS } from "@/lib/erp/month-checks"
 import { readMonthChecks } from "@/lib/erp/month-checks-store"
 import type { Closer } from "@/lib/erp/month-close-store"
 import { organizationClock, organizationNow } from "@/lib/erp/organization-clock"
@@ -107,17 +107,17 @@ export async function askBooks(orgId: string, entity: Place, month: string, skip
     any("toClose", "sides") ? balancesOf(orgId, entity, month, chart) : null,
     any("policyVat") ? salesByVat(orgId, entity, month) : [],
     any("pairs") ? writtenByHand(orgId, entity, month) : [],
-    any(...MONTH_CHECKS) ? readMonthChecks(orgId, entity, month, now) : [],
+    any(...OWN_CHECKS) ? readMonthChecks(orgId, entity, month, now) : [],
     any("invoices") ? invoicesBesideBooks(orgId, entity.id, last) : [],
   ])
   const signers = card?.signers ?? []
-  const answers: Record<Exclude<ExpressKey, (typeof MONTH_CHECKS)[number]>, () => ExpressResult> = {
+  const answers: Record<Exclude<ExpressKey, (typeof OWN_CHECKS)[number]>, () => ExpressResult> = {
     policy: () => policyThere(policy!.records, last), policyStable: () => policyStable(policy!.records, month), policyVat: () => policyVat(on!.vat?.vatExempt ?? false, sales),
     signers: () => signersNamed({ director: signerOn(signers, "director", last), chief_accountant: signerOn(signers, "chief_accountant", last), cashier: signerOn(signers, "cashier", last) }, cash > 0),
     chart: () => chartWhole(chart, parseSupply(CHART_SUPPLY)), opening: () => openingWhole(opening!), toClose: () => closedAccounts(balances!.accounts), sides: () => rightSides(balances!.sides), pairs: () => rightPairs(pairs),
     invoices: () => invoicesPaid(invoices),
   }
-  return EXPRESS_KEYS.filter((key) => asked.has(key)).map((key) => ((MONTH_CHECKS as readonly string[]).includes(key) ? ofMonthCheck(key as (typeof MONTH_CHECKS)[number], months.find((one) => one.key === key)) : answers[key as keyof typeof answers]()))
+  return EXPRESS_KEYS.filter((key) => asked.has(key)).map((key) => ((OWN_CHECKS as readonly string[]).includes(key) ? ofMonthCheck(key as (typeof OWN_CHECKS)[number], months.find((one) => one.key === key)) : answers[key as keyof typeof answers]()))
 }
 
 // What is kept

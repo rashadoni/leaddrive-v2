@@ -353,7 +353,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Goods of an earlier day at another price: every document after them asks the batches anew.
     await bring(entity, "2026-01-02", "5", "20")
     const first = good<MonthProgress>(await ask({ action: "close", legalEntityId: entity, month: "2026-02" }))
-    expect(first).toEqual({ closed: null, done: 25, total: 30 })
+    expect(first).toEqual({ closed: null, done: 25, total: 30, month: "2026-02" })
     as("admin")
     expect(await ask({ action: "close", legalEntityId: entity, month: "2026-01" })).toMatchObject({ status: 409, body: { code: "MONTH_BUSY", by: "chief", month: "2026-02" } })
     expect((await month(entity, "2026-01")).run).toEqual({ month: "2026-02", authorName: "chief", mine: false, done: 25, total: 30 })

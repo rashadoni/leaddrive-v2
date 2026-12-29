@@ -891,7 +891,7 @@ jobs:
         # a day, and only today's sends itself.
         # And «Счета»: one debt with «İcmal», a reminder never twice by itself; «Мы платим»: no
         # payment without the consent it needs, one sum never twice, a monthly one once a day.
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts src/__tests__/finance-panel-postgres.test.ts src/__tests__/finance-beside-books-postgres.test.ts src/__tests__/invoice-board-postgres.test.ts src/__tests__/invoice-whatsapp-postgres.test.ts src/__tests__/pay-postgres.test.ts src/__tests__/envelopes-postgres.test.ts src/__tests__/cash-forecast-postgres.test.ts src/__tests__/finance-settings-postgres.test.ts
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts src/__tests__/finance-panel-postgres.test.ts src/__tests__/finance-beside-books-postgres.test.ts src/__tests__/invoice-board-postgres.test.ts src/__tests__/invoice-answers-postgres.test.ts src/__tests__/invoice-monthly-postgres.test.ts src/__tests__/invoice-reconcile-postgres.test.ts src/__tests__/invoice-whatsapp-postgres.test.ts src/__tests__/pay-postgres.test.ts src/__tests__/envelopes-postgres.test.ts src/__tests__/cash-forecast-postgres.test.ts src/__tests__/finance-settings-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required
@@ -1578,10 +1578,13 @@ jobs:
         # Same gate as in pr-checks: one version for two presses, the file on
         # the phones of the stores' agents only, one check per photo, and the
         # week's figures (see the test's header).
-        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts src/__tests__/mtm-client-visits-report-postgres.test.ts src/__tests__/mtm-report-figures-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-merch-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts src/__tests__/mtm-client-visits-report-postgres.test.ts src/__tests__/mtm-report-figures-postgres.test.ts
         env:
           MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_PLANOGRAM_DB_GATE: required
+          # «Merçendayzinq»: the later answer wins, «not checked» is not zero, a manager reads his own pharmacies only.
+          MTM_MERCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_MERCH_DB_GATE: required
           # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
           MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_AGENT_ORDERS_DB_GATE: required

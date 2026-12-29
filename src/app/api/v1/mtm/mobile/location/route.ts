@@ -393,17 +393,35 @@ export const POST = withMobileRls(async (req, auth) => {
               const deviationMeters = distanceToPolyline(latitude, longitude, corridor)
               if (deviationMeters > settings.deviationThresholdMeters && settings.alertOutOfZone) {
                 const throttleCutoff = new Date(now.getTime() - settings.deviationAlertThrottleMinutes * 60_000)
-                const recentAlert = await prisma.mtmAlert.findFirst({
+                const roundedDistance = Math.round(deviationMeters)
+                // One stretch off the route is one alert (audit 2026-12-28: 1178 of Zeytun's 1242 open alerts were
+                // «off the route», 44 in a day for one agent, and a push to him every 10 minutes). While the phone
+                // keeps reporting off the route within the throttle window, the alert of this route is extended —
+                // when last seen, how many times, how far at most — and nothing new is written or pushed.
+                const episode = await prisma.mtmAlert.findFirst({
                   where: {
                     agentId: auth.agentId,
                     organizationId: auth.orgId,
                     type: "OUT_OF_ZONE",
-                    createdAt: { gte: throttleCutoff },
                     isResolved: false,
+                    createdAt: { gte: routeStart },
+                    metadata: { path: ["routeId"], equals: route.id },
                   },
+                  orderBy: { createdAt: "desc" },
+                  select: { id: true, createdAt: true, metadata: true },
                 })
+                const episodeMeta = (episode?.metadata ?? {}) as Record<string, unknown>
+                const lastSeen = episode ? new Date(typeof episodeMeta.lastSeenAt === "string" ? episodeMeta.lastSeenAt : episode.createdAt) : null
+                const recentAlert = episode && lastSeen && lastSeen >= throttleCutoff ? episode : null
+                if (recentAlert) {
+                  const before = typeof episodeMeta.deviationMeters === "number" ? episodeMeta.deviationMeters : 0
+                  const seen = typeof episodeMeta.timesSeen === "number" ? episodeMeta.timesSeen : 1
+                  await prisma.mtmAlert.updateMany({
+                    where: { id: recentAlert.id, organizationId: auth.orgId, isResolved: false },
+                    data: { metadata: { ...episodeMeta, lastSeenAt: now.toISOString(), timesSeen: seen + 1, maxDeviationMeters: Math.max(before, typeof episodeMeta.maxDeviationMeters === "number" ? episodeMeta.maxDeviationMeters : 0, roundedDistance) } },
+                  })
+                }
                 if (!recentAlert) {
-                  const roundedDistance = Math.round(deviationMeters)
                   await prisma.mtmAlert.create({
                     data: {
                       organizationId: auth.orgId,

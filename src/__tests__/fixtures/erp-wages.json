@@ -1,0 +1,610 @@
+{
+ "list": {
+  "months": [
+   {
+    "month": "2026-11",
+    "legalEntityId": "main-firm",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "documentId": "wage-2026-11",
+    "number": "NM00-000031",
+    "people": 13,
+    "expense": "19717.50",
+    "toPeople": "13957.00",
+    "toState": "5610.50",
+    "toOthers": "150.00",
+    "peopleLeft": "13957.00",
+    "stateLeft": "5610.50",
+    "units": [
+     {
+      "name": "Ofis",
+      "kind": "office",
+      "people": 3,
+      "pay": "4700.00",
+      "company": "916.50"
+     },
+     {
+      "name": "Satış",
+      "kind": "sales",
+      "people": 4,
+      "pay": "5200.00",
+      "company": "1014.00"
+     },
+     {
+      "name": "Sex",
+      "kind": "making",
+      "people": 6,
+      "pay": "6600.00",
+      "company": "1287.00"
+     }
+    ],
+    "sentByName": "Leyla Misalova",
+    "sentAt": "2026-11-28T09:00:00.000Z",
+    "state": [
+     {
+      "account": "521.01",
+      "sum": "418.00",
+      "left": "418.00"
+     },
+     {
+      "account": "522.02",
+      "sum": "1645.00",
+      "left": "1645.00"
+     },
+     {
+      "account": "522.03",
+      "sum": "82.50",
+      "left": "82.50"
+     },
+     {
+      "account": "522.05",
+      "sum": "247.50",
+      "left": "247.50"
+     },
+     {
+      "account": "522.01",
+      "sum": "2887.50",
+      "left": "2887.50"
+     },
+     {
+      "account": "522.04",
+      "sum": "82.50",
+      "left": "82.50"
+     },
+     {
+      "account": "522.06",
+      "sum": "247.50",
+      "left": "247.50"
+     }
+    ]
+   },
+   {
+    "month": "2026-10",
+    "legalEntityId": "main-firm",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "documentId": "wage-2026-10",
+    "number": "NM00-000024",
+    "people": 13,
+    "expense": "19717.50",
+    "toPeople": "13957.00",
+    "toState": "5610.50",
+    "toOthers": "150.00",
+    "peopleLeft": "0.00",
+    "stateLeft": "5027.50",
+    "units": [
+     {
+      "name": "Ofis",
+      "kind": "office",
+      "people": 3,
+      "pay": "4700.00",
+      "company": "916.50"
+     },
+     {
+      "name": "Satış",
+      "kind": "sales",
+      "people": 4,
+      "pay": "5200.00",
+      "company": "1014.00"
+     },
+     {
+      "name": "Sex",
+      "kind": "making",
+      "people": 6,
+      "pay": "6600.00",
+      "company": "1287.00"
+     }
+    ],
+    "sentByName": "Leyla Misalova",
+    "sentAt": "2026-10-28T09:00:00.000Z",
+    "state": [
+     {
+      "account": "521.01",
+      "sum": "418.00",
+      "left": "0.00"
+     },
+     {
+      "account": "522.02",
+      "sum": "1645.00",
+      "left": "1645.00"
+     },
+     {
+      "account": "522.03",
+      "sum": "82.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.05",
+      "sum": "247.50",
+      "left": "247.50"
+     },
+     {
+      "account": "522.01",
+      "sum": "2887.50",
+      "left": "2887.50"
+     },
+     {
+      "account": "522.04",
+      "sum": "82.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.06",
+      "sum": "247.50",
+      "left": "247.50"
+     }
+    ]
+   },
+   {
+    "month": "2026-09",
+    "legalEntityId": "main-firm",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "documentId": "wage-2026-09",
+    "number": "NM00-000017",
+    "people": 13,
+    "expense": "19717.50",
+    "toPeople": "13957.00",
+    "toState": "5610.50",
+    "toOthers": "150.00",
+    "peopleLeft": "0.00",
+    "stateLeft": "0.00",
+    "units": [
+     {
+      "name": "Ofis",
+      "kind": "office",
+      "people": 3,
+      "pay": "4700.00",
+      "company": "916.50"
+     },
+     {
+      "name": "Satış",
+      "kind": "sales",
+      "people": 4,
+      "pay": "5200.00",
+      "company": "1014.00"
+     },
+     {
+      "name": "Sex",
+      "kind": "making",
+      "people": 6,
+      "pay": "6600.00",
+      "company": "1287.00"
+     }
+    ],
+    "sentByName": "Leyla Misalova",
+    "sentAt": "2026-09-28T09:00:00.000Z",
+    "state": [
+     {
+      "account": "521.01",
+      "sum": "418.00",
+      "left": "0.00"
+     },
+     {
+      "account": "522.02",
+      "sum": "1645.00",
+      "left": "0.00"
+     },
+     {
+      "account": "522.03",
+      "sum": "82.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.05",
+      "sum": "247.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.01",
+      "sum": "2887.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.04",
+      "sum": "82.50",
+      "left": "0.00"
+     },
+     {
+      "account": "522.06",
+      "sum": "247.50",
+      "left": "0.00"
+     }
+    ]
+   }
+  ],
+  "today": "2026-12-10",
+  "mayPay": true
+ },
+ "one": {
+  "wages": {
+   "month": "2026-11",
+   "legalEntityId": "main-firm",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "documentId": "wage-2026-11",
+   "number": "NM00-000031",
+   "people": 13,
+   "expense": "19717.50",
+   "toPeople": "13957.00",
+   "toState": "5610.50",
+   "toOthers": "150.00",
+   "peopleLeft": "13957.00",
+   "stateLeft": "5610.50",
+   "units": [
+    {
+     "name": "Ofis",
+     "kind": "office",
+     "people": 3,
+     "pay": "4700.00",
+     "company": "916.50"
+    },
+    {
+     "name": "Satış",
+     "kind": "sales",
+     "people": 4,
+     "pay": "5200.00",
+     "company": "1014.00"
+    },
+    {
+     "name": "Sex",
+     "kind": "making",
+     "people": 6,
+     "pay": "6600.00",
+     "company": "1287.00"
+    }
+   ],
+   "sentByName": "Leyla Misalova",
+   "sentAt": "2026-11-28T09:00:00.000Z",
+   "state": [
+    {
+     "account": "521.01",
+     "sum": "418.00",
+     "left": "418.00"
+    },
+    {
+     "account": "522.02",
+     "sum": "1645.00",
+     "left": "1645.00"
+    },
+    {
+     "account": "522.03",
+     "sum": "82.50",
+     "left": "82.50"
+    },
+    {
+     "account": "522.05",
+     "sum": "247.50",
+     "left": "247.50"
+    },
+    {
+     "account": "522.01",
+     "sum": "2887.50",
+     "left": "2887.50"
+    },
+    {
+     "account": "522.04",
+     "sum": "82.50",
+     "left": "82.50"
+    },
+    {
+     "account": "522.06",
+     "sum": "247.50",
+     "left": "247.50"
+    }
+   ]
+  },
+  "lines": [
+   {
+    "lineNo": 1,
+    "debit": "721.04",
+    "credit": "533.01",
+    "debitName": "Затраты на содержание административного персонала",
+    "creditName": "Задолженность работникам по оплате труда",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wages",
+      "text": "Əmək haqqı"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "4700.00",
+    "content": "Maaş, noyabr 2026: Ofis"
+   },
+   {
+    "lineNo": 2,
+    "debit": "721.04",
+    "credit": "522.01",
+    "debitName": "Затраты на содержание административного персонала",
+    "creditName": "Обязательства по DSMF (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "822.50",
+    "content": "DSMF, şirkətdən: Ofis"
+   },
+   {
+    "lineNo": 3,
+    "debit": "721.04",
+    "credit": "522.04",
+    "debitName": "Затраты на содержание административного персонала",
+    "creditName": "Обязательства по безработице (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "23.50",
+    "content": "İşsizlik sığortası, şirkətdən: Ofis"
+   },
+   {
+    "lineNo": 4,
+    "debit": "721.04",
+    "credit": "522.06",
+    "debitName": "Затраты на содержание административного персонала",
+    "creditName": "Обязательства по медстрахованию (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "70.50",
+    "content": "Tibbi sığorta, şirkətdən: Ofis"
+   },
+   {
+    "lineNo": 5,
+    "debit": "711.02",
+    "credit": "533.01",
+    "debitName": "Коммерческие расходы",
+    "creditName": "Задолженность работникам по оплате труда",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wages",
+      "text": "Əmək haqqı"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "5200.00",
+    "content": "Maaş, noyabr 2026: Satış"
+   },
+   {
+    "lineNo": 6,
+    "debit": "711.02",
+    "credit": "522.01",
+    "debitName": "Коммерческие расходы",
+    "creditName": "Обязательства по DSMF (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "910.00",
+    "content": "DSMF, şirkətdən: Satış"
+   },
+   {
+    "lineNo": 7,
+    "debit": "711.02",
+    "credit": "522.04",
+    "debitName": "Коммерческие расходы",
+    "creditName": "Обязательства по безработице (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "26.00",
+    "content": "İşsizlik sığortası, şirkətdən: Satış"
+   },
+   {
+    "lineNo": 8,
+    "debit": "711.02",
+    "credit": "522.06",
+    "debitName": "Коммерческие расходы",
+    "creditName": "Обязательства по медстрахованию (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "78.00",
+    "content": "Tibbi sığorta, şirkətdən: Satış"
+   },
+   {
+    "lineNo": 9,
+    "debit": "202.03.1",
+    "credit": "533.01",
+    "debitName": "Прямые затраты на оплату труда",
+    "creditName": "Задолженность работникам по оплате труда",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wages",
+      "text": "Əmək haqqı"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "6600.00",
+    "content": "Maaş, noyabr 2026: Sex"
+   },
+   {
+    "lineNo": 10,
+    "debit": "202.03.1",
+    "credit": "522.01",
+    "debitName": "Прямые затраты на оплату труда",
+    "creditName": "Обязательства по DSMF (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "1155.00",
+    "content": "DSMF, şirkətdən: Sex"
+   },
+   {
+    "lineNo": 11,
+    "debit": "202.03.1",
+    "credit": "522.04",
+    "debitName": "Прямые затраты на оплату труда",
+    "creditName": "Обязательства по безработице (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "33.00",
+    "content": "İşsizlik sığortası, şirkətdən: Sex"
+   },
+   {
+    "lineNo": 12,
+    "debit": "202.03.1",
+    "credit": "522.06",
+    "debitName": "Прямые затраты на оплату труда",
+    "creditName": "Обязательства по медстрахованию (компания)",
+    "debitAbout": [
+     {
+      "kind": "costItems",
+      "id": "supplied:wage-insurance",
+      "text": "Sığorta xərcləri"
+     }
+    ],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "99.00",
+    "content": "Tibbi sığorta, şirkətdən: Sex"
+   },
+   {
+    "lineNo": 13,
+    "debit": "533.01",
+    "credit": "521.01",
+    "debitName": "Задолженность работникам по оплате труда",
+    "creditName": "Налоги с физических лиц",
+    "debitAbout": [],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "418.00",
+    "content": "Gəlir vergisi"
+   },
+   {
+    "lineNo": 14,
+    "debit": "533.01",
+    "credit": "522.02",
+    "debitName": "Задолженность работникам по оплате труда",
+    "creditName": "Обязательства по DSMF (работник)",
+    "debitAbout": [],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "1645.00",
+    "content": "DSMF, işçidən"
+   },
+   {
+    "lineNo": 15,
+    "debit": "533.01",
+    "credit": "522.03",
+    "debitName": "Задолженность работникам по оплате труда",
+    "creditName": "Обязательства по безработице (работник)",
+    "debitAbout": [],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "82.50",
+    "content": "İşsizlik sığortası, işçidən"
+   },
+   {
+    "lineNo": 16,
+    "debit": "533.01",
+    "credit": "522.05",
+    "debitName": "Задолженность работникам по оплате труда",
+    "creditName": "Обязательства по медстрахованию (работник)",
+    "debitAbout": [],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "247.50",
+    "content": "Tibbi sığorta, işçidən"
+   },
+   {
+    "lineNo": 17,
+    "debit": "533.01",
+    "credit": "538.41",
+    "debitName": "Задолженность работникам по оплате труда",
+    "creditName": "По исполнительным листам",
+    "debitAbout": [],
+    "creditAbout": [],
+    "debitQuantity": "",
+    "creditQuantity": "",
+    "amount": "150.00",
+    "content": "İcra vərəqəsi üzrə"
+   }
+  ],
+  "today": "2026-12-10"
+ }
+}

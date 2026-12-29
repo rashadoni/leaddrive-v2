@@ -3,7 +3,8 @@
 /**
  * The contact's card (owner 2026-12-24: «карта контакта либо лида отстала от развития сильно» → mock-up
  * docs/mockups/contact-lead-cards → «Давай, строй»): who this is and the path, the one thing to do now, how things stand,
- * live widgets where the work is done in place, one history, and the facts beside it.
+ * live widgets where the work is done in place, the facts and one history. Its look is the lead's: a dark band and a wall
+ * of panels of one size (2026-12-28, like the cards of a task, a quote, a campaign and a company).
  *
  * What the card says is decided on the server (src/lib/person-card/model.ts); every press goes to its own section's route
  * and the card is read again.
@@ -15,17 +16,20 @@ import { Cake, CalendarPlus, Check, FileSignature, FileText, Handshake, LifeBuoy
 import { toast } from "sonner"
 import { BrowserCallAction } from "@/components/leads/lead-browser-call-action"
 import { ClickToCallButton } from "@/components/call-widget"
+import { Hint } from "@/components/hint"
 import { DealForm } from "@/components/deal-form"
 import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
-import { ActionTile, MoreActions, type MoreItem } from "@/components/record-actions/record-actions"
+import { MoreActions, type MoreItem } from "@/components/record-actions/record-actions"
 import { Button } from "@/components/ui/button"
 import type { CardStep } from "@/lib/person-card/model"
 import type { PersonCard } from "@/lib/person-card/read"
+import { cn } from "@/lib/utils"
 import { useOrgModules } from "@/lib/client/use-org-modules"
-import { channelName, Chip, sendJson, showBlock, useMoments } from "./kit"
-import { CallPanel, MainStep, type OutcomeCode, type StepView } from "./main-step"
-import { MoodBox } from "./mood-box"
-import { PersonHead, touchWords, usePathPoints } from "./person-head"
+import { channelName, Chip, lastSpan, sendJson, showBlock, useMoments, WALL, WidgetWall } from "./kit"
+import { HeroStep, PersonBand, QUIET } from "./lead-hero"
+import { CallPanel, type OutcomeCode, type StepView } from "./main-step"
+import { MoodDial } from "./mood-box"
+import { PersonPath, touchWords, usePathPoints } from "./person-head"
 import { PersonHistory } from "./history"
 import { ConversationWidget, MeetingsWidget, ReviewsWidget, TasksWidget, TicketsWidget } from "./widgets-talk"
 import { ContractsWidget, DealsWidget, LoyaltyWidget, MoneyWidget, QuoteWidget, type MoneyForm } from "./widgets-sale"
@@ -57,17 +61,26 @@ export function usePersonCard<T = PersonCard>(url: string) {
   return { card, failed, reload }
 }
 
+/** The main button of these is the call itself. */
+const CALLS = new Set(["review_call", "quote_ask", "first_call"])
+
 const digits = (phone: string) => phone.replace(/\D/g, "")
 
-export function ContactCard({ contact, orgId, userId, head, facts, extra, extraMore, onChanged }: {
+export function ContactCard({ contact, orgId, userId, tag, back, head, facts, live, extra, extraMore, onChanged }: {
   /** What this reader may see of the contact: a hidden field is not passed. */
   contact: ContactOnCard
   orgId?: string
   userId?: string | null
-  /** The buttons beside the name: the tour, the help, «Redaktə et». */
+  /** «Aktiv deyil», where it is so. */
+  tag?: string
+  back: ReactNode
+  /** The buttons above the band: the tour, the help, «Redaktə et». */
   head: ReactNode
-  /** The facts beside the history; the card adds what it knows: how far the birthday is, and the greeting. */
+  /** The strip of facts; the card adds what it knows: how far the birthday is, and the greeting. */
   facts: (about: { birthday: PersonCard["birthday"]; greet?: () => void }) => ReactNode
+  /** What asks for something today: the sequence, warnings, signatures. */
+  live?: ReactNode
+  /** What is looked at now and then, under the history. */
   extra?: ReactNode
   extraMore?: MoreItem[]
   onChanged: () => void
@@ -151,77 +164,76 @@ export function ContactCard({ contact, orgId, userId, head, facts, extra, extraM
     ...(can?.tasks && can?.deals ? [{ id: "task", label: t("more.task"), sub: t("more.taskSub"), icon: <ListTodo />, onClick: openTasks, testId: "card-more-task" }] : []),
     ...(extraMore ?? []),
   ]
-  const tile = "min-h-14 flex-[1_1_calc(50%-6px)] items-center py-2 sm:flex-[1_1_calc(50%-6px)]"
+  const first = card?.steps?.length ? steps[0] : undefined
+  const calls = first ? CALLS.has(first.id) : false
+  // Every action stands once: what the main button does is not repeated beside it.
+  const quiet = (
+    <>
+      {!calls && <Quiet testId="card-act-call" icon={<Phone aria-hidden />} label={t("act.call")} hint={t("act.callHint")} run={() => startCall(first?.id ?? "other")} />}
+      {first?.id !== "reply" && <Quiet testId="card-act-write" icon={<MessageCircle aria-hidden />} label={t("act.write")} hint={t("act.writeHint")} run={write} />}
+      {meetingClient && <Quiet testId="card-act-meet" icon={<CalendarPlus aria-hidden />} label={t("act.meet")} hint={t("act.meetHint")} run={openMeetings} />}
+      {can?.deals
+        ? first?.id !== "first_deal" && <Quiet testId="card-act-deal" icon={<Handshake aria-hidden />} label={t("act.deal")} hint={t("act.dealHint")} run={() => setDealOpen(true)} />
+        : can?.tasks && <Quiet testId="card-act-task" icon={<ListTodo aria-hidden />} label={t("act.task")} hint={t("act.taskHint")} run={openTasks} />}
+    </>
+  )
+  const wall: ReactNode[] = card ? [
+    talk && <ConversationWidget key="chat" talk={talk} person={{ contactId: contact.id }} draft={draft} onDraft={setDraft} fast={fast} mayReply={Boolean(can?.reply)} onSent={changed} />,
+    card.reviews && card.reviews.length > 0 && <ReviewsWidget key="reviews" reviews={card.reviews} />,
+    card.tickets && card.tickets.length > 0 && <TicketsWidget key="tickets" tickets={card.tickets} />,
+    card.money && <MoneyWidget key="money" money={card.money} email={contact.email ?? null} mayPay={Boolean(can?.pay)} form={money} onForm={setMoney} onChanged={changed} />,
+    card.quote && <QuoteWidget key="quote" quote={card.quote} mayWrite={Boolean(can?.quotes)} />,
+    showDeals && <DealsWidget key="deals" deals={card.deals!} mayWrite={Boolean(can?.deals)} onNew={() => setDealOpen(true)} onChanged={changed} />,
+    showTasks && <TasksWidget key="tasks" tasks={card.tasks!} about={{ relatedType: "contact", relatedId: contact.id }} userId={userId} mayWrite={Boolean(can?.tasks)} onChanged={changed} />,
+    showMeetings && <MeetingsWidget key="meetings" meetings={card.meetings!} client={meetingClient} onChanged={changed} />,
+    card.contracts && card.contracts.length > 0 && <ContractsWidget key="contracts" contracts={card.contracts} />,
+    card.loyalty && <LoyaltyWidget key="loyalty" loyalty={card.loyalty} />,
+  ].filter(Boolean) : []
 
   return (
-    <div className="flex flex-col gap-4 @container" data-testid="contact-card">
-      <PersonHead
-        name={contact.fullName} role={contact.position} company={contact.company} phone={contact.phone} email={contact.email} points={points} pathLabel={t("head.pathLabel")} actions={head}
-        lastTouch={card ? (card.lastTouch ? touchWords(t, card.lastTouch, moment(card.lastTouch.at)) : null) : undefined}
-      />
-
-      {failed && !card && (
-        <section role="alert" data-testid="card-failed" className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4">
-          <span className="min-w-0 flex-1"><b className="block font-semibold">{t("failed.title")}</b><span className="text-sm text-muted-foreground">{t("failed.why")}</span></span>
-          <Button variant="outline" onClick={() => void reload()}>{t("feed.retry")}</Button>
-        </section>
-      )}
-
-      {!card && !failed && <div role="status" className="grid gap-4 @[900px]:grid-cols-[minmax(0,1fr)_400px]"><span className="h-56 animate-pulse rounded-2xl bg-muted" /><span className="h-56 animate-pulse rounded-2xl bg-muted" /></div>}
-
-      {card && (
-        <>
-          <div id="card-now" className="grid scroll-mt-24 gap-4 @[900px]:grid-cols-[minmax(0,1fr)_400px]">
-            <div data-tour-id="contact-step" className="grid min-w-0">
-              {call ? (
-                <CallPanel
-                  key={call} target={{ kind: "contact", id: contact.id, name: contact.fullName }} phones={phones} outcomes={OUTCOMES[call] ?? OUTCOMES.other} userId={userId} mayTask={Boolean(can?.tasks)}
-                  ways={has("voip") && contact.phone ? <><BrowserCallAction contactId={contact.id} phone={contact.phone} /><ClickToCallButton phone={contact.phone} contactId={contact.id} contactName={contact.fullName} showLabel label={t("call.byStation")} onError={(said) => toast.error(said)} className="h-11 gap-2 border bg-card px-4" /></> : undefined}
-                  onClose={() => setCall(null)} onSaved={() => { setCall(null); changed() }}
-                />
-              ) : writing ? (
-                <section data-testid="card-write" className="flex min-w-0 flex-col justify-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-5 sm:p-6 dark:border-orange-500/25 dark:bg-orange-500/10">
-                  <h2 className="text-xl font-bold leading-snug">{t("write.title")}</h2>
-                  <p className="text-[15px] text-muted-foreground">{contact.phone || contact.email ? t("write.hint") : t("write.none")}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {contact.phone && <Button asChild size="lg" className="h-12 gap-2 px-5 text-base"><a href={`https://wa.me/${digits(contact.phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden className="h-5 w-5" />{t("write.whatsapp")}</a></Button>}
-                    {contact.email && <Button asChild size="lg" variant="outline" className="h-12 gap-2 px-5 text-base"><a href={`mailto:${contact.email}`}><Mail aria-hidden className="h-5 w-5" />{t("write.email")}</a></Button>}
-                    <Button size="lg" variant="ghost" className="h-12" onClick={() => setWriting(false)}>{t("call.back")}</Button>
-                  </div>
-                </section>
-              ) : <MainStep steps={steps} done={done} />}
+    <WidgetWall.Provider value>
+      <div className="flex flex-col gap-4 @container" data-testid="contact-card">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-auto">{back}</span>
+          {head}
+          <MoreActions items={more} testId="card-more" className="flex-none" triggerClassName="min-h-11 rounded-lg px-3.5 text-sm" />
+        </div>
+        <PersonBand
+          tour="contact" name={contact.fullName} position={contact.position} company={contact.company} phone={contact.phone} email={contact.email} tag={tag}
+          lastTouch={card ? (card.lastTouch ? touchWords(t, card.lastTouch, moment(card.lastTouch.at)) : null) : undefined}
+          dial={card ? <MoodDial mood={card.mood} /> : null}
+          foot={points.length > 0 ? <PersonPath points={points} label={t("head.pathLabel")} /> : undefined}
+        >
+          {failed && !card ? (
+            <div role="alert" data-testid="card-failed" className="flex flex-col items-start gap-3">
+              <h2 className="text-2xl font-bold leading-tight">{t("failed.title")}</h2>
+              <p className="text-[15px] text-[#dcc9ba]">{t("failed.why")}</p>
+              <button type="button" onClick={() => void reload()} className={QUIET}>{t("feed.retry")}</button>
             </div>
-            <div className="flex min-w-0 flex-col gap-3">
-              <div data-tour-id="contact-mood"><MoodBox mood={card.mood} /></div>
-              <div data-tour-id="contact-actions" className="flex flex-wrap gap-3">
-                <ActionTile testId="card-act-call" className={tile} icon={<Phone />} tint="green" title={t("act.call")} sub="" hint={t("act.callHint")} onClick={() => startCall(card.steps[0]?.code ?? "other")} />
-                <ActionTile testId="card-act-write" className={tile} icon={<MessageCircle />} tint="orange" title={t("act.write")} sub="" hint={t("act.writeHint")} onClick={write} />
-                {meetingClient && <ActionTile testId="card-act-meet" className={tile} icon={<CalendarPlus />} tint="slate" title={t("act.meet")} sub="" hint={t("act.meetHint")} onClick={openMeetings} />}
-                {can?.deals
-                  ? <ActionTile testId="card-act-deal" className={tile} icon={<Handshake />} tint="slate" title={t("act.deal")} sub="" hint={t("act.dealHint")} onClick={() => setDealOpen(true)} />
-                  : can?.tasks && <ActionTile testId="card-act-task" className={tile} icon={<ListTodo />} tint="slate" title={t("act.task")} sub="" hint={t("act.taskHint")} onClick={openTasks} />}
-                <MoreActions items={more} testId="card-more" className="basis-full sm:flex-[1_1_100%]" triggerClassName="min-h-11" />
+          ) : !card ? (
+            <div role="status" className="flex flex-col gap-3"><span className="h-9 w-3/5 animate-pulse rounded-xl bg-white/15" /><span className="h-11 w-4/5 animate-pulse rounded-xl bg-white/10" /><span className="h-[52px] w-44 animate-pulse rounded-xl bg-white/15" /></div>
+          ) : call ? (
+            <CallPanel
+              look="panel" key={call} target={{ kind: "contact", id: contact.id, name: contact.fullName }} phones={phones} outcomes={OUTCOMES[call] ?? OUTCOMES.other} userId={userId} mayTask={Boolean(can?.tasks)}
+              ways={has("voip") && contact.phone ? <><BrowserCallAction contactId={contact.id} phone={contact.phone} /><ClickToCallButton phone={contact.phone} contactId={contact.id} contactName={contact.fullName} showLabel label={t("call.byStation")} onError={(said) => toast.error(said)} className="h-11 gap-2 border bg-card px-4" /></> : undefined}
+              onClose={() => setCall(null)} onSaved={() => { setCall(null); changed() }}
+            />
+          ) : writing ? (
+            <section data-testid="card-write" className="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 text-card-foreground sm:p-5">
+              <h2 className="text-xl font-bold leading-snug">{t("write.title")}</h2>
+              <p className="text-[15px] text-muted-foreground">{contact.phone || contact.email ? t("write.hint") : t("write.none")}</p>
+              <div className="flex flex-wrap gap-2">
+                {contact.phone && <Button asChild size="lg" className="h-12 gap-2 px-5 text-base"><a href={`https://wa.me/${digits(contact.phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden className="h-5 w-5" />{t("write.whatsapp")}</a></Button>}
+                {contact.email && <Button asChild size="lg" variant="outline" className="h-12 gap-2 px-5 text-base"><a href={`mailto:${contact.email}`}><Mail aria-hidden className="h-5 w-5" />{t("write.email")}</a></Button>}
+                <Button size="lg" variant="ghost" className="h-12" onClick={() => setWriting(false)}>{t("call.back")}</Button>
               </div>
-            </div>
-          </div>
+            </section>
+          ) : <HeroStep tour="contact" step={first} then={steps.slice(1)} done={done} quiet={quiet} />}
+        </PersonBand>
 
+        {card ? (
           <section data-tour-id="contact-widgets" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-1">
-              <h2 className="text-lg font-bold">{t("w.title")}</h2>
-              <span className="text-sm text-muted-foreground">{t("w.here")}</span>
-            </div>
-            <div className="flex flex-wrap items-stretch gap-4 empty:hidden">
-              {talk && <ConversationWidget talk={talk} person={{ contactId: contact.id }} draft={draft} onDraft={setDraft} fast={fast} mayReply={Boolean(can?.reply)} onSent={changed} />}
-              {card.reviews && card.reviews.length > 0 && <ReviewsWidget reviews={card.reviews} />}
-              {card.tickets && card.tickets.length > 0 && <TicketsWidget tickets={card.tickets} />}
-              {card.money && <MoneyWidget money={card.money} email={contact.email ?? null} mayPay={Boolean(can?.pay)} form={money} onForm={setMoney} onChanged={changed} />}
-              {card.quote && <QuoteWidget quote={card.quote} mayWrite={Boolean(can?.quotes)} />}
-              {showDeals && <DealsWidget deals={card.deals!} mayWrite={Boolean(can?.deals)} onNew={() => setDealOpen(true)} onChanged={changed} />}
-              {showTasks && <TasksWidget tasks={card.tasks!} about={{ relatedType: "contact", relatedId: contact.id }} userId={userId} mayWrite={Boolean(can?.tasks)} onChanged={changed} />}
-              {showMeetings && <MeetingsWidget meetings={card.meetings!} client={meetingClient} onChanged={changed} />}
-              {card.contracts && card.contracts.length > 0 && <ContractsWidget contracts={card.contracts} />}
-              {card.loyalty && <LoyaltyWidget loyalty={card.loyalty} />}
-            </div>
+            {wall.length > 0 && <div data-testid="contact-wall" className={cn(WALL, lastSpan(wall.length))}>{wall}</div>}
             {absent.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm text-muted-foreground">{t("w.none")}</span>
@@ -229,20 +241,22 @@ export function ContactCard({ contact, orgId, userId, head, facts, extra, extraM
               </div>
             )}
           </section>
-        </>
-      )}
-
-      <div className="grid items-start gap-4 @[900px]:grid-cols-[minmax(0,1fr)_400px]">
+        ) : !failed && <div aria-hidden className={WALL}>{[0, 1, 2].map((one) => <span key={one} className="h-72 animate-pulse rounded-[22px] bg-muted" />)}</div>}
+        {live}
+        {facts({ birthday: card?.birthday ?? null, greet: canGreet ? greet : undefined })}
         <div data-tour-id="contact-history" className="min-w-0">
-          <PersonHistory api={`/api/v1/contacts/${contact.id}/timeline`} about={{ relatedType: "contact", relatedId: contact.id, contactId: contact.id }} mayNote={can?.notes ?? false} version={version} onNoted={changed} />
+          <PersonHistory wide api={`/api/v1/contacts/${contact.id}/timeline`} about={{ relatedType: "contact", relatedId: contact.id, contactId: contact.id }} mayNote={can?.notes ?? false} version={version} onNoted={changed} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4">{facts({ birthday: card?.birthday ?? null, greet: canGreet ? greet : undefined })}</div>
-      </div>
-      {extra}
+        {extra}
 
-      {dealOpen && <DealForm open onOpenChange={setDealOpen} orgId={orgId} onSaved={() => { setDealOpen(false); changed() }} initialData={{ contactId: contact.id, contact: { id: contact.id, fullName: contact.fullName }, ...(contact.company ? { companyId: contact.company.id, company: contact.company } : {}) }} />}
-      {quoteOpen && <QuoteCreateDialog open onOpenChange={setQuoteOpen} initialCustomer={{ kind: "person", id: contact.id, label: contact.fullName, detail: contact.company?.name ?? null, companyId: contact.company?.id ?? null }} onCreated={(id) => router.push(`/quotes/${id}`)} />}
-    </div>
+        {dealOpen && <DealForm open onOpenChange={setDealOpen} orgId={orgId} onSaved={() => { setDealOpen(false); changed() }} initialData={{ contactId: contact.id, contact: { id: contact.id, fullName: contact.fullName }, ...(contact.company ? { companyId: contact.company.id, company: contact.company } : {}) }} />}
+        {quoteOpen && <QuoteCreateDialog open onOpenChange={setQuoteOpen} initialCustomer={{ kind: "person", id: contact.id, label: contact.fullName, detail: contact.company?.name ?? null, companyId: contact.company?.id ?? null }} onCreated={(id) => router.push(`/quotes/${id}`)} />}
+      </div>
+    </WidgetWall.Provider>
   )
+}
+
+function Quiet({ testId, icon, label, hint, run }: { testId: string; icon: ReactNode; label: string; hint: string; run: () => void }) {
+  return <Hint text={hint}><button type="button" data-testid={testId} onClick={run} className={cn(QUIET, "max-sm:gap-1.5 max-sm:px-2")}>{icon}{label}</button></Hint>
 }
 
