@@ -36,6 +36,7 @@ const VERIFICATION_MARKERS = [
   "verifySignature",
   "verifyMessagingWebhook", // TikTok HMAC-SHA256 + timestamp + constant-time comparison; route tests exercise rejection before ingestion
   "parseMetaSignedRequest", // Meta signed_request: HMAC-SHA256 over the payload (lib/social/meta-signed-request)
+  "readDocuSignWebhookToken", // HMAC-SHA256 in the address, constant-time (lib/esign/docusign/webhook-token); docusign-contracts-postgres.test.ts sends a forged one
   "svix",
 ]
 
