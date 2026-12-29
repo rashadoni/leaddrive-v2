@@ -24,6 +24,9 @@ export type HelpSlug =
   | "requests"
   | "procurement-requests"
   | "procurement-orders"
+  | "procurement-panel"
+  | "procurement-tenders"
+  | "procurement-budgets"
   | "procurement-suppliers"
   | "procurement-reports"
   | "procurement-settings"
@@ -418,6 +421,45 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./procurement-orders/en")),
       ru: lazy(() => import("./procurement-orders/ru")),
       az: lazy(() => import("./procurement-orders/az")),
+    },
+  },
+  "procurement-budgets": {
+    title: { en: "Budgets", ru: "Бюджеты", az: "Büdcələr" },
+    subtitle: {
+      en: "How much a department may spend, what is promised and spent already, and what happens when an order asks for more.",
+      ru: "Сколько отдел может потратить, что уже обещано и потрачено и что будет, если заказ просит больше.",
+      az: "Şöbə nə qədər xərcləyə bilər, nə söz verilib və xərclənib, sifariş artıq istəyəndə nə olur.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-budgets/en")),
+      ru: lazy(() => import("./procurement-budgets/ru")),
+      az: lazy(() => import("./procurement-budgets/az")),
+    },
+  },
+  "procurement-tenders": {
+    title: { en: "Tenders", ru: "Тендеры", az: "Tenderlər" },
+    subtitle: {
+      en: "Sealed prices, one rule for everybody, a decision with its reasons and a protocol.",
+      ru: "Запечатанные цены, одно правило для всех, решение с причинами и протокол.",
+      az: "Möhürlənmiş qiymətlər, hamı üçün bir qayda, səbəbi yazılmış qərar və protokol.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-tenders/en")),
+      ru: lazy(() => import("./procurement-tenders/ru")),
+      az: lazy(() => import("./procurement-tenders/az")),
+    },
+  },
+  "procurement-panel": {
+    title: { en: "Purchasing panel", ru: "Панель закупок", az: "Təchizat paneli" },
+    subtitle: {
+      en: "What waits for you, deliveries, spending and savings",
+      ru: "Что ждёт вас, поставки, расходы и экономия",
+      az: "Sizi gözləyən işlər, çatdırılmalar, xərc və qənaət",
+    },
+    content: {
+      en: lazy(() => import("./procurement-panel/en")),
+      ru: lazy(() => import("./procurement-panel/ru")),
+      az: lazy(() => import("./procurement-panel/az")),
     },
   },
   "procurement-suppliers": {

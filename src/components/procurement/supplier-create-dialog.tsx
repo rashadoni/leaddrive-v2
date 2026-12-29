@@ -244,7 +244,7 @@ function NewSupplier({ saving, setSaving, onCancel, onSaved }: { saving: boolean
         {known && voen ? (
           <>
             <Button type="button" variant="outline" onClick={() => void ask(voen, true)}>{t("addAnyway")}</Button>
-            <Button asChild><Link href={`/companies/${known.id}`} data-testid="open-known-supplier">{t("openKnown")}<ArrowRight aria-hidden="true" /></Link></Button>
+            <Button asChild><Link href={`/procurement/suppliers/${known.id}`} data-testid="open-known-supplier">{t("openKnown")}<ArrowRight aria-hidden="true" /></Link></Button>
           </>
         ) : (
           <Button type="submit" disabled={saving}>

@@ -19,6 +19,7 @@ import { billRefused } from "@/lib/finance/bill-http"
 import { BillError, createBill, recordBillPaymentInTx, takeBillPaymentOff, updateBill, type BillFields, type NewBill } from "@/lib/finance/bill-store"
 import { giveBackSoon, ofBillPayment, ofOrder as ofCarriedOrder, takeForPayment } from "@/lib/finance/envelopes/actions"
 import { alongEQaime, billOfEQaime, EQaimeBillError } from "@/lib/finance/e-qaime-bill"
+import { ORDER_BILL_STATUS, OrderBillError, refuseUnsettled, tieBillToOrder } from "@/lib/finance/order-bills"
 import { consentState, readKey, readPayApproval, type ConsentState, type PayApproval } from "@/lib/finance/pay/board"
 import { startMonthly } from "@/lib/finance/pay/monthly"
 import { isOwnOrderToApprove } from "@/lib/finance/payment-order-approval"
@@ -58,6 +59,7 @@ export function payRefused(error: unknown): NextResponse {
   if (error instanceof PayError) return NextResponse.json({ error: error.code, code: error.code, details: error.details }, { status: STATUS[error.code] })
   if (error instanceof InvalidMoneyAmountError) return NextResponse.json({ error: error.message, code: "AMOUNT_INVALID" }, { status: 400 })
   if (error instanceof EQaimeBillError) return NextResponse.json({ error: error.code, code: error.code, details: error.details }, { status: error.code === "NOT_FOUND" ? 404 : 409 })
+  if (error instanceof OrderBillError) return NextResponse.json({ error: error.code, code: error.code }, { status: ORDER_BILL_STATUS[error.code] })
   if (error instanceof OrderError || error instanceof OrderNoLongerApprovedError) return orderRefused(error)
   return billRefused(error)
 }
@@ -216,6 +218,7 @@ export type TakenFrom = Awaited<ReturnType<typeof takeForPayment>>
  */
 export async function consentToPay(tx: Prisma.TransactionClient, actor: PayActor, billId: string, rule: Rule, beside = false): Promise<void> {
   const held = await heldBill(tx, actor.orgId, billId, rule, beside)
+  await refuseUnsettled(tx, actor.orgId, billId)
   if (held.consent === "asked" || held.consent === "refused") {
     if (!admin(actor) || !actor.userId) throw new BillPaymentRefused("NEEDS_APPROVAL")
     await tx.bill.update({ where: { id: billId }, data: { approvedAt: new Date(), approvedBy: actor.userId, refusedAt: null, refusedBy: null, refusalReason: null } })
@@ -257,6 +260,7 @@ export async function recordPay(actor: PayActor, key: string, money: PayMoney): 
     if (["executed", "cancelled"].includes(one.status)) throw new PayError("MOVED")
     if (money.amount !== null && !parseMoneyAmount(money.amount).toDecimalPlaces(2).eq(one.amount.toFixed(2))) throw new PayError("WHOLE_ONLY")
     if (one.status !== "approved" && (!admin(actor) || !actor.userId)) throw new BillPaymentRefused("NEEDS_APPROVAL")
+    if (one.billId) await refuseUnsettled(tx, actor.orgId, one.billId)
     if (bankAccountId) {
       const account = await tx.bankAccount.findFirst({ where: { id: bankAccountId, organizationId: actor.orgId }, select: { currency: true } })
       if (!account) throw new BillPaymentRefused("ACCOUNT_NOT_FOUND")
@@ -328,6 +332,8 @@ export const payFormSchema = z.object({
   monthly: z.boolean().optional(),
   /** The incoming invoice this payment was read from. */
   eqaimeId: z.string().max(64).nullish(),
+  /** The supplier order it is for: of a new payment only (order-bills.ts). */
+  purchaseOrderId: z.string().max(64).nullish(),
   /** The person has seen the bill that looks the same and says this is another purchase. */
   evenIfSimilar: z.boolean().optional(),
   /** What the form was filled from (PayCard.version). */
@@ -361,6 +367,7 @@ export async function addPayment(actor: PayActor, form: PayForm): Promise<{ key:
     role, before: tie?.before,
     after: async (tx, made) => {
       await tie?.after(tx, made)
+      if (form.purchaseOrderId) await tieBillToOrder(tx, orgId, made.id, form.purchaseOrderId)
       if (form.monthly && made.dueDate) await startMonthly(tx, orgId, userId, made, made.dueDate.getUTCDate(), made.dueDate)
     },
   })

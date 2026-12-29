@@ -388,9 +388,22 @@ describe("who films what", () => {
     expect(filmPlan("warehouse-supply warehouse-labels warehouse-reserved", "az").include.map((one) => one.lessons)).toEqual(["warehouse-supply warehouse-labels", "warehouse-reserved"])
     const said = (flag: string, lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", flag, lesson], { encoding: "utf8" }).trim()
     expect([said("--more", "warehouse-supply"), said("--more", "warehouse-labels"), said("--more", "warehouse-reserved"), said("--more", "warehouse-prices"), said("--seed", "personnel-wages")]).toEqual(["shelf", "shelf", "kept", "dearer", "books"])
+    // A supplier by its VÖEN (2026-12-29): the same company, with the two it buys from among its suppliers.
+    expect([sectionOf("procurement-suppliers"), said("--more", "procurement-suppliers"), filmPlan("procurement-suppliers", "az,ru,en").include.length]).toEqual(["warehouse", "buying", 3])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain("|invoice-shipment|procurement(-[a-z-]+)?|accounting(")
     // Its company keeps books, and their functions come from the migrations, not from the schema: without them the first payment of the example fails (2026-12-29).
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toMatch(/" \$LESSONS " != \*" personnel-wages "\* \]\] \|\| DATABASE_URL="\$db" node scripts\/help-video\/warehouse-film-db\.mjs/)
-    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer|buying) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
+  })
+
+  // 2026-12-29: the run chose the company by the first letters of the lesson, did not know «procurement-» and filmed the page of
+  // another company, where nothing the voice names is on the screen — and the run itself was green.
+  it("the run opens the company the plan names, for every lesson it films", async () => {
+    const rule = /^ {2}SECTION: \$\{\{ (.+) \}\}$/m.exec(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"))![1]
+    const chosen = new Function("lesson", `return ${rule.replace(/startsWith\(inputs\.lessons, ('[^']+')\)/g, "lesson.startsWith($1)")}`) as (lesson: string) => string
+    const lessons = Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-") || sectionOf(name) !== "personnel")
+    expect(lessons.length).toBeGreaterThan(50)
+    expect(lessons.filter((name) => chosen(name) !== sectionOf(name))).toEqual([])
   })
 
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {

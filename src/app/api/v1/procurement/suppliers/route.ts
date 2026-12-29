@@ -5,6 +5,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
+import { withStanding } from "@/lib/procurement/supplier-card/store"
 import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 /**
@@ -60,7 +61,7 @@ export const GET = withRlsAuth("procurement", "read", async (req, { orgId }) => 
     prisma.company.findMany({ where, select: SUPPLIER_SELECT, orderBy: [{ name: "asc" }, { id: "asc" }], take: limit }),
     prisma.company.count({ where }),
   ])
-  return NextResponse.json({ success: true, data: { suppliers, total } })
+  return NextResponse.json({ success: true, data: { suppliers: await withStanding(orgId, suppliers), total } })
 })
 
 const createSupplierSchema = z.object({

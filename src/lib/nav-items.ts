@@ -28,7 +28,7 @@ import {
   Ticket, BookOpen, Percent, PieChart, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
-  FolderKanban, Wallet, Banknote, MapPin, Route, Camera, AlertTriangle,
+  FolderKanban, Gavel, Wallet, Banknote, MapPin, Route, Camera, AlertTriangle,
   ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
@@ -464,9 +464,12 @@ export const navItems: NavItem[] = [
   // ── Procurement ──────────────────────────────────────────────────────────
   // Purchasing for a customer order (docs/sales-procurement/README.md): its own
   // module, off unless a tenant is given it.
+  { module: "procurement", href: "/procurement", icon: LayoutDashboard, tKey: "procurementPanel", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/requests", icon: ClipboardList, tKey: "procurementRequests", group: "Procurement", permissionScope: "purchase-requests" },
+  { module: "procurement", href: "/procurement/tenders", icon: Gavel, tKey: "procurementTenders", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/orders", icon: PackageCheck, tKey: "procurementOrders", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/suppliers", icon: Truck, tKey: "procurementSuppliers", group: "Procurement", permissionScope: "procurement" },
+  { module: "procurement", href: "/procurement/budgets", icon: Wallet, tKey: "procurementBudgets", group: "Procurement", permissionScope: "procurement-costs" },
   { module: "procurement", href: "/procurement/reports", icon: BarChart3, tKey: "procurementReports", group: "Procurement", permissionScope: "procurement-costs" },
   { module: "procurement", href: "/procurement/settings", icon: ShieldCheck, tKey: "procurementSettings", group: "Procurement", permissionScope: "procurement" },
   // ── Manufacturing ────────────────────────────────────────────────────────
@@ -589,6 +592,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   // ERP card 048: is everything in order in the books of a month.
   { module: "accounting", href: "/accounting/reports/express", icon: ListChecks, tKey: "accountingExpressCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  // ERP card 047o: the balance sheet and the profit report in the official form.
+  { module: "accounting", href: "/accounting/reports/forms", icon: Scale, tKey: "accountingForms", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/ban", icon: Lock, tKey: "accountingChangeBan", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

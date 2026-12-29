@@ -99,6 +99,7 @@
   "src/lib/erp/warehouses-store.ts -> crm",
   "src/lib/esign/whatsapp-delivery.ts -> people",
   "src/lib/finance/bank-statement/store.ts -> books",
+  "src/lib/finance/order-bills.ts -> books",
   "src/lib/identity/activation.ts -> people",
   "src/lib/identity/application-actor.ts -> people",
   "src/lib/identity/crm-session.ts -> people",

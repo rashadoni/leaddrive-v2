@@ -139,7 +139,7 @@ describe("a new supplier by its VÖEN", () => {
     await type("voen", VOEN)
     // The name brings its own quotation marks.
     expect(words(byTestId("supplier-known"))).toContain("«Nümunə Təchizat» MMC artıq təchizatçılarınızdadır.")
-    expect(byTestId("open-known-supplier")!.getAttribute("href")).toBe("/companies/s-1")
+    expect(byTestId("open-known-supplier")!.getAttribute("href")).toBe("/procurement/suppliers/s-1")
     expect(input("name"), "nothing to fill in").toBeNull()
     expect(button("Yadda saxla")).toBeUndefined()
     await submit()

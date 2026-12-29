@@ -7,6 +7,8 @@ import { checkPermission, isAdmin, type Role } from "@/lib/permissions"
 import { approvalRulesSchema, readApprovalRules, type ApprovalRule } from "@/lib/procurement/approval"
 import type { LadderMissing, LadderPerson } from "@/lib/procurement/approval-ladder"
 import { hundredths, limitCurrency } from "@/lib/procurement/approval-amount"
+import { onlyApprovedOf } from "@/lib/procurement/supplier-card/rules"
+import { tenderFrom } from "@/lib/procurement/tender/store"
 import { badRequest, canSeeProcurementCosts, money, readJsonBody } from "@/lib/procurement/access"
 import { keptRate } from "@/lib/erp/currency-rates-store"
 import { userOpensModule } from "@/lib/user-module-access"
@@ -55,7 +57,7 @@ export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, role
   const nameOf = (user: UserRow) => user.name || user.email
   const people: LadderPerson[] = users.filter(mayDecide).map((user) => ({ id: user.id, name: nameOf(user), role: isAdmin(user.role as Role) ? "admin" : user.role }))
   const missing: LadderMissing[] = users.filter((user) => !mayDecide(user) && namedIn(rules).includes(user.id)).map((user) => ({ id: user.id, name: nameOf(user), left: !user.isActive }))
-  return NextResponse.json({ success: true, data: { approvalRules: rules, currency, people, missing, recent: canSeeProcurementCosts(role) ? await recentSums(orgId, currency) : null } })
+  return NextResponse.json({ success: true, data: { approvalRules: rules, tenderFrom: tenderFrom(org?.settings), onlyApprovedSuppliers: onlyApprovedOf(org?.settings), currency, people, missing, recent: canSeeProcurementCosts(role) ? await recentSums(orgId, currency) : null } })
 })
 
 const putSchema = z.object({ approvalRules: approvalRulesSchema }).strict()
@@ -86,4 +88,15 @@ export const PUT = withRlsAuth("procurement", "write", async (req, { orgId, user
   })
   await logAudit(orgId, "update", "settings", orgId, "procurement.approvalRules", { oldValue: before, newValue: rules, userId })
   return NextResponse.json({ success: true, data: { approvalRules: rules } })
+})
+
+/** One setting at a time; what is not named stays as it is. */
+const patchSchema = z.union([z.object({ tenderFrom: z.number().positive().max(1e12).nullable() }).strict(), z.object({ onlyApprovedSuppliers: z.boolean() }).strict()])
+export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, userId, role }) => {
+  if (!isAdmin(role)) return NextResponse.json({ error: "Only an administrator changes the settings", code: "FORBIDDEN" }, { status: 403 })
+  const parsed = patchSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return badRequest("Invalid input", "INVALID")
+  await prisma.$executeRaw`UPDATE "organizations" SET "settings" = jsonb_set(COALESCE("settings", '{}'::jsonb), '{procurement}', COALESCE("settings"->'procurement', '{}'::jsonb) || ${JSON.stringify(parsed.data)}::jsonb) WHERE "id" = ${orgId}`
+  logAudit(orgId, "update", "settings", orgId, "procurement", { newValue: parsed.data, userId })
+  return NextResponse.json({ success: true, data: parsed.data })
 })

@@ -4,26 +4,28 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { CalendarClock, Check, Factory, Loader2, Mail, PackageCheck, Pencil, Send, ThumbsDown, ThumbsUp, Truck } from "lucide-react"
+import { Ban, CalendarCheck, CalendarClock, Check, Factory, Loader2, Mail, PackageCheck, Pencil, Send, ThumbsDown, ThumbsUp, Truck } from "lucide-react"
 import { dayInputValue } from "@/components/procurement/format"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { RecordWay } from "@/components/record-card/way"
 import { cn } from "@/lib/utils"
-import { WAY, bandActs, dateNeedsReason, isClosed, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
+import { WAY, bandActs, dateNeedsReason, isClosed, isEditable, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
 
 /** What is asked inside the band before it is done. */
-export type OrderAsk = "reject" | "cancel" | "date"
+export type OrderAsk = "reject" | "cancel" | "date" | "budget" | "tender"
 const FIELD = "min-h-[50px] w-full rounded-xl border-0 bg-[#fff8f1] px-3.5 text-base text-[#2a1c12] placeholder:text-[#8a7566] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
 
 /** Whole days from the reader's day to the expected one; negative — it has passed. */
 const daysTo = (value: string | null) => (value ? Math.round((Date.parse(`${dayInputValue(value)}T00:00:00Z`) - Date.parse(`${localDay()}T00:00:00Z`)) / 86_400_000) : null)
 
-export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, approver, mayOpenRequest }: {
+export function OrderHero({ order, may, me, busy, asking, short, onAsk, onYes, onAct, approver, mayOpenRequest }: {
   order: OrderDetail
   may: OrderMay
   me: string
   busy: boolean
   asking: OrderAsk | null
+  /** By how much the budget is not enough; the sums only for those who see prices. */
+  short?: { over: number; currency: string; name: string } | null
   onAsk: (ask: OrderAsk | null) => void
   onYes: (ask: OrderAsk, answer: { text: string; day: string }) => void
   onAct: (act: OrderAct) => void
@@ -57,6 +59,8 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
     : group === "decide" ? (total ? t("text.decide", { sum: total }) : t("text.decidePlain"))
     : group === "rejected" && refused?.comment ? t("text.rejectedBy", { who: (refused.actedById && order.people?.[refused.actedById]) || approver(refused), reason: refused.comment })
     : group === "cancelled" && order.cancelReason ? order.cancelReason
+    : group === "other_day" ? t("text.other_day", { day: day(order.supplierDay ?? null), note: order.supplierNote ? `«${order.supplierNote}»` : "" })
+    : group === "refused" ? (order.supplierNote ? `«${order.supplierNote}»` : t("text.refused"))
     : group === "partial" ? t("text.partial", { count: got, all: order.items.length })
     : t(`text.${group}`)
 
@@ -71,18 +75,22 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
     in_production: { icon: <Factory aria-hidden />, label: t("making") },
     in_transit: { icon: <Truck aria-hidden />, label: t("onTheWay") },
     receive: { icon: <PackageCheck aria-hidden />, label: td("receive") },
+    stock: { icon: <PackageCheck aria-hidden />, label: t("toWarehouse") },
+    agree_day: { icon: <CalendarCheck aria-hidden />, label: t("agreeDay") },
     date: { icon: <CalendarClock aria-hidden />, label: td("changeDate") },
-    cancel: { icon: null, label: td("cancelOrder") },
+    cancel: { icon: <Ban aria-hidden />, label: td("cancelOrder") },
   }
   const buttons = bandActs(order, may).map((act, index) => (
     <button
-      key={act} type="button" data-testid={`order-act-${act}`} disabled={busy} onClick={() => (act === "reject" || act === "date" ? onAsk(act) : onAct(act))}
+      key={act} type="button" data-testid={`order-act-${act}`} disabled={busy} onClick={() => (act === "reject" || act === "date" || act === "cancel" ? onAsk(act) : onAct(act))}
       className={index === 0 ? cn(LIGHT, "max-w-full max-[480px]:w-full") : cn(QUIET, "max-[480px]:flex-1 max-[480px]:px-2")}
     >{LOOK[act].icon}<span>{LOOK[act].label}</span></button>
   ))
 
   const reasonNeeded = asking !== "date" || dateNeedsReason(order)
   const ask = asking === "reject" ? { title: td("rejectReason"), text: t("ask.rejectText"), yes: td("reject") }
+    : asking === "tender" ? { title: t("ask.tender"), text: t("ask.tenderText"), yes: t("ask.budgetYes") }
+    : asking === "budget" ? { title: t("ask.budget"), text: short ? t("ask.budgetSum", { sum: sumText(short.over, short.currency, locale), name: short.name }) : t("ask.budgetText"), yes: t("ask.budgetYes") }
     : asking === "cancel" ? { title: td("cancelReason"), text: t("ask.cancelText"), yes: td("cancelOrder") }
     : { title: t("ask.date"), text: reasonNeeded ? t("ask.dateText") : "", yes: tc("save") }
   const ready = (!reasonNeeded || text.trim() !== "") && (asking !== "date" || when !== "")
@@ -98,7 +106,7 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
           <div className="flex items-center gap-3.5">
             <span aria-hidden className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-2xl bg-[#ffdcc4] text-[#7a2c03]"><Truck className="h-6 w-6" /></span>
             <div className="min-w-0">
-              <h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]" data-testid="order-title">{order.supplier.name}</h1>
+              <h1 className="text-[21px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]" data-testid="order-title"><Link href={`/procurement/suppliers/${order.supplier.id}`} className="underline-offset-4 hover:underline">{order.supplier.name}</Link></h1>
               <p className="mt-0.5 text-sm text-[#dcc9ba] [overflow-wrap:anywhere]">
                 {order.number}{order.revision > 1 && ` · ${td("revision", { n: order.revision })}`}
                 {order.request && <> · {mayOpenRequest ? <Link href={`/procurement/requests/${order.request.id}`} className="font-medium text-[#ffcfae] underline-offset-4 hover:underline">{t("request", { number: order.request.number })}</Link> : t("request", { number: order.request.number })}</>}
@@ -118,9 +126,10 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
               </div>
             </form>
           ) : <>
-            <p className={cn("mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]", ["late", "changed", "rejected"].includes(group) && "text-[#ffb3a8]")} data-testid="order-state">{t(`state.${group}`)}</p>
+            <p className={cn("mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]", ["late", "changed", "rejected", "refused", "other_day"].includes(group) && "text-[#ffb3a8]")} data-testid="order-state">{t(`state.${group}`)}</p>
             <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]" data-testid="order-sub">{sub}</p>
             {order.dealChangedAt && group !== "changed" && !closed && <p className="font-semibold text-[#ffb3a8]" data-testid="order-deal-changed">{tc("dealChanged")}</p>}
+            {order.supplierBlock && isEditable(order) && <p className="font-semibold text-[#ffb3a8]" data-testid="order-supplier-block">{t(order.supplierBlock === "SUPPLIER_CLOSED" ? "supplierClosed" : "supplierNew")} <Link href={`/procurement/suppliers/${order.supplier.id}`} className="underline underline-offset-4">{t("openSupplier")}</Link></p>}
             {buttons.length > 0 && <div className="mt-2 flex flex-wrap gap-2.5">{buttons}</div>}
           </>}
         </div>

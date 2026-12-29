@@ -30,7 +30,7 @@ import { typedSumOf } from "@/components/procurement/approval-limits/step-editor
 const M = { role: "manager" }, F = { role: "finance" }, A = { role: "admin" }
 const TWO = [{ minAmount: 0, maxAmount: 1000, approvers: [M] }, { minAmount: 1000, maxAmount: null, approvers: [M, A] }]
 const PEOPLE = [{ id: "u1", name: "Leyla Quliyeva", role: "admin" }, { id: "u2", name: "Murad Əliyev", role: "manager" }, { id: "u3", name: "Səbinə Rzayeva", role: "manager" }, { id: "u4", name: "Kamran Məmmədov", role: "finance" }]
-const HELD = { approvalRules: TWO as unknown[], currency: "AZN", people: PEOPLE, missing: [] as unknown[], recent: [120, 990, 1000, 6400, null] as Array<number | null> | null }
+const HELD = { approvalRules: TWO as unknown[], currency: "AZN", people: PEOPLE, missing: [] as unknown[], recent: [120, 990, 1000, 6400, null] as Array<number | null> | null, tenderFrom: null as number | null, onlyApprovedSuppliers: false }
 
 let container: HTMLDivElement
 let root: Root
@@ -171,6 +171,20 @@ describe("«Təsdiq limitləri»", () => {
     expect(toast.error).toHaveBeenCalledWith("Seçilən adamlardan biri artıq işləmir. Onu başqası ilə əvəz edin.")
     expect(at("limits-unsaved")).toBeTruthy()
     expect(words(at("limit-step-0"))).toContain("AdministratorLeyla")
+  })
+
+  it("the two other rules of the page save themselves and leave an unsaved ladder alone", async () => {
+    await open()
+    await press(at("limit-edit-0"))
+    await press(at("add-admin"))
+    await press(at("tender-from-10000"))
+    await press(at("only-approved-on"))
+    const sent = (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.filter(([, init]) => init?.method === "PATCH").map(([, init]) => JSON.parse(String(init!.body)))
+    expect(sent).toEqual([{ tenderFrom: 10000 }, { onlyApprovedSuppliers: true }])
+    expect(words(at("tender-from-now"))).toContain("10 000 ₼")
+    expect(at("limits-unsaved")).toBeTruthy()
+    expect(words(at("limit-step-0"))).toContain("AdministratorLeyla")
+    expect(saved).toEqual([])
   })
 
   it("reads a typed sum the way people write it", () => {

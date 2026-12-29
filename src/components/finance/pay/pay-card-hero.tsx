@@ -3,7 +3,7 @@
 /** The dark band of a payment: to whom, how it stands, the one thing to do now, how much is left and how far it has come. */
 import { useState } from "react"
 import Link from "next/link"
-import { Bell, Check, Copy, Eye, Landmark, Loader2, Pencil, Phone, RotateCcw, Send, X } from "lucide-react"
+import { Bell, Check, Copy, Eye, Landmark, Loader2, Pencil, Phone, RotateCcw, Scale, Send, X } from "lucide-react"
 import { Choice, fieldClass, HERO, Labelled, LIGHT, phoneText, QUIET } from "@/components/invoices/board/kit"
 import { consentState } from "@/lib/finance/pay/board"
 import type { PayCard } from "@/lib/finance/pay/card"
@@ -62,7 +62,8 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
   // Its debt is kept in the accounting: it is paid there, and one paid here is still to be written there.
   const unheard = group === "paid" && !!row.books && row.books.left > 0
   const there = row.books && booksOpen ? <Link key="there" href={row.books.payHref} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-pay-there"><Landmark aria-hidden />{books(unheard ? "pay.cardWrite" : "pay.cardAct")}</Link> : null
-  const payIt = row.books ? there : press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
+  // It does not agree with its order: the way to the payment leads through the strip below.
+  const payIt = row.books ? there : card.purchase?.check.blocked ? <a key="order" href="#pay-order" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-order"><Scale aria-hidden />{t("act.checkOrder")}</a> : press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
   const buttons = !canWrite ? [there && (["late", "week", "later"].includes(group) || unheard) ? there : null, call] : {
     late: () => [payIt, call], week: () => [payIt, call], later: () => [payIt, call],
     ask: () => (answers ? [press("agree", <Check aria-hidden />, () => void once(() => onConsent("yes")), true), press("refuse", <X aria-hidden />, () => onForm("refuse"), false, form === "refuse"), call] : [press("remind", <Bell aria-hidden />, () => void once(() => onConsent("remind")), true), call]),
