@@ -26717,6 +26717,8 @@ model PurchaseRequestItem {
   id             String          @id @default(cuid())
   organizationId String
   requestId      String
+  /// The item of the warehouse it asks for (ERP card 047c): what is on its way is counted by it. No relation — a product deleted leaves the request as it was.
+  productId      String?
   request        PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   dealLineItemId String?
   dealLineItem   DealLineItem?   @relation(fields: [dealLineItemId], references: [id], onDelete: SetNull)
@@ -26731,6 +26733,7 @@ model PurchaseRequestItem {
   productionMaterials ProductionOrderMaterial[]
 
   @@index([organizationId, requestId])
+  @@index([organizationId, productId])
   @@map("purchase_request_items")
 }
 
@@ -28056,7 +28059,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment
+  /// repost | cost_adjustment | output_cost
   operation      String
   /// done | failed | cancelled
   state          String
@@ -28077,6 +28080,8 @@ model ErpMonthRun {
   legalEntityId  String
   id             String
   month          DateTime  @db.Date
+  /// The month this part of the closing goes to (card 047b): a month whose costs go into batches is closed before the next one.
+  through        DateTime? @db.Date
   operation      String?
   from           DateTime? @db.Timestamp(0)
   after          Json?
@@ -28108,6 +28113,23 @@ model ErpMonthBalance {
 
   @@id([organizationId, legalEntityId, month, bankAccountId])
   @@map("erp_month_balances")
+}
+
+/// «Незавершённое производство» at the end of a month (ERP card 047b, rule B-513): how much of a group's costs stays in work; written by a person.
+model ErpUnfinishedWork {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  account        String
+  itemGroupId    String
+  amount         Decimal  @db.Decimal(18, 2)
+  authorId       String   @default("")
+  authorName     String   @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, month, account, itemGroupId])
+  @@map("erp_unfinished_work")
 }
 
 /// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
@@ -28485,6 +28507,55 @@ model WhValueBalance {
 
   @@id([organizationId, legalEntityId, itemId, costScopeId, layerId])
   @@map("wh_value_balances")
+}
+
+/// A month of pay approved in «Кадры», as it stands in the books (ERP card 047d, rules D-11.1–D-11.9): the entry it is written by and the sums of the units.
+/// The names and the salaries stay in «Кадры».
+model ErpWageMonth {
+  organizationId String
+  /// The first day of the month.
+  month          DateTime  @db.Date
+  legalEntityId  String
+  /// The «Операция» the month stands by: one for the month, however many times it was opened again.
+  documentId     String
+  people         Int
+  expense        Decimal   @db.Decimal(18, 2)
+  /// What was to be handed out: the pay with what was given before it.
+  toPeople       Decimal   @db.Decimal(18, 2)
+  toState        Decimal   @db.Decimal(18, 2)
+  /// By a writ and what else was held.
+  toOthers       Decimal   @default(0) @db.Decimal(18, 2)
+  /// [{ name, kind, people, pay, company }] — sums of a unit, nobody's own.
+  units          Json
+  sentById       String    @default("")
+  sentAt         DateTime  @default(now())
+  /// The month was opened again in «Кадры»: the entry left the books.
+  takenBackAt    DateTime?
+
+  @@id([organizationId, month])
+  @@unique([organizationId, documentId])
+  @@map("erp_wage_months")
+}
+
+/// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by
+/// itself. How long the goods travel is `product_costs.leadTimeDays`: one word for the warehouse and for purchasing.
+model ErpItemSupply {
+  organizationId String
+  itemId         String
+  /// «Обеспечиваемый период»: the days the stock is kept for; NULL — 30.
+  keepDays       Int?
+  /// So many units in a pack; NULL — by the last supplier's words, else by the unit.
+  packSize       Decimal? @db.Decimal(15, 3)
+  /// «Минимальный запас» and «Максимальный запас»: both or none.
+  least          Decimal? @db.Decimal(15, 3)
+  most           Decimal? @db.Decimal(15, 3)
+  /// Said once that it is time to order; empties when there is enough again.
+  toldAt         DateTime?
+  authorId       String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, itemId])
+  @@map("erp_item_supply")
 }
 
 /// What a supplier calls an item of ours in the e-qaimə, and how many units of storage one of theirs holds (card 024a,

@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client"
 import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
+import { MONTH_OPERATION_KIND, PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 import { RETURN_DIFFERENCE_ACCOUNT } from "@/lib/erp/returns"
 
@@ -177,14 +177,34 @@ async function broughtBack(tx: Tx, orgId: string, document: CostedDocument, good
      GROUP BY e."itemId", e."layerId", l."date", l."number" HAVING SUM(e."quantity") > 0
      ORDER BY l."date" DESC NULLS FIRST, l."number" DESC`) as { itemId: string; layerId: string; quantity: string; amount: string }[]
   const cost: Cost = { facts: [], value: [] }
+  const real = await madeCosts(tx, orgId, rows, date)
   for (const [itemId, { quantity }] of goods) {
-    const layers = rows.filter((row) => row.itemId === itemId).map((row) => ({ layerId: row.layerId, quantity: toUnits(row.quantity, SCALE.quantity), amount: toUnits(row.amount, SCALE.money) }))
+    const layers = rows.filter((row) => row.itemId === itemId).map((row) => {
+      const batch = real.get(`${row.layerId}|${itemId}`), left = toUnits(row.quantity, SCALE.quantity)
+      return { layerId: row.layerId, quantity: left, amount: batch ? share(batch.amount, left, batch.quantity) : toUnits(row.amount, SCALE.money) }
+    })
     for (const part of takeFromLayers(layers, quantity)) {
       cost.value.push({ legalEntityId, itemId, layerId: part.layerId, date, direction: "out", quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) })
       cost.facts.push(factOf({ legalEntityId, kind: "sale.cost", date, itemId, layerId: part.layerId, rulesDay: source.day, quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) }))
     }
   }
   return cost
+}
+
+/**
+ * What the batches of the workshop cost by a day, whole (card 047b, rule B-518): sold at the planned price, such goods come back at what their month has made of
+ * them since. A batch of an invoice is not here: a correction of its price does not change what was sold of it (rule B-475).
+ */
+async function madeCosts(tx: Tx, orgId: string, rows: readonly { itemId: string; layerId: string }[], date: string): Promise<Map<string, { quantity: bigint; amount: bigint }>> {
+  const layers = [...new Set(rows.map((row) => row.layerId).filter(Boolean))]
+  if (!layers.length) return new Map()
+  const batches = (await tx.$queryRaw`
+    SELECT e."layerId", e."itemId", SUM(e."quantity")::text AS "quantity", SUM(e."amount")::text AS "amount" FROM "wh_value_entries" e
+      JOIN "erp_documents" b ON b."organizationId" = e."organizationId" AND b."id" = e."layerId" AND b."kind" = ${PRODUCTION_KIND}
+      JOIN "erp_documents" w ON w."organizationId" = e."organizationId" AND w."id" = e."documentId" AND (w."id" = b."id" OR w."kind" = ${MONTH_OPERATION_KIND})
+     WHERE e."organizationId" = ${orgId} AND e."direction" = 'in' AND e."layerId" IN (${Prisma.join(layers)}) AND e."date" <= ${date}::timestamp
+     GROUP BY 1, 2 HAVING SUM(e."quantity") > 0`) as { layerId: string; itemId: string; quantity: string; amount: string }[]
+  return new Map(batches.map((row) => [`${row.layerId}|${row.itemId}`, { quantity: toUnits(row.quantity, SCALE.quantity), amount: toUnits(row.amount, SCALE.money) }]))
 }
 
 /**

@@ -12,7 +12,8 @@ window.fetch = async (input, init) => {
   return send(url.href, { ...init, credentials: "omit" })
 }
 // A telephone knows Azerbaijani dates, this browser does not («M12 26 09:47»): the same shape is taken from Turkish and named.
-const NAMES = { Ocak: "yanvar", Şubat: "fevral", Mart: "mart", Nisan: "aprel", Mayıs: "may", Haziran: "iyun", Temmuz: "iyul", Ağustos: "avqust", Eylül: "sentyabr", Ekim: "oktyabr", Kasım: "noyabr", Aralık: "dekabr", Oca: "yan", Şub: "fev", Mar: "mar", Nis: "apr", May: "may", Haz: "iyn", Tem: "iyl", Ağu: "avq", Eyl: "sen", Eki: "okt", Kas: "noy", Ara: "dek" }
+const NAMES = { Ocak: "yanvar", Şubat: "fevral", Mart: "mart", Nisan: "aprel", Mayıs: "may", Haziran: "iyun", Temmuz: "iyul", Ağustos: "avqust", Eylül: "sentyabr", Ekim: "oktyabr", Kasım: "noyabr", Aralık: "dekabr", Oca: "yan", Şub: "fev", Mar: "mar", Nis: "apr", May: "may", Haz: "iyn", Tem: "iyl", Ağu: "avq", Eyl: "sen", Eki: "okt", Kas: "noy", Ara: "dek",
+  Pazartesi: "bazar ertəsi", Salı: "çərşənbə axşamı", Çarşamba: "çərşənbə", Perşembe: "cümə axşamı", Cuma: "cümə", Cumartesi: "şənbə", Pazar: "bazar" }
 for (const name of ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"]) {
   const own = Date.prototype[name]
   // eslint-disable-next-line no-extend-native -- the film's own page only

@@ -4171,7 +4171,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bf3f0d6853a85af0ee338c6eefb379aaecbf4b4c24e8e79cfe95b6d0edd01838",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "what runs out soon u2-B-601: the table shows the least, the most and what to order of every item",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-601: limits named by hand are kept instead of the count, for an item that does not leave as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-602",
@@ -4182,7 +4197,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "be3c645baf96f17167b15adf7ac78b6d94b87d192a33c4e56e6b0190995c46ae",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon, on a real Postgres u2-B-602: goods that lie without leaving are not on the list, and those sold more than four weeks ago do not hurry anybody",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-602: a stock below nothing in the books lasts no days, and what is missing is ordered as well"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-603",
@@ -4193,7 +4223,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "900a31e0f2db1baf1359f70f756d2bcbcef16fe397969890a8d2faef231fe450",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the stock an item is kept at u2-B-602, u2-B-603: the least is what leaves on the road, the most — on the road and for the days it is kept",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-604",
@@ -4204,7 +4249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bc18d5206e1220b9a4ce6d2c2dc9142075b7df72dfd9905b6b6fccb94717ebc4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-604: what is on its way says when it comes, and what purchasing has taken in leads to the receipt",
+     "the stock an item is kept at u2-B-604: the middle of the last roads, so that one late lorry does not decide"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-605",
@@ -4215,7 +4274,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "657e4f5b2f57a906b11c75921b9539c5bb27f4e65924bfc9bd7b03bda28a19e4",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-604, u2-B-605: what is asked for or ordered is on its way and is not offered twice; how long goods travel is read from the last orders",
+     "what runs out soon u2-B-605: says first how many items have to be ordered today, and shows them on one line of days with the lorry and the empty shelf",
+     "the stock an item is kept at u2-B-605: today, this week, on its way, enough"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-606",
@@ -4226,7 +4299,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0e8816a81f298a9d3d88dff910596af069c7b6934687cbbbe8c13d06f50345f5",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-602, u2-B-603, u2-B-606: what leaves in a day, when to order and how much are counted from the movements of the item",
+     "what runs out soon u2-B-606: the quantity is offered in whole packs, changes by a pack, and what was typed is brought to one",
+     "the stock an item is kept at u2-B-606: whole packs, never below one",
+     "the stock an item is kept at u2-B-603, u2-B-606: whatever the item, what is ordered fills the shelf to the most and by no more than one pack over"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-607",
@@ -4237,7 +4325,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6f10612e34891350080a9ccc8eb13045d70f98bb6db95cccc7265706cbf7740e",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon u2-B-607: one request goes to purchasing with every supplier named, and what was taken out stays out",
+     "what runs out soon u2-B-607: a refusal is said in words and the request stays whole"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-608",
@@ -4248,7 +4349,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b6303e307a942ae63bb6c055a87d66278832bf6e82e47e54d16c593937f80d62",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-601, u2-B-608: a person says for how many days to keep the stock, how long it travels and how many are in a pack, or names both limits",
+     "the card of an item u2-B-603, u2-B-608: a longer stock moves the mark to fill up to, and the mark to order at stays",
+     "the card of an item u2-B-601, u2-B-608: own limits are written by hand, and what cannot be is said at its field without a request",
+     "the stock an item is kept at u2-B-608: what a person may write"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-609",
@@ -4259,7 +4375,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "01a85949e5bd5060285f7ca4f20466bd33674e65c39ad2f7a90ecf13466303fc",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-609: prices are for whoever sees them, the rules and the request — for whoever writes the warehouse, and another company sees nothing",
+     "what runs out soon u2-B-609: without «Закупки» the list of a supplier is copied; whoever only reads has neither ticks nor the request; no prices — no sums"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-610",
@@ -4270,7 +4399,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "04035f46a7545633a409f34cc2d4cdb629815c63ad5f79f98c01bf5914b916d1",
+    "date": "2026-12-28",
+    "card": "047c",
+    "branch": "erp/047c-stock-to-order",
+    "kind": "tests",
+    "tests": [
+     "what runs out soon, on a real Postgres u2-B-610: in the morning the storekeeper is told once what has to be ordered, and again only when it runs out again",
+     "the way to it u2-B-610: the panel says how many items have to be ordered, and the page stands in the menu of the warehouse"
+    ],
+    "run_id": "52390441227",
+    "sha": "1a2d445d8d37c1af55f69e1970ca2b19c8c69642"
+   }
   },
   {
    "id": "B-611",
@@ -4358,6 +4500,292 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "065e6422b9d62ebdd7b530ae770375a96d1c5aee67ef5651567ed02c8b4a3bbb",
+   "status": "not_started"
+  },
+  {
+   "id": "B-621",
+   "slug": "u2-B-621",
+   "title": "Отложенное и свободное",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "29c714d5acf30f275885922bc1c0e10e99df3c57a19ebf7e34458f742737dcbc",
+   "status": "not_started"
+  },
+  {
+   "id": "B-622",
+   "slug": "u2-B-622",
+   "title": "По чему откладывают",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "394887ce00f443fb2ffb5eb07e3e080efbb396c6a286cf5edb02b351f0cb2e1b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-623",
+   "slug": "u2-B-623",
+   "title": "До какого дня",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4185d6e8f674cca5208dc4450611f4bb0953d4dcdfb269dacbd4717e04238b3f",
+   "status": "not_started"
+  },
+  {
+   "id": "B-624",
+   "slug": "u2-B-624",
+   "title": "Чужое не продаётся",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "cc6d7a68259017287f08a0dd2d68fe710ee8488f2dcfe36c0ca41bcc05bc2477",
+   "status": "not_started"
+  },
+  {
+   "id": "B-625",
+   "slug": "u2-B-625",
+   "title": "Своя продажа берёт отложенное",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e7f7edefeff83f2c0bfc173c26dcdfdfd09a5842ea023ef85b74549495b7fc3a",
+   "status": "not_started"
+  },
+  {
+   "id": "B-626",
+   "slug": "u2-B-626",
+   "title": "Продлить, отпустить, напомнить",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "65755b40e1e9f4cb0101b4c22b6e083da1d25cd2f8143dd3fd1f299993205923",
+   "status": "not_started"
+  },
+  {
+   "id": "B-627",
+   "slug": "u2-B-627",
+   "title": "Кому отложено и оплаченный счёт",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ec4b8cc8739caa971554b96b3757ba4b34984ed12c8b8e25f04bd73efa1f3a29",
+   "status": "not_started"
+  },
+  {
+   "id": "B-628",
+   "slug": "u2-B-628",
+   "title": "Запас без отложенного и права",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
+   "status": "not_started"
+  },
+  {
+   "id": "B-631",
+   "slug": "u2-B-631",
+   "title": "Виды цен",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bef5584ea31d70d9420f94b63b7b754bdcbbcdee3132e622e7f59ae6b1d690ee",
+   "status": "not_started"
+  },
+  {
+   "id": "B-632",
+   "slug": "u2-B-632",
+   "title": "Новая цена с дня",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "576d36291d465e2d1618ed2b1ec6e34b2bd3ab27f5d19f22ac490173d40a4228",
+   "status": "not_started"
+  },
+  {
+   "id": "B-633",
+   "slug": "u2-B-633",
+   "title": "Изменить многим сразу",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "51224691be2c77dda513ee0557961e1eef1575580617f2ac8b6df20ba888a120",
+   "status": "not_started"
+  },
+  {
+   "id": "B-634",
+   "slug": "u2-B-634",
+   "title": "Цена клиента в продаже",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1a385f882f302dd77c51f4f7522ec63c5cf8f9c10881961a93a05351e2271af6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-635",
+   "slug": "u2-B-635",
+   "title": "Подорожало",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "292f3bc6d408c1b1b7670866455f572034f156abba29b27434b9fbd9efa89387",
+   "status": "not_started"
+  },
+  {
+   "id": "B-636",
+   "slug": "u2-B-636",
+   "title": "Сколько остаётся",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9f51935c40b72f2e452a6dfcddf3eefa062ef75724013a6dca36c69d842fb4b7",
+   "status": "not_started"
+  },
+  {
+   "id": "B-637",
+   "slug": "u2-B-637",
+   "title": "Не дешевле закупки",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b01e0045eb8f5ee287b973c8163db8b144ab27fa5288fc082ea271ac72e0c55c",
+   "status": "not_started"
+  },
+  {
+   "id": "B-638",
+   "slug": "u2-B-638",
+   "title": "История цены и прайс-лист",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "feb172a205974881515908fc417f93832ca471672320a9fd8f637348fbf6c69b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-641",
+   "slug": "u2-B-641",
+   "title": "Поставить на учёт",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "47d8bcb5b782f226d3840c437ba8a48fa9bcc0798cbb453beaec87ce8b34b76b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-642",
+   "slug": "u2-B-642",
+   "title": "Вид вещи и её счета",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3d59194650062912857aa5702e0170bb1a90e2ce8e1df6a943921324596ec6db",
+   "status": "not_started"
+  },
+  {
+   "id": "B-643",
+   "slug": "u2-B-643",
+   "title": "Чей расход износ",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d3f0b3929048cf0925adb5906cf99a28d83e8325ef82feacb4dbf5d43492e487",
+   "status": "not_started"
+  },
+  {
+   "id": "B-644",
+   "slug": "u2-B-644",
+   "title": "Износ при закрытии месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9ec94f3c1b4261171eb6872ec7f4353333ad3e2d11d62757c3429b7868b4095d",
+   "status": "not_started"
+  },
+  {
+   "id": "B-645",
+   "slug": "u2-B-645",
+   "title": "Арифметика износа",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e6147de3f9b23c58300e2d8fa006452be058881000f52cc6f3812f62c63e30b6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-646",
+   "slug": "u2-B-646",
+   "title": "Сменить место и процент",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e3468dd3edeb4a558d30ddb3d203920b15efc7376f960cb47dc834cfd9f7f080",
+   "status": "not_started"
+  },
+  {
+   "id": "B-647",
+   "slug": "u2-B-647",
+   "title": "Уже было у нас",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4220ee63115293bfc2cb06d1475335ca8ad1401918caa902254640bc5b22cbbe",
+   "status": "not_started"
+  },
+  {
+   "id": "B-648",
+   "slug": "u2-B-648",
+   "title": "Списать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f2373ec0b2d9c474fa2cfa2095197916ec038f28915b98b79d3d31106e3ed7e8",
+   "status": "not_started"
+  },
+  {
+   "id": "B-649",
+   "slug": "u2-B-649",
+   "title": "Продать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "627696c706234bdda6d5b88d8590b73819caf2901b1559cfbbf64aee76cfa206",
+   "status": "not_started"
+  },
+  {
+   "id": "B-650",
+   "slug": "u2-B-650",
+   "title": "Ведомость амортизации",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ca2bc5567339cc2b8418980f1881cda79aa2a7b3c3c6d70faababdc137d917ec",
    "status": "not_started"
   },
   {
@@ -4482,7 +4910,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7114bbf32e805b3f4b50fc77ebeeb5371a889338b70375d25d3543504cae89ce",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-511: the costs of the group go to what was made of it, by the planned sum; the difference stands on the last second of the month without a",
+     "what each product of the workshop came to u2-B-511: a product stands with what one piece came to beside its plan, and what the whole of it is made of",
+     "what each product of the workshop came to u2-B-511: a product cheaper than its plan says so with a minus",
+     "what the output of a month cost u2-B-511, u2-B-512: the costs over the planned sum, and a third of it with the one piece of three that was sold"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-511а",
@@ -4493,7 +4936,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0e447f7fb7c491943630e70aa879b7f1e7a162a4a6106fef540d46d65d569455",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-511a: a material that names its product is that product's; the rest of the group is shared by the planned sum",
+     "what the output of a month cost u2-B-511a: a material that names a product is that product's"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-512",
@@ -4504,7 +4960,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "93454038390b19d099fa79c67142a8eb3a3d8a94a78bce6f6bb1113662c9f66f",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-512: what was sold by the end of the month takes its share of the difference by quantity, onto the account it was sold to; the sale stays ",
+     "what the output of a month cost u2-B-511, u2-B-512: the costs over the planned sum, and a third of it with the one piece of three that was sold"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-513",
@@ -4515,7 +4984,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6cb5ad4b683dd7a3f2419cc5a51ce8253b78eec19dffca909505d43b5bdd29cc",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-513: what stays in work at the end of the month stays on the account and goes to the next month; another word about it asks the month to b",
+     "what a person writes there u2-B-513: the work that is not finished is written by a group; more than was spent is refused in words",
+     "what the output of a month cost u2-B-513: what stays in work is taken off first; more than was spent is said, and nothing is left"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-514",
@@ -4526,7 +5009,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d8d54bd245f042333dd16dc13d34960f541d4915328622d6fff001fcf69584b5",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-514: the costs of a group nothing was made of stay on the account, and the screen names them",
+     "what a person writes there u2-B-514: a group nothing was made of is named: its costs stay for the next month",
+     "what the output of a month cost u2-B-514, u2-B-515: a group nothing was made of keeps its costs; the costs of no group go to everything"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-515",
@@ -4537,7 +5034,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0e711113f0de9a85ec522903f07820cc3605911b5187ebf859c7321066d3e498",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-515: the costs of no group are shared by everything made in the month, whatever group it is of",
+     "what the output of a month cost u2-B-514, u2-B-515: a group nothing was made of keeps its costs; the costs of no group go to everything"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-516",
@@ -4548,7 +5058,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9bd46355d8771f9665c803c69d8db3a9cb440636706a11a4063c2e604d602d82",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-516: the two sheets — the cost of what was made with its coefficient, and the calculation of each product by articles and materials",
+     "what each product of the workshop came to u2-B-516: «Cədvəl» has the two sheets of the program"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-517",
@@ -4559,7 +5082,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b8824e8e2fbe04ed8cf1c642329b99695e670bd39ff8838e179fc89602077cdc",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-517: a product that went into another product brings its difference there",
+     "what the output of the workshop cost, on a real Postgres u2-B-517: products made of each other without end are named, and nothing is written for them",
+     "the third operation of the closing u2-B-517: its entries are told in words, with the group of the workshop's costs",
+     "what the output of a month cost u2-B-517: a product that went into another takes its difference there; two that go into one another without end are named"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-518",
@@ -4570,7 +5108,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "14ca42322bf74d08bd897a9a8d3edfa801beee61f4818812f23d78c20a97c91f",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u2-B-518: a product a buyer brings back after the month is closed comes back at what it cost"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "B-704",
@@ -9980,7 +10530,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "59bd9104f7a0ebe5b23f58697ea90e2713db96316401044f6d8127c00d92fdaf",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: the third operation has a document of its own; cancelled, its entries go and the goods stand at the planned price; nothing is made —",
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: month after month — the documents of the next month take the new price of the batches before it is closed; a wage written later asks",
+     "what the output of the workshop cost, on a real Postgres u4-D-5.16: what is written after the closing makes the page say that the written price is not this one",
+     "the third operation of the closing u4-D-5.16: once the month is closed the real price is said to be written; what came after it asks to close again",
+     "the third operation of the closing u4-D-5.16: the closing names it and leads to what it counts"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.17",
@@ -9991,7 +10557,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f01468166d80104ef1292d76d157cb968c602fbe0fa4b1de9b65ad393fdbe72a",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.17: before a month is closed it is said what the workshop did not get right: a report without a material, costs of a group nothing was m",
+     "the third operation of the closing u4-D-5.17: the check before it says each thing it found, and warns only"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.18",
@@ -10002,7 +10581,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "73b788404a8e497fe0f315dd658bc2661f3f88a06b363cacee2490597a040173",
+    "date": "2026-12-28",
+    "card": "047b",
+    "branch": "erp/047b-output-cost-at-month-close",
+    "kind": "tests",
+    "tests": [
+     "what the output of the workshop cost, on a real Postgres u4-D-5.18: an expense nobody counts here is written from the screen as an «Операция»; who only reads writes nothing",
+     "what a person writes there u4-D-5.18: the wages of the workshop are added by a sum: the account is known, and it goes to all the products",
+     "what a person writes there u4-D-5.18: another expense asks what it is and where it comes from, and may be of one group; a refusal stays beside the form"
+    ],
+    "run_id": "52377603415",
+    "sha": "b0e1a55c42966d8f29acd66069571bda019b10d6"
+   }
   },
   {
    "id": "D-5.10.1",
@@ -11141,7 +11734,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.2",
@@ -11152,7 +11758,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.3",
@@ -11163,7 +11781,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.4",
@@ -11174,7 +11804,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.5",
@@ -11185,7 +11828,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "the wages of a month in the books, on a real Postgres u4-D-11.5 the organization is asked where there are several, and only whoever approves the pay writes it",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 one press writes the month and leads to it; the file for another program is a press away",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 asks which organization where there are several, and says a refusal in words"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.6",
@@ -11196,7 +11854,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.6 the month opened again leaves the books by itself and comes back in the same document; by hand the entry is only read, and a closed mont",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.6 says the books hold the earlier answer about a unit, and till which day the month is closed there",
+     "wages of a month u4-D-11.6 a unit that does another work now is another month to the books; the order of the units is not"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.7",
@@ -11207,7 +11879,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.7 opens the payment with the account and the sum in it, and a paid month says so",
+     "wages of a month u4-D-11.7 what stands on the account belongs to the latest months: the earliest is paid first"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.8",
@@ -11218,7 +11904,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.8 the pay of the workshop goes into the cost of what it made, and a month of pay written late asks to close anew"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.9",
@@ -11229,7 +11927,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 shows what the month cost, what is still owed and to whom, the dearest unit first, and the entries when they are asked for",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 opens the month it was asked for, offers no payment to whoever writes none, and says where the months come from"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   }
  ]
 }

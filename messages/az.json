@@ -820,7 +820,10 @@
     "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
     "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi",
     "accountingExpressCheck": "Ayın uçotunda hər şey qaydasındadırmı",
-    "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir"
+    "warehouseProduction": "Sex hazırladı: material silinir, hazır mal anbara girir",
+    "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın",
+    "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu",
+    "accountingWages": "Aylar üzrə işçilərə və dövlətə borc"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1497,7 +1500,10 @@
     "accountingMonthOpen": "Bağlı ayı aç",
     "accountingMonthCompare": "Köhnə proqramla tutuşdurma",
     "accountingExpressCheck": "Ekspress-yoxlama",
-    "warehouseProduction": "İstehsaldan anbara"
+    "warehouseProduction": "İstehsaldan anbara",
+    "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
+    "warehouseSupply": "Nə qurtarır?",
+    "accountingWages": "Əmək haqqı"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -35519,7 +35525,8 @@
       "Media Cloud": "Media Buludu",
       "Energy & Utilities": "Enerji və Kommunal",
       "Settings": "Tənzimləmələr",
-      "Accounting": "Mühasibat"
+      "Accounting": "Mühasibat",
+      "Warehouse": "Anbar"
     },
     "groupDesc": {
       "CRM": "Tapşırıqlar, sövdələşmələr, lidlər, kontaktlar, şirkətlər",
@@ -35541,7 +35548,8 @@
       "Public Sector": "Vətəndaş xidmətləri hadisələri",
       "Media Cloud": "Media və abunəlik hadisələri",
       "Energy & Utilities": "Sayğac və xidmət hadisələri",
-      "Settings": "Sistem konfiqurasiya hadisələri"
+      "Settings": "Sistem konfiqurasiya hadisələri",
+      "Warehouse": "Sifariş veriləsi mal"
     },
     "kinds": {
       "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
@@ -35652,7 +35660,8 @@
       "bill_consent_asked": "Ödəniş razılıq gözləyir",
       "bill_consent_answered": "Ödənişə razılıq və ya imtina",
       "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
-      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi"
+      "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi",
+      "erp_supply_order": "Mal sifariş olunmalıdır"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -44898,6 +44907,51 @@
           "text": "Material silinir, hazır mal plan qiyməti ilə anbara girir. Maaş və işıq ay bağlananda əlavə olunur."
         },
         "trouble": "Səhv etdiniz? Buraxılışı açın və «Düzəlt» basın: material anbara qayıdacaq və hər şey yenidən yazılacaq."
+      },
+      "outputCost": {
+        "one": {
+          "name": "Məhsullara baxın",
+          "text": "Rəngli zolaq məhsulun neçəyə başa gəldiyini, altındakı boz zolaq planı göstərir. Məhsula basın, qiymətin nədən ibarət olduğunu görəcəksiniz."
+        },
+        "two": {
+          "name": "Çatmayanı əlavə edin",
+          "text": "Materialı proqram özü bilir. Sexin maaşını, köhnəlməni və işığı «Xərc əlavə et» düyməsi ilə yazın."
+        },
+        "three": {
+          "name": "Ayı bağlayın",
+          "text": "Həqiqi qiymət onda uçota yazılır. Ona qədər məhsul anbarda plan qiyməti ilə durur."
+        },
+        "trouble": "Artıq xərc yazmısınız? Siyahıda ona basın və əməliyyatı silinmək üçün qeyd edin, qiymətlər yenidən hesablanacaq."
+      },
+      "supply": {
+        "one": {
+          "name": "Xəttə baxın",
+          "text": "O, malın neçə gün çatacağını göstərir. Yük maşını yeni malın gələcəyi günü göstərir. Qırmızı zolaqlar — rəfin boş qaldığı günlər."
+        },
+        "two": {
+          "name": "Neçə sifariş verək?",
+          "text": "Proqram özü təklif edir: yol müddətinə və bir ay irəliyə, bütöv qutularla. Miqdarı dəyişmək olar."
+        },
+        "three": {
+          "name": "Təchizata göndərin",
+          "text": "Bir sorğu gedir. Təchizat sifariş verir, mal isə «Artıq yoldadır» bölməsinə keçir."
+        },
+        "trouble": "Düz təklif etmir? Malı açın: orada neçə günlük ehtiyat saxlanacağı, neçə gün yolda olduğu və qutuda neçə olduğu seçilir."
+      },
+      "wages": {
+        "one": {
+          "name": "Əmək haqqı özü gəlir",
+          "text": "Kadrlar ayı təsdiqləyir və bir düymə ilə mühasibata yazır. Burada əl ilə yazmaq lazım deyil."
+        },
+        "two": {
+          "name": "Kimə borcumuz var?",
+          "text": "İşçilərə və dövlətə. Bankdan ödəyəndə borc burada özü azalır."
+        },
+        "three": {
+          "name": "Bu kimin xərcidir?",
+          "text": "Şöbədən asılıdır: satış, ofis və ya sex. Sexin maaşı məhsulların maya dəyərinə daxil olur."
+        },
+        "trouble": "Məbləğ düz deyil? Kadrlar ayı yenidən açsın: yazı buradan özü çıxacaq və yeni məbləğlə qayıdacaq."
       }
     },
     "start": {
@@ -45377,7 +45431,10 @@
         "allDrafts": "Bütün qaralamalar · {count}",
         "incoming": "{count} qaimə malını gözləyir",
         "incomingText": "Qaimə yüklənib: yazmayın, malı tutuşdurun",
-        "receive": "Qəbul et"
+        "receive": "Qəbul et",
+        "supply": "{count} məhsul sifariş olunmalıdır",
+        "supplyText": "Yoxsa yenisi gələnə qədər qurtarar",
+        "supplyLook": "Bax"
       },
       "week": {
         "title": "Həftənin hərəkəti",
@@ -45465,6 +45522,10 @@
         "production": {
           "name": "Sexdən qəbul et",
           "text": "Hazır mal, gedən material"
+        },
+        "low": {
+          "name": "Nə qurtarır?",
+          "text": "Təchizata vaxtında sorğu"
         }
       }
     },
@@ -46956,7 +47017,9 @@
         "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
         "production_output": "Məhsulun buraxılışı",
         "production_material": "Materialların istehsalata silinməsi",
-        "production_waste": "Qayıdan tullantıların mədaxili"
+        "production_waste": "Qayıdan tullantıların mədaxili",
+        "output_adjust": "Məhsul (xidmət) buraxılışının düzəlişi",
+        "cost_adjust": "Silinmə dəyərinin düzəlişi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47043,6 +47106,33 @@
             "name": "Təchizatçının ƏDV-si",
             "short": "ƏDV",
             "means": "qiymətlə birlikdə dəyişib"
+          }
+        },
+        "month_operation": {
+          "production_output": {
+            "name": "Məhsul həqiqi qiymətini aldı",
+            "short": "planla fərq",
+            "means": "plan qiyməti məhsulun neçəyə başa gəldiyinə gətirildi"
+          },
+          "sale_cost": {
+            "name": "Satılmış məhsulun payı",
+            "short": "maya dəyəri",
+            "means": "satılmış məhsul fərqin öz payını apardı"
+          },
+          "production_material": {
+            "name": "Başqa məhsula gedənin payı",
+            "short": "material",
+            "means": "məhsul başqasına həqiqi qiymətlə daxil oldu"
+          },
+          "writeoff_cost": {
+            "name": "Silinmiş məhsulun payı",
+            "short": "silinmə",
+            "means": "silinmiş məhsul fərqin öz payını apardı"
+          },
+          "requisition_cost": {
+            "name": "Öz ehtiyacına götürülənin payı",
+            "short": "öz ehtiyacımız",
+            "means": "özümüzə götürülən öz payı qədər bahalaşdı və ya ucuzlaşdı"
           }
         }
       },
@@ -47416,6 +47506,10 @@
         "bank_out": "{party}: bankdan ödəniş",
         "cash_in": "{party}: kassaya pul gəldi",
         "cash_out": "{party}: kassadan ödəniş"
+      },
+      "wages": {
+        "text": "Bu, ayın əmək haqqıdır, onu Kadrlar yazıb. Burada yalnız baxmaq olar.",
+        "open": "«Əmək haqqı»nı aç"
       }
     },
     "ledger": {
@@ -50186,6 +50280,11 @@
           "name": "Malların maya dəyəri",
           "text": "FİFO ilə o, artıq hesablanıb, yalnız yoxlanacaq",
           "done": "FİFO ilə hesablanıb, düzəliş lazım deyil"
+        },
+        "output_cost": {
+          "name": "Sexin məhsullarının dəyəri",
+          "text": "Plan qiyməti həqiqi olacaq: maaş və işıqla birlikdə",
+          "done": "Məhsul neçəyə başa gəlibsə, o qiymətlə durur"
         }
       },
       "late": "{day} tarixli sənəd sonradan yazılıb",
@@ -50236,7 +50335,8 @@
         "recount": "Yenidən hesablama tələb olunur, başlanğıc dövr: {month}",
         "operations": {
           "repost": "Ay ərzində sənədlərin təkrar keçirilməsi",
-          "cost_adjustment": "Nomenklaturanın dəyərinin düzəlişi"
+          "cost_adjustment": "Nomenklaturanın dəyərinin düzəlişi",
+          "output_cost": "Hesabların bağlanması 202"
         },
         "entries": "Yazılışları göstər",
         "run": "Əməliyyatı yerinə yetir",
@@ -50244,11 +50344,15 @@
         "nothing": "Əməliyyat hələ yerinə yetirilməyib",
         "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
         "ban": "Qadağa tarixləri",
-        "cancelMonth": "Ayın bağlanmasını ləğv et"
+        "cancelMonth": "Ayın bağlanmasını ləğv et",
+        "outputCalculations": "Buraxılmış məhsulun maya dəyəri və kalkulyasiya"
       },
       "checkedAgain": "Bir daha yoxlanacaq",
       "reasons": {
-        "PRICE_REQUIRED": "Sənəddə malın qiyməti yazılmayıb"
+        "PRICE_REQUIRED": "Sənəddə malın qiyməti yazılmayıb",
+        "UNFINISHED_OVER": "Yarımçıq iş xərclənəndən çox yazılıb",
+        "COSTS_BELOW": "Qrupun xərci sıfırdan aşağıdır: tullantı qaytarılmasını yoxlayın",
+        "OUTPUT_RESTLESS": "Məhsullar bir-birinin içinə sonsuz girir, qiyməti hesablamaq olmur"
       },
       "noBooks": "{atFirst} uçot aparılmayıb",
       "noBooksText": "Burada uçot {month} başlayır.",
@@ -50331,7 +50435,8 @@
             "accounts": "Uçot hesabları qurulmayıb ({count})",
             "books": "Operativ və mühasibat uçotunun üzləşdirilməsi ({count})",
             "vat": "ƏDV-nin əvəzləşdirilməsi ({count})",
-            "returns": "Alıcının təsdiqləmədiyi qaytarmalar ({count})"
+            "returns": "Alıcının təsdiqləmədiyi qaytarmalar ({count})",
+            "output": "Buraxılış və sexin xərcləri ({count})"
           },
           "do": {
             "negative": "Hesabatı aç",
@@ -50339,15 +50444,28 @@
             "money": "Tutuşdur",
             "accounts": "Doldurulmamış hesabları göstər",
             "books": "Hesabatı aç",
-            "vat": "Aç"
+            "vat": "Aç",
+            "output": "Aç"
           }
+        },
+        "output": {
+          "name": "Buraxılış və sexin xərcləri",
+          "fine": "Xərclər hazır məhsula bölünür",
+          "materials": "{count, plural, one {# buraxılış} other {# buraxılış}} materialsızdır",
+          "idle": "{names}: heç nə hazırlanmayıb, xərclər növbəti aya keçəcək",
+          "do": "Bax",
+          "idleAll": "Ümumi xərclər heç nəyə daxil olmayıb",
+          "others": "Digər 202 hesablarında hələ {sum} var, məhsulun dəyərinə daxil olmayacaq"
         }
       },
       "steps": {
         "check": "1. Yoxla",
         "close": "2. Ayı bağla",
         "ban": "3. Düzəlişi qadağan et"
-      }
+      },
+      "see": "Bax",
+      "progressOf": "{month}: {total} sənəddən {done} hesablanıb",
+      "general": "Sexin ümumi xərcləri"
     },
     "monthMoney": {
       "back": "Ayın bağlanması",
@@ -50946,7 +51064,8 @@
         "releases": "{count, plural, one {# buraxılış} other {# buraxılış}}",
         "spent": "bu mallara gedən material",
         "open": "Plan qiyməti",
-        "openText": "maaş və işıq ay bağlananda əlavə olunur"
+        "openText": "maaş və işıq ay bağlananda əlavə olunur",
+        "real": "Bu günə neçəyə başa gəlib?"
       },
       "last": {
         "title": "Son buraxılışlar",
@@ -51141,6 +51260,318 @@
         "noLines": "Sətir yoxdur.",
         "whole": "Cəmi",
         "over": "Sifarişdən çoxdur (qalıb {left}), artıq düzəldilib"
+      }
+    },
+    "outputCost": {
+      "title": "Hər məhsul neçəyə başa gəldi?",
+      "back": "Ayın bağlanması",
+      "month": "Ay",
+      "products": "{ofFirst} məhsulları",
+      "nothing": "{atFirst} sex anbara heç nə verməyib.",
+      "toWorkshop": "«İstehsaldan anbara» səhifəsini aç",
+      "plan": "Plan",
+      "planned": "plan {sum}",
+      "more": "Nədən ibarətdir, göstər",
+      "less": "Gizlət",
+      "sorts": {
+        "material": "Material",
+        "people": "Maaş",
+        "other": "Qalan xərclər",
+        "before": "Keçən aydan qalan"
+      },
+      "waste": "{name}, anbara qayıdıb",
+      "forAll": "{quantity} üçün",
+      "sold": "Satılmış məhsulun fərqi satışın maya dəyərinə yazılır. Anbarda qalanlar yeni qiymət alır.",
+      "spent": "Sexin {at} xərcləri",
+      "noExpenses": "Hələ xərc yoxdur.",
+      "total": "Cəmi",
+      "byHand": "əl ilə yazılıb, {day}",
+      "fromReleases": "buraxılışlardan",
+      "fromBefore": "yarımçıq işdə qalmışdı",
+      "written": "Həqiqi qiymət yazılıb",
+      "writtenText": "Uçotda ayın son günü ilə durur",
+      "entries": "Uçota nə yazılıb?",
+      "toMonth": "Ayın bağlanmasını aç",
+      "waits": "Hələlik məhsul plan qiyməti ilə durur",
+      "waitsText": "Həqiqi qiymət ay bağlananda yazılacaq. Ona qədər rəqəmlər xərclərlə birlikdə dəyişir.",
+      "close": "{whomFirst} bağla",
+      "restless": "Bu məhsullar bir-birinin içinə sonsuz girir: {names}. Onların həqiqi qiymətini hesablamaq olmur. Buraxılışlardakı materialları yoxlayın.",
+      "add": {
+        "open": "Xərc əlavə et",
+        "what": "Nə əlavə edirsiniz?",
+        "kinds": {
+          "wages": {
+            "name": "Sexin maaşı",
+            "text": "ay ərzində nə qədər hesablanıb",
+            "said": "Sexin maaşı"
+          },
+          "wear": {
+            "name": "Avadanlığın köhnəlməsi",
+            "text": "ayın amortizasiyası",
+            "said": "Avadanlığın köhnəlməsi"
+          },
+          "other": {
+            "name": "Başqa xərc",
+            "text": "işıq, icarə, təmir"
+          }
+        },
+        "name": "Bu nədir?",
+        "nameHint": "Sexin işığı",
+        "sum": "Nə qədər?",
+        "noSum": "Məbləği yazın",
+        "whose": "Hansı məhsullara?",
+        "all": "Hamısına",
+        "entry": "Uçot yazılışı: sexin xərci 202.03.1, {credit} hesabından.",
+        "save": "Əlavə et",
+        "cancel": "Ləğv et"
+      },
+      "unfinished": {
+        "title": "Yarımçıq iş qalıb?",
+        "titleSaid": "Yarımçıq iş",
+        "text": "Xərclərin hamısı hazır məhsula bölünür. Yarımçıq qalan iş varsa, ona nə qədər xərcləndiyini yazın: bu məbləğ növbəti aya keçəcək.",
+        "idle": "{name}: heç nə hazırlanmayıb, xərclər növbəti aya qalacaq",
+        "idleAll": "Ümumi xərclər: heç nə hazırlanmayıb, onlar növbəti aya qalacaq",
+        "open": "Yarımçıq iş var",
+        "gathered": "{sum} xərclənib",
+        "none": "yoxdur",
+        "save": "Yadda saxla",
+        "notSum": "Bu, məbləğ deyil",
+        "over": "Bu, xərclənəndən çoxdur. Məbləği düzəldin.",
+        "goes": "Növbəti aya keçəcək"
+      },
+      "sheet": {
+        "output": "Buraxılmış məhsulun maya dəyərinin hesablama arayışı",
+        "account": "Hesab",
+        "group": "Nomenklatura qrupu",
+        "gathered": "Bölüşdürülən məsrəflər",
+        "unfinished": "Ayın sonuna bitməmiş istehsal",
+        "included": "Maya dəyərinə daxil edilib",
+        "product": "Məhsul",
+        "plan": "Plan dəyəri",
+        "coefficient": "Əmsal",
+        "actual": "Faktiki dəyər",
+        "difference": "Plandan kənarlaşma",
+        "noGroup": "Qrupsuz (bütün məhsullara)",
+        "nothing": "Bu ay buraxılış olmayıb",
+        "calculation": "Maya dəyərinin kalkulyasiyası",
+        "productOrArticle": "Məhsul, xərclər maddəsi",
+        "material": "Material, xərc",
+        "quantity": "Miqdar",
+        "price": "Qiymət",
+        "sum": "Məbləğ",
+        "inWork": "Ayın sonuna bitməmiş istehsal: {sum}"
+      },
+      "changed": "Ay bağlanandan sonra xərclər dəyişib",
+      "changedText": "Ayı yenidən bağlayın, həqiqi qiymət yenilənəcək.",
+      "closeAgain": "{whomFirst} yenidən bağla"
+    },
+    "supply": {
+      "name": "Nə qurtarır?",
+      "back": "Anbar",
+      "title": "{count, plural, =0 {Bu gün sifariş verməyə ehtiyac yoxdur} other {# məhsul bu gün sifariş olunmalıdır}}",
+      "about": "Proqram malın necə getdiyinə və neçə gün yolda olduğuna baxır",
+      "more": "Daha çox göstər",
+      "groups": {
+        "now": {
+          "name": "Bu gün sifariş ver",
+          "text": "yoxsa rəf boş qalar",
+          "none": "Bu gün sifariş verməyə ehtiyac yoxdur."
+        },
+        "soon": {
+          "name": "Bu həftə",
+          "text": "vaxt var, unutmayın",
+          "none": "Bu həftə sifariş veriləsi mal yoxdur."
+        },
+        "coming": {
+          "name": "Artıq yoldadır",
+          "text": "ikinci dəfə təklif etmirik",
+          "none": "Hazırda yolda mal yoxdur."
+        },
+        "enough": {
+          "name": "Çatır",
+          "text": "baxmağa ehtiyac yoxdur",
+          "none": "Ehtiyatı çox olan mal hələ yoxdur."
+        }
+      },
+      "line": "{lasts} gün çatır.{known, select, yes { Yeni mal {arrives} gündən sonra gəlir.} other {}}",
+      "held": "Qalıb <b>{quantity}</b>",
+      "daily": "gündə gedir <b>{quantity}</b>",
+      "empty": "{days} gün rəf boş qalacaq",
+      "today": "bu gün sifariş verilməlidir",
+      "belowOwn": "sizin minimumdan azdır",
+      "left": "{days, plural, =0 {sabah sifariş verilməlidir} other {hələ # gün var}}",
+      "arrived": "{number}: təchizat malı qəbul edib, mədaxili keçirin",
+      "asked": "təchizatda {quantity}, sorğu {number}",
+      "ordered": "yolda {quantity}, sifariş {number}",
+      "comes": "yolda {quantity}, gəlir: {day}",
+      "take": "Sorğuya əlavə et: {name}",
+      "less": "Az",
+      "moreOf": "Çox",
+      "howMany": "Neçə sifariş verilsin: {name}",
+      "packs": "{packs} qutu × {size}",
+      "request": {
+        "title": "Anbarı doldurmaq",
+        "name": "Təchizata sorğu",
+        "list": "Təchizatçı üçün siyahı",
+        "nothing": "Siyahıdan mal seçin.",
+        "noSupplier": "Təchizatçı yazılmayıb",
+        "sum": "Son qiymətlərlə",
+        "sumSome": "Son qiymətlərlə, bəzi malların qiyməti yoxdur",
+        "send": "Təchizata göndər",
+        "mayNot": "Sorğunu təchizat açıq olan şəxs göndərir.",
+        "copy": "Siyahını kopyala",
+        "copied": "Kopyalandı"
+      },
+      "sent": {
+        "title": "Sorğu göndərildi",
+        "text": "{number}, {count} məhsul. Təchizat bildiriş aldı.",
+        "open": "Sorğunu aç",
+        "once": "Mal yolda olanda onu ikinci dəfə təklif etmirik.",
+        "steps": {
+          "request": {
+            "name": "Sorğu",
+            "text": "bu gün"
+          },
+          "order": {
+            "name": "Sifariş",
+            "text": "təchizat hazırlayır"
+          },
+          "road": {
+            "name": "Yolda",
+            "text": "anbar gözləyir"
+          },
+          "there": {
+            "name": "Anbarda",
+            "text": "mədaxili siz keçirirsiniz"
+          }
+        }
+      },
+      "card": {
+        "price": "son qiymət {price}",
+        "pack": "qutuda {size}",
+        "unknown": "Təchizatçı və qiymət hələ məlum deyil",
+        "story": "Malın tarixçəsi",
+        "leaves": "Gündə {quantity} gedir",
+        "still": "Mal hələ getmir",
+        "weeks": "Son 12 həftə. Hesab son dörd həftəyə görədir",
+        "keep": "Neçə günlük ehtiyat saxlayaq?",
+        "keepFor": {
+          "14": "2 həftə",
+          "30": "1 ay",
+          "45": "1,5 ay",
+          "60": "2 ay"
+        },
+        "keepOther": "Və ya öz rəqəminiz:",
+        "days": "gün",
+        "road": "{days, plural, =0 {Mal elə həmin gün gətirilir} other {Mal # gün yolda olur}}",
+        "roadBy": "Son sifarişlər bu qədər yolda olub. Özünüz də yaza bilərsiniz",
+        "roadNobody": "Bu mal hələ «Təchizat» ilə sifariş olunmayıb, bir həftə götürdük. Sizdə necə olur, onu yazın",
+        "roadOwn": "Yolda olur",
+        "packOwn": "Qutuda",
+        "tell": "{quantity} qalanda xəbər verəcəyik",
+        "tellNothing": "Nə qədər saxlayaq, yazın",
+        "own": "Nə qədər saxlayacağımızı özüm yazacağam",
+        "least": "Sifariş həddi",
+        "most": "Bura qədər al",
+        "save": "Yadda saxla",
+        "saved": "Yadda saxlanılıb",
+        "held": "indi var",
+        "orderAt": "sifariş vaxtı",
+        "fillTo": "bura qədər alırıq"
+      },
+      "problems": {
+        "days": "Günləri yazın, ən çoxu {max}",
+        "quantity": "Miqdarı yazın",
+        "below": "«Sifariş həddi»ndən az olmasın"
+      },
+      "sheet": {
+        "title": "Ehtiyatın saxlanmasının tənzimlənməsi",
+        "none": "Anbardan hələ mal getməyib.",
+        "more": "Daha çox göstər",
+        "heads": {
+          "item": "Nomenklatura",
+          "held": "Qalıq",
+          "coming": "Yolda",
+          "daily": "Gündə gedir",
+          "lasts": "Çatır, gün",
+          "lead": "Çatdırılma müddəti, gün",
+          "keep": "Təmin olunan dövr, gün",
+          "least": "Minimum ehtiyat",
+          "most": "Maksimum ehtiyat",
+          "order": "Sifariş üçün",
+          "supplier": "Təminat mənbəyi",
+          "group": "Vəziyyət"
+        }
+      }
+    },
+    "wages": {
+      "name": "Əmək haqqı",
+      "titleOf": "Əmək haqqı, {month}",
+      "from": "{day} Kadrlardan gəlib, sənəd {number}. Yazan: {name}",
+      "about": "Kadrlarda təsdiqlənmiş aylar: işçilərə və dövlətə nə qədər borc var",
+      "months": "Aylar",
+      "paid": "ödənilib",
+      "owed": "ödənilməlidir",
+      "part": "{sum} məbləğindən qalıb",
+      "none": {
+        "title": "Hələ heç bir ay yazılmayıb",
+        "text": "Kadrlarda maaş təsdiqlənəndə və «Mühasibata yaz» basılanda ay burada görünəcək.",
+        "open": "Kadrlarda əmək haqqını aç"
+      },
+      "expense": {
+        "name": "Şirkətin xərci",
+        "text": "maaş {gross} və şirkətin sığorta payı {company}",
+        "parts": {
+          "people": "işçilərə",
+          "state": "dövlətə",
+          "others": "icra vərəqəsi və digər tutulmalar"
+        }
+      },
+      "people": {
+        "name": "Əməkdaşlara verilməlidir",
+        "text": "{count} nəfər, əlinə çatan məbləğ",
+        "done": "{sum} ödənilib, borc bağlanıb",
+        "pay": "Əməkdaşlara ödə"
+      },
+      "state": {
+        "name": "Dövlətə verilməlidir",
+        "text": "gəlir vergisi və sığorta haqları",
+        "done": "{sum} ödənilib, borc bağlanıb",
+        "pay": "Vergi və ya sığorta ödə",
+        "which": "Hansı vergi və ya sığorta?",
+        "one": "Ödə",
+        "fromPeople": "işçidən",
+        "fromCompany": "şirkətdən",
+        "kinds": {
+          "income": "Gəlir vergisi",
+          "social": "DSMF",
+          "unemployment": "İşsizlik sığortası",
+          "medical": "Tibbi sığorta"
+        }
+      },
+      "units": {
+        "title": "Şöbələr üzrə",
+        "unnamed": "Şöbəsi yazılmayıb",
+        "people": "{count} nəfər",
+        "making": "Sexin maaşı ayı bağlayanda məhsulların maya dəyərinə daxil olacaq."
+      },
+      "kinds": {
+        "sales": "satış",
+        "making": "istehsal",
+        "office": "ofis və idarəetmə"
+      },
+      "lines": {
+        "show": "Müxabirləşmələri göstər",
+        "hide": "Müxabirləşmələri gizlət",
+        "document": "Sənədi aç",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "what": "Nə üçün",
+        "sum": "Məbləğ, ₼"
+      },
+      "names": {
+        "text": "Adlar və maaşlar Kadrlarda qalır. Onları maaşlar açıq olan şəxs görür.",
+        "open": "Kim nə qədər alıb?"
       }
     }
   },
@@ -51667,7 +52098,10 @@
       "PERIOD_CLOSED_UNTIL": "{day} tarixinədək düzəliş qadağandır. Qadağa tarixini baş mühasib dəyişir.",
       "BAN_LAST_DAY": "Ümumi tarix ayın son günü olmalıdır.",
       "MONTH_NOT_DONE": "Ay hələ bağlanmayıb.",
-      "COMPARISON_CHANGED": "Rəqəmlər dəyişib. Səhifəni yeniləyin və yenidən yoxlayın."
+      "COMPARISON_CHANGED": "Rəqəmlər dəyişib. Səhifəni yeniləyin və yenidən yoxlayın.",
+      "MONTH_ORDER_OF": "Əvvəlcə {month} ayını bağlayın: onun məhsullarının dəyəri hələ hesablanmayıb.",
+      "UNFINISHED_OVER": "Bu, sexin bu qrupa xərclədiyindən çoxdur: {spent} ₼.",
+      "GROUP_NOT_FOUND": "Bu qrup artıq siyahıda yoxdur."
     }
   },
   "dealFiles": {
@@ -55310,7 +55744,11 @@
       "PLAN_SUM_REQUIRED": "Məhsulun plan qiymətini yazın: onsuz buraxılış keçirilmir. Qiymətləri görmürsünüzsə, mühasibdən xahiş edin.",
       "ORDER_OVER": "Bu, sifarişdə qalandan çoxdur. Artıq düzəldilibsə, təsdiq edin.",
       "PRODUCTION_ORDER_NOT_FOUND": "Sexin bu sifarişi tapılmadı və ya ləğv olunub.",
-      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil."
+      "PROCUREMENT_OFF": "«Təchizat» bölməsi sizdə açıq deyil.",
+      "SUPPLY_RULES": "Rəqəmləri yoxlayın: nəsə düz yazılmayıb",
+      "WAGES_OWNED": "Bu yazı Kadrlardan gəlib. Orada ayı yenidən açanda dəyişir.",
+      "WAGES_NOT_FOUND": "Mühasibatda belə ay yoxdur.",
+      "WAGES_WRONG": "Ayın məbləğləri düz gəlmir. Kadrlarda «Əmək haqqı» səhifəsini yeniləyin."
     }
   },
   "erpReports": {
@@ -55549,7 +55987,9 @@
       "opening_budgetOver": "Bölmə üzrə qalıqlar: Büdcə ilə ƏDV üzrə hesablaşmalar",
       "production_output": "Məhsulun buraxılışı",
       "production_material": "Materialların istehsalata silinməsi",
-      "production_waste": "Qayıdan tullantıların mədaxili"
+      "production_waste": "Qayıdan tullantıların mədaxili",
+      "output_adjust": "Məhsul (xidmət) buraxılışının düzəlişi",
+      "cost_adjust": "Silinmə dəyərinin düzəlişi"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -56697,6 +57137,18 @@
       "medicalCompany": "Tibbi sığorta, şirkətin payı",
       "writ": "İcra sənədləri, aliment",
       "held": "Digər tutulmalar"
+    },
+    "own": {
+      "about": "Ay bir sənədlə yazılacaq: şöbələr üzrə xərc, işçilərə və dövlətə borc. Adlar və maaşlar göndərilmir.",
+      "send": "Mühasibata yaz",
+      "which": "Hansı təşkilata?",
+      "sent": "Mühasibata yazılıb",
+      "sentAbout": "Ay bir dəfə yazılır. Onu yenidən açsanız, yazı özü geri götürülür.",
+      "open": "Mühasibatda aç",
+      "closed": "Bu ay mühasibatda {day} tarixinə qədər bağlanıb. Onu burada açmaq üçün əvvəlcə mühasib açmalıdır.",
+      "file": "Başqa proqram üçün fayl lazımdır?",
+      "changed": "Şöbənin nə ilə məşğul olduğunu dəyişmisiniz. Mühasibatda hələ əvvəlki yazıdır.",
+      "again": "Yenidən yaz"
     }
   },
   "personnelPayroll": {
@@ -57108,7 +57560,14 @@
       "PAYROLL_ADJUSTED": "Bu ayın fərqi artıq növbəti aya yazılıb, ona görə açılmır.",
       "PAYROLL_ORDER_SENT": "Ödəniş tapşırığı artıq təsdiqə gedib. Əvvəlcə onu «Maliyyə»də ləğv edin.",
       "PAYROLL_ORDERS_MADE": "Qaralamalar artıq yaradılıb.",
-      "PAYROLL_FINANCE_FORBIDDEN": "«Maliyyə»yə yazmaq hüququnuz yoxdur."
+      "PAYROLL_FINANCE_FORBIDDEN": "«Maliyyə»yə yazmaq hüququnuz yoxdur.",
+      "PAYROLL_BOOKS_UNITS": "Əvvəlcə hər şöbənin nə ilə məşğul olduğunu yazın",
+      "PAYROLL_BOOKS_CURRENCY": "Kiminsə maaşı manatla deyil. Belə ayı mühasib özü yazır",
+      "PAYROLL_BOOKS_EMPTY": "Bu ayda yazılacaq heç nə yoxdur",
+      "PAYROLL_BOOKS_OFF": "Şirkətdə «Mühasibat» qoşulmayıb",
+      "PAYROLL_BOOKS_ENTITY": "Təşkilatı seçin",
+      "PAYROLL_BOOKS_CLOSED": "Bu ay mühasibatda bağlanıb. Əvvəlcə onu mühasib açmalıdır",
+      "PAYROLL_BOOKS_REFUSED": "Mühasibat yazını qəbul etmədi. Mühasib hesablar planını yoxlasın"
     }
   },
   "payslip": {

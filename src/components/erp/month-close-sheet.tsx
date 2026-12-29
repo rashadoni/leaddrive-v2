@@ -8,7 +8,7 @@ import { Check, FileText, Loader2, LockKeyhole, NotebookText, Play, Printer, Und
 import { BAN_PAGE } from "@/components/erp/change-ban"
 import { ChecksSheet } from "@/components/erp/month-checks"
 import { Bar, Failed, Problems } from "@/components/erp/month-close-parts"
-import { reportAddress, type MonthAnswer, type MonthWork } from "@/components/erp/month-close-state"
+import { outputAddress, reportAddress, type MonthAnswer, type MonthWork } from "@/components/erp/month-close-state"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { MonthField, useMonthName } from "@/components/erp/month-field"
 import { GO } from "@/components/erp/payment-parts"
@@ -47,14 +47,14 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
     >
       <div className="flex justify-end">{looks}</div>
       <Failed text={work.failed} />
-      {calculations && <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm leading-snug" data-testid="month-calculations">{s("noCalculations")}</p>}
+      {calculations && <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm leading-snug" data-testid="month-calculations">{month.operations.some((one) => one.operation === "output_cost") && <><Link href={outputAddress(month)} className={cn("font-semibold hover:underline", GO)} data-testid="calculations-output">{s("outputCalculations")}</Link><br /></>}{s("noCalculations")}</p>}
       <section className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="month-sheet">
         <div className="min-w-0"><Label>{s("month")}</Label><div className="mt-1.5"><MonthField value={month.month} onChange={(next) => work.choose({ month: next })} label={s("month")} testId="sheet-month" disabled={work.busy} /></div></div>
         <div className="min-w-0"><Label htmlFor="month-organization">{t("organization")}</Label><select id="month-organization" value={month.legalEntityId} disabled={work.busy} onChange={(event) => work.choose({ organization: event.target.value })} className="mt-1.5 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" data-testid="sheet-organization">{answer.legalEntities.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}</select></div>
         <div className="min-w-0"><Label>{s("state")}</Label><p className="mt-1.5 flex min-h-10 items-center gap-2 font-semibold" data-testid="sheet-state" data-state={month.state}><Dot state={month.state} /> {s(`states.${month.state}`)}</p></div>
       </section>
       {month.recountFrom && <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold leading-snug" data-testid="sheet-recount">{s("recount", { month: monthName(month.recountFrom) })}</p>}
-      {(work.progress || month.run) && <div className="rounded-xl border bg-card px-4 py-3 text-sm" role="status" data-testid="sheet-progress">{t("progress", work.progress ?? month.run!)}{!work.busy && month.run ? ` · ${month.run.authorName}` : ""}<Bar {...(work.progress ?? month.run!)} /></div>}
+      {(work.progress || month.run) && <div className="rounded-xl border bg-card px-4 py-3 text-sm" role="status" data-testid="sheet-progress">{t("progress", { done: (work.progress ?? month.run!).done, total: (work.progress ?? month.run!).total })}{!work.busy && month.run ? ` · ${month.run.authorName}` : ""}<Bar {...(work.progress ?? month.run!)} /></div>}
       {month.checks && <ChecksSheet checks={month.checks} month={month} now={answer.now} />}
       <section className="rounded-xl border bg-card">
         <ol className="divide-y" data-testid="sheet-operations">

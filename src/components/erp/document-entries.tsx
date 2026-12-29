@@ -77,8 +77,8 @@ const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => p
   return kind ? [{ kind, part, key: part ? `${kind}-${part}` : kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
 })
 
-/** The entries of an invoice in a document that follows it say something else: the goods came back, the price is another. */
-const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"] }
+/** The entries of an invoice in a document that follows it say something else: the goods came back, the price is another; of a month — the product got its real price. */
+const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"], month_operation: ["production.output", "sale.cost", "production.material", "writeoff.cost", "requisition.cost"] }
 function useGroupWords(document: string | undefined) {
   const t = useTranslations("erpWork.entries")
   return useCallback((kind: EntryKind, field: "name" | "short" | "means", part?: EntryPart): string => (part ? t(`ofTwo.${kind === "payment.supplier" ? part : `${part}Ahead`}.${field}` as never) : document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])
@@ -120,16 +120,20 @@ export function useSideWords(document: Movements["document"] | null) {
   const t = useTranslations("erpWork.entries")
   const parts = useTranslations("erpWork.cost")
   const words = useTranslations("erpDocuments")
+  const month = useTranslations("erpWork.monthClose")
   const { day } = useDays(undefined, true)
   const contractOf = useContractWords()
   return (side: EntrySide): RowSide => {
     const batch = side.about.find((one) => one.kind === "batches")?.document
     const own = batch && batch.id === document?.id
+    const ofWorkshop = document?.kind === "month_operation" && Boolean(side.code?.startsWith("202"))
     const dayOf = (one: DocumentGlance) => `${day(one.date)}${one.date.slice(0, 4) === document?.date.slice(0, 4) ? "" : ` ${one.date.slice(0, 4)}`}`
     const amount = side.quantity === null ? "" : `${plainQuantity(side.quantity).replace("-", "−")} ${side.unit}`
     const lines = side.about.flatMap((one): string[] => {
       switch (one.kind) {
-        case "batches": case "itemGroups": case "cashFlowItems": return []
+        // Of a month — whose costs of the workshop these are; elsewhere a group is a word of the table look.
+        case "itemGroups": return ofWorkshop ? [one.text] : []
+        case "batches": case "cashFlowItems": return []
         // Of a payment — the invoice it paid; the document itself is not named to itself.
         case "settlementDocuments": return one.document && one.document.id !== document?.id && one.document.id !== document?.reversed?.id ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
         case "contracts": return [contractOf(one.text)]
@@ -138,6 +142,7 @@ export function useSideWords(document: Movements["document"] | null) {
         default: return [one.text]
       }
     })
+    if (ofWorkshop && !lines.length) lines.push(month("general"))
     if (amount && (batch || side.role === "stock")) lines.push(!batch || own ? amount : parts(batch.kind === "opening" ? "partOpening" : batch.kind === "surplus" ? "partSurplus" : "part", { amount, day: dayOf(batch) }))
     return { code: side.code, name: side.code === null ? t(`roles.${side.role}` as never) : side.code ? side.name : t("emptySide"), lines }
   }

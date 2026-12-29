@@ -820,7 +820,10 @@
     "accountingMonthOpen": "Move the ban date back and open the month for changes",
     "accountingMonthCompare": "Do the balances of the month agree with the previous program",
     "accountingExpressCheck": "Is everything in order in the books of a month",
-    "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse"
+    "warehouseProduction": "The workshop has finished: materials are written off, what is ready comes to the warehouse",
+    "accountingMonthOutput": "See what each product of the month came to",
+    "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
+    "accountingWages": "What is owed to people and the State by month"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1497,7 +1500,10 @@
     "accountingMonthOpen": "Open a closed month",
     "accountingMonthCompare": "Comparison with the previous program",
     "accountingExpressCheck": "Express check",
-    "warehouseProduction": "From the workshop"
+    "warehouseProduction": "From the workshop",
+    "accountingMonthOutput": "Cost of what the workshop made",
+    "warehouseSupply": "What is running out?",
+    "accountingWages": "Wages"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -35523,7 +35529,8 @@
       "Media Cloud": "Media Cloud",
       "Energy & Utilities": "Energy & Utilities",
       "Settings": "Settings",
-      "Accounting": "Accounting"
+      "Accounting": "Accounting",
+      "Warehouse": "Warehouse"
     },
     "groupDesc": {
       "CRM": "Tasks, deals, leads, contacts, companies",
@@ -35545,7 +35552,8 @@
       "Public Sector": "Citizen service events",
       "Media Cloud": "Media and subscription events",
       "Energy & Utilities": "Meter and service events",
-      "Settings": "System configuration events"
+      "Settings": "System configuration events",
+      "Warehouse": "Goods that have to be ordered"
     },
     "kinds": {
       "social_complaint": "A new unhappy post about a brand",
@@ -35656,7 +35664,8 @@
       "bill_consent_asked": "A payment waits for consent",
       "bill_consent_answered": "A payment agreed to or refused",
       "erp_express_check_found": "The check of the books found something new",
-      "erp_express_check_missed": "The night check of the books did not run"
+      "erp_express_check_missed": "The night check of the books did not run",
+      "erp_supply_order": "Goods have to be ordered"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -44902,6 +44911,51 @@
           "text": "The materials are written off and what is ready comes in at the planned price. Wages and power are added when the month is closed."
         },
         "trouble": "Made a mistake? Open the output and press «Correct»: the materials go back and everything is written anew."
+      },
+      "outputCost": {
+        "one": {
+          "name": "Look at the products",
+          "text": "The coloured bar is what a product came to, the grey one below is the plan. Press a product to see what its price is made of."
+        },
+        "two": {
+          "name": "Add what is missing",
+          "text": "The program knows the materials itself. Enter the wages, the wear and the light with “Add a cost”."
+        },
+        "three": {
+          "name": "Close the month",
+          "text": "Then the real price goes to the books. Until then the products stand in stock at the planned one."
+        },
+        "trouble": "Entered a cost by mistake? Press it in the list and mark the entry for deletion, the prices will be counted again."
+      },
+      "supply": {
+        "one": {
+          "name": "Look at the line",
+          "text": "It shows how many days the goods last. The lorry stands at the day new goods come. Red stripes are the days of an empty shelf."
+        },
+        "two": {
+          "name": "How much to order?",
+          "text": "The program offers it: for the road and a month ahead, in whole packs. The quantity may be changed."
+        },
+        "three": {
+          "name": "Send to purchasing",
+          "text": "One request goes. Purchasing makes the order, and the goods move to «On its way»."
+        },
+        "trouble": "Not what you expected? Open the item: there you choose for how many days to keep stock, how long it travels and how many are in a pack."
+      },
+      "wages": {
+        "one": {
+          "name": "Wages come by themselves",
+          "text": "Personnel approve the month and write it into the books with one button. Nothing is typed here."
+        },
+        "two": {
+          "name": "Whom do we owe?",
+          "text": "People and the State. When the bank has paid, the debt here goes down by itself."
+        },
+        "three": {
+          "name": "Whose expense is it?",
+          "text": "It depends on the department: sales, office or workshop. The pay of the workshop goes into the cost of its products."
+        },
+        "trouble": "Is the sum wrong? Let Personnel open the month again: the entry leaves by itself and comes back with the new sum."
       }
     },
     "start": {
@@ -45381,7 +45435,10 @@
         "allDrafts": "All drafts · {count}",
         "incoming": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}",
         "incomingText": "The invoice is loaded: compare the goods, no typing",
-        "receive": "Receive"
+        "receive": "Receive",
+        "supply": "{count, plural, one {# item has to be ordered} other {# items have to be ordered}}",
+        "supplyText": "Or it runs out before the new one comes",
+        "supplyLook": "Look"
       },
       "week": {
         "title": "The week's movement",
@@ -45469,6 +45526,10 @@
         "production": {
           "name": "Receive from the workshop",
           "text": "What is ready, what was used"
+        },
+        "low": {
+          "name": "What is running out?",
+          "text": "A request to purchasing in time"
         }
       }
     },
@@ -46960,7 +47021,9 @@
         "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
         "production_output": "Output of products",
         "production_material": "Materials written off to production",
-        "production_waste": "Returned offcuts taken in"
+        "production_waste": "Returned offcuts taken in",
+        "output_adjust": "Adjustment of the output of products (services)",
+        "cost_adjust": "Adjustment of the cost written off"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47047,6 +47110,33 @@
             "name": "Supplier’s VAT",
             "short": "VAT",
             "means": "changed with the price"
+          }
+        },
+        "month_operation": {
+          "production_output": {
+            "name": "The products got their real price",
+            "short": "difference with the plan",
+            "means": "the planned price is brought to what the products came to"
+          },
+          "sale_cost": {
+            "name": "The share of what was sold",
+            "short": "cost",
+            "means": "the products sold took their part of the difference"
+          },
+          "production_material": {
+            "name": "The share of what went into other products",
+            "short": "materials",
+            "means": "the product went into another one at its real price"
+          },
+          "writeoff_cost": {
+            "name": "The share of what was written off",
+            "short": "write-off",
+            "means": "the products written off took their part of the difference"
+          },
+          "requisition_cost": {
+            "name": "The share of what we took ourselves",
+            "short": "own needs",
+            "means": "what was taken for ourselves changed by its part"
           }
         }
       },
@@ -47420,6 +47510,10 @@
         "bank_out": "{party}: bank payment",
         "cash_in": "{party}: money came to the cash desk",
         "cash_out": "{party}: cash payment"
+      },
+      "wages": {
+        "text": "This is a month of wages written by Personnel. Here it is only read.",
+        "open": "Open Wages"
       }
     },
     "ledger": {
@@ -50190,6 +50284,11 @@
           "name": "Cost of goods",
           "text": "By FIFO it is counted already, the program only checks it",
           "done": "Counted by FIFO, nothing to correct"
+        },
+        "output_cost": {
+          "name": "Cost of the workshop’s products",
+          "text": "The planned price becomes the real one, with wages and light",
+          "done": "The products stand at what they came to"
         }
       },
       "late": "A document of {day} was entered later",
@@ -50240,7 +50339,8 @@
         "recount": "A recount is needed from the period: {month}",
         "operations": {
           "repost": "Documents of the month posted again",
-          "cost_adjustment": "Adjustment of the cost of goods"
+          "cost_adjustment": "Adjustment of the cost of goods",
+          "output_cost": "Closing of accounts 202"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
@@ -50248,11 +50348,15 @@
         "nothing": "The operation is not carried out yet",
         "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
         "ban": "Change ban dates",
-        "cancelMonth": "Cancel the month close"
+        "cancelMonth": "Cancel the month close",
+        "outputCalculations": "Cost of the products released and its calculation"
       },
       "checkedAgain": "It is checked once more",
       "reasons": {
-        "PRICE_REQUIRED": "The document has no price of the goods"
+        "PRICE_REQUIRED": "The document has no price of the goods",
+        "UNFINISHED_OVER": "More unfinished work was entered than was spent",
+        "COSTS_BELOW": "The costs of the group are below zero: check the returned offcuts",
+        "OUTPUT_RESTLESS": "The products go into one another without end, the price cannot be counted"
       },
       "noBooks": "There were no books in {at}",
       "noBooksText": "The books here begin in {month}.",
@@ -50335,7 +50439,8 @@
             "accounts": "Accounts are not set ({count})",
             "books": "Operational data beside the accounts ({count})",
             "vat": "VAT offset ({count})",
-            "returns": "Returns not confirmed on the portal ({count})"
+            "returns": "Returns not confirmed on the portal ({count})",
+            "output": "Output and workshop costs ({count})"
           },
           "do": {
             "negative": "Open the report",
@@ -50343,15 +50448,28 @@
             "money": "Compare",
             "accounts": "Set the missing accounts",
             "books": "Open the report",
-            "vat": "Open"
+            "vat": "Open",
+            "output": "Open"
           }
+        },
+        "output": {
+          "name": "Output and workshop costs",
+          "fine": "The costs are shared by what is ready",
+          "materials": "{count, plural, one {# report} other {# reports}} without materials",
+          "idle": "{names}: nothing was made, the costs go on",
+          "do": "Look",
+          "idleAll": "The general costs went into nothing",
+          "others": "{sum} more stands on the other accounts 202 and will not go into the products"
         }
       },
       "steps": {
         "check": "1. Check",
         "close": "2. Close the month",
         "ban": "3. Ban changes"
-      }
+      },
+      "see": "Look",
+      "progressOf": "{month}: {done} of {total} counted",
+      "general": "General costs of the workshop"
     },
     "monthMoney": {
       "back": "Month close",
@@ -50950,7 +51068,8 @@
         "releases": "{count, plural, one {# output} other {# outputs}}",
         "spent": "of materials went into them",
         "open": "Planned price",
-        "openText": "wages and power are added when the month is closed"
+        "openText": "wages and power are added when the month is closed",
+        "real": "What has it come to so far?"
       },
       "last": {
         "title": "Latest outputs",
@@ -51145,6 +51264,318 @@
         "noLines": "No lines.",
         "whole": "Total",
         "over": "More than ordered ({left} left), more were made"
+      }
+    },
+    "outputCost": {
+      "title": "What did each product come to?",
+      "back": "Month close",
+      "month": "Month",
+      "products": "Made in {at}",
+      "nothing": "The workshop handed nothing over in {at}.",
+      "toWorkshop": "Open “From the workshop to stock”",
+      "plan": "Plan",
+      "planned": "plan {sum}",
+      "more": "Show what it is made of",
+      "less": "Hide",
+      "sorts": {
+        "material": "Materials",
+        "people": "Wages",
+        "other": "The rest",
+        "before": "From last month"
+      },
+      "waste": "{name}, came back to stock",
+      "forAll": "For {quantity}",
+      "sold": "The difference of what was sold goes to the cost of sales. What is left in stock gets the new price.",
+      "spent": "Workshop costs for {of}",
+      "noExpenses": "No costs yet.",
+      "total": "Total",
+      "byHand": "written by hand, {day}",
+      "fromReleases": "from the production reports",
+      "fromBefore": "was left in work",
+      "written": "The real price is in the books",
+      "writtenText": "It stands on the last day of the month",
+      "entries": "What was written to the books?",
+      "toMonth": "Open the month close",
+      "waits": "For now the products stand at the planned price",
+      "waitsText": "The real price is written when you close the month. Until then the figures change with the costs.",
+      "close": "Close {whom}",
+      "restless": "These products go into one another without end: {names}. Their real price cannot be counted. Check the materials in the reports.",
+      "add": {
+        "open": "Add a cost",
+        "what": "What do you add?",
+        "kinds": {
+          "wages": {
+            "name": "Workshop wages",
+            "text": "how much was accrued for the month",
+            "said": "Workshop wages"
+          },
+          "wear": {
+            "name": "Wear of equipment",
+            "text": "depreciation for the month",
+            "said": "Wear of equipment"
+          },
+          "other": {
+            "name": "Something else",
+            "text": "light, rent, repairs"
+          }
+        },
+        "name": "What is it?",
+        "nameHint": "Workshop electricity",
+        "sum": "How much?",
+        "noSum": "Enter the sum",
+        "whose": "For which products?",
+        "all": "For all",
+        "entry": "The entry: workshop cost 202.03.1 from account {credit}.",
+        "save": "Add",
+        "cancel": "Cancel"
+      },
+      "unfinished": {
+        "title": "Is any work unfinished?",
+        "titleSaid": "Unfinished work",
+        "text": "All the costs are shared by what is ready. If something is not finished, enter how much has been spent on it: that sum goes to the next month.",
+        "idle": "{name}: nothing was made, the costs stay for the next month",
+        "idleAll": "General costs: nothing was made, they stay for the next month",
+        "open": "There is unfinished work",
+        "gathered": "{sum} spent",
+        "none": "none",
+        "save": "Save",
+        "notSum": "This is not a sum",
+        "over": "This is more than was spent. Correct the sum.",
+        "goes": "Goes on to the next month"
+      },
+      "sheet": {
+        "output": "Cost of the products released",
+        "account": "Account",
+        "group": "Product group",
+        "gathered": "Costs to share",
+        "unfinished": "In work at the end",
+        "included": "Included in the cost",
+        "product": "Product",
+        "plan": "Planned cost",
+        "coefficient": "Coefficient",
+        "actual": "Actual cost",
+        "difference": "Difference with the plan",
+        "noGroup": "No group (for all products)",
+        "nothing": "Nothing was released this month",
+        "calculation": "Cost calculation",
+        "productOrArticle": "Product, cost item",
+        "material": "Material, cost",
+        "quantity": "Quantity",
+        "price": "Price",
+        "sum": "Sum",
+        "inWork": "Work in progress at the end of the month: {sum}"
+      },
+      "changed": "The costs changed after the closing",
+      "changedText": "Close the month again and the real price will be updated.",
+      "closeAgain": "Close {whom} again"
+    },
+    "supply": {
+      "name": "What is running out?",
+      "back": "Warehouse",
+      "title": "{count, plural, =0 {Nothing has to be ordered today} one {# item has to be ordered today} other {# items have to be ordered today}}",
+      "about": "The program looks at how goods leave and how many days they travel",
+      "more": "Show more",
+      "groups": {
+        "now": {
+          "name": "Order today",
+          "text": "or the shelf will be empty",
+          "none": "Nothing has to be ordered today."
+        },
+        "soon": {
+          "name": "This week",
+          "text": "there is time, keep it in mind",
+          "none": "Nothing to order this week."
+        },
+        "coming": {
+          "name": "On its way",
+          "text": "not offered twice",
+          "none": "Nothing is on its way now."
+        },
+        "enough": {
+          "name": "Enough",
+          "text": "no need to look",
+          "none": "No items with a large stock yet."
+        }
+      },
+      "line": "Lasts {lasts} days.{known, select, yes { New goods come in {arrives} days.} other {}}",
+      "held": "Left <b>{quantity}</b>",
+      "daily": "leaves in a day <b>{quantity}</b>",
+      "empty": "{days, plural, one {the shelf stands empty for # day} other {the shelf stands empty for # days}}",
+      "today": "has to be ordered today",
+      "belowOwn": "below your minimum",
+      "left": "{days, plural, =0 {has to be ordered tomorrow} one {# day left} other {# days left}}",
+      "arrived": "{number}: purchasing took it in, post the receipt",
+      "asked": "{quantity} with purchasing, request {number}",
+      "ordered": "{quantity} on its way, order {number}",
+      "comes": "{quantity} on its way, comes {day}",
+      "take": "Add to the request: {name}",
+      "less": "Less",
+      "moreOf": "More",
+      "howMany": "How much to order: {name}",
+      "packs": "{packs} packs × {size}",
+      "request": {
+        "title": "Refill the warehouse",
+        "name": "Request to purchasing",
+        "list": "List for the supplier",
+        "nothing": "Tick items in the list.",
+        "noSupplier": "No supplier named",
+        "sum": "By the last prices",
+        "sumSome": "By the last prices, some items have none",
+        "send": "Send to purchasing",
+        "mayNot": "The request is sent by a person who has purchasing.",
+        "copy": "Copy the list",
+        "copied": "Copied"
+      },
+      "sent": {
+        "title": "The request is sent",
+        "text": "{number}, {count, plural, one {# item} other {# items}}. Purchasing has been notified.",
+        "open": "Open the request",
+        "once": "While the goods are on their way, they are not offered again.",
+        "steps": {
+          "request": {
+            "name": "Request",
+            "text": "today"
+          },
+          "order": {
+            "name": "Order",
+            "text": "purchasing prepares it"
+          },
+          "road": {
+            "name": "On its way",
+            "text": "the warehouse waits"
+          },
+          "there": {
+            "name": "On the warehouse",
+            "text": "you post the receipt"
+          }
+        }
+      },
+      "card": {
+        "price": "last price {price}",
+        "pack": "{size} in a pack",
+        "unknown": "The supplier and the price are not known yet",
+        "story": "Story of the item",
+        "leaves": "{quantity} leaves in a day",
+        "still": "The item does not leave yet",
+        "weeks": "The last 12 weeks. Counted by the last four",
+        "keep": "For how many days to keep stock?",
+        "keepFor": {
+          "14": "2 weeks",
+          "30": "A month",
+          "45": "1.5 months",
+          "60": "2 months"
+        },
+        "keepOther": "Or your own number:",
+        "days": "days",
+        "road": "{days, plural, =0 {The goods come the same day} one {The goods travel # day} other {The goods travel # days}}",
+        "roadBy": "So long the last orders travelled. You may write your own",
+        "roadNobody": "This item was not ordered through «Purchasing» yet, a week is taken. Write how it is with you",
+        "roadOwn": "Travels",
+        "packOwn": "In a pack",
+        "tell": "We will tell you when {quantity} is left",
+        "tellNothing": "Write how much to keep",
+        "own": "I will write how much to keep",
+        "least": "Order at",
+        "most": "Buy up to",
+        "save": "Save",
+        "saved": "Saved",
+        "held": "there now",
+        "orderAt": "time to order",
+        "fillTo": "bought up to"
+      },
+      "problems": {
+        "days": "Write the days, no more than {max}",
+        "quantity": "Write the quantity",
+        "below": "Not less than «Order at»"
+      },
+      "sheet": {
+        "title": "Stock maintenance settings",
+        "none": "No goods have left the warehouse yet.",
+        "more": "Show more",
+        "heads": {
+          "item": "Item",
+          "held": "In stock",
+          "coming": "On its way",
+          "daily": "Leaves in a day",
+          "lasts": "Lasts, days",
+          "lead": "Delivery time, days",
+          "keep": "Period covered, days",
+          "least": "Minimum stock",
+          "most": "Maximum stock",
+          "order": "To order",
+          "supplier": "Source",
+          "group": "State"
+        }
+      }
+    },
+    "wages": {
+      "name": "Wages",
+      "titleOf": "Wages for {month}",
+      "from": "Came from Personnel on {day}, document {number}. Written by {name}",
+      "about": "Months approved in Personnel: what is owed to people and to the State",
+      "months": "Months",
+      "paid": "paid",
+      "owed": "to be paid",
+      "part": "left of {sum}",
+      "none": {
+        "title": "No month is written yet",
+        "text": "When the pay is approved in Personnel and «Write into the books» is pressed, the month appears here.",
+        "open": "Open the pay in Personnel"
+      },
+      "expense": {
+        "name": "Expense of the company",
+        "text": "pay {gross} and the company's insurance {company}",
+        "parts": {
+          "people": "to people",
+          "state": "to the State",
+          "others": "held by writs and other"
+        }
+      },
+      "people": {
+        "name": "Owed to employees",
+        "text": "{count, plural, one {# person} other {# people}}, take-home pay",
+        "done": "{sum} paid, the debt is closed",
+        "pay": "Pay the employees"
+      },
+      "state": {
+        "name": "Owed to the State",
+        "text": "income tax and insurance",
+        "done": "{sum} paid, the debt is closed",
+        "pay": "Pay a tax or insurance",
+        "which": "Which tax or insurance?",
+        "one": "Pay",
+        "fromPeople": "from employees",
+        "fromCompany": "from the company",
+        "kinds": {
+          "income": "Income tax",
+          "social": "Social insurance (DSMF)",
+          "unemployment": "Unemployment insurance",
+          "medical": "Medical insurance"
+        }
+      },
+      "units": {
+        "title": "By department",
+        "unnamed": "No department named",
+        "people": "{count, plural, one {# person} other {# people}}",
+        "making": "The pay of the workshop goes into the cost of its products when you close the month."
+      },
+      "kinds": {
+        "sales": "sales",
+        "making": "production",
+        "office": "office and management"
+      },
+      "lines": {
+        "show": "Show the entries",
+        "hide": "Hide the entries",
+        "document": "Open the document",
+        "debit": "Debit",
+        "credit": "Credit",
+        "what": "For what",
+        "sum": "Sum, ₼"
+      },
+      "names": {
+        "text": "Names and salaries stay in Personnel. They are seen by whoever has salaries open.",
+        "open": "Who got how much?"
       }
     }
   },
@@ -51671,7 +52102,10 @@
       "PERIOD_CLOSED_UNTIL": "Changes up to {day} are banned. The chief accountant moves the ban date.",
       "BAN_LAST_DAY": "The general date has to be the last day of a month.",
       "MONTH_NOT_DONE": "The month is not closed yet.",
-      "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again."
+      "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again.",
+      "MONTH_ORDER_OF": "Close {month} first: its products are not counted yet.",
+      "UNFINISHED_OVER": "This is more than the workshop spent on this group: {spent} ₼.",
+      "GROUP_NOT_FOUND": "This group is no longer in the list."
     }
   },
   "dealFiles": {
@@ -55314,7 +55748,11 @@
       "PLAN_SUM_REQUIRED": "Write the planned price of the product: without it the output is not posted. If you do not see prices, ask the accountant.",
       "ORDER_OVER": "This is more than is left in the order. If more were made, confirm it.",
       "PRODUCTION_ORDER_NOT_FOUND": "This order of the workshop was not found or is cancelled.",
-      "PROCUREMENT_OFF": "«Purchasing» is not open to you."
+      "PROCUREMENT_OFF": "«Purchasing» is not open to you.",
+      "SUPPLY_RULES": "Check the figures: something is not right",
+      "WAGES_OWNED": "This entry came from Personnel. It changes when the month is opened again there.",
+      "WAGES_NOT_FOUND": "There is no such month in the books.",
+      "WAGES_WRONG": "The sums of the month do not add up. Refresh the pay page in Personnel."
     }
   },
   "erpReports": {
@@ -55553,7 +55991,9 @@
       "opening_budgetOver": "Balances of the section: VAT settlements with the budget",
       "production_output": "Output of products",
       "production_material": "Materials written off to production",
-      "production_waste": "Returned offcuts taken in"
+      "production_waste": "Returned offcuts taken in",
+      "output_adjust": "Adjustment of the output of products (services)",
+      "cost_adjust": "Adjustment of the cost written off"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -56701,6 +57141,18 @@
       "medicalCompany": "Medical, company",
       "writ": "Writs, alimony",
       "held": "Other deductions"
+    },
+    "own": {
+      "about": "The month is written by one document: the expense by department, what is owed to people and to the State. Names and salaries are not passed on.",
+      "send": "Write into the books",
+      "which": "Which organization?",
+      "sent": "Written into the books",
+      "sentAbout": "A month is written once. If it is opened again, the entry is taken back by itself.",
+      "open": "Open in the books",
+      "closed": "The month is closed in the books till {day}. The accountant opens it there first.",
+      "file": "Need a file for another program?",
+      "changed": "You changed what a department does. The books still hold the earlier entry.",
+      "again": "Write again"
     }
   },
   "personnelPayroll": {
@@ -57112,7 +57564,14 @@
       "PAYROLL_ADJUSTED": "The difference of this month stands in a later one, so it cannot be opened.",
       "PAYROLL_ORDER_SENT": "A payment order is on its way already. Cancel it in Finance first.",
       "PAYROLL_ORDERS_MADE": "The drafts exist already.",
-      "PAYROLL_FINANCE_FORBIDDEN": "You may not write to Finance."
+      "PAYROLL_FINANCE_FORBIDDEN": "You may not write to Finance.",
+      "PAYROLL_BOOKS_UNITS": "First say what each department does",
+      "PAYROLL_BOOKS_CURRENCY": "Somebody's pay is not in manats. The accountant writes such a month",
+      "PAYROLL_BOOKS_EMPTY": "There is nothing to write for this month",
+      "PAYROLL_BOOKS_OFF": "The company does not have Accounting",
+      "PAYROLL_BOOKS_ENTITY": "Choose the organization",
+      "PAYROLL_BOOKS_CLOSED": "This month is closed in the books. The accountant opens it first",
+      "PAYROLL_BOOKS_REFUSED": "The books did not take the entry. Ask the accountant to look at the chart of accounts"
     }
   },
   "payslip": {

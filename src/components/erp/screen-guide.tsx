@@ -60,10 +60,14 @@ export const GUIDES = {
   cashBook: ["accounting/cash", "manual", "draft"],
   // Card 039: the VAT of a month.
   vatMonth: ["receive", "vat", "accounting/tax"],
+  // Card 047d: the wages «Кадры» have written.
+  wages: ["kabinet/team", "kabinet/pay", "production"],
   // Card 040: goods that came back, goods that went back, another price.
   returns: ["reversal", "count", "accounting/refund"],
   // Card 047a: what the workshop made, what went into it.
   production: ["production", "count", "receive"],
+  // Card 047c: what runs out soon, how much to order, the request.
+  supply: ["low", "count", "documents"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],
@@ -78,6 +82,8 @@ export const GUIDES = {
   openingStart: ["draft", "count", "organization"],
   // Card 044: the closing of a month.
   monthClose: ["documents", "count", "turnover"],
+  // Card 047b: what each product came to.
+  outputCost: ["production", "accounting/fee", "count"],
   // Card 045: bank and cash beside the statement, the books beside the entries.
   monthMoney: ["accounting/bank", "accounting/cash", "documents"],
   bookCheck: ["accounting/term", "chart", "manual"],
@@ -122,7 +128,8 @@ export function GuideButton({ guide }: { guide: ScreenGuide }) {
   )
 }
 
-const Drawing = ({ name }: { name: string }) => (name.startsWith("accounting/") ? <Picture name={name.slice("accounting/".length)} from="accounting" /> : <Picture name={name} />)
+const FOLDERS = ["accounting", "kabinet"] as const
+const Drawing = ({ name }: { name: string }) => { const from = FOLDERS.find((one) => name.startsWith(`${one}/`)); return from ? <Picture name={name.slice(from.length + 1)} from={from} /> : <Picture name={name} /> }
 
 export function GuidePanel({ guide }: { guide: ScreenGuide }) {
   const t = useTranslations("erpWork.guide")

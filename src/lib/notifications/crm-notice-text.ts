@@ -1220,6 +1220,17 @@ export function expressMissedNotice({ organization, last }: { organization: stri
   })
 }
 
+/** Goods that will run out before new ones come (ERP card 047c): the first three by name, the rest by number. */
+export function supplyOrderNotice({ count, names }: { count: number; names: readonly string[] }): NoticeText {
+  const list = names.slice(0, 3).join(", "), rest = Math.max(0, count - 3)
+  const ru = { one: "товар", few: "товара" }[russianPlural.select(count) as "one" | "few"] ?? "товаров"
+  return say({
+    az: { title: `${count} məhsul sifariş olunmalıdır`, message: `${list}${rest ? ` və daha ${rest}` : ""}. Yoxsa yenisi gələnə qədər qurtarar.` },
+    ru: { title: `${count} ${ru} пора заказать`, message: `${list}${rest ? ` и ещё ${rest}` : ""}. Иначе закончится раньше, чем приедет новый.` },
+    en: { title: `${count} ${count === 1 ? "item has" : "items have"} to be ordered`, message: `${list}${rest ? ` and ${rest} more` : ""}. Or it runs out before the new one comes.` },
+  })
+}
+
 /** Monday's report on what was written about the brands. The letter is in the mail; the notice opens the same week. */
 export function socialWeeklyReportNotice(report: { period: string; total: number; bad: number }): NoticeText {
   const { period, total, bad } = report

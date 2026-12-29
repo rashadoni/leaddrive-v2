@@ -131,6 +131,7 @@
   "src/lib/mtm/merch/catalog.ts -> crm",
   "src/lib/mtm/payroll-finance.ts -> crm",
   "src/lib/mtm/payroll-store.ts -> crm",
+  "src/lib/mtm/payroll-to-books.ts -> books",
   "src/lib/mtm/positions.ts -> crm",
   "src/lib/nav-items.ts -> books",
   "src/lib/nav-items.ts -> people",

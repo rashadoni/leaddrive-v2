@@ -6,8 +6,8 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import type { BookKind } from "@/lib/erp/documents"
 import { monthStateOf, type OperationState } from "@/lib/erp/month-close"
 
-/** In the order of the rule: the program's list, then ours. */
-export const MONTH_CHECKS = ["drafts", "negative", "eqaime", "money", "accounts", "books", "vat", "returns"] as const
+/** In the order of the rule: the program's list, then ours. The last one is of the workshop alone (card 047b, rule D-5.17). */
+export const MONTH_CHECKS = ["drafts", "negative", "eqaime", "money", "accounts", "books", "vat", "returns", "output"] as const
 export type MonthCheckKey = (typeof MONTH_CHECKS)[number]
 /** «look» only warns; «stops» — the month is not «Выполнено» until it is put right; «error» — «Выполнено с ошибками». */
 export type CheckState = "fine" | "look" | "stops" | "error"
@@ -22,7 +22,7 @@ export interface MonthCheck {
   day: string | null
   /** What was found, so many as the screen opens; `count` is all of them. */
   documents: CheckDocument[]
-  /** Goods below zero, or whose books do not agree. */
+  /** Goods below zero, or whose books do not agree; groups of the workshop that spent and made nothing. */
   names: string[]
 }
 export const SHOWN_IN_CHECK = 20

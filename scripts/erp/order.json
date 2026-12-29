@@ -1240,6 +1240,74 @@
    "steps": 9
   },
   {
+   "number": "047f",
+   "slice": 5,
+   "slug": "goods-kept-for-a-customer",
+   "title": "Отложить для клиента",
+   "kind": "work",
+   "after": [
+    "047e"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-621",
+    "u2-B-622",
+    "u2-B-623",
+    "u2-B-624",
+    "u2-B-625",
+    "u2-B-626",
+    "u2-B-627",
+    "u2-B-628"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047g",
+   "slice": 5,
+   "slug": "wholesale-and-retail-prices",
+   "title": "Цены: опт и розница",
+   "kind": "work",
+   "after": [
+    "047f"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-631",
+    "u2-B-632",
+    "u2-B-633",
+    "u2-B-634",
+    "u2-B-635",
+    "u2-B-636",
+    "u2-B-637",
+    "u2-B-638"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047h",
+   "slice": 5,
+   "slug": "equipment-and-its-wear",
+   "title": "Оборудование и износ",
+   "kind": "work",
+   "after": [
+    "047g"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-641",
+    "u2-B-642",
+    "u2-B-643",
+    "u2-B-644",
+    "u2-B-645",
+    "u2-B-646",
+    "u2-B-647",
+    "u2-B-648",
+    "u2-B-649",
+    "u2-B-650"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1275,7 +1343,10 @@
     "048",
     "047c",
     "047d",
-    "047e"
+    "047e",
+    "047f",
+    "047g",
+    "047h"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1296,7 +1367,10 @@
     "047b",
     "047c",
     "047d",
-    "047e"
+    "047e",
+    "047f",
+    "047g",
+    "047h"
    ],
    "parallel_ok": false,
    "rules": [],
