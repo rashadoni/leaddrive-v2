@@ -305,16 +305,16 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, tid("erp-vat-apply")); await h.holdUntil(0.84); await press(p, h, tid("erp-vat-ok")); await h.holdUntil(0.97); },
       },
       {
-        voice: v("Yoxlayaq. Mal qəbul edirik: qəhvə, qaimədə ƏDV ayrıca yazılıb. Sətrin altına baxın: ƏDV malın qiymətinə daxildir. Yüz manatlıq mal anbara yüz on səkkiz manatla girir.",
-          "Проверим. Принимаем товар: кофе, в накладной НДС стоит отдельно. Посмотрите под строками: НДС входит в цену товара. То, что стоит сто манатов, придёт на склад за сто восемнадцать.",
-          "Let us check. We receive goods: coffee, and the invoice shows VAT apart. Look below the lines: the VAT goes into the price of the goods. What costs a hundred manats comes into stock at one hundred and eighteen."),
-        do: async (p, l, h) => { await go(p, "/warehouse/receipts/new", `${tid("usual-parties")} button`); await press(p, h, `${tid("usual-parties")} button:has-text('Kofe')`); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await h.holdUntil(0.34); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await h.holdUntil(0.56); await show(p, h, tid("vat-in-cost")); await h.holdUntil(0.96); },
+        voice: v("Yoxlayaq. Mal qəbul edirik: qəhvə, qaimədə ƏDV ayrıca yazılıb. Son addımda baxın: ƏDV malın qiymətinə daxildir. Yüz manatlıq mal anbara yüz on səkkiz manatla girir. Təsdiqləyirik.",
+          "Проверим. Принимаем товар: кофе, в накладной НДС стоит отдельно. Посмотрите на последнем шаге: НДС входит в цену товара. То, что стоит сто манатов, приходит на склад по сто восемнадцать. Подтверждаем.",
+          "Let us check. We receive goods: coffee, and the invoice shows VAT apart. Look at the last step: the VAT goes into the price of the goods. What costs a hundred manats comes into stock at one hundred and eighteen. We confirm."),
+        do: async (p, l, h) => { await go(p, "/warehouse/receipts/new", `${tid("usual-parties")} button`); await press(p, h, `${tid("usual-parties")} button:has-text('Kofe')`); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await h.holdUntil(0.3); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await h.holdUntil(0.44); await press(p, h, tid("step-next")); await waitFor(p, tid("vat-in-cost")); await show(p, h, tid("vat-in-cost")); await h.holdUntil(0.94); await press(p, h, tid("step-post")); await waitFor(p, tid("document-done")); },
       },
       {
         voice: v("Satışda isə ƏDV yoxdur: qiyməti yazırsınız, müştəri məhz onu ödəyir. ƏDV haqqında heç bir sual verilmir və aylıq ƏDV hesabatı da sizdən istənilmir.",
           "А в продаже НДС нет: пишете цену, и покупатель платит ровно её. Никаких вопросов про НДС программа не задаёт, и месячного отчёта по НДС от вас тоже не ждёт.",
           "In a sale there is no VAT: you write a price and the customer pays exactly that. The program asks nothing about VAT, and it does not expect a monthly VAT report from you either."),
-        do: async (p, l, h) => { await go(p, "/warehouse/sales/new", `${tid("usual-parties")} button`); await press(p, h, `${tid("usual-parties")} button:has-text('Sahil')`); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await h.holdUntil(0.5); await show(p, h, tid("paper-total")); await h.holdUntil(0.96); },
+        do: async (p, l, h) => { await go(p, "/warehouse/sales/new", `${tid("usual-parties")} button`); await press(p, h, `${tid("usual-parties")} button:has-text('Sahil')`); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await h.holdUntil(0.44); await press(p, h, tid("step-next")); await waitFor(p, tid("step-post")); await h.holdUntil(0.6); await show(p, h, tid("document-text")); await h.holdUntil(0.96); },
       },
       {
         voice: v("Sonra ƏDV ödəyicisi olsanız, həmin səhifədə yenidən «ƏDV ödəyirik» seçəcəksiniz. Keçmiş aylar dəyişməyəcək: hər ay öz qaydası ilə qalır.",
