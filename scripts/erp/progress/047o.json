@@ -98,6 +98,15 @@
     "date": "2026-12-29",
     "what": "step",
     "step": 9
+   },
+   {
+    "date": "2026-12-29",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "close",
+    "branch": "erp/047o-balance-sheet-and-profit-report"
    }
   ],
   "steps_done": [
@@ -114,7 +123,7 @@
   "note": {
    "date": "2026-12-29",
    "branch": "erp/047o-balance-sheet-and-profit-report",
-   "steps_at_note": 8,
+   "steps_at_note": 9,
    "steps_done": [
     1,
     2,
@@ -141,6 +150,10 @@
    "rules_waiting": [],
    "blocked": "none",
    "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-29",
+   "branch": "erp/047o-balance-sheet-and-profit-report"
   }
  }
 }
