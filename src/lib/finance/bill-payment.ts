@@ -72,6 +72,8 @@ export type BillPaymentRefusal =
   | "ACCOUNT_CURRENCY"
   /** Its debt is kept in «Бухгалтерия» — a receipt there was made from it — and it is paid there: `details.number`. */
   | "BILL_IN_BOOKS"
+  /** It does not agree with the supplier order it is for, and nobody has said why it may be paid (order-bills.ts). */
+  | "ORDER_MISMATCH"
 
 export class BillPaymentRefused extends Error {
   constructor(readonly code: BillPaymentRefusal, readonly details: Record<string, unknown> = {}) {

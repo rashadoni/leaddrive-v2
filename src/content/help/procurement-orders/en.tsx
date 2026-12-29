@@ -51,6 +51,21 @@ export default function ProcurementOrdersHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="The supplier, the warehouse and the bill">
+        <HelpStep n={1}>
+          <p>Send the order by letter or by a link in <HelpKey>WhatsApp</HelpKey>. The supplier opens it without registering and answers: I confirm, another day, I cannot.</p>
+          <HelpCallout kind="see" label="What you'll see">The answer stands in the block <HelpKey>The supplier's answer</HelpKey>. If they ask for another day, agree with one press. They can attach their invoice there too.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>With «Warehouse»: press <HelpKey>Receive onto the warehouse</HelpKey>, say how many came and which item each is, and prepare the receipt.</p>
+          <HelpCallout kind="see" label="What you'll see">A draft receipt opens. Once you post it, the order is marked by itself. Take the posting back and the mark goes too.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>With «Finance»: add the bill with <HelpKey>Add a bill</HelpKey> or choose one of this supplier's bills.</p>
+          <HelpCallout kind="see" label="What you'll see">The CRM compares what was ordered, what has arrived and what is billed. If they do not agree, the payment waits until another person writes the reason.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">On the expected day itself an order is not late yet. Once that day is over and the goods are not received, the hourly check puts the «Late» mark, and the deal owner, the requester and purchasing are told once.</HelpCallout>
 
       <HelpCallout kind="warning">You can't receive more than was ordered. If the deal changes after sending, the order is flagged «the deal changed — check»: talk to the supplier and press «Checked».</HelpCallout>

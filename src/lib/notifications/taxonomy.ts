@@ -145,6 +145,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // An order a field agent took on his phone (src/lib/pharmacy-orders/agent-orders.ts): «Sifarişlər», read with the deals right.
   phone_order:      "deals",
   purchase_order:   "procurement",
+  procurement_tender: "procurement",
+  procurement_supplier: "procurement",
+  procurement_auction: "procurement",
   purchase_request: "purchase-requests",
   // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
   // worker's own list, where its two buttons are.
@@ -363,6 +366,16 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.offer.declined",         entityType: "purchase_request" },
     { kind: "procurement.offer.all",              entityType: "purchase_request" },
     { kind: "procurement.offer.ended",            entityType: "purchase_request" },
+    { kind: "procurement.tender.ended",            entityType: "procurement_tender" },
+    { kind: "procurement.tender.question",         entityType: "procurement_tender" },
+    { kind: "procurement.tender.pause_over",       entityType: "procurement_tender" },
+    { kind: "procurement.auction.ended",           entityType: "procurement_auction" },
+    { kind: "procurement.paper.sent",              entityType: "procurement_supplier" },
+    { kind: "procurement.paper.expiring",          entityType: "procurement_supplier" },
+    { kind: "procurement.supplier.confirmed",          entityType: "purchase_order" },
+    { kind: "procurement.supplier.other_day",          entityType: "purchase_order" },
+    { kind: "procurement.supplier.refused",            entityType: "purchase_order" },
+    { kind: "procurement.supplier.shipped",            entityType: "purchase_order" },
     { kind: "procurement.order.pending_approval", entityType: "purchase_order" },
     { kind: "procurement.order.approved",         entityType: "purchase_order" },
     { kind: "procurement.order.rejected",         entityType: "purchase_order" },

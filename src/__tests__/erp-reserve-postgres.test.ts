@@ -103,7 +103,7 @@ describe.skipIf(!databaseUrl)("goods kept for a customer, on a real Postgres", (
   let market!: Party
   type Line = [string, string, string?]
   const write = (kind: string, who: Party | null, lines: Line[], more: object = {}) => call(documents.POST(req(`${WAREHOUSE}/documents/${kind}`, "POST", {
-    comment: "", legalEntityId: "firm", warehouseId: "main", ...(who ? { priceMode: "on_top", counterpartyId: who.id, contractId: who.contract } : {}), date: `${today}T01:00:00`, post: true,
+    comment: "", legalEntityId: "firm", warehouseId: "main", ...(who ? { priceMode: "on_top", counterpartyId: who.id, contractId: who.contract } : {}), date: `${today}T00:00:00`, post: true,
     lines: lines.map(([itemId, quantity, price]) => ({ itemId, quantity, ...(who ? { price: price ?? "10", vatRate: "18" } : {}) })), ...more,
   }), ctx({ kind })))
   const receive = async (lines: Line[]) => good<{ document: { id: string } }>(await write("receipt", supplier, lines)).document.id

@@ -60,6 +60,9 @@ const createSchema = z.object({
   items: z.array(itemSchema).max(200).optional(),
   /** Send to purchasing at once (otherwise a draft). */
   submit: z.boolean().optional(),
+  /** Who it is bought for and what kind of purchase it is (lib/procurement/budget). */
+  departmentId: z.string().max(64).optional().nullable(),
+  category: z.string().trim().max(80).optional().nullable(),
 })
 
 export const POST = withRlsAuth("purchase-requests", "write", async (req, { orgId, userId, role }) => {
@@ -92,6 +95,8 @@ export const POST = withRlsAuth("purchase-requests", "write", async (req, { orgI
     return badRequest("Deal lines need the deal", "FOREIGN_LINE")
   }
 
+  if (input.departmentId && !(await prisma.procurementDepartment.findFirst({ where: { id: input.departmentId, organizationId: orgId, isActive: true }, select: { id: true } }))) return badRequest("Unknown department", "UNKNOWN_DEPARTMENT")
+
   const neededBy = input.neededBy ? new Date(input.neededBy) : null
   const title = input.title?.trim() || deal?.name || items[0].name
   const submit = input.submit === true
@@ -109,6 +114,8 @@ export const POST = withRlsAuth("purchase-requests", "write", async (req, { orgI
         neededBy,
         note: input.note?.trim() || null,
         requestedById: userId,
+        departmentId: input.departmentId || null,
+        category: input.category || null,
         items: {
           create: items.map((item, index) => ({
             organizationId: orgId,

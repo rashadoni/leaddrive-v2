@@ -17,13 +17,13 @@ import { pathToFileURL } from "node:url"
 export const OWNER_MONEY = ["finance-forecast", "finance-what-if", "finance-letter", "finance-expenses", "finance-discount", "warehouse-profit"]
 
 /** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books; «Merçendayzinq» — merch-film-seed.mjs. */
-export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment|procurement-suppliers)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : ["mtm-merchandising", "mtm-setup"].includes(lesson) ? "merch" : "personnel")
+export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment|procurement(-[a-z-]+)?)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : ["mtm-merchandising", "mtm-setup"].includes(lesson) ? "merch" : "personnel")
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
- * finance-more-film-seed.mjs, the two of the workshop — workshop-film-seed.mjs, the four of the shelves and the suppliers — shelf-film-seed.mjs. Films that need different things are filmed on different machines of one run.
+ * finance-more-film-seed.mjs, the two of the workshop — workshop-film-seed.mjs, the four of the shelves and the suppliers — shelf-film-seed.mjs, the seven of «Təchizat» — procurement-film-seed.mjs. Films that need different things are filmed on different machines of one run.
  */
-export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-e-qaime-send": "eqsend", "finance-presentation": "eqsend", "finance-trailer": "eqsend", "finance-trailer-analytics": "finance", "warehouse-trailer-analytics": "warehouse", "warehouse-trailer": "shelf", "warehouse-trailer-supply": "shelf", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile", "warehouse-production": "workshop", "warehouse-output-cost": "made", "warehouse-supply": "shelf", "warehouse-labels": "shelf", "warehouse-reserved": "kept", "warehouse-prices": "dearer", "procurement-suppliers": "buying", "accounting-assets": "assets", "accounting-no-vat": "novat", "accounting-accountable": "accountable", "accounting-currency": "abroad", "accounting-landed": "abroad" }
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-e-qaime-send": "eqsend", "finance-presentation": "eqsend", "finance-trailer": "eqsend", "finance-trailer-analytics": "finance", "warehouse-trailer-analytics": "warehouse", "warehouse-trailer": "shelf", "warehouse-trailer-supply": "shelf", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile", "warehouse-production": "workshop", "warehouse-output-cost": "made", "warehouse-supply": "shelf", "warehouse-labels": "shelf", "warehouse-reserved": "kept", "warehouse-prices": "dearer", "procurement-suppliers": "buying", ...Object.fromEntries(["procurement", "procurement-panel", "procurement-orders", "procurement-budgets", "procurement-tenders", "procurement-auctions", "procurement-supplier-card"].map((lesson) => [lesson, "tenders"])), "accounting-assets": "assets", "accounting-no-vat": "novat", "accounting-accountable": "accountable", "accounting-currency": "abroad", "accounting-landed": "abroad" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
@@ -40,7 +40,10 @@ export function filmPlan(lessons, languages) {
   const parts = [], section = sectionOf(all[0])
   if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
   if (new Set(all.map((one) => OWNER_MONEY.includes(one))).size > 1) throw new Error("the films about the owner's money are filmed in a run of their own")
-  if (section === "warehouse") for (const more of new Set(all.map((one) => MORE[one]))) parts.push({ name: parts.length ? `warehouse-${parts.length + 1}` : "warehouse", clock: "", lessons: all.filter((one) => MORE[one] === more) })
+  if (section === "warehouse") for (const more of new Set(all.map((one) => MORE[one]))) {
+    const same = all.filter((one) => MORE[one] === more)
+    for (let i = 0; i < same.length; i += more === "tenders" ? 4 : same.length) parts.push({ name: parts.length ? `warehouse-${parts.length + 1}` : "warehouse", clock: "", lessons: more === "tenders" ? same.slice(i, i + 4) : same })
+  }
   else if (section === "finance" || section === "accounting") {
     for (const more of new Set(all.map((one) => MORE[one]))) {
       const same = all.filter((one) => MORE[one] === more)

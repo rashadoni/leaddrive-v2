@@ -23,7 +23,7 @@ export const LIST_PATH = "scripts/ci/module-boundaries.json"
 /** The first rule that matches names the line; a path no rule names is common. */
 const FILE_RULES = [
   // Used by every line, and only kept in the folder of the one that needed it first.
-  ["common", /^src\/(components\/contracts\/(field-problem|use-leave-guard)|lib\/ticketing\/customer-locale|lib\/(with-)?mobile-(auth|rls)|lib\/crm-commands\/(actor-context|execution-context|errors))\.tsx?$/],
+  ["common", /^src\/(components\/contracts\/(field-problem|use-leave-guard|tax-check-panel)|lib\/ticketing\/customer-locale|lib\/clm\/counterparty-check(-store)?|lib\/(with-)?mobile-(auth|rls)|lib\/crm-commands\/(actor-context|execution-context|errors))\.tsx?$/],
   ["people", /^src\/(lib|components|app\/\(dashboard\)|app\/api\/v[12])\/(mtm|workforce|kabinet)(\/|$)/],
   // «Kabinetim» and a vacancy's page: Personnel's own doors to people without an account.
   ["people", /^src\/(app\/(kabinet|is)|app\/api\/v1\/public\/(kabinet|vacancy))\//],
@@ -31,7 +31,7 @@ const FILE_RULES = [
   ["people", /^src\/(app\/api\/cron|lib\/cron)\/(mtm|workforce)-/],
   ["books", /^src\/(lib|components)\/(erp|procurement|manufacturing|pos)\//],
   ["books", /^src\/app\/(\(dashboard\)|api\/v1)\/(warehouse|accounting|procurement|manufacturing|pos)\//],
-  ["books", /^src\/app\/(supplier|api\/v1\/public\/supplier-offers)\//],
+  ["books", /^src\/app\/(supplier|api\/v1\/public\/supplier-(offers|orders|papers))\//],
   ["books", /^src\/app\/api\/cron\/(erp|procurement)-/],
   ["crm", /^src\/(lib|components)\/(deals|leads|contacts|crm|crm-commands|person-card|cpq|clm|contract-lifecycle|contracts|finance|invoices|payments|inbox|inbox-comments|inbox-learning|calls|call-quality|voice-agent|pharmacy-orders|campaigns|journeys|sequences|surveys|events|loyalty|booking|social|tickets|ticketing|complaints|support|company-mail|unified-profile|leaderboard|b2b-commerce|b2c-commerce|consumer-goods|oms|projects|tasks|boards)\//],
   ["crm", /^src\/app\/(\(dashboard\)|api\/v1)\/(deals|leads|contacts|companies|quotes|contracts|contract-[a-z-]+|finance|invoices|recurring-invoices|inbox|calls|conversation-insights|voip|pharmacy-orders|orders|campaigns|journeys|sequences|surveys|events|loyalty|loyalty-[a-z-]+|bookings|booking-pages|meetings|social|social-monitoring|tickets|complaints|projects|tasks|boards|divisions)\//],

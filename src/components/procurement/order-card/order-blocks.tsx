@@ -4,8 +4,9 @@
 import { useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, Clock, Minus, Pencil, X } from "lucide-react"
+import { BudgetHintLine, PurposeFact } from "@/components/procurement/budget/purpose"
 import { formatQuantity } from "@/components/procurement/format"
-import { Block, priceText, sumText, useCardDays } from "@/components/record-card/look"
+import { Block, PANEL, priceText, sumText, useCardDays } from "@/components/record-card/look"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { dueOf, isClosed, isEditable, type OrderDetail, type OrderEvent, type OrderItem, type OrderStep } from "./model"
@@ -89,6 +90,22 @@ export function OrderApproval({ order, approver }: { order: OrderDetail; approve
   )
 }
 
+/** Whose money it is; before the order is decided — how the budget stands and what is left of it after this order. */
+export function OrderBudget({ order, mayEdit, busy, onSave }: { order: OrderDetail; mayEdit: boolean; busy: boolean; onSave: (next: { departmentId: string | null; category: string | null }) => void }) {
+  const t = useTranslations("procurement.budgets.purpose"), locale = useLocale()
+  const { budget, department } = order
+  if (!department && !mayEdit) return null
+  const after = budget && budget.free !== undefined && budget.sum !== null ? Math.round((budget.free - budget.sum) * 100) / 100 : null
+  return (
+    <div className={cn(PANEL, "grid min-w-0 gap-2.5 p-4 empty:hidden @[640px]:p-5")} data-testid="order-budget">
+      <PurposeFact department={department ?? null} category={order.category ?? null} mayEdit={mayEdit} busy={busy} onSave={onSave} />
+      {budget && <BudgetHintLine hint={budget} chosen />}
+      {order.overBudget?.reason && budget?.currency && <p className="text-sm font-semibold text-red-700 dark:text-red-300 [overflow-wrap:anywhere]" data-testid="order-budget-reason">{t("overSaid", { sum: sumText(order.overBudget.sum, budget.currency, locale), reason: order.overBudget.reason })}</p>}
+      {after !== null && <p className={cn("text-sm font-semibold", after < 0 ? "text-red-700 dark:text-red-300" : "text-muted-foreground")} data-testid="order-budget-after">{t(after < 0 ? "afterOver" : "after", { sum: sumText(Math.abs(after), budget!.currency!, locale) })}</p>}
+    </div>
+  )
+}
+
 export function OrderAbout({ order }: { order: OrderDetail }) {
   const t = useTranslations("procurement.orderCard")
   const tc = useTranslations("procurement.common")
@@ -123,8 +140,11 @@ export function OrderHistory({ order }: { order: OrderDetail }) {
     const data = event.data ?? {}, word = (key: string) => (typeof data[key] === "string" && data[key] ? String(data[key]) : undefined)
     if (event.type === "status" && event.toStatus) return { what: ts.has(event.toStatus) ? ts(event.toStatus as never) : event.toStatus, more: word("comment") }
     if (event.type === "approval") return { what: t(data.decision === "reject" ? "stepRejected" : "stepApproved", { n: Number(data.stepNo ?? 0) }), more: word("comment") }
+    if (event.type === "no_tender") return { what: t("noTender"), more: word("reason") }
     if (event.type === "emailed") return { what: t(data.ok === false ? "mailFailed" : "mailSent"), more: word("to") }
     if (event.type === "delivery_date") return { what: word("to") ? t("newDate", { day: day(word("to")) }) : t("dateGone"), more: word("note") }
+    if (event.type.startsWith("supplier_")) return { what: t.has(`supplier.${event.type.slice(9)}`) ? t(`supplier.${event.type.slice(9) as "confirmed" | "other_day" | "refused" | "shipped" | "file"}`, { day: word("to") ? day(word("to")) : "" }) : event.type, more: [word("contact"), word("note") ?? word("name")].filter(Boolean).join(": ") || undefined }
+    if (event.type === "receipt_undone") return { what: t("receiptUndone") }
     if (event.type === "receipt") {
       const items = Array.isArray(data.items) ? data.items as { itemId: string; quantity: number }[] : []
       const came = items.flatMap((one) => { const item = names.get(one.itemId); return item ? [`${item.name}: ${formatQuantity(one.quantity, locale)}${item.unit ? ` ${item.unit}` : ""}`] : [] })

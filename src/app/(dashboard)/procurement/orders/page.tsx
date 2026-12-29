@@ -2,16 +2,14 @@
 
 /** Purchase orders (docs/sales-procurement/README.md, tasks 3.3–3.6). */
 import { useCallback, useEffect, useRef, useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { Loader2, PackageCheck } from "lucide-react"
 import { toast } from "sonner"
 import { OrderStatusBadge, LateBadge } from "@/components/procurement/status-badge"
-import { formatDay, formatMoney } from "@/components/procurement/format"
+import { sumText } from "@/components/record-card/look"
+import { formatDay } from "@/components/procurement/format"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { StatusTabs } from "@/components/procurement/status-tabs"
+import { LIST, ListEmpty, ListHead, ListPills, ListTile, ListWaits, useTab } from "@/components/procurement/lists/parts"
 import { HelpButton } from "@/components/help/help-button"
 
 interface OrderRow {
@@ -36,14 +34,13 @@ export default function PurchaseOrdersPage() {
   const tc = useTranslations("procurement.common")
   const ts = useTranslations("procurement.common.orderStatus")
   const locale = useLocale()
-  const router = useRouter()
   const { data: session } = useSession()
   const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
   const seesPrices = checkPermission(role, "procurement-costs", "read")
 
   const [rows, setRows] = useState<OrderRow[]>([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<Tab>("open")
+  const [tab, setTab] = useTab<Tab>(TABS, "open")
   const reads = useRef(0)
 
   const load = useCallback(async () => {
@@ -69,57 +66,18 @@ export default function PurchaseOrdersPage() {
   const tabLabel = (value: Tab) => (value === "open" ? t("openOnly") : value === "late" ? t("lateOnly") : value === "all" ? tc("all") : ts(value))
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <PackageCheck className="h-7 w-7 text-orange-600" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{t("title")} <HelpButton slug="procurement-orders" variant="label" /></h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-        </div>
-      </div>
-
-      <StatusTabs tabs={TABS.map((value) => ({ id: value, label: tabLabel(value) }))} value={tab} onChange={setTab} />
-
-      {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">{t("empty")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t("emptyHint")}</p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{tc("number")}</th>
-                <th className="px-4 py-2 font-medium">{tc("supplier")}</th>
-                <th className="px-4 py-2 font-medium">{tc("deal")}</th>
-                <th className="px-4 py-2 font-medium">{tc("status")}</th>
-                <th className="px-4 py-2 font-medium">{tc("expected")}</th>
-                {seesPrices && <th className="px-4 py-2 text-right font-medium">{tc("total")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => router.push(`/procurement/orders/${row.id}`)}>
-                  <td className="px-4 py-2 font-medium tabular-nums">
-                    <Link href={`/procurement/orders/${row.id}`} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{row.number}</Link>
-                    {row.request && <div className="text-xs text-muted-foreground">{row.request.number}</div>}
-                  </td>
-                  <td className="px-4 py-2">{row.supplier.name}</td>
-                  <td className="px-4 py-2">
-                    {row.deal ? <Link href={`/deals/${row.deal.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{row.deal.name}</Link> : "—"}
-                    {row.dealChangedAt && <div className="text-xs text-red-600">{tc("dealChanged")}</div>}
-                  </td>
-                  <td className="px-4 py-2"><div className="flex flex-wrap items-center gap-1"><OrderStatusBadge status={row.status} />{row.late && <LateBadge />}</div></td>
-                  <td className="px-4 py-2">{formatDay(row.expectedDeliveryAt, locale)}</td>
-                  {seesPrices && <td className="px-4 py-2 text-right tabular-nums">{formatMoney(row.totalAmount, row.currency, locale)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4 py-4" data-testid="orders-page">
+      <ListHead picture="accounting/carriage" title={t("title")} text={t("subtitle")} side={<HelpButton slug="procurement-orders" variant="label" />} />
+      <ListPills label={tc("status")} tabs={TABS.map((value) => ({ id: value, label: tabLabel(value) }))} value={tab} onChange={setTab} />
+      {loading ? <ListWaits /> : rows.length === 0 ? <ListEmpty picture="accounting/carriage" title={t("empty")} text={t("emptyHint")} /> : (
+        <ul className={LIST}>{rows.map((row) => (
+          <li key={row.id}><ListTile
+            testId={`order-${row.id}`} href={`/procurement/orders/${row.id}`} hot={row.late} over={[row.number, row.request?.number].filter(Boolean).join(" · ")} name={row.supplier.name}
+            side={<><OrderStatusBadge status={row.status} />{row.late && <LateBadge />}</>}
+            lines={<>{row.deal && <span className="[overflow-wrap:anywhere]">{row.deal.name}</span>}{row.dealChangedAt && <span className="font-semibold text-red-700 dark:text-red-400">{tc("dealChanged")}</span>}{row.expectedDeliveryAt && <span>{tc("expected")}: {formatDay(row.expectedDeliveryAt, locale)}</span>}</>}
+            foot={seesPrices ? <b className="text-lg tabular-nums">{sumText(Number(row.totalAmount ?? 0), row.currency, locale)}</b> : <span />}
+          /></li>
+        ))}</ul>
       )}
     </div>
   )

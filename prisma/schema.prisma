@@ -5864,6 +5864,12 @@ model Bill {
   /// Made by a monthly payment for one of its days (src/lib/finance/pay/monthly.ts).
   monthlyBillId   String?
   monthlyOn       DateTime? @db.Date
+  /// The supplier order it is for (src/lib/finance/order-bills.ts), and who let it be paid although the two do not agree, why and by how much.
+  purchaseOrderId String?
+  orderOkAt       DateTime?
+  orderOkBy       String?
+  orderOkReason   String?
+  orderOkExcess   Decimal?  @db.Decimal(18, 4)
 
   payments BillPayment[]
   files    BillFile[]
@@ -5874,6 +5880,7 @@ model Bill {
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([organizationId, vendorId])
+  @@index([organizationId, purchaseOrderId])
   @@map("bills")
 }
 
@@ -26790,6 +26797,10 @@ model PurchaseRequest {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  /// Who it is bought for and what kind of purchase it is: the order takes both, and its budget is found by them.
+  departmentId String?
+  category     String?
+
   items  PurchaseRequestItem[]
   quotes SupplierQuote[]
   orders PurchaseOrder[]
@@ -26916,6 +26927,8 @@ model ProcurementFile {
   requestId      String?
   inviteId       String?
   quoteId        String?
+  orderId        String?
+  paperId        String?
   fileName       String   @unique
   originalName   String
   fileSize       Int
@@ -26927,6 +26940,8 @@ model ProcurementFile {
   @@index([organizationId, requestId])
   @@index([organizationId, inviteId])
   @@index([organizationId, quoteId])
+  @@index([organizationId, orderId])
+  @@index([organizationId, paperId])
   @@map("procurement_files")
 }
 
@@ -26972,6 +26987,15 @@ model PurchaseOrder {
   dealChangedAt      DateTime?
   note               String?
   cancelReason       String?
+  /// The supplier's own page of the order (`/supplier/order/<token>`) and what they said there: confirmed | other_day | refused.
+  supplierToken      String?          @unique
+  supplierOpenedAt   DateTime?
+  supplierAnswer     String?
+  supplierAnsweredAt DateTime?
+  supplierDay        DateTime?        @db.Date
+  supplierContact    String?
+  supplierNote       String?
+  shippedAt          DateTime?
   createdById        String?
   submittedAt        DateTime?
   approvedAt         DateTime?
@@ -26979,6 +27003,17 @@ model PurchaseOrder {
   receivedAt         DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
+
+  departmentId       String?
+  category           String?
+  /// Chosen when it is sent for approval, with its sum in the company's currency; no sum — the rate was not known (lib/procurement/budget).
+  budgetId           String?
+  budgetAmount       Decimal?         @db.Decimal(18, 2)
+  /// How good the goods were: 1 bad, 2 so-so, 3 good.
+  qualityMark        Int?
+  qualityNote        String?
+  qualityAt          DateTime?
+  qualityById        String?
 
   items     PurchaseOrderItem[]
   approvals PurchaseOrderApprovalStep[]
@@ -26988,6 +27023,7 @@ model PurchaseOrder {
   @@index([organizationId, status])
   @@index([organizationId, dealId])
   @@index([organizationId, supplierId])
+  @@index([organizationId, budgetId])
   @@map("purchase_orders")
 }
 
@@ -27006,10 +27042,294 @@ model PurchaseOrderItem {
   unitPrice        Decimal              @db.Decimal(18, 4)
   total            Decimal              @db.Decimal(18, 4)
   receivedQuantity Decimal              @default(0) @db.Decimal(18, 4)
+  /// The item of the warehouse, and how much of `receivedQuantity` came by posted «Поступление» (lib/procurement/stock-receipt.ts).
+  productId        String?
+  stockQuantity    Decimal              @default(0) @db.Decimal(18, 4)
   sortOrder        Int                  @default(0)
 
   @@index([organizationId, orderId])
   @@map("purchase_order_items")
+}
+
+/// A sealed tender: an asking of prices (`SupplierInquiry`, kind `sealed`) whose answers nobody reads before its last minute (lib/procurement/tender).
+model ProcurementTender {
+  id             String    @id @default(cuid())
+  organizationId String
+  inquiryId      String    @unique
+  requestId      String
+  seq            Int
+  title          String
+  /// collecting | waiting (the time is over, not opened) | empty | opened | decided | done | cancelled
+  stage          String    @default("collecting")
+  lots           Json
+  criteria       Json
+  currency       String
+  pauseDays      Int       @default(3)
+  openedAt       DateTime?
+  openedById     String?
+  decidedAt      DateTime?
+  decidedById    String?
+  pauseUntil     DateTime?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, requestId])
+  @@map("procurement_tenders")
+}
+
+model ProcurementTenderBid {
+  id             String    @id @default(cuid())
+  organizationId String
+  tenderId       String
+  inviteId       String    @unique
+  /// The answer under the organization's key; `seal` is its fingerprint, which the supplier has in their letter.
+  sealed         String
+  seal           String
+  sealedAt       DateTime
+  times          Int       @default(1)
+  openedAt       DateTime?
+  offer          Json?
+  /// One unit of the offer's currency in the tender's, on the day of the opening; null — not known.
+  rate           Decimal?  @db.Decimal(18, 6)
+  outAt          DateTime?
+  outById        String?
+  outReason      String?
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_bids")
+}
+
+model ProcurementTenderQuestion {
+  id             String    @id @default(cuid())
+  organizationId String
+  tenderId       String
+  /// Who asked: never shown to the other suppliers. Empty — a word of the company to all.
+  inviteId       String?
+  question       String?
+  askedAt        DateTime
+  answer         String?
+  answeredAt     DateTime?
+  answeredById   String?
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_questions")
+}
+
+model ProcurementTenderScore {
+  id             String   @id @default(cuid())
+  organizationId String
+  tenderId       String
+  bidId          String
+  criterionId    String
+  personId       String
+  stars          Int
+  updatedAt      DateTime @updatedAt
+
+  @@unique([bidId, criterionId, personId])
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_scores")
+}
+
+model ProcurementTenderAward {
+  id             String  @id @default(cuid())
+  organizationId String
+  tenderId       String
+  lotId          String
+  /// Empty — nobody got the lot, and `reason` says why.
+  bidId          String?
+  reason         String?
+  orderId        String?
+
+  @@unique([tenderId, lotId])
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_awards")
+}
+
+model ProcurementTenderEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  tenderId       String
+  kind           String
+  actorId        String?
+  data           Json?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_events")
+}
+
+/// A reverse auction (lib/procurement/auction). Its end is the `dueAt` of its asking. The keys are in the migration.
+model ProcurementAuction {
+  id             String    @id @default(cuid())
+  organizationId String
+  inquiryId      String    @unique
+  requestId      String
+  seq            Int
+  title          String
+  currency       String
+  startAt        DateTime
+  stepPct        Decimal   @db.Decimal(5, 2)
+  extendMinutes  Int       @default(5)
+  extended       Int       @default(0)
+  /// set | decided | cancelled
+  status         String    @default("set")
+  winnerInviteId String?
+  reason         String?
+  orderId        String?
+  closedAt       DateTime?
+  closedById     String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, requestId])
+  @@map("procurement_auctions")
+}
+
+/// Append-only (trigger): what was bid was bid.
+model ProcurementAuctionBid {
+  id             String   @id @default(cuid())
+  organizationId String
+  auctionId      String
+  inviteId       String
+  total          Decimal  @db.Decimal(18, 2)
+  items          Json
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, auctionId])
+  @@map("procurement_auction_bids")
+}
+
+/// What the company knows of a supplier (lib/procurement/supplier-card). The keys are in the migration.
+model ProcurementSupplier {
+  id              String    @id @default(cuid())
+  organizationId  String
+  supplierId      String
+  /// approved | closed; empty — nobody has decided yet.
+  decision        String?
+  decisionReason  String?
+  decidedAt       DateTime?
+  decidedById     String?
+  /// The supplier's own page for their papers (`/supplier/papers/<token>`).
+  papersToken     String?   @unique
+  papersLang      String    @default("az")
+  papersAskedAt   DateTime?
+  papersAskedById String?
+  papersEmailedAt DateTime?
+  papersOpenedAt  DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([organizationId, supplierId])
+  @@map("procurement_suppliers")
+}
+
+model ProcurementSupplierPaper {
+  id             String    @id @default(cuid())
+  organizationId String
+  supplierId     String
+  /// registration | tax | licence | certificate | bank | contract | other
+  kind           String
+  name           String    @default("")
+  wantedAt       DateTime?
+  sentAt         DateTime?
+  bySupplier     Boolean   @default(false)
+  validUntil     DateTime? @db.Date
+  acceptedAt     DateTime?
+  acceptedById   String?
+  refusedReason  String?
+  expiryToldAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([organizationId, supplierId, kind, name], map: "procurement_supplier_papers_one_key")
+  @@index([validUntil])
+  @@map("procurement_supplier_papers")
+}
+
+/// One standing price of a thing with a supplier (partial unique index); a new one closes the former.
+model ProcurementAgreedPrice {
+  id             String    @id @default(cuid())
+  organizationId String
+  supplierId     String
+  name           String
+  unit           String?
+  productId      String?
+  price          Decimal   @db.Decimal(18, 4)
+  currency       String
+  validUntil     DateTime  @db.Date
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  closedAt       DateTime?
+
+  @@index([organizationId, supplierId])
+  @@map("procurement_agreed_prices")
+}
+
+/// Budgets of purchasing (lib/procurement/budget). The keys are in the migration.
+model ProcurementDepartment {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  isActive       Boolean  @default(true)
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  @@map("procurement_departments")
+}
+
+model ProcurementBudget {
+  id             String   @id @default(cuid())
+  organizationId String
+  departmentId   String
+  /// Empty — every purchase of the department that has no budget of its own category.
+  category       String   @default("")
+  periodStart    DateTime @db.Date
+  periodEnd      DateTime @db.Date
+  amount         Decimal  @db.Decimal(18, 2)
+  currency       String
+  warnPct        Int      @default(80)
+  /// ask — an order above it needs a reason; warn — it only says so.
+  onOver         String   @default("ask")
+  status         String   @default("open")
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, departmentId])
+  @@map("procurement_budgets")
+}
+
+model ProcurementBudgetEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  budgetId       String
+  /// created | amount | carried_in | carried_out | closed | reopened | over
+  kind           String
+  actorId        String?
+  was            Decimal? @db.Decimal(18, 2)
+  amount         Decimal? @db.Decimal(18, 2)
+  reason         String?
+  orderId        String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, budgetId])
+  @@map("procurement_budget_events")
+}
+
+/// A «Поступление» made from a supplier order: posted, it marks what has arrived. The keys are in the migration.
+model PurchaseOrderReceipt {
+  organizationId String
+  documentId     String
+  orderId        String
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, documentId])
+  @@index([organizationId, orderId])
+  @@map("purchase_order_receipts")
 }
 
 model PurchaseOrderApprovalStep {
