@@ -66,6 +66,15 @@ export function personName(raw: string | null): string | null {
     .join(" ")
 }
 
+/**
+ * The city a legal address names itself: «AZ1000, BAKI ŞƏHƏRİ  SƏBAİL RAYONU, …» → «Bakı», «Gəncə ş., …» → «Gəncə».
+ * An address that names no city (a village, a district) answers null: nothing is guessed.
+ */
+export function cityOfAddress(address: string | null): string | null {
+  const city = address?.match(/(?<!\p{L})(\p{L}{3,})\s+(?:şəhəri|ŞƏHƏRİ|Şəhəri|ş\.|Ş\.)/u)?.[1]
+  return city ? personName(city) : null
+}
+
 /** The registry's answer, read field by field. Null when it found no legal entity. */
 export function readTaxpayer(voen: string, body: unknown): TaxpayerCard | null {
   const list = (body as { taxpayers?: unknown })?.taxpayers

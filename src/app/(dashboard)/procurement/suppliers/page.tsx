@@ -13,11 +13,9 @@ import { Loader2, Plus, Search, Truck, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { StatusTabs } from "@/components/procurement/status-tabs"
+import { SupplierCreateDialog } from "@/components/procurement/supplier-create-dialog"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
 import { HelpButton } from "@/components/help/help-button"
 
@@ -34,8 +32,6 @@ interface SupplierRow {
 
 type StatusTab = "active" | "inactive" | "all"
 
-const EMPTY_FORM = { name: "", voen: "", director: "", phone: "", email: "", website: "", address: "", city: "", description: "" }
-
 export default function SuppliersPage() {
   const t = useTranslations("procurement.suppliers")
   const { data: session } = useSession()
@@ -48,8 +44,6 @@ export default function SuppliersPage() {
   const [search, setSearch] = useState("")
   const [tab, setTab] = useState<StatusTab>("active")
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [saving, setSaving] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const ti = useTranslations("excelImport")
   const reads = useRef(0)
@@ -82,42 +76,6 @@ export default function SuppliersPage() {
     const timer = setTimeout(() => { void load() }, 250)
     return () => clearTimeout(timer)
   }, [load])
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!form.name.trim()) {
-      toast.error(t("nameRequired"))
-      return
-    }
-    setSaving(true)
-    try {
-      const res = await fetch("/api/v1/procurement/suppliers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(body?.code === "INVALID_VOEN" ? t("invalidVoen") : t("createFailed"))
-        return
-      }
-      toast.success(t("created"))
-      setOpen(false)
-      setForm(EMPTY_FORM)
-      void load()
-    } catch {
-      toast.error(t("createFailed"))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const field = (key: keyof typeof EMPTY_FORM, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`supplier-${key}`}>{label}</Label>
-      <Input id={`supplier-${key}`} value={form[key]} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} {...props} />
-    </div>
-  )
 
   const TABS: { id: StatusTab; label: string }[] = [
     { id: "active", label: t("activeTab") },
@@ -199,35 +157,7 @@ export default function SuppliersPage() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next) }} widthClassName="max-w-[44rem]">
-        <form onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>{t("add")}</DialogTitle>
-          </DialogHeader>
-          <DialogContent>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">{field("name", t("name"), { required: true, maxLength: 200, autoFocus: true })}</div>
-              {field("voen", t("voen"), { inputMode: "numeric", maxLength: 12 })}
-              {field("director", t("director"), { maxLength: 200 })}
-              {field("phone", t("phone"), { type: "tel", maxLength: 60 })}
-              {field("email", t("email"), { type: "email", maxLength: 200 })}
-              {field("website", t("website"), { maxLength: 300 })}
-              {field("city", t("city"), { maxLength: 120 })}
-              <div className="sm:col-span-2">{field("address", t("address"), { maxLength: 500 })}</div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="supplier-description">{t("notes")}</Label>
-                <Textarea id="supplier-description" rows={3} maxLength={2000} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
-              </div>
-            </div>
-          </DialogContent>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>{t("cancel")}</Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("saving")}</> : t("save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </Dialog>
+      <SupplierCreateDialog open={open} onOpenChange={setOpen} onCreated={() => { void load() }} />
       <ExcelImportDialog open={importOpen} onOpenChange={setImportOpen} entity="suppliers" onImported={() => { void load() }} />
     </div>
   )

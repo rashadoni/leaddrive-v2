@@ -9,7 +9,9 @@
  *     the list and cannot add one;
  *   - a supplier never shows up in the customer list of companies, and the
  *     supplier list shows only this organization's suppliers;
- *   - a malformed VÖEN is refused before anything is written.
+ *   - a malformed VÖEN is refused before anything is written;
+ *   - «Təchizatçı əlavə et» by VÖEN (owner 2026-12-29): the supplier this organization already has is told without
+ *     asking the tax registry, somebody else's never, and the question itself writes nothing.
  *
  * The real handlers run with the real `requireAuth`, the real RLS wrappers and
  * the real Prisma client over a scratch database built from schema.prisma; the
@@ -47,6 +49,16 @@ const scratch = vi.hoisted(() => {
 
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 
+/** The station's relay to the tax registry: what was asked, and what it answers. */
+const relay = vi.hoisted(() => ({ asked: [] as string[], answer: null as null | (() => Response) }))
+
+vi.mock("@/lib/voip/fanum-pbx-control-transport", () => ({
+  secureFanumPbxControlFetch: async (_input: string | URL, init?: RequestInit) => {
+    relay.asked.push(JSON.parse(String(init?.body)).tin)
+    if (!relay.answer) throw new Error("connect ETIMEDOUT")
+    return relay.answer()
+  },
+}))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => {
   const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
@@ -103,6 +115,7 @@ pgDescribe("suppliers on a real Postgres", () => {
   let bypass!: typeof import("@/lib/rls-context").runWithRlsBypass
   let listSuppliers!: typeof import("@/app/api/v1/procurement/suppliers/route").GET
   let addSupplier!: typeof import("@/app/api/v1/procurement/suppliers/route").POST
+  let askByVoen!: typeof import("@/app/api/v1/procurement/suppliers/by-voen/route").POST
   let listCompanies!: typeof import("@/app/api/v1/companies/route").GET
 
   beforeAll(async () => {
@@ -115,6 +128,7 @@ pgDescribe("suppliers on a real Postgres", () => {
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     ;({ GET: listSuppliers, POST: addSupplier } = await import("@/app/api/v1/procurement/suppliers/route"))
+    askByVoen = (await import("@/app/api/v1/procurement/suppliers/by-voen/route")).POST
     listCompanies = (await import("@/app/api/v1/companies/route")).GET
     const tenants = [
       { id: BUYER, modules: { crm: true, sales: true, procurement: true, settings: true } },
@@ -140,6 +154,8 @@ pgDescribe("suppliers on a real Postgres", () => {
   beforeEach(async () => {
     await bypass(() => prisma.auditLog.deleteMany({}))
     await bypass(() => prisma.company.deleteMany({}))
+    relay.asked = []
+    relay.answer = null
   })
 
   async function add(orgId: string, role: string, body: Record<string, unknown>) {
@@ -232,5 +248,75 @@ pgDescribe("suppliers on a real Postgres", () => {
     expect(res.status).toBe(400)
     expect((await res.json()).code).toBe("INVALID_VOEN")
     expect(await companiesOf(BUYER)).toEqual([])
+  })
+
+  describe("a supplier by its VÖEN", () => {
+    const VOEN = "1700000001"
+    const card = (more: Record<string, unknown> = {}) => () => new Response(JSON.stringify({
+      taxpayers: [{
+        tin: VOEN, active: true, vatPayer: true,
+        legalTaxpayerStatus: { name: "«NÜMUNƏ TƏCHİZAT» MMC", legitimate: "ƏLİ NÜMUNƏLİ VÜQAR OĞLU", legalAddress: "AZ1000, BAKI ŞƏHƏRİ  SƏBAİL RAYONU, ev.1" },
+        ...more,
+      }],
+    }), { status: 200 })
+    const ask = async (orgId: string, role: string, body: unknown) => {
+      signIn(orgId, role)
+      return askByVoen(request(`${SUPPLIERS_URL}/by-voen`, "POST", body))
+    }
+
+    it("answers with the registry's card, and writes nothing", async () => {
+      relay.answer = card()
+      const res = await ask(BUYER, "procurement", { voen: "170 000 0001" })
+      expect(res.status).toBe(200)
+      expect((await res.json()).data).toEqual({
+        supplier: null, company: null, problem: null,
+        card: { name: "«NÜMUNƏ TƏCHİZAT» MMC", director: "Əli Nümunəli Vüqar oğlu", address: "AZ1000, BAKI ŞƏHƏRİ SƏBAİL RAYONU, ev.1", city: "Bakı", active: true, vatPayer: true },
+      })
+      expect(relay.asked).toEqual([VOEN])
+      expect(await companiesOf(BUYER)).toEqual([])
+    })
+
+    it("tells the supplier this organization already has and does not ask the registry; a second card asks it", async () => {
+      relay.answer = card()
+      await bypass(() => prisma.company.createMany({
+        data: [
+          { id: "old-card", organizationId: BUYER, name: "Nümunə Təchizat (köhnə)", category: "supplier", status: "inactive", voen: VOEN, createdAt: new Date("2026-01-01T00:00:00Z") },
+          { id: "card-in-use", organizationId: BUYER, name: "Nümunə Təchizat", category: "supplier", status: "active", voen: VOEN },
+        ],
+      }))
+      const told = (await (await ask(BUYER, "procurement", { voen: VOEN })).json()).data
+      expect(told).toEqual({ supplier: { id: "card-in-use", name: "Nümunə Təchizat", active: true }, company: null, card: null, problem: null })
+      expect(relay.asked).toEqual([])
+      const second = (await (await ask(BUYER, "procurement", { voen: VOEN, again: true })).json()).data
+      expect(second).toMatchObject({ supplier: null, card: { name: "«NÜMUNƏ TƏCHİZAT» MMC" } })
+      expect(relay.asked).toEqual([VOEN])
+    })
+
+    it("names the same company among the clients, and never another organization's", async () => {
+      relay.answer = card()
+      await bypass(() => prisma.company.createMany({
+        data: [
+          { id: "client-card", organizationId: BUYER, name: "Nümunə Müştəri", category: "client", voen: VOEN },
+          { id: "foreign", organizationId: PLAIN, name: "Somebody else's supplier", category: "supplier", voen: VOEN },
+        ],
+      }))
+      const told = (await (await ask(BUYER, "procurement", { voen: VOEN })).json()).data
+      expect(told).toMatchObject({ supplier: null, company: { id: "client-card", name: "Nümunə Müştəri" }, card: { city: "Bakı" } })
+    })
+
+    it("says apart «no such company» and «the registry is not answering»", async () => {
+      relay.answer = () => new Response(JSON.stringify({ debug: "tax_payer_not_found" }), { status: 404 })
+      expect((await (await ask(BUYER, "manager", { voen: VOEN })).json()).data).toEqual({ supplier: null, company: null, card: null, problem: "NOT_FOUND" })
+      relay.answer = null
+      expect((await (await ask(BUYER, "manager", { voen: VOEN })).json()).data).toEqual({ supplier: null, company: null, card: null, problem: "UNAVAILABLE" })
+    })
+
+    it("is for those who add suppliers, in an organization with the module, and only for ten digits", async () => {
+      relay.answer = card()
+      for (const role of ["sales", "finance", "support", "viewer"]) expect((await ask(BUYER, role, { voen: VOEN })).status, role).toBe(403)
+      expect((await ask(PLAIN, "admin", { voen: VOEN })).status).toBe(403)
+      expect((await ask(BUYER, "admin", { voen: "12345" })).status).toBe(400)
+      expect(relay.asked).toEqual([])
+    })
   })
 })
