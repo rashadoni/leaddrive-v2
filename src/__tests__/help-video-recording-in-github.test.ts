@@ -396,6 +396,16 @@ describe("who films what", () => {
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer|buying) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
   })
 
+  // 2026-12-29: the run chose the company by the first letters of the lesson, did not know «procurement-» and filmed the page of
+  // another company, where nothing the voice names is on the screen — and the run itself was green.
+  it("the run opens the company the plan names, for every lesson it films", async () => {
+    const rule = /^ {2}SECTION: \$\{\{ (.+) \}\}$/m.exec(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"))![1]
+    const chosen = new Function("lesson", `return ${rule.replace(/startsWith\(inputs\.lessons, ('[^']+')\)/g, "lesson.startsWith($1)")}`) as (lesson: string) => string
+    const lessons = Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-") || sectionOf(name) !== "personnel")
+    expect(lessons.length).toBeGreaterThan(50)
+    expect(lessons.filter((name) => chosen(name) !== sectionOf(name))).toEqual([])
+  })
+
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {
     const lessons = await every()
     for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)

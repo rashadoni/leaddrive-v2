@@ -75,7 +75,7 @@ concurrency:
 env:
   LESSONS: ${{ inputs.lessons }}
   LANGUAGES: ${{ inputs.languages }}
-  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || startsWith(inputs.lessons, 'mtm-') && 'merch' || 'personnel' }}
+  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment') || startsWith(inputs.lessons, 'procurement-')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || startsWith(inputs.lessons, 'mtm-') && 'merch' || 'personnel' }}
 
 jobs:
   plan:
