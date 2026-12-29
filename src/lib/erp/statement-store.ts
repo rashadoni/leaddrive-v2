@@ -344,7 +344,7 @@ export async function writeLines(orgId: string, userId: string, answers: readonl
       const vatKind = answer.vatKind ?? null
       const input: PaymentInput = {
         legalEntityId: account.legalEntityId, date: momentOfLine(line.day, now), operation: answer.operation, bankAccountId: line.bankAccountId, otherBankAccountId: answer.otherBankAccountId ?? null, counterpartyId: answer.counterpartyId ?? null,
-        amount: line.amount, paperNumber: line.reference.slice(0, 40), paperDate: line.day, purpose: line.purpose.slice(0, PURPOSE_MAX), comment: "", moneyAccount: null, costAccount: COUNTER_ACCOUNT[answer.operation] ?? null, costItemId: null,
+        amount: line.amount, paperNumber: line.reference.slice(0, 40), paperDate: line.day, purpose: line.purpose.slice(0, PURPOSE_MAX), comment: "", moneyAccount: null, costAccount: COUNTER_ACCOUNT[answer.operation] ?? null, costItemId: null, personId: null,
         vatDue: answer.operation === "customer_payment" && answer.vatDue === true, vatPayment: false, vatFromDeposit: false, bankConfirmed: true, orderWords: { person: "", basis: "", attached: "" },
         lines: OPERATION_FORMS[answer.operation]?.settles ? (answer.lines ?? []).map((one) => ({ ...one, vatRate: vatKind ? RATE_OF_KIND[vatKind] : "none", vatKind, debtAccount: null, advanceAccount: null })) : [],
         statementLineId: line.id, post: true,
