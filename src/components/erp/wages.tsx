@@ -48,7 +48,8 @@ export function WagesPage({ filter }: { /** «Организация:» (rule A-
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [failed, setFailed] = useState("")
   const [month, setMonth] = useState(query?.get("month") ?? "")
-  const monthName = useMonthName(), locale = useLocale(), { day } = useDays(answer?.today ?? "")
+  // The day begins the sentence in Azerbaijani and stands inside it in the other two; English writes a month with a capital.
+  const monthName = useMonthName(), locale = useLocale(), { day } = useDays(answer?.today ?? "", locale !== "az")
   useEffect(() => {
     let live = true
     erpRequest<Answer>(`/wages${organization ? `?${new URLSearchParams({ [ORGANIZATION_PARAM]: organization })}` : ""}`).then((next) => { if (live) { setAnswer(next); setFailed("") } }).catch((error) => { if (live) setFailed(problemText(error)) })
@@ -64,7 +65,7 @@ export function WagesPage({ filter }: { /** «Организация:» (rule A-
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")}>
         <Picture name="pay" from="kabinet" size="lg" />
         <div className="min-w-0 flex-1 basis-60">
-          <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl" data-testid="wages-title">{shown ? t("titleOf", { month: monthName(shown.month).toLocaleLowerCase(locale) }) : t("name")}</h1>
+          <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl" data-testid="wages-title">{shown ? t("titleOf", { month: locale === "en" ? monthName(shown.month) : monthName(shown.month).replace(/\s?г\.$/, "").toLocaleLowerCase(locale) }) : t("name")}</h1>
           <p className="text-muted-foreground">{shown ? t("from", { number: shown.number, day: day(shown.sentAt.slice(0, 10)), name: shown.sentByName || "—" }) : t("about")}</p>
           <GuideButton guide={guide} />
         </div>

@@ -1,14 +1,17 @@
 "use client"
 
-/** «Налоги и отчёты» (ERP card 010): two pages, each with a history of its own. */
+/** «Налоги и отчёты» (ERP card 010): two pages, each with a history of its own. «Sadə» is one page of questions: whether VAT is paid, and what is said of the profit tax. */
 import { useCallback, useEffect, useState, type ReactNode } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { MonthField, useMonthName } from "@/components/erp/month-field"
+import { MonthField, useMonthInside, useMonthName } from "@/components/erp/month-field"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { SettingsHistory } from "@/components/erp/settings-history"
+import { BLOCK, Picture, Tag, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
+import type { SettingsState } from "@/lib/erp/settings-menu"
 import { latest, TAX_SYSTEMS, type Month, type TaxSystemRecord, type VatRecord } from "@/lib/erp/accounting-settings"
 import { cn } from "@/lib/utils"
 
@@ -30,6 +33,9 @@ export function TaxSettings({ organization }: { organization: { id: string; name
   const [inHistory, setInHistory] = useState<boolean | null>(null)
   const [month, setMonth] = useState<Month>(THIS_JANUARY)
   const [busy, setBusy] = useState(false)
+  const [look] = useLook()
+  /** Per cent of the profit tax, as «Mənfəət və vergi» counts it; null — it is not counted here, undefined — not known yet. */
+  const [rate, setRate] = useState<string | null | undefined>(undefined)
   const url = `/legal-entities/${encodeURIComponent(organization.id)}/taxes`
   const load = useCallback(async () => {
     try {
@@ -40,6 +46,12 @@ export function TaxSettings({ organization }: { organization: { id: string; name
     }
   }, [url, problem])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (look !== "simple") return
+    let live = true
+    erpRequest<{ state: SettingsState }>(`/settings?organization=${encodeURIComponent(organization.id)}`).then(({ state }) => { if (live) setRate(state.taxes.profitRate) }).catch(() => {})
+    return () => { live = false }
+  }, [look, organization.id])
 
   if (failed) {
     return (
@@ -48,12 +60,15 @@ export function TaxSettings({ organization }: { organization: { id: string; name
       </div>
     )
   }
-  if (!data) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
+  if (!data || !look) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
 
+  // One page of questions: what is asked and written there is the VAT.
+  const simple = look === "simple", shown: Page = simple ? "vat" : page
   const taxSystem = latest(data.taxSystem.records)
   const vat = latest(data.vat.records)
   /** A record from a new month carries the values the page shows. */
   const write = async (validFrom: Month, isNew: boolean, vatExempt = inHistory ?? vat.vatExempt) => {
+    const page = shown
     const values = page === "vat" ? { vatExempt, advanceInvoices: vat.advanceInvoices } : { taxSystem: taxSystem.taxSystem }
     const written = await erpRequest<Omit<TaxData, "mayWrite">>(url, { method: "POST", body: { page, ...values, validFrom, seen: (page === "vat" ? data.vat : data.taxSystem).seen, isNew } })
     setData({ ...written, mayWrite: data.mayWrite })
@@ -83,11 +98,28 @@ export function TaxSettings({ organization }: { organization: { id: string; name
       {month < vat.validFrom && <span className="basis-full leading-snug text-muted-foreground">{t("laterRecord", { month: monthName(vat.validFrom) })}</span>}
     </div>
   )
-  const fields = page === "vat" ? <VatPage value={vat} exempt={chosen ?? vat.vatExempt} disabled={!data.mayWrite || busy} onChoose={setChosen} from={from} /> : <TaxSystemPage value={taxSystem} />
+  const fields = shown === "vat" ? <VatPage value={vat} exempt={chosen ?? vat.vatExempt} disabled={!data.mayWrite || busy} onChoose={setChosen} from={from} /> : <TaxSystemPage value={taxSystem} />
   const common = {
     organization: organization.name, mayWrite: data.mayWrite, onCreate: (validFrom: Month) => write(validFrom, true), onClose: () => { setHistory(false); setInHistory(null) },
-    children: page === "vat" ? <VatPage value={vat} exempt={inHistory ?? vat.vatExempt} disabled={false} onChoose={setInHistory} /> : fields,
+    children: shown === "vat" ? <VatPage value={vat} exempt={inHistory ?? vat.vatExempt} disabled={false} onChoose={setInHistory} /> : fields,
   }
+  const past = history && (shown === "vat" ? (
+        <SettingsHistory {...common} title={t("taxes.vat.heading")} records={data.vat.records} columns={[
+          { name: t("taxes.vat.exempt"), value: (record: VatRecord) => (record.vatExempt ? "✓" : "—") },
+          { name: t("taxes.vat.advance"), value: () => t("taxes.vat.always") },
+        ]} />
+      ) : (
+        <SettingsHistory {...common} title={t("taxes.tax_system.historyTitle")} records={data.taxSystem.records} columns={[
+          { name: t("taxes.tax_system.heading"), value: (record: TaxSystemRecord) => t(`taxes.tax_system.${record.taxSystem}` as never) },
+        ]} />
+      ))
+  if (simple) return (
+    <div className="space-y-4">
+      <TaxQuestions vat={vat} records={data.vat.records} exempt={chosen ?? vat.vatExempt} disabled={!data.mayWrite || busy} onChoose={setChosen} from={from} rate={rate} organization={organization.id} onHistory={() => setHistory(true)} />
+      {!data.mayWrite && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
+      {past}
+    </div>
+  )
   return (
     <div className="grid max-w-5xl gap-4 md:grid-cols-[14rem_1fr]">
       <nav aria-label={t("taxes.title")} className="flex gap-1 md:flex-col">
@@ -106,20 +138,10 @@ export function TaxSettings({ organization }: { organization: { id: string; name
         {fields}
         {!data.mayWrite && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
       </section>
-      {history && (page === "vat" ? (
-        <SettingsHistory {...common} title={t("taxes.vat.heading")} records={data.vat.records} columns={[
-          { name: t("taxes.vat.exempt"), value: (record: VatRecord) => (record.vatExempt ? "✓" : "—") },
-          { name: t("taxes.vat.advance"), value: () => t("taxes.vat.always") },
-        ]} />
-      ) : (
-        <SettingsHistory {...common} title={t("taxes.tax_system.historyTitle")} records={data.taxSystem.records} columns={[
-          { name: t("taxes.tax_system.heading"), value: (record: TaxSystemRecord) => t(`taxes.tax_system.${record.taxSystem}` as never) },
-        ]} />
-      ))}
+      {past}
     </div>
   )
 }
-
 const NotYet = ({ children }: { children: ReactNode }) => <span className="ml-2 text-muted-foreground">— {children}</span>
 
 function TaxSystemPage({ value }: { value: TaxSystemRecord }) {
@@ -135,6 +157,44 @@ function TaxSystemPage({ value }: { value: TaxSystemRecord }) {
         </label>
       ))}
     </fieldset>
+  )
+}
+
+/** «Sadə»: whether VAT is paid, and since when; what the program does of itself; the profit tax, which is counted on a page of its own. */
+function TaxQuestions({ vat, records, exempt, disabled, onChoose, from, rate, organization, onHistory }: {
+  vat: VatRecord; records: readonly VatRecord[]; exempt: boolean; disabled: boolean; onChoose: (exempt: boolean) => void; from: ReactNode; rate: string | null | undefined; organization: string; onHistory: () => void
+}) {
+  const t = useTranslations("erpWork.settings.taxes")
+  const form = useTranslations("erpSettings")
+  const month = useMonthInside()
+  return (
+    <div className="@container"><div className="grid items-start gap-4 @[64rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <section className={cn(BLOCK, "space-y-4")} data-testid="erp-vat">
+        <h2 className="text-xl font-extrabold leading-tight">{form("taxes.vat.question")}</h2>
+        <div role="radiogroup" aria-label={form("taxes.vat.question")} className="grid gap-3 @[34rem]:grid-cols-2">
+          {([false, true] as const).map((free) => (
+            <button key={String(free)} type="button" role="radio" aria-checked={exempt === free} disabled={disabled} onClick={() => onChoose(free)} data-testid={`erp-vat-${free ? "exempt" : "payer"}`}
+              className={cn("flex flex-col items-start gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", exempt === free ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 enabled:hover:border-border enabled:hover:bg-card")}>
+              <span className="flex w-full items-start justify-between gap-2"><Picture name={free ? "price" : "vat"} />{vat.vatExempt === free && <Tag tone="good">{t("now")}</Tag>}</span>
+              <span><b className="block text-lg font-bold leading-snug">{form(free ? "taxes.vat.free" : "taxes.vat.payer")}</b><span className="mt-1 block leading-snug text-muted-foreground">{form(free ? "taxes.vat.freeText" : "taxes.vat.payerText")}</span></span>
+            </button>
+          ))}
+        </div>
+        {from}
+        {!exempt && <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3.5"><Picture name="in" from="accounting" size="sm" /><p className="min-w-0 text-sm leading-snug">{t("advance")}</p></div>}
+      </section>
+      <div className="space-y-4">
+        <section className={cn(BLOCK, "space-y-3")} data-testid="tax-profit">
+          <div className="flex items-center gap-3"><Picture name="profit" from="accounting" /><div className="min-w-0"><h2 className="text-lg font-bold leading-tight">{t("profit")}</h2>{rate !== undefined && <p className="text-muted-foreground" data-testid="tax-profit-now">{rate ? t("profitOn", { rate }) : t("profitOff")}</p>}</div></div>
+          <Button asChild variant="outline" className="min-h-11 w-full"><Link href={`/accounting/profit?organization=${encodeURIComponent(organization)}`}>{t("toProfit")}</Link></Button>
+        </section>
+        <section className={BLOCK} data-testid="tax-before">
+          <h2 className="mb-2 text-lg font-bold leading-tight">{t("before")}</h2>
+          <ul className="divide-y">{records.slice(0, 4).map((record) => <li key={record.validFrom} className="py-2.5 leading-snug"><b className="block first-letter:uppercase">{t("since", { month: month(record.validFrom) })}</b><span className="block text-sm text-muted-foreground">{form(record.vatExempt ? "taxes.vat.free" : "taxes.vat.payer")}</span></li>)}</ul>
+          <Button variant="outline" className="mt-3 min-h-11 w-full" onClick={onHistory} data-testid="tax-history">{form("history")}</Button>
+        </section>
+      </div>
+    </div></div>
   )
 }
 

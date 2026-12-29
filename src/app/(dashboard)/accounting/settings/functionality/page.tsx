@@ -1,34 +1,26 @@
 "use client"
 
 import { useTranslations } from "next-intl"
-import { Check, Minus } from "lucide-react"
+import { Minus } from "lucide-react"
 import { SettingsPage } from "@/components/erp/settings-page"
+import { BLOCK, fillRow, Tag, Tile } from "@/components/erp/work-parts"
 import { FUNCTIONALITY } from "@/lib/erp/functionality"
 
-/** Which parts of the books work (ERP card 008). Read-only in the first version. */
+/** Which parts of the books work (ERP card 008, rule A-08): each opens its page; what is not there is named under them. Read-only. */
 export default function FunctionalityPage() {
   const t = useTranslations("accountingSettings.functionality")
   return (
     <SettingsPage title={t("title")} description={t("text")}>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="@container space-y-4">
         {FUNCTIONALITY.map((area) => (
-          <section key={area.id} aria-labelledby={`erp-area-${area.id}`} className="rounded-xl border bg-card p-4 md:p-5">
-            <h2 id={`erp-area-${area.id}`} className="font-semibold">{t(`areas.${area.id}` as never)}</h2>
-            <ul className="mt-3 divide-y">
-              {area.on.map((id) => (
-                <li key={id} className="flex items-center gap-x-3 gap-y-0.5 py-2.5 max-sm:flex-wrap" data-functionality={id} data-state="on">
-                  <Check className="size-4 shrink-0 text-emerald-600" aria-hidden />
-                  <span className="min-w-0 flex-1 text-sm font-medium">{t(`on.${id}` as never)}</span>
-                  <span className="whitespace-nowrap text-xs font-medium text-emerald-700 max-sm:w-full max-sm:pl-7 dark:text-emerald-400">{t("isOn")}</span>
-                </li>
-              ))}
-              {area.later.map((id) => (
-                <li key={id} className="flex items-center gap-x-3 gap-y-0.5 py-2.5 text-muted-foreground max-sm:flex-wrap" data-functionality={id} data-state="later">
-                  <Minus className="size-4 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 text-sm">{t(`later.${id}` as never)}</span>
-                  <span className="whitespace-nowrap text-xs max-sm:w-full max-sm:pl-7">{t("notYet")}</span>
-                </li>
-              ))}
+          <section key={area.id} aria-labelledby={`erp-area-${area.id}`} className={BLOCK}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 id={`erp-area-${area.id}`} className="text-lg font-bold leading-tight">{t(`areas.${area.id}` as never)}</h2><Tag tone="good">{t("isOn")}: {area.on.length}</Tag></div>
+            <ul className="grid gap-2.5 @[34rem]:grid-cols-2 @[64rem]:grid-cols-4">
+              {area.on.map((part, index) => <li key={part.id} className={fillRow(index, area.on.length)} data-functionality={part.id} data-state="on"><Tile picture={part.picture} name={t(`on.${part.id}` as never)} href={part.href} /></li>)}
+            </ul>
+            <p className="mb-2 mt-4 text-sm font-semibold text-muted-foreground">{t("notYet")}</p>
+            <ul className="grid gap-x-6 gap-y-1.5 text-sm text-muted-foreground @[40rem]:grid-cols-2 @[72rem]:grid-cols-3">
+              {area.later.map((id) => <li key={id} className="flex items-start gap-2 leading-snug" data-functionality={id} data-state="later"><Minus className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="min-w-0">{t(`later.${id}` as never)}</span></li>)}
             </ul>
           </section>
         ))}
