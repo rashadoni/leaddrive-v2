@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 import type { MtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
 import { workplaceRequestViews, type WorkplaceRequestView } from "@/lib/mtm/contact-workplace-request-view"
+import { CONTACT_TEXT_FIELDS } from "@/lib/mtm/request-review-edit"
 
 /**
  * «Sorğular» (owner 2026-12-28, mock `docs/mockups/mtm-requests`): everything
@@ -15,6 +16,29 @@ import { workplaceRequestViews, type WorkplaceRequestView } from "@/lib/mtm/cont
  * screen can name it (structured fields, not sentences — the screen speaks
  * az/ru/en).
  */
+
+/** The values a manager may correct in an open doctor-data or workplace request, as text. */
+function editableChange(row: { kind: string; status: string; payload: unknown; updatedAt?: Date | null }): AgentRequestRow["edit"] | null {
+  if (!(OPEN_STATUSES as readonly string[]).includes(row.status) || !row.updatedAt) return null
+  const payload = row.payload && typeof row.payload === "object" ? row.payload as Record<string, unknown> : {}
+  const asText = (value: unknown) => (typeof value === "string" ? value : value === null || value === undefined ? null : String(value))
+  if (row.kind === "CONTACT_UPDATE") {
+    const values = Object.fromEntries((CONTACT_TEXT_FIELDS as readonly string[]).filter((field) => field in payload).map((field) => [field, asText(payload[field])]))
+    return Object.keys(values).length ? { updatedAt: row.updatedAt.toISOString(), values, newPlace: false } : null
+  }
+  if (row.kind === "WORKPLACE_UPSERT") {
+    const place = payload.newPlace && typeof payload.newPlace === "object" ? payload.newPlace as Record<string, unknown> : null
+    return {
+      updatedAt: row.updatedAt.toISOString(),
+      newPlace: Boolean(place),
+      values: {
+        jobTitle: asText(payload.jobTitle), department: asText(payload.department), room: asText(payload.room), phone: asText(payload.phone),
+        ...(place ? { placeName: asText(place.name), placeAddress: asText(place.address) } : {}),
+      },
+    }
+  }
+  return null
+}
 
 export const AGENT_REQUEST_KINDS = ["doctor", "workplace", "data", "place", "location", "hours", "route"] as const
 export type AgentRequestKind = (typeof AGENT_REQUEST_KINDS)[number]
@@ -48,6 +72,11 @@ export type AgentRequestRow = {
   status: string
   reviewedAt: string | null
   decisionComment: string | null
+  /**
+   * What a manager may correct before deciding a doctor's data or workplace request (Zeytun 2026-12-29), with the
+   * version the correction is checked against. Only on open requests of those two kinds.
+   */
+  edit?: { updatedAt: string; values: Record<string, string | null>; newPlace: boolean }
 }
 
 export type AgentRequestFilters = {
@@ -135,7 +164,7 @@ export async function loadAgentRequests(
       }),
       client.mtmContactChangeRequest.findMany({
         where: { organizationId, status, ...when, ...byAgent() },
-        select: { id: true, kind: true, payload: true, reason: true, status: true, submittedAt: true, reviewedAt: true, decisionComment: true, contact: { select: { id: true, displayName: true, specialtyName: true } }, requestedByAgent: agent },
+        select: { id: true, kind: true, payload: true, reason: true, status: true, submittedAt: true, updatedAt: true, reviewedAt: true, decisionComment: true, contact: { select: { id: true, displayName: true, specialtyName: true } }, requestedByAgent: agent },
         orderBy: { submittedAt: "desc" },
         take: TAKE,
       }),
@@ -207,6 +236,7 @@ export async function loadAgentRequests(
           from: view?.from?.name ?? null, to: view?.to?.name ?? null,
           fields: row.kind === "CONTACT_UPDATE" ? changedFields(row.payload) : [],
           note: row.reason || null, contactId: row.contact.id, submittedAt: row.submittedAt.toISOString(),
+          ...(editableChange(row) ? { edit: editableChange(row)! } : {}),
         }
       }),
       ...places.map((row) => ({
