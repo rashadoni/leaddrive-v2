@@ -4,6 +4,7 @@
  * minute no route gives a price to anybody, and that the base itself opens no envelope early. The real routes and the real job.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { saidToPeople } from "./helpers/said-to-people"
 import { BUYER, OTHER, answer, buildDatabase, call, dropDatabase, personId, scratchDatabase, seedCompanies, sessionOf } from "./helpers/procurement-db"
 
 const scratch = scratchDatabase("procurement_tenders")
@@ -79,8 +80,8 @@ describe.skipIf(!scratch)("a sealed tender on a real Postgres", () => {
     expect((await bid(token.get("Alfa")!, requestId, [7777, 8888])).status).toBe(200)
     const receipt = post.letters[0], alfa = (await look(token.get("Alfa")!))
     // The supplier has the seal; their prices are not shown to whoever holds the link, the company included.
-    expect(receipt.to).toBe("Alfa@s.example"); expect(receipt.html).toContain(alfa.tender.sealed.seal); expect(receipt.html).not.toContain("7777")
-    expect(alfa.answer).toBeNull(); expect(JSON.stringify(alfa)).not.toMatch(/7777|8888/)
+    expect(receipt.to).toBe("Alfa@s.example"); expect(receipt.html).toContain(alfa.tender.sealed.seal); expect(saidToPeople(receipt.html)).not.toContain("7777")
+    expect(alfa.answer).toBeNull(); expect(saidToPeople(alfa)).not.toMatch(/7777|8888/)
     as("admin")
     const staff = await answer(await page.POST(call("/page", "POST", { action: "answer", currency: "AZN", items: [{ requestItemId: (await itemsOf(requestId))[0].id, unitPrice: 1 }] }), ctx({ token: token.get("Beta")! })))
     expect(staff).toMatchObject({ status: 403, body: { code: "STAFF" } })
@@ -96,7 +97,7 @@ describe.skipIf(!scratch)("a sealed tender on a real Postgres", () => {
       const card = await read(id), own = (await answer(await request.GET(call("/r", "GET"), ctx({ id: requestId })))).body
       expect(card).toMatchObject({ stage: "collecting", bids: [], lots: [{ rows: [] }, { rows: [] }] })
       expect(card.invites.find((one: { supplier: { id: string } }) => one.supplier.id === "Alfa")).toMatchObject({ state: "answered", link: null })
-      expect(JSON.stringify([card, own])).not.toMatch(/7777|8888/)
+      expect(saidToPeople([card, own])).not.toMatch(/7777|8888/)
     }
     as("procurement")
     expect((await act(id, { act: "open" })).body.code).toBe("STAGE")
