@@ -43988,7 +43988,7 @@
       "nobody": "bu vəzifədə heç kim yoxdur",
       "gone": "artıq işləmir",
       "closed": "Təchizat bölməsi ona bağlıdır",
-      "severalPeople": "{count} nəfərdən hər biri",
+      "severalPeople": "{count} nəfərdən istənilən biri",
       "rule": {
         "none": "Hələ qayda yoxdur: hər sifarişi rəhbər təsdiqləyir",
         "noneHint": "Böyük sifarişə ikinci adamın da baxmasını istəyirsinizsə, aşağıda hazır qaydanı seçin.",
