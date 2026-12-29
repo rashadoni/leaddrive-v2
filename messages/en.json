@@ -35890,7 +35890,12 @@
       "erp_supply_order": "Goods have to be ordered",
       "erp_reserve_ends": "Goods kept for a customer end soon",
       "erp_reserve_released": "The goods I kept were let go",
-      "mtm_attendanceFile_answered": "Personnel: an employee sent their details"
+      "mtm_attendanceFile_answered": "Personnel: an employee sent their details",
+      "procurement_offer_received": "A supplier sent prices",
+      "procurement_offer_changed": "A supplier changed prices",
+      "procurement_offer_declined": "A supplier does not take part",
+      "procurement_offer_all": "Every supplier has answered",
+      "procurement_offer_ended": "The time for prices is over"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -43490,7 +43495,27 @@
       "inactiveTab": "Inactive",
       "allTab": "All",
       "count": "{count, plural, one {# supplier} other {# suppliers}}",
-      "open": "Open card"
+      "open": "Open card",
+      "voenHint": "Type the 10 digits: the name, director, city and address come from the tax registry. A foreign company has none — leave it empty.",
+      "voenShort": "A VÖEN has 10 digits, you have {count}. Correct it or leave it empty.",
+      "asking": "Looking in the tax registry…",
+      "filled": "Filled in from the tax registry. Check it and add the rest.",
+      "inactiveNote": "The tax registry says this company is not active. Ask them before you buy.",
+      "works": "Active",
+      "worksNot": "Not active",
+      "vatPayer": "VAT payer",
+      "vatPayerNot": "Not a VAT payer",
+      "fromRegistry": "from the registry",
+      "notFound": "The registry has no company with this VÖEN. Check the digits. For a sole trader, type the details yourself.",
+      "unavailable": "The tax registry is not answering now. Type the details yourself or check again.",
+      "tryAgain": "Check again",
+      "knownSupplier": "{quoted, select, yes {{name}} other {“{name}”}} is already among your suppliers.",
+      "knownSupplierInactive": "{quoted, select, yes {{name}} other {“{name}”}} is already among your suppliers, but inactive.",
+      "knownHint": "With a second card, purchases from this company would be split between the two.",
+      "openKnown": "Open the card",
+      "addAnyway": "Add a second card anyway",
+      "more": "Add a website and a note",
+      "knownCompany": "{quoted, select, yes {{name}} other {“{name}”}} is in your list of companies too. The supplier gets a card of its own."
     },
     "common": {
       "requestStatus": {
@@ -43586,20 +43611,22 @@
         "late": "The supplier is late",
         "received": "Everything has arrived",
         "closed": "The request is closed",
-        "cancelled": "The request is cancelled"
+        "cancelled": "The request is cancelled",
+        "asked": "Waiting for the suppliers' prices"
       },
       "text": {
         "draft": "Check the lines and the date, then send it to purchasing.",
         "changed": "Goods or quantities in the deal changed after the request was sent. Check the lines with the supplier.",
-        "submitted": "Take the request, or write down the first price right away.",
+        "submitted": "Take the request or ask the suppliers for prices at once.",
         "waiting": "Purchasing has been notified. Nobody has taken it yet.",
-        "quotes": "Write down the prices suppliers gave you and compare them here.",
+        "quotes": "The suppliers can write the prices themselves, or you write them. They stand here side by side.",
         "noLive": "Every quote is rejected or out of date. Add a new one.",
         "best": "Of those who quoted every line, {name} costs least: {sum}.",
         "choose": "Compare prices and lead times below and order from the one that fits.",
         "received": "The supplier delivered everything ordered. The request can be closed.",
         "closed": "Nothing more is bought for it.",
-        "cancelled": "Nothing was bought for it."
+        "cancelled": "Nothing was bought for it.",
+        "asked": "{count} of {all} have answered. The last day: {day}."
       },
       "orderFrom": "Order from {name}",
       "compare": "Compare the quotes",
@@ -43654,7 +43681,9 @@
         "right": "You do not have the right to do this.",
         "moved": "Someone else has already changed the request. This is how it stands now.",
         "other": "Could not save. Try again."
-      }
+      },
+      "askPrices": "Ask for prices",
+      "whoAnswered": "Who answered?"
     },
     "requestDetail": {
       "send": "Send to purchasing",
@@ -43803,7 +43832,8 @@
         "empty": "The order has no total: write the prices first.",
         "over": "No more than what is still due can be received.",
         "other": "Could not save. Try again."
-      }
+      },
+      "samePerson": "You have already approved one step of this order. The next one is for another person."
     },
     "orderDetail": {
       "sendTitle": "Send to supplier",
@@ -43952,6 +43982,136 @@
       "margin": "Margin",
       "otherCurrency": "another currency",
       "empty": "No purchase orders in this period."
+    },
+    "inquiry": {
+      "title": "Asking for prices",
+      "firstText": "Let the suppliers write their prices themselves: each gets a link of their own, no registration needed. The answers stand here side by side.",
+      "first": {
+        "choose": "Whom do we ask?",
+        "chooseText": "Pick the suppliers",
+        "mail": "A link goes out",
+        "mailText": "By e-mail or WhatsApp",
+        "compare": "The comparison is ready",
+        "compareText": "Prices line up by themselves"
+      },
+      "ask": "Ask for prices",
+      "askAgain": "Ask for prices again",
+      "more": "Another supplier",
+      "move": "Change the last day",
+      "reopen": "Set a new day and open",
+      "enough": "Enough, close it",
+      "cancel": "Call it off",
+      "until": "{count, plural, one {until {day}, # day left} other {until {day}, # days left}}",
+      "lastDay": "Today is the last day",
+      "over": {
+        "ended": "The time for prices is over",
+        "cancelled": "Called off"
+      },
+      "answered": "{count} of {all} sent their prices",
+      "state": {
+        "answered": "Sent prices",
+        "declined": "Does not take part",
+        "opened": "Opened, not answered yet",
+        "sent": "Letter sent",
+        "mail_failed": "The letter did not go",
+        "by_hand": "Send the link yourself"
+      },
+      "openedAt": "Opened: {when}",
+      "mailFailedText": "It did not reach {email}. Check the address or send the link by WhatsApp.",
+      "byHandText": "No e-mail given. Send the link by WhatsApp or write an address.",
+      "remind": "Remind",
+      "reminded": "Reminder sent",
+      "mail": "Send by e-mail",
+      "mailed": "Letter sent",
+      "sendMail": "Send",
+      "email": "E-mail",
+      "copy": "Copy the link",
+      "copied": "Link copied",
+      "copyByHand": "Copy the link",
+      "whatsappText": "Hello! We would like to ask for your prices. You can write them on this page until {day}, no registration needed:\n{link}",
+      "attach": "Attach a drawing or a brief",
+      "removeFile": "Remove the file {name}",
+      "moveTitle": "Until when do we take answers?",
+      "inDays": "{count, plural, =1 {Tomorrow} =7 {1 week} one {# day} other {# days}}",
+      "otherDay": "Another day",
+      "moved": "The last day is changed",
+      "back": "Back",
+      "closedDone": "Asking for prices is closed",
+      "cancelledDone": "Called off",
+      "older": "Earlier askings: {count}",
+      "refused": {
+        "right": "You are not allowed to do this.",
+        "TOO_SOON": "You reminded them recently. Wait a few hours.",
+        "EMAIL": "The e-mail address is wrong.",
+        "EMAIL_FAILED": "The letter did not go. Send the link by WhatsApp.",
+        "NO_EMAIL": "Write an e-mail first.",
+        "ANSWERED": "This supplier has already answered.",
+        "INQUIRY_ENDED": "This asking is already closed.",
+        "DUE_PASSED": "Pick today or a later day.",
+        "DUE_FAR": "A day more than a year away cannot be picked.",
+        "ANOTHER_OPEN": "Prices are already being asked for this request.",
+        "FILE_SIZE": "The file is too large. Pick one up to 9 MB.",
+        "FILE_TYPE": "This kind of file is not taken. Pick a PDF, a picture, Word or Excel.",
+        "TOO_MANY": "No more than five files.",
+        "SLOW": "Too often. Wait a minute.",
+        "other": "It did not work. Try again."
+      }
+    },
+    "ask": {
+      "title": {
+        "0": "Whom do we ask for prices?",
+        "1": "Until when do we wait?",
+        "2": "Check and send"
+      },
+      "titleMore": "Whom to add?",
+      "search": "Find a supplier",
+      "new": "New supplier",
+      "newTitle": "New supplier",
+      "name": "Name",
+      "email": "E-mail",
+      "addIt": "Add and pick",
+      "back": "Back",
+      "loading": "Loading…",
+      "listFailed": "The list did not open.",
+      "again": "Try again",
+      "nobody": "No suppliers yet. Add the first one with “New supplier”.",
+      "notFound": "No such supplier.",
+      "noEmail": "No e-mail",
+      "emailOf": "{name}: e-mail",
+      "emailHint": "E-mail, if there is one",
+      "dueText": "Until the end of this day the supplier can write prices and change them. We remind the silent ones ourselves.",
+      "inDays": "{count, plural, =1 {Tomorrow} =7 {1 week} =14 {2 weeks} one {# day} other {# days}}",
+      "otherDay": "Another day",
+      "dueSaid": "Answers are taken until the end of {day}",
+      "willMail": "{count, plural, one {# letter goes at once} other {# letters go at once}}",
+      "willHand": "{count, plural, one {To # supplier you send the link yourself} other {To # suppliers you send the link yourself}}",
+      "willSee": "The supplier sees the lines, the quantities and your words. Not the customer, the deal or the other suppliers.",
+      "message": "A word to the supplier (not required)",
+      "messageHint": "For example: delivery to our warehouse in Baku",
+      "lang": "The language of the letter",
+      "langs": {
+        "az": "Azerbaijani",
+        "ru": "Russian",
+        "en": "English"
+      },
+      "chosen": "Picked: {count}",
+      "next": "Next",
+      "send": "Send",
+      "done": "{count, plural, one {Letter sent} other {# letters sent}}",
+      "donePart": "Letters sent: {mailed}. Send the link yourself: {hand}.",
+      "problem": {
+        "NO_SUPPLIER": "Pick at least one supplier.",
+        "EMAIL": "The e-mail address is wrong.",
+        "NAME": "Write the name.",
+        "ADD": "It was not added. Try again.",
+        "DUE_PASSED": "Pick today or a later day.",
+        "DUE_FAR": "A day more than a year away cannot be picked.",
+        "ALREADY_ASKED": "Those you picked have already been asked.",
+        "TOO_MANY_SUPPLIERS": "No more than 30 suppliers in one asking.",
+        "REQUEST_NOT_OPEN": "This request is already closed.",
+        "RIGHT": "You are not allowed to do this.",
+        "FAILED": "It did not work. Try again."
+      }
     }
   },
   "manufacturing": {

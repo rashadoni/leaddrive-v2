@@ -4043,12 +4043,25 @@ has expired», и об этом не сказал никто: нашли слу�
   ушло в пуш, а не строку в `notifications`. Образец — «a late supplier reaches its people» в
   `procurement-orders-postgres.test.ts`.
 - Письмом закупки не уведомляют: `notifyProcurement` его не просит.
+- **«Təchizat» забирает функции Leadprocure** (владелец 2026-12-29: «объединить всё… и отказаться от leadprocure»; план и микрозадачи —
+  `docs/module-plans/procurement-merge.md`). Код оттуда не переносить, другой стек; остановить сам Leadprocure — только словом владельца.
+- **Поставщик вписывает цену сам** (`src/lib/procurement/inquiry`, `/supplier/offer/<токен>`, без регистрации). Ответ — обычный `SupplierQuote`
+  с `inviteId`, поэтому встаёт в сравнение сам; повторный ответ меняет его, а не создаёт второй. Конец срока и ответ встречаются под замком
+  строки запроса. **Страница поставщика не называет ни клиента, ни сделку, ни других поставщиков**; новое поле — в `SupplierOfferView` и в
+  тест. Ссылку видит только тот, кто пишет закупки. Напоминания и конец срока — `runSupplierInquiries` на минутном тике.
+- **Сумма заказа для согласования — в валюте компании** (`approvalAmount`): курса нет — самая строгая полоса. Один человек не проходит два
+  шага, пока есть кому пройти второй (`needsAnotherPerson`).
+- Стерегут `procurement-inquiries-postgres.test.ts` (гейт «Procurement database gate»), `supplier-offer-page-ui.test.tsx`.
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
   (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.
 - **Карточка заказа поставщику** (`/procurement/orders/[id]`, `components/procurement/order-card`, 2026-12-28): то же, кнопки — `allowedActs` и `bandActs`
   в `model.ts`. **Опаздывает заказ, когда ожидаемый день кончился** (`lateBefore` в `orders.ts`: и карточка, и часовая проверка). Стережёт
   `supplier-order-card-ui.test.tsx`.
+- **Поставщика добавляют по VÖEN** (2026-12-29, владелец: «почему тут не сделали»; `supplier-create-dialog.tsx`, `…/procurement/suppliers/by-voen`): на
+  десятой цифре реестр налоговой пишет название, руководителя, город и адрес — только в пустые поля, и своё забирает, когда VÖEN поменяли
+  (`supplier-by-voen.ts`). Свой поставщик с этим VÖEN назван сразу, без вопроса реестру; вторая карточка — только по нажатию. Стережёт
+  `supplier-by-voen-ui.test.ts`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 

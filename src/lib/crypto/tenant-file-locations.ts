@@ -101,6 +101,8 @@ export function tenantFileLocations(): TenantFileLocation[] {
     pathEncodedLocation("bill-files", runtimePrivateUploadDirectory("bill-files")),
     // Payment orders customers attached on the page of an invoice (src/lib/invoices/answer-files.ts): `<orgId>/<hex>.<ext>`.
     pathEncodedLocation("invoice-answers", runtimePrivateUploadDirectory("invoice-answers")),
+    // Drawings and price lists of purchasing (src/lib/procurement/files.ts): `<orgId>/<hex>.<ext>`.
+    pathEncodedLocation("procurement-files", runtimePrivateUploadDirectory("procurement-files")),
     // Bank statements as the bank gave them (src/lib/finance/bank-statement/files.ts): `<orgId>/<hex>.<ext>`.
     pathEncodedLocation("bank-statements", runtimePrivateUploadDirectory("bank-statements")),
     // Photos of receipts sent to a loyalty campaign (src/lib/loyalty/campaign/photos.ts).

@@ -1,6 +1,6 @@
 /** VÖEN as typed into a form, and the tax registry's capitals turned into a person's name. */
 import { describe, expect, it } from "vitest"
-import { normaliseVoen, personName, readTaxpayer, voenInput } from "@/lib/companies/az-taxpayer-registry"
+import { cityOfAddress, normaliseVoen, personName, readTaxpayer, voenInput } from "@/lib/companies/az-taxpayer-registry"
 
 describe("reading a VÖEN", () => {
   it("keeps the ten digits, whatever spaces or dashes surround them", () => {
@@ -31,5 +31,14 @@ describe("the registry's card", () => {
     expect(readTaxpayer("1700000001", { taxpayers: [{ tin: "1700000002", name: "X" }] })).toBeNull()
     expect(readTaxpayer("1700000001", { taxpayers: [{ tin: "1700000001" }] })).toBeNull()
     expect(readTaxpayer("1700000001", null)).toBeNull()
+  })
+
+  it("takes the city only from an address that names one", () => {
+    expect(cityOfAddress("AZ1000, BAKI ŞƏHƏRİ  SƏBAİL RAYONU, NEFTÇİLƏR PR., ev.1")).toBe("Bakı")
+    expect(cityOfAddress("AZ4500, MİNGƏÇEVİR ŞƏHƏRİ, NÜMUNƏ KÜÇ., ev 5")).toBe("Mingəçevir")
+    expect(cityOfAddress("Gəncə ş., Nümunə küç. 7")).toBe("Gəncə")
+    expect(cityOfAddress("ABŞERON RAYONU, NÜMUNƏ QƏSƏBƏSİ, ev 3")).toBeNull()
+    expect(cityOfAddress("Bakı, Nümunə pr. 25")).toBeNull()
+    expect(cityOfAddress(null)).toBeNull()
   })
 })

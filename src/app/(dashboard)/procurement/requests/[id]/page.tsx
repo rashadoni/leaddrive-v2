@@ -17,6 +17,8 @@ import { HelpButton } from "@/components/help/help-button"
 import { Block, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { LateBadge, OrderStatusBadge } from "@/components/procurement/status-badge"
+import { AskSuppliers } from "@/components/procurement/request-card/ask-suppliers"
+import { RequestInquiry, type InquiryData } from "@/components/procurement/request-card/request-inquiry"
 import { QuoteCreateDialog } from "@/components/procurement/quote-create-dialog"
 import { bandActs, bestQuote, isLate, isOpen, refusalKey, requestGroup, type RequestDetail } from "@/components/procurement/request-card/model"
 import { RequestHero, type RequestAsk } from "@/components/procurement/request-card/request-hero"
@@ -41,6 +43,8 @@ export default function PurchaseRequestPage() {
   const [data, setData] = useState<RequestDetail | null>(null)
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null)
   const [busy, setBusy] = useState(false)
+  const [inquiry, setInquiry] = useState<InquiryData | null>(null)
+  const [askOpen, setAskOpen] = useState(false)
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [asking, setAsking] = useState<RequestAsk | null>(null)
@@ -60,6 +64,13 @@ export default function PurchaseRequestPage() {
     }
   }, [id])
   useEffect(() => { void load() }, [load])
+  /** Who was asked for prices; the card stands without it when it does not come. */
+  const loadInquiry = useCallback(async () => {
+    if (!may.readOrders) return
+    const res = await fetch(`/api/v1/procurement/requests/${id}/inquiries`).catch(() => null)
+    if (res?.ok) setInquiry(((await res.json()) as { data: InquiryData }).data)
+  }, [id, may.readOrders])
+  useEffect(() => { void loadInquiry() }, [loadInquiry])
 
   /** Every change: a refusal is said in words, and the card then shows what the server holds. */
   const change = async (url: string, method: "POST" | "PATCH", body: unknown, done: (made: { id?: string }) => void) => {
@@ -105,7 +116,9 @@ export default function PurchaseRequestPage() {
   }
 
   const today = localDay()
-  const group = requestGroup(data, today)
+  const running = inquiry?.inquiries.find((one) => one.state === "open") ?? null
+  const group = requestGroup(data, today, running !== null)
+  const answered = running?.invites.filter((one) => one.state === "answered").length ?? 0
   const best = seesPrices ? bestQuote(data, today) : null
   const acts = bandActs(group, { ...may, best: best !== null })
   const person = (name: string | null, none: string) => name ?? <span className="font-normal text-muted-foreground">{none}</span>
@@ -134,12 +147,19 @@ export default function PurchaseRequestPage() {
 
       <RequestHero
         request={data} group={group} best={best} may={may} seesPrices={seesPrices} busy={busy} asking={asking} onAsk={setAsking} onYes={onYes}
+        asked={running ? t("text.asked", { count: answered, all: running.invites.length, day: day(new Date(running.dueAt).toLocaleDateString("en-CA")) }) : undefined}
         onAct={(act) => {
           if (act === "quote") setQuoteOpen(true)
+          else if (act === "ask") setAskOpen(true)
+          else if (act === "watch") document.getElementById("request-inquiry")?.scrollIntoView({ behavior: "smooth" })
           else if (act === "compare") document.getElementById("request-quotes")?.scrollIntoView({ behavior: "smooth" })
           else patch(act === "seen" ? { acknowledgeDealChange: true } : { status: act === "send" ? "submitted" : "in_progress" })
         }}
       />
+
+      {inquiry && data.status !== "draft" && (inquiry.inquiries.length > 0 || (isOpen(data.status) && data.quotes.length === 0 && group !== "changed")) && (
+        <RequestInquiry data={inquiry} requestId={data.id} canAsk={may.purchase && isOpen(data.status)} askHere={!acts.includes("ask")} seesPrices={seesPrices} onAsk={() => setAskOpen(true)} onChanged={() => { void loadInquiry(); void load() }} />
+      )}
 
       <RequestQuotes
         request={data} best={best} canPurchase={may.purchase} seesPrices={seesPrices} addHere={!acts.includes("quote")} busy={busy}
@@ -178,6 +198,7 @@ export default function PurchaseRequestPage() {
         </Block>
       </div>
 
+      <AskSuppliers open={askOpen} onOpenChange={setAskOpen} requestId={data.id} running={running !== null} asked={running?.invites.map((one) => one.supplier.id) ?? []} onAsked={() => { void loadInquiry(); void load() }} />
       <QuoteCreateDialog open={quoteOpen} onOpenChange={setQuoteOpen} requestId={data.id} items={data.items} onCreated={() => void load()} />
       <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={remove} title={td("confirmDelete")} itemName={data.title} />
     </div>
