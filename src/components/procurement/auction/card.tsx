@@ -108,7 +108,7 @@ function Live({ card, load, back, refusal }: { card: Answer; load: () => void; b
 
 /** The lowest price as a staircase, every bid a dot. */
 function Fall({ card, money, moment }: { card: Answer; money: (value: number) => string; moment: (value: string) => string }) {
-  const t = useTranslations("procurement.auctions"), W = 640, H = 200, from = Date.parse(card.startAt), to = Math.max(from + 60_000, card.stage === "running" ? Date.parse(card.now) : Date.parse(card.history.at(-1)!.at))
+  const t = useTranslations("procurement.auctions"), W = 880, H = 200, from = Date.parse(card.startAt), to = Math.max(from + 60_000, card.stage === "running" ? Date.parse(card.now) : Date.parse(card.history.at(-1)!.at))
   const all = card.history.map((one) => one.total), high = Math.max(...all), low = Math.min(...all), span = high - low || high * 0.02
   const x = (at: string) => 8 + ((Math.max(from, Date.parse(at)) - from) / (to - from)) * (W - 16), y = (value: number) => 12 + ((high - value) / span) * (H - 24)
   let best = Infinity, line = ""
