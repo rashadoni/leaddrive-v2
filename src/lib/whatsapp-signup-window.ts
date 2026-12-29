@@ -1,3 +1,4 @@
+import { ownDomainOfHost } from "@/lib/brand"
 import { getOrgSubdomain } from "@/lib/tenant-domain"
 
 /**
@@ -38,7 +39,7 @@ export function isSignupReturnOrigin(origin: string | null | undefined, app: str
   // An origin only — no path, query, credentials or trailing junk.
   if (url.origin !== origin) return false
   if (origin === app) return true
-  return url.protocol === "https:" && getOrgSubdomain(url.hostname) !== null
+  return url.protocol === "https:" && (getOrgSubdomain(url.hostname) !== null || ownDomainOfHost(url.hostname) !== null)
 }
 
 /** Which of Meta's two paths the window should open; `keepBusinessApp` is the coexistence one. */
