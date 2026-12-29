@@ -88,6 +88,9 @@ describe("«Balans və mənfəət»", () => {
     scene = SCENE.start
     await open()
     expect([one("forms-even"), text("bar-have") === text("bar-whose")]).toEqual([null, false])
+    // Before the capital has a name the company is not in debt for it: its own is what it has less what it owes (seen on the site, 29.12).
+    expect(text("forms-title")).toBe("Şirkətin 87 860,00 ₼ əmlakı var, 44 670,00 ₼ onun özünündür")
+    expect(text("own-unnamed")).toBe("Kapital, hələ yazılmayıb30 000,00")
   })
 
   it("u4-D-16.2: the profit goes from the sales to what is left, step by step, beside the year before", async () => {

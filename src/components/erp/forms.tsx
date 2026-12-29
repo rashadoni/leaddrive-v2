@@ -102,12 +102,13 @@ export function FormsPage() {
   )
 }
 
+/** What is the company's own is what it has less what it owes, also while the capital has no name yet. */
 function Title({ view, report }: { view: FormsView | null; report: Report }) {
   const t = useTranslations("erpWork.forms")
   const locale = useLocale()
   const has = view?.begins ? view : null
-  const totals = has && balanceTotals(has.balance.now!), net = has && profitRows(has.profit).find((row) => row.key === "net")!.now!
-  const says = !has ? t("name") : report === "balance" ? t(Number(totals!.own) < 0 ? "title.short" : "title.balance", { all: whole(totals!.assets), own: whole(totals!.own.replace("-", "")) })
+  const totals = has && balanceTotals(has.balance.now!), own = totals && minus(totals.assets, totals.debts), net = has && profitRows(has.profit).find((row) => row.key === "net")!.now!
+  const says = !has ? t("name") : report === "balance" ? t(Number(own) < 0 ? "title.short" : "title.balance", { all: whole(totals!.assets), own: whole(own!.replace("-", "")) })
     : t(Number(net) < 0 ? "title.loss" : "title.profit", { sum: whole(net!.replace("-", "")), year: has.month.slice(0, 4), full: has.month.endsWith("-12") ? "yes" : "no" })
   return (
     <>
@@ -182,7 +183,7 @@ function PlainBalance({ view }: { view: FormsView }) {
     </div>
   )
   const card = (key: "have" | "own" | "owe", sum: string) => (
-    <section className={BLOCK} data-testid={`side-${key}`}><div className="mb-1.5 flex items-baseline justify-between gap-3"><h2 className="text-xl font-extrabold leading-snug">{t(`sides.${key}`)}</h2><b className="whitespace-nowrap text-xl font-extrabold tabular-nums">{manat(sum)}</b></div>{rows(sides[key], key === "owe")}</section>
+    <section className={BLOCK} data-testid={`side-${key}`}><div className="mb-1.5 flex items-baseline justify-between gap-3"><h2 className="text-xl font-extrabold leading-snug">{t(`sides.${key}`)}</h2><b className="whitespace-nowrap text-xl font-extrabold tabular-nums">{manat(sum)}</b></div>{rows(sides[key], key === "owe")}{key === "own" && view.capital && <p className="flex items-baseline justify-between gap-3 border-t py-3 leading-snug text-muted-foreground" data-testid="own-unnamed"><span>{t("unnamed")}</span><b className="whitespace-nowrap tabular-nums">{figure(view.capital.sum)}</b></p>}</section>
   )
   return (
     <>
