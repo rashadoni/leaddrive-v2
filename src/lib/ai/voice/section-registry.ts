@@ -351,6 +351,10 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   finance_bank: "surface",
   // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
   finance_vat: "surface",
+  procurement: "surface",
+  // Counted, not rows of one table; and a tender's prices are nobody's before its hour.
+  procurement_tenders: "surface",
+  procurement_budgets: "surface",
   procurement_suppliers: "surface",
   procurement_settings: "config",
   procurement_reports: "surface",

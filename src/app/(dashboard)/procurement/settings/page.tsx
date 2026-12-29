@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isAdmin, type Role } from "@/lib/permissions"
 import { APPROVER_ROLES } from "@/lib/procurement/approval"
+import { OnlyApproved } from "@/components/procurement/supplier-card/only-approved"
+import { TenderFrom } from "@/components/procurement/tender/tender-from"
 import { HelpButton } from "@/components/help/help-button"
 
 type Approver = { role: string } | { userId: string }
@@ -31,6 +33,7 @@ export default function ProcurementSettingsPage() {
 
   const [bands, setBands] = useState<Band[]>([])
   const [people, setPeople] = useState<Person[]>([])
+  const [from, setFrom] = useState<number | null>(null), [currency, setCurrency] = useState("AZN"), [only, setOnly] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -40,6 +43,7 @@ export default function ProcurementSettingsPage() {
       if (!res.ok) throw new Error(String(res.status))
       const body = await res.json()
       setPeople(body.data.people ?? [])
+      setFrom(body.data.tenderFrom ?? null); setCurrency(body.data.currency ?? "AZN"); setOnly(body.data.onlyApprovedSuppliers === true)
       setBands((body.data.approvalRules ?? []).map((rule: { minAmount: number; maxAmount: number | null; approvers: Approver[] }) => ({
         minAmount: String(rule.minAmount),
         maxAmount: rule.maxAmount === null ? "" : String(rule.maxAmount),
@@ -88,6 +92,9 @@ export default function ProcurementSettingsPage() {
         </div>
       </div>
       {!canEdit && <p className="text-sm text-muted-foreground">{t("adminOnly")}</p>}
+
+      <TenderFrom value={from} currency={currency} canEdit={canEdit} onSaved={setFrom} />
+      <OnlyApproved value={only} canEdit={canEdit} onSaved={setOnly} />
 
       <div className="space-y-4">
         {bands.map((band, index) => (

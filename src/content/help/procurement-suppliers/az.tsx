@@ -14,7 +14,7 @@ export default function ProcurementSuppliersHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Siyahı">ad (altında rəhbər), VÖEN, telefon, e-poçt və şəhər.</HelpDef>
+          <HelpDef term="Siyahı">hər təchizatçı bir plitkada: necəyik, ulduzları, sənədi bitirmi. Basın, kartı açılsın.</HelpDef>
           <HelpDef term="Axtarış">«Ad, VÖEN, telefon və ya e-poçt üzrə axtarış».</HelpDef>
           <HelpDef term="Süzgəclər"><HelpKey>Aktiv</HelpKey>, <HelpKey>Qeyri-aktiv</HelpKey>, <HelpKey>Hamısı</HelpKey>.</HelpDef>
         </dl>
@@ -53,6 +53,27 @@ export default function ProcurementSuppliersHelpAz() {
 
       <HelpSection title="Təchizatçı və məhsul">
         <p>Məhsulun kartındakı «Satınalma» blokunda təchizatçını əsas təchizatçı kimi seçirsiniz — alış qiyməti və çatdırılma müddəti ilə birlikdə. Sövdələşməyə bu məhsul əlavə olunanda alış qiyməti planlaşdırılan maya dəyəri kimi götürülür.</p>
+      </HelpSection>
+
+      <HelpSection title="Təchizatçının kartı">
+        <p>Kartı açanda üstdə bir cümlə var: bu təchizatçı ilə necəyik və indi nə etmək lazımdır.</p>
+        <HelpStep n={1}>
+          <p><HelpKey>Vergi reyestrindən yoxla</HelpKey></p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">VÖEN üzrə reyestr soruşulur: fəaliyyət, ƏDV, risk siyahısı, direktor, dəyişikliklər, borc.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Sənəd istə</HelpKey></p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Təchizatçıya məktub və link gedir. O, sənədin şəklini çəkib özü göndərir, siz «Qəbul et» və ya «Geri qaytar» basırsınız. Müddəti bitən sənədi bir ay əvvəl xatırladırıq.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Təsdiqlə</HelpKey></p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Bu təchizatçıya sifariş vermək olar. Nəsə qaydasında deyilsə, səbəb soruşulur. «Bağla» ilə ona yeni sifariş və qiymət sorğusu getmir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p><HelpKey>Qiymət yaz</HelpKey></p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Razılaşdırılmış qiyməti və müddətini yazın. Sonra karta miqdarı yazıb bir düymə ilə sifariş verin. Sorğunun bütün mövqelərinin qiyməti varsa, sorğunun kartında da «Sifariş ver» görünür.</HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="tip">Ulduzlar üç şeydən yaranır: vaxtında gətirib, qiyməti başqalarına nisbətən necədir, mal necə gəlib. Mal gələndə sifarişin kartında bir sual çıxır: yaxşı, orta, pis.</HelpCallout>
       </HelpSection>
 
       <HelpCallout kind="tip">Daha işləmədiyiniz təchizatçını silməyin — qeyri-aktiv edin: köhnə sifarişlər və hesabatlar ona bağlı qalır.</HelpCallout>

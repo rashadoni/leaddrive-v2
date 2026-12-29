@@ -8,6 +8,9 @@ import { zoneDay } from "@/lib/sequence-touch-digest"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { notifyProcurement } from "@/lib/procurement/notify"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { tellPausesOver, tenderEnded } from "@/lib/procurement/tender/job"
+import { tellPapersExpiring } from "@/lib/procurement/supplier-card/job"
+import { auctionEnded } from "@/lib/procurement/auction/supplier"
 import { reminderDue } from "./rules"
 import { writeToSupplier } from "./store"
 
@@ -16,8 +19,8 @@ const BATCH = 100
 /** Runs under the bypass of the tick; every asking is handled in its own organization's context. */
 export async function runSupplierInquiries(now = new Date()): Promise<{ closed: number; reminded: number }> {
   let closed = 0, reminded = 0
-  const over: { id: string; organizationId: string; requestId: string; createdById: string | null }[] = await prisma.supplierInquiry.findMany({
-    where: { status: "open", kind: "open", dueAt: { lte: now } }, orderBy: { dueAt: "asc" }, take: BATCH, select: { id: true, organizationId: true, requestId: true, createdById: true },
+  const over: { kind: string; id: string; organizationId: string; requestId: string; createdById: string | null }[] = await prisma.supplierInquiry.findMany({
+    where: { status: "open", kind: { in: ["open", "sealed", "auction"] }, dueAt: { lte: now } }, orderBy: { dueAt: "asc" }, take: BATCH, select: { kind: true, id: true, organizationId: true, requestId: true, createdById: true },
   })
   for (const one of over) {
     try {
@@ -25,6 +28,8 @@ export async function runSupplierInquiries(now = new Date()): Promise<{ closed: 
         const claimed = await prisma.supplierInquiry.updateMany({ where: { id: one.id, status: "open", dueAt: { lte: now } }, data: { status: "closed", closedAt: now } })
         if (claimed.count !== 1) return
         closed += 1
+        if (one.kind === "sealed") return tenderEnded(one.id, now)
+        if (one.kind === "auction") return auctionEnded(one.id)
         const [asked, answered, request] = await Promise.all([
           prisma.supplierInquiryInvite.count({ where: { inquiryId: one.id } }), prisma.supplierInquiryInvite.count({ where: { inquiryId: one.id, answeredAt: { not: null } } }),
           prisma.purchaseRequest.findUniqueOrThrow({ where: { id: one.requestId }, select: { seq: true, assignedToId: true } }),
@@ -36,8 +41,11 @@ export async function runSupplierInquiries(now = new Date()): Promise<{ closed: 
     }
   }
 
+  await tellPausesOver(now)
+  await tellPapersExpiring(now)
+
   const silent: { id: string; organizationId: string; answeredAt: Date | null; declinedAt: Date | null; emailedAt: Date | null; remindedAt: Date | null; reminders: number; inquiry: { status: string; dueAt: Date } }[] = await prisma.supplierInquiryInvite.findMany({
-    where: { answeredAt: null, declinedAt: null, emailedAt: { not: null }, reminders: { lt: 2 }, inquiry: { status: "open", kind: "open", dueAt: { gt: now } } },
+    where: { answeredAt: null, declinedAt: null, emailedAt: { not: null }, reminders: { lt: 2 }, inquiry: { status: "open", kind: { in: ["open", "sealed"] }, dueAt: { gt: now } } },
     orderBy: { createdAt: "asc" }, take: 500,
     select: { id: true, organizationId: true, answeredAt: true, declinedAt: true, emailedAt: true, remindedAt: true, reminders: true, inquiry: { select: { status: true, dueAt: true } } },
   })

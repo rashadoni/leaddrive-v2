@@ -1,7 +1,7 @@
 /** The letter that asks a supplier for prices, its reminder, and the words a person sends in WhatsApp themself. Three languages, no price and no customer in it. */
 import type { InquiryLang } from "./rules"
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
 
 interface Input { lang: InquiryLang; buyer: string; number: string; due: string; count: number; link: string; message: string | null; person: string | null; reminder?: boolean }
 

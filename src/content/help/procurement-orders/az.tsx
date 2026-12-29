@@ -51,6 +51,21 @@ export default function ProcurementOrdersHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Təchizatçı, anbar və faktura">
+        <HelpStep n={1}>
+          <p>Sifarişi məktubla və ya <HelpKey>WhatsApp</HelpKey> linki ilə göndərin. Təchizatçı onu qeydiyyatsız açır və cavab verir: təsdiq edirəm, başqa gün, bacarmıram.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Cavab <HelpKey>Təchizatçının cavabı</HelpKey> blokunda görünür. Başqa gün istəyirsə, bir düymə ilə razılaşın. Öz fakturasını da orada əlavə edə bilər.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>«Anbar» varsa, <HelpKey>Anbara qəbul et</HelpKey> basın, neçə gəldiyini və hansı mal olduğunu yazın, mədaxili hazırlayın.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">«Mədaxil» qaralaması açılır. Onu keçirəndə sifariş özü qeyd olunur. Keçirməni ləğv etsəniz, qeyd də götürülür.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>«Maliyyə» varsa, fakturanı <HelpKey>Faktura əlavə et</HelpKey> düyməsi ilə yazın və ya bu təchizatçının fakturalarından seçin.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">CRM nə sifariş olunduğunu, nə gəldiyini və nə qədər yazıldığını tutuşdurur. Düz gəlmirsə, başqa əməkdaş səbəbini yazanadək ödəniş gözləyir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">Gözlənilən günün özündə sifariş hələ gecikmiş sayılmır. Gün bitib, mal qəbul edilməyibsə, sistem bunu hər saat yoxlayır: «Gecikir» qeydi qoyur və sövdələşmənin sahibini, sorğunu yaradanı və təchizatı bir dəfə xəbərdar edir.</HelpCallout>
 
       <HelpCallout kind="warning">Sifarişdən artığını qəbul etmək mümkün deyil. Sövdələşmə göndərildikdən sonra dəyişərsə, sifariş «sövdələşmə dəyişib — yoxlayın» qeydi alır: təchizatçı ilə danışın və «Yoxlanıldı» basın.</HelpCallout>

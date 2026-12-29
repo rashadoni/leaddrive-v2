@@ -10,13 +10,16 @@ import { ArrowLeft, Check, Download, Loader2, Mail, Paperclip, Pencil, Phone, Ro
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { FILE_MAX_BYTES, OFFER_CURRENCIES, typedPrice, type InquiryLang, type SupplierOfferView } from "@/lib/procurement/inquiry/rules"
+import { AuctionRoom } from "./auction-room"
 import { WORDS } from "./offer-words"
+import { TenderQuestions, TenderRules } from "./tender-parts"
+import { TENDER_WORDS } from "./tender-words"
 import { Card, Choice, HERO, INPUT, LINK, MAIN, PAGE, PLAIN, Picture, Problem, countText, moneyText, sizeText } from "./kit"
 
 type Load = { state: "loading" } | { state: "invalid" } | { state: "failed" } | { state: "ok"; view: SupplierOfferView }
 interface Line { price: string; quantity: string; none: boolean; note: string; open: "" | "quantity" | "note" }
 interface Draft { lines: Record<string, Line>; currency: string; lead: string; pay: string; valid: string; name: string; note: string }
-type Wrong = { code: keyof (typeof WORDS)["az"]["refused"]; itemId?: string }
+type Wrong = { code: keyof (typeof WORDS)["az"]["refused"] | "STAFF"; itemId?: string }
 
 const LANGS: InquiryLang[] = ["az", "ru", "en"]
 const shift = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
@@ -41,7 +44,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
   const url = `/api/v1/public/supplier-offers/${token}`, kept = `ld-offer:${token.slice(-16)}`
 
   const view = load.state === "ok" ? load.view : null
-  const lang = picked ?? view?.lang ?? "az", w = WORDS[lang]
+  const lang = picked ?? view?.lang ?? "az", w = WORDS[lang], tw = TENDER_WORDS[lang]
 
   const read = useCallback(async () => {
     try {
@@ -50,7 +53,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
       if (!res.ok) throw new Error(String(res.status))
       const next = ((await res.json()) as { data: SupplierOfferView }).data
       setLoad({ state: "ok", view: next })
-      setMode(next.answer ? "sent" : next.declined ? "declined" : "form")
+      setMode(next.answer || next.tender?.sealed ? "sent" : next.declined ? "declined" : "form")
       setDraft((now) => {
         if (now) return now
         const own = draftOf(next)
@@ -78,6 +81,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     if (wrong?.itemId === id) setWrong(null)
     change({ lines: { ...draft.lines, [id]: { ...draft.lines[id], ...part } } })
   }
+  const why = (code: Wrong["code"]) => (code === "STAFF" ? tw.STAFF : w.refused[code])
   const day = useCallback((value: string) => formatDate(new Date(`${value.slice(0, 10)}T12:00:00Z`), lang, { day: "numeric", month: "long", timeZone: "UTC" }), [lang])
 
   const sums = useMemo(() => {
@@ -120,7 +124,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
         }),
       })
       const out = (await res.json().catch(() => ({}))) as { code?: string; itemId?: string }
-      if (!res.ok) { point({ code: out.code && out.code in w.refused ? (out.code as Wrong["code"]) : "FAILED", itemId: out.itemId }); if (res.status === 409) void read(); return }
+      if (!res.ok) { point({ code: out.code && (out.code in w.refused || out.code === "STAFF") ? (out.code as Wrong["code"]) : "FAILED", itemId: out.itemId }); if (res.status === 409) void read(); return }
       try { sessionStorage.removeItem(kept) } catch { /* nothing kept */ }
       await read()
       setMode("sent")
@@ -183,6 +187,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     )
   }
 
+  if (view.auction) return <AuctionRoom token={token} start={view} lang={lang} onLang={setPicked} />
   const open = view.state === "open" && !view.ordered
   const last = view.dueAt, left = Math.max(0, Math.round((Date.parse(new Date(last).toLocaleDateString("en-CA")) - Date.parse(view.today)) / 86_400_000))
   const total = (value: number, currency: string) => moneyText(value, currency, lang)
@@ -213,21 +218,29 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     </Card>
   )
 
-  const banner = view.state === "cancelled" ? { picture: "documents/exit", title: w.cancelled, text: w.endedText }
+  const tender = view.tender, until = day(new Date(last).toLocaleDateString("en-CA"))
+  const result = tender && view.state !== "cancelled" && !open ? (
+    tender.stage === "cancelled" ? { picture: "documents/exit", title: w.cancelled, text: w.endedText }
+    : tender.result === "won" ? { picture: "documents/thanks", title: tw.won, text: tw.wonText(tender.wonLots.join(", ")) }
+    : tender.result === "lost" ? { picture: "documents/signed", title: tw.lost, text: tw.lostText }
+    : tender.stage === "opened" ? { picture: "documents/mail", title: tw.opened, text: tw.openedText }
+    : { picture: "documents/deadline", title: tw.waiting, text: tender.sealed ? tw.waitingText : tw.none }) : null
+  const banner = result ?? (tender && open && mode === "sent" ? { picture: "documents/sealed", title: tw.sent, text: tw.sentText(until) } : view.state === "cancelled" ? { picture: "documents/exit", title: w.cancelled, text: w.endedText }
     : view.ordered ? { picture: "warehouse/sale", title: w.ordered, text: w.orderedText }
     : view.state !== "open" ? { picture: "documents/deadline", title: w.ended, text: w.endedText }
     : mode === "sent" ? { picture: "file/check", title: w.sent, text: w.sentText(view.buyer.name) }
     : mode === "declined" ? { picture: "documents/exit", title: w.noDone, text: w.noDoneText }
-    : null
+    : null)
 
   return (
     <main className={PAGE} data-testid="offer-page" data-mode={open ? mode : view.state}>
       <div ref={top} className={cn("mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-3 sm:p-5", open && mode === "form" && "pb-44 sm:pb-36")}>
-        <div className="flex items-center justify-between gap-3 px-1"><span className="min-w-0 truncate text-sm font-semibold text-[var(--mt)]">{w.request} {view.number}{view.supplier && ` · ${view.supplier}`}</span>{languages}</div>
+        <div className="flex items-center justify-between gap-3 px-1"><span className="min-w-0 truncate text-sm font-semibold text-[var(--mt)]">{tender ? `${tw.number} ${tender.number}` : `${w.request} ${view.number}`}{view.supplier && ` · ${view.supplier}`}</span>{languages}</div>
 
         <header className={cn(HERO, "grid gap-3 p-5 sm:p-7")}>
-          <h1 className="text-balance text-[27px] font-extrabold leading-[1.12] tracking-tight [overflow-wrap:anywhere] sm:text-[34px]" data-testid="offer-title">{w.hello(view.buyer.name)}</h1>
-          {open && mode === "form" && <p className="text-[17px] text-[#e2d1c3]">{w.sub(view.items.length)}</p>}
+          <h1 className="text-balance text-[27px] font-extrabold leading-[1.12] tracking-tight [overflow-wrap:anywhere] sm:text-[34px]" data-testid="offer-title">{tender ? tw.hello(view.buyer.name) : w.hello(view.buyer.name)}</h1>
+          {tender && <p className="text-[21px] font-bold [overflow-wrap:anywhere]" data-testid="offer-tender-title">{tender.title}</p>}
+          {open && mode === "form" && <p className="text-[17px] text-[#e2d1c3]">{tender ? tw.sub : w.sub(view.items.length)}</p>}
           {open && <p className="flex flex-wrap gap-2 text-[15px] font-semibold"><span className="rounded-full bg-white/12 px-3.5 py-1.5">{w.until(day(new Date(last).toLocaleDateString("en-CA")))}</span><span className={cn("rounded-full px-3.5 py-1.5", left <= 1 ? "bg-[#ffd9c2] text-[#6d2203]" : "bg-white/12")} data-testid="offer-left">{left === 0 ? w.lastDay : w.left(left)}</span>{view.neededBy && <span className="rounded-full bg-white/12 px-3.5 py-1.5">{w.needed(day(view.neededBy))}</span>}</p>}
           {view.message && <p className="whitespace-pre-wrap rounded-2xl bg-white/10 p-4 text-[16px] [overflow-wrap:anywhere]" data-testid="offer-message">{view.message}</p>}
         </header>
@@ -235,10 +248,12 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
         {banner && (
           <Card testId="offer-banner" className="justify-items-start">
             <div className="flex items-start gap-4"><Picture src={banner.picture} className="h-14 w-14" /><div><h2 className="text-[22px] font-extrabold leading-tight">{banner.title}</h2><p className="mt-1 text-[16px] text-[var(--mt)]">{banner.text}</p></div></div>
-            {open && (mode === "sent" || mode === "declined") && <button type="button" className={mode === "declined" ? MAIN : PLAIN} data-testid="offer-edit" onClick={() => { setMode("form"); top.current?.scrollIntoView?.({ behavior: "smooth" }) }}><Pencil aria-hidden />{mode === "declined" ? w.noUndo : w.edit}</button>}
+            {open && (mode === "sent" || mode === "declined") && <button type="button" className={mode === "declined" ? MAIN : PLAIN} data-testid="offer-edit" onClick={() => { setMode("form"); top.current?.scrollIntoView?.({ behavior: "smooth" }) }}><Pencil aria-hidden />{mode === "declined" ? w.noUndo : tender ? tw.again : w.edit}</button>}
+            {tender?.sealed && mode === "sent" && <p className="grid gap-1 text-[15px]"><span>{tw.seal}: <b className="font-mono" data-testid="offer-seal">{tender.sealed.seal}</b></span>{open && <span className="text-[var(--mt)]">{tw.againText}</span>}</p>}
           </Card>
         )}
         {(!open || mode === "sent") && summary}
+        {tender && open && mode === "form" && <TenderRules tender={tender} lang={lang} until={until} />}
 
         {view.files.length > 0 && (
           <Card picture="documents/pdf" title={w.files} text={w.filesText} testId="offer-files">
@@ -249,7 +264,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
         {open && mode === "declining" && (
           <Card picture="documents/exit" title={w.noTitle} text={w.noText} testId="offer-declining">
             <div className="flex flex-wrap gap-2">{w.noReasons.map((one) => <Choice key={one} on={reason === one} onPress={() => setReason(reason === one ? "" : one)}>{one}</Choice>)}</div>
-            {wrong && <Problem>{w.refused[wrong.code]}</Problem>}
+            {wrong && <Problem>{why(wrong.code)}</Problem>}
             <div className="flex flex-wrap gap-2.5"><button type="button" className={MAIN} disabled={busy !== ""} data-testid="offer-decline-yes" onClick={() => void decline()}>{busy === "decline" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Check aria-hidden />}{w.noSend}</button><button type="button" className={PLAIN} onClick={() => setMode(view.answer ? "sent" : "form")}><ArrowLeft aria-hidden />{w.back}</button></div>
           </Card>
         )}
@@ -262,6 +277,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
                 return (
                   <li key={item.id} id={`line-${item.id}`} data-testid={`offer-line-${item.id}`} className={cn("grid gap-3 rounded-2xl border-2 p-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,230px)] sm:p-4", bad ? "border-[var(--no)]" : !one.none && sum ? "border-[var(--ok)]" : "border-[var(--ln)]", one.none && "bg-[var(--rw)]")}>
                     <div className="min-w-0">
+                      {tender && tender.lots.length > 1 && <span className="mb-1 block text-sm font-semibold text-[var(--ac)]">{tw.lots}: {tender.lots.find((lot) => lot.itemIds.includes(item.id))?.name}</span>}
                       <b className="block text-[18px] leading-snug [overflow-wrap:anywhere]">{item.name}</b>
                       <span className="mt-1 inline-flex rounded-full bg-[var(--rw)] px-3 py-1 text-[15px] font-semibold">{amount(typedPrice(one.quantity) ?? item.quantity, item.unit)}</span>
                       {item.note && <p className="mt-2 text-[15px] text-[var(--mt)] [overflow-wrap:anywhere]">{item.note}</p>}
@@ -273,7 +289,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
                         {sum !== null && <span className="text-right text-[15px] text-[var(--mt)]" data-testid={`offer-sum-${item.id}`}>{w.sum}: <b className="tabular-nums text-[var(--ik)]">{total(sum, draft.currency)}</b></span>}
                       </label>
                     )}
-                    {bad && <div className="sm:col-span-2"><Problem>{w.refused[wrong!.code]}</Problem></div>}
+                    {bad && <div className="sm:col-span-2"><Problem>{why(wrong!.code)}</Problem></div>}
                     {!one.none && (
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 sm:col-span-2">
                         {one.open === "quantity" ? <label className="flex items-center gap-2.5 text-[15px] font-semibold">{w.quantity}<input className={cn(INPUT, "!w-28 text-right")} inputMode="decimal" autoFocus data-testid={`offer-quantity-${item.id}`} value={one.quantity} onChange={(event) => line(item.id, { quantity: event.target.value })} /></label> : <button type="button" className={LINK} data-testid={`offer-change-${item.id}`} onClick={() => line(item.id, { open: "quantity" })}>{w.change}</button>}
@@ -316,22 +332,28 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
               {view.ownFiles.map((file) => <p key={file.id} className="flex items-center gap-3 rounded-xl bg-[var(--rw)] py-1 pl-3.5"><Paperclip className="h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate">{file.name}</span><button type="button" className="grid h-11 w-11 place-items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--ac)]" aria-label={`${w.remove}: ${file.name}`} disabled={busy !== ""} onClick={() => void files(() => fetch(`${url}/files/${file.id}`, { method: "DELETE" }))}><Trash2 className="h-4 w-4" aria-hidden /></button></p>)}
               <input ref={picker} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx" data-testid="offer-file" onChange={(event) => { attach(event.target.files?.[0]); event.target.value = "" }} />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1"><button type="button" className={PLAIN} disabled={busy !== ""} onClick={() => picker.current?.click()}>{busy === "file" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Paperclip aria-hidden />}{w.attach}</button><span className="text-sm text-[var(--mt)]">{w.attachHint}</span></div>
-              {wrong && ["FILE_SIZE", "FILE_TYPE", "TOO_MANY"].includes(wrong.code) && <Problem>{w.refused[wrong.code]}</Problem>}
+              {wrong && ["FILE_SIZE", "FILE_TYPE", "TOO_MANY"].includes(wrong.code) && <Problem>{why(wrong.code)}</Problem>}
             </div>
           </Card>
           <button type="button" className={cn(LINK, "justify-self-center !text-[var(--mt)]")} data-testid="offer-decline" onClick={() => { setWrong(null); setMode("declining") }}>{w.no}</button>
         </>}
 
+        {tender && <TenderQuestions tender={tender} lang={lang} open={open} onAsk={async (text) => {
+          const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "ask", text }) }).catch(() => null)
+          const code = res?.ok ? null : ((await res?.json().catch(() => ({}))) as { code?: string } | undefined)?.code
+          if (res?.ok) { await read(); return null }
+          return code === "STAFF" || code === "TEXT" || code === "TOO_MANY" ? code : "OTHER"
+        }} />}
         {contact}
       </div>
 
       {open && mode === "form" && (
         <div id="send" className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--ln)] bg-[var(--cd)] px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-14px_30px_-22px_rgb(40_25_10/0.6)]">
           <div className="mx-auto grid max-w-3xl gap-2">
-            {wrong && ["ENDED", "ORDERED", "SLOW", "FAILED"].includes(wrong.code) && <Problem testId="offer-send-problem">{w.refused[wrong.code]}</Problem>}
+            {wrong && ["ENDED", "ORDERED", "SLOW", "FAILED", "STAFF"].includes(wrong.code) && <Problem testId="offer-send-problem">{why(wrong.code)}</Problem>}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="min-w-0"><span className="block text-sm text-[var(--mt)]">{w.total} · {w.filled(sums.filled, view.items.length)}</span><b className="block text-[24px] font-extrabold leading-tight tabular-nums" data-testid="offer-total">{total(sums.total, draft.currency)}</b></div>
-              <button type="button" className={cn(MAIN, "max-sm:w-full")} disabled={busy !== ""} data-testid="offer-send" onClick={() => void send()}>{busy === "send" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Send aria-hidden />}{busy === "send" ? w.sending : view.answer ? w.resend : w.send}</button>
+              <button type="button" className={cn(MAIN, "max-sm:w-full")} disabled={busy !== ""} data-testid="offer-send" onClick={() => void send()}>{busy === "send" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Send aria-hidden />}{busy === "send" ? w.sending : tender ? tw.send : view.answer ? w.resend : w.send}</button>
             </div>
           </div>
         </div>

@@ -3,11 +3,13 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { nextProcurementSeq, procurementNumber } from "@/lib/procurement/numbering"
+import { insertOrder } from "@/lib/procurement/create-order"
+import { saleOfRequest } from "@/lib/procurement/auction/running"
+import { procurementNumber } from "@/lib/procurement/numbering"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { isPurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
-import { isLate, orderLines, orderTotal, recordOrderEvent, type OrderLineInput } from "@/lib/procurement/orders"
+import { isLate, type OrderLineInput } from "@/lib/procurement/orders"
 
 /**
  * Purchase orders (task 3.3). Made from the quote purchasing chose — its lines,
@@ -86,6 +88,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
   let requestId: string | null = null
   let dealId: string | null = null
   let quoteId: string | null = null
+  let purpose: { departmentId: string | null; category: string | null } = { departmentId: null, category: null }
   let currency: string
   let lines: OrderLineInput[]
   let expected = input.expectedDeliveryAt ? new Date(input.expectedDeliveryAt) : null
@@ -93,7 +96,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
   if ("quoteId" in input) {
     const quote = await prisma.supplierQuote.findFirst({
       where: { id: input.quoteId, organizationId: orgId },
-      include: { request: { select: { id: true, dealId: true, status: true } }, items: { include: { requestItem: true } } },
+      include: { request: { select: { id: true, dealId: true, status: true, departmentId: true, category: true } }, items: { include: { requestItem: true } } },
     })
     if (!quote) return notFound()
     if (["closed", "cancelled"].includes(quote.request.status)) return conflict("The request is closed", "REQUEST_NOT_OPEN")
@@ -101,6 +104,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     requestId = quote.requestId
     dealId = quote.request.dealId
     quoteId = quote.id
+    purpose = { departmentId: quote.request.departmentId, category: quote.request.category }
     currency = quote.currency
     lines = quote.items.map((item) => ({
       name: item.requestItem.name,
@@ -118,9 +122,10 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     currency = input.currency
     lines = input.items
     if (input.requestId) {
-      const request = await prisma.purchaseRequest.findFirst({ where: { id: input.requestId, organizationId: orgId }, select: { id: true, dealId: true, items: { select: { id: true } } } })
+      const request = await prisma.purchaseRequest.findFirst({ where: { id: input.requestId, organizationId: orgId }, select: { id: true, dealId: true, departmentId: true, category: true, items: { select: { id: true } } } })
       if (!request) return badRequest("Unknown request", "UNKNOWN_REQUEST")
       requestId = request.id
+      purpose = { departmentId: request.departmentId, category: request.category }
       dealId = request.dealId
       const own = new Set(request.items.map((item) => item.id))
       if (lines.some((line) => line.requestItemId && !own.has(line.requestItemId))) return badRequest("A line is not on the request", "FOREIGN_LINE")
@@ -140,33 +145,9 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     }
   }
 
-  const stored = orderLines(orgId, lines)
-  const order = await prisma.$transaction(async (tx) => {
-    const seq = await nextProcurementSeq(tx, orgId, "order")
-    const created = await tx.purchaseOrder.create({
-      data: {
-        organizationId: orgId,
-        seq,
-        supplierId,
-        requestId,
-        dealId,
-        quoteId,
-        currency,
-        totalAmount: orderTotal(stored),
-        expectedDeliveryAt: expected,
-        note: input.note || null,
-        createdById: userId,
-        items: { create: stored },
-      },
-      select: { id: true, seq: true, status: true },
-    })
-    await recordOrderEvent(tx, { orgId, orderId: created.id, type: "created", actorId: userId, toStatus: "draft", data: { quoteId } })
-    if (quoteId) await tx.supplierQuote.update({ where: { id: quoteId }, data: { status: "selected" } })
-    if (requestId) {
-      await tx.purchaseRequest.updateMany({ where: { id: requestId, organizationId: orgId, status: { in: ["submitted", "in_progress"] } }, data: { status: "ordered" } })
-    }
-    return created
-  })
+  const sale = requestId ? await saleOfRequest(prisma, orgId, requestId) : null
+  if (sale) return conflict("The request is bought through its tender or auction", sale)
+  const order = await prisma.$transaction((tx) => insertOrder(tx, { orgId, userId, supplierId, requestId, dealId, quoteId, ...purpose, currency, expectedDeliveryAt: expected, note: input.note || null, lines }))
   const number = procurementNumber("order", order.seq)
   logAudit(orgId, "create", "purchase_order", order.id, number, { newValue: { supplierId, requestId, dealId, quoteId }, userId })
   return NextResponse.json({ success: true, data: { ...order, number } }, { status: 201 })
