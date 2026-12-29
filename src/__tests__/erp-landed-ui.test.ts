@@ -160,6 +160,13 @@ describe("a declaration", () => {
 })
 
 describe("a carrier's bill", () => {
+  it("u1-A-13: of a company that pays no VAT the VAT of the border goes into the price like the rest", async () => {
+    const place = SCENE[`${LANDED}/place?source=receipt-ankara`] as { source: object }
+    own = (call) => (call.url.includes(`${LANDED}/place`) ? ok({ ...place, source: { ...place.source, vat: [{ validFrom: "2020-01", exempt: true }] } }) : null)
+    await customs()
+    await write("sum-of-duty", "1040,40"); await write("sum-of-vat", "1400")
+    expect([text("sum-cost"), one("sum-vat"), text("pays-vat").includes("malın qiymətinə daxil olur: şirkətiniz ƏDV ödəmir")]).toEqual(["2 440,40 ₼", null, true])
+  })
   it("u4-D-14.5: the carrier is chosen, the VAT inside the sum stays out of the price, and the bill is paid as a supplier's", async () => {
     nav.query = "way=carriage&source=receipt-ankara"; await open(createElement(LandedPaperPage, { id: null }))
     await write("sum-of-service", "1180"); await press("paper-post"); expect(text("problem-counterpartyId")).toBe("Kimin daşıdığını seçin")

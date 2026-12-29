@@ -458,7 +458,7 @@ describe("«Налоги и отчёты»", () => {
   const server = (call: Call) => {
     const data = (value: unknown) => ({ body: { success: true, data: value } })
     if (call.url.endsWith("/legal-entities")) return data({ organizations: [{ id: "a", name: "LD TEST2 MMC" }], mayWrite: true })
-    if (call.method === "POST") vat = [{ id: "v3", validFrom: String(call.body!.validFrom), vatExempt: false, advanceInvoices: "always" }, ...vat]
+    if (call.method === "POST") vat = [{ id: "v3", validFrom: String(call.body!.validFrom), vatExempt: call.body!.vatExempt === true, advanceInvoices: "always" }, ...vat]
     return data({ taxSystem: { records: [{ id: "t1", validFrom: "2025-01", taxSystem: "general" }], seen: SEEN.tax }, vat: { records: vat, seen: SEEN.vat }, mayWrite: true })
   }
   beforeEach(() => {
@@ -486,10 +486,25 @@ describe("«Налоги и отчёты»", () => {
     await show(createElement(TaxesPage))
     await press(at('[data-testid="erp-tax-page-vat"]'))
     const page = at('[data-testid="erp-vat"]')
-    const exempt = page.querySelector<HTMLInputElement>('input[type="checkbox"]')!
-    expect([exempt.checked, exempt.closest("label")!.textContent]).toEqual([false, "Təşkilat ƏDV ödəməkdən azaddır— birinci versiyada mümkün deyil"])
+    const answers = () => [...page.querySelectorAll('[role="radio"]')].map((one) => [one.querySelector("span")!.textContent, one.getAttribute("aria-checked")])
+    expect(answers()).toEqual([["ƏDV ödəyirik", "true"], ["ƏDV ödəmirik", "false"]])
+    expect(at('[data-testid="erp-vat-exempt"]').textContent).toContain("Təşkilat ƏDV ödəməkdən azaddır")
     expect(page.textContent).toContain("Avansa hesab-fakturaların qeydiyyat qaydası")
     expect([...page.querySelector("select")!.options].map((option) => option.text)).toEqual(["Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"])
+  })
+
+  it("u1-A-12 u1-A-13: a company says that it pays no VAT, and from which month; until it is saved nothing is changed", async () => {
+    await show(createElement(TaxesPage))
+    await press(at('[data-testid="erp-tax-page-vat"]'))
+    expect(container.querySelector('[data-testid="erp-vat-apply"]')).toBeNull()
+    await press(at('[data-testid="erp-vat-exempt"]'))
+    expect(at('[data-testid="erp-vat-apply"]').textContent).toContain("Hansı aydan?")
+    await press(button("Ləğv etmək"))
+    expect([container.querySelector('[data-testid="erp-vat-apply"]'), at('[data-testid="erp-vat-payer"]').getAttribute("aria-checked"), calls.some((call) => call.method === "POST")]).toEqual([null, "true", false])
+    await press(at('[data-testid="erp-vat-exempt"]'))
+    await press(at('[data-testid="erp-vat-ok"]'))
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/v1/accounting/legal-entities/a/taxes", body: { page: "vat", vatExempt: true, advanceInvoices: "always", validFrom: `${new Date().getUTCFullYear()}-01`, seen: SEEN.vat, isNew: false } })
+    expect([at('[data-testid="erp-vat-exempt"]').getAttribute("aria-checked"), container.querySelector('[data-testid="erp-vat-apply"]')]).toEqual(["true", null])
   })
 
   it("u1-A-10: each page has its history with the month and the values, and «Create» adds a record from a new month", async () => {

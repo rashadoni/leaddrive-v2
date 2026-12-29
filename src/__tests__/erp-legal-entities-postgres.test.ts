@@ -360,10 +360,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     const { readSettingsOn } = await import("@/lib/erp/accounting-settings-store")
     const on = (day: string) => rls.runWithTenant(ORG, () => readSettingsOn(ORG, id, day))
     expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatAccount: "217.АВ" })).status).toBe(200)
-    // The table keeps the exemption by month; the form does not take such a record in the first version.
-    await rls.runWithTenant(ORG, () => prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: id, page: "vat", validFrom: new Date("2026-03-01T00:00:00Z"), vatExempt: true, advanceInvoices: "always" } }))
-    const seen = (await readTaxes(id)).vat.seen
-    expect(await postTaxes(id, { page: "vat", vatExempt: true, advanceInvoices: "always", validFrom: "2026-06", seen, isNew: true })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+    // The exemption is kept by month as well (card 047m).
+    expect((await postTaxes(id, { page: "vat", vatExempt: true, advanceInvoices: "always", validFrom: "2026-03", seen: (await readTaxes(id)).vat.seen, isNew: true })).status).toBe(200)
 
     const january = await on("2026-01-15")
     expect([january.policy?.validFrom, january.policy?.vatWholesale, january.vat?.vatExempt, january.taxSystem?.taxSystem]).toEqual(["2025-01", false, false, "general"])
