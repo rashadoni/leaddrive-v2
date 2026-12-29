@@ -13,7 +13,7 @@ import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
 import { EVENING, filmPlan, MORNING, OWNER_MONEY, SEEDS, sectionOf, stageOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
-import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
+import { lessonsOf, sceneTexts, stillSays } from "../../scripts/help-video/narrate.mjs"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
 const line = (digest: string, name: string) => `${digest}  ${name}\n`
@@ -435,6 +435,13 @@ describe("a lesson that has been spoken", () => {
     const take = (lang: string) => { try { execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "--take", old, lang, "personnel-reports"], { encoding: "utf8", stdio: "pipe" }); return "taken" } catch (error) { return (error as { stderr: string }).stderr } }
     expect(take("az")).toContain("personnel-reports.az was spoken with other words")
     expect(take("ru")).toContain("personnel-reports.ru is not in that run")
+  })
+
+  it("stays with a lesson that lost scenes at its end, and with no other change of words", () => {
+    // Owner 2026-12-29: «убери эти две сцены из WhatsApp урока» — six scenes of eight stay, and their voice is paid for already.
+    const spoken = ["bir", "iki", "üç"]
+    expect([["bir", "iki", "üç"], ["bir", "iki"]].map((texts) => stillSays(spoken, texts))).toEqual([true, true])
+    expect([["iki", "üç"], ["bir", "üç"], ["bir", "iki", "üç", "dörd"]].map((texts) => stillSays(spoken, texts))).toEqual([false, false, false])
   })
 })
 
