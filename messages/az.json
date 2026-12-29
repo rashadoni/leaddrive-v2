@@ -14975,6 +14975,30 @@
     "leaveConfirm": "At"
   },
   "mtmAgentSection": {
+    "today": {
+      "title": "Bu gün",
+      "dayActive": "Gün başlayıb: {time}",
+      "dayPaused": "Fasilədə · gün başlayıb: {time}",
+      "dayClosed": "Gün bitib · {from}–{to}",
+      "dayNotStarted": "Gün hələ başlanmayıb",
+      "plan": "Plan",
+      "noPlan": "marşrut yoxdur",
+      "visits": "Vizitlər",
+      "unplanned": "{count} plandan kənar",
+      "week": "Həftə vizitləri",
+      "signal": "Son siqnal",
+      "noSignal": "siqnal yoxdur",
+      "signalMinutes": "{count} dəq əvvəl",
+      "signalHours": "{count} saat əvvəl",
+      "signalDays": "{count} gün əvvəl",
+      "openWeek": "Həftəni Paneldə aç",
+      "hint": {
+        "plan": "Bugünkü marşrutda neçə nöqtədə olub / neçə nöqtə planlanıb.",
+        "visits": "Bu gün bitirdiyi vizitlər; plandan kənar — marşrutda olmayan müştəriyə.",
+        "week": "Bu həftə indiyədək vizitlər. Plan: {planned} nöqtə, edilib {actual}; işlədiyi gün: {days}.",
+        "signal": "Telefonun son göndərdiyi yer. Gün gedir, amma siqnal bir saatdan çoxdur yoxdursa — rəngli olur."
+      }
+    },
     "hint": {
       "sectionMap": "Bu əməkdaşı canlı xəritədə göstər — indi haradadır.",
       "sectionHistory": "Əməkdaşın gün ərzində harada olduğu: xəritədə yol, dayanacaqlar və vaxta görə ziyarətlər. Bu gün açılacaq.",

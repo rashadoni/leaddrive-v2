@@ -291,6 +291,9 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         organizationId: orgId,
         status: "ACTIVE",
         fieldDeletedAt: null,
+        // Office cards of «Kadr uçotu» are not field people: the map counted Zeytun's 18 of them among «67
+        // employees», none ever sending a position (audit 2026-12-28).
+        role: { not: "EMPLOYEE" },
         ...(scopedAgentIds ? { id: { in: scopedAgentIds } } : {}),
         ...(teamId ? { teamId } : {}),
         ...searchWhere,
