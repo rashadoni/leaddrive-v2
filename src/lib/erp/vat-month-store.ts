@@ -88,7 +88,7 @@ async function figuresOf(orgId: string, legalEntityId: string, month: string, sp
            COALESCE(SUM(${owed}) FILTER (WHERE l."budget"), 0)::text AS "closing",
            COALESCE(SUM(CASE WHEN l."credit" = ${split} THEN l."amount" ELSE -l."amount" END) FILTER (WHERE (l."credit" = ${split}) <> (l."debit" = ${split})), 0)::text AS "buyers"
       FROM (SELECT x.*, (COALESCE(x."credit", '') = ${BUDGET_VAT}) <> (COALESCE(x."debit", '') = ${BUDGET_VAT}) AS "budget" FROM acc_ledger(${orgId}, ${FIRST_DAY}::date, ${lastDayOf(month)}::date) x
-             WHERE x."legalEntityId" = ${legalEntityId} AND (x."debit" IN (${BUDGET_VAT}, ${split}) OR x."credit" IN (${BUDGET_VAT}, ${split}))) l`) as (MonthFigures & { buyers: string })[]
+             WHERE x."legalEntityId" = ${legalEntityId} AND (x."debit" IN (${BUDGET_VAT}, ${split}) OR x."credit" IN (${BUDGET_VAT}, ${split}))) l`) as (Required<MonthFigures> & { buyers: string })[]
   const { opening, charged, returned, taken, border, paid, closing, buyers } = row
   return { figures: { opening: money(opening), charged: money(charged), returned: money(returned), taken: money(taken), border: money(border), paid: money(paid), closing: money(closing) }, buyers: money(buyers) }
 }
