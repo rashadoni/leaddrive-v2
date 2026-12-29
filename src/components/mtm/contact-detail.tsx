@@ -479,7 +479,9 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
           </Link>
         </Button>
         <span className="text-xs text-muted-foreground">
-          {t("updatedAt", { date: dateTimeFormatter.format(new Date(contact.updatedAt)) })}
+          {/* The last change «Tarixçə» names, not the row's write time: an import or a recount moved
+              «Yenilənib 21 dek» while the history held only the creation of 6 Nov (audit 2026-12-28). */}
+          {t("updatedAt", { date: dateTimeFormatter.format(new Date(history[0]?.createdAt ?? contact.createdAt)) })}
         </span>
       </div>
 
