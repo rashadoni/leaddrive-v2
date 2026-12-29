@@ -15,9 +15,9 @@ const CHROME = {
   ru: { zip: "Извлечь все…", open: "Открыть", copy: "Копировать", downloads: "Загрузки", documents: "Документы", desktop: "Рабочий стол", where: "Куда извлечь?", extract: "Извлечь", tab: "Новая вкладка", page: "Расширения", search: "Поиск расширений", mode: "Режим разработчика", load: "Загрузить распакованное расширение", pack: "Упаковать расширение", update: "Обновить", mine: "Мои расширения", keys: "Быстрые клавиши", all: "Все расширения", menu: "Расширения", manage: "Управление расширениями", history: "История", pick: "Выберите каталог расширения", choose: "Выбор папки", cancel: "Отмена", details: "Сведения", remove: "Удалить", missing: "Файл манифеста отсутствует или недоступен для чтения" },
 };
 const WORDS = {
-  az: { drawn: "Dərs üçün çəkilmiş nümunə", stays: "Bu qovluq burada qalır", contracts: "Müqavilələr", reports: "Hesabatlar", photo: "Vitrin.jpg", trouble: "Alınmadısa", inner: "İçəridəki qovluğu seçin", portal: "Vergi portalı", sign: "ASAN İmza ilə daxil ol", phone: "Telefonunuzda təsdiqləyin", list: "Elektron qaimə-fakturalar", inbox: "Gələnlər", outbox: "Göndərilənlər" },
-  ru: { drawn: "Пример, нарисован для урока", stays: "Эта папка остаётся здесь", contracts: "Договоры", reports: "Отчёты", photo: "Витрина.jpg", trouble: "Если не получилось", inner: "Выберите папку внутри", portal: "Налоговый портал", sign: "Войти по ASAN İmza", phone: "Подтвердите в телефоне", list: "Электронные накладные", inbox: "Входящие", outbox: "Исходящие" },
-  en: { drawn: "A sample drawn for this lesson", stays: "This folder stays here", contracts: "Contracts", reports: "Reports", photo: "Window.jpg", trouble: "If it did not work", inner: "Pick the folder inside", portal: "Tax portal", sign: "Sign in with ASAN İmza", phone: "Confirm it in your phone", list: "Electronic invoices", inbox: "Received", outbox: "Sent" },
+  az: { drawn: "Dərs üçün çəkilmiş nümunə", stays: "Bu qovluq burada qalır", contracts: "Müqavilələr", reports: "Hesabatlar", photo: "Vitrin.jpg", keep: "Həmişə yanılı qalsın", trouble: "Alınmadısa", inner: "İçəridəki qovluğu seçin", portal: "Vergi portalı", sign: "ASAN İmza ilə daxil ol", phone: "Telefonunuzda təsdiqləyin", list: "Elektron qaimə-fakturalar", inbox: "Gələnlər", outbox: "Göndərilənlər" },
+  ru: { drawn: "Пример, нарисован для урока", stays: "Эта папка остаётся здесь", contracts: "Договоры", reports: "Отчёты", photo: "Витрина.jpg", keep: "Оставьте включённым", trouble: "Если не получилось", inner: "Выберите папку внутри", portal: "Налоговый портал", sign: "Войти по ASAN İmza", phone: "Подтвердите в телефоне", list: "Электронные накладные", inbox: "Входящие", outbox: "Исходящие" },
+  en: { drawn: "A sample drawn for this lesson", stays: "This folder stays here", contracts: "Contracts", reports: "Reports", photo: "Window.jpg", keep: "Leave it on", trouble: "If it did not work", inner: "Pick the folder inside", portal: "Tax portal", sign: "Sign in with ASAN İmza", phone: "Confirm it in your phone", list: "Electronic invoices", inbox: "Received", outbox: "Sent" },
 };
 const script = (code) => `<script>${code.replaceAll("</script", "<\\/script")}</script>`;
 const BASE = `*{box-sizing:border-box}body{margin:0;background:#ebe7e2;color:#26221f;font:16px/1.45 Inter,system-ui,sans-serif}button,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
@@ -43,7 +43,7 @@ function computer(at) {
     one("dots").addEventListener("click", () => show("chrome-menu"));
     one("menu-manage").addEventListener("click", extensions);
     one("mode").addEventListener("click", () => { one("mode").setAttribute("aria-checked", "true"); show("tools"); });
-    one("load").addEventListener("click", () => show("picker"));
+    one("load").addEventListener("click", () => { show("keep", false); show("picker"); });
     one("pick-documents").addEventListener("click", () => { one("pick-documents").setAttribute("aria-current", "true"); one("pick-desktop").setAttribute("aria-current", "false"); show("pick-list"); });
     one("pick-folder").addEventListener("click", () => { one("pick-folder").classList.add("on"); one("pick-go").disabled = false; });
     one("pick-go").addEventListener("click", () => { show("picker", false); show("installed"); });
@@ -76,6 +76,7 @@ const page = (language, at) => {
 .ext .split{border-top:1px solid #ece8e3}.ext main{padding:24px 34px}.ext main h2{margin:0 0 16px;font-size:18px;font-weight:550}
 .card{width:540px;border-radius:14px;box-shadow:0 2px 12px #26221f33;padding:22px 24px 16px;display:grid;grid-template-columns:52px 1fr;gap:4px 18px}.card img{width:52px;height:52px;border-radius:12px;grid-row:span 2}.card b{font-size:18px;font-weight:600}.card b span{color:#6d655e;font-weight:450;margin-left:8px}.card p{margin:0;color:#5b534c;font-size:15.5px}.card footer{grid-column:1/-1;display:flex;gap:12px;align-items:center;margin-top:14px}
 .pick{display:grid;grid-template-columns:200px 1fr;width:760px;height:330px}
+.keep{position:absolute;right:24px;top:70px;background:#d9662b;color:#fff;border-radius:12px;padding:10px 18px;font-size:17px;font-weight:650;z-index:2}.keep::before{content:"";position:absolute;right:20px;top:-8px;border:9px solid transparent;border-top:0;border-bottom-color:#d9662b}
 .trouble{position:absolute;right:34px;bottom:26px;width:430px;background:#fdf3ec;border:2px solid #efc7ab;border-radius:16px;padding:16px 20px;font-size:16px}.trouble b{display:block;font-size:17px}.trouble em{display:block;font-style:normal;color:#7a3209;margin:6px 0 10px}.trouble p{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.trouble code{font:600 15px Inter,sans-serif;background:#fff;border-radius:7px;padding:4px 9px}.trouble code.in{background:#d9662b;color:#fff}
 </style></head><body data-page="${c.page}"><div class="drawn">${w.drawn}</div>
 <div class="window" id="files" data-testid="files"><div class="bar"><span class="lights"><i></i><i></i><i></i></span></div>
@@ -90,6 +91,7 @@ const page = (language, at) => {
 <div class="menu" style="right:24px;top:116px;min-width:320px" data-testid="chrome-menu" hidden><button>${c.history}</button><button>${c.menu}</button><button class="go" data-testid="menu-manage" style="margin-left:22px">${c.manage}</button></div>
 <div data-testid="new-tab" style="flex:1"></div>
 <div class="ext" data-testid="extensions" hidden style="flex:1;display:flex;flex-direction:column;position:relative"><header><h1>${c.page}</h1><span class="find">${c.search}</span><button class="switch" role="switch" aria-checked="false" data-testid="mode">${c.mode}<i></i></button></header>
+<div class="keep" data-testid="keep" hidden>${w.keep}</div>
 <div class="tools" data-testid="tools" hidden><button class="btn" data-testid="load">${c.load}</button><button class="btn">${c.pack}</button><button class="btn">${c.update}</button></div>
 <div class="split">${side([`<button aria-current="true">${c.mine}</button>`, `<button>${c.keys}</button>`])}<main><h2>${c.all}</h2><div class="card" data-testid="installed" hidden><img alt="" src="${EXTENSION.picture}"><b>LeadDrive e-Qaimə<span>${EXTENSION.version}</span></b><p>${EXTENSION.description}</p><footer><button class="btn">${c.details}</button><button class="btn">${c.remove}</button><span class="switch" data-testid="installed-on"><i></i></span></footer></div></main></div>
 <div class="trouble" data-testid="trouble" hidden><b>${w.trouble}</b><em>${c.missing}</em><p><code>${FOLDER}</code>›<code class="in" data-testid="inner">${FOLDER}</code><span>${w.inner}</span></p></div></div>

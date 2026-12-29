@@ -70,6 +70,8 @@ const actPage = (name) => async (p, l) => {
   if (!url) { missing(`the act of ${name}`); return null; }
   return `${new URL(url, "http://localhost").pathname}?lang=${l}`;
 };
+/** A note drawn on the lesson's own page (eqaime-install.mjs). */
+const reveal = (p, id) => p.locator(tid(id)).evaluate((note) => { note.hidden = false; }, null, { timeout: 3000 }).catch(() => missing(id));
 const E_ROW = (name, what) => `${tid("eqaime-row")}:has-text('${name}'):has(${tid(what)})`;
 
 const OWN = { name: "Nümunə Reklam MMC", voen: "1700987651" };
@@ -752,7 +754,7 @@ export default {
         voice: v("Sağ yuxarıda «Developer mode» açarını yandırın. Solda yeni düymələr görünür. Bu açar həmişə yanılı qalsın: söndürsəniz, Chrome genişlənməni dayandırır.",
           "Справа наверху включите «Режим разработчика». Слева появятся новые кнопки. Этот переключатель оставьте включённым: если выключить, Chrome остановит расширение.",
           "At the top right, turn on Developer mode. New buttons appear on the left. Leave this switch on: if you turn it off, Chrome stops the extension."),
-        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("mode")); await waitFor(p, tid("tools"), 4000); await h.holdUntil(0.42); await h.moveTo([tid("load")]); await h.holdUntil(0.62); await h.moveTo([tid("mode")]); await h.holdUntil(0.96); },
+        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("mode")); await waitFor(p, tid("tools"), 4000); await h.holdUntil(0.42); await h.moveTo([tid("load")]); await h.holdUntil(0.6); await h.moveTo([tid("mode")]); await reveal(p, "keep"); await h.holdUntil(0.8); await h.moveTo([tid("keep")]); await h.holdUntil(0.96); },
       },
       {
         voice: v("Solda «Load unpacked» basın. Qovluq seçmək üçün pəncərə açılır. Sənədlərə keçin, «leaddrive-e-qaime» qovluğunu bir dəfə basıb seçin və aşağıdakı düymə ilə təsdiqləyin.",
@@ -764,7 +766,7 @@ export default {
         voice: v("Siyahıda «LeadDrive e-Qaimə» göründüsə, alındı. Sağ aşağıdakı açarı yanılı olmalıdır. Chrome manifest faylını tapmadığını yazırsa, seçdiyiniz qovluğun içində eyni adlı bir qovluq da var: onu seçin.",
           "Если в списке появилось «LeadDrive e-Qaimə», всё получилось. Переключатель справа внизу должен быть включён. Если Chrome пишет, что не нашёл файл манифеста, внутри выбранной папки есть ещё одна с тем же именем: выберите её.",
           "If LeadDrive e-Qaimə has appeared in the list, it worked. The switch at its bottom right must be on. If Chrome says the manifest file is missing, there is one more folder of the same name inside the one you picked: pick that one."),
-        do: async (p, l, h) => { await press(p, h, tid("pick-go")); await waitFor(p, tid("installed"), 4000); await h.moveTo([`${tid("installed")} b`]); await h.holdUntil(0.3); await h.moveTo([tid("installed-on")]); await h.holdUntil(0.46); await p.evaluate(() => { document.querySelector("[data-testid='trouble']").hidden = false; }).catch(() => missing("trouble")); await h.holdUntil(0.76); await h.moveTo([tid("inner")]); await h.holdUntil(0.96); },
+        do: async (p, l, h) => { await press(p, h, tid("pick-go")); await waitFor(p, tid("installed"), 4000); await h.moveTo([`${tid("installed")} b`]); await h.holdUntil(0.3); await h.moveTo([tid("installed-on")]); await h.holdUntil(0.46); await reveal(p, "trouble"); await h.holdUntil(0.76); await h.moveTo([tid("inner")]); await h.holdUntil(0.96); },
       },
       {
         route: async (p) => { await withExtension(p); return "/finance/e-qaime"; }, ready: tid("first-go"),
