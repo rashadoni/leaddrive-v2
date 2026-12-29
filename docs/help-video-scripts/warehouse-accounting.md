@@ -50,7 +50,7 @@
 | `accounting-currency`, `accounting-landed` (`abroad`) | «Valyuta», «Gömrük və daşınma» | долг и оплата в евро; пошлина и доставка в цене товара |
 | `accounting-profit` | «Mənfəət və vergi» | сколько заработали, налог с начала года |
 | `accounting-vat-deposit` | «Bankdakı pul» | один платёж на два счёта: от покупателя и поставщику |
-| `accounting-no-vat` (до учёта) | «Vergilər» | компания, которая НДС не платит |
+| `accounting-no-vat` (`novat`, до учёта) | «Vergilər» | компания, которая НДС не платит |
 
 Зарплата в учёте — `personnel-wages`, сценарий `video/scenarios/personnel-wages.mjs`: компания «Kadr uçotu», у которой есть и «Mühasibat» (состояние `books` в
 `personnel-film-seed.mjs`). Снимается вместе с уроками кадров.

@@ -2,10 +2,11 @@
 /**
  * What the later films of «Mühasibat» need beyond the books of «Nümunə Ticarət MMC» (video/scenarios/accounting-more.mjs).
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|accountable|abroad
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|novat|accountable|abroad
  *
  * Run after `accounting-film-seed.mjs`, on the same stand and before its database is saved:
  *   assets      — after `begin`: a van, a coffee mill, laptops and shelves that were there before the books, and a roaster that has just come by an invoice.
+ *   novat       — after `begin`: a receipt and a sale begun and not posted, so that both forms offer whom they are with; nothing is in the books yet.
  *   accountable — after `books`: the driver holds money from the cash desk, the manager has spent more than she was given.
  *   abroad      — after `books`: an account in euros, a supplier abroad, his coffee and what is owed for it; the rates are written, a stand asks no bank.
  *
@@ -14,7 +15,7 @@
 const [base = "", stage = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
-if (!["assets", "accountable", "abroad"].includes(stage)) throw new Error("assets, accountable or abroad");
+if (!["assets", "novat", "accountable", "abroad"].includes(stage)) throw new Error("assets, novat, accountable or abroad");
 
 const jar = new Map();
 async function send(path, { method = "GET", body, form } = {}) {
@@ -68,6 +69,13 @@ if (stage === "assets") {
   });
 }
 
+if (stage === "novat") {
+  const parties = listOf(await api("GET", `${W}/counterparties`), "counterparties", "items"), beans = listOf(await api("GET", `${W}/nomenclature`), "items").find((one) => one.name === "Qəhvə dənəli 1 kq").id;
+  for (const [kind, who, quantity, price] of [["receipt", "Kofe İdxal", "10", "12"], ["sale", "Sahil", "2", "18"]]) await api("POST", `${W}/documents/${kind}`, {
+    comment: "", legalEntityId, warehouseId, priceMode: "on_top", counterpartyId: parties.find((one) => one.name.startsWith(who)).id, date: `${day(1)}T10:00:00`, post: false, lines: [{ itemId: beans, quantity, price, vatRate: "18" }],
+  });
+}
+
 if (stage === "accountable") {
   const who = async (name) => (await api("POST", `${A}/accountable/people`, { name, userId: null })).person.id;
   const rauf = await who("Rauf Qasımov"), nigar = await who("Nigar Səfərova"), elchin = await who("Elçin Rzayev");
@@ -81,13 +89,16 @@ if (stage === "accountable") {
 }
 
 if (stage === "abroad") {
-  const euros = await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ68NUMN38060019787300934417", currency: "EUR" });
+  const euros = await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ24NUMN38060019787300934417", currency: "EUR" });
   for (const [back, rate] of [[24, "1.9720"], [18, "1.9735"], [9, "1.9810"], [0, "1.9890"]]) await api("PUT", `${A}/currency/rates`, { currency: "EUR", day: day(back), rate });
   const trieste = await partner("Trieste Caffè S.r.l.", "", "supplier", "EX-14", { currency: "EUR" });
   const beans = listOf(await api("GET", `${W}/nomenclature`), "items").find((one) => one.name === "Qəhvə dənəli 1 kq").id;
   const bring = (on, quantity, price) => api("POST", `${W}/documents/receipt`, { comment: "", legalEntityId, warehouseId, ...trieste, date: `${on}T12:10:00`, post: true, lines: [{ itemId: beans, quantity, price }] });
   await bring(day(18), "200", "6.50");
-  await api("POST", `${A}/currency/payments`, { legalEntityId, date: `${day(9)}T12:00:00`, operation: "currency_buy", bankAccountId: listOf(await api("GET", `${A}/bank-accounts`), "accounts", "items").find((one) => one.accountKind === "settlement" && (one.currency ?? "AZN") === "AZN").id, otherBankAccountId: (euros.account ?? euros).id, amount: "500", manats: "995", post: true });
-  await partner("Yol Loqistika MMC", "1700998871", "supplier", "21");
+  await api("POST", `${A}/currency/payments`, { legalEntityId, date: `${day(9)}T12:00:00`, operation: "currency_buy", bankAccountId: listOf(await api("GET", `${A}/bank-accounts`), "accounts", "items").find((one) => one.kind === "settlement" && (one.currency ?? "AZN") === "AZN").id, otherBankAccountId: (euros.account ?? euros).id, amount: "500", manats: "995", post: true });
+  // The carrier has carried once already: the form offers him by himself.
+  const carrier = await partner("Yol Loqistika MMC", "1700998871", "supplier", "21");
+  const before = (await api("GET", `${A}/landed/place`)).sources.find((one) => one.counterpartyName.startsWith("Kofe"));
+  await api("POST", `${A}/landed`, { way: "carriage", sourceId: before.id, counterpartyId: carrier.counterpartyId, contractId: carrier.contractId, date: `${before.date.slice(0, 10)}T18:00:00`, paperNumber: "77", lines: [{ part: "service", name: "Daşınma", amount: "60" }], post: true });
 }
 console.log(JSON.stringify({ stage, legalEntityId, today: TODAY }));

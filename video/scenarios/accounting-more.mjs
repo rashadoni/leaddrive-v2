@@ -54,16 +54,16 @@ export default {
       },
       {
         ready: tid("asset-title"),
-        voice: v("Sobanın öz kartı var. Burada tarixçəsi, hansı hesablarda durduğu və növbəti ay nə qədər köhnələcəyi yazılıb. Başqa yerə keçibsə, «Yerini və faizi dəyiş»: əvvəlki aylar dəyişməyəcək.",
-          "У печи теперь своя карточка: история, счета и сколько она износится в следующем месяце. Переехала на другое место — «Сменить место и процент»: прошлые месяцы при этом не изменятся.",
-          "The roaster has a card of its own now: its history, its accounts and how much it will wear next month. If it moves to another place, change the place and the per cent: the months before stay as they were."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("asset-story")); await h.holdUntil(0.4); await show(p, h, tid("asset-next")); await h.holdUntil(0.66); await show(p, h, tid("asset-terms")); await h.holdUntil(0.95); },
+        voice: v("Sobanın öz kartı var. Burada dəyərinin illərlə necə azalacağı, tarixçəsi və hansı aydan köhnələcəyi yazılıb. Başqa yerə keçibsə, «Yerini və faizi dəyiş»: əvvəlki aylar dəyişməyəcək.",
+          "У печи теперь своя карточка: как будет уменьшаться её стоимость, история и с какого месяца она изнашивается. Переехала на другое место — «Сменить место и процент»: прошлые месяцы при этом не изменятся.",
+          "The roaster has a card of its own now: how its value will fall, its history and the month it starts to wear from. If it moves to another place, change the place and the per cent: the months before stay as they were."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("asset-title")); await h.holdUntil(0.34); await show(p, h, tid("asset-story")); await h.holdUntil(0.64); await show(p, h, tid("asset-terms")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Bütün ayın köhnəlməsi bir səhifədədir: nə ofis xərcinə, nə satış xərcinə, nə də məhsulun mayasına gedir. Bunu əl ilə yazmaq lazım deyil: ay bağlananda özü uçota düşür.",
           "Износ всего месяца — на одной странице: что уходит в расходы офиса, что в продажи, что в стоимость изделий. Вписывать это руками не нужно: при закрытии месяца всё записывается само.",
           "The wear of the whole month is on one page: what goes into the office costs, what into sales, what into the cost of products. There is no need to write it by hand: when the month is closed it is written by itself."),
-        do: async (p, l, h) => { await h.holdUntil(0.04); await press(p, h, `${tid("asset-next")} a`); await waitFor(p, tid("asset-month-places")); await h.holdUntil(0.3); await show(p, h, tid("asset-month-places")); await h.holdUntil(0.7); await show(p, h, tid("asset-month-state")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await go(p, "/accounting/assets", tid("assets-next")); await press(p, h, tid("assets-next")); await waitFor(p, tid("asset-month-places")); await h.holdUntil(0.3); await show(p, h, tid("asset-month-places")); await h.holdUntil(0.7); await show(p, h, tid("asset-month-state")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Avadanlıq xarab olubsa və ya satırsınızsa, kartında «Sil və ya sat» var. Nəyin dəyişəcəyi əvvəlcədən görünür, ona görə qorxmadan baxa bilərsiniz.",
@@ -133,16 +133,16 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.4); await show(p, h, tid("currency-debts")); await h.holdUntil(0.72); await show(p, h, tid("currency-money")); await h.holdUntil(0.95); },
       },
       {
-        voice: v("Məzənnəni axtarmaq lazım deyil: proqram onu hər gün Mərkəzi Bankdan özü götürür. Yanında isə bu ay məzənnənin sizə nə etdiyi yazılıb: qazandırıb, yoxsa aparıb. Bu fərq uçota özü düşür.",
-          "Искать курс не нужно: программа каждый день сама берёт его у Центрального банка. Рядом написано, что курс сделал с вами за месяц: принёс или забрал. Эта разница попадает в учёт сама.",
-          "There is no need to look for the rate: every day the program takes it from the Central Bank by itself. Beside it you see what the rate did to you this month: brought you money or took it. That difference goes into the books by itself."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("currency-rates")); await h.holdUntil(0.52); await show(p, h, tid("currency-month")); await h.holdUntil(0.95); },
+        voice: v("Məzənnəni axtarmaq lazım deyil: proqram onu hər gün Mərkəzi Bankdan özü götürür. Altında yazılıb ki, avro bahalaşıb, yoxsa ucuzlaşıb. Bankınız başqa məzənnə deyibsə, onu əl ilə yaza bilərsiniz.",
+          "Искать курс не нужно: программа каждый день сама берёт его у Центрального банка. Под ним написано, подорожал евро или подешевел. Если ваш банк назвал другой курс, его можно вписать руками.",
+          "There is no need to look for the rate: every day the program takes it from the Central Bank by itself. Below it you see whether the euro has become dearer or cheaper. If your bank named another rate, you can write it by hand."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("currency-rates")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Hesabda beş yüz avro var, borc isə min üç yüzdür. Əvvəlcə valyuta alırıq: nə qədər avro, bank neçə manat istəyir. Bank Mərkəzi Bankdan baha satırsa, proqram fərqi özü tapıb xərcə yazacaq.",
           "На счёте пятьсот евро, а долг тысяча триста. Сначала покупаем валюту: сколько евро и сколько манатов просит банк. Если банк продаёт дороже Центрального, программа сама найдёт разницу и запишет её в расход.",
           "There are five hundred euros on the account, and the debt is one thousand three hundred. First we buy currency: how many euros, and how many manats the bank asks. If the bank sells dearer than the Central Bank, the program finds the difference and writes it as a cost."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("currency-buy")); await waitFor(p, tid("currency-form-title")); await type(p, h, "[data-testid='currency-form-page'] input[inputmode='decimal']", "1000", 0.5); await h.holdUntil(0.62); await type(p, h, "[data-testid='currency-form-page'] input[inputmode='decimal'] >> nth=1", "1998", 0.74); await h.holdUntil(0.8); await show(p, h, tid("currency-effect")); await h.holdUntil(0.95); await press(p, h, tid("currency-save")); await waitFor(p, tid("currency-done")); },
+        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("currency-buy")); await waitFor(p, tid("currency-form-title")); await type(p, h, "[data-testid='currency-form-page'] input[inputmode='decimal'] >> nth=1", "1000", 0.5); await h.holdUntil(0.56); await type(p, h, "[data-testid='currency-form-page'] input[inputmode='decimal'] >> nth=0", "1998", 0.72); await h.holdUntil(0.8); await show(p, h, tid("currency-effect")); await h.holdUntil(0.95); await press(p, h, tid("currency-save")); await waitFor(p, tid("currency-done")); },
       },
       {
         voice: v("İndi təchizatçıya ödəyirik. Qaiməni seçirik, məbləğ özü yazılır. Sağda «Nə dəyişəcək»: borc tam bağlanır, avro bahalaşdığı üçün borcunuz manatla bir az artmışdı, bu fərq də burada görünür.",
@@ -174,10 +174,10 @@ export default {
       },
       {
         ready: tid("paper-title"),
-        voice: v("Bəyannaməni əlinizə götürün və məbləğləri köçürün. Rüsum: faizi yazırıq, proqram məbləği özü təklif edir. Rəsmiləşdirmə yığımı. Bəyannamədə olmayanı boş saxlayın.",
-          "Возьмите декларацию и перенесите суммы. Пошлина: пишем процент, сумму программа предлагает сама. Потом сбор за оформление. Чего в декларации нет, оставьте пустым.",
-          "Take the declaration and copy the sums. Duty: we write the per cent and the program suggests the sum. Then the processing fee. What is not in the declaration, leave empty."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await type(p, h, tid("duty-percent"), "15", 0.42); await waitFor(p, tid("take-duty")); await h.holdUntil(0.5); await press(p, h, tid("take-duty")); await h.holdUntil(0.66); await type(p, h, tid("sum-of-fee"), "100", 0.78); await h.holdUntil(0.95); },
+        voice: v("Bəyannaməni əlinizə götürün və məbləğləri köçürün. Əvvəl rəsmiləşdirmə yığımı. Sonra rüsum: faizi yazırıq, proqram məbləği özü təklif edir. Bəyannamədə olmayanı boş saxlayın.",
+          "Возьмите декларацию и перенесите суммы. Сначала сбор за оформление. Потом пошлина: пишем процент, сумму программа предлагает сама. Чего в декларации нет, оставьте пустым.",
+          "Take the declaration and copy the sums. First the processing fee. Then the duty: we write the per cent and the program suggests the sum. What is not in the declaration, leave empty."),
+        do: async (p, l, h) => { await h.holdUntil(0.28); await type(p, h, tid("sum-of-fee"), "100", 0.42); await h.holdUntil(0.5); await type(p, h, tid("duty-percent"), "15", 0.6); await waitFor(p, tid("take-duty")); await h.holdUntil(0.7); await press(p, h, tid("take-duty")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Sərhəddə ödədiyiniz ƏDV qiymətə girmir: proqram onu elə bu ayın ƏDV-sindən çıxacaq. Sağda isə kiloqramın yeni qiyməti görünür. Təsdiqləyirik.",
