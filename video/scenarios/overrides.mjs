@@ -57,6 +57,7 @@ import warehouseAccounting from "./warehouse-accounting.mjs";
 import workshop from "./workshop.mjs";
 import shelf from "./shelf.mjs";
 import accounting from "./accounting.mjs";
+import accountingMore from "./accounting-more.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
@@ -1084,7 +1085,7 @@ export default {
   ...warehouseAccounting,
   ...workshop,
   ...shelf,
-  ...accounting,
+  ...accounting, ...accountingMore,
   ...eventsSurveys,
   ...personCards,
   ...inboxMaterials,

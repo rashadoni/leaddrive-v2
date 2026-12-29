@@ -321,7 +321,7 @@ describe("who films what", () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "accounting")
     expect(lessons).toEqual(expect.arrayContaining(["accounting", "accounting-start", "accounting-bank", "accounting-vat"]))
-    expect(lessons.filter((name) => stageOf(name) === "begin")).toEqual(["accounting-start"])
+    expect(lessons.filter((name) => stageOf(name) === "begin").sort()).toEqual(["accounting-assets", "accounting-no-vat", "accounting-start"])
     expect([stageOf("accounting-bank"), stageOf("warehouse-sales"), stageOf("finance")]).toEqual(["books", "ready", "ready"])
     const { include } = filmPlan(lessons.join(" "), "az")
     expect(include.every((one) => one.clock === "14:20" && one.lessons.split(" ").length <= 5)).toBe(true)
@@ -356,6 +356,14 @@ describe("who films what", () => {
   })
 
   // What runs out, barcodes and goods kept for a customer (ERP cards 047c, 047e, 047f), and an approved month of pay in the books (047d).
+  // Equipment, money at the staff, currency, customs, profit, a company without VAT, the deposit account (ERP cards 047h–047n).
+  it("films the later parts of the books, each with what it needs beyond them", async () => {
+    const lessons = Object.keys((await import("../../video/scenarios/accounting-more.mjs")).default)
+    expect(lessons).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency", "accounting-landed", "accounting-profit", "accounting-vat-deposit", "accounting-no-vat"])
+    expect(filmPlan(lessons.join(" "), "az").include.map((one) => one.lessons)).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency accounting-landed", "accounting-profit accounting-vat-deposit accounting-no-vat"])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('node scripts/help-video/accounting-more-film-seed.mjs "$SITE" "$more"')
+  })
+
   it("films the shelves with a busy week of their own, and the wages of a company that keeps its books here", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     expect(all).toEqual(expect.arrayContaining(["warehouse-supply", "warehouse-labels", "warehouse-reserved", "warehouse-prices", "personnel-wages"]))
