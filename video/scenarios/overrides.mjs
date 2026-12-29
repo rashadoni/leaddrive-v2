@@ -71,6 +71,7 @@ import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
 import merchandising from "./merchandising.mjs";
 import fieldSetup from "./field-setup.mjs";
+import trailers from "./trailers.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1056,6 +1057,7 @@ export default {
   ...suppliers,
   ...serviceDesk,
   ...socialMonitoring,
+  ...trailers,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },

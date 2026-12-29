@@ -26,6 +26,9 @@ const FREE_ATTEMPTS = 20
 const FREE_PAUSE_MS = 15_000
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
+/** Does a spoken voice still fit the lesson? Scenes taken off the end leave a voice nobody plays; every scene that stays says exactly what was spoken. */
+export const stillSays = (spoken, texts) => texts.every((text, i) => spoken[i] === text)
+
 /** The text of every scene of a hand-written lesson, in one language. A scene without words is an error, not silence. */
 export function sceneTexts(scenario, slug, lang) {
   if (!scenario?.scenes?.length) throw new Error(`${slug}: no scenes in video/scenarios/overrides.mjs`)
@@ -92,7 +95,7 @@ async function main(args) {
     const spoken = said(from)
     for (const [name, texts] of Object.entries(lessons)) {
       if (!spoken[name]) throw new Error(`${name} is not in that run: speak it first`)
-      if (JSON.stringify(spoken[name].texts) !== JSON.stringify(texts)) throw new Error(`${name} was spoken with other words: speak it again`)
+      if (!stillSays(spoken[name].texts, texts)) throw new Error(`${name} was spoken with other words: speak it again`)
       const [slug, lang] = name.split("."), dir = audioDir(slug, lang)
       mkdirSync(dir, { recursive: true })
       for (const i of texts.keys()) pcmToMp3(readFileSync(join(from, `${name}.${sceneName(i)}.pcm`)), join(dir, `${sceneName(i)}.mp3`))

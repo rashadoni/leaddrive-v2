@@ -184,9 +184,10 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     const wizard = getHelpVideoForPath("/contracts/new", "az")!
     expect(getHelpVideoPlaylist(wizard, "az", wizard).map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
   })
-  it("the finance panel plays both whole ways and then every screen; the screens with an address play their own film", () => {
-    // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы».
-    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-funds", "finance-e-qaime", "finance-e-qaime-install", "finance-forecast", "finance-what-if", "finance-letter", "finance-settings"]
+  it("the finance panel plays a customer's way in short and then every screen; the screens with an address play their own film", () => {
+    // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы». Owner
+    // 2026-12-29: «видео в этом разделе как бы повторяются… по функциям» — the supplier's way showed nothing of its own.
+    const path = ["finance", "finance-cycle-client", "invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-funds", "finance-e-qaime", "finance-e-qaime-install", "finance-forecast", "finance-what-if", "finance-letter", "finance-settings"]
     for (const locale of LOCALES) {
       const overview = getHelpVideoForPath("/finance", locale)!
       expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)
@@ -197,7 +198,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     for (const [at, slugs] of Object.entries({ "/invoices": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/whatsapp": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/reconcile/act-1": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/finance/funds": ["finance-funds"], "/finance/funds/new": ["finance-funds"], "/finance/e-qaime": ["finance-e-qaime", "finance-e-qaime-install"], "/finance/e-qaime/cmxqaime0001": ["finance-e-qaime", "finance-e-qaime-install"], "/finance/settings": ["finance-settings"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank", "finance-bank-many", "finance-expenses"] })) {
       expect(getHelpVideoPlaylist(getHelpVideoForPath(at, "az")!, "az").map((film) => film.slug), at).toEqual(slugs)
     }
-    expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri: hesabdan pula qədər")
+    expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Qısa icmal: hesabdan pula qədər")
     expect(formatHelpVideoTitle("finance-bank", "ru")).toBe("Выписка банка")
   })
   it("the owner's money: every lesson plays on the screen it is about, in all three languages", () => {
@@ -508,10 +509,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-warehouse-accounting",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-personal-files",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261229-warehouse-accounting",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261229-personal-files",
     )
   })
 

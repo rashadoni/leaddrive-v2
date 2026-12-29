@@ -13,7 +13,7 @@ import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
 import { EVENING, filmPlan, MORNING, OWNER_MONEY, SEEDS, sectionOf, stageOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
-import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
+import { lessonsOf, sceneTexts, stillSays } from "../../scripts/help-video/narrate.mjs"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
 const line = (digest: string, name: string) => `${digest}  ${name}\n`
@@ -171,7 +171,8 @@ describe("the narration", () => {
   it("has the words of every scene in every language, and calls a scene without them an error", async () => {
     const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: unknown[] }>
     for (const slug of Object.keys(scenarios).filter((name) => name.startsWith("personnel-") || sectionOf(name) !== "personnel")) {
-      for (const lang of ["az", "ru", "en"]) expect(sceneTexts(scenarios[slug], slug, lang), `${slug}.${lang}`).toHaveLength(scenarios[slug].scenes!.length)
+      // The trailers (trailers.mjs) are handed over in Azerbaijani only and are not lessons of the site.
+      for (const lang of slug.includes("-trailer") ? ["az"] : ["az", "ru", "en"]) expect(sceneTexts(scenarios[slug], slug, lang), `${slug}.${lang}`).toHaveLength(scenarios[slug].scenes!.length)
     }
     expect(() => sceneTexts({ scenes: [{ voice: { az: "Salam" } }] }, "x", "ru")).toThrow("x.ru: scene 1 has no text")
   })
@@ -187,7 +188,7 @@ describe("the narration", () => {
   // The owner heard «CRM» in the lessons of a program that is StaffDrive for its own clients (2026-12-27).
   it("calls the program a program in every lesson of the section", async () => {
     const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: unknown[] }>
-    const lessons = lessonsOf(scenarios, ["az", "ru", "en"], Object.keys(scenarios).filter((name) => name.startsWith("personnel-"))) as Record<string, string[]>
+    const lessons = lessonsOf(scenarios, ["az", "ru", "en"], Object.keys(scenarios).filter((name) => name.startsWith("personnel-") && !name.includes("-trailer"))) as Record<string, string[]>
     expect(Object.keys(lessons).length).toBeGreaterThan(60)
     expect(Object.entries(lessons).flatMap(([name, texts]) => texts.filter((text) => /CRM/i.test(text)).map(() => name))).toEqual([])
   })
@@ -286,11 +287,11 @@ describe("who films what", () => {
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
-    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-send", "finance-funds", "finance-payment-orders", "finance-presentation", "finance-receivables", "finance-reconcile", "finance-recurring", "finance-settings", "finance-whatsapp", "invoices"])
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-send", "finance-funds", "finance-payment-orders", "finance-presentation", "finance-receivables", "finance-reconcile", "finance-recurring", "finance-settings", "finance-trailer", "finance-trailer-analytics", "finance-whatsapp", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
-    expect(include.map((one) => one.lessons.split(" ").length)).toEqual(["az", "ru", "en"].flatMap(() => [5, 5, 1, 1, 1, 1, 1, 2, 1]))
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual(["az", "ru", "en"].flatMap(() => [5, 5, 1, 1, 1, 1, 1, 3, 1, 1]))
     // Those that need more than the common example stand on machines of their own.
-    expect(include.filter((one) => one.lang === "az").slice(3).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-e-qaime-send finance-presentation", "finance-funds", "finance-reconcile", "finance-recurring", "finance-whatsapp"])
+    expect(include.filter((one) => one.lang === "az").slice(3).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-e-qaime-send finance-presentation finance-trailer", "finance-funds", "finance-reconcile", "finance-recurring", "finance-trailer-analytics", "finance-whatsapp"])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
@@ -437,6 +438,13 @@ describe("a lesson that has been spoken", () => {
     const take = (lang: string) => { try { execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "--take", old, lang, "personnel-reports"], { encoding: "utf8", stdio: "pipe" }); return "taken" } catch (error) { return (error as { stderr: string }).stderr } }
     expect(take("az")).toContain("personnel-reports.az was spoken with other words")
     expect(take("ru")).toContain("personnel-reports.ru is not in that run")
+  })
+
+  it("stays with a lesson that lost scenes at its end, and with no other change of words", () => {
+    // Owner 2026-12-29: «убери эти две сцены из WhatsApp урока» — six scenes of eight stay, and their voice is paid for already.
+    const spoken = ["bir", "iki", "üç"]
+    expect([["bir", "iki", "üç"], ["bir", "iki"]].map((texts) => stillSays(spoken, texts))).toEqual([true, true])
+    expect([["iki", "üç"], ["bir", "üç"], ["bir", "iki", "üç", "dörd"]].map((texts) => stillSays(spoken, texts))).toEqual([false, false, false])
   })
 })
 
