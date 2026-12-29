@@ -65357,6 +65357,7 @@
     "reject": "Rədd et",
     "approvedToast": "Təsdiq edildi",
     "rejectedToast": "Rədd edildi",
+    "decideFailed": "Qərar yadda saxlanmadı. Bir az sonra yenidən cəhd edin.",
     "sent": "Göndərilib",
     "decidedAt": "Qərar",
     "pick": "Soldan sorğu seçin.",
@@ -65367,7 +65368,15 @@
     "refusals": {
       "MTM_CONTACT_REQUEST_DECIDED": "Bu sorğuya artıq qərar verilib.",
       "MTM_ROUTE_SCOPE_DENIED": "Bu agentin sorğusuna qərar vermək sizə açıq deyil.",
-      "MTM_SELF_REVIEW_DENIED": "Öz sorğunuza qərar verə bilməzsiniz."
+      "MTM_SELF_REVIEW_DENIED": "Öz sorğunuza qərar verə bilməzsiniz.",
+      "MTM_CONTACT_CONFLICT": "Həkimin kartı agent sorğunu göndərəndən sonra dəyişib. Kartı açıb yoxlayın: sorğunu rədd edin və ya agentdən yenidən göndərməsini istəyin.",
+      "MTM_CONTACT_NOT_FOUND": "Bu həkimin kartı artıq yoxdur.",
+      "MTM_CONTACT_REQUEST_CONFLICT": "Bu arada sorğunu başqası dəyişib. Səhifəni yeniləyin.",
+      "MTM_CONTACT_REQUIRED_FIELDS": "Təsdiqdən sonra həkimin kartında vacib sahə boş qalır. «Düzəliş et» ilə doldurun.",
+      "MTM_CONTACT_DUPLICATE": "Belə məlumatla başqa həkim artıq var.",
+      "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "Agentin göstərdiyi həkim artıq yoxdur və ya sizə açıq deyil.",
+      "MTM_WORKPLACE_CONFLICT": "Həkimin iş yeri bu arada dəyişib. Kartı açıb yoxlayın.",
+      "MTM_WORKPLACE_REFERENCE_INVALID": "Sorğudakı iş yeri artıq yoxdur. Kartı açıb yoxlayın."
     }
   },
   "mtmContactAgents": {
