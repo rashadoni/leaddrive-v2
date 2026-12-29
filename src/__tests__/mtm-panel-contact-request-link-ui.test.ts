@@ -15,7 +15,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock("next-intl", () => ({ useLocale: () => "az" }))
+vi.mock("next-intl", () => ({ useLocale: () => "az", useTranslations: () => Object.assign((key: string) => key, { has: () => false }) }))
 vi.mock("@/components/mtm/field-contacts-gate", () => ({ FieldContactsGate: ({ children }: { children: ReactNode }) => children }))
 vi.mock("@/components/mtm/contact-explorer", () => ({ MtmContactExplorer: () => createElement("div", { "data-testid": "clients-list" }) }))
 
