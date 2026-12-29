@@ -4423,7 +4423,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b9e73a9ac295fc8d1cb277f88bace7c765d64631507e2902436f6d0e48fb6ef",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6b9e73a9ac295fc8d1cb277f88bace7c765d64631507e2902436f6d0e48fb6ef",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-611 an item has as many codes as it has boxes, a code has one item: another one is refused by its name; the list is one with the cash desk",
+     "barcodes, on a real Postgres u2-B-611 two people give one code to two items at the same moment: one of them has it, the other is told whose it is",
+     "barcodes, on a real Postgres u2-B-611 another company of the CRM has its own list: the same code is another item there, and ours is not seen",
+     "the codes of an item u2-B-611 a code is added by the scanner, one of another item is refused by its name, any can be taken off",
+     "a barcode u2-B-611 a code is digits or Latin letters, and one of the trade is the same with its leading zero or without"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-612",
@@ -4434,7 +4450,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04bf46347a7957ff28644eb036968edd7da4ba2d16e7d25cc0050f155b502b5b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "04bf46347a7957ff28644eb036968edd7da4ba2d16e7d25cc0050f155b502b5b",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-612 a scanned item comes as the list of goods gives it: with its price and what the warehouse holds; a service is not taken",
+     "a code read into a document u2-B-612 the line stands by itself, the same item adds one, and the field that had the focus keeps its own number",
+     "a code read into a document u2-B-612 the same in the accountant's sheet, where an empty line is filled first; a code can be typed",
+     "a code read into a document u2-B-612 a posted document is only read: a scan changes nothing in it"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-613",
@@ -4445,7 +4476,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2cc8349e09478faf8126e1a3ea35f5910880e0bcaf98aeaafdc5059dd38f2e68",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "2cc8349e09478faf8126e1a3ea35f5910880e0bcaf98aeaafdc5059dd38f2e68",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-613 a code nobody has: what this supplier brings and has no code yet is offered, and once answered the code is known",
+     "a code read into a document u2-B-613 a code nobody has is asked about once: the answer is remembered, and every box read meanwhile is counted",
+     "a code read into a document u2-B-613 any other item is found by name, a new one is made with the code in its hand; a code of another item is refused by name",
+     "the codes of an item u2-B-613 an item made from an unknown code gets it when it is saved"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-614",
@@ -4456,7 +4502,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4b0f970185fa567ba11146ca4de45b482d5027e8845fc341b77adc2cbc0a09bd",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4b0f970185fa567ba11146ca4de45b482d5027e8845fc341b77adc2cbc0a09bd",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "a code read into a document u2-B-614 at the shelf each scan is one more of the item: what the books say is not counted instead of the hands"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-615",
@@ -4467,7 +4525,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "63f9bf45ca5a22ff061279f44fa0869d248a4b7cbd18b94acc85926339032db6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "63f9bf45ca5a22ff061279f44fa0869d248a4b7cbd18b94acc85926339032db6",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-615 the company's own codes: ten people at once get ten different ones, one item gets one, and a number is never given twice",
+     "a barcode u2-B-615 a code of the company's own: twenty, the number, the check digit"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-616",
@@ -4478,7 +4549,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "75ec77489400572b794c2c4c2a577c5ecd05d4b5bd9bc2c5bba22ca63630c516",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "75ec77489400572b794c2c4c2a577c5ecd05d4b5bd9bc2c5bba22ca63630c516",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-616 labels of a receipt: as many as came, the code of the box before the company's own; whoever had no code gets one by printing",
+     "labels u2-B-616 from a receipt as many as came; the number, the paper, the name and the price are the person's; a code is made where there was none",
+     "labels u2-B-616 without a receipt goods are added by the scanner: once more — one more label; an unknown code is said",
+     "a barcode u2-B-616 is drawn as the trade draws it: ninety-five modules, sixty-seven for the short one, Code 128 for any other",
+     "labels of goods u2-B-616 as many as came: a begun kilo has its own, nothing has none"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-617",
@@ -4489,7 +4576,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0f1c07e60de1c10d29d8278c5eea9ac381d1bb97df3e347887ca97d1dbe6c246",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0f1c07e60de1c10d29d8278c5eea9ac381d1bb97df3e347887ca97d1dbe6c246",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "a barcode u2-B-617 is read from a camera's picture: straight",
+     "a barcode u2-B-617 is read from a camera's picture: small",
+     "a barcode u2-B-617 is read from a camera's picture: out of focus",
+     "a barcode u2-B-617 is read from a camera's picture: grainy",
+     "a barcode u2-B-617 is read from a camera's picture: tilted by twenty degrees"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-618",
@@ -4500,7 +4603,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "065e6422b9d62ebdd7b530ae770375a96d1c5aee67ef5651567ed02c8b4a3bbb",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "065e6422b9d62ebdd7b530ae770375a96d1c5aee67ef5651567ed02c8b4a3bbb",
+    "date": "2026-12-29",
+    "card": "047e",
+    "branch": "erp/047e-barcodes-and-labels",
+    "kind": "tests",
+    "tests": [
+     "barcodes, on a real Postgres u2-B-618 whoever keeps the stock gives codes and prints, without a price they do not see; whoever sells or looks only reads them",
+     "a code read into a document u2-B-618 whoever only sells puts the item into the document, and the code is not remembered",
+     "labels u2-B-618 whoever sees no sale prices prints none; whoever does not write the stock prints nothing"
+    ],
+    "run_id": "52412790538",
+    "sha": "0de222aca0f3e2d6a54d8a08bd5ea166bf136263"
+   }
   },
   {
    "id": "B-621",
