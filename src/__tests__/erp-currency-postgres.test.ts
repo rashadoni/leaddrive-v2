@@ -388,6 +388,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     good(await call(monthRoute.POST(req(`${ACCOUNTING}/month`, "POST", { action: "cancel", legalEntityId: x.entity, month: "2026-11", operation: "rates" }))))
     expect([await wrote(done!.document!.id), (await operationOf(x, "2026-11"))?.state]).toEqual([[], "none"])
     good(await writeRate("EUR", "2026-11-30", null))
+    // Carried out by itself, as each operation of the list is.
+    good(await call(monthRoute.POST(req(`${ACCOUNTING}/month`, "POST", { action: "run", legalEntityId: x.entity, month: "2026-11", operation: "rates" }))))
+    expect([(await wrote(done!.document!.id)).length, (await operationOf(x, "2026-11"))?.state]).toEqual([2, "done"])
   })
 
   it("u4-D-13.9: the page says what there is, what is owed and what the rate did; a payment is corrected, taken back and reversed as every document is", async () => {
