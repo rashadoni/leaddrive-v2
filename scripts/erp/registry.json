@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-28"
+  "exported": "2026-12-29"
  },
  "rules": [
   {
@@ -4588,6 +4588,204 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
+   "status": "not_started"
+  },
+  {
+   "id": "B-631",
+   "slug": "u2-B-631",
+   "title": "Виды цен",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bef5584ea31d70d9420f94b63b7b754bdcbbcdee3132e622e7f59ae6b1d690ee",
+   "status": "not_started"
+  },
+  {
+   "id": "B-632",
+   "slug": "u2-B-632",
+   "title": "Новая цена с дня",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "576d36291d465e2d1618ed2b1ec6e34b2bd3ab27f5d19f22ac490173d40a4228",
+   "status": "not_started"
+  },
+  {
+   "id": "B-633",
+   "slug": "u2-B-633",
+   "title": "Изменить многим сразу",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "51224691be2c77dda513ee0557961e1eef1575580617f2ac8b6df20ba888a120",
+   "status": "not_started"
+  },
+  {
+   "id": "B-634",
+   "slug": "u2-B-634",
+   "title": "Цена клиента в продаже",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1a385f882f302dd77c51f4f7522ec63c5cf8f9c10881961a93a05351e2271af6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-635",
+   "slug": "u2-B-635",
+   "title": "Подорожало",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "292f3bc6d408c1b1b7670866455f572034f156abba29b27434b9fbd9efa89387",
+   "status": "not_started"
+  },
+  {
+   "id": "B-636",
+   "slug": "u2-B-636",
+   "title": "Сколько остаётся",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9f51935c40b72f2e452a6dfcddf3eefa062ef75724013a6dca36c69d842fb4b7",
+   "status": "not_started"
+  },
+  {
+   "id": "B-637",
+   "slug": "u2-B-637",
+   "title": "Не дешевле закупки",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b01e0045eb8f5ee287b973c8163db8b144ab27fa5288fc082ea271ac72e0c55c",
+   "status": "not_started"
+  },
+  {
+   "id": "B-638",
+   "slug": "u2-B-638",
+   "title": "История цены и прайс-лист",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "feb172a205974881515908fc417f93832ca471672320a9fd8f637348fbf6c69b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-641",
+   "slug": "u2-B-641",
+   "title": "Поставить на учёт",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "47d8bcb5b782f226d3840c437ba8a48fa9bcc0798cbb453beaec87ce8b34b76b",
+   "status": "not_started"
+  },
+  {
+   "id": "B-642",
+   "slug": "u2-B-642",
+   "title": "Вид вещи и её счета",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3d59194650062912857aa5702e0170bb1a90e2ce8e1df6a943921324596ec6db",
+   "status": "not_started"
+  },
+  {
+   "id": "B-643",
+   "slug": "u2-B-643",
+   "title": "Чей расход износ",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d3f0b3929048cf0925adb5906cf99a28d83e8325ef82feacb4dbf5d43492e487",
+   "status": "not_started"
+  },
+  {
+   "id": "B-644",
+   "slug": "u2-B-644",
+   "title": "Износ при закрытии месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "9ec94f3c1b4261171eb6872ec7f4353333ad3e2d11d62757c3429b7868b4095d",
+   "status": "not_started"
+  },
+  {
+   "id": "B-645",
+   "slug": "u2-B-645",
+   "title": "Арифметика износа",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e6147de3f9b23c58300e2d8fa006452be058881000f52cc6f3812f62c63e30b6",
+   "status": "not_started"
+  },
+  {
+   "id": "B-646",
+   "slug": "u2-B-646",
+   "title": "Сменить место и процент",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e3468dd3edeb4a558d30ddb3d203920b15efc7376f960cb47dc834cfd9f7f080",
+   "status": "not_started"
+  },
+  {
+   "id": "B-647",
+   "slug": "u2-B-647",
+   "title": "Уже было у нас",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4220ee63115293bfc2cb06d1475335ca8ad1401918caa902254640bc5b22cbbe",
+   "status": "not_started"
+  },
+  {
+   "id": "B-648",
+   "slug": "u2-B-648",
+   "title": "Списать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f2373ec0b2d9c474fa2cfa2095197916ec038f28915b98b79d3d31106e3ed7e8",
+   "status": "not_started"
+  },
+  {
+   "id": "B-649",
+   "slug": "u2-B-649",
+   "title": "Продать",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "627696c706234bdda6d5b88d8590b73819caf2901b1559cfbbf64aee76cfa206",
+   "status": "not_started"
+  },
+  {
+   "id": "B-650",
+   "slug": "u2-B-650",
+   "title": "Ведомость амортизации",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ca2bc5567339cc2b8418980f1881cda79aa2a7b3c3c6d70faababdc137d917ec",
    "status": "not_started"
   },
   {
@@ -11536,7 +11734,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b6308d5fcdce644b8dc445897559e42f30bdd904b3330120564051c3d609766c",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.2",
@@ -11547,7 +11758,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4cc30e83cfba0fdcd77e12eb2e01fa008236232d400694688d502792ccdff20f",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.3",
@@ -11558,7 +11781,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "da1f9d2af1ca1c3675d5c2c1f26bfdd8446ff10e88602da5a2c5d0746949c1c7",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.4",
@@ -11569,7 +11804,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "453c4da37bf8be78e86edd7d99a2b63874f1582400422f5cc0c0d6afdff4678a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "wages of a month u4-D-11.1 u4-D-11.4 are taken only when their lines say what their sums say, on the accounts of wages alone"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.5",
@@ -11580,7 +11828,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b8805e467c3e983255021b9ec8dd4a94447d388a7276847596ef5a9570266114",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.1 u4-D-11.2 u4-D-11.3 u4-D-11.4 u4-D-11.5 one press writes the approved month by one document of its last day: whose expense it is, the co",
+     "the wages of a month in the books, on a real Postgres u4-D-11.5 the organization is asked where there are several, and only whoever approves the pay writes it",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 one press writes the month and leads to it; the file for another program is a press away",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.5 asks which organization where there are several, and says a refusal in words"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.6",
@@ -11591,7 +11854,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cdb1b8fd6f33575d385b69112d2885dbef4e57dc763c191ff8dc6e4de8a4e534",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.6 the month opened again leaves the books by itself and comes back in the same document; by hand the entry is only read, and a closed mont",
+     "«Mühasibata yaz» in «Кадры» u4-D-11.6 says the books hold the earlier answer about a unit, and till which day the month is closed there",
+     "wages of a month u4-D-11.6 a unit that does another work now is another month to the books; the order of the units is not"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.7",
@@ -11602,7 +11879,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ad30966e1237ae7847906d810e54f67a032f14987d783d5b887d645bbb179b2e",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.7 opens the payment with the account and the sum in it, and a paid month says so",
+     "wages of a month u4-D-11.7 what stands on the account belongs to the latest months: the earliest is paid first"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.8",
@@ -11613,7 +11904,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "162220cb1f17842daf643a3bf170f447b34376a8bf7d056f3fcab2b480047f66",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.8 the pay of the workshop goes into the cost of what it made, and a month of pay written late asks to close anew"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
   },
   {
    "id": "D-11.9",
@@ -11624,6 +11927,108 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
+   "status": "done",
+   "done": {
+    "hash": "fc5e497180f1d5bca3bcee7a0171ff0ce440d1a2be82a668afeeca534cd4739a",
+    "date": "2026-12-29",
+    "card": "047d",
+    "branch": "erp/047d-wages-into-books",
+    "kind": "tests",
+    "tests": [
+     "the wages of a month in the books, on a real Postgres u4-D-11.7 u4-D-11.9 the payments of the bank lower what is owed, the earliest month first",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 shows what the month cost, what is still owed and to whom, the dearest unit first, and the entries when they are asked for",
+     "«Əmək haqqı» at the accountant's u4-D-11.9 opens the month it was asked for, offers no payment to whoever writes none, and says where the months come from"
+    ],
+    "run_id": "52403380058",
+    "sha": "341395d0cfa4766da333c3551f5ac4eefaf494cc"
+   }
+  },
+  {
+   "id": "D-12.1",
+   "slug": "u4-D-12.1",
+   "title": "Выдать и вернуть деньги",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "104aeee094afe193cfd6ff99bd9df68088288269ee9bc31b0d4044a0c0ffa502",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.2",
+   "slug": "u4-D-12.2",
+   "title": "Кто эти люди",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "08db3cea638aa72871cbd1020512746b76e7050cdb8347f57063f8e1ebc24834",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.3",
+   "slug": "u4-D-12.3",
+   "title": "Товар из отчёта",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "39d7c3f31fcf67edc77a03acac00e5ee10a74837358e09316a573bb8a79e3909",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.4",
+   "slug": "u4-D-12.4",
+   "title": "Чей расход по чеку",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "edefbbf9bba14980b89d0292ad550683295594de7b84d8527f7033a6b553e495",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.5",
+   "slug": "u4-D-12.5",
+   "title": "НДС чека — в расход",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bdbd7c85091d8d863ce2c4055d46f87f4f70ad12126d7d23477b97bfe82d81b5",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.6",
+   "slug": "u4-D-12.6",
+   "title": "Остаток и свои деньги",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "6cf071d68e51afc8e3654e729e08937860f93893aa2f1eb6cd38f6e8806cb9df",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.7",
+   "slug": "u4-D-12.7",
+   "title": "Оплата поставщику сотрудником",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "529eb0cee9175cd605684c8ba64a71ac810071c1a36e18dac10194d53c153425",
+   "status": "not_started"
+  },
+  {
+   "id": "D-12.8",
+   "slug": "u4-D-12.8",
+   "title": "Исправить и отменить отчёт",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
    "status": "not_started"
   }
  ]
