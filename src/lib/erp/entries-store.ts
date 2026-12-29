@@ -15,6 +15,7 @@ import { analyticsOf, OWN_BATCH, type EntryFacts } from "@/lib/erp/entry-analyti
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { FactKind } from "@/lib/erp/money-books"
 import { nameAbouts, type AboutDocument } from "@/lib/erp/operation-about-store"
+import type { ResultStep } from "@/lib/erp/profit"
 import type { AboutValue } from "@/lib/erp/operations"
 import type { EntryRole } from "@/lib/erp/reflection-store"
 

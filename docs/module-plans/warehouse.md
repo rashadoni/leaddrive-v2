@@ -112,8 +112,8 @@ e-qaimə не видели — пакеты не были включены. Св
 | Mühasibat → Hesablar planı | план счетов | 009 |
 | Mühasibat → Jurnallar | журналы банка и кассы | 031 |
 | Mühasibat → ƏDV Əvəzləşdirmə | зачёт ƏDV | 039–041, вкладка «ƏDV» в «Финансах» |
-| Mühasibat → Balans, Mənfəət və zərər, Sınaq balansı, Baş kitab | баланс, прибыль и убытки, оборотка, главная книга | 028 |
-| Mühasibat → Vergi bəyannamələri | декларации | только ƏDV; прибыль и упрощённый налог — **нет** |
+| Mühasibat → Balans, Mənfəət və zərər, Sınaq balansı, Baş kitab | баланс, прибыль и убытки, оборотка, главная книга | 028; прибыль месяца и года, закрытие года — 047l; баланса по форме нет |
+| Mühasibat → Vergi bəyannamələri | декларации | только ƏDV; налог на прибыль считается (047l), самой декларации и упрощённого налога — **нет** |
 | Mühasibat → Tarixləri kilidlə | запрет изменений до даты | 046 |
 | Satınalma, «Satınalma yarat» из PDF | закупка, документ из файла | «Təchizat» есть; документ из файла — «Əlavə olunacaq» |
 | Satış nöqtəsi, e-kassa | розничная касса | третья очередь (ниже) |
