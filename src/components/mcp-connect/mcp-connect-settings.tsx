@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Check, Copy } from "lucide-react"
+import { Check, Copy, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { formatDate } from "@/lib/format-date"
 import type { ConnectionView } from "@/lib/mcp/connections"
+
+/** Where Claude keeps connectors, whatever its menu calls them this month. */
+const CLAUDE_CONNECTORS = "https://claude.ai/customize/connectors"
 
 /** Names of the modules are the ones the client's card in the CRM already uses. */
 const WALL: Record<string, string> = { booking: "meetings", omnichannel: "omni", voip: "calls", mtm: "field", analytics: "reports", "public-sector": "publicSector", ai: "davinci" }
@@ -22,7 +25,7 @@ export function McpConnectSettings() {
   const [state, setState] = useState<State | null>(null)
   const [problem, setProblem] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<"address" | "guide" | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -60,13 +63,15 @@ export function McpConnectSettings() {
   const turnModule = (modules: State["modules"], id: string, open: boolean) =>
     turn({ enabled: true, closed: modules.filter((one) => (one.id === id ? !open : !one.open)).map((one) => one.id) })
 
-  async function copy(address: string) {
+  async function copy(what: "address" | "guide", text: string) {
     try {
-      await navigator.clipboard.writeText(address)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { /* the address stays selectable */ }
+      await navigator.clipboard.writeText(text)
+      setCopied(what)
+      setTimeout(() => setCopied(null), 2000)
+    } catch { /* the text stays selectable */ }
   }
+  const claudeSteps = (address: string) => [t("claude1"), t("claude2", { address }), t("claude3"), t("claude4")]
+  const guide = (address: string) => [...claudeSteps(address).map((step, index) => `${index + 1}. ${step}`), "", t("claudeCompany")].join("\n")
 
   const day = (value: string) => formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
 
@@ -126,14 +131,24 @@ export function McpConnectSettings() {
               <p className="mt-1 text-sm text-muted-foreground">{t("howText")}</p>
               <div className="mt-3 flex items-center gap-2">
                 <code className="min-w-0 flex-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm">{state.address}</code>
-                <Button variant="outline" size="sm" onClick={() => void copy(state.address)}>
-                  {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}{copied ? t("copied") : t("copy")}
+                <Button variant="outline" size="sm" onClick={() => void copy("address", state.address)}>
+                  {copied === "address" ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}{copied === "address" ? t("copied") : t("copy")}
                 </Button>
               </div>
-              <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
-                <li>{t("claude")}</li>
-                <li>{t("chatgpt")}</li>
-              </ul>
+              <h3 className="mt-5 text-sm font-semibold">{t("claudeTitle")}</h3>
+              <ol className="mt-2 list-decimal space-y-2 break-words pl-5 text-sm">
+                {claudeSteps(state.address).map((step) => <li key={step}>{step}</li>)}
+              </ol>
+              <p className="mt-2 text-sm text-muted-foreground">{t("claudeCompany")}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button asChild size="sm">
+                  <a href={CLAUDE_CONNECTORS} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1 h-4 w-4" />{t("claudeOpen")}</a>
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void copy("guide", guide(state.address))}>
+                  {copied === "guide" ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}{copied === "guide" ? t("copied") : t("copyGuide")}
+                </Button>
+              </div>
+              <p className="mt-5 border-t pt-4 text-sm">{t("chatgpt")}</p>
             </section>
           )}
 
