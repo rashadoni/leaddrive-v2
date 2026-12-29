@@ -13288,6 +13288,94 @@
     "run_id": "52464194747",
     "sha": "3dbe6378970f1d20ee9482ae2b61f2878bdc1f2b"
    }
+  },
+  {
+   "id": "D-16.1",
+   "slug": "u4-D-16.1",
+   "title": "Строка баланса — раздел плана счетов",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "08a2e1435690a05911abf492afcda7d239be3cb90287c93ca55dd7d94ff5a0f8",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.2",
+   "slug": "u4-D-16.2",
+   "title": "Строки отчёта о прибыли",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7ea3a2dda28c4c5f378028333774ca4fb0e0d6ef148839480cb2bb6e77574093",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.3",
+   "slug": "u4-D-16.3",
+   "title": "Прибыль года в строке 34, стороны равны",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "bfb342f4e1795175a610d5324c905b9d0894c61c9ba17a7f4c467614aba0ec1b",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.4",
+   "slug": "u4-D-16.4",
+   "title": "Прошлый год и часть года до учёта",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3c1d897cc31de69c63f06d5edcea56e86321499af7e264f4bca43e4f4b43cb5e",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.5",
+   "slug": "u4-D-16.5",
+   "title": "Капитал при вводе остатков",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7d0e7ca41777d7bf64bbd34dfaedfa82c271849a5e2b68d57b5b95c6a089c58b",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.6",
+   "slug": "u4-D-16.6",
+   "title": "Чего не хватает до отчёта",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "dfc7525faba60874e42f0e24816993cfe7a66533b56c370a94b056aeab613ae0",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.7",
+   "slug": "u4-D-16.7",
+   "title": "Расходы по видам",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "d0f311c61a2acb0eb60a02fcabebd9fbf53612838cf3bee1e598357c1319c045",
+   "status": "not_started"
+  },
+  {
+   "id": "D-16.8",
+   "slug": "u4-D-16.8",
+   "title": "Печатный лист и Excel",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f2551aa4e4b5471e5abc564165ea15e5b96ae0cba1cac3ce7e68837cf848bedb",
+   "status": "not_started"
   }
  ]
 }

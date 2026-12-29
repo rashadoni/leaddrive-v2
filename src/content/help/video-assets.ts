@@ -1097,6 +1097,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-funds": { az: "Ayrılmış pul", ru: "Отложенные деньги" },
   "finance-e-qaime": { az: "E-qaimə: cavab, ödəniş, yoxlama", ru: "E-qaimə: ответ, оплата, проверка" },
   "finance-e-qaime-send": { az: "Hesabdan e-qaimə göndərmək", ru: "Отправить e-qaimə из счёта" },
+  // «Təchizat» by the names of its menu (owner 2026-12-29: «Procurement · Suppliers» on an Azerbaijani screen).
+  "procurement": { az: "Satınalma sorğuları", ru: "Заявки на закупку" },
+  "procurement-orders": { az: "Təchizatçı sifarişləri", ru: "Заказы поставщикам" },
+  "procurement-reports": { az: "Təchizat hesabatları", ru: "Отчёты по закупкам" },
+  "procurement-settings": { az: "Təsdiq limitləri", ru: "Лимиты согласования" },
+  "procurement-suppliers": { az: "Təchizatçılar", ru: "Поставщики" },
   "finance-e-qaime-install": { az: "Genişlənməni quraşdırmaq: addım-addım", ru: "Установить расширение: шаг за шагом" },
   "finance-whatsapp": { az: "WhatsApp ilə ödəniş xatırlatmaları", ru: "Напоминания об оплате в WhatsApp" },
   "finance-settings": { az: "Maliyyə parametrləri", ru: "Настройки финансов" },
