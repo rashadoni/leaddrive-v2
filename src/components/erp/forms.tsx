@@ -94,6 +94,7 @@ export function FormsPage() {
               )}
               {byNature && report === "profit" && (paper || look === "sheet") && !view.nature.now && <p className="leading-snug text-muted-foreground" data-testid="nature-unknown">{t("by.unknown")}</p>}
               {paper ? <Paper view={view} report={report} byNature={byNature} onPick={(next) => go({}, next)} /> : look === "sheet" ? <Sheet key={report} view={view} report={report} byNature={byNature} /> : report === "balance" ? <PlainBalance view={view} /> : <PlainProfit view={view} />}
+              {view.month.endsWith("-12") && <p className="max-w-3xl text-sm leading-snug text-muted-foreground" data-testid="forms-set">{t("set")}</p>}
               {answer.mayWrite && <FormEdits key={`edit|${view.legalEntityId}|${view.month}`} view={view} onWritten={again} />}
             </>
           )}
