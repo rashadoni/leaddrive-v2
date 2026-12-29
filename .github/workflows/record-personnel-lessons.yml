@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       lessons:
-        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-…, invoice-shipment and procurement-suppliers; accounting, accounting-…; finance, finance-… and invoices; mtm-merchandising, mtm-setup"
+        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-…, invoice-shipment and procurement, procurement-…; accounting, accounting-…; finance, finance-… and invoices; mtm-merchandising, mtm-setup"
         required: true
         default: personnel-reports
         type: string
@@ -75,7 +75,7 @@ concurrency:
 env:
   LESSONS: ${{ inputs.lessons }}
   LANGUAGES: ${{ inputs.languages }}
-  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment') || startsWith(inputs.lessons, 'procurement-')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || startsWith(inputs.lessons, 'mtm-') && 'merch' || 'personnel' }}
+  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment') || startsWith(inputs.lessons, 'procurement')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || startsWith(inputs.lessons, 'mtm-') && 'merch' || 'personnel' }}
 
 jobs:
   plan:
@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$LESSONS" =~ ^[a-z-]+(\ [a-z-]+)*$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be names separated by spaces, without warehouse-start"; exit 1; }
-          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|procurement-suppliers|accounting(-[a-z-]+)?|finance(-[a-z-]+)?|invoices|mtm-merchandising|mtm-setup)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
+          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|procurement(-[a-z-]+)?|accounting(-[a-z-]+)?|finance(-[a-z-]+)?|invoices|mtm-merchandising|mtm-setup)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
           [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$VOICE_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
           [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
@@ -388,6 +388,7 @@ jobs:
               case "$more" in
                 "") ;;
                 workshop|made) node scripts/help-video/workshop-film-seed.mjs "$SITE" "$more" ;;
+                tenders) node scripts/help-video/procurement-film-seed.mjs "$SITE" ;;
                 shelf|kept|dearer|buying) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more" ;;
                 eqaime|eqsend|whatsapp|funds|monthly|reconcile) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
                 *) node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more" ;;

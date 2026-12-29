@@ -11,7 +11,7 @@ const D = (id) => `${DIALOG} [data-testid='${id}']`;
 const FIELD = (id) => `${DIALOG} #supplier-${id}`;
 const WORDS = (l, key) => `${DIALOG} button:has-text(${quoted(say(l, `${W}.${key}`))})`;
 const ADD = (l) => `main button:has-text(${quoted(say(l, `${W}.add`))})`;
-const ROW = (name) => `main table tbody tr:has-text(${quoted(name)})`;
+const ROW = (name) => `main a[href*='/procurement/suppliers/']:has-text(${quoted(name)})`;
 const toastGone = (p) => p.locator("[data-sonner-toast]").first().waitFor({ state: "hidden", timeout: 6000 }).catch(() => {});
 
 const NEW_VOEN = "1700445561", KNOWN_VOEN = "1402233441";
@@ -70,7 +70,7 @@ export default {
           "Yeni təchizatçı siyahıdadır. Adına bassanız, onun kartı açılır: əlaqə, fayllar və tarixçə orada qalır.",
           "Новый поставщик уже в списке. Нажмите на название, и откроется его карточка: там контакты, файлы и история.",
           "The new supplier is in the list. Press its name and its card opens: contacts, files and history are kept there."),
-        do: async (p, l, h) => { await h.holdUntil(0.1); await show(p, h, ROW("Nümunə Qablaşdırma")); await h.holdUntil(0.45); await show(p, h, `${ROW("Nümunə Qablaşdırma")} a`); await toastGone(p); },
+        do: async (p, l, h) => { await h.holdUntil(0.1); await show(p, h, ROW("Nümunə Qablaşdırma")); await h.holdUntil(0.45); await show(p, h, `${ROW("Nümunə Qablaşdırma")} b`); await toastGone(p); },
       },
       {
         voice: v(
