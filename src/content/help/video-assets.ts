@@ -240,7 +240,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
   // Finance (filmed anew 2026-12-28 on its new screens and a made-up advertising firm). The panel — the module's first
-  // item — plays the whole path: a customer's way and a supplier's way first, then each screen, the settings last.
+  // item — plays a customer's way in short, then each screen, the settings last. The supplier's way is out of the list since
+  // 2026-12-29 (owner: the films repeat each other): «Мы платим» and «Выписка банка» show every step of it. The film is kept.
   {
     slug: "finance",
     routes: ["/finance"],
@@ -248,7 +249,6 @@ const HELP_VIDEO_ENTRIES_RAW = [
     tour: true,
     more: [
       "finance-cycle-client",
-      "finance-cycle-supplier",
       "invoices",
       "finance-receivables",
       "finance-recurring",
@@ -600,7 +600,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "email-log": "Email Log",
   "email-templates": "Email Templates",
   finance: "Finance Panel",
-  "finance-cycle-client": "A Customer: From Invoice to Money",
+  "finance-cycle-client": "In Short: From Invoice to Money",
   "finance-cycle-supplier": "A Supplier: From Bill to Payment",
   "finance-receivables": "Who Owes You",
   "finance-bills": "What We Pay",
@@ -1080,7 +1080,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "accounting-vat-deposit": { az: "Bir ödəniş, iki hesab: ƏDV depoziti", ru: "Один платёж, два счёта: депозит НДС" },
   "accounting-no-vat": { az: "ƏDV ödəməyən şirkət", ru: "Компания, которая НДС не платит" },
   finance: { az: "Maliyyə paneli", ru: "Панель финансов" },
-  "finance-cycle-client": { az: "Müştəri: hesabdan pula qədər", ru: "Клиент: от счёта до денег" },
+  "finance-cycle-client": { az: "Qısa icmal: hesabdan pula qədər", ru: "Коротко: от счёта до денег" },
   "finance-cycle-supplier": { az: "Təchizatçı: hesabdan ödənişə qədər", ru: "Поставщик: от счёта до оплаты" },
   "finance-receivables": { az: "Kim sizə borcludur", ru: "Кто вам должен" },
   "finance-bills": { az: "Biz ödəyirik", ru: "Мы платим" },
