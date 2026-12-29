@@ -41,13 +41,16 @@ export const OPERATION_FORMS: Record<MoneyOperation, OperationForm> = {
   // «Təhtəlhesab şəxsə köçürmə» and what he brings back (card 047i): his account is the document's, as the program puts it.
   accountable_given: { settles: null, moves: true, counter: true, person: true },
   accountable_back: { settles: null, moves: true, counter: true, person: true },
+  // «Xarici valyutanın əldə edilməsi» and its sale (card 047j): written on the page of currency, with a rate.
+  currency_buy: { settles: null, other: "ourBank", moves: true, counter: false },
+  currency_sell: { settles: null, other: "ourBank", moves: true, counter: false },
   other_in: { settles: null, moves: true, counter: true },
   other_out: { settles: null, moves: true, counter: true },
 }
 export const operationsOf = (kind: MoneyKind): readonly MoneyOperation[] => MONEY_OPERATIONS[kind]
 export const hasOperation = (kind: MoneyKind, operation: string): operation is MoneyOperation => (operationsOf(kind) as readonly string[]).includes(operation)
 /** «Перевод на другой счет организации» is there when there is another account to move to (rule D-10). */
-export const offeredOperations = (kind: MoneyKind, ourAccounts: number): MoneyOperation[] => operationsOf(kind).filter((one) => OPERATION_FORMS[one].other !== "ourBank" || ourAccounts > 1)
+export const offeredOperations = (kind: MoneyKind, ourAccounts: number): MoneyOperation[] => operationsOf(kind).filter((one) => one !== "currency_buy" && one !== "currency_sell" && (OPERATION_FORMS[one].other !== "ourBank" || ourAccounts > 1))
 export const isBank = (kind: MoneyKind): boolean => kind === "bank_in" || kind === "bank_out"
 /** The side of the books «Прочие расчеты» stand on: 531.01 by themselves, whichever way the money goes (rule D-25). */
 export const settlementSide = (settles: ContractKind): "supplier" | "customer" => (settles === "customer" ? "customer" : "supplier")

@@ -93,6 +93,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/accounting\/assets(\/|$)/, "operations"],
   // Money given to employees and their reports are for who pays (card 047i).
   [/^\/api\/v1\/accounting\/accountable(\/|$)/, "money"],
+  // Payments in currency, currency bought and a rate written by hand are for who pays (card 047j).
+  [/^\/api\/v1\/accounting\/currency(\/|$)/, "money"],
   // «Закрытие месяца» is the chief accountant's (card 044, rule D-5.6).
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month|ban)(\/|$)/, "settings"],
 ]

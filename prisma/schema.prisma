@@ -27682,6 +27682,9 @@ model ErpCashEntry {
   date           DateTime            @db.Timestamp(0)
   direction      String
   amount         Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])
@@ -27815,6 +27818,11 @@ model ErpDocument {
   /// The second place of our own money (card 032): «Счёт получателя» of a transfer, the bank of a cash order. «Счёт дебета» of a
   /// payment without a debt stands in `costAccount`.
   otherBankAccountId String?
+  /// Card 047j: the currency of the document, the rate it stands at, whether a person wrote it, and its sum in currency; `amount` stays in manats.
+  currency       String    @default("AZN")
+  rate           Decimal   @default(1) @db.Decimal(18, 6)
+  rateByHand     Boolean   @default(false)
+  currencyAmount Decimal   @default(0) @db.Decimal(18, 2)
   /// The line of the bank's statement this payment is (card 034a); one line has one payment that is not marked (partial index of the migration).
   statementLineId String?
   /// Card 040a: the line of the deposit account's own statement — the VAT of this payment.
@@ -27881,6 +27889,9 @@ model ErpDocumentLine {
   amountBefore   Decimal? @db.Decimal(15, 2)
   vatBefore      Decimal? @db.Decimal(17, 4)
   totalBefore    Decimal? @db.Decimal(15, 2)
+  /// Of a receipt in currency (card 047j): the price and the sum as they were typed; `price` and `amount` are them in manats.
+  currencyPrice  Decimal? @db.Decimal(20, 6)
+  currencyAmount Decimal? @db.Decimal(18, 2)
   /// Of a production report (card 047a): "product" | "material" | "waste", the group its costs are gathered by, the product a material went into,
   /// how much of it the composition asks for, and the composition of a product.
   part           String?
@@ -27907,6 +27918,8 @@ model ErpPaymentLine {
   /// «Вид оплаты»: "" until a person says it.
   vatKind        String  @default("")
   vatAmount      Decimal @default(0) @db.Decimal(18, 2)
+  /// Of a payment in currency (card 047j): what was typed; `amount` is it in manats.
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   /// "auto" | "document" | "none"
   repay          String  @default("auto")
   settlementDocumentId String?
@@ -28166,6 +28179,21 @@ model ErpAsset {
   @@id([organizationId, id])
   @@index([organizationId, legalEntityId], map: "erp_assets_legal_entity_idx")
   @@map("erp_assets")
+}
+
+/// The rate of a day for one unit in manats (ERP card 047j): "bank" — of the Central Bank, "hand" — a person wrote it.
+model ErpCurrencyRate {
+  organizationId String
+  currency       String
+  day            DateTime @db.Date
+  rate           Decimal  @db.Decimal(18, 6)
+  source         String   @default("bank")
+  authorId       String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, currency, day])
+  @@map("erp_currency_rates")
 }
 
 /// «Физические лица» (card 047i): who may be given money of the company. One name once (index of the migration).
@@ -28813,6 +28841,8 @@ model ErpContract {
   signed         Boolean  @default(false)
   /// «Без договора».
   without        Boolean  @default(false)
+  /// Of a supplier abroad (card 047j): its documents, debts and payments are in it.
+  currency       String   @default("AZN")
   /// «Ödəniş müddəti təyin edilib» and its days (card 031, rule A-28a).
   dueSet         Boolean  @default(false)
   dueDays        Int      @default(0)
@@ -28837,6 +28867,9 @@ model ErpFact {
   kind           String
   date           DateTime            @db.Timestamp(0)
   amount         Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   itemId         String?
   /// The account the document or the policy of its month names, "" — the rules of accounts say it (card 026).
   account        String              @default("")
@@ -28949,6 +28982,9 @@ model ErpSettlement {
   debtKind             String
   date                 DateTime            @db.Timestamp(0)
   amount               Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   txid                 Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

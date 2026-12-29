@@ -29,6 +29,8 @@ import {
   type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepaidByLine, type RepayWay, type Standing, type VatKind,
 } from "@/lib/erp/payments"
 import { paymentFacts, paymentVat } from "@/lib/erp/payment-facts"
+import { isForeign } from "@/lib/erp/currency"
+import { postCurrencyLocked } from "@/lib/erp/currency-store"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
 import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
 import { foldForSearch } from "@/lib/products/picker-groups"
@@ -52,13 +54,14 @@ export interface StandingRow { contractId: string; documentId: string; debtKind:
  * What is on each invoice and each earlier payment now, without the document that asks. An invoice of a later day than the
  * payment is not taken by itself: that day there was no such debt.
  */
+/** Debts in currency are not among them: manats do not pay dollars (card 047j, rule D-13.5). */
 export async function standingRows(db: Tx, orgId: string, place: Place, without: string | null): Promise<StandingRow[]> {
   return (await db.$queryRaw`
     SELECT s."contractId", s."settlementDocumentId" AS "documentId", s."debtKind", SUM(s."amount")::text AS "left",
            COALESCE(SUM(s."amount") FILTER (WHERE s."documentId" = s."settlementDocumentId"), 0)::text AS "opened", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') || '|' || d."number" AS "date"
       FROM "erp_settlements" s JOIN "erp_documents" d ON d."organizationId" = s."organizationId" AND d."id" = s."settlementDocumentId"
      WHERE s."organizationId" = ${orgId} AND s."side" = ${place.side} AND s."legalEntityId" = ${place.legalEntityId} AND s."counterpartyId" = ${place.counterpartyId}
-       AND s."documentId" <> ${without ?? ""} AND s."settlementDocumentId" <> ${without ?? ""}
+       AND s."documentId" <> ${without ?? ""} AND s."settlementDocumentId" <> ${without ?? ""} AND s."currency" = ''
      GROUP BY s."contractId", s."settlementDocumentId", s."debtKind", d."date", d."number"`) as StandingRow[]
 }
 /** `date` carries the number behind the time: of two invoices of one second the smaller number is the first. */
@@ -154,7 +157,7 @@ export interface PaymentCard {
   authorName: string; commands: PaymentCommand[]; updatedAt: string
 }
 interface Head {
-  id: string; kind: MoneyKind; legalEntityId: string; number: string; date: Date; state: DocumentState; operation: MoneyOperation; amount: unknown; counterpartyId: string | null; personId: string | null; bankAccountId: string | null
+  currency: string; id: string; kind: MoneyKind; legalEntityId: string; number: string; date: Date; state: DocumentState; operation: MoneyOperation; amount: unknown; counterpartyId: string | null; personId: string | null; bankAccountId: string | null
   otherBankAccountId: string | null; paperNumber: string; paperDate: Date | null; purpose: string; comment: string; cashFlowItemId: string | null; moneyAccount: string | null; costAccount: string | null
   costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; depositLineId: string | null; invoiceId: string | null; takesPaymentId: string | null; authorId: string; updatedAt: Date; postingNo: number
 }
@@ -307,7 +310,7 @@ async function lineOf(tx: Tx, orgId: string, asked: string | undefined, stood: s
 
 /** Everything a payment names is ours and of its own organization; what was left out the program puts itself. */
 async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?: string) {
-  if (!hasOperation(kind, input.operation)) throw new ErpRefusal("INVALID", 400, { field: "operation" })
+  if (!hasOperation(kind, input.operation) || input.operation === "currency_buy" || input.operation === "currency_sell") throw new ErpRefusal("INVALID", 400, { field: "operation" })
   const operation = input.operation
   const form = OPERATION_FORMS[operation]
   const { legalEntityId } = input
@@ -358,7 +361,9 @@ async function contractsOf(orgId: string, kind: ContractKind, place: { legalEnti
   const contracts: Contract[] = await readContracts(orgId, { ...place, kind })
   return Promise.all(input.lines.map(async (line, index) => {
     const contractId = await contractFor(orgId, { ...place, kind }, line.contractId, stood[index]?.contractId)
-    if (kind === "other" && contracts.find((one) => one.id === contractId)?.without) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId", line: index + 1 })
+    const contract = contracts.find((one) => one.id === contractId)
+    if (contract && isForeign(contract.currency)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "contractId", line: index + 1, currency: contract.currency })
+    if (kind === "other" && contract?.without) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId", line: index + 1 })
     return { ...line, contractId }
   }))
 }
@@ -366,6 +371,7 @@ async function contractsOf(orgId: string, kind: ContractKind, place: { legalEnti
 /** Posts the locked payment as it is written now (step order of card 015: the document, the debts, the books). */
 async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind, id: string, now: string): Promise<number> {
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as Head
+  if (isForeign(head.currency)) return postCurrencyLocked(tx, orgId, userId, id, now)
   if (head.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
   const rows = await lineRows(tx, orgId, id)
   const lines = rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatKind: (row.vatKind || null) as VatKind | null, repay: row.repay as RepayWay, settlementDocumentId: row.settlementDocumentId }))

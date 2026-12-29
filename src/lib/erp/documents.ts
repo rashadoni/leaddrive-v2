@@ -265,6 +265,8 @@ export const documentSchema = z.object({
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   /** «Расчёты» of a receipt and a sale (card 035, rule R-02): how the advance is taken, and — «По документу» — which ones; left out — as it stands. */
   advanceMode: z.enum(ADVANCE_MODES).optional(),
+  /** Of a receipt in currency (card 047j): the rate a person wrote; null — the one of the Central Bank; left out — as it stands. Its prices are in currency. */
+  rate: z.string().regex(/^(?!0+(\.0+)?$)\d{1,6}(\.\d{1,6})?$/).nullable().optional(),
   advances: z.array(z.object({ documentId: id, amount: z.string().regex(/^(?!0+(\.0+)?$)\d{1,15}(\.\d{1,2})?$/) }).strict()).max(100).optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
