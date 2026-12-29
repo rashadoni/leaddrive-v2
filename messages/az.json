@@ -15241,7 +15241,8 @@
       "all": "Hamısı",
       "notVisited": "{month} ayında gəlinməyənlər",
       "notPlanned": "Planlaşdırılmayıb",
-      "unassigned": "Məsul əməkdaşı yoxdur"
+      "unassigned": "Məsul əməkdaşı yoxdur",
+      "waiting": "Yoxlanılır"
     },
     "hint": {
       "addToRouteNoWorkplace": "Müştərinin iş yeri göstərilməyib, marşrut isə müəssisəyə aparır. İş yerini müştəri kartında göstərin.",
@@ -15299,7 +15300,8 @@
       "assignmentIssueMultiplePrimary": "Bu tarixə kontaktın bir neçə əsas əməkdaşı var. Əvvəlcə birini saxlayın.",
       "assignmentIssueFuture": "Daha gec tarixə kontakt üçün artıq əsas əməkdaş planlaşdırılıb.",
       "assignmentIssueOpenVisit": "Çıxarılan əməkdaş hazırda bu kontaktın yanında vizitdədir. Vizit bitdikdən sonra çıxarmaq olar.",
-      "assignmentIssueRoutePlan": "Kontakt çıxarılan əməkdaşın bu tarixə və ya sonrakı keçilməmiş marşrutundadır. Onu marşrutdan çıxarın və ya daha gec tarix seçin."
+      "assignmentIssueRoutePlan": "Kontakt çıxarılan əməkdaşın bu tarixə və ya sonrakı keçilməmiş marşrutundadır. Onu marşrutdan çıxarın və ya daha gec tarix seçin.",
+      "quickWaiting": "Agentin əlavə etdiyi və menecerin hələ yoxlamadığı həkimlər. Agent onlara artıq vizit edə bilir."
     },
     "filterSpecialties": "İxtisas",
     "filterSpecialtySearch": "İxtisas axtar",
@@ -15614,7 +15616,9 @@
       "verifyFailed": "Saxlanmış ötürmə nəticəsini yoxlamaq mümkün olmadı.",
       "dismiss": "Saxlanmış ötürmə nəticəsini gizlət",
       "storageFailed": "Ötürmə tamamlandı, lakin oflayn qəbz bu cihazda saxlanıla bilmədi."
-    }
+    },
+    "waiting": "Yoxlanılır",
+    "waitingHint": "Agent bu həkimi əlavə edib, menecer hələ yoxlamayıb. Agent ona artıq vizit edə bilir."
   },
   "mtmCustomers": {
     "hours": {"title": "Qəbul saatları", "subtitle": "Planlayıcı və agentlər bunları marşrutda görür", "edit": "Saatları dəyiş", "set": "Saatları göstər", "notSetBody": "Saatlar göstərilməyib. Marşrut məhdudiyyətsiz qurulur, marşrutda isə yerin yanında «saatlar göstərilməyib» yazılır.", "dayOff": "işləmir", "lunch": "nahar {from}–{to}", "today": "bu gün", "author": "{name} göstərib · {date}", "authorNoName": "Göstərilib {date}", "weekdays": {"1": "Bazar ertəsi", "2": "Çərşənbə axşamı", "3": "Çərşənbə", "4": "Cümə axşamı", "5": "Cümə", "6": "Şənbə", "7": "Bazar"}, "weekdaysShort": {"1": "B.e.", "2": "Ç.a.", "3": "Ç.", "4": "C.a.", "5": "C.", "6": "Ş.", "7": "B."}, "hint": {"edit": "Yer nə vaxt açıqdır, naharı və istirahət günləri. Planlayıcı viziti nahara və ya istirahət gününə qoymayacaq, agent isə yerin açıq olub-olmadığını görəcək."}, "state": {"open": "İndi açıqdır · {time}-dək", "openLunch": "İndi açıqdır · nahar {time}-dan", "lunch": "Nahar · {time}-da açılacaq", "beforeOpen": "Bağlıdır · {time}-da açılacaq", "closed": "İndi bağlıdır", "dayOff": "Bu gün işləmir"}, "dialog": {"title": "Qəbul saatları · {name}", "titleMany": "Qəbul saatları · yer: {count}", "body": "Bura vizitlə nə vaxt gəlmək olar.", "copyFrom": "Saatları başqa yerdən götür", "copyNone": "—", "day": "Gün", "from": "Başlayır", "to": "Bitir", "lunch": "Nahar", "lunchFrom": "nahar başlayır", "lunchTo": "nahar bitir", "works": "{day} — işləyir", "mondayToWeekdays": "Bazar ertəsi → bütün iş günlərinə", "after": "Yadda saxladıqdan sonra planlayıcı viziti nahara və istirahət gününə qoymayacaq, agent isə yerin açıq olub-olmadığını görəcək.", "save": "Saatları yadda saxla", "cancel": "Ləğv et", "clear": "Saatları sil", "saved": "Saatlar yadda saxlanıldı", "savedMany": "Saatlar təyin edildi: {count}", "invalid": "Saatları yoxlayın: bağlanma açılmadan sonra, nahar günün içində, ən azı bir iş günü.", "failed": "Saatları yadda saxlamaq alınmadı. Yenidən cəhd edin."}},
@@ -15675,7 +15679,8 @@
         "notVisited": "{month} ayında gəlinməyənlər",
         "notPlanned": "Planlaşdırılmayıb",
         "unassigned": "Məsul əməkdaşı yoxdur",
-        "category": "Kateqoriya {category}"
+        "category": "Kateqoriya {category}",
+        "waiting": "Yoxlanılır"
       },
       "searchBox": "Ad, ünvan və ya kod",
       "hint": {
@@ -15709,7 +15714,8 @@
         "colOwner": "Müəssisənin bağlandığı əməkdaşlar. «Sərbəst» — heç kimə.",
         "colActivity": "Müəssisədə neçə kontakt (həkim) işləyir və ora cəmi neçə vizit olub.",
         "colLastVisit": "Müəssisəyə son vizit.",
-        "colNextVisit": "Bu müəssisəyə ən yaxın marşrut nöqtəsi."
+        "colNextVisit": "Bu müəssisəyə ən yaxın marşrut nöqtəsi.",
+        "quickWaiting": "Agentin yeni həkim sorğusu ilə yaranan və menecerin hələ yoxlamadığı yerlər."
       },
       "filterName": "Ad",
       "filterNamePlaceholder": "Ad və ya kod",
@@ -16491,7 +16497,9 @@
       "VIBER": "Viber",
       "TELEGRAM": "Telegram",
       "DO_NOT_CONTACT": "Əlaqə saxlamayın"
-    }
+    },
+    "waitingBanner": "Bu həkimi agent əlavə edib, menecer hələ yoxlamayıb. Agent ona artıq vizit edə bilir; rədd edilsə, həkim siyahılardan çıxacaq, vizitlər qalacaq.",
+    "waitingOpenRequest": "Sorğuya bax"
   },
   "mtmContactWorkplace": {
     "phoneInvalid": "Nömrəni ölkə kodu ilə yazın: «+» və rəqəmlər, məsələn +994501234567.",
@@ -18584,7 +18592,9 @@
     "openForMinutes": "{count} dəq",
     "remindAgent": "Agentə xatırlat",
     "reminded": "Xatırlatma göndərildi",
-    "remindFailed": "Xatırlatmanı göndərmək alınmadı. Yenidən cəhd edin."
+    "remindFailed": "Xatırlatmanı göndərmək alınmadı. Yenidən cəhd edin.",
+    "doctorWaiting": "həkim yoxlanılır",
+    "doctorRefused": "həkim təsdiqlənmədi"
   },
   "mtmVisitWorkspace": {
     "hint": {
@@ -66058,7 +66068,9 @@
       "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "Agentin göstərdiyi həkim artıq yoxdur və ya sizə açıq deyil.",
       "MTM_WORKPLACE_CONFLICT": "Həkimin iş yeri bu arada dəyişib. Kartı açıb yoxlayın.",
       "MTM_WORKPLACE_REFERENCE_INVALID": "Sorğudakı iş yeri artıq yoxdur. Kartı açıb yoxlayın."
-    }
+    },
+    "workingNew": "Həkim artıq agentin siyahısındadır və ona vizit etmək olar. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim siyahılardan çıxacaq, vizitlər qalacaq.",
+    "workingExisting": "Agent bu həkimi bazadakı həkim kimi seçib və ona artıq vizit edə bilir. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim agentdən götürüləcək."
   },
   "mtmContactAgents": {
     "title": "Agentlər",

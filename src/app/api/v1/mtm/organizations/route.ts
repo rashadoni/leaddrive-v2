@@ -182,6 +182,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     NOT_VISITED: { visits: { none: mtmClientVisitInMonth(auth.orgId, visitMonth) } },
     NOT_PLANNED: { routePoints: { none: mtmClientPendingRoutePoint(auth.orgId, asOf, routeScope) } },
     UNASSIGNED: coveredByNobody,
+    WAITING: { pendingRequestId: { not: null } },
   }
   const organizationWhere = (extra: Prisma.MtmCustomerWhereInput[], withCategory = true): Prisma.MtmCustomerWhereInput => ({
     organizationId: auth.orgId,
@@ -232,12 +233,14 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
         prisma.mtmCustomer.count({ where: organizationWhere([quickWhere.NOT_VISITED]) }),
         prisma.mtmCustomer.count({ where: organizationWhere([quickWhere.NOT_PLANNED]) }),
         canSeeUnassigned ? prisma.mtmCustomer.count({ where: organizationWhere([quickWhere.UNASSIGNED]) }) : Promise.resolve(null),
+        prisma.mtmCustomer.count({ where: organizationWhere([quickWhere.WAITING]) }),
         prisma.mtmCustomer.groupBy({ by: ["category"], where: organizationWhere(quickExtra, false), _count: { _all: true } }),
-      ]).then(([all, notVisited, notPlanned, unassigned, categories]) => ({
+      ]).then(([all, notVisited, notPlanned, unassigned, waiting, categories]) => ({
         all,
         NOT_VISITED: notVisited,
         NOT_PLANNED: notPlanned,
         UNASSIGNED: unassigned,
+        WAITING: waiting,
         categories: mtmClientCategoryCounts(categories),
       }))
     : Promise.resolve(null)

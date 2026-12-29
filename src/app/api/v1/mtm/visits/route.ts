@@ -83,7 +83,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     const include = {
       agent: { select: { id: true, name: true } },
       customer: { select: { id: true, name: true, address: true, city: true, latitude: true, longitude: true, geofenceRadius: true } },
-      contact: { select: { id: true, displayName: true, type: true, specialtyName: true } },
+      contact: { select: { id: true, displayName: true, type: true, specialtyName: true, pendingRequestId: true, deletedAt: true } },
       participants: {
         select: { agentId: true, role: true, joinedAt: true, leftAt: true, jointSessionId: true },
       },

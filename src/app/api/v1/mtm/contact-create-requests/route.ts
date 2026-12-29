@@ -62,10 +62,15 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
   // added since (another request approved, an import), and approval would then
   // be refused without the card saying why.
   const pool = withPlace.length ? await loadContactPool(prisma as never, auth.orgId) : []
-  const withMatches = await Promise.all(withPlace.map(async (row: { displayName: string; phone: string | null }) => ({
+  const withMatches = await Promise.all(withPlace.map(async (row: { id: string; displayName: string; phone: string | null }) => ({
     ...row,
-    // The matches help the manager decide; failing to read them never hides the queue.
-    matches: await describeDoctorMatches(prisma as never, auth.orgId, rankContactDuplicates(row, pool)).catch(() => []),
+    // The matches help the manager decide; failing to read them never hides the queue. The doctor
+    // this request already wrote (2026-12-29) is not a doctor of the base it may be about.
+    matches: await describeDoctorMatches(
+      prisma as never,
+      auth.orgId,
+      rankContactDuplicates(row, pool.filter((contact) => contact.pendingRequestId !== row.id)),
+    ).catch(() => []),
   })))
   return NextResponse.json({ success: true, data: { requests: withMatches } })
 })

@@ -151,6 +151,8 @@ type ContactRow = {
   whatsappPhone: string | null
   email: string | null
   verificationStatus: string
+  /** An agent's request brought this doctor in; no manager has decided it yet (2026-12-29). */
+  pendingRequestId?: string | null
   workplaces: ContactWorkplace[]
   agentAssignments: ContactAssignment[]
   visits: Array<{
@@ -279,6 +281,7 @@ const QUICK_HINT = {
   NOT_VISITED: "hint.quickNotVisited",
   NOT_PLANNED: "hint.quickNotPlanned",
   UNASSIGNED: "hint.quickUnassigned",
+  WAITING: "hint.quickWaiting",
 } as const
 
 /** On the Clients page: every named field — the search box is on the page itself. */
@@ -723,6 +726,10 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
     // Only where somebody has nobody: a chip that always says 0 is noise.
     ...((quickCounts?.UNASSIGNED ?? 0) > 0 || filters.quick === "UNASSIGNED"
       ? [{ value: "UNASSIGNED", label: t("quick.unassigned"), count: quickCounts?.UNASSIGNED, testId: "mtm-contact-quick-unassigned" }]
+      : []),
+    // Doctors an agent brought in who wait for a manager (2026-12-29); shown while there are any.
+    ...((quickCounts?.WAITING ?? 0) > 0 || filters.quick === "WAITING"
+      ? [{ value: "WAITING", label: t("quick.waiting"), count: quickCounts?.WAITING, testId: "mtm-contact-quick-waiting" }]
       : []),
   ]
   // The classes (A, B, VIP) on a line of their own, always (owner, 2026-10-21:
@@ -1358,6 +1365,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
                             {contact.displayName}
                           </Link>
                           {contact.status !== "ACTIVE" ? <Badge variant={statusVariant(contact.status)}>{t(`statuses.${contact.status}`)}</Badge> : null}
+                          {contact.pendingRequestId ? <Hint text={t("waitingHint")}><Badge variant="warning" data-testid={`mtm-contact-waiting-${contact.id}`}>{t("waiting")}</Badge></Hint> : null}
                         </span>
                         {detail ? <p className="mt-0.5 truncate text-xs text-muted-foreground" title={detail}>{detail}</p> : null}
                       </td>
@@ -1648,6 +1656,7 @@ function ContactCard({
           </Link>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {contact.status !== "ACTIVE" ? <Badge variant={statusVariant(contact.status)}>{t(`statuses.${contact.status}`)}</Badge> : null}
+            {contact.pendingRequestId ? <Badge variant="warning">{t("waiting")}</Badge> : null}
             <Badge variant="outline">{categoryLabel}</Badge>
             <Badge variant="outline">{t("categoryShort", { category: contact.category })}</Badge>
           </div>
