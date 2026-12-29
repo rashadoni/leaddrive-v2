@@ -390,10 +390,12 @@ describe("who films what", () => {
     expect([said("--more", "warehouse-supply"), said("--more", "warehouse-labels"), said("--more", "warehouse-reserved"), said("--more", "warehouse-prices"), said("--seed", "personnel-wages")]).toEqual(["shelf", "shelf", "kept", "dearer", "books"])
     // A supplier by its VÖEN (2026-12-29): the same company, with the two it buys from among its suppliers.
     expect([sectionOf("procurement-suppliers"), said("--more", "procurement-suppliers"), filmPlan("procurement-suppliers", "az,ru,en").include.length]).toEqual(["warehouse", "buying", 3])
-    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain("|invoice-shipment|procurement-suppliers|accounting(")
+    // «Təsdiq limitləri» (2026-12-29): the same two and three months of orders, no rule yet.
+    expect([sectionOf("procurement-settings"), said("--more", "procurement-settings"), filmPlan("procurement-suppliers procurement-settings", "az").include.length]).toEqual(["warehouse", "limits", 2])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain("|invoice-shipment|procurement-(suppliers|settings)|accounting(")
     // Its company keeps books, and their functions come from the migrations, not from the schema: without them the first payment of the example fails (2026-12-29).
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toMatch(/" \$LESSONS " != \*" personnel-wages "\* \]\] \|\| DATABASE_URL="\$db" node scripts\/help-video\/warehouse-film-db\.mjs/)
-    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer|buying) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer|buying|limits) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
   })
 
   // 2026-12-29: the run chose the company by the first letters of the lesson, did not know «procurement-» and filmed the page of

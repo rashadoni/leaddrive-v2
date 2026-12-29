@@ -27,3 +27,6 @@
 **`procurement-suppliers`** (`/procurement/suppliers`, 2026-12-29) снимается иначе, в GitHub (`record-personnel-lessons.yml`), на торговой компании «Anbar»:
 пример — `shelf-film-seed.mjs … buying`, сценарий — `video/scenarios/suppliers.mjs`. О своём поставщике отвечает само приложение, ответ реестра налоговой
 о новом даёт сценарий: реестр стоит вне стенда. Окно «Təchizatçı əlavə et» изменилось — урок переснимается на трёх языках.
+
+**`procurement-settings`** («Təsdiq limitləri», 2026-12-29) — там же, пример `shelf-film-seed.mjs … limits`, сценарий `video/scenarios/approval-limits.mjs`. Компания
+начинает без правила, роль «Maliyyə» в ней пустая: предупреждение в кадре настоящее. Экран изменился — урок переснимается на трёх языках.
