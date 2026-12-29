@@ -33,7 +33,7 @@ const SALES = board("sales", {
 const FIELD = board("mtm", { agents: [{ ...seller(1, "Anar", 95, null), volumeFormat: "count", parts: [{ key: "visits", done: 57, total: 60, pct: 95, format: "count" }, { key: "photos", done: 0, total: 0, pct: null, format: "count" }], metrics: [{ key: "visits", value: 61, format: "count" }] }] })
 
 let root: Root, host: HTMLElement, asked: string[], answers: Record<string, unknown>, broken: boolean
-const text = (node: Element | null = document.body) => (node?.textContent ?? "").replace(/\u00a0/g, " ")
+const text = (node: Element | null = document.body) => (node?.textContent ?? "").replace(/\u00a0/g, " ").replace(/\u2011/g, "-")
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const press = (node: Element) => act(async () => { (node as HTMLElement).click(); await new Promise((resolve) => setTimeout(resolve, 20)) })
 const button = (label: string) => [...document.querySelectorAll("button")].find((node) => text(node) === label)!

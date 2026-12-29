@@ -2566,9 +2566,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   leaderboard: {
     title: { en: "KPI Arena", ru: "KPI-арена", az: "KPI Arena" },
     subtitle: {
-      en: "Live bubble leaderboard — department tabs, period, Bubbles/List views and the agent KPI drawer.",
-      ru: "Живой рейтинг-пузыри — вкладки отделов, период, виды Пузыри/Список и панель KPI агента.",
-      az: "Canlı qabarcıq reytinqi — şöbə tabları, dövr, Qabarcıqlar/Siyahı görünüşü və agent KPI paneli.",
+      en: "Who is reaching the target and who needs help: the race, the bubbles and where each percent comes from.",
+      ru: "Кто идёт к цели и кому нужна помощь: гонка, пузыри и откуда берётся каждый процент.",
+      az: "Kim hədəfə çatır, kimə kömək lazımdır: yarış, qabarcıqlar və hər faizin haradan gəldiyi.",
     },
     content: {
       en: lazy(() => import("./leaderboard/en")),

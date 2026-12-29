@@ -431,7 +431,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "social-monitoring-report", routes: [] },
   { slug: "social-monitoring-settings", routes: [] },
   // «Analytics» (filmed 2026-12-26 on a stand with a made-up furniture workshop): the module's first screen plays the whole path.
-  { slug: "analytics", routes: ["/reports"], helpSlugs: ["analytics-home"], tour: true, more: ["reports", "report-builder", "report-builder-table"] },
+  { slug: "analytics", routes: ["/reports"], helpSlugs: ["analytics-home"], tour: true, more: ["reports", "report-builder", "report-builder-table", "kpi-arena"] },
+  // Filmed 2026-12-29 on a stand with a made-up furniture workshop.
+  { slug: "kpi-arena", routes: ["/leaderboard"], helpSlugs: ["leaderboard"] },
   { slug: "reports", routes: ["/reports/sales"] },
   { slug: "report-builder", routes: ["/reports/builder"], more: ["report-builder-table"] },
   { slug: "report-builder-table", routes: [] },
@@ -631,6 +633,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "social-monitoring-report": "Report: PDF and a Weekly Letter",
   "social-monitoring-settings": "Settings: Who Is Told",
   analytics: "The Company's Figures",
+  "kpi-arena": "The KPI Arena",
   reports: "The Sales Report",
   "report-builder": "Build a Report Step by Step",
   "report-builder-table": "Save a Report and Build a Table",
@@ -985,6 +988,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "social-monitoring-report": { az: "Hesabat: PDF və həftəlik məktub", ru: "Отчёт: PDF и письмо раз в неделю" },
   "social-monitoring-settings": { az: "Parametrlər: kimə xəbər getsin", ru: "Настройки: кому сообщать" },
   analytics: { az: "Şirkətin göstəriciləri", ru: "Показатели компании" },
+  "kpi-arena": { az: "KPI Arena", ru: "KPI-арена" },
   reports: { az: "Satış hesabatı", ru: "Отчёт по продажам" },
   "report-builder": { az: "Hesabatı addımlarla qurmaq", ru: "Собрать отчёт по шагам" },
   "report-builder-table": { az: "Hesabatı saxlamaq və cədvəl qurmaq", ru: "Сохранить отчёт и собрать таблицу" },
