@@ -43,7 +43,9 @@ const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
 /** What another currency adds (card 047j): what the new rate made of the money and the debts, and an exchange. */
 const RATES = ["exchange.in", "exchange.out", "exchange.loss", "exchange.gain", "rate.moneyUp", "rate.moneyDown", "rate.debtDown", "rate.debtUp", "rate.advanceUp", "rate.advanceDown"] as const satisfies readonly EntryKind[]
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, ...RATES, "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.supplier", "accountable.supplierAdvance", "accountable.vat", "accountable.vatLost", "asset.taken", "asset.wear", "asset.back", "asset.rest", "asset.wearOff", "asset.opening", "asset.openingWear", ...OPENED, "manual"]
+/** Paid at the border (card 047k): into the price of the goods, and the VAT that comes off the month at once. */
+const BORDER = ["customs.cost", "customs.vat", "customs.vatTaken"] as const satisfies readonly EntryKind[]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, ...RATES, "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.supplier", "accountable.supplierAdvance", "accountable.vat", "accountable.vatLost", "asset.taken", "asset.wear", "asset.back", "asset.rest", "asset.wearOff", "asset.opening", "asset.openingWear", ...OPENED, "manual", ...BORDER]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "opening.supplier": "party", "opening.supplierAdvance": "accounting/term", "opening.customer": "sale", "opening.customerAdvance": "accounting/term", "opening.inputVat": "vat", "opening.splitVat": "vat", "opening.money": "accounting/bank", "opening.budget": "accounting/tax", "opening.budgetOver": "accounting/tax",
@@ -54,6 +56,7 @@ const PICTURES: Record<EntryKind, string> = {
   "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff",
   "payment.accountable": "accounting/accountable", "receipt.accountable": "accounting/cash", "accountable.goods": "receive", "accountable.expense": "accounting/spent-other", "accountable.supplier": "accounting/spent-debt", "accountable.supplierAdvance": "accounting/spent-debt", "accountable.vat": "vat", "accountable.vatLost": "vat",
   "rate.moneyUp": "accounting/currency", "rate.moneyDown": "accounting/currency", "rate.debtUp": "accounting/currency", "rate.debtDown": "accounting/currency", "rate.advanceUp": "accounting/currency", "rate.advanceDown": "accounting/currency",
+  "customs.cost": "accounting/customs", "customs.vat": "vat", "customs.vatTaken": "accounting/tax",
   "exchange.out": "accounting/swap", "exchange.in": "accounting/swap", "exchange.gain": "accounting/in", "exchange.loss": "accounting/fee",
   "purchase.service": "accounting/fee", "asset.taken": "accounting/asset-machine", "asset.opening": "accounting/asset-machine", "asset.openingWear": "count", "asset.wear": "count", "asset.wearOff": "writeoff", "asset.rest": "writeoff", "asset.back": "transfer", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
 }
@@ -62,6 +65,7 @@ export const PLAIN_ACCOUNTS = {
   "205.01": "goods", "201.01": "materials", "204.01": "product", "202.03.1": "making", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
   "241.03": "inputVat", "241.04": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
   "223.21": "bank", "531.21": "supplier", "243.21": "paidAhead", "222.02": "exchanging", "222.22": "exchanging", "611.08": "rateGain", "731.08": "rateLoss",
+  "538.01": "customs", "241.05": "importVat",
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "177.02.1": "claims", "701.05.1": "vatCost",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",
@@ -91,7 +95,7 @@ const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => p
 })
 
 /** The entries of an invoice in a document that follows it say something else: the goods came back, the price is another; of a month — the product got its real price. */
-const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"], month_operation: ["production.output", "sale.cost", "production.material", "writeoff.cost", "requisition.cost"] }
+const OF_RETURNS: Partial<Record<string, readonly EntryKind[]>> = { customer_return: ["sale.revenue", "sale.cost"], receipt_correction: ["purchase.goods", "purchase.vat"], landed_cost: ["purchase.goods", "purchase.vat"], month_operation: ["production.output", "sale.cost", "production.material", "writeoff.cost", "requisition.cost"] }
 function useGroupWords(document: string | undefined) {
   const t = useTranslations("erpWork.entries")
   return useCallback((kind: EntryKind, field: "name" | "short" | "means", part?: EntryPart): string => (part ? t(`ofTwo.${kind === "payment.supplier" ? part : `${part}Ahead`}.${field}` as never) : document && OF_RETURNS[document]?.includes(kind) ? t(`ofReturns.${document}.${word(kind)}.${field}` as never) : t(`groups.${word(kind)}.${field}`)), [document, t])

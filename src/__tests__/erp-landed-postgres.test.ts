@@ -11,7 +11,7 @@ import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { ERP_BOOK_TABLES, erpMigrations } from "./helpers/erp-books"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
-import type { OffsetLine } from "@/lib/erp/vat-offset"
+import { monthEquation, type MonthFigures, type OffsetLine } from "@/lib/erp/vat-offset"
 import type { LandedCard, LandedHome, LandedPlace } from "@/lib/erp/landed"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
 
@@ -225,6 +225,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // The next sale takes the goods with everything on them, and no month waits to take this VAT.
     expect(await wrote(await sell(x, coffee, "2", "2026-10-08"))).toContain("701.01 205.01 567.00")
     expect(good<{ rows: unknown[] }>(await call(vatFill.GET(req(`${ACCOUNTING}/vat/fill?organization=${x.entity}&on=2026-10-31`)))).rows).toEqual([])
+    // The month says it by itself: nothing of it is «Записано вручную», and it is not mixed with what the suppliers were paid.
+    const { figures } = good<{ month: { figures: MonthFigures } }>(await call(vat.GET(req(`${ACCOUNTING}/vat?organization=${x.entity}&month=2026-10`)))).month
+    expect([figures.border, figures.taken, monthEquation(figures).other]).toEqual(["529.20", "0.00", "0.00"])
     expect(await differs(x, { from: "2026-10-01", to: "2026-10-31" })).toEqual([])
   })
 
@@ -235,11 +238,11 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // More is sent than is owed: what is over lies with the customs, on the same account, and the next declaration takes from it.
     const sent = await pay(x, "2026-10-10", "other_settlement", first.counterpartyId, first.contractId!, "100")
     expect(await wrote(sent)).toEqual(["538.01 223.01 100.00"])
-    expect([(await home(x)).customs?.owed, await balance(x, "538.01", "2026-10-31"), await balance(x, "243.01", "2026-10-31")]).toEqual(["-40.00", "40.00", "0.00"])
+    expect([(await home(x)).customs[0]?.owed, await balance(x, "538.01", "2026-10-31"), await balance(x, "243.01", "2026-10-31")]).toEqual(["-40.00", "40.00", "0.00"])
     const second = await customs(await bring(x, [{ itemId: coffee, quantity: "5", price: "100" }], "2026-10-12"), "2026-10-13", [{ part: "duty", amount: "70" }])
     expect([second.counterpartyId, second.contractId, second.open]).toEqual([first.counterpartyId, first.contractId, "30.00"])
     expect([await wrote(second.id), good<{ paper: LandedCard }>(await call(landedOne.GET(req(`${LANDED}/${first.id}`), ctx({ id: first.id })))).paper.open]).toEqual([["205.01 538.01 70.00"], "0.00"])
-    expect([(await home(x)).customs?.owed, await balance(x, "538.01", "2026-10-31")]).toEqual(["30.00", "-30.00"])
+    expect([(await home(x)).customs[0]?.owed, await balance(x, "538.01", "2026-10-31")]).toEqual(["30.00", "-30.00"])
     expect(await differs(x, { from: "2026-10-01", to: "2026-10-31" })).toEqual([])
     // A payment is started from the declaration with its whole sum, under its own contract.
     expect(await rls.runWithTenant(ORG, () => basis.readPaymentBasis(ORG, second.id))).toMatchObject({ kind: "landed_cost", counterpartyId: second.counterpartyId, total: "70.00", lines: [{ contractId: second.contractId, amount: "70.00", vatRate: "none", vatAmount: "0.00" }] })

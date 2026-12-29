@@ -148,13 +148,13 @@ export async function readLandedHome(orgId: string, asked: { legalEntityId?: str
     organizationNow(orgId),
     prisma.erpDocument.findMany({ where: { organizationId: orgId, ...SOURCE, ...place, currency: { not: "AZN" } }, select: SOURCE_HEAD, orderBy: [{ date: "desc" }, { number: "desc" }], take: 60 }) as Promise<SourceHead[]>,
     glances(orgId, { ...place, state: { not: "marked" } }, 30),
-    prisma.erpContract.findMany({ where: { organizationId: orgId, customs: true, ...place }, select: { id: true, counterpartyId: true } }) as Promise<{ id: string; counterpartyId: string }[]>,
+    prisma.erpContract.findMany({ where: { organizationId: orgId, customs: true, ...place }, select: { id: true, counterpartyId: true, legalEntityId: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; counterpartyId: string; legalEntityId: string }[]>,
   ])
   const declared: { basedOnId: string | null }[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: LANDED_KIND, operation: "customs", state: { not: "marked" }, basedOnId: { in: foreign.map((one) => one.id) } }, select: { basedOnId: true } })
   const waiting = foreign.filter((one) => !declared.some((other) => other.basedOnId === one.id)).slice(0, 12)
   const lately = unique(papers.filter((one) => one.state === "posted").map((one) => one.sourceId)).slice(0, 4)
   const heads: SourceHead[] = lately.length ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: lately } }, select: SOURCE_HEAD }) : []
-  const [waits, dearerOnes, parts, owed] = await Promise.all([
+  const [waits, dearerOnes, parts, owed, border] = await Promise.all([
     sourcesOf(orgId, waiting), sourcesOf(orgId, lately.flatMap((id) => heads.find((one) => one.id === id) ?? [])),
     (lately.length ? prisma.$queryRaw`
       SELECT f."layerId", f."itemId", COALESCE(SUM(f."amount") FILTER (WHERE f."kind" = 'customs.cost'), 0)::text AS "duties", COALESCE(SUM(f."amount") FILTER (WHERE f."kind" = 'purchase.goods'), 0)::text AS "carriage"
@@ -162,10 +162,14 @@ export async function readLandedHome(orgId: string, asked: { legalEntityId?: str
        WHERE f."organizationId" = ${orgId} AND f."layerId" IN (${Prisma.join(lately)}) AND f."kind" IN ('customs.cost', 'purchase.goods') GROUP BY 1, 2` : []) as Promise<{ layerId: string; itemId: string; duties: string; carriage: string }[]>,
     contracts.length ? (prisma.$queryRaw`
       SELECT "contractId", COALESCE(SUM(CASE "debtKind" WHEN 'debt' THEN "amount" ELSE -"amount" END), 0)::text AS "owed" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "contractId" IN (${Prisma.join(contracts.map((one) => one.id))}) GROUP BY 1` as Promise<{ contractId: string; owed: string }[]>) : [],
+    namesOf(orgId, contracts.map((one) => one.counterpartyId)),
   ])
   return {
     legalEntityId, legalEntities: entities, today: now.slice(0, 10), mayWrite, waiting: waits, papers,
-    customs: contracts.length ? { contractId: contracts[0].id, counterpartyId: contracts[0].counterpartyId, owed: fromUnits(owed.reduce((sum, one) => sum + units(money(one.owed)), 0n), SCALE.money) } : null,
+    customs: contracts.map((one) => ({
+      legalEntityId: one.legalEntityId, legalEntityName: entities.find((other) => other.id === one.legalEntityId)?.name ?? "", contractId: one.id, counterpartyId: one.counterpartyId, counterpartyName: border.get(one.counterpartyId) ?? "",
+      owed: money(owed.find((row) => row.contractId === one.id)?.owed ?? "0"),
+    })),
     goods: dearerOnes.flatMap((source) => (dearer(source.goods.map((one) => ({ ...one, added: "0.00" })), []) ?? []).flatMap((one) => {
       const own = parts.find((part) => part.layerId === source.id && part.itemId === one.itemId)
       if (!own) return []

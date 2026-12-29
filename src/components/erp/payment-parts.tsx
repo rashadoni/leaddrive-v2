@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { bankAccountLabel, shortAccount, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { documentDateText, isReturnKind } from "@/lib/erp/documents"
+import { documentDateText, isReturnKind, LANDED_KIND } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { isBank } from "@/lib/erp/payments"
@@ -46,7 +46,7 @@ export function useGlance(today?: string) {
   const t = useTranslations("erpWork.payment.glance")
   const { day } = useDays(today, true)
   return useCallback((one: SettlementGlance) => {
-    const name = one.kind === "receipt" ? "receipt" : one.kind === "sale" ? "sale" : one.kind === "operation" ? "operation" : isReturnKind(one.kind) ? (one.kind === "receipt_correction" ? "correction" : "return") : "payment"
+    const name = one.kind === "receipt" ? "receipt" : one.kind === "sale" ? "sale" : one.kind === "operation" ? "operation" : one.kind === LANDED_KIND ? "landed" : isReturnKind(one.kind) ? (one.kind === "receipt_correction" ? "correction" : "return") : "payment"
     return t(name, { number: one.number.replace(/^.*?-?0*(\d+)$/, "$1"), day: day(one.date) })
   }, [day, t])
 }

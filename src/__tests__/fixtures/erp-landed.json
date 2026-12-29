@@ -1,0 +1,2022 @@
+{
+ "/accounting/landed?organization=mebel": {
+  "legalEntityId": "mebel",
+  "legalEntities": [
+   {
+    "id": "mebel",
+    "name": "Nümunə Mebel MMC"
+   },
+   {
+    "id": "empty-firm",
+    "name": "Nümunə Boş MMC"
+   }
+  ],
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "waiting": [
+   {
+    "id": "receipt-ankara",
+    "number": "NM00-000002",
+    "date": "2026-12-22T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "ankara",
+    "counterpartyName": "Anadolu Mobilya",
+    "currency": "USD",
+    "currencyAmount": "4080.00",
+    "rate": "1.7",
+    "amount": "6936.00",
+    "goods": [
+     {
+      "itemId": "sofa",
+      "name": "Qonaq divanı",
+      "unit": "ədəd",
+      "quantity": "6.000",
+      "amount": "4896.00",
+      "added": "0.00",
+      "gone": "0.000"
+     },
+     {
+      "itemId": "shelf",
+      "name": "Kitab rəfi, 5 mərtəbə",
+      "unit": "ədəd",
+      "quantity": "20.000",
+      "amount": "2040.00",
+      "added": "0.00",
+      "gone": "0.000"
+     }
+    ],
+    "papers": []
+   }
+  ],
+  "papers": [
+   {
+    "id": "paper-draft",
+    "way": "carriage",
+    "number": "NM00-000003",
+    "date": "2026-12-28T10:00:00",
+    "state": "draft",
+    "counterpartyName": "Nümunə Karqo MMC",
+    "paperNumber": "",
+    "sourceId": "receipt-local",
+    "sourceNumber": "NM00-000003",
+    "sourceName": "Bakı Taxta MMC",
+    "cost": "96.00",
+    "total": "96.00"
+   },
+   {
+    "id": "paper-carriage",
+    "way": "carriage",
+    "number": "NM00-000002",
+    "date": "2026-12-11T10:00:00",
+    "state": "posted",
+    "counterpartyName": "Nümunə Karqo MMC",
+    "paperNumber": "K-77",
+    "sourceId": "receipt-milano",
+    "sourceNumber": "NM00-000001",
+    "sourceName": "Milano Sedie S.r.l.",
+    "cost": "1020.00",
+    "total": "1182.00"
+   },
+   {
+    "id": "paper-customs",
+    "way": "customs",
+    "number": "NM00-000001",
+    "date": "2026-12-10T10:00:00",
+    "state": "posted",
+    "counterpartyName": "Dövlət Gömrük Komitəsi",
+    "paperNumber": "26-10100-004418",
+    "sourceId": "receipt-milano",
+    "sourceNumber": "NM00-000001",
+    "sourceName": "Milano Sedie S.r.l.",
+    "cost": "1596.38",
+    "total": "3594.45"
+   }
+  ],
+  "customs": [
+   {
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "contractId": "contract-customs",
+    "counterpartyId": "customs",
+    "counterpartyName": "Dövlət Gömrük Komitəsi",
+    "owed": "594.45"
+   }
+  ],
+  "goods": [
+   {
+    "itemId": "chair",
+    "name": "Ofis kreslosu «Roma»",
+    "unit": "ədəd",
+    "quantity": "40.000",
+    "amount": "4752.00",
+    "added": "0.00",
+    "gone": "8.000",
+    "extra": "1308.18",
+    "before": "4752.00",
+    "after": "6060.18",
+    "unitBefore": "118.80",
+    "unitAfter": "151.50",
+    "sourceId": "receipt-milano",
+    "duties": "798.18",
+    "carriage": "510.00"
+   },
+   {
+    "itemId": "table",
+    "name": "İş masası «Torino», 160 sm",
+    "unit": "ədəd",
+    "quantity": "12.000",
+    "amount": "3564.00",
+    "added": "0.00",
+    "gone": "0.000",
+    "extra": "981.15",
+    "before": "3564.00",
+    "after": "4545.15",
+    "unitBefore": "297.00",
+    "unitAfter": "378.76",
+    "sourceId": "receipt-milano",
+    "duties": "598.65",
+    "carriage": "382.50"
+   },
+   {
+    "itemId": "lamp",
+    "name": "Stolüstü lampa",
+    "unit": "ədəd",
+    "quantity": "60.000",
+    "amount": "1188.00",
+    "added": "0.00",
+    "gone": "0.000",
+    "extra": "327.05",
+    "before": "1188.00",
+    "after": "1515.05",
+    "unitBefore": "19.80",
+    "unitAfter": "25.25",
+    "sourceId": "receipt-milano",
+    "duties": "199.55",
+    "carriage": "127.50"
+   }
+  ]
+ },
+ "/accounting/landed?organization=empty-firm": {
+  "legalEntityId": "empty-firm",
+  "legalEntities": [
+   {
+    "id": "mebel",
+    "name": "Nümunə Mebel MMC"
+   },
+   {
+    "id": "empty-firm",
+    "name": "Nümunə Boş MMC"
+   }
+  ],
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "waiting": [],
+  "papers": [],
+  "customs": [],
+  "goods": []
+ },
+ "/accounting/landed/place?organization=mebel": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": null,
+  "sources": [
+   {
+    "id": "receipt-ankara",
+    "number": "NM00-000002",
+    "date": "2026-12-22T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "ankara",
+    "counterpartyName": "Anadolu Mobilya",
+    "currency": "USD",
+    "currencyAmount": "4080.00",
+    "rate": "1.7",
+    "amount": "6936.00",
+    "goods": [
+     {
+      "itemId": "sofa",
+      "name": "Qonaq divanı",
+      "unit": "ədəd",
+      "quantity": "6.000",
+      "amount": "4896.00",
+      "added": "0.00",
+      "gone": "0.000"
+     },
+     {
+      "itemId": "shelf",
+      "name": "Kitab rəfi, 5 mərtəbə",
+      "unit": "ədəd",
+      "quantity": "20.000",
+      "amount": "2040.00",
+      "added": "0.00",
+      "gone": "0.000"
+     }
+    ],
+    "papers": []
+   },
+   {
+    "id": "receipt-local",
+    "number": "NM00-000003",
+    "date": "2026-12-15T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "local",
+    "counterpartyName": "Bakı Taxta MMC",
+    "currency": "AZN",
+    "currencyAmount": "0.00",
+    "rate": "1",
+    "amount": "1920.00",
+    "goods": [
+     {
+      "itemId": "board",
+      "name": "Palıd lövhə",
+      "unit": "m²",
+      "quantity": "80.000",
+      "amount": "1920.00",
+      "added": "0.00",
+      "gone": "0.000"
+     }
+    ],
+    "papers": [
+     {
+      "id": "paper-draft",
+      "way": "carriage",
+      "number": "NM00-000003",
+      "date": "2026-12-28T10:00:00",
+      "state": "draft",
+      "counterpartyName": "Nümunə Karqo MMC",
+      "paperNumber": "",
+      "sourceId": "receipt-local",
+      "sourceNumber": "NM00-000003",
+      "sourceName": "Bakı Taxta MMC",
+      "cost": "96.00",
+      "total": "96.00"
+     }
+    ]
+   },
+   {
+    "id": "receipt-milano",
+    "number": "NM00-000001",
+    "date": "2026-12-04T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "milano",
+    "counterpartyName": "Milano Sedie S.r.l.",
+    "currency": "EUR",
+    "currencyAmount": "4800.00",
+    "rate": "1.98",
+    "amount": "9504.00",
+    "goods": [
+     {
+      "itemId": "chair",
+      "name": "Ofis kreslosu «Roma»",
+      "unit": "ədəd",
+      "quantity": "40.000",
+      "amount": "4752.00",
+      "added": "1308.18",
+      "gone": "8.000"
+     },
+     {
+      "itemId": "table",
+      "name": "İş masası «Torino», 160 sm",
+      "unit": "ədəd",
+      "quantity": "12.000",
+      "amount": "3564.00",
+      "added": "981.15",
+      "gone": "0.000"
+     },
+     {
+      "itemId": "lamp",
+      "name": "Stolüstü lampa",
+      "unit": "ədəd",
+      "quantity": "60.000",
+      "amount": "1188.00",
+      "added": "327.05",
+      "gone": "0.000"
+     }
+    ],
+    "papers": [
+     {
+      "id": "paper-carriage",
+      "way": "carriage",
+      "number": "NM00-000002",
+      "date": "2026-12-11T10:00:00",
+      "state": "posted",
+      "counterpartyName": "Nümunə Karqo MMC",
+      "paperNumber": "K-77",
+      "sourceId": "receipt-milano",
+      "sourceNumber": "NM00-000001",
+      "sourceName": "Milano Sedie S.r.l.",
+      "cost": "1020.00",
+      "total": "1182.00"
+     },
+     {
+      "id": "paper-customs",
+      "way": "customs",
+      "number": "NM00-000001",
+      "date": "2026-12-10T10:00:00",
+      "state": "posted",
+      "counterpartyName": "Dövlət Gömrük Komitəsi",
+      "paperNumber": "26-10100-004418",
+      "sourceId": "receipt-milano",
+      "sourceNumber": "NM00-000001",
+      "sourceName": "Milano Sedie S.r.l.",
+      "cost": "1596.38",
+      "total": "3594.45"
+     }
+    ]
+   }
+  ],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": null
+ },
+ "/accounting/landed/place?source=receipt-milano": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-milano",
+   "number": "NM00-000001",
+   "date": "2026-12-04T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "milano",
+   "counterpartyName": "Milano Sedie S.r.l.",
+   "currency": "EUR",
+   "currencyAmount": "4800.00",
+   "rate": "1.98",
+   "amount": "9504.00",
+   "goods": [
+    {
+     "itemId": "chair",
+     "name": "Ofis kreslosu «Roma»",
+     "unit": "ədəd",
+     "quantity": "40.000",
+     "amount": "4752.00",
+     "added": "1308.18",
+     "gone": "8.000"
+    },
+    {
+     "itemId": "table",
+     "name": "İş masası «Torino», 160 sm",
+     "unit": "ədəd",
+     "quantity": "12.000",
+     "amount": "3564.00",
+     "added": "981.15",
+     "gone": "0.000"
+    },
+    {
+     "itemId": "lamp",
+     "name": "Stolüstü lampa",
+     "unit": "ədəd",
+     "quantity": "60.000",
+     "amount": "1188.00",
+     "added": "327.05",
+     "gone": "0.000"
+    }
+   ],
+   "papers": [
+    {
+     "id": "paper-carriage",
+     "way": "carriage",
+     "number": "NM00-000002",
+     "date": "2026-12-11T10:00:00",
+     "state": "posted",
+     "counterpartyName": "Nümunə Karqo MMC",
+     "paperNumber": "K-77",
+     "sourceId": "receipt-milano",
+     "sourceNumber": "NM00-000001",
+     "sourceName": "Milano Sedie S.r.l.",
+     "cost": "1020.00",
+     "total": "1182.00"
+    },
+    {
+     "id": "paper-customs",
+     "way": "customs",
+     "number": "NM00-000001",
+     "date": "2026-12-10T10:00:00",
+     "state": "posted",
+     "counterpartyName": "Dövlət Gömrük Komitəsi",
+     "paperNumber": "26-10100-004418",
+     "sourceId": "receipt-milano",
+     "sourceNumber": "NM00-000001",
+     "sourceName": "Milano Sedie S.r.l.",
+     "cost": "1596.38",
+     "total": "3594.45"
+    }
+   ]
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/accounting/landed/place?source=receipt-ankara": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-ankara",
+   "number": "NM00-000002",
+   "date": "2026-12-22T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "ankara",
+   "counterpartyName": "Anadolu Mobilya",
+   "currency": "USD",
+   "currencyAmount": "4080.00",
+   "rate": "1.7",
+   "amount": "6936.00",
+   "goods": [
+    {
+     "itemId": "sofa",
+     "name": "Qonaq divanı",
+     "unit": "ədəd",
+     "quantity": "6.000",
+     "amount": "4896.00",
+     "added": "0.00",
+     "gone": "0.000"
+    },
+    {
+     "itemId": "shelf",
+     "name": "Kitab rəfi, 5 mərtəbə",
+     "unit": "ədəd",
+     "quantity": "20.000",
+     "amount": "2040.00",
+     "added": "0.00",
+     "gone": "0.000"
+    }
+   ],
+   "papers": []
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/accounting/landed/place?source=receipt-local": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-local",
+   "number": "NM00-000003",
+   "date": "2026-12-15T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "local",
+   "counterpartyName": "Bakı Taxta MMC",
+   "currency": "AZN",
+   "currencyAmount": "0.00",
+   "rate": "1",
+   "amount": "1920.00",
+   "goods": [
+    {
+     "itemId": "board",
+     "name": "Palıd lövhə",
+     "unit": "m²",
+     "quantity": "80.000",
+     "amount": "1920.00",
+     "added": "0.00",
+     "gone": "0.000"
+    }
+   ],
+   "papers": [
+    {
+     "id": "paper-draft",
+     "way": "carriage",
+     "number": "NM00-000003",
+     "date": "2026-12-28T10:00:00",
+     "state": "draft",
+     "counterpartyName": "Nümunə Karqo MMC",
+     "paperNumber": "",
+     "sourceId": "receipt-local",
+     "sourceNumber": "NM00-000003",
+     "sourceName": "Bakı Taxta MMC",
+     "cost": "96.00",
+     "total": "96.00"
+    }
+   ]
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/accounting/landed/paper-customs": {
+  "paper": {
+   "id": "paper-customs",
+   "way": "customs",
+   "number": "NM00-000001",
+   "date": "2026-12-10T10:00:00",
+   "state": "posted",
+   "counterpartyId": "customs",
+   "counterpartyName": "Dövlət Gömrük Komitəsi",
+   "contractId": "contract-customs",
+   "contractName": "Depozit",
+   "paperNumber": "26-10100-004418",
+   "paperDate": null,
+   "comment": "",
+   "sourceId": "receipt-milano",
+   "sourceNumber": "NM00-000001",
+   "sourceName": "Milano Sedie S.r.l.",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "lines": [
+    {
+     "part": "duty",
+     "name": "",
+     "percent": "15.0000",
+     "amount": "1447.88",
+     "vatRate": "none",
+     "spread": "sum"
+    },
+    {
+     "part": "fee",
+     "name": "",
+     "percent": null,
+     "amount": "148.50",
+     "vatRate": "none",
+     "spread": "sum"
+    },
+    {
+     "part": "vat",
+     "name": "",
+     "percent": null,
+     "amount": "1998.07",
+     "vatRate": "none",
+     "spread": "sum"
+    }
+   ],
+   "sums": {
+    "cost": "1596.38",
+    "vat": "1998.07",
+    "total": "3594.45"
+   },
+   "goods": [
+    {
+     "itemId": "chair",
+     "name": "Ofis kreslosu «Roma»",
+     "unit": "ədəd",
+     "quantity": "40.000",
+     "amount": "4752.00",
+     "added": "510.00",
+     "gone": "8.000",
+     "extra": "798.18",
+     "before": "5262.00",
+     "after": "6060.18",
+     "unitBefore": "131.55",
+     "unitAfter": "151.50"
+    },
+    {
+     "itemId": "table",
+     "name": "İş masası «Torino», 160 sm",
+     "unit": "ədəd",
+     "quantity": "12.000",
+     "amount": "3564.00",
+     "added": "382.50",
+     "gone": "0.000",
+     "extra": "598.65",
+     "before": "3946.50",
+     "after": "4545.15",
+     "unitBefore": "328.88",
+     "unitAfter": "378.76"
+    },
+    {
+     "itemId": "lamp",
+     "name": "Stolüstü lampa",
+     "unit": "ədəd",
+     "quantity": "60.000",
+     "amount": "1188.00",
+     "added": "127.50",
+     "gone": "0.000",
+     "extra": "199.55",
+     "before": "1315.50",
+     "after": "1515.05",
+     "unitBefore": "21.93",
+     "unitAfter": "25.25"
+    }
+   ],
+   "source": {
+    "id": "receipt-milano",
+    "number": "NM00-000001",
+    "date": "2026-12-04T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "milano",
+    "counterpartyName": "Milano Sedie S.r.l.",
+    "currency": "EUR",
+    "currencyAmount": "4800.00",
+    "rate": "1.98",
+    "amount": "9504.00"
+   },
+   "authorName": "Aygün Əliyeva",
+   "updatedAt": "2026-12-29T01:20:07.938Z",
+   "open": "594.45"
+  },
+  "closed": null,
+  "mayWrite": true,
+  "mayPay": true
+ },
+ "/accounting/landed/place?source=receipt-milano&without=paper-customs": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-milano",
+   "number": "NM00-000001",
+   "date": "2026-12-04T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "milano",
+   "counterpartyName": "Milano Sedie S.r.l.",
+   "currency": "EUR",
+   "currencyAmount": "4800.00",
+   "rate": "1.98",
+   "amount": "9504.00",
+   "goods": [
+    {
+     "itemId": "chair",
+     "name": "Ofis kreslosu «Roma»",
+     "unit": "ədəd",
+     "quantity": "40.000",
+     "amount": "4752.00",
+     "added": "510.00",
+     "gone": "8.000"
+    },
+    {
+     "itemId": "table",
+     "name": "İş masası «Torino», 160 sm",
+     "unit": "ədəd",
+     "quantity": "12.000",
+     "amount": "3564.00",
+     "added": "382.50",
+     "gone": "0.000"
+    },
+    {
+     "itemId": "lamp",
+     "name": "Stolüstü lampa",
+     "unit": "ədəd",
+     "quantity": "60.000",
+     "amount": "1188.00",
+     "added": "127.50",
+     "gone": "0.000"
+    }
+   ],
+   "papers": [
+    {
+     "id": "paper-carriage",
+     "way": "carriage",
+     "number": "NM00-000002",
+     "date": "2026-12-11T10:00:00",
+     "state": "posted",
+     "counterpartyName": "Nümunə Karqo MMC",
+     "paperNumber": "K-77",
+     "sourceId": "receipt-milano",
+     "sourceNumber": "NM00-000001",
+     "sourceName": "Milano Sedie S.r.l.",
+     "cost": "1020.00",
+     "total": "1182.00"
+    }
+   ]
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/accounting/landed/paper-carriage": {
+  "paper": {
+   "id": "paper-carriage",
+   "way": "carriage",
+   "number": "NM00-000002",
+   "date": "2026-12-11T10:00:00",
+   "state": "posted",
+   "counterpartyId": "yol",
+   "counterpartyName": "Nümunə Karqo MMC",
+   "contractId": "contract-yol",
+   "contractName": "31",
+   "paperNumber": "K-77",
+   "paperDate": null,
+   "comment": "",
+   "sourceId": "receipt-milano",
+   "sourceNumber": "NM00-000001",
+   "sourceName": "Milano Sedie S.r.l.",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "lines": [
+    {
+     "part": "service",
+     "name": "Milan – Bakı, yük maşını",
+     "percent": null,
+     "amount": "1062.00",
+     "vatRate": "18",
+     "spread": "sum"
+    },
+    {
+     "part": "service",
+     "name": "Yükboşaltma",
+     "percent": null,
+     "amount": "120.00",
+     "vatRate": "none",
+     "spread": "sum"
+    }
+   ],
+   "sums": {
+    "cost": "1020.00",
+    "vat": "162.00",
+    "total": "1182.00"
+   },
+   "goods": [
+    {
+     "itemId": "chair",
+     "name": "Ofis kreslosu «Roma»",
+     "unit": "ədəd",
+     "quantity": "40.000",
+     "amount": "4752.00",
+     "added": "798.18",
+     "gone": "8.000",
+     "extra": "510.00",
+     "before": "5550.18",
+     "after": "6060.18",
+     "unitBefore": "138.75",
+     "unitAfter": "151.50"
+    },
+    {
+     "itemId": "table",
+     "name": "İş masası «Torino», 160 sm",
+     "unit": "ədəd",
+     "quantity": "12.000",
+     "amount": "3564.00",
+     "added": "598.65",
+     "gone": "0.000",
+     "extra": "382.50",
+     "before": "4162.65",
+     "after": "4545.15",
+     "unitBefore": "346.89",
+     "unitAfter": "378.76"
+    },
+    {
+     "itemId": "lamp",
+     "name": "Stolüstü lampa",
+     "unit": "ədəd",
+     "quantity": "60.000",
+     "amount": "1188.00",
+     "added": "199.55",
+     "gone": "0.000",
+     "extra": "127.50",
+     "before": "1387.55",
+     "after": "1515.05",
+     "unitBefore": "23.13",
+     "unitAfter": "25.25"
+    }
+   ],
+   "source": {
+    "id": "receipt-milano",
+    "number": "NM00-000001",
+    "date": "2026-12-04T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "milano",
+    "counterpartyName": "Milano Sedie S.r.l.",
+    "currency": "EUR",
+    "currencyAmount": "4800.00",
+    "rate": "1.98",
+    "amount": "9504.00"
+   },
+   "authorName": "Aygün Əliyeva",
+   "updatedAt": "2026-12-29T01:20:08.122Z",
+   "open": "1182.00"
+  },
+  "closed": null,
+  "mayWrite": true,
+  "mayPay": true
+ },
+ "/accounting/landed/place?source=receipt-milano&without=paper-carriage": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-milano",
+   "number": "NM00-000001",
+   "date": "2026-12-04T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "milano",
+   "counterpartyName": "Milano Sedie S.r.l.",
+   "currency": "EUR",
+   "currencyAmount": "4800.00",
+   "rate": "1.98",
+   "amount": "9504.00",
+   "goods": [
+    {
+     "itemId": "chair",
+     "name": "Ofis kreslosu «Roma»",
+     "unit": "ədəd",
+     "quantity": "40.000",
+     "amount": "4752.00",
+     "added": "798.18",
+     "gone": "8.000"
+    },
+    {
+     "itemId": "table",
+     "name": "İş masası «Torino», 160 sm",
+     "unit": "ədəd",
+     "quantity": "12.000",
+     "amount": "3564.00",
+     "added": "598.65",
+     "gone": "0.000"
+    },
+    {
+     "itemId": "lamp",
+     "name": "Stolüstü lampa",
+     "unit": "ədəd",
+     "quantity": "60.000",
+     "amount": "1188.00",
+     "added": "199.55",
+     "gone": "0.000"
+    }
+   ],
+   "papers": [
+    {
+     "id": "paper-customs",
+     "way": "customs",
+     "number": "NM00-000001",
+     "date": "2026-12-10T10:00:00",
+     "state": "posted",
+     "counterpartyName": "Dövlət Gömrük Komitəsi",
+     "paperNumber": "26-10100-004418",
+     "sourceId": "receipt-milano",
+     "sourceNumber": "NM00-000001",
+     "sourceName": "Milano Sedie S.r.l.",
+     "cost": "1596.38",
+     "total": "3594.45"
+    }
+   ]
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/accounting/landed/paper-draft": {
+  "paper": {
+   "id": "paper-draft",
+   "way": "carriage",
+   "number": "NM00-000003",
+   "date": "2026-12-28T10:00:00",
+   "state": "draft",
+   "counterpartyId": "yol",
+   "counterpartyName": "Nümunə Karqo MMC",
+   "contractId": "contract-yol",
+   "contractName": "31",
+   "paperNumber": "",
+   "paperDate": null,
+   "comment": "",
+   "sourceId": "receipt-local",
+   "sourceNumber": "NM00-000003",
+   "sourceName": "Bakı Taxta MMC",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "lines": [
+    {
+     "part": "service",
+     "name": "Şəhərdaxili daşınma",
+     "percent": null,
+     "amount": "96.00",
+     "vatRate": "none",
+     "spread": "sum"
+    }
+   ],
+   "sums": {
+    "cost": "96.00",
+    "vat": "0.00",
+    "total": "96.00"
+   },
+   "goods": [
+    {
+     "itemId": "board",
+     "name": "Palıd lövhə",
+     "unit": "m²",
+     "quantity": "80.000",
+     "amount": "1920.00",
+     "added": "0.00",
+     "gone": "0.000",
+     "extra": "96.00",
+     "before": "1920.00",
+     "after": "2016.00",
+     "unitBefore": "24.00",
+     "unitAfter": "25.20"
+    }
+   ],
+   "source": {
+    "id": "receipt-local",
+    "number": "NM00-000003",
+    "date": "2026-12-15T10:00:00",
+    "incomingNumber": "",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "local",
+    "counterpartyName": "Bakı Taxta MMC",
+    "currency": "AZN",
+    "currencyAmount": "0.00",
+    "rate": "1",
+    "amount": "1920.00"
+   },
+   "authorName": "Aygün Əliyeva",
+   "updatedAt": "2026-12-29T01:20:08.385Z",
+   "open": "0.00"
+  },
+  "closed": null,
+  "mayWrite": true,
+  "mayPay": true
+ },
+ "/accounting/landed/place?source=receipt-local&without=paper-draft": {
+  "today": "2026-12-29",
+  "mayWrite": true,
+  "source": {
+   "id": "receipt-local",
+   "number": "NM00-000003",
+   "date": "2026-12-15T10:00:00",
+   "incomingNumber": "",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "counterpartyId": "local",
+   "counterpartyName": "Bakı Taxta MMC",
+   "currency": "AZN",
+   "currencyAmount": "0.00",
+   "rate": "1",
+   "amount": "1920.00",
+   "goods": [
+    {
+     "itemId": "board",
+     "name": "Palıd lövhə",
+     "unit": "m²",
+     "quantity": "80.000",
+     "amount": "1920.00",
+     "added": "0.00",
+     "gone": "0.000"
+    }
+   ],
+   "papers": []
+  },
+  "sources": [],
+  "parties": [
+   {
+    "id": "yol",
+    "name": "Nümunə Karqo MMC"
+   }
+  ],
+  "customs": {
+   "id": "customs",
+   "name": "Dövlət Gömrük Komitəsi"
+  }
+ },
+ "/warehouse/documents/receipt/receipt-ankara": {
+  "document": {
+   "id": "receipt-ankara",
+   "kind": "receipt",
+   "legalEntityId": "mebel",
+   "legalEntityName": "Nümunə Mebel MMC",
+   "number": "NM00-000002",
+   "date": "2026-12-22T10:00:00",
+   "state": "posted",
+   "priceMode": "in_sum",
+   "comment": "A-0915",
+   "authorName": "Aygün Əliyeva",
+   "totals": {
+    "amount": "6936.00",
+    "vat": "0.00",
+    "total": "6936.00"
+   },
+   "operation": "goods",
+   "counterpartyId": "ankara",
+   "counterpartyName": "Anadolu Mobilya",
+   "contractId": "cmy80r66z0003fl9oy55fsquj",
+   "warehouseId": "main",
+   "warehouseName": "Əsas anbar",
+   "incomingNumber": "",
+   "incomingDate": null,
+   "invoiceId": null,
+   "dueDate": "2026-12-22",
+   "dueByHand": false,
+   "advanceMode": "auto",
+   "basis": "",
+   "costAccountsInLines": false,
+   "costAccount": "",
+   "costItemId": "",
+   "toWarehouseId": null,
+   "toWarehouseName": "",
+   "responsible": "",
+   "signed": false,
+   "originalReceived": false,
+   "currency": "USD",
+   "rate": "1.700000",
+   "rateByHand": false,
+   "currencyTotal": "4080.00",
+   "lines": [
+    {
+     "lineNo": 1,
+     "itemId": "sofa",
+     "itemName": "Qonaq divanı",
+     "unit": "ədəd",
+     "quantity": "6.000",
+     "price": "816.00",
+     "amount": "4896.00",
+     "vatRate": "none",
+     "vat": "0.0000",
+     "total": "4896.00",
+     "warehouseId": null,
+     "warehouseName": "",
+     "accounted": null,
+     "account": "",
+     "costAccount": "",
+     "costItemId": "",
+     "costItemName": ""
+    },
+    {
+     "lineNo": 2,
+     "itemId": "shelf",
+     "itemName": "Kitab rəfi, 5 mərtəbə",
+     "unit": "ədəd",
+     "quantity": "20.000",
+     "price": "102.00",
+     "amount": "2040.00",
+     "vatRate": "none",
+     "vat": "0.0000",
+     "total": "2040.00",
+     "warehouseId": null,
+     "warehouseName": "",
+     "accounted": null,
+     "account": "",
+     "costAccount": "",
+     "costItemId": "",
+     "costItemName": ""
+    }
+   ],
+   "commands": [
+    "write",
+    "post",
+    "postAndClose",
+    "unpost",
+    "mark",
+    "basedOn"
+   ],
+   "basedOn": [
+    "transfer",
+    "sale"
+   ],
+   "bill": null,
+   "costItemName": "",
+   "invoice": null,
+   "contract": {
+    "id": "cmy80r66z0003fl9oy55fsquj",
+    "name": "4",
+    "number": "4",
+    "date": null,
+    "validTo": null,
+    "without": false,
+    "closed": false,
+    "dueSet": false,
+    "dueDays": 0,
+    "currency": "AZN"
+   },
+   "stocktaking": null,
+   "bankAccount": "",
+   "eqaimeEntry": null,
+   "eqaime": null,
+   "cost": null,
+   "costFrom": "2024-01-01",
+   "dueDays": 0,
+   "advances": [],
+   "updatedAt": "2026-12-29T01:20:07.191Z",
+   "accountsOpen": true
+  },
+  "closed": null,
+  "legalEntities": [
+   {
+    "id": "empty-firm",
+    "name": "Nümunə Boş MMC",
+    "bankAccount": ""
+   },
+   {
+    "id": "mebel",
+    "name": "Nümunə Mebel MMC",
+    "bankAccount": ""
+   }
+  ],
+  "mayWrite": true,
+  "invoicesOpen": false
+ },
+ "/warehouse/documents/receipt/new": {
+  "document": {
+   "legalEntityId": null,
+   "date": "2026-12-29T05:20:08",
+   "priceMode": "on_top",
+   "warehouseId": "main",
+   "responsible": "",
+   "operation": "goods",
+   "commands": [
+    "write",
+    "post",
+    "postAndClose"
+   ],
+   "bill": null,
+   "counterpartyId": null,
+   "counterpartyName": "",
+   "invoice": null,
+   "lines": [],
+   "left": [],
+   "incomingNumber": "",
+   "incomingDate": null,
+   "costFrom": "2024-01-01",
+   "dueDays": 0
+  },
+  "sums": true,
+  "accountsOpen": true,
+  "legalEntities": [
+   {
+    "id": "empty-firm",
+    "name": "Nümunə Boş MMC",
+    "bankAccount": ""
+   },
+   {
+    "id": "mebel",
+    "name": "Nümunə Mebel MMC",
+    "bankAccount": ""
+   }
+  ],
+  "invoicesOpen": false,
+  "billsOpen": false
+ },
+ "/accounting/payments/new?organization=mebel": {
+  "now": "2026-12-29T05:20:08",
+  "legalEntities": [
+   {
+    "id": "mebel",
+    "name": "Nümunə Mebel MMC"
+   },
+   {
+    "id": "empty-firm",
+    "name": "Nümunə Boş MMC"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "bank",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "kind": "settlement",
+    "bankName": "Nümunə Bank",
+    "bankCode": "",
+    "swiftCode": "",
+    "accountNumber": "AZ71AIIB00000000000000009001",
+    "currency": "AZN",
+    "openedOn": null,
+    "closedOn": null,
+    "balance": "-3000.00",
+    "used": true,
+    "updatedAt": "2026-12-29T01:20:06.751Z"
+   }
+  ],
+  "items": [
+   {
+    "id": "supplied:customer_refund",
+    "key": "customer_refund",
+    "name": "Alıcılara geri dönüş",
+    "movement": "other_out",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:customer_payment",
+    "key": "customer_payment",
+    "name": "Alıcılardan ödəniş",
+    "movement": "sales",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:bank_fees",
+    "key": "bank_fees",
+    "name": "Bank xidmətləri xərcləri",
+    "movement": "other_out",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:loans_repaid",
+    "key": "loans_repaid",
+    "name": "Borcların ödənilməsindən daxil olan ödəniş",
+    "movement": "loans_back",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:loans_given",
+    "key": "loans_given",
+    "name": "Borcların verilməsi",
+    "movement": "loans_given",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:other_income",
+    "key": "other_income",
+    "name": "Digər gəlirlər",
+    "movement": "other_in",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:other_expenses",
+    "key": "other_expenses",
+    "name": "Digər xərclər",
+    "movement": "other_out",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:other_taxes",
+    "key": "other_taxes",
+    "name": "Digər vergilər və rüsumlar",
+    "movement": "other_out",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:wages",
+    "key": "wages",
+    "name": "Əmək haqqının ödənilməsi",
+    "movement": "wages",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:factoring",
+    "key": "factoring",
+    "name": "Faktoring şirkətindən ödəniş",
+    "movement": "sales",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:conversion",
+    "key": "conversion",
+    "name": "Konvertasiya",
+    "movement": "",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:interest",
+    "key": "interest",
+    "name": "Kredit və borclar üzrə faizlərin verilməsi",
+    "movement": "interest",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:credit_repaid",
+    "key": "credit_repaid",
+    "name": "Kredit və borclar üzrə ödəniş",
+    "movement": "credit_out",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:credit_taken",
+    "key": "credit_taken",
+    "name": "Kredit və borcların alınması",
+    "movement": "credit_in",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:profit_tax",
+    "key": "profit_tax",
+    "name": "Mənfəət vergisi",
+    "movement": "profit_tax",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:retail",
+    "key": "retail",
+    "name": "Pərakəndə satış gəliri",
+    "movement": "sales",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:retail_desk",
+    "key": "retail_desk",
+    "name": "Pərakəndə satış gəliri (Əməliyyat kassası)",
+    "movement": "sales",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:own_transfer",
+    "key": "own_transfer",
+    "name": "Pul vəsaitlərinin daxili hərəkəti",
+    "movement": "",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:supplier_refund",
+    "key": "supplier_refund",
+    "name": "Tədarükçüdən geri dönüş",
+    "movement": "other_in",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:supplier_payment",
+    "key": "supplier_payment",
+    "name": "Tədarükçülərə (podratçılara) ödəniş",
+    "movement": "goods",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:accountable_back",
+    "key": "accountable_back",
+    "name": "Təhtəlhesab məbləğlərin geri qaytarılması",
+    "movement": "other_in",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   },
+   {
+    "id": "supplied:accountable_given",
+    "key": "accountable_given",
+    "name": "Təhtəlhesab məbləğlərin verilməsi",
+    "movement": "goods",
+    "used": false,
+    "updatedAt": "2026-12-29T01:20:08.165Z"
+   }
+  ],
+  "costItems": [],
+  "people": [],
+  "users": [],
+  "split": true,
+  "based": null,
+  "rules": {
+   "money": {
+    "cash": "221.01",
+    "bank": "223.01"
+   },
+   "settlements": {
+    "supplier": "531.01",
+    "advanceOut": "243.01",
+    "customer": "211.01",
+    "advanceIn": "543.01"
+   }
+  },
+  "chart": [
+   {
+    "code": "223.01",
+    "name": "Hesablaşma hesabları"
+   },
+   {
+    "code": "243.01",
+    "name": "Verilmiş qısamüddətli avanslar (manatla)"
+   },
+   {
+    "code": "531.01",
+    "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)"
+   },
+   {
+    "code": "538.01",
+    "name": "Sair qısamüddətli kreditor borcları (manatla)"
+   }
+  ],
+  "line": null,
+  "crm": null,
+  "places": {
+   "bank": "-3000.00"
+  },
+  "mayWrite": true
+ },
+ "/accounting/payments/open?side=other&organization=mebel&counterparty=customs": {
+  "debts": [],
+  "advances": [],
+  "paid": [],
+  "contracts": [
+   {
+    "id": "contract-customs",
+    "kind": "other",
+    "legalEntityId": "mebel",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyId": "customs",
+    "counterpartyName": "Dövlət Gömrük Komitəsi",
+    "number": "Depozit",
+    "date": null,
+    "name": "Depozit",
+    "validTo": null,
+    "closed": false,
+    "signed": false,
+    "without": false,
+    "dueSet": false,
+    "dueDays": 0,
+    "currency": "AZN",
+    "updatedAt": "2026-12-29T01:20:07.800Z"
+   }
+  ],
+  "toTake": null
+ },
+ "/accounting/movements?document=paper-customs": {
+  "movements": {
+   "document": {
+    "id": "paper-customs",
+    "kind": "landed_cost",
+    "number": "NM00-000001",
+    "date": "2026-12-10T10:00:00",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyName": "Dövlət Gömrük Komitəsi",
+    "reversed": null
+   },
+   "entries": [
+    {
+     "kind": "customs.cost",
+     "date": "2026-12-10T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Ofis kreslosu «Roma»"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "538.01",
+      "name": "Sair qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       },
+       {
+        "kind": "contracts",
+        "text": "Depozit"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000001",
+        "document": {
+         "id": "paper-customs",
+         "kind": "landed_cost",
+         "number": "NM00-000001",
+         "date": "2026-12-10T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "798.18"
+    },
+    {
+     "kind": "customs.cost",
+     "date": "2026-12-10T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Stolüstü lampa"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "538.01",
+      "name": "Sair qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       },
+       {
+        "kind": "contracts",
+        "text": "Depozit"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000001",
+        "document": {
+         "id": "paper-customs",
+         "kind": "landed_cost",
+         "number": "NM00-000001",
+         "date": "2026-12-10T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "199.55"
+    },
+    {
+     "kind": "customs.cost",
+     "date": "2026-12-10T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "İş masası «Torino», 160 sm"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "538.01",
+      "name": "Sair qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       },
+       {
+        "kind": "contracts",
+        "text": "Depozit"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000001",
+        "document": {
+         "id": "paper-customs",
+         "kind": "landed_cost",
+         "number": "NM00-000001",
+         "date": "2026-12-10T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "598.65"
+    },
+    {
+     "kind": "customs.vat",
+     "date": "2026-12-10T10:00:00",
+     "debit": {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV",
+      "role": "ownVat",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       }
+      ]
+     },
+     "credit": {
+      "code": "538.01",
+      "name": "Sair qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       },
+       {
+        "kind": "contracts",
+        "text": "Depozit"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000001",
+        "document": {
+         "id": "paper-customs",
+         "kind": "landed_cost",
+         "number": "NM00-000001",
+         "date": "2026-12-10T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "1998.07"
+    },
+    {
+     "kind": "customs.vatTaken",
+     "date": "2026-12-10T10:00:00",
+     "debit": {
+      "code": "521.02",
+      "name": "Əlavə dəyər vergisi",
+      "role": "budgetVat",
+      "quantity": null,
+      "unit": "",
+      "about": []
+     },
+     "credit": {
+      "code": "241.05",
+      "name": "Gömrük orqanlarına idxal malları üzrə ödənilən ƏDV",
+      "role": "ownVat",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Dövlət Gömrük Komitəsi"
+       }
+      ]
+     },
+     "amount": "1998.07"
+    }
+   ],
+   "owed": [
+    {
+     "party": "Dövlət Gömrük Komitəsi",
+     "contract": "Depozit",
+     "document": {
+      "id": "paper-customs",
+      "kind": "landed_cost",
+      "number": "NM00-000001",
+      "date": "2026-12-10T10:00:00"
+     },
+     "net": "3594.45",
+     "vat": "0.00",
+     "byRate": []
+    }
+   ],
+   "due": [],
+   "vatOffsets": [
+    {
+     "party": "Dövlət Gömrük Komitəsi",
+     "contract": "Depozit",
+     "document": {
+      "id": "paper-customs",
+      "kind": "landed_cost",
+      "number": "NM00-000001",
+      "date": "2026-12-10T10:00:00"
+     },
+     "charged": "3594.45",
+     "chargedVat": "0.00",
+     "paid": "0.00",
+     "paidVat": "0.00"
+    }
+   ],
+   "saleVat": [],
+   "saleSettlements": [],
+   "vatPresented": []
+  }
+ },
+ "/accounting/movements?document=paper-carriage": {
+  "movements": {
+   "document": {
+    "id": "paper-carriage",
+    "kind": "landed_cost",
+    "number": "NM00-000002",
+    "date": "2026-12-11T10:00:00",
+    "legalEntityName": "Nümunə Mebel MMC",
+    "counterpartyName": "Nümunə Karqo MMC",
+    "reversed": null
+   },
+   "entries": [
+    {
+     "kind": "purchase.goods",
+     "date": "2026-12-11T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Ofis kreslosu «Roma»"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "531.01",
+      "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Nümunə Karqo MMC"
+       },
+       {
+        "kind": "contracts",
+        "text": "31"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000002",
+        "document": {
+         "id": "paper-carriage",
+         "kind": "landed_cost",
+         "number": "NM00-000002",
+         "date": "2026-12-11T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "510.00"
+    },
+    {
+     "kind": "purchase.goods",
+     "date": "2026-12-11T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "Stolüstü lampa"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "531.01",
+      "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Nümunə Karqo MMC"
+       },
+       {
+        "kind": "contracts",
+        "text": "31"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000002",
+        "document": {
+         "id": "paper-carriage",
+         "kind": "landed_cost",
+         "number": "NM00-000002",
+         "date": "2026-12-11T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "127.50"
+    },
+    {
+     "kind": "purchase.goods",
+     "date": "2026-12-11T10:00:00",
+     "debit": {
+      "code": "205.01",
+      "name": "Anbarlarda olan mallar",
+      "role": "stock",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "items",
+        "text": "İş masası «Torino», 160 sm"
+       },
+       {
+        "kind": "batches",
+        "text": "NM00-000001",
+        "document": {
+         "id": "receipt-milano",
+         "kind": "receipt",
+         "number": "NM00-000001",
+         "date": "2026-12-04T10:00:00"
+        }
+       }
+      ]
+     },
+     "credit": {
+      "code": "531.01",
+      "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Nümunə Karqo MMC"
+       },
+       {
+        "kind": "contracts",
+        "text": "31"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000002",
+        "document": {
+         "id": "paper-carriage",
+         "kind": "landed_cost",
+         "number": "NM00-000002",
+         "date": "2026-12-11T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "382.50"
+    },
+    {
+     "kind": "purchase.vat",
+     "date": "2026-12-11T10:00:00",
+     "debit": {
+      "code": "241.04",
+      "name": "Əldə edilmiş xidmətlər üzrə ƏDV",
+      "role": "inputVat",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Nümunə Karqo MMC"
+       }
+      ]
+     },
+     "credit": {
+      "code": "531.01",
+      "name": "Tədarükçülərin qısamüddətli kreditor borcları (manatla)",
+      "role": "supplier",
+      "quantity": null,
+      "unit": "",
+      "about": [
+       {
+        "kind": "counterparties",
+        "text": "Nümunə Karqo MMC"
+       },
+       {
+        "kind": "contracts",
+        "text": "31"
+       },
+       {
+        "kind": "settlementDocuments",
+        "text": "NM00-000002",
+        "document": {
+         "id": "paper-carriage",
+         "kind": "landed_cost",
+         "number": "NM00-000002",
+         "date": "2026-12-11T10:00:00"
+        }
+       }
+      ]
+     },
+     "amount": "162.00"
+    }
+   ],
+   "owed": [
+    {
+     "party": "Nümunə Karqo MMC",
+     "contract": "31",
+     "document": {
+      "id": "paper-carriage",
+      "kind": "landed_cost",
+      "number": "NM00-000002",
+      "date": "2026-12-11T10:00:00"
+     },
+     "net": "1020.00",
+     "vat": "162.00",
+     "byRate": []
+    }
+   ],
+   "due": [],
+   "vatOffsets": [
+    {
+     "party": "Nümunə Karqo MMC",
+     "contract": "31",
+     "document": {
+      "id": "paper-carriage",
+      "kind": "landed_cost",
+      "number": "NM00-000002",
+      "date": "2026-12-11T10:00:00"
+     },
+     "charged": "1020.00",
+     "chargedVat": "162.00",
+     "paid": "0.00",
+     "paidVat": "0.00"
+    }
+   ],
+   "saleVat": [],
+   "saleSettlements": [],
+   "vatPresented": []
+  }
+ }
+}

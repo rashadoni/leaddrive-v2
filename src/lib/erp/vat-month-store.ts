@@ -11,6 +11,7 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, wallClock } from "@/lib/erp/document-writes"
 import { VAT_OFFSET_KIND } from "@/lib/erp/documents"
 import { FIRST_DAY } from "@/lib/erp/entries-store"
+import { IMPORT_VAT_ACCOUNT } from "@/lib/erp/landed"
 import { BUDGET_VAT } from "@/lib/erp/money-books"
 import { fillOffset, offsetOfMonth, type OffsetCard, type OffsetRow } from "@/lib/erp/vat-offset-store"
 import { writtenOffIn, type WrittenOff } from "@/lib/erp/vat-writeoff-store"
@@ -81,14 +82,15 @@ async function figuresOf(orgId: string, legalEntityId: string, month: string, sp
     SELECT COALESCE(SUM(${owed}) FILTER (WHERE l."budget" AND l."date" < ${from}::date), 0)::text AS "opening",
            COALESCE(SUM(l."amount") FILTER (WHERE ${inMonth} AND l."credit" = ${BUDGET_VAT} AND ${other("debit", "217", "211")}), 0)::text AS "charged",
            COALESCE(SUM(l."amount") FILTER (WHERE ${inMonth} AND l."debit" = ${BUDGET_VAT} AND ${other("credit", "217", "211")}), 0)::text AS "returned",
-           COALESCE(SUM(-(${owed})) FILTER (WHERE ${inMonth} AND (${other("credit", "241")} OR ${other("debit", "241")})), 0)::text AS "taken",
+           COALESCE(SUM(-(${owed})) FILTER (WHERE ${inMonth} AND (${other("credit", "241")} OR ${other("debit", "241")}) AND NOT (${other("credit", IMPORT_VAT_ACCOUNT)} OR ${other("debit", IMPORT_VAT_ACCOUNT)})), 0)::text AS "taken",
+           COALESCE(SUM(-(${owed})) FILTER (WHERE ${inMonth} AND (${other("credit", IMPORT_VAT_ACCOUNT)} OR ${other("debit", IMPORT_VAT_ACCOUNT)})), 0)::text AS "border",
            COALESCE(SUM(-(${owed})) FILTER (WHERE ${inMonth} AND (${other("credit", "221", "222", "223", "224")} OR ${other("debit", "221", "222", "223", "224")})), 0)::text AS "paid",
            COALESCE(SUM(${owed}) FILTER (WHERE l."budget"), 0)::text AS "closing",
            COALESCE(SUM(CASE WHEN l."credit" = ${split} THEN l."amount" ELSE -l."amount" END) FILTER (WHERE (l."credit" = ${split}) <> (l."debit" = ${split})), 0)::text AS "buyers"
       FROM (SELECT x.*, (COALESCE(x."credit", '') = ${BUDGET_VAT}) <> (COALESCE(x."debit", '') = ${BUDGET_VAT}) AS "budget" FROM acc_ledger(${orgId}, ${FIRST_DAY}::date, ${lastDayOf(month)}::date) x
              WHERE x."legalEntityId" = ${legalEntityId} AND (x."debit" IN (${BUDGET_VAT}, ${split}) OR x."credit" IN (${BUDGET_VAT}, ${split}))) l`) as (MonthFigures & { buyers: string })[]
-  const { opening, charged, returned, taken, paid, closing, buyers } = row
-  return { figures: { opening: money(opening), charged: money(charged), returned: money(returned), taken: money(taken), paid: money(paid), closing: money(closing) }, buyers: money(buyers) }
+  const { opening, charged, returned, taken, border, paid, closing, buyers } = row
+  return { figures: { opening: money(opening), charged: money(charged), returned: money(returned), taken: money(taken), border: money(border), paid: money(paid), closing: money(closing) }, buyers: money(buyers) }
 }
 
 /** The invoices whose VAT is not paid on the day: with a debt still, or paid in a way the program does not take. */

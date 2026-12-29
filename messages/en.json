@@ -829,7 +829,8 @@
     "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer",
     "accountingAssets": "What cars and machines are worth, and their wear",
     "accountingAccountable": "Who holds how much, and what it went for",
-    "accountingCurrency": "Dollars and euro: money, debts, the rate"
+    "accountingCurrency": "Dollars and euro: money, debts, the rate",
+    "accountingLanded": "Duty and delivery in the goods’ price"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1515,7 +1516,8 @@
     "warehousePrices": "Prices",
     "accountingAssets": "Equipment",
     "accountingAccountable": "Money with employees",
-    "accountingCurrency": "Foreign currency"
+    "accountingCurrency": "Foreign currency",
+    "accountingLanded": "Customs and delivery"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45060,6 +45062,21 @@
           "text": "Press “Pay”. If the rate has changed, the program writes how much less or more the debt became."
         },
         "trouble": "Is the rate wrong? Press “Write my own”. A mistake in a payment? Open it and press “Correct”."
+      },
+      "landed": {
+        "one": {
+          "name": "Receive the goods",
+          "text": "With an ordinary invoice, in dollars or manats. It holds only the supplier’s price."
+        },
+        "two": {
+          "name": "Write customs and delivery",
+          "text": "The sums of the declaration and of the carrier’s bill. Beside them you see at once what each item costs now."
+        },
+        "three": {
+          "name": "Sell at the right price",
+          "text": "Profit is counted with the duty and delivery. If some goods are sold already, their share becomes an expense when the month is closed."
+        },
+        "trouble": "A wrong sum? Open the paper and press “Correct”: the price of the goods is counted anew."
       }
     },
     "start": {
@@ -45462,7 +45479,9 @@
         "supplier_return": "Return to the supplier",
         "receipt_correction": "The supplier changed the price",
         "vat_writeoff": "We do not take this VAT off",
-        "labels": "Print labels"
+        "labels": "Print labels",
+        "landed_customs": "Add customs",
+        "landed_carriage": "Add delivery"
       },
       "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed",
       "serviceSaid": "{party} provided a service",
@@ -45472,7 +45491,8 @@
       "newPrice": "You write the new price",
       "vatOff": "The VAT goes to expenses, the debt stays",
       "labelsText": "As many as came",
-      "atRate": "By the rate {rate}"
+      "atRate": "By the rate {rate}",
+      "intoPrice": "Goes into the goods’ price"
     },
     "feed": {
       "title": "Documents",
@@ -46402,7 +46422,8 @@
         "production": "output of the workshop",
         "asset_in": "equipment taken into the books",
         "asset_out": "equipment written off",
-        "expense_report": "advance report"
+        "expense_report": "advance report",
+        "landed_cost": "customs or delivery"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46669,7 +46690,8 @@
         "production": "{count, plural, one {# output} other {# outputs}}",
         "asset_in": "{count, plural, one {# thing taken into the books} other {# things taken into the books}}",
         "asset_out": "{count, plural, one {# thing taken off the books} other {# things taken off the books}}",
-        "expense_report": "{count, plural, one {# advance report} other {# advance reports}}"
+        "expense_report": "{count, plural, one {# advance report} other {# advance reports}}",
+        "landed_cost": "{count, plural, one {# paper of customs or delivery} other {# papers of customs and delivery}}"
       }
     },
     "openingSums": {
@@ -46731,7 +46753,8 @@
         "production": "What did this output write into the books?",
         "asset_in": "How is this thing written in the books?",
         "asset_out": "What was written when the thing left the books?",
-        "expense_report": "How is this report written in the books?"
+        "expense_report": "How is this report written in the books?",
+        "landed_cost": "What did this paper write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46761,7 +46784,8 @@
         "production": "Output",
         "asset_in": "Taken into the books",
         "asset_out": "Off the books",
-        "expense_report": "Advance report"
+        "expense_report": "Advance report",
+        "landed_cost": "Customs and delivery"
       },
       "groups": {
         "sale_revenue": {
@@ -47168,6 +47192,21 @@
           "name": "The bank took its share",
           "short": "expense",
           "means": "the difference from the Central Bank went to expenses"
+        },
+        "customs_cost": {
+          "name": "Customs in the price",
+          "short": "goods",
+          "means": "the goods in stock became dearer, we owe the customs"
+        },
+        "customs_vat": {
+          "name": "VAT at the border",
+          "short": "VAT",
+          "means": "paid together with the duty"
+        },
+        "customs_vatTaken": {
+          "name": "Border VAT offset",
+          "short": "offset",
+          "means": "taken off this month’s VAT"
         }
       },
       "budget": {
@@ -47213,7 +47252,9 @@
         "equipmentGone": "Equipment written off",
         "exchanging": "Money being changed",
         "rateGain": "Income from the rate",
-        "rateLoss": "Loss from the rate"
+        "rateLoss": "Loss from the rate",
+        "importVat": "VAT at the border",
+        "customs": "Settlements with the customs"
       },
       "roles": {
         "stock": "account of the goods",
@@ -47322,7 +47363,10 @@
         "exchange_out": "Sent for exchange",
         "exchange_in": "Received from exchange",
         "exchange_gain": "Income from exchange",
-        "exchange_loss": "Loss on exchange"
+        "exchange_loss": "Loss on exchange",
+        "customs_cost": "Customs payments in the cost of goods",
+        "customs_vat": "VAT paid at the customs",
+        "customs_vatTaken": "Offset of VAT paid at the customs"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47436,6 +47480,18 @@
             "name": "The share of what we took ourselves",
             "short": "own needs",
             "means": "what was taken for ourselves changed by its part"
+          }
+        },
+        "landed_cost": {
+          "purchase_goods": {
+            "name": "Delivery in the price",
+            "short": "goods",
+            "means": "the goods in stock became dearer, we owe the carrier"
+          },
+          "purchase_vat": {
+            "name": "Carrier’s VAT",
+            "short": "VAT",
+            "means": "offset when we pay"
           }
         }
       },
@@ -47688,7 +47744,8 @@
         "production": "Output reversed",
         "asset_in": "Taking into the books reversed",
         "asset_out": "Writing off reversed",
-        "expense_report": "Advance report reversed"
+        "expense_report": "Advance report reversed",
+        "landed_cost": "Customs or delivery taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -47715,7 +47772,8 @@
         "production": "Output reversed",
         "asset_in": "Taking into the books reversed",
         "asset_out": "Writing off reversed",
-        "expense_report": "Advance report reversed"
+        "expense_report": "Advance report reversed",
+        "landed_cost": "Customs or delivery taken back: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -48026,7 +48084,8 @@
         "production": "finished goods came from the workshop",
         "asset_in": "a thing was taken into the books",
         "asset_out": "a thing left the books",
-        "expense_report": "an employee accounted for the money"
+        "expense_report": "an employee accounted for the money",
+        "landed_cost": "goods became dearer: customs, delivery"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -48696,7 +48755,8 @@
         "payment": "Payment {number}, {day}",
         "operation": "Manual entry {number}, {day}",
         "return": "Return {number}, {day}",
-        "correction": "New price {number}, {day}"
+        "correction": "New price {number}, {day}",
+        "landed": "Customs or delivery {number}, {day}"
       },
       "purpose": {
         "went": "Payment for goods",
@@ -49557,7 +49617,8 @@
         "paid": "You paid to the budget",
         "other": "Entered by hand",
         "due": "To pay",
-        "over": "The budget owes you"
+        "over": "The budget owes you",
+        "border": "Already offset at the border"
       },
       "invoice": "invoice No. {number} · {day}",
       "goodsAndService": "goods and service",
@@ -50624,8 +50685,8 @@
         },
         "cost_adjustment": {
           "name": "Cost of goods",
-          "text": "By FIFO it is counted already, the program only checks it",
-          "done": "Counted by FIFO, nothing to correct"
+          "text": "FIFO has counted it already. If duty or delivery was written after the sale, what was sold takes its share",
+          "done": "Counted by FIFO, with duty and delivery"
         },
         "output_cost": {
           "name": "Cost of the workshop’s products",
@@ -52961,6 +53022,160 @@
       "weWillOwe": "Our debt to the supplier",
       "goodsFor": "The goods in manats",
       "otherCurrency": "Another"
+    },
+    "landed": {
+      "name": "Customs and delivery",
+      "titleWaits": "{count, plural, one {# invoice waits for customs} other {# invoices wait for customs}}",
+      "means": "Duty, fees and delivery are part of what goods cost. Here you see what they really came to.",
+      "addCustoms": "Customs declaration",
+      "addCarriage": "Delivery bill",
+      "customs": "Customs",
+      "carriage": "Delivery",
+      "waiting": "Waiting for customs",
+      "waitingText": "Goods from abroad that have no declaration yet.",
+      "came": "came {day}",
+      "goodsMore": "{name} and {count, plural, one {# more item} other {# more items}}",
+      "costs": "What the goods came to",
+      "dearerBy": "{percent} % dearer · {quantity} came",
+      "bar": {
+        "bought": "supplier’s price",
+        "customs": "customs",
+        "carriage": "delivery",
+        "extra": "will be added",
+        "before": "before",
+        "added": "was added"
+      },
+      "border": {
+        "owed": "We owe the customs",
+        "ahead": "Paid to the customs ahead",
+        "even": "Everything is paid to the customs"
+      },
+      "borderText": {
+        "owed": "By the posted declarations, less what you have already paid.",
+        "ahead": "The next declaration will take from here.",
+        "even": "The posted declarations leave no debt."
+      },
+      "payCustoms": "Pay the customs",
+      "papers": "Last papers",
+      "draft": "draft",
+      "forGoods": "{day} · goods from {name}",
+      "more": "Show all: {count}",
+      "less": "Show fewer",
+      "nothing": "Goods cost more than the invoice says",
+      "nothingText": "You also pay for them at the border and to the carrier. Write that money here, and the program will divide it between the goods: each gets its real price, and the profit comes out right.",
+      "example": {
+        "title": "For example: 100 chairs from abroad",
+        "bought": "To the supplier",
+        "customs": "Duty",
+        "carriage": "Delivery",
+        "each": "{sum} a chair",
+        "result": "One chair costs <b>120,00 ₼</b>, not 100,00 ₼. Sell it for 115,00 ₼ and you lose money, though by the invoice it looked like a profit."
+      },
+      "whichInvoice": "Which goods did you pay for?",
+      "whichInvoiceText": "Choose the invoice: its goods will become dearer.",
+      "noInvoices": "There are no posted invoices of goods yet. Receive the goods first.",
+      "noSupplier": "No supplier",
+      "hasCustoms": "customs written",
+      "hasCarriage": "delivery written",
+      "customsTitle": "Customs: goods from {name}",
+      "carriageTitle": "Delivery: goods from {name}",
+      "invoiceOf": "Invoice No. {number}, {day} · {sum}",
+      "states": {
+        "draft": "draft",
+        "posted": "in the price",
+        "marked": "deleted"
+      },
+      "closed": "The day of this paper is closed up to {day}: it can only be read.",
+      "whoCarried": "Who carried it",
+      "other": "Another",
+      "paidAtBorder": "What you paid at the border",
+      "paidForWhat": "What you paid for",
+      "copyIt": "Copy the sums from the declaration. Leave empty what is not there.",
+      "oneMore": "One more service",
+      "parts": {
+        "duty": {
+          "name": "Duty",
+          "text": "a percent of the goods’ price"
+        },
+        "fee": {
+          "name": "Clearance fee",
+          "text": "for the declaration itself"
+        },
+        "transport": {
+          "name": "Road fee",
+          "text": "for the truck’s passage"
+        },
+        "excise": {
+          "name": "Excise",
+          "text": "only on some goods"
+        },
+        "other": {
+          "name": "Another payment",
+          "text": "temporary storage, a certificate"
+        },
+        "vat": {
+          "name": "VAT at the border",
+          "text": "not in the price: it comes off this month’s VAT"
+        },
+        "service": {
+          "name": "Delivery"
+        }
+      },
+      "percent": "Duty percent",
+      "sumOf": "{name}: sum",
+      "serviceName": "What was done",
+      "howMuch": "How much",
+      "remove": "Remove",
+      "vatInside": "This sum includes 18 % VAT",
+      "hintDuty": "At this percent it comes to {sum}.",
+      "hintVat": "18 % of the goods with the duty and fees is {sum}.",
+      "takeIt": "Use it",
+      "howDivided": "How to divide it between the goods",
+      "spread": {
+        "sum": {
+          "name": "By price",
+          "text": "dearer goods take more"
+        },
+        "quantity": {
+          "name": "By quantity",
+          "text": "the same for every piece"
+        }
+      },
+      "declarationNumber": "Declaration number",
+      "billNumber": "Bill number",
+      "numberIs": "No. {number}",
+      "paperDay": "Day",
+      "comment": "Comment",
+      "costsWith": "What the goods will come to",
+      "costsNow": "What the goods came to",
+      "andMore": "and {count, plural, one {# more item} other {# more items}}",
+      "gone": "Already left the warehouse: {goods}. Their share becomes an expense when the month is closed.",
+      "withOthers": "Other papers have already added {sum} to this invoice.",
+      "intoPrice": "Into the price",
+      "vatTaken": "VAT, comes off this month",
+      "vatLater": "VAT, offset once paid",
+      "toPay": "To pay in all",
+      "addToPrice": "Add to the price",
+      "keep": "Save and finish later",
+      "saveChange": "Save the changes",
+      "dontChange": "Leave as it was",
+      "added": "The goods’ price is counted anew",
+      "kept": "Kept as a draft",
+      "leftToPay": "Left to pay",
+      "pay": "Pay",
+      "paid": "Paid",
+      "correct": "Correct",
+      "entries": "Entries",
+      "undo": "Take it out of the price",
+      "delete": "Delete",
+      "bringBack": "Bring back",
+      "problems": {
+        "lines": "Write at least one sum",
+        "amount": "Write the sum as a number, for example 540.00",
+        "counterpartyId": "Choose who carried it",
+        "sourceId": "This invoice has no prices: there is nothing to divide by"
+      },
+      "otherCompany": "Another company"
     }
   },
   "erpSettings": {
@@ -57180,7 +57395,11 @@
       "ASSET_WORN_ALREADY": "Its wear is written already, it cannot just be removed. Open that month or choose “Write off or sell”.",
       "ASSET_SOLD": "The sale is posted already. Cancel it first.",
       "PERSON_NOT_FOUND": "This person is not here. Reload the page.",
-      "REPORT_FIELD": "Something is missing in the report: it is marked in red."
+      "REPORT_FIELD": "Something is missing in the report: it is marked in red.",
+      "LANDED_FIELD": "Something is missing in the paper: it is marked red.",
+      "LANDED_SOURCE": "The invoice of these goods is not posted. Post it first.",
+      "LANDED_WORKING": "“{name}” of this invoice is already on the books as equipment: nothing can be added to its price here.",
+      "LANDED_ON_INVOICE": "Customs or delivery stands on this invoice (No. {number}). Take it out of the price first."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -57334,7 +57553,8 @@
       "production": "Shift production report",
       "asset_in": "Fixed asset taken into the books",
       "asset_out": "Fixed asset taken off the books",
-      "expense_report": "Advance report"
+      "expense_report": "Advance report",
+      "landed_cost": "Additional costs of goods"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -57797,7 +58017,8 @@
       "production": "Shift production report",
       "asset_in": "Fixed asset taken into the books",
       "asset_out": "Fixed asset taken off the books",
-      "expense_report": "Advance report"
+      "expense_report": "Advance report",
+      "landed_cost": "Additional costs of goods (customs, delivery)"
     },
     "operations": {
       "goods": "Goods (invoice)",

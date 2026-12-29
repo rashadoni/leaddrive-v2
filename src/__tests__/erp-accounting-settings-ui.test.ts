@@ -606,6 +606,8 @@ describe("the «Organization» filter", () => {
       "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
       "accounting/currency/new": "the organization is one of the questions: whose money is paid or changed",
       "accounting/currency/[id]": "one payment of one organization, as every document",
+      "accounting/landed/new": "the paper is of the organization its invoice is of",
+      "accounting/landed/[id]": "one paper of one organization, as every document",
       "accounting/accountable/give": "the organization is one of the questions: whose money is given",
       "accounting/accountable/report/new": "the report is made for the organization it was opened in",
       "accounting/accountable/report/[id]": "one report of one organization, as every document",

@@ -1,5 +1,5 @@
 /**
- * «Таможня и доставка в цене товара» (ERP card 047k, rules D-14.1–D-14.8; the owner's drawing docs/mockups/erp-landed): what was paid at the border and what was paid to a
+ * «Таможня и доставка в цене товара» (ERP card 047k, rules D-14.1–D-14.8): what was paid at the border and what was paid to a
  * carrier make the goods of an invoice dearer. Pure: the form counts with the same functions the books are written by.
  *
  * As in the program (note 40): two documents made from an invoice — «Yük gömrük bəyannaməsi (idxal)» and «Əlavə xərclərin mədaxili». Each sum is divided between the goods by
@@ -179,13 +179,14 @@ export interface LandedSource {
   papers: LandedGlance[]
 }
 export interface LandedParty { id: string; name: string }
+export interface LandedBorder { legalEntityId: string; legalEntityName: string; contractId: string; counterpartyId: string; counterpartyName: string; owed: string }
 export interface LandedHome {
   legalEntityId: string; legalEntities: { id: string; name: string }[]; today: string; mayWrite: boolean
   /** Came from abroad and has no declaration yet. */
   waiting: LandedSource[]
   papers: LandedGlance[]
-  /** With the customs: above zero — we owe it, below — so much lies there ahead. */
-  customs: { owed: string; contractId: string; counterpartyId: string } | null
+  /** With the customs, of each organization by itself: above zero — we owe it, below — so much lies there ahead. */
+  customs: LandedBorder[]
   /** The goods that became dearer lately: what a unit was bought for, and what it costs with everything. */
   goods: (DearerGoods & { sourceId: string; duties: string; carriage: string })[]
 }
