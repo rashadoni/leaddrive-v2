@@ -207,9 +207,16 @@ target aborts the release; retired targets are never accepted or migrated.
   The patch flips one literal in `next/dist/build/webpack-build/index.js`
   (`shouldSaveTraceEvents: true` → `false` in the worker's `traceState`), so the
   worker sends back `debugTraceEvents: []`. Those events only fed `.next/trace`,
-  a debug file nothing here reads. `buildTraceContext` is still sent: standalone
-  output tracing needs it, and it is now what grows towards the limit (187M of
-  536.9M at the measured commit — headroom, not a cure). The script refuses
+  a debug file nothing here reads. On 2026-12-29 the rest of the result crossed
+  the same limit by itself, at 2,822 routes and pages, and a trial build stood still
+  for 37 minutes: `buildTraceContext` had grown from 187M. Nearly all of it was
+  `entriesTrace.depModArray`, the list of every module the entries reach, where a
+  route is named by its whole ~100 KB loader query. Nothing reads that list (it
+  was for the removed turbotrace), so the worker now leaves it out; `chunksTrace`,
+  which standalone output tracing does read, is sent as before. The build log says
+  how long each compiler's result is («server compiler: its result is N characters
+  of 536870888»), and a result that does not fit fails the build at once instead
+  of hanging it. The script refuses
   any Next other than 16.2.x and any file where the line is not there exactly
   once — after a Next upgrade, re-read the worker code and update it.
   `scripts/ci/test-event-platform-assets.mjs` fails CI for a cold build whose

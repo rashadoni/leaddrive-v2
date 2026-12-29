@@ -49,7 +49,10 @@ describe("what a contract's event says", () => {
       const code = readFileSync(path.join(process.cwd(), route), "utf8")
       // the words a person reads, not the comments: a string or template literal
       expect(code, route).not.toMatch(/[`"'](?:Document fully signed|Contract fully signed|Approval requested|Contract approved|Contract rejected|Contract declined)[:`"']|has declined the e-signature/)
-      expect(code, route).toContain("contractEventNotice(")
+    }
+    // Where the words come from: the signing routes and DocuSign share one place to say them.
+    for (const writer of ["src/lib/esign/contract-completion.ts", ...routes.slice(2)]) {
+      expect(readFileSync(path.join(process.cwd(), writer), "utf8"), writer).toContain("contractEventNotice(")
     }
   })
 })

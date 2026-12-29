@@ -236,6 +236,57 @@ describe("«Отправить на подпись» stands only where a contrac
     expect(q("esign-send-error")?.textContent).toBe("esignCreateError")
     expect(document.body.textContent).not.toContain("Contract must be approved")
   })
+
+  it("the way of sending is asked only where DocuSign is connected, and DocuSign needs an address of everybody", async () => {
+    const approved = (contact: Record<string, unknown>) => ({ status: 200, body: { success: true, data: contract({ status: "approved", contact, contactId: "p-1" }) } })
+    contractAnswer = approved({ fullName: "Fərid Kaspiyev", phone: "+994505550147", email: null })
+    await mount()
+    await click(q("esign-send-open"))
+    expect(q("esign-via")).toBeNull()
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    overrides["GET /api/v1/contracts/ctr-1/esign"] = {
+      status: 200,
+      body: {
+        success: true,
+        providers: { docusign: true },
+        data: [{
+          id: "env-9", subject: "Xidmət müqaviləsi", status: "sent", sentAt: "2026-12-28T10:00:00Z", completedAt: null, expiresAt: null, provider: "docusign",
+          external: { fileReady: false, status: "sent", problem: "address_bounced" },
+          signers: [{ id: "sg-9", fullName: "Elçin", email: "e@example.test", order: 1, role: "signer", status: "sent", signedAt: null }],
+        }],
+      },
+    }
+    await mount()
+    // What went out through DocuSign says so, and offers only what DocuSign can do.
+    expect(q("docusign-problem-env-9")?.textContent).toBe("docusignBounced")
+    expect(q("signer-remind-sg-9")).not.toBeNull()
+    expect(q("signer-fix-sg-9")).toBeNull()
+    expect(q("signer-delivery-sg-9")).toBeNull()
+
+    await click(q("esign-send-open"))
+    const [own, docuSign] = [...q("esign-via")!.querySelectorAll("button")]
+    expect(own.getAttribute("aria-checked")).toBe("true")
+    await click(docuSign)
+    sent.length = 0
+    await click(q("esign-send-submit"))
+    expect(q("esign-send-error")?.textContent).toBe("esignErrDocuSignEmail")
+    expect(sent.filter((call) => call.method === "POST")).toEqual([])
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    contractAnswer = approved({ fullName: "Fərid Kaspiyev", phone: null, email: "f@kaspi.az" })
+    overrides["POST /api/v1/contracts/ctr-1/esign"] = { status: 201, body: { success: true, data: { envelope: { id: "env-10" } } } }
+    overrides["POST /api/v1/contracts/ctr-1/esign/env-10/send"] = { status: 422, body: { error: "The envelope allowance has been exceeded.", code: "DOCUSIGN_REFUSED" } }
+    await mount()
+    await click(q("esign-send-open"))
+    await click(q("esign-via")!.querySelectorAll("button")[1])
+    await click(q("esign-send-submit"))
+    expect(sent.find((call) => call.url.endsWith("/env-10/send"))?.body).toEqual({ provider: "docusign" })
+    expect(q("esign-send-error")?.textContent).toBe("esignErrDocuSignRefused")
+    expect(document.body.textContent).not.toContain("allowance has been exceeded")
+  })
 })
 
 describe("approval", () => {

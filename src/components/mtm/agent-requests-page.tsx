@@ -235,7 +235,7 @@ export function MtmAgentRequestsPage() {
                     {chosen.decisionComment ? <p>{chosen.decisionComment}</p> : null}
                   </div>
                 ) : (
-                  <Decide row={chosen} onDecided={decided} />
+                  <Decide row={chosen} onDecided={decided} onEdited={() => void load()} />
                 )}
                 <Links row={chosen} t={t} />
               </div>
@@ -258,11 +258,11 @@ function StatusChip({ status, label }: { status: string; label: string }) {
 }
 
 /** The kind's own card and buttons — the same decision every queue of the CRM makes. */
-function Decide({ row, onDecided }: { row: AgentRequestRow; onDecided: () => void }) {
+function Decide({ row, onDecided, onEdited }: { row: AgentRequestRow; onDecided: () => void; onEdited: () => void }) {
   switch (row.source) {
-    case "contact-create": return <ContactCreateRequestQueue key={row.id} only={row.id} onDecided={onDecided} />
-    case "contact-change": return <ContactChangeRequestCard key={row.id} row={row} onDecided={onDecided} />
-    case "customer-create": return <MtmCustomerRequestQueue key={row.id} active only={row.id} onChanged={onDecided} />
+    case "contact-create": return <ContactCreateRequestQueue key={row.id} only={row.id} onDecided={onDecided} onEdited={onEdited} />
+    case "contact-change": return <ContactChangeRequestCard key={`${row.id}:${row.edit?.updatedAt ?? ""}`} row={row} onDecided={onDecided} onEdited={onEdited} />
+    case "customer-create": return <MtmCustomerRequestQueue key={row.id} active only={row.id} onChanged={onDecided} onEdited={onEdited} />
     case "customer-location": return <MtmCustomerLocationRequestQueue key={row.id} active only={row.id} onChanged={onDecided} />
     case "customer-hours": return <MtmCustomerHoursRequestQueue key={row.id} only={row.id} onChanged={onDecided} />
     case "route-change": return <MtmRouteApprovalQueue key={row.id} active only={row.id} onChanged={onDecided} />

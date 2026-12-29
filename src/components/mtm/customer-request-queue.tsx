@@ -14,6 +14,7 @@ import {
   Hash,
   Loader2,
   MapPin,
+  Pencil,
   Phone,
   Route,
   ShieldAlert,
@@ -27,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { createDateFormatter } from "@/lib/format-date"
+import { RequestEditForm, sendRequestEdit } from "@/components/mtm/request-edit-form"
 
 type Candidate = {
   id: string
@@ -45,6 +47,11 @@ type CustomerRequest = {
   externalCode?: string | null
   phone?: string | null
   address?: string | null
+  city?: string | null
+  district?: string | null
+  contactPerson?: string | null
+  category?: string | null
+  updatedAt?: string
   reason: string
   agentComment?: string | null
   submittedAt: string
@@ -59,6 +66,8 @@ interface CustomerRequestQueueProps {
   onChanged: () => void
   /** One request alone, without the queue's header — «Sorğular» shows it beside its list. */
   only?: string
+  /** A correction saved — «Sorğular» reads its list again. */
+  onEdited?: () => void
 }
 
 function ValueLine({ icon: Icon, label, value }: { icon: typeof Building2; label: string; value?: string | null }) {
@@ -74,7 +83,7 @@ function ValueLine({ icon: Icon, label, value }: { icon: typeof Building2; label
   )
 }
 
-export function MtmCustomerRequestQueue({ active, orgId, onChanged, only }: CustomerRequestQueueProps) {
+export function MtmCustomerRequestQueue({ active, orgId, onChanged, only, onEdited }: CustomerRequestQueueProps) {
   const t = useTranslations("mtmRoutesPage")
   const statusT = useTranslations("mtmStatus")
   const locale = useLocale()
@@ -82,6 +91,9 @@ export function MtmCustomerRequestQueue({ active, orgId, onChanged, only }: Cust
   const [comments, setComments] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const te = useTranslations("mtmRequestEdit")
+  // «Düzəliş et»: the request the manager is correcting before the decision (Zeytun 2026-12-29).
+  const [editing, setEditing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!active) return
@@ -185,6 +197,32 @@ export function MtmCustomerRequestQueue({ active, orgId, onChanged, only }: Cust
                   <ValueLine icon={MapPin} label={t("address")} value={request.address} />
                   <ValueLine icon={Route} label={t("linkedRoute")} value={request.route ? `${request.route.name || request.route.id} · ${mtmStatusLabel(statusT, "route", request.route.status)}` : null} />
                 </dl>
+
+                {editing === request.id ? (
+                  <RequestEditForm
+                    testId="mtm-customer-request-edit"
+                    fields={[
+                      { key: "name", label: te("placeName"), value: request.name, required: true },
+                      { key: "objectType", label: te("placeType"), value: request.objectType, required: true, options: ["PHARMACY", "CLINIC", "STORE", "OTHER"].map((value) => ({ value, label: t(`customerType.${value}`) })) },
+                      { key: "address", label: te("address"), value: request.address ?? null },
+                      { key: "city", label: te("city"), value: request.city ?? null },
+                      { key: "district", label: te("district"), value: request.district ?? null },
+                      { key: "contactPerson", label: te("contactPerson"), value: request.contactPerson ?? null },
+                      { key: "phone", label: te("phone"), value: request.phone ?? null },
+                      { key: "category", label: te("category"), value: request.category ?? null, options: ["A", "B", "C", "D"].map((value) => ({ value, label: value })) },
+                    ]}
+                    onCancel={() => setEditing(null)}
+                    onSave={async (changed) => {
+                      const result = await sendRequestEdit(`/api/v1/mtm/customer-create-requests/${request.id}/review-edit`, { expectedUpdatedAt: request.updatedAt, ...changed }, te)
+                      if (result.ok) { setEditing(null); toast.success(te("saved")); await load(); onEdited?.() }
+                      return result
+                    }}
+                  />
+                ) : request.updatedAt ? (
+                  <Button type="button" variant="outline" size="sm" data-testid="mtm-customer-request-edit-open" onClick={() => setEditing(request.id)} disabled={busy}>
+                    <Pencil className="mr-1 h-4 w-4" />{te("open")}
+                  </Button>
+                ) : null}
 
                 <div className="rounded-lg bg-muted/45 px-3.5 py-3">
                   <p className="text-xs font-medium text-muted-foreground">{t("requestReasonLabel")}</p>

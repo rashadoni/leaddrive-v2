@@ -164,6 +164,22 @@ describe("the doctor's card", () => {
     expect(byTestId("mtm-client-visit-list").textContent).toContain("Визиты · 2")
   })
 
+  // Audit 2026-12-28: «Yenilənib 21 dek» over a history that held only the creation of 6 Nov.
+  it("says it was changed when its history says so, not when the row was last written", async () => {
+    const written = { ...contact, updatedAt: "2026-12-21T08:00:00.000Z" }
+    fetchMock.mockImplementationOnce(async () => json({ success: true, data: {
+      contact: written, history: [], activeAssignments: contact.agentAssignments, eligibleBrandPotentialVisits: [], brandPotentialAgents: [],
+      availableContactDictionaries: [], dictionaryAssignmentStateHash: "h", contactPolicy: { requiredFields: [], hiddenFields: [], specialties: [], classes: ["A", "B", "C", "D"] },
+      visitSummary: summary(), longOpenMinutes: 120, asOf: "2026-10-16", timezone: "Asia/Baku",
+      capabilities: { actorAgentId: null, actorRole: "ADMIN", canManage: true, canRequestChanges: false, canRecordBrandPotential: true, canReviewBrandPotential: true, brandPotentialPerAgent: false },
+    } }))
+    const { MtmContactDetail } = await import("@/components/mtm/contact-detail")
+    await mount(createElement(MtmContactDetail, { contactId: AYDIN.id }))
+    const text = document.body.textContent ?? ""
+    expect(text).toMatch(/Обновлено 3 окт/)
+    expect(text).not.toMatch(/Обновлено 21 дек/)
+  })
+
   it("reminds the agent with one direct message, never closing the visit", async () => {
     const { MtmContactDetail } = await import("@/components/mtm/contact-detail")
     await mount(createElement(MtmContactDetail, { contactId: AYDIN.id }))

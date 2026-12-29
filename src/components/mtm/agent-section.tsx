@@ -11,6 +11,7 @@ import { MtmContactExplorer, type MtmContactExplorerAgentScope } from "@/compone
 import { MtmAgentAttachByPlace } from "@/components/mtm/agent-attach-by-place"
 import { MtmAgentOwnByPlace } from "@/components/mtm/agent-own-by-place"
 import { MtmAgentForm, type MtmAgentFormData } from "@/components/mtm/agent-form"
+import { MtmAgentTodayCard } from "@/components/mtm/agent-today-card"
 import { useMtmApiError } from "@/components/mtm/use-mtm-api-error"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
@@ -228,6 +229,8 @@ export function MtmAgentSection({ agentId }: { agentId: string }) {
           </Hint>
         </div>
       </header>
+
+      <MtmAgentTodayCard agentId={agent.id} />
 
       <div role="tablist" aria-label={t("tabs")} className={MTM_TAB_ROW}>
         <Hint text={t("hint.sectionAssigned")}>

@@ -21,17 +21,17 @@ export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(l
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
- * finance-more-film-seed.mjs. Films that need different things are filmed on different machines of one run.
+ * finance-more-film-seed.mjs, the two of the workshop — workshop-film-seed.mjs, the four of the shelves — shelf-film-seed.mjs. Films that need different things are filmed on different machines of one run.
  */
-export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile" }
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile", "warehouse-production": "workshop", "warehouse-output-cost": "made", "warehouse-supply": "shelf", "warehouse-labels": "shelf", "warehouse-reserved": "kept", "warehouse-prices": "dearer", "accounting-assets": "assets", "accounting-no-vat": "novat", "accounting-accountable": "accountable", "accounting-currency": "abroad", "accounting-landed": "abroad" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
 export const EVENING = ["personnel-reports"]
-/** The word the seed takes: a morning, or a year with somebody gone and a month of pay approved. */
-export const SEEDS = { ...MORNING, "personnel-analytics": "year" }
+/** The word the seed takes: a morning, a year with somebody gone and its months of pay approved, or such a year of a company that keeps its books here. */
+export const SEEDS = { ...MORNING, "personnel-analytics": "year", "personnel-wages": "books" }
 /** The state of the example a film begins from (accounting-film-seed.mjs): the first balances are entered on books that have nothing yet. */
-export const stageOf = (lesson) => (sectionOf(lesson) !== "accounting" ? "ready" : lesson === "accounting-start" ? "begin" : "books")
+export const stageOf = (lesson) => (sectionOf(lesson) !== "accounting" ? "ready" : ["accounting-start", "accounting-assets", "accounting-no-vat"].includes(lesson) ? "begin" : "books")
 export const BEFORE_NINE = "08:52", MIDDAY = "14:20", AFTER_SIX = "18:20", PER_MACHINE = 5
 
 export function filmPlan(lessons, languages) {
@@ -40,7 +40,7 @@ export function filmPlan(lessons, languages) {
   const parts = [], section = sectionOf(all[0])
   if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
   if (new Set(all.map((one) => OWNER_MONEY.includes(one))).size > 1) throw new Error("the films about the owner's money are filmed in a run of their own")
-  if (section === "warehouse") parts.push({ name: "warehouse", clock: "", lessons: all })
+  if (section === "warehouse") for (const more of new Set(all.map((one) => MORE[one]))) parts.push({ name: parts.length ? `warehouse-${parts.length + 1}` : "warehouse", clock: "", lessons: all.filter((one) => MORE[one] === more) })
   else if (section === "finance" || section === "accounting") {
     for (const more of new Set(all.map((one) => MORE[one]))) {
       const same = all.filter((one) => MORE[one] === more)

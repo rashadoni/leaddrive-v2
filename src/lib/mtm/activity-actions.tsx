@@ -135,6 +135,10 @@ const META: Record<string, ActionMeta> = {
   CONTACT_BULK_TRANSFER:                     { icon: UsersRound,       tone: "sky" },
   CONTACT_CHANGE_REQUEST_SUBMIT:             { icon: Send,             tone: "sky" },
   CONTACT_CHANGE_REQUEST_DECISION:           { icon: ShieldCheck,      tone: "teal" },
+  // A manager corrected an agent's request before deciding it (2026-12-29).
+  CONTACT_CHANGE_REQUEST_EDITED:             { icon: PencilLine,       tone: "sky" },
+  CONTACT_CREATE_REQUEST_EDITED:             { icon: PencilLine,       tone: "sky" },
+  CUSTOMER_CREATE_REQUEST_EDITED:            { icon: PencilLine,       tone: "sky" },
   CONTACT_WORKPLACE_CREATE:                  { icon: Building2,        tone: "emerald" },
   CONTACT_WORKPLACE_UPDATE:                  { icon: Building2,        tone: "sky" },
   CONTACT_WORKPLACE_END:                     { icon: Building2,        tone: "amber" },

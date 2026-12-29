@@ -16,11 +16,40 @@ import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
 import { maskSignerPhone } from "@/lib/esign/signer-contact"
 import { MANUAL_REMINDER_GAP_MS, SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
+import { DocuSignError } from "@/lib/esign/docusign/client"
+import { DOCUSIGN, openDocuSign } from "@/lib/esign/docusign/config"
 import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 
 // The signing link's host: configuration first, the request only as the last resort
 // (src/lib/esign/signing-base-url.ts).
 const baseUrl = signingBaseUrl
+
+/** «Напомнить» for an envelope at DocuSign: DocuSign writes again to whoever's turn it is. */
+async function remindAtDocuSign(ctx: { orgId: string; userId: string | null }, ids: { envelopeId: string; externalEnvelopeId: string; signerId: string }, now: Date) {
+  try {
+    const docuSign = await openDocuSign(ctx.orgId)
+    if (!docuSign) return NextResponse.json({ error: "DocuSign is not connected", code: "DOCUSIGN_NOT_CONNECTED" }, { status: 409 })
+    await docuSign.api.resendEnvelope(ids.externalEnvelopeId)
+  } catch (error) {
+    if (!(error instanceof DocuSignError)) throw error
+    console.error("[docusign] reminder not sent:", ids.envelopeId, error.code, error.apiCode ?? "", error.detail)
+    return NextResponse.json({ error: "DocuSign did not send the reminder", code: "DOCUSIGN_UNAVAILABLE" }, { status: 503 })
+  }
+  await prisma.esignSigner.updateMany({ where: { id: ids.signerId, organizationId: ctx.orgId }, data: { manualRemindedAt: now } })
+  const audit = buildAuditEvent({
+    organizationId: ctx.orgId,
+    envelopeId: ids.envelopeId,
+    signerId: ids.signerId,
+    eventType: "signer_reminded",
+    actorType: ctx.userId ? "user" : "system",
+    actorId: ctx.userId ?? undefined,
+    metadata: { by: "card", provider: DOCUSIGN },
+    at: now,
+  })
+  if (audit.ok) await prisma.esignAuditEvent.create({ data: audit.record as never })
+  const row = (await prisma.esignSigner.findFirst({ where: { id: ids.signerId, organizationId: ctx.orgId }, select: SIGNER_VIEW_SELECT })) as SignerRow | null
+  return NextResponse.json({ success: true, data: { signer: row ? signerView(row, now) : null, delivery: null, signingLink: null } })
+}
 
 const OPEN_ENVELOPE = ["sent", "in_progress"]
 const WAITING_SIGNER = ["sent", "viewed"]
@@ -44,6 +73,8 @@ export async function resendSigningLink(
         status: true,
         subject: true,
         expiresAt: true,
+        provider: true,
+        externalEnvelopeId: true,
         signers: { orderBy: { order: "asc" }, select: { id: true, fullName: true, email: true, phone: true, role: true, order: true, status: true, manualRemindedAt: true } },
       },
     }),
@@ -72,6 +103,12 @@ export async function resendSigningLink(
     if (next > now.getTime()) {
       return NextResponse.json({ error: "A reminder was sent a short while ago", code: "REMINDED_RECENTLY", nextReminderAt: new Date(next) }, { status: 429 })
     }
+  }
+
+  if (envelope.provider === DOCUSIGN) {
+    // DocuSign holds the address and writes the letter: a wrong one is corrected by sending the contract again.
+    if (change) return NextResponse.json({ error: "This contract is out at DocuSign: send it again to another address", code: "DOCUSIGN_CONTACT" }, { status: 409 })
+    return remindAtDocuSign({ orgId, userId }, { envelopeId: envelope.id, externalEnvelopeId: envelope.externalEnvelopeId ?? "", signerId: signer.id }, now)
   }
 
   const next = change ?? { phone: signer.phone, email: signer.email }

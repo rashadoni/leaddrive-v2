@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useLocale } from "next-intl"
-import { AlertTriangle, Check, RefreshCw, UserPlus, X } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import { AlertTriangle, Check, Pencil, RefreshCw, UserPlus, X } from "lucide-react"
+import { RequestEditForm, sendRequestEdit } from "@/components/mtm/request-edit-form"
 import { toast } from "sonner"
 import { Badge } from "@/components/mtm/mtm-badge"
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,7 @@ type RequestRow = {
   clinicName: string
   address?: string | null
   notes?: string | null
+  updatedAt?: string
   duplicateSnapshot?: Array<{ id: string; displayName: string; exact: boolean; reasons: string[] }> | null
   /** The doctors of the base as it is now (GET and a refused approval). */
   matches?: DoctorMatch[]
@@ -50,13 +52,18 @@ function language(value: string): keyof typeof COPY {
  * bax», see src/lib/mtm/contact-create-request-link.ts), so the cards stand
  * open from the start instead of behind «Nəzərdən keçir».
  */
-export function ContactCreateRequestQueue({ openOnArrival = false, only, onDecided }: {
+export function ContactCreateRequestQueue({ openOnArrival = false, only, onDecided, onEdited }: {
   openOnArrival?: boolean
+  /** A correction saved — «Sorğular» reads its list again, so the line names the corrected doctor. */
+  onEdited?: () => void
   /** One request alone, without the banner — «Sorğular» shows it beside its list (owner 2026-12-28). */
   only?: string
   onDecided?: () => void
 } = {}) {
   const copy = COPY[language(useLocale())]
+  const te = useTranslations("mtmRequestEdit")
+  // «Düzəliş et»: the card whose request the manager is correcting (Zeytun 2026-12-29).
+  const [editing, setEditing] = useState<string | null>(null)
   const [rows, setRows] = useState<RequestRow[]>([])
   const [comments, setComments] = useState<Record<string, string>>({})
   // «Başqa həkimdir» opens the patronymic field first (owner 2026-12-24).
@@ -136,6 +143,25 @@ export function ContactCreateRequestQueue({ openOnArrival = false, only, onDecid
           <Badge variant="outline">{copy.from}: {row.requestedByAgent.name}</Badge>
         </div>
         <div className="mt-3 rounded-md bg-muted/40 p-3 text-sm"><div className="font-medium">{row.clinicName}</div>{row.address ? <div className="text-muted-foreground">{row.address}</div> : null}{row.notes ? <div className="mt-2 text-muted-foreground">{row.notes}</div> : null}</div>
+        {editing === row.id ? (
+          <RequestEditForm
+            testId="mtm-contact-request-edit"
+            fields={[
+              { key: "displayName", label: te("doctorName"), value: row.displayName, required: true },
+              { key: "specialtyName", label: te("specialty"), value: row.specialtyName ?? null },
+              { key: "phone", label: te("phone"), value: row.phone ?? null },
+              { key: "clinicName", label: te("clinic"), value: row.clinicName, required: true, clinicPicker: true },
+              { key: "address", label: te("address"), value: row.address ?? null },
+              { key: "notes", label: te("notes"), value: row.notes ?? null, multiline: true },
+            ]}
+            onCancel={() => setEditing(null)}
+            onSave={async (changed) => {
+              const result = await sendRequestEdit(`/api/v1/mtm/contact-create-requests/${row.id}/review-edit`, { expectedUpdatedAt: row.updatedAt, ...changed }, te)
+              if (result.ok) { setEditing(null); toast.success(te("saved")); await load(); onEdited?.() }
+              return result
+            }}
+          />
+        ) : null}
         {matches.length ? (
           <div data-testid="mtm-contact-request-matches" className="mt-3 rounded-md border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">
             <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{inBase ? copy.inBase : copy.similar}</div>
@@ -172,6 +198,7 @@ export function ContactCreateRequestQueue({ openOnArrival = false, only, onDecid
           </div>
         ) : null}
         <div className="mt-3 flex flex-wrap justify-end gap-2">
+          {editing === row.id || !row.updatedAt ? null : <Button type="button" variant="outline" data-testid="mtm-contact-request-edit-open" onClick={() => setEditing(row.id)} disabled={busy === row.id}><Pencil className="mr-1 h-4 w-4" />{te("open")}</Button>}
           <Button type="button" variant="outline" onClick={() => void decide(row.id, "REJECTED")} disabled={busy === row.id}><X className="mr-1 h-4 w-4" />{copy.reject}</Button>
           {inBase
             ? askingPatronymic[row.id] ? null : <Button type="button" variant="outline" data-testid="mtm-contact-request-new-doctor" onClick={() => setAskingPatronymic((current) => ({ ...current, [row.id]: true }))} disabled={busy === row.id}><UserPlus className="mr-1 h-4 w-4" />{copy.otherOne}</Button>

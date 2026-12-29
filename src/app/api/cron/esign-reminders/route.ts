@@ -99,6 +99,8 @@ export async function POST(req: NextRequest) {
         ],
         envelope: {
           status: { notIn: ENVELOPE_TERMINAL },
+          // An envelope at DocuSign is reminded of by DocuSign, and has no link of ours.
+          provider: "native",
           // Only remind for envelopes that are not yet expired
           OR: [
             { expiresAt: null },

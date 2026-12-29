@@ -305,7 +305,7 @@ export default function MtmReportsPage() {
                 <p className="text-sm text-muted-foreground">{t(`type_${selected}_desc`)}</p>
               </div>
               {ownScreen ? (
-                <ClientVisitsReport query={query} headers={headers} waiting={waiting || !orgId} />
+                <ClientVisitsReport query={query} headers={headers} waiting={waiting || !orgId} onRange={setShownRange} />
               ) : loading ? (
                 <div className="animate-pulse space-y-3"><div className="h-24 bg-muted rounded-lg" /><div className="h-56 bg-muted rounded-lg" /></div>
               ) : (
@@ -313,7 +313,7 @@ export default function MtmReportsPage() {
                   {summary.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 stagger-children">
                       {summary.map((s, i) => (
-                        <ColorStatCard key={i} label={t(s.labelKey)} value={fmt(s)} animate={s.kind !== "text"} icon={<FileText className="h-4 w-4" />}
+                        <ColorStatCard key={i} wrapLabel label={t(s.labelKey)} value={fmt(s)} animate={s.kind !== "text"} icon={<FileText className="h-4 w-4" />}
                           hint={summaryHint(s.labelKey)} subValue={deltaOf(s)} />
                       ))}
                     </div>

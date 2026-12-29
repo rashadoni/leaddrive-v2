@@ -13,6 +13,10 @@
  * not text: with the value the patched launcher passes, the installed Next
  * trace module keeps no spans for the worker to send back.
  *
+ * On 2026-12-29 the rest of that result crossed the limit too: a list of every
+ * module that nothing reads. The worker leaves it out now, and the case below
+ * runs the end of the worker, before and after.
+ *
  * The script also takes several GiB off what the server compiler holds at its
  * end (2026-12-24: a release died on the 12 GiB heap). Those two changes are
  * checked by what they return — the same lists, the same names — and by what
@@ -36,7 +40,8 @@ const WORKER = "dist/build/webpack-build/impl.js"
 const TRACE = "dist/trace/trace.js"
 const PLUGIN = "dist/build/webpack/plugins/next-trace-entrypoints-plugin.js"
 const BUNDLE = "dist/compiled/webpack/bundle5.js"
-const COPIED = [LAUNCHER, WORKER, TRACE, PLUGIN, BUNDLE]
+const COLLECT = "dist/build/collect-build-traces.js"
+const COPIED = [LAUNCHER, WORKER, TRACE, PLUGIN, BUNDLE, COLLECT]
 
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex")
 const installedBefore = Object.fromEntries(COPIED.map((file) => [file, sha256(path.join(NEXT_DIR, file))]))
@@ -97,7 +102,7 @@ describe("patch-next-build-worker-trace", () => {
   it("turns off saving trace events in the worker launch, on exactly one line", () => {
     const copy = project()
     const original = copy.read(LAUNCHER)
-    const others = [WORKER, TRACE].map((file) => sha256(copy.file(file)))
+    const others = [TRACE, COLLECT].map((file) => sha256(copy.file(file)))
 
     const run = patch(copy.root)
     expect(run.status, run.out).toBe(0)
@@ -120,18 +125,18 @@ describe("patch-next-build-worker-trace", () => {
     expect(launch).toContain("shouldSaveTraceEvents: false")
     expect(count(patched, "shouldSaveTraceEvents: true")).toBe(0)
     // Read, never written.
-    expect([WORKER, TRACE].map((file) => sha256(copy.file(file)))).toEqual(others)
+    expect([TRACE, COLLECT].map((file) => sha256(copy.file(file)))).toEqual(others)
   })
 
   it("says «already patched» on a second run and changes nothing", () => {
     const copy = project()
     expect(patch(copy.root).status).toBe(0)
-    const once = sha256(copy.file(LAUNCHER))
+    const once = COPIED.map((file) => sha256(copy.file(file)))
 
     const again = patch(copy.root)
     expect(again.status, again.out).toBe(0)
     expect(again.out).toContain("already patched")
-    expect(sha256(copy.file(LAUNCHER))).toBe(once)
+    expect(COPIED.map((file) => sha256(copy.file(file)))).toEqual(once)
   })
 
   it("resolves Next from the current directory by default, not from its own checkout", () => {
@@ -205,6 +210,8 @@ describe("patch-next-build-worker-trace", () => {
     [WORKER, "debugTraceEvents: (0, _trace.getTraceEvents)()", "debugTraceEvents: collectTraceEvents()", /no longer returns getTraceEvents/],
     [WORKER, "(0, _trace.initializeTraceState)(workerData.traceState);", "(0, _trace.initializeTraceState)(workerData.trace);", /no longer takes its trace state/],
     [TRACE, "shouldSaveTraceEvents = state.shouldSaveTraceEvents;", "shouldSaveTraceEvents = true;", /no longer reads shouldSaveTraceEvents/],
+    [WORKER, "result.buildTraceContext.entriesTrace.depModArray = depModArray;", "keep(depModArray);", /no longer put together the way this patch knows/],
+    [COLLECT, "const startTime = Date.now();", "const startTime = Date.now(); read(buildTraceContext.entriesTrace.depModArray);", /reads entriesTrace\.depModArray/],
   ])("refuses when %s no longer works the way the patch assumes", (file, from, to, message) => {
     const copy = project({ edit: { [file]: (source: string) => source.replace(from, to) } })
     const before = sha256(copy.file(LAUNCHER))
@@ -246,6 +253,48 @@ describe("patch-next-build-worker-trace", () => {
       trace.clearTraceEvents()
       trace.initializeTraceState({ lastId: 0, defaultParentSpanId: undefined, shouldSaveTraceEvents: undefined })
     }
+  })
+})
+
+describe("what the worker answers", () => {
+  /** The end of workerMain, from the compiler's result to what goes over IPC. */
+  const ending = (source: string) => {
+    const from = source.indexOf("    const { entriesTrace, chunksTrace } = result.buildTraceContext ?? {};"), to = source.indexOf("\n}\n", from)
+    expect(from).toBeGreaterThan(0)
+    return new Function("result", "workerData", "console", `return (async () => {
+      const _buildcontext = { NextBuildContext: { nextBuildSpan: { stop() {} } } }, telemetry = { async flush() {} }, _cpuprofile = { async saveCpuProfile() {} }, _trace = { getTraceEvents: () => [] };
+      ${source.slice(from, to)}
+    })()`) as (result: object, workerData: object, console: { log: (line: string) => void }) => Promise<Record<string, unknown>>
+  }
+  // Each route is a module of its own there, named by the request that lists all of them.
+  const routes = Array.from({ length: 200 }, (_, i) => `/api/r${i}`), request = (route: string) => `next-app-loader?page=${route}&all=${routes.join(",")}!`
+  const result = () => ({
+    duration: 7, pluginState: { a: 1 }, telemetryState: { usages: [] },
+    buildTraceContext: {
+      entriesTrace: { action: { input: routes }, appDir: "/app", depModArray: routes.map(request), entryNameMap: Object.fromEntries(routes.map((route) => [`/app${route}/route.ts`, route])), outputPath: "/out" },
+      chunksTrace: { action: { input: ["/out/a.js"] }, entryNameFilesMap: { "app/a": ["/out/a.js"] } },
+    },
+  })
+  const answers = async (source: string, given: object) => { const lines: string[] = []; return { answer: await ending(source)(given, { compilerName: "server" }, { log: (line) => lines.push(line) }), lines } }
+
+  it("goes without the list of every module, which nothing reads, and is otherwise the same", async () => {
+    const copy = project()
+    const before = (await answers(copy.read(WORKER), result())).answer
+    expect(patch(copy.root).status).toBe(0)
+    const { answer, lines } = await answers(copy.read(WORKER), result())
+    const { depModArray, ...entriesTrace } = (before.buildTraceContext as ReturnType<typeof result>["buildTraceContext"]).entriesTrace
+    expect(depModArray).toHaveLength(routes.length)
+    expect(answer).toEqual({ ...before, buildTraceContext: { ...(before.buildTraceContext as object), entriesTrace } })
+    // That list was nearly all of the message, and the log of the build says how long it is now.
+    expect(JSON.stringify(answer).length * 10).toBeLessThan(JSON.stringify(before).length)
+    expect(lines).toEqual([`  server compiler: its result is ${JSON.stringify(answer).length} characters of 536870888`])
+  })
+
+  it("is an error with a name when it does not fit, not a build that waits for ever", async () => {
+    const copy = project()
+    expect(patch(copy.root).status).toBe(0)
+    const tooLong = { ...result(), pluginState: { toJSON() { throw new RangeError("Invalid string length") } } }
+    await expect(answers(copy.read(WORKER), tooLong)).rejects.toThrow(/server compiler does not fit into one string \(Invalid string length\)/)
   })
 })
 
