@@ -10,7 +10,7 @@
 | `finance` | «Maliyyə paneli» (играет весь путь раздела) | деньги, долги, дела на день, месяц и на что он ушёл |
 | `invoices` | «Hesab-fakturalar» | новый счёт из трёх вопросов, письмо, оплата |
 | `finance-receivables` | «Müştərilər» | кто должен, напомнить просрочившим, «CRM özü xatırladır» |
-| `finance-whatsapp` | «WhatsApp xatırlatmaları» | включить, дождаться Meta, месяц спустя, ответ клиента, напомнить всем |
+| `finance-whatsapp` | «WhatsApp xatırlatmaları» | включить, дождаться Meta, месяц спустя, ответ клиента; «напомнить всем» — в `finance-receivables` |
 | `finance-recurring` | «Hər ay» | один и тот же счёт каждый месяц |
 | `finance-reconcile` | «Üzləşmə» и страница акта у клиента | акт всем одним нажатием, ответ клиента, разница, которую нашёл банк, новый акт |
 | `finance-bills` | «Biz ödəyirik» | хватит ли денег, счёт из файла, реквизиты, оплата |
