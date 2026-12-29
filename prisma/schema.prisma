@@ -27838,7 +27838,7 @@ model ErpDocument {
   orderWords     Json      @default("{}")
   /// «Способ зачёта аванса» of a receipt or a sale: "auto" | "document" | "none" (card 035).
   advanceMode    String    @default("auto")
-  /// «ƏDV qiymətə daxil et» of a receipt and of a paper of carriage or customs (card 047m): the VAT lies in the cost of what was bought.
+  /// «ƏDV qiymətə daxil et» of a receipt, of a paper of carriage or customs, and of what is given back or corrected of such a receipt (card 047m): the VAT lies in the cost.
   vatInCost      Boolean   @default(false)
   /// «Дата остатков» of «Взаимозачет НДС» (card 039): the day the paid VAT is counted on.
   balancesOn     DateTime? @db.Date

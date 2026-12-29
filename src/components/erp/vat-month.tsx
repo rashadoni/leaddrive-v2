@@ -77,7 +77,9 @@ function Opened({ answer, month, look, setLook, failed, read, choose }: {
       </Block>
     </div>
   )
-  const waiting = [month.waits, month.lost].some((one) => one.count > 0) || (month.buyers !== null && units(month.buyers) > 0n)
+  // A company that pays no VAT has nothing to take; what a month did before it stopped is shown as ever.
+  const free = month.exempt && !work.saved && work.rows.length === 0
+  const waiting = !free && [month.waits, month.lost].some((one) => one.count > 0) || (month.buyers !== null && units(month.buyers) > 0n)
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="vat-month">
       <Back>{t("back")}</Back>
@@ -100,12 +102,23 @@ function Opened({ answer, month, look, setLook, failed, read, choose }: {
       <Failed text={failed} />
       <Failed text={work.failed} />
       {work.posted && !editing && work.late.length > 0 && <Late work={work} now={answer.now} />}
-      {writes ? <Offset work={work} now={answer.now} onStop={work.posted ? () => setEditing(false) : null} read={read} /> : <Done work={work} now={answer.now} onEdit={() => setEditing(true)} />}
+      {free ? <NoVat month={month} /> : writes ? <Offset work={work} now={answer.now} onStop={work.posted ? () => setEditing(false) : null} read={read} /> : <Done work={work} now={answer.now} onEdit={() => setEditing(true)} />}
       {waiting && !work.posted && <Waiting month={month} />}
       {month.off.length > 0 && <WrittenOffList month={month} />}
       {work.posted && <Sources month={month} />}
       <LeaveGuardDialog guard={guard} />
     </div>
+  )
+}
+
+/** «Təşkilat ƏDV ödəməkdən azaddır» (rule A-13): the VAT of suppliers is in the price of the goods, and there is nothing to count. */
+function NoVat({ month }: { month: VatMonth }) {
+  const t = useTranslations("erpWork.vatMonth.free")
+  return (
+    <Block testId="vat-free">
+      <div className="flex flex-wrap items-center gap-4"><Picture name="vatacc" from="accounting" size="lg" /><div className="min-w-0 flex-1 basis-64"><h2 className="text-xl font-extrabold leading-tight">{t("title")}</h2><p className="mt-1 leading-snug text-muted-foreground">{t("text")}</p></div>
+        <Button asChild variant="outline" className="min-h-11"><Link href={`/accounting/settings/taxes?${ORGANIZATION_PARAM}=${encodeURIComponent(month.legalEntityId)}`} data-testid="vat-free-change">{t("change")}</Link></Button></div>
+    </Block>
   )
 }
 

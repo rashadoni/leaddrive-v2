@@ -30,6 +30,7 @@ import { warehouseRequest } from "@/components/erp/request"
 import { useKindWords } from "@/components/erp/price-parts"
 import { LineAtLoss, priceIn, SaleKind, useSalePrices, type SalePrices } from "@/components/erp/sale-prices"
 import { InvoiceDifference, InvoiceField } from "@/components/erp/sale-invoice-field"
+import { VatOfCompany } from "@/components/erp/document-vat"
 import { Badge, BLOCK, KIND_PICTURE, Picture, Pill, StepsBar, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -627,6 +628,7 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
             <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-means">{t(work.services ? "vatOfService" : kind === "receipt" ? "vatOfReceipt" : "vatOfSale")}</p>
+            <VatOfCompany work={work} />
           </div>
         )}
       </dl>

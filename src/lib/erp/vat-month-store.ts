@@ -5,7 +5,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { saleVatMode } from "@/lib/erp/accounting-settings-store"
+import { isVatExempt, saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, wallClock } from "@/lib/erp/document-writes"
@@ -26,6 +26,8 @@ export interface WaitingInvoice { id: string; number: string; date: string; inco
 export interface WaitingVat { total: string; count: number; /** The largest first, so many as the screen opens. */ invoices: WaitingInvoice[] }
 export interface VatMonth {
   month: string
+  /** The company pays no VAT on the last day of the month (rule A-13). */
+  exempt: boolean
   legalEntityId: string
   legalEntityName: string
   /** The day the figures are counted on: the last of the month. */
@@ -130,11 +132,11 @@ async function writtenOf(orgId: string, card: OffsetCard): Promise<VatMonth["wri
 
 export async function readVatMonth(orgId: string, entity: { id: string; name: string }, month: string, now: string): Promise<VatMonth> {
   const on = lastDayOf(month)
-  const [found, months, mode, { waits, lost }] = await Promise.all([offsetOfMonth(orgId, entity.id, month), statesOf(orgId, entity.id, monthsAround(month, now), now), saleVatMode(prisma, orgId, entity.id, on), waitingOf(orgId, entity.id, on)])
+  const [exempt, found, months, mode, { waits, lost }] = await Promise.all([isVatExempt(prisma, orgId, entity.id, on), offsetOfMonth(orgId, entity.id, month), statesOf(orgId, entity.id, monthsAround(month, now), now), saleVatMode(prisma, orgId, entity.id, on), waitingOf(orgId, entity.id, on)])
   const [off, { figures, buyers }, written, fill] = await Promise.all([writtenOffIn(orgId, entity.id, `${month}-01`, on), figuresOf(orgId, entity.id, month, mode.split && mode.account ? mode.account : "217"), found ? writtenOf(orgId, found.card) : [], fillOffset(orgId, { legalEntityId: entity.id, on: found?.card.balancesOn ?? on, since: found?.since })])
   return {
     month, legalEntityId: entity.id, legalEntityName: entity.name, on, months, state: months.find((one) => one.month === month)!.state, figures, document: found?.card ?? null, written, fill, off,
-    waits, lost, buyers: mode.split ? buyers : null, splitAccount: mode.account,
+    waits, lost, buyers: mode.split ? buyers : null, splitAccount: mode.account, exempt,
   }
 }
 

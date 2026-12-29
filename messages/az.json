@@ -45445,7 +45445,18 @@
       "whoServed": "Xidməti kim göstərib?",
       "postIn": "Keçir · {sum}",
       "rate": "Məzənnə",
-      "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz."
+      "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz.",
+      "noVat": {
+        "title": "Təchizatçının ƏDV-si hara gedir",
+        "inCost": "Malın qiymətinə",
+        "apart": "Maldan ayrı",
+        "inCostMeans": "Şirkətiniz ƏDV ödəmir, ona görə təchizatçının ƏDV-si malın qiymətində qalır.",
+        "apartMeans": "Təchizatçının ƏDV-si ayrı hesabda duracaq. ƏDV ödəməyən şirkətə büdcə onu qaytarmır.",
+        "left": "Sənədin günü dəyişdi və ƏDV yenə maldan ayrı durur. Belə lazım olub-olmadığını yoxlayın.",
+        "back": "Qiymətə qaytar",
+        "sale": "Şirkətiniz ƏDV ödəmir: müştərinin qaiməsində ƏDV yoxdur.",
+        "tick": "ƏDV qiymətə daxil et"
+      }
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -47561,7 +47572,8 @@
           "means": "depozit hesabından"
         }
       },
-      "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır."
+      "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır.",
+      "vatIntoCost": "ƏDV dəyərə daxil"
     },
     "own": {
       "ask": {
@@ -49784,6 +49796,11 @@
         "title": "Bu ay silinən ƏDV",
         "text": "Bu ƏDV xərcə yazılıb: heç bir ayda əvəzləşməyəcək.",
         "document": "silinmə № {number}, {day} · mədaxil № {receipt}"
+      },
+      "free": {
+        "title": "Şirkətiniz ƏDV ödəmir",
+        "text": "Təchizatçıların ƏDV-si artıq malınızın qiymətindədir, müştərilərə isə ƏDV yazmırsınız. Burada hesablamağa və təqdim etməyə heç nə yoxdur.",
+        "change": "Dəyiş"
       }
     },
     "returns": {
@@ -53223,7 +53240,8 @@
         "counterpartyId": "Kimin daşıdığını seçin",
         "sourceId": "Bu qaimədə qiymət yoxdur: məbləği bölməyə əsas yoxdur"
       },
-      "otherCompany": "Başqa şirkət"
+      "otherCompany": "Başqa şirkət",
+      "vatIntoPrice": "malın qiymətinə daxil olur: şirkətiniz ƏDV ödəmir"
     },
     "profit": {
       "name": "Mənfəət və vergi",
@@ -53435,7 +53453,14 @@
         "heading": "Əlavə dəyər vergisi (ƏDV)",
         "exempt": "Təşkilat ƏDV ödəməkdən azaddır",
         "advance": "Avansa hesab-fakturaların qeydiyyat qaydası",
-        "always": "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"
+        "always": "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq",
+        "question": "Şirkət ƏDV ödəyirmi?",
+        "payer": "ƏDV ödəyirik",
+        "payerText": "Müştərilərin qaimələrində ƏDV var, təchizatçıların ƏDV-si isə ondan çıxılır.",
+        "free": "ƏDV ödəmirik",
+        "freeText": "Təşkilat ƏDV ödəməkdən azaddır. Müştərilərə ƏDV yazmırıq, təchizatçının ƏDV-si isə malın qiymətində qalır.",
+        "from": "Hansı aydan?",
+        "fromText": "Yalnız hələ keçirilmiş sənədi olmayan ayı seçmək olar."
       }
     }
   },

@@ -136,7 +136,7 @@ function ReturnPress({ work, looks, onStop, onDone }: { work: ReturnWork; looks:
           {seesSums && <p className="mt-4 flex items-baseline justify-end gap-2.5"><span className="text-muted-foreground">{t(goods ? "withVat" : "difference")}</span><b className="whitespace-nowrap text-3xl font-extrabold tabular-nums" data-testid="return-total">{manat(totals.total)}</b></p>}
         </div>
       </section>
-      {kind === "supplier_return" && <VatAccount work={work} />}
+      {kind === "supplier_return" && !work.source.vatInCost && <VatAccount work={work} />}
       <ReturnEffects work={work} />
       <EqaimeFields work={work} />
       {/* On the phone the one button stays at hand, the others stand above it in the page. */}

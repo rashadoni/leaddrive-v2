@@ -383,7 +383,7 @@ export async function writeReturn(orgId: string, userId: string, kind: ReturnKin
   const lines = counted(kind, await standingLines(prisma, orgId, source.id, id ?? null), input.lines, source.priceMode)
   const fields = {
     date: asWallClock(date), priceMode: source.priceMode, comment: input.comment, warehouseId, vatAccount, restoreVat: kind === "receipt_correction" ? input.restoreVat ?? stood?.restoreVat ?? true : false,
-    counterpartyId: source.counterpartyId, contractId: source.contractId, ...eqaimeFields(input),
+    counterpartyId: source.counterpartyId, contractId: source.contractId, vatInCost: source.vatInCost && kind !== "customer_return", ...eqaimeFields(input),
   }
   let written: string
   try {

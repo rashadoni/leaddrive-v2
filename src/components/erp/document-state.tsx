@@ -18,6 +18,7 @@ import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-ac
 import { readKeptRefusal, type KeptRefusal } from "@/components/erp/kept-refusal"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
+import { exemptOn, type VatHistory } from "@/lib/erp/accounting-settings"
 import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { accountInCurrency, inManats, isForeign, readRate, shortRate, type RateRow } from "@/lib/erp/currency"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
@@ -31,7 +32,7 @@ import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice
 import type { OpeningLine } from "@/lib/erp/opening-stock"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 
-export interface Entity { id: string; name: string; bankAccount?: string }
+export interface Entity { id: string; name: string; bankAccount?: string; /** When it paid no VAT, by month: said of those that ever paid none (card 047m). */ vat?: VatHistory }
 export interface FormLine {
   key: string; itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate
   /** «Склад» and «Стоимость» of a line of the opening stock (rule A-81). */
@@ -61,6 +62,8 @@ export interface Form {
   advanceMode: AdvanceMode; advances: Record<string, string>
   /** The rate a person wrote for a receipt in currency (card 047j); null — the one of the Central Bank. */
   ownRate: string | null
+  /** «ƏDV qiymətə daxil et» of a receipt; `vatLeft` — the day was changed, and the program took the tick off, as it does (rule A-13a). */
+  vatInCost: boolean; vatLeft?: boolean
 }
 /** A contract that is being written in the document itself: it becomes one when the person goes on (rule A-59). */
 export interface NewContract { how: "with" | "without"; number: string; date: string; validTo: string }
@@ -94,7 +97,7 @@ const toForm = (card: DocumentCard): Form => ({
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true, costAccount: card.costAccount ?? "", costItemId: card.costItemId ?? "",
   toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
-  signed: card.signed === true, originalReceived: card.originalReceived === true, dueDate: card.dueByHand ? card.dueDate ?? "" : "", ownRate: card.rateByHand && isForeign(card.currency) ? shortRate(card.rate).replace(".", ",") : null,
+  signed: card.signed === true, originalReceived: card.originalReceived === true, vatInCost: card.vatInCost === true, dueDate: card.dueByHand ? card.dueDate ?? "" : "", ownRate: card.rateByHand && isForeign(card.currency) ? shortRate(card.rate).replace(".", ",") : null,
   advanceMode: card.advanceMode ?? "auto", advances: card.advanceMode === "document" ? Object.fromEntries((card.advances ?? []).map((one) => [one.documentId, shown(one.amount, SCALE.money)])) : {},
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
@@ -240,7 +243,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "", contractId: "",
           warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: answer.document.incomingNumber ?? "", incomingDate: answer.document.incomingDate ?? "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", advanceMode: "auto", advances: {}, ownRate: null,
+          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", vatInCost: kind === "receipt" && exemptOn(answer.legalEntities.find((one) => one.id === answer.document.legalEntityId)?.vat, answer.document.date), advanceMode: "auto", advances: {}, ownRate: null,
         })
         setInvoice(answer.document.invoice ?? null)
         setBill(answer.document.bill ?? null)
@@ -316,13 +319,23 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const marked = card?.state === "marked"
   const posted = card?.state === "posted"
 
+  const vatOf = (legalEntityId: string) => entities.find((one) => one.id === legalEntityId)?.vat
+  /** Its organization pays no VAT on the day of the document (rule A-13). */
+  const exempt = Boolean(form && exemptOn(vatOf(form.legalEntityId), form.date))
+  const rateOf = (item: FoundItem): VatRate => (kind === "sale" && exempt ? "none" : item.vatRate ?? "18")
+  /** A new receipt of such an organization starts with the tick; any change of the day takes it off, and only a person puts it back (rule A-13a). */
+  const vatAfter = (before: Form, patch: Partial<Form>): Partial<Form> => {
+    if (kind !== "receipt" || patch.vatInCost !== undefined) return patch.vatInCost === undefined ? {} : { vatLeft: false }
+    if (patch.date !== undefined && patch.date !== before.date && before.vatInCost) return { vatInCost: false, vatLeft: true }
+    return !card && patch.legalEntityId !== undefined && patch.legalEntityId !== before.legalEntityId ? { vatInCost: exemptOn(vatOf(patch.legalEntityId), before.date), vatLeft: false } : {}
+  }
   const change = (patch: Partial<Form>) => setForm((before) => {
     if (!before) return before
     // A contract is of one organization with one counterparty: another of them starts without it.
     const another = (["legalEntityId", "counterpartyId"] as const).some((field) => patch[field] !== undefined && patch[field] !== before[field])
     // Of another contract there are other payments: what was named among the first ones goes.
     const others = another || (patch.contractId !== undefined && patch.contractId !== before.contractId)
-    return { ...before, ...(another ? { contractId: "" } : {}), ...(others ? { advances: {} } : {}), ...(patch.contractId === undefined || another ? {} : inCurrencyOf(before, contracts, patch.contractId)), ...patch }
+    return { ...before, ...(another ? { contractId: "" } : {}), ...(others ? { advances: {} } : {}), ...(patch.contractId === undefined || another ? {} : inCurrencyOf(before, contracts, patch.contractId)), ...vatAfter(before, patch), ...patch }
   })
   /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
   const chooseWarehouse = (warehouseId: string) => setForm((before) => {
@@ -338,7 +351,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...(patch.price !== undefined || patch.itemId !== undefined ? { exact: undefined } : {}), ...patch } : line)) }))
   /** An item pressed on its card (the steps): a line with its price and one of it; the way in counts from there. */
   const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
-    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice && !code ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
+    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice && !code ? linePrice(item) : "", vatRate: rateOf(item),
   }] }))
   /** The item of a code that was read (card 047e, rule B-612): its own line grows, an empty line is filled, or a new one stands. */
   const addScanned = (item: FoundItem & { stock?: string }, times = 1) => setForm((before) => {
@@ -346,7 +359,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     const lines = [...before.lines], own = lines.findIndex((line) => line.itemId === item.id), empty = lines.findIndex((line) => !line.itemId)
     if (own >= 0) lines[own] = { ...lines[own], quantity: plainQuantity(fromUnits(toUnits(readNumber(lines[own].quantity) ?? "0", SCALE.quantity) + BigInt(times) * 1000n, SCALE.quantity)) }
     else {
-      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice && !code ? linePrice(item) : "", vatRate: item.vatRate ?? "18" as VatRate, accounted: counting ? item.stock ?? "" : "" }
+      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice && !code ? linePrice(item) : "", vatRate: rateOf(item), accounted: counting ? item.stock ?? "" : "" }
       lines.splice(empty >= 0 ? empty : lines.length, empty >= 0 ? 1 : 0, line)
     }
     return { ...before, lines }
@@ -429,6 +442,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("inventory") ? { stocktakingId: written.stocktakingId || null } : {}),
     ...(has("signed") ? { signed: written.signed } : {}),
     ...(has("original") ? { originalReceived: written.originalReceived } : {}),
+    // Said where it can be other than the program puts it itself.
+    ...(kind === "receipt" && !code && (exempt || written.vatInCost || card?.vatInCost) ? { vatInCost: written.vatInCost } : {}),
     ...(eqaimeId && !card ? { eqaimeId } : {}),
     ...(bill && !card ? { billId: bill.id } : {}),
   })
@@ -608,7 +623,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       if (!before) return before
       const lines = [...before.lines]
       for (const { item, quantity } of picked) {
-        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: linePrice(item), vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
+        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: linePrice(item), vatRate: rateOf(item), accounted: counting ? item.stock : "" })
       }
       return { ...before, lines }
     })
@@ -640,7 +655,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const [accountsShown, showAccounts] = useAccountsShown()
   const seen = accountsOpen && accountsShown
   const accountColumns = [
-    ...accounts.filter((column) => !(services && column === "account") && (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
+    // With the VAT in the cost there is no account for it: the column goes, as in the program (rule A-13).
+    ...accounts.filter((column) => !(services && column === "account") && !(column === "vatAccount" && kind === "receipt" && form?.vatInCost) && (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
     ...((form?.costAccountsInLines || services) && accountsOpen ? ["costAccount" as const] : []),
   ]
   const ofRules = useTakenAccounts({ kind, services, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
@@ -668,7 +684,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     kind, id, back, base, services, bill, currency, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
-    due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
+    exempt, rateOf, due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, addScanned, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load, kept, setKept,
   }

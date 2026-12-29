@@ -390,9 +390,7 @@ export async function bankRatesOf(tx: Tx, orgId: string, payments: readonly { do
 /** Which of these papers of a supplier have their VAT in the cost: a receipt, a bill of a carrier, and what was returned or corrected of such a receipt (rule A-13). */
 export async function withVatInCost(tx: Tx, orgId: string, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
-  const rows = (await tx.$queryRaw`
-    SELECT d."id" FROM "erp_documents" d LEFT JOIN "erp_documents" b ON b."organizationId" = d."organizationId" AND b."id" = d."basedOnId" AND d."kind" IN ('supplier_return', 'receipt_correction')
-     WHERE d."organizationId" = ${orgId} AND d."id" IN (${Prisma.join([...ids])}) AND (d."vatInCost" OR COALESCE(b."vatInCost", false))`) as { id: string }[]
+  const rows: { id: string }[] = await tx.erpDocument.findMany({ where: { organizationId: orgId, id: { in: [...ids] }, vatInCost: true }, select: { id: true } })
   return new Set(rows.map((row) => row.id))
 }
 /** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */
