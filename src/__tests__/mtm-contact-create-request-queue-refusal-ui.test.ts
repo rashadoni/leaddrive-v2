@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const toastError = vi.fn()
 vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args), success: vi.fn() } }))
-vi.mock("next-intl", () => ({ useLocale: () => "ru" }))
+vi.mock("next-intl", () => ({ useLocale: () => "ru", useTranslations: () => Object.assign((key: string) => key, { has: () => false }) }))
 
 import { ContactCreateRequestQueue } from "@/components/mtm/contact-create-request-queue"
 

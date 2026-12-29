@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const toastError = vi.fn()
 const toastSuccess = vi.fn()
 vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args), success: (...args: unknown[]) => toastSuccess(...args) } }))
-vi.mock("next-intl", () => ({ useLocale: () => "az" }))
+vi.mock("next-intl", () => ({ useLocale: () => "az", useTranslations: () => Object.assign((key: string) => key, { has: () => false }) }))
 
 import { ContactCreateRequestQueue } from "@/components/mtm/contact-create-request-queue"
 
@@ -125,5 +125,32 @@ describe("a request for a doctor the base already has", () => {
     expect(queue.textContent).toContain("Bazada oxşar həkim")
     expect(button(queue, "Təsdiq et")).toBeDefined()
     expect(button(queue, "Bu odur — agentə bağla")).toBeDefined()
+  })
+})
+
+// Zeytun via the owner, 2026-12-29: the manager corrects the agent's words before deciding.
+describe("correcting a new-doctor request before the decision", () => {
+  it("writes the corrected name into the request and reads the card again, sending only what changed", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: { requests: [{ ...request([]), updatedAt: "2026-12-29T08:00:00.000Z" }] } }))
+    await act(async () => { root.render(createElement(ContactCreateRequestQueue, { openOnArrival: true })) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
+    const queue = document.querySelector<HTMLElement>('[data-testid="mtm-contact-create-requests"]')!
+    await act(async () => { queue.querySelector<HTMLButtonElement>('[data-testid="mtm-contact-request-edit-open"]')!.click() })
+    const name = queue.querySelector<HTMLInputElement>('[data-testid="mtm-contact-request-edit-displayName"]')!
+    expect(name.value).toBe("Aysel Misal")
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+      setter.call(name, "Aysel Misalova")
+      name.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: {}, changes: [] }))
+    fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: { requests: [{ ...request([]), displayName: "Aysel Misalova", updatedAt: "2026-12-29T08:05:00.000Z" }] } }))
+    await act(async () => { queue.querySelector<HTMLButtonElement>('[data-testid="mtm-contact-request-edit-save"]')!.click() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
+    const saved = fetchMock.mock.calls.find((call) => String(call[0]).endsWith("/review-edit"))!
+    expect(saved[1].method).toBe("PATCH")
+    expect(JSON.parse(String(saved[1].body))).toEqual({ expectedUpdatedAt: "2026-12-29T08:00:00.000Z", displayName: "Aysel Misalova" })
+    expect(queue.textContent).toContain("Aysel Misalova")
+    expect(queue.querySelector('[data-testid="mtm-contact-request-edit"]')).toBeNull()
   })
 })
