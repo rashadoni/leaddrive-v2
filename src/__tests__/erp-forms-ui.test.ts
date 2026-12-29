@@ -153,6 +153,14 @@ describe("«Balans və mənfəət»", () => {
     expect(text("capital-rest")).toMatch(/^Остальные 20 000,00 ₼ запишутся как прибыль, заработанная до начала учёта\./)
     await press("forms-save")
     expect(sent()).toEqual([{ action: "capital", legalEntityId: scene.view!.legalEntityId, month: "2026-12", sum: "30000.00", nominal: "10000", key: expect.any(String) }])
+
+    // The day of the first balances is closed: the refusal leads to the page that opens its month.
+    own = (call) => (call.method === "POST" ? { status: 409, body: { code: "PERIOD_CLOSED", until: "2026-10-31" } } : null)
+    await press("go-capital")
+    await write("capital-nominal", "10000")
+    await press("forms-save")
+    expect(text("forms-refused")).toContain("31.10.2026")
+    expect(one("capital-open")!.getAttribute("href")).toBe(`/accounting/month/open?month=${scene.view!.capital!.day.slice(0, 7)}&organization=${scene.view!.legalEntityId}`)
   })
 
   it("u4-D-16.4: last year is not taken while its sides differ, and says by how much", async () => {
