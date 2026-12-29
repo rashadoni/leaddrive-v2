@@ -293,7 +293,7 @@ export default {
         async (p, h) => { await top(p); await h.holdUntil(0.1); await show(p, h, tid("profit-year")); await h.holdUntil(0.56); await press(p, h, `${tid("profit-year")} [data-testid^='profit-month-'] >> nth=-2`); await h.holdUntil(0.95); }),
       scene("/accounting/reports/money", tid("money-line"), "Mənfəət var, pul yoxdur, tanış vəziyyətdir. «Pul hara getdi» hesabatı onu izah edir: nə qədər idi, haradan gəldi, nəyə xərcləndi.",
         async (p, h) => { await h.holdUntil(0.3); await press(p, h, tid("period-before")); await h.holdUntil(0.56); await show(p, h, tid("money-line")); await h.holdUntil(0.95); }),
-      scene("/accounting/reports/debts", tid("debts-figures"), "Pul çox vaxt borclarda ilişib. Borclar yaşına görə bölünür: təzə olanlar, bir ay keçənlər, köhnələr. Kimdən başlamaq lazımdır, aydındır.",
+      scene("/accounting/reports/debts", tid("debts-figures"), "Pul çox vaxt borclarda ilişib. Borclar yaşına görə bölünür: bir həftəlik, iki həftəlik, bir aylıq. Kimdən başlamaq lazımdır, aydındır.",
         (p, h) => walk(p, h, [[0.1, tid("debts-whole")], [0.4, tid("debts-age-0")], [0.54, tid("debts-age-1")], [0.68, tid("debts-age-2")]])),
       scene("/accounting/reports", tid("home-asks"), "Mühasib üçün isə dövriyyə balansı. İstənilən hesabın adına basıb nədən ibarət olduğunu, sonra da sənədin özünü açmaq olur.",
         async (p, h) => { await h.holdUntil(0.14); await press(p, h, tid("ask-balance")); await waitFor(p, tid("ledger-widgets")); await h.holdUntil(0.4); await show(p, h, tid("account-211.01")); await h.holdUntil(0.6); await press(p, h, tid("account-211.01-open")); await waitFor(p, tid("report-drill")); await h.holdUntil(0.95); }),
