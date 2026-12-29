@@ -12,6 +12,7 @@ import { getMtmSettings } from "@/lib/mtm-settings"
 import { dateInputValueInTimezone, isValidTimezone } from "@/lib/timezone"
 import { addDateKeyDays, currentDateKey, localDateKeyToUtc } from "@/lib/mtm/mobile-week"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { mtmOverdueTaskWhere } from "@/lib/mtm/task-overdue"
 import { OPERATIONAL_WEEK_LIMITS } from "@/lib/mtm/operational-week"
 import { resolveWorkCalendarDay, type WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import {
@@ -170,7 +171,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
 
   const todayStart = localDateKeyToUtc(today, timezone)
 
-  const [locationRequests, contactRequests, customerRequests, routeChanges, drafts, alerts, photos] = await Promise.all([
+  const [locationRequests, contactRequests, customerRequests, routeChanges, drafts, alerts, photos, lateTasks] = await Promise.all([
     prisma.mtmCustomerLocationRequest.groupBy({
       by: ["requestedByAgentId"],
       where: openCustomerLocationRequestWhere(auth.orgId, agentIds) as Prisma.MtmCustomerLocationRequestWhereInput,
@@ -212,6 +213,18 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       _count: { _all: true },
       _min: { createdAt: true },
     }),
+    // The same «late» as the task list's own chip (task-overdue.ts), by whose task it is.
+    prisma.mtmTask.groupBy({
+      by: ["agentId"],
+      where: {
+        organizationId: auth.orgId,
+        deletedAt: null,
+        ...mtmOverdueTaskWhere(generatedAt),
+        ...(agentIds === null ? {} : { agentId: { in: [...agentIds] } }),
+      } as Prisma.MtmTaskWhereInput,
+      _count: { _all: true },
+      _min: { dueDate: true },
+    }),
   ])
 
   type RequestGroup = { requestedByAgentId: string; _count?: { _all?: number } | null; _min?: { submittedAt?: Date | null; createdAt?: Date | null } | null }
@@ -227,6 +240,11 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       .map((row) => ({ agentId: row.agentId, count: countOf(row), date: row._min?.date ?? null })),
     "earliest",
   )
+  const lateTaskSummary = summarizeByAgent(
+    (lateTasks as Array<{ agentId: string; _count?: { _all?: number } | null; _min?: { dueDate?: Date | null } | null }>)
+      .map((row) => ({ agentId: row.agentId, count: countOf(row), date: row._min?.dueDate ?? null })),
+    "earliest",
+  )
   const alertGroups = alerts as Array<{ type: string; _count?: { _all?: number } | null; _max?: { createdAt?: Date | null } | null }>
   const alertCount = alertGroups.reduce((sum, row) => sum + countOf(row), 0)
   const newestAlert = alertGroups.reduce<Date | null>((newest, row) => {
@@ -235,7 +253,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   }, null)
 
   // One read for every name a row spells out.
-  const namedIds = [...new Set([installationSummary, attendanceSummary, locationSummary, contactSummary, customerSummary, routeChangeSummary, draftSummary]
+  const namedIds = [...new Set([installationSummary, attendanceSummary, locationSummary, contactSummary, customerSummary, routeChangeSummary, draftSummary, lateTaskSummary]
     .flatMap((summary) => summary.agentIds.slice(0, MTM_ATTENTION_PEOPLE_SHOWN)))]
   const namedAgents = namedIds.length > 0
     ? await prisma.mtmAgent.findMany({ where: { organizationId: auth.orgId, id: { in: namedIds } }, select: { id: true, name: true } })
@@ -264,6 +282,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       date: localDay(newestAlert),
       types: alertGroups.map((row) => ({ type: row.type, count: countOf(row) })),
     },
+    { kind: "overdueTasks", count: lateTaskSummary.count, date: localDay(lateTaskSummary.date), agentIds: lateTaskSummary.agentIds },
     { kind: "photosPendingReview", count: countOf(photos), date: localDay(photos._min?.createdAt) },
   ], agentNames)
 

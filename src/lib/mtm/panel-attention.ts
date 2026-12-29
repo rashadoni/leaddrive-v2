@@ -37,6 +37,8 @@ export const MTM_PANEL_ATTENTION_KINDS = [
   "routeChangeRequests",
   "routesAwaitingPublish",
   "olderAlerts",
+  // A task past its day was on no screen of the Panel (audit 2026-12-28: one task, 68 days late).
+  "overdueTasks",
   "photosPendingReview",
 ] as const
 
@@ -332,6 +334,8 @@ export function attentionItemHref(item: Pick<MtmPanelAttentionItem, "kind" | "da
       // /mtm/alerts opens on every open alert, whatever its day (2026-10-15).
       // It took this row's day before, and showed one of the seven the row counted.
       return "/mtm/alerts"
+    case "overdueTasks":
+      return "/mtm/tasks?status=OVERDUE"
     case "photosPendingReview":
       // The gallery opens on this week and on every status; an unreviewed
       // photo of last week would not be there.
