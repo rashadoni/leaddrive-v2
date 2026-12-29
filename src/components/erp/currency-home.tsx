@@ -1,10 +1,10 @@
 "use client"
 
 /** «Валюта» (ERP card 047j, rule D-13.9; the owner's drawing docs/mockups/erp-currency): our money in dollars and euro, whom we owe in them, today's rate and what the rate did this month. */
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Loader2 } from "lucide-react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import { FieldProblem } from "@/components/contracts/field-problem"
 import { currencyPaymentAddress, CurrencySign, MoneyRow, newCurrencyAddress, rateText, sumIn } from "@/components/erp/currency-parts"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
@@ -186,10 +186,23 @@ function Nothing({ mayWrite }: { mayWrite: boolean }) {
   return (
     <section className={cn(BLOCK, "flex flex-col gap-4")} data-testid="currency-nothing">
       <div><h2 className="text-xl font-extrabold leading-snug">{t("nothing")}</h2><p className="mt-1 max-w-prose text-muted-foreground">{t("nothingText")}</p></div>
-      <ol className="grid flex-1 gap-2.5 @[34rem]:grid-cols-2">{([["accounting/bank", "account", "/accounting/settings/money"], ["warehouse/party", "contract", "/accounting/contracts"]] as const).map(([picture, step, href]) => (
+      <ol className="grid gap-2.5 @[34rem]:grid-cols-2">{([["accounting/bank", "account", "/accounting/settings/money"], ["warehouse/party", "contract", "/accounting/contracts"]] as const).map(([picture, step, href]) => (
         <li key={step} className="flex flex-col items-start justify-between gap-3 rounded-2xl bg-muted/60 p-4"><span className="flex items-start gap-3.5"><Picture name={picture} size="sm" /><span className="min-w-0"><b className="block font-bold leading-snug">{t(`first.${step}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`first.${step}.text`)}</span></span></span>
           {mayWrite && <Button asChild variant={step === "account" ? "default" : "outline"} className="min-h-11 w-full"><Link href={href} data-testid={`first-${step}`}>{t(`first.${step}.go`)}</Link></Button>}</li>
       ))}</ol>
+      {/* What the program will do by itself, on sums anybody can count in the head. */}
+      <div className="flex flex-1 flex-col justify-center gap-2.5 rounded-2xl bg-[#fdf1e7] p-4 dark:bg-orange-950/30" data-testid="currency-example">
+        <b className="font-bold">{t("first.example.title")}</b>
+        <div className="grid items-center gap-2.5 @[34rem]:grid-cols-[1fr_auto_1fr]">
+          {([["bought", "1.7000", "17000.00"], ["grew", "1.7100", "17100.00"]] as const).map(([step, rate, manats], place) => (
+            <Fragment key={step}>
+              {place > 0 && <ArrowRight className="hidden size-5 text-muted-foreground @[34rem]:block" aria-hidden />}
+              <div className="rounded-xl bg-card px-4 py-3"><span className="block font-semibold leading-snug">{t(`first.example.${step}`)}</span><span className="block text-sm text-muted-foreground">{t("first.example.rate", { rate: rateText(rate) })}</span><b className="mt-1 block text-lg font-extrabold tabular-nums">{sumIn(manats, "AZN")}</b></div>
+            </Fragment>
+          ))}
+        </div>
+        <p className="text-sm leading-snug">{t("first.example.more")}</p>
+      </div>
     </section>
   )
 }

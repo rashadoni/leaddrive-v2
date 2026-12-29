@@ -52813,6 +52813,13 @@
           "name": "Write the contract in currency",
           "text": "Choose the currency in the contract: prices and the debt will be in it.",
           "go": "Open the contracts"
+        },
+        "example": {
+          "title": "For example",
+          "bought": "We bought coffee for 10 000 $",
+          "rate": "rate {rate}",
+          "grew": "The rate went up",
+          "more": "In dollars the debt is the same, in manats it is 100,00 ₼ more. The program writes this difference itself."
         }
       },
       "names": {

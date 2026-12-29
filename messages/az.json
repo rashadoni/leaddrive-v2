@@ -52809,6 +52809,13 @@
           "name": "Müqaviləni valyutada yazın",
           "text": "Müqavilədə valyutanı seçin: malın qiyməti və borc onunla yazılacaq.",
           "go": "Müqavilələri aç"
+        },
+        "example": {
+          "title": "Məsələn",
+          "bought": "10 000 $ kofe aldıq",
+          "rate": "məzənnə {rate}",
+          "grew": "Məzənnə qalxdı",
+          "more": "Dollarla borc eynidir, manatla isə 100,00 ₼ artıb. Bu fərqi proqram özü yazacaq."
         }
       },
       "names": {

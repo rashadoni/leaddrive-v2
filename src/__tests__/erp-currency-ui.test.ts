@@ -118,7 +118,7 @@ describe("«Valyuta»", () => {
   })
   it("a company without currency is shown the two things to begin from; who only looks has nothing to press", async () => {
     own = (call) => (call.url.includes("/accounting/currency") ? ok(SCENE["/accounting/currency?organization=empty-firm"]) : null); await open(createElement(CurrencyPage), "ru")
-    expect(text("currency-title")).toBe("Валюта"); expect([one("first-account"), one("first-contract")].map((link) => link!.getAttribute("href"))).toEqual(["/accounting/settings/money", "/accounting/contracts"]); expect(one("currency-buy")).toBeNull()
+    expect(text("currency-title")).toBe("Валюта"); expect(text("currency-example")).toContain("17 000,00 ₼Курс выроскурс 1,710017 100,00 ₼"); expect([one("first-account"), one("first-contract")].map((link) => link!.getAttribute("href"))).toEqual(["/accounting/settings/money", "/accounting/contracts"]); expect(one("currency-buy")).toBeNull()
     await again(); own = (call) => (call.url.includes("/accounting/currency") ? ok({ ...SCENE["/accounting/currency?organization=kofe"], mayWrite: false }) : null); await open(createElement(CurrencyPage), "en")
     expect([one("currency-buy"), one("currency-pay"), one("currency-sell"), one("pay-receipt-wrap"), one("rate-hand")]).toEqual([null, null, null, null, null]); expect(text("currency-title")).toBe("We have 12 400 $, 1 850 €, 60 000 ₺ and owe 48 000 ₺, 10 000 $")
   })
