@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils"
 import { FILE_RETURN_NOTE_MAX, FILE_RETURN_REASONS, FILE_TOPICS, type FileLine, type FileQuestion, type FileReturnReason, type FileTopic } from "@/lib/mtm/file-questions"
 import type { FilePerson, FileRequestDetail, FileRequestRow, FileRequestsPage } from "@/lib/mtm/file-requests-store"
 
+/** A name and its value: side by side where there is room, the value under the name on a phone — a grid there cut words in half. */
+const LINE = "flex flex-wrap gap-x-2 @[30rem]:contents"
 const API = `${DOCUMENTS_API}/file-requests`
 const TOPIC: Record<FileTopic, HiringPictureName> = { document: "idCard", address: "home", emergency: "sos", family: "family", education: "school", account: "bank", military: "military" }
 const QUESTION: Record<FileQuestion, HiringPictureName> = { photos: "camera", name: "me", numbers: "idCard", address: "home", emergency: "sos", family: "family", education: "school", military: "military", account: "bank" }
@@ -199,8 +201,8 @@ function Lines({ answer }: { answer: FileRequestDetail["answers"][number] }) {
   const t = useTranslations("personnelFiles"), d = useTranslations("personnelDossier"), when = useDay(), locale = useLocale()
   const label = (line: FileLine) => (line.field === "sameAddress" ? d("livingAddress") : line.field === "child" ? d("relations.child") : line.field === "iban" || line.field === "bank" ? t(line.field) : d(line.field as never))
   const value = (line: FileLine) => (line.field === "sameAddress" ? t("sameAddress") : line.as === "day" ? when.full(line.value) : line.as === "docKind" ? d(`docKinds.${line.value}` as never) : line.as === "marital" ? d(`marital.${line.value}` as never) : line.as === "level" ? d(`educationLevels.${line.value}` as never) : line.as === "military" ? d(`military.${line.value}` as never) : line.value)
-  return <><dl className="m-0 mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px]" lang={locale}>
-    {answer.before.length && answer.changes ? <><dt className="text-muted-foreground">{t("was")}</dt><dd className="m-0 break-words text-muted-foreground line-through" data-testid="files-was">{answer.before.map(value).join(", ")}</dd></> : null}
-    {answer.lines.map((line, index) => <div key={index} className="contents"><dt className="text-muted-foreground">{label(line)}</dt><dd className="m-0 break-words font-semibold">{value(line)}</dd></div>)}</dl>
+  return <><dl className="m-0 mt-1.5 space-y-1.5 text-[15px] @[30rem]:grid @[30rem]:grid-cols-[auto_minmax(0,1fr)] @[30rem]:gap-x-4 @[30rem]:gap-y-1 @[30rem]:space-y-0" lang={locale}>
+    {answer.before.length && answer.changes ? <div className={LINE}><dt className="text-muted-foreground">{t("was")}</dt><dd className="m-0 break-words text-muted-foreground line-through" data-testid="files-was">{answer.before.map(value).join(", ")}</dd></div> : null}
+    {answer.lines.map((line, index) => <div key={index} className={LINE}><dt className="text-muted-foreground">{label(line)}</dt><dd className="m-0 break-words font-semibold">{value(line)}</dd></div>)}</dl>
     {answer.before.length && !answer.changes ? <p className="mt-1.5 text-sm text-muted-foreground">{t("same")}</p> : null}</>
 }
