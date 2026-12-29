@@ -35,6 +35,9 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   // «Оборудование» (card 047h): a thing off the warehouse and into the books, or back when it is to be sold; one that was there before the books, with its
   // wear; the wear of a month; what was worn and what was not when it leaves. `otherDocumentId` — the thing, `placeAccount` — the account on the credit.
   | "asset.taken" | "asset.back" | "asset.opening" | "asset.openingWear" | "asset.wear" | "asset.wearOff" | "asset.rest"
+  // Money given to an employee (card 047i): what he got and brought back, and what his report says — the goods, their VAT and the costs it goes to at once, what he
+  // spent, the debt of ours he paid. `otherDocumentId` — the person, his account — `account`, or `placeAccount` where the other side is the document's own too.
+  | "payment.accountable" | "receipt.accountable" | "accountable.goods" | "accountable.vat" | "accountable.vatLost" | "accountable.expense" | "accountable.supplier" | "accountable.supplierAdvance"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.

@@ -827,7 +827,8 @@
     "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla",
     "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər",
     "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli",
-    "accountingAssets": "Maşın və dəzgahların dəyəri və köhnəlməsi"
+    "accountingAssets": "Maşın və dəzgahların dəyəri və köhnəlməsi",
+    "accountingAccountable": "Kimdə nə qədər pul var, nəyə xərclənib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1511,7 +1512,8 @@
     "warehouseLabels": "Etiketlər",
     "warehouseReserved": "Kimə saxlanılıb?",
     "warehousePrices": "Qiymətlər",
-    "accountingAssets": "Avadanlıq"
+    "accountingAssets": "Avadanlıq",
+    "accountingAccountable": "Əməkdaşlarda pul"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -45022,6 +45024,21 @@
           "text": "Kartında «Sil və ya sat» basın. Nə dəyişəcəyi əvvəlcədən yazılır."
         },
         "trouble": "Səhv etmisiniz? Ay bağlanmayıbsa, kartın altında «Səhvən yazmışam, sil» var. Faizi isə istənilən aydan dəyişmək olar."
+      },
+      "accountable": {
+        "one": {
+          "name": "Pul verin",
+          "text": "Kimə, nə qədər və haradan: kassadan və ya hesabdan. Bu, hələ xərc deyil."
+        },
+        "two": {
+          "name": "Çekləri yazın",
+          "text": "Əməkdaş qayıdanda «Hesabatı qəbul et» basın. Mal anbara girir, yanacaq və otel xərcə düşür."
+        },
+        "three": {
+          "name": "Qalanı ilə nə olur?",
+          "text": "Kassaya qaytarır və ya növbəti dəfəyə onda qalır. Öz pulundan xərcləyibsə, borcumuz görünür."
+        },
+        "trouble": "Səhv yazmısınız? Hesabatı açıb «Düzəliş et» basın: anbar, xərc və qalıq özü yenidən hesablanacaq."
       }
     },
     "start": {
@@ -46354,7 +46371,8 @@
         "month_operation": "reqlament əməliyyatı",
         "production": "sexdən buraxılış",
         "asset_in": "avadanlığın uçota alınması",
-        "asset_out": "avadanlığın silinməsi"
+        "asset_out": "avadanlığın silinməsi",
+        "expense_report": "avans hesabatı"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46620,7 +46638,8 @@
         "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}",
         "production": "{count, plural, one {# buraxılış} other {# buraxılış}}",
         "asset_in": "{count, plural, other {# avadanlıq uçota alınıb}}",
-        "asset_out": "{count, plural, other {# avadanlıq uçotdan çıxıb}}"
+        "asset_out": "{count, plural, other {# avadanlıq uçotdan çıxıb}}",
+        "expense_report": "{count, plural, other {# avans hesabatı}}"
       }
     },
     "openingSums": {
@@ -46681,7 +46700,8 @@
         "month_operation": "Bu əməliyyat uçota nə yazdı?",
         "production": "Bu buraxılış uçota nə yazdı?",
         "asset_in": "Bu avadanlıq uçota necə yazılıb?",
-        "asset_out": "Avadanlıq çıxanda uçota nə yazılıb?"
+        "asset_out": "Avadanlıq çıxanda uçota nə yazılıb?",
+        "expense_report": "Bu hesabat uçota necə yazılıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -46710,7 +46730,8 @@
         "month_operation": "Reqlament əməliyyatı",
         "production": "Buraxılış",
         "asset_in": "Uçota alınma",
-        "asset_out": "Uçotdan çıxma"
+        "asset_out": "Uçotdan çıxma",
+        "expense_report": "Avans hesabatı"
       },
       "groups": {
         "sale_revenue": {
@@ -47027,6 +47048,46 @@
           "name": "Anbara qayıtdı",
           "short": "mal",
           "means": "satmaq üçün, qalan dəyəri ilə"
+        },
+        "payment_accountable": {
+          "name": "Əməkdaşa pul verildi",
+          "short": "verilib",
+          "means": "pul indi onun üzərindədir"
+        },
+        "receipt_accountable": {
+          "name": "Əməkdaş pul qaytardı",
+          "short": "qaytarılıb",
+          "means": "üzərindəki pul azaldı"
+        },
+        "accountable_goods": {
+          "name": "Əməkdaş mal aldı",
+          "short": "mal",
+          "means": "mal anbardadır, onun üzərindəki pul azaldı"
+        },
+        "accountable_expense": {
+          "name": "Əməkdaş xərclədi",
+          "short": "xərc",
+          "means": "pul xərcə yazıldı"
+        },
+        "accountable_vat": {
+          "name": "Çekdəki ƏDV",
+          "short": "ƏDV",
+          "means": "alışın içindəki ƏDV"
+        },
+        "accountable_vatLost": {
+          "name": "ƏDV xərcə yazıldı",
+          "short": "ƏDV xərcdə",
+          "means": "əməkdaşın alışının ƏDV-si əvəzləşdirilmir"
+        },
+        "accountable_supplier": {
+          "name": "Əməkdaş borcumuzu ödədi",
+          "short": "borc ödənilib",
+          "means": "təchizatçıya borcumuz azaldı"
+        },
+        "accountable_supplierAdvance": {
+          "name": "Əməkdaş avans verdi",
+          "short": "avans",
+          "means": "təchizatçı bizə borcludur"
         }
       },
       "budget": {
@@ -47160,7 +47221,15 @@
         "asset_wear": "Amortizasiyanın hesablanması",
         "asset_wearOff": "Amortizasiyanın silinməsi",
         "asset_rest": "Qalıq dəyərinin silinməsi",
-        "asset_back": "Əsas vəsaitin satışa verilməsi"
+        "asset_back": "Əsas vəsaitin satışa verilməsi",
+        "payment_accountable": "Təhtəlhesab məbləğin verilməsi",
+        "receipt_accountable": "Təhtəlhesab məbləğin qaytarılması",
+        "accountable_goods": "Təhtəlhesab şəxs vasitəsilə alınmış mallar",
+        "accountable_expense": "Avans hesabatı üzrə xərclər",
+        "accountable_vat": "Avans hesabatı üzrə ƏDV",
+        "accountable_vatLost": "Təyin edilmiş ƏDV-nin digər xərclərə yazılması",
+        "accountable_supplier": "Təhtəlhesab şəxs vasitəsilə təchizatçıya ödəniş",
+        "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47525,7 +47594,8 @@
         "month_operation": "Reqlament əməliyyatı ləğv olunub",
         "production": "Buraxılış ləğv olunub",
         "asset_in": "Uçota alınma ləğv olunub",
-        "asset_out": "Silinmə ləğv olunub"
+        "asset_out": "Silinmə ləğv olunub",
+        "expense_report": "Avans hesabatı ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -47551,7 +47621,8 @@
         "month_operation": "Reqlament əməliyyatı ləğv olunub",
         "production": "Buraxılış ləğv olunub",
         "asset_in": "Uçota alınma ləğv olunub",
-        "asset_out": "Silinmə ləğv olunub"
+        "asset_out": "Silinmə ləğv olunub",
+        "expense_report": "Avans hesabatı ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47861,7 +47932,8 @@
         "month_operation": "Ay bağlanıb",
         "production": "sexdən hazır mal gəlib",
         "asset_in": "avadanlıq uçota alınıb",
-        "asset_out": "avadanlıq uçotdan çıxıb"
+        "asset_out": "avadanlıq uçotdan çıxıb",
+        "expense_report": "əməkdaş hesabat verib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -48121,7 +48193,9 @@
         "bank_fee": "Bankın komissiyası",
         "other_out": "Digər silinmələr",
         "from_bank": "Bankdan nağd pulun alınması",
-        "to_bank": "Banka nağd pulun verilməsi"
+        "to_bank": "Banka nağd pulun verilməsi",
+        "accountable_given": "Təhtəlhesab şəxsə köçürmə",
+        "accountable_back": "Təhtəlhesab şəxsdən qaytarma"
       },
       "journal": {
         "back": "Mühasibat",
@@ -48228,7 +48302,8 @@
       },
       "operationsOfCash": {
         "customer_refund": "Alıcıya qaytarılma",
-        "other_out": "Vasitəli xərc"
+        "other_out": "Vasitəli xərc",
+        "accountable_given": "Təhtəlhesab şəxsə qaytarılma"
       }
     },
     "payment": {
@@ -48292,6 +48367,10 @@
           "other_out": {
             "name": "Başqa xərc",
             "text": "Hesabı özünüz seçirsiniz"
+          },
+          "accountable_given": {
+            "name": "Əməkdaşa",
+            "text": "Yola, mal almağa, ofis üçün"
           }
         },
         "bank_in": {
@@ -48318,6 +48397,10 @@
           "other_in": {
             "name": "Başqa mədaxil",
             "text": "Hesabı özünüz seçirsiniz"
+          },
+          "accountable_back": {
+            "name": "Əməkdaş qaytardı",
+            "text": "Xərclənməyən pul"
           }
         },
         "cash_in": {
@@ -48328,6 +48411,10 @@
           "from_bank": {
             "name": "Bankdan çıxardıq",
             "text": "Pul hesabdan kassaya keçir"
+          },
+          "accountable_back": {
+            "name": "Əməkdaş qaytardı",
+            "text": "Xərclənməyən pul"
           }
         },
         "cash_out": {
@@ -48346,6 +48433,10 @@
           "other_out": {
             "name": "Başqa xərc",
             "text": "Hesabı özünüz seçirsiniz"
+          },
+          "accountable_given": {
+            "name": "Əməkdaşa",
+            "text": "Yola, mal almağa, ofis üçün"
           }
         }
       },
@@ -48358,7 +48449,8 @@
           "bank_fee": "Bankın komissiyası",
           "customer_refund": "Alıcıya geri qaytarma",
           "other_settlement": "Digər hesablaşma",
-          "other_out": "Digər silinmə"
+          "other_out": "Digər silinmə",
+          "accountable_given": "Əməkdaşa pul verildi"
         },
         "bank_in": {
           "customer_payment": "Alıcı ödədi",
@@ -48366,17 +48458,20 @@
           "from_own_account": "Digər hesabdan köçürmə",
           "cash_deposit": "Kassadan nağd ödəmə",
           "other_settlement": "Digər hesablaşma",
-          "other_in": "Digər mədaxil"
+          "other_in": "Digər mədaxil",
+          "accountable_back": "Əməkdaş pul qaytardı"
         },
         "cash_in": {
           "customer_payment": "Alıcı nağd ödədi",
-          "from_bank": "Bankdan nağd pul alındı"
+          "from_bank": "Bankdan nağd pul alındı",
+          "accountable_back": "Əməkdaş pul qaytardı"
         },
         "cash_out": {
           "supplier_payment": "Təchizatçıya nağd ödəniş",
           "to_bank": "Banka nağd pul verildi",
           "customer_refund": "Alıcıya geri qaytarma",
-          "other_out": "Digər xərc"
+          "other_out": "Digər xərc",
+          "accountable_given": "Əməkdaşa pul verildi"
         }
       },
       "twins": {
@@ -48539,7 +48634,8 @@
         "otherBankAccountId": "İkinci hesabı seçin",
         "sameAccount": "Bu, həmin hesabdır: başqasını seçin",
         "costAccount": "Uçot hesabını seçin",
-        "depositAccount": "ƏDV depozit hesabını seçin"
+        "depositAccount": "ƏDV depozit hesabını seçin",
+        "personId": "Əməkdaşı seçin"
       },
       "sheet": {
         "creating": "{document} (yaradılır)",
@@ -48600,7 +48696,9 @@
         },
         "document": "Sənəd",
         "chooseDocument": "Sənədi seçin",
-        "depositAccount": "ƏDV depozit hesabı"
+        "depositAccount": "ƏDV depozit hesabı",
+        "employee": "Təhtəlhesab şəxs",
+        "chooseEmployee": "Seçin"
       },
       "contractNamed": "Müqavilə {name}",
       "ratesRight": "Bəli, dərəcələr düzdür",
@@ -48646,7 +48744,9 @@
       "written": "Uçota nə yazılıb?",
       "inBooks": "Mühasib üçün",
       "noDeposit": "ƏDV depozit hesabı hələ yazılmayıb.",
-      "fromDepositAccount": "{account} hesabından {sum} gedəcək"
+      "fromDepositAccount": "{account} hesabından {sum} gedəcək",
+      "whichEmployee": "Kimə?",
+      "whichEmployeeBack": "Kim qaytardı?"
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",
@@ -52331,6 +52431,221 @@
       "saleNext": "Sonra adi satış açılacaq. {sum} məbləğindən baha satsanız, qazanc olacaq.",
       "takeOff": "Uçotdan çıxar",
       "toSale": "Satışa keç"
+    },
+    "accountable": {
+      "name": "Əməkdaşlarda pul",
+      "title": "Əməkdaşlarda {sum} pulumuz var",
+      "titleOwed": "Əməkdaşlara {sum} borcumuz var",
+      "means": "Pul verirsiniz, əməkdaş çekləri gətirir, qalanını qaytarır.",
+      "give": "Pul ver",
+      "since": "{days, plural, =0 {bu gün verilib} =1 {dünən verilib} other {# gün əvvəl verilib}}",
+      "ownMoney": "öz pulundan xərcləyib",
+      "holds": "üzərindədir",
+      "weOwe": "ona borcluyuq",
+      "takeReport": "Hesabatı qəbul et",
+      "payHim": "Pulunu ver",
+      "finishReport": "Hesabatı bitir",
+      "clear": "Hesablaşıb:",
+      "none": "Hələ heç kimə pul verilməyib",
+      "allClear": "İndi heç kimdə pulumuz yoxdur",
+      "noneText": "Yola, mal almağa və ya ofis üçün pul verəndə burada yazın. Pulun kimdə olduğu, nəyə xərcləndiyi və nə qədər qaldığı həmişə görünəcək.",
+      "example": {
+        "name": "Nümunə",
+        "given": "Elçinə yol üçün verildi",
+        "givenSum": "500 ₼",
+        "spent": "Yanacaq və otel, çeklərlə",
+        "spentSum": "423,50 ₼",
+        "back": "Qalanını kassaya qaytardı",
+        "backSum": "76,50 ₼"
+      },
+      "someoneElse": "Başqası",
+      "newPerson": "Başqasının adı",
+      "firstPerson": "Kimə? Adını yazın",
+      "personHint": "Ad və soyad",
+      "addPerson": "Əlavə et",
+      "fromProgram": "Proqramdakılar:",
+      "giveTitle": "Kimə pul veririk?",
+      "backTitle": "Kim pul qaytarır?",
+      "ofWhom": "Hansı şirkətdən?",
+      "howMuch": "Nə qədər?",
+      "howMuchBack": "Nə qədər qaytardı?",
+      "allOfIt": "Hamısını: {sum}",
+      "whereFrom": "Haradan?",
+      "whereTo": "Hara?",
+      "fromCash": "Kassadan",
+      "toCash": "Kassaya",
+      "cashDesk": "Kassa",
+      "nowThere": "indi {sum}",
+      "whatFor": "Nə üçün?",
+      "purposes": {
+        "trip": "Yol və otel",
+        "goods": "Mal almaq",
+        "office": "Ofis üçün"
+      },
+      "purposeHint": "öz sözünüzlə, vacib deyil",
+      "day": "Gün",
+      "whatChanges": "Nə dəyişəcək?",
+      "willHold": "üzərində olacaq",
+      "willOwe": "ona borclu qalacağıq",
+      "willLeft": "qalacaq",
+      "willGrow": "olacaq",
+      "pickPerson": "Kimə verdiyinizi seçin.",
+      "giveMeans": "Bu hələ xərc deyil: pul sadəcə {name} adındadır. Çeklər gələndə xərcə yazılacaq.",
+      "owedMeans": "Bu, onun öz puludur: çekləri artıq qəbul etmisiniz.",
+      "backMeans": "Qaytarılan pul xərc sayılmır.",
+      "he": "əməkdaş",
+      "giveSum": "{sum} ver",
+      "backSum": "{sum} qəbul et",
+      "backIt": "Pul qaytarıb",
+      "giveMore": "Yenə pul ver",
+      "given": "{name}: {sum} verildi",
+      "cameBack": "{name}: {sum} qaytarıldı",
+      "readOnly": "Pul vermək üçün icazəniz yoxdur.",
+      "holdsNothing": "üzərində pul yoxdur",
+      "holdsSum": "üzərində {sum} var",
+      "weOweSum": "ona {sum} borcluyuq",
+      "totals": {
+        "given": "Verilib",
+        "spent": "Xərclənib",
+        "back": "Qaytarılıb"
+      },
+      "story": "Nələr olub?",
+      "nothingYet": "Hələ heç nə olmayıb.",
+      "did": {
+        "given": "Kassadan verildi",
+        "givenBank": "Hesabdan verildi",
+        "back": "Kassaya qaytardı",
+        "backBank": "Hesaba qaytardı",
+        "report": "Hesabat",
+        "entry": "Mühasibin yazılışı"
+      },
+      "thenHeld": "sonra {sum}",
+      "thenOwed": "sonra borcumuz {sum}",
+      "states": {
+        "draft": "bitməyib",
+        "posted": "qəbul edilib",
+        "marked": "silinib"
+      },
+      "whoseReport": "Kim hesabat verir?",
+      "whoseReportText": "Pulu kimə vermisinizsə, onu seçin.",
+      "reportTitle": "{name} pulu nəyə xərcləyib?",
+      "reportOf": "{number} nömrəli hesabat, {day}",
+      "wasGiven": "{day} {sum} verilib",
+      "neverGiven": "Ona pul verilməyib: öz pulundan xərcləyibsə, borcumuz yaranacaq.",
+      "closed": "{day} gününə qədər dövr bağlıdır, hesabatı dəyişmək olmaz.",
+      "adds": {
+        "goods": {
+          "name": "Mal alıb",
+          "text": "anbara girəcək"
+        },
+        "expenses": {
+          "name": "Xərc edib",
+          "text": "yol, otel, yemək"
+        },
+        "debts": {
+          "name": "Təchizatçıya ödəyib",
+          "text": "borcumuz azalacaq"
+        }
+      },
+      "noRows": "Çekləri bir-bir yazın: mal, xərc və ya təchizatçıya ödəniş.",
+      "rows": {
+        "goods": "Mal",
+        "debts": "Təchizatçı"
+      },
+      "spent": {
+        "fuel": "Yanacaq",
+        "transport": "Yol",
+        "hotel": "Otel",
+        "food": "Yemək",
+        "office": "Ofis üçün",
+        "repair": "Təmir",
+        "other": "Digər"
+      },
+      "paperNo": "çek № {number}",
+      "toStock": "anbara girəcək",
+      "onStock": "anbardadır",
+      "debtFalls": "borcumuz azalacaq",
+      "paidInvoice": "№ {number} qaiməsinə {sum}",
+      "paidAdvance": "avans {sum}",
+      "vatLost": "{sum} ƏDV xərcə gedir",
+      "findGoods": "Hansı mal?",
+      "other": "Başqası",
+      "onWhat": "Nəyə xərcləyib?",
+      "quantity": "Neçə? ({unit})",
+      "paidSum": "Neçəyə? (₼)",
+      "paperAsk": "Çekin nömrəsi",
+      "nameAsk": "Çekdə nə yazılıb?",
+      "hasVat": "Çekdə ƏDV var",
+      "vatGoes": "{sum} ƏDV əvəzləşdirilmir, xərcə yazılır.",
+      "vatWhy": "Əməkdaşın aldığı malın ƏDV-si əvəzləşdirilmir.",
+      "whose": "Bu, kimin xərcidir?",
+      "places": {
+        "office": "Ofisin",
+        "sales": "Satışın",
+        "making": "Sexin"
+      },
+      "accounts": "Hesablar",
+      "account": "Xərc hesabı",
+      "article": "Xərc maddəsi",
+      "articleUsual": "adi maddə",
+      "remove": "Sil",
+      "done": "Hazırdır",
+      "whichWarehouse": "Mal hansı anbara gəlib?",
+      "reportDay": "Hesabatın günü",
+      "comment": "Qeyd",
+      "cameTo": "Mal «{warehouse}» anbarındadır",
+      "spentSum": "xərclənib {sum}",
+      "hadSum": "üzərində {sum} idi",
+      "leftSum": "Qalıb",
+      "overspent": "Öz pulundan",
+      "vatAll": "O cümlədən {sum} ƏDV xərcə gedir.",
+      "whatOfRest": "Qalan pul nə olur?",
+      "whatOfOver": "Öz pulunu qaytarırıq?",
+      "rest": {
+        "left": {
+          "cash": {
+            "name": "Kassaya qaytardı",
+            "text": "kassa artacaq"
+          },
+          "stays": {
+            "name": "Onda qalır",
+            "text": "növbəti dəfəyə"
+          }
+        },
+        "over": {
+          "cash": {
+            "name": "Kassadan verdik",
+            "text": "hesablaşdıq"
+          },
+          "stays": {
+            "name": "Sonra verərik",
+            "text": "borcumuz qalır"
+          }
+        }
+      },
+      "toAccount": "Hesaba qaytardı:",
+      "fromAccount": "Hesabdan göndərdik:",
+      "accept": "Hesabatı qəbul et",
+      "keep": "Hələlik saxla",
+      "saveChange": "Dəyişikliyi yaz",
+      "dontChange": "Dəyişmə",
+      "correct": "Düzəliş et",
+      "accepted": "Hesabat qəbul edildi",
+      "kept": "Saxlanıldı",
+      "undo": "Qəbulu ləğv et",
+      "delete": "Hesabatı sil",
+      "bringBack": "Geri qaytar",
+      "entries": "Uçota nə yazılıb?",
+      "problems": {
+        "personId": "Kimə olduğunu seçin",
+        "amount": "Məbləği yazın, məsələn 120,50",
+        "quantity": "Neçə olduğunu yazın",
+        "itemId": "Malı seçin",
+        "counterpartyId": "Kimə ödədiyini seçin",
+        "contractId": "Bu təchizatçının bir neçə müqaviləsi var: ödənişi «Bank» və ya «Kassa»dan yazın",
+        "warehouseId": "Anbarı seçin",
+        "lines": "Heç olmasa bir çek yazın"
+      }
     }
   },
   "erpSettings": {
@@ -56545,7 +56860,9 @@
       "ASSET_LEFT": "Bu avadanlıq artıq uçotda deyil. Əvvəlcə onu uçota qaytarın.",
       "ASSET_LEFT_EARLIER": "Bu gündən sonra onun köhnəlməsi artıq bağlanmış aylara yazılıb. Daha gec gün seçin və ya ayı açın.",
       "ASSET_WORN_ALREADY": "Köhnəlməsi artıq yazılıb, silmək olmaz. Əvvəlcə həmin ayı açın və ya «Sil və ya sat» seçin.",
-      "ASSET_SOLD": "Satış artıq keçirilib. Əvvəlcə satışı ləğv edin."
+      "ASSET_SOLD": "Satış artıq keçirilib. Əvvəlcə satışı ləğv edin.",
+      "PERSON_NOT_FOUND": "Bu əməkdaş tapılmadı. Səhifəni yeniləyin.",
+      "REPORT_FIELD": "Hesabatda nəsə çatmır: qırmızı ilə göstərilib."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },
@@ -56698,7 +57015,8 @@
       "month_operation": "Reqlament əməliyyatı",
       "production": "Növbə üzrə istehsalat hesabatı",
       "asset_in": "Əsas vəsaitin uçota alınması",
-      "asset_out": "Əsas vəsaitin silinməsi"
+      "asset_out": "Əsas vəsaitin silinməsi",
+      "expense_report": "Avans hesabatı"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -56796,7 +57114,15 @@
       "asset_wear": "Amortizasiyanın hesablanması",
       "asset_wearOff": "Amortizasiyanın silinməsi",
       "asset_rest": "Qalıq dəyərinin silinməsi",
-      "asset_back": "Əsas vəsaitin satışa verilməsi"
+      "asset_back": "Əsas vəsaitin satışa verilməsi",
+      "payment_accountable": "Təhtəlhesab məbləğin verilməsi",
+      "receipt_accountable": "Təhtəlhesab məbləğin qaytarılması",
+      "accountable_goods": "Təhtəlhesab şəxs vasitəsilə alınmış mallar",
+      "accountable_expense": "Avans hesabatı üzrə xərclər",
+      "accountable_vat": "Avans hesabatı üzrə ƏDV",
+      "accountable_vatLost": "Təyin edilmiş ƏDV-nin digər xərclərə yazılması",
+      "accountable_supplier": "Təhtəlhesab şəxs vasitəsilə təchizatçıya ödəniş",
+      "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -57142,7 +57468,8 @@
       "month_operation": "Reqlament əməliyyatı",
       "production": "Növbə üzrə istehsalat hesabatı",
       "asset_in": "Əsas vəsaitin uçota alınması",
-      "asset_out": "Əsas vəsaitin silinməsi"
+      "asset_out": "Əsas vəsaitin silinməsi",
+      "expense_report": "Avans hesabatı"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

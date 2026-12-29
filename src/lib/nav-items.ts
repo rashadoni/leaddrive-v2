@@ -36,7 +36,7 @@ import {
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, PiggyBank, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
-  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
+  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, HandCoins, Layers3, FileSignature, FileInput,
   MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, ShoppingBasket, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
@@ -541,6 +541,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/wages", icon: Banknote, tKey: "accountingWages", group: "Accounting", permissionScope: "accounting" },
   // ERP card 047h: what the company works with, and how it wears out.
   { module: "accounting", href: "/accounting/assets", icon: Hammer, tKey: "accountingAssets", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 047i: money given to employees, and what they did with it.
+  { module: "accounting", href: "/accounting/accountable", icon: HandCoins, tKey: "accountingAccountable", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },

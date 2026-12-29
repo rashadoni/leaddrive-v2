@@ -827,7 +827,8 @@
     "warehouseLabels": "Price labels with barcodes, from a receipt or by name",
     "warehouseReserved": "Goods promised to customers: whom, how much, until which day",
     "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer",
-    "accountingAssets": "What cars and machines are worth, and their wear"
+    "accountingAssets": "What cars and machines are worth, and their wear",
+    "accountingAccountable": "Who holds how much, and what it went for"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1511,7 +1512,8 @@
     "warehouseLabels": "Labels",
     "warehouseReserved": "Kept for whom?",
     "warehousePrices": "Prices",
-    "accountingAssets": "Equipment"
+    "accountingAssets": "Equipment",
+    "accountingAccountable": "Money with employees"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45026,6 +45028,21 @@
           "text": "Press “Write off or sell” on its card. What will change is said beforehand."
         },
         "trouble": "A mistake? Until the month is closed, the card has “It was a mistake, remove it” at the bottom. The per cent can be changed from any month."
+      },
+      "accountable": {
+        "one": {
+          "name": "Give the money",
+          "text": "Who, how much and from where: the cash desk or the account. It is no expense yet."
+        },
+        "two": {
+          "name": "Write the receipts",
+          "text": "When they are back, press “Take the report”. Goods come to the warehouse, fuel and the hotel go to expenses."
+        },
+        "three": {
+          "name": "What about the rest?",
+          "text": "It goes back or stays for the next time. If they spent their own, you see how much you owe."
+        },
+        "trouble": "A mistake? Open the report and press “Correct”: the warehouse, the expenses and the rest are counted again."
       }
     },
     "start": {
@@ -46358,7 +46375,8 @@
         "month_operation": "closing operation",
         "production": "output of the workshop",
         "asset_in": "equipment taken into the books",
-        "asset_out": "equipment written off"
+        "asset_out": "equipment written off",
+        "expense_report": "advance report"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46624,7 +46642,8 @@
         "receipt_correction": "{count, plural, one {# price change} other {# price changes}}",
         "production": "{count, plural, one {# output} other {# outputs}}",
         "asset_in": "{count, plural, one {# thing taken into the books} other {# things taken into the books}}",
-        "asset_out": "{count, plural, one {# thing taken off the books} other {# things taken off the books}}"
+        "asset_out": "{count, plural, one {# thing taken off the books} other {# things taken off the books}}",
+        "expense_report": "{count, plural, one {# advance report} other {# advance reports}}"
       }
     },
     "openingSums": {
@@ -46685,7 +46704,8 @@
         "month_operation": "What did this operation write to the books?",
         "production": "What did this output write into the books?",
         "asset_in": "How is this thing written in the books?",
-        "asset_out": "What was written when the thing left the books?"
+        "asset_out": "What was written when the thing left the books?",
+        "expense_report": "How is this report written in the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46714,7 +46734,8 @@
         "month_operation": "Closing operation",
         "production": "Output",
         "asset_in": "Taken into the books",
-        "asset_out": "Off the books"
+        "asset_out": "Off the books",
+        "expense_report": "Advance report"
       },
       "groups": {
         "sale_revenue": {
@@ -47031,6 +47052,46 @@
           "name": "Back on the warehouse",
           "short": "goods",
           "means": "to be sold, at what it is still worth"
+        },
+        "payment_accountable": {
+          "name": "Money given to an employee",
+          "short": "given",
+          "means": "the employee holds the money now"
+        },
+        "receipt_accountable": {
+          "name": "Money brought back",
+          "short": "brought back",
+          "means": "less is on hand now"
+        },
+        "accountable_goods": {
+          "name": "An employee bought goods",
+          "short": "goods",
+          "means": "the goods are here, less money is on hand"
+        },
+        "accountable_expense": {
+          "name": "An employee spent it",
+          "short": "expense",
+          "means": "the money went to expenses"
+        },
+        "accountable_vat": {
+          "name": "VAT of the receipt",
+          "short": "VAT",
+          "means": "the VAT inside the purchase"
+        },
+        "accountable_vatLost": {
+          "name": "The VAT went to expenses",
+          "short": "VAT expensed",
+          "means": "VAT on an employee's purchase is not taken back"
+        },
+        "accountable_supplier": {
+          "name": "An employee paid our debt",
+          "short": "debt paid",
+          "means": "we owe the supplier less"
+        },
+        "accountable_supplierAdvance": {
+          "name": "An employee paid ahead",
+          "short": "advance",
+          "means": "the supplier owes us now"
         }
       },
       "budget": {
@@ -47164,7 +47225,15 @@
         "asset_wear": "Depreciation",
         "asset_wearOff": "Depreciation written off",
         "asset_rest": "Residual value written off",
-        "asset_back": "Fixed asset given for sale"
+        "asset_back": "Fixed asset given for sale",
+        "payment_accountable": "Money given on account",
+        "receipt_accountable": "Unspent money returned",
+        "accountable_goods": "Goods bought by an employee",
+        "accountable_expense": "Expenses of the advance report",
+        "accountable_vat": "VAT of the advance report",
+        "accountable_vatLost": "VAT charged to other expenses",
+        "accountable_supplier": "Supplier paid by an employee",
+        "accountable_supplierAdvance": "Advance to a supplier by an employee"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47529,7 +47598,8 @@
         "month_operation": "Closing operation taken back",
         "production": "Output reversed",
         "asset_in": "Taking into the books reversed",
-        "asset_out": "Writing off reversed"
+        "asset_out": "Writing off reversed",
+        "expense_report": "Advance report reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -47555,7 +47625,8 @@
         "month_operation": "Closing operation taken back",
         "production": "Output reversed",
         "asset_in": "Taking into the books reversed",
-        "asset_out": "Writing off reversed"
+        "asset_out": "Writing off reversed",
+        "expense_report": "Advance report reversed"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47865,7 +47936,8 @@
         "month_operation": "The month was closed",
         "production": "finished goods came from the workshop",
         "asset_in": "a thing was taken into the books",
-        "asset_out": "a thing left the books"
+        "asset_out": "a thing left the books",
+        "expense_report": "an employee accounted for the money"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -48125,7 +48197,9 @@
         "bank_fee": "Bank fee",
         "other_out": "Other payment",
         "from_bank": "Cash taken from the bank",
-        "to_bank": "Cash paid into the bank"
+        "to_bank": "Cash paid into the bank",
+        "accountable_given": "Transfer to an accountable person",
+        "accountable_back": "Return from an accountable person"
       },
       "journal": {
         "back": "Accounting",
@@ -48232,7 +48306,8 @@
       },
       "operationsOfCash": {
         "customer_refund": "Refund to a buyer",
-        "other_out": "Other expense"
+        "other_out": "Other expense",
+        "accountable_given": "Given to an accountable person"
       }
     },
     "payment": {
@@ -48296,6 +48371,10 @@
           "other_out": {
             "name": "Another expense",
             "text": "You choose the account yourself"
+          },
+          "accountable_given": {
+            "name": "To an employee",
+            "text": "For a trip, for goods, for the office"
           }
         },
         "bank_in": {
@@ -48322,6 +48401,10 @@
           "other_in": {
             "name": "Other income",
             "text": "You choose the account yourself"
+          },
+          "accountable_back": {
+            "name": "An employee brought back",
+            "text": "What was not spent"
           }
         },
         "cash_in": {
@@ -48332,6 +48415,10 @@
           "from_bank": {
             "name": "Withdrawn from the bank",
             "text": "The money goes from the account to the cash desk"
+          },
+          "accountable_back": {
+            "name": "An employee brought back",
+            "text": "What was not spent"
           }
         },
         "cash_out": {
@@ -48350,6 +48437,10 @@
           "other_out": {
             "name": "Another expense",
             "text": "You choose the account yourself"
+          },
+          "accountable_given": {
+            "name": "To an employee",
+            "text": "For a trip, for goods, for the office"
           }
         }
       },
@@ -48362,7 +48453,8 @@
           "bank_fee": "Bank fee",
           "customer_refund": "Refund to a buyer",
           "other_settlement": "Other settlement",
-          "other_out": "Other payment"
+          "other_out": "Other payment",
+          "accountable_given": "Money to an employee"
         },
         "bank_in": {
           "customer_payment": "A buyer paid",
@@ -48370,17 +48462,20 @@
           "from_own_account": "Transfer from another account",
           "cash_deposit": "Cash paid in from the cash desk",
           "other_settlement": "Other settlement",
-          "other_in": "Other receipt"
+          "other_in": "Other receipt",
+          "accountable_back": "Money back from an employee"
         },
         "cash_in": {
           "customer_payment": "A buyer paid in cash",
-          "from_bank": "Cash taken from the bank"
+          "from_bank": "Cash taken from the bank",
+          "accountable_back": "Money back from an employee"
         },
         "cash_out": {
           "supplier_payment": "Cash payment to a supplier",
           "to_bank": "Cash taken to the bank",
           "customer_refund": "Refund to a buyer",
-          "other_out": "Other expense"
+          "other_out": "Other expense",
+          "accountable_given": "Money to an employee"
         }
       },
       "twins": {
@@ -48543,7 +48638,8 @@
         "otherBankAccountId": "Choose the second account",
         "sameAccount": "This is the same account: choose another",
         "costAccount": "Choose the account",
-        "depositAccount": "Choose the VAT deposit account"
+        "depositAccount": "Choose the VAT deposit account",
+        "personId": "Choose the employee"
       },
       "sheet": {
         "creating": "{document} (new)",
@@ -48604,7 +48700,9 @@
         },
         "document": "Document",
         "chooseDocument": "Choose the document",
-        "depositAccount": "VAT deposit account"
+        "depositAccount": "VAT deposit account",
+        "employee": "Accountable person",
+        "chooseEmployee": "Choose"
       },
       "contractNamed": "Contract {name}",
       "ratesRight": "Yes, the rates are right",
@@ -48650,7 +48748,9 @@
       "written": "What was written to the books?",
       "inBooks": "For the accountant",
       "noDeposit": "The VAT deposit account is not entered yet.",
-      "fromDepositAccount": "{sum} will leave account {account}"
+      "fromDepositAccount": "{sum} will leave account {account}",
+      "whichEmployee": "To whom?",
+      "whichEmployeeBack": "Who brought it back?"
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -52335,6 +52435,221 @@
       "saleNext": "An ordinary sale opens next. Sold for more than {sum}, it is a profit.",
       "takeOff": "Write off",
       "toSale": "On to the sale"
+    },
+    "accountable": {
+      "name": "Money with employees",
+      "title": "Employees hold {sum} of our money",
+      "titleOwed": "We owe employees {sum}",
+      "means": "You give money, the employee brings the receipts and gives the rest back.",
+      "give": "Give money",
+      "since": "{days, plural, =0 {given today} =1 {given yesterday} other {given # days ago}}",
+      "ownMoney": "own money was spent",
+      "holds": "on hand",
+      "weOwe": "we owe",
+      "takeReport": "Take the report",
+      "payHim": "Pay it back",
+      "finishReport": "Finish the report",
+      "clear": "All settled:",
+      "none": "No money has been given yet",
+      "allClear": "Nobody holds our money now",
+      "noneText": "When you give money for a trip, for goods or for the office, write it here. You will always see who has it, what it went for and how much is left.",
+      "example": {
+        "name": "An example",
+        "given": "Given to Elchin for a trip",
+        "givenSum": "500 ₼",
+        "spent": "Fuel and a hotel, by receipts",
+        "spentSum": "423.50 ₼",
+        "back": "Gave the rest back",
+        "backSum": "76.50 ₼"
+      },
+      "someoneElse": "Someone else",
+      "newPerson": "The other person's name",
+      "firstPerson": "To whom? Write the name",
+      "personHint": "First and last name",
+      "addPerson": "Add",
+      "fromProgram": "Already in the program:",
+      "giveTitle": "Who gets the money?",
+      "backTitle": "Who brings money back?",
+      "ofWhom": "From which company?",
+      "howMuch": "How much?",
+      "howMuchBack": "How much came back?",
+      "allOfIt": "All of it: {sum}",
+      "whereFrom": "From where?",
+      "whereTo": "Where to?",
+      "fromCash": "From the cash desk",
+      "toCash": "To the cash desk",
+      "cashDesk": "Cash desk",
+      "nowThere": "now {sum}",
+      "whatFor": "What for?",
+      "purposes": {
+        "trip": "Trip and hotel",
+        "goods": "To buy goods",
+        "office": "For the office"
+      },
+      "purposeHint": "in your own words, not required",
+      "day": "Day",
+      "whatChanges": "What will change?",
+      "willHold": "will be on hand",
+      "willOwe": "we will still owe",
+      "willLeft": "will be left",
+      "willGrow": "will be there",
+      "pickPerson": "Choose who gets it.",
+      "giveMeans": "It is no expense yet: the money simply stands under {name}. It becomes one when the receipts come.",
+      "owedMeans": "This pays back their own money: the receipts are taken already.",
+      "backMeans": "Money brought back is no expense.",
+      "he": "the employee",
+      "giveSum": "Give {sum}",
+      "backSum": "Take {sum}",
+      "backIt": "Money comes back",
+      "giveMore": "Give more",
+      "given": "{name}: {sum} given",
+      "cameBack": "{name}: {sum} came back",
+      "readOnly": "You may not give money.",
+      "holdsNothing": "no money on hand",
+      "holdsSum": "{sum} on hand",
+      "weOweSum": "we owe {sum}",
+      "totals": {
+        "given": "Given",
+        "spent": "Spent",
+        "back": "Brought back"
+      },
+      "story": "What happened?",
+      "nothingYet": "Nothing has happened yet.",
+      "did": {
+        "given": "Given from the cash desk",
+        "givenBank": "Sent from the account",
+        "back": "Back to the cash desk",
+        "backBank": "Back to the account",
+        "report": "Report",
+        "entry": "An accountant's entry"
+      },
+      "thenHeld": "then {sum}",
+      "thenOwed": "then we owed {sum}",
+      "states": {
+        "draft": "not finished",
+        "posted": "taken",
+        "marked": "deleted"
+      },
+      "whoseReport": "Whose report is it?",
+      "whoseReportText": "Choose who got the money.",
+      "reportTitle": "What did {name} spend the money on?",
+      "reportOf": "Report No. {number}, {day}",
+      "wasGiven": "{sum} given {day}",
+      "neverGiven": "No money was given: if it was their own, we will owe it.",
+      "closed": "The period is closed up to {day}, the report does not change.",
+      "adds": {
+        "goods": {
+          "name": "Bought goods",
+          "text": "comes to the warehouse"
+        },
+        "expenses": {
+          "name": "Spent it",
+          "text": "trip, hotel, food"
+        },
+        "debts": {
+          "name": "Paid a supplier",
+          "text": "our debt gets smaller"
+        }
+      },
+      "noRows": "Write the receipts one by one: goods, an expense or a supplier paid.",
+      "rows": {
+        "goods": "Goods",
+        "debts": "Supplier"
+      },
+      "spent": {
+        "fuel": "Fuel",
+        "transport": "Transport",
+        "hotel": "Hotel",
+        "food": "Food",
+        "office": "Office",
+        "repair": "Repair",
+        "other": "Other"
+      },
+      "paperNo": "receipt No. {number}",
+      "toStock": "comes to the warehouse",
+      "onStock": "on the warehouse",
+      "debtFalls": "our debt gets smaller",
+      "paidInvoice": "{sum} for invoice No. {number}",
+      "paidAdvance": "advance {sum}",
+      "vatLost": "VAT {sum} goes to expenses",
+      "findGoods": "Which goods?",
+      "other": "Another",
+      "onWhat": "What was it spent on?",
+      "quantity": "How many? ({unit})",
+      "paidSum": "For how much? (₼)",
+      "paperAsk": "Receipt number",
+      "nameAsk": "What does the receipt say?",
+      "hasVat": "The receipt has VAT",
+      "vatGoes": "VAT {sum} is not taken back, it goes to expenses.",
+      "vatWhy": "VAT on what an employee bought is not taken back.",
+      "whose": "Whose expense is it?",
+      "places": {
+        "office": "The office",
+        "sales": "Sales",
+        "making": "The workshop"
+      },
+      "accounts": "Accounts",
+      "account": "Account of the expense",
+      "article": "Cost item",
+      "articleUsual": "the usual one",
+      "remove": "Remove",
+      "done": "Done",
+      "whichWarehouse": "To which warehouse?",
+      "reportDay": "Day of the report",
+      "comment": "Note",
+      "cameTo": "The goods are on “{warehouse}”",
+      "spentSum": "spent {sum}",
+      "hadSum": "had {sum}",
+      "leftSum": "Left",
+      "overspent": "Own money",
+      "vatAll": "VAT of {sum} in it goes to expenses.",
+      "whatOfRest": "What about the rest?",
+      "whatOfOver": "Do we pay it back?",
+      "rest": {
+        "left": {
+          "cash": {
+            "name": "Back to the cash desk",
+            "text": "the cash desk grows"
+          },
+          "stays": {
+            "name": "Stays on hand",
+            "text": "for the next time"
+          }
+        },
+        "over": {
+          "cash": {
+            "name": "Paid from the cash desk",
+            "text": "all settled"
+          },
+          "stays": {
+            "name": "Later",
+            "text": "we owe it"
+          }
+        }
+      },
+      "toAccount": "Sent to the account:",
+      "fromAccount": "Sent from the account:",
+      "accept": "Take the report",
+      "keep": "Keep for now",
+      "saveChange": "Save the changes",
+      "dontChange": "Leave as it was",
+      "correct": "Correct",
+      "accepted": "The report is taken",
+      "kept": "Saved",
+      "undo": "Take it back",
+      "delete": "Delete the report",
+      "bringBack": "Bring back",
+      "entries": "What is in the books?",
+      "problems": {
+        "personId": "Choose who it is",
+        "amount": "Write the sum, for example 120.50",
+        "quantity": "Write how many",
+        "itemId": "Choose the goods",
+        "counterpartyId": "Choose who was paid",
+        "contractId": "This supplier has several contracts: write the payment in Bank or Cash",
+        "warehouseId": "Choose the warehouse",
+        "lines": "Write at least one receipt"
+      }
     }
   },
   "erpSettings": {
@@ -56549,7 +56864,9 @@
       "ASSET_LEFT": "This thing is off the books already. Bring it back first.",
       "ASSET_LEFT_EARLIER": "Its wear is written in closed months after that day. Choose a later day or open the month.",
       "ASSET_WORN_ALREADY": "Its wear is written already, it cannot just be removed. Open that month or choose “Write off or sell”.",
-      "ASSET_SOLD": "The sale is posted already. Cancel it first."
+      "ASSET_SOLD": "The sale is posted already. Cancel it first.",
+      "PERSON_NOT_FOUND": "This person is not here. Reload the page.",
+      "REPORT_FIELD": "Something is missing in the report: it is marked in red."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -56702,7 +57019,8 @@
       "month_operation": "Closing operation",
       "production": "Shift production report",
       "asset_in": "Fixed asset taken into the books",
-      "asset_out": "Fixed asset taken off the books"
+      "asset_out": "Fixed asset taken off the books",
+      "expense_report": "Advance report"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -56800,7 +57118,15 @@
       "asset_wear": "Depreciation",
       "asset_wearOff": "Depreciation written off",
       "asset_rest": "Residual value written off",
-      "asset_back": "Fixed asset given for sale"
+      "asset_back": "Fixed asset given for sale",
+      "payment_accountable": "Money given on account",
+      "receipt_accountable": "Unspent money returned",
+      "accountable_goods": "Goods bought by an employee",
+      "accountable_expense": "Expenses of the advance report",
+      "accountable_vat": "VAT of the advance report",
+      "accountable_vatLost": "VAT charged to other expenses",
+      "accountable_supplier": "Supplier paid by an employee",
+      "accountable_supplierAdvance": "Advance to a supplier by an employee"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -57146,7 +57472,8 @@
       "month_operation": "Closing operation",
       "production": "Shift production report",
       "asset_in": "Fixed asset taken into the books",
-      "asset_out": "Fixed asset taken off the books"
+      "asset_out": "Fixed asset taken off the books",
+      "expense_report": "Advance report"
     },
     "operations": {
       "goods": "Goods (invoice)",

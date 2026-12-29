@@ -189,7 +189,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   })
 
   it("u3-D-10: the kinds of «Списание с расчетного счета» — a transfer to our other account is there when there is one; a kind of another document is refused", async () => {
-    expect(MONEY_OPERATIONS.bank_out).toEqual(["supplier_payment", "customer_refund", "tax", "other_settlement", "own_transfer", "cash_withdrawal", "bank_fee", "other_out"])
+    expect(MONEY_OPERATIONS.bank_out).toEqual(["supplier_payment", "customer_refund", "tax", "other_settlement", "own_transfer", "cash_withdrawal", "accountable_given", "bank_fee", "other_out"])
     expect([offeredOperations("bank_out", 1).includes("own_transfer"), offeredOperations("bank_out", 2).includes("own_transfer"), offeredOperations("bank_in", 1).includes("from_own_account")]).toEqual([false, true, false])
     as("accountant")
     expect(await refusal(send("bank_out", { operation: "customer_payment" }))).toEqual([400, "INVALID", "operation"])
@@ -207,7 +207,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
 
   it("u3-D-11: the kinds of the other three; the twin of a document that moves the money moves none itself", async () => {
     expect([MONEY_OPERATIONS.bank_in, MONEY_OPERATIONS.cash_out, MONEY_OPERATIONS.cash_in]).toEqual([
-      ["customer_payment", "supplier_refund", "other_settlement", "from_own_account", "cash_deposit", "other_in"], ["supplier_payment", "customer_refund", "to_bank", "other_out"], ["customer_payment", "from_bank"],
+      ["customer_payment", "supplier_refund", "other_settlement", "from_own_account", "cash_deposit", "accountable_back", "other_in"], ["supplier_payment", "customer_refund", "to_bank", "accountable_given", "other_out"], ["customer_payment", "from_bank", "accountable_back"],
     ])
     as("accountant")
     const before = await money()
@@ -227,10 +227,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u3-D-12: the kinds are called in Azerbaijani as the program calls them", () => {
     const az = JSON.parse(readFileSync("messages/az.json", "utf8")).erpWork
     const named = (kind: MoneyKind) => MONEY_OPERATIONS[kind].map((operation: MoneyOperation) => (kind.startsWith("cash") && az.money.operationsOfCash[operation]) || az.money.operations[operation])
-    expect(named("bank_in")).toEqual(["Alıcıdan ödəniş", "Satıcıdan qaytarılan", "Kontraqentlərlə digər hesablaşmalar", "Digər hesabdan köçürmə", "Nağd ödəmə", "Digər mədaxil"])
-    expect(named("bank_out")).toEqual(["Tədarükçüyə ödəniş", "Alıcıya qaytarmaq", "Verginin ödənişi", "Kontraqentlərlə digər hesablaşmalar", "Təşkilatın digər hesabına köçürmə", "Nağd pulun çıxarılması", "Bankın komissiyası", "Digər silinmələr"])
-    expect(named("cash_in")).toEqual(["Alıcıdan ödəniş", "Bankdan nağd pulun alınması"])
-    expect(named("cash_out")).toEqual(["Tədarükçüyə ödəniş", "Alıcıya qaytarılma", "Banka nağd pulun verilməsi", "Vasitəli xərc"])
+    expect(named("bank_in")).toEqual(["Alıcıdan ödəniş", "Satıcıdan qaytarılan", "Kontraqentlərlə digər hesablaşmalar", "Digər hesabdan köçürmə", "Nağd ödəmə", "Təhtəlhesab şəxsdən qaytarma", "Digər mədaxil"])
+    expect(named("bank_out")).toEqual(["Tədarükçüyə ödəniş", "Alıcıya qaytarmaq", "Verginin ödənişi", "Kontraqentlərlə digər hesablaşmalar", "Təşkilatın digər hesabına köçürmə", "Nağd pulun çıxarılması", "Təhtəlhesab şəxsə köçürmə", "Bankın komissiyası", "Digər silinmələr"])
+    expect(named("cash_in")).toEqual(["Alıcıdan ödəniş", "Bankdan nağd pulun alınması", "Təhtəlhesab şəxsdən qaytarma"])
+    expect(named("cash_out")).toEqual(["Tədarükçüyə ödəniş", "Alıcıya qaytarılma", "Banka nağd pulun verilməsi", "Təhtəlhesab şəxsə qaytarılma", "Vasitəli xərc"])
     expect(az.payment.documents).toEqual({ bank_in: "Hesablaşma hesabına daxilolma", bank_out: "Hesablaşma hesabından xaricolma", cash_in: "Nağd pulların daxil olması", cash_out: "Nağd pulların verilməsi" })
   })
 

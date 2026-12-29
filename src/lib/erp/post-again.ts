@@ -4,9 +4,10 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { pressReport } from "@/lib/erp/accountable-store"
 import { postAssetAgain } from "@/lib/erp/assets-store"
 import { postDocument } from "@/lib/erp/documents-store"
-import { ASSET_IN_KIND, ASSET_OUT_KIND, isReturnKind, PRODUCTION_KIND, STOCK_DIRECTION, type BookKind, type DocumentKind, type StockKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND, isReturnKind, PRODUCTION_KIND, STOCK_DIRECTION, type BookKind, type DocumentKind, type StockKind } from "@/lib/erp/documents"
 import { asClosing } from "@/lib/erp/document-writes"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { repeatReversalsOf } from "@/lib/erp/operations-store"
@@ -14,7 +15,7 @@ import { pressProduction } from "@/lib/erp/production-store"
 import { pressReturn } from "@/lib/erp/returns-store"
 
 /** Whatever brings goods, takes them or changes what they cost. */
-export const COSTED_KINDS: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as StockKind[]), "receipt_correction", PRODUCTION_KIND, ASSET_IN_KIND, ASSET_OUT_KIND]
+export const COSTED_KINDS: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as StockKind[]), "receipt_correction", PRODUCTION_KIND, ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND]
 const AT_ONCE = 25
 
 /** Where the count has come to: the last document counted. `takes` — its place within a second; a count begun before the workshop was here says true or false. */
@@ -23,7 +24,7 @@ export interface CountedTo { date: string; takes: number | boolean; id: string }
 export interface Refused { id: string; kind: BookKind; number: string; date: string; code: string }
 
 /** Of one second, what brings goods is before what takes them, and the workshop — which does both — between them (card 047a). */
-const TAKES = Prisma.sql`(CASE WHEN d."kind" IN ('receipt', 'surplus', 'opening', 'asset_out') THEN 0 WHEN d."kind" = 'production' THEN 1 ELSE 2 END)`
+const TAKES = Prisma.sql`(CASE WHEN d."kind" IN ('receipt', 'surplus', 'opening', 'asset_out', 'expense_report') THEN 0 WHEN d."kind" = 'production' THEN 1 ELSE 2 END)`
 
 /** The next documents after `after` among those `where` names — a condition on "erp_documents" d. */
 export async function postAgain(orgId: string, userId: string, where: Prisma.Sql, after: CountedTo | null): Promise<{ ids: string[]; done: number; left: number; next: CountedTo | null; failed: Refused[] }> {
@@ -40,6 +41,7 @@ export async function postAgain(orgId: string, userId: string, where: Prisma.Sql
         if (row.kind === PRODUCTION_KIND) await pressProduction(orgId, userId, row.id, "post")
         else if (isReturnKind(row.kind)) await pressReturn(orgId, userId, row.kind, row.id, "post")
         else if (row.kind === ASSET_IN_KIND || row.kind === ASSET_OUT_KIND) await postAssetAgain(orgId, userId, row.id)
+        else if (row.kind === EXPENSE_REPORT_KIND) await pressReport(orgId, userId, row.id, "post")
         else await postDocument(orgId, userId, row.kind as DocumentKind, row.id)
         // Its storno takes back what the document has now.
         await repeatReversalsOf(orgId, userId, row.id)

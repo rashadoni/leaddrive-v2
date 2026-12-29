@@ -43,7 +43,7 @@ function figuresOn(book: readonly BookDay[], asked: readonly string[]): DayFigur
 }
 
 interface HeadRow {
-  id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; purpose: string; counterpartyId: string | null
+  id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; purpose: string; counterpartyId: string | null; personId: string | null
   paperNumber: string; paperDate: Date | null; bankAccountId: string | null; otherBankAccountId: string | null; legalEntityId: string; vatFromDeposit: boolean
 }
 const nameOf = async (rows: Promise<{ id: string; name: string }[]>) => new Map((await rows).map((one) => [one.id, one.name]))
@@ -63,7 +63,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
         ...(filter.day ? { date: { gte: new Date(`${filter.day}T00:00:00.000Z`), lte: new Date(`${filter.day}T23:59:59.000Z`) } } : {}),
       },
       orderBy: [{ date: "desc" }, { number: "desc" }], take: MONEY_LIST_LIMIT + 1,
-      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, otherBankAccountId: true, legalEntityId: true, vatFromDeposit: true },
+      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, personId: true, paperNumber: true, paperDate: true, bankAccountId: true, otherBankAccountId: true, legalEntityId: true, vatFromDeposit: true },
     }),
     bookDays(orgId, journal, filter),
     organizationNow(orgId),
@@ -79,13 +79,15 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
     if (!filter.bankAccountId || !divided.includes(row)) return { amount: whole }
     return { amount: partOn(filter.bankAccountId, { ...row, kind: row.kind as MoneyKind, amount: whole }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(units(one.amount)) }))), whole }
   }
-  const [parties, entities] = await Promise.all([
+  const [parties, entities, people] = await Promise.all([
     nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(met.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),
     nameOf(prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } })),
+    // Money given to an employee stands in the journal by his name (card 047i).
+    nameOf(prisma.erpPerson.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.personId)) } }, select: { id: true, name: true } })),
   ])
   const rows: MoneyRow[] = shown.map((row) => ({
     id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date), state: row.state as MoneyRow["state"], operation: row.operation as MoneyOperation, ...here(row),
-    purpose: row.purpose, counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? parties.get(row.counterpartyId) ?? "" : "", paperNumber: row.paperNumber, paperDate: isoDay(row.paperDate),
+    purpose: row.purpose, counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? parties.get(row.counterpartyId) ?? "" : row.personId ? people.get(row.personId) ?? "" : "", paperNumber: row.paperNumber, paperDate: isoDay(row.paperDate),
     bankAccountId: row.bankAccountId, otherBankAccountId: row.otherBankAccountId, legalEntityId: row.legalEntityId, legalEntityName: entities.get(row.legalEntityId) ?? "",
   }))
   const today = now.slice(0, 10)

@@ -7,7 +7,7 @@ import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math
 import { BUDGET_VAT, factOf, type FactLine, type OpenVat, type VatLine } from "@/lib/erp/money-books"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
-import { DEPOSIT_VAT_ACCOUNT, depositShare, OPERATION_FORMS, settlementSide, takesFromDeposit, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
+import { ACCOUNTABLE_ACCOUNT, DEPOSIT_VAT_ACCOUNT, depositShare, OPERATION_FORMS, settlementSide, takesFromDeposit, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
 
 const toMoney = (text: string) => toUnits(text, SCALE.money)
 const positive = (text: string) => text.replace("-", "")
@@ -15,6 +15,8 @@ const positive = (text: string) => text.replace("-", "")
 export interface PaymentFactsAsked {
   kind: MoneyKind; operation: MoneyOperation; id: string; legalEntityId: string; date: string; amount: string
   bankAccountId: string | null; otherBankAccountId: string | null; moneyAccount: string | null; costAccount: string | null; costItemId: string | null; cashFlowItemId: string | null; vatDue: boolean
+  /** The employee it is given to or comes back from (card 047i). */
+  personId?: string | null
   /** «Списать НДС с депозитного счета», «Это оплата НДС» (rule D-31). */
   vatFromDeposit?: boolean; vatPayment?: boolean
   lines: readonly { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null; settlementDocumentId?: string | null }[]
@@ -64,6 +66,7 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
     return [factOf({ ...of, kind: "transfer.money", amount: asked.amount, cashFlowItemId: asked.cashFlowItemId ?? "", ...(into ? { placeId: other, otherPlaceId: place, account: asked.moneyAccount ?? "" } : { placeId: place, placeAccount: asked.moneyAccount ?? "", otherPlaceId: other, account: asked.costAccount ?? "" }) })]
   }
   const at = { placeId: place, placeAccount: asked.moneyAccount ?? "" }
+  if (form.person) return [factOf({ ...of, ...at, kind: into ? "receipt.accountable" : "payment.accountable", amount: asked.amount, account: asked.costAccount || ACCOUNTABLE_ACCOUNT, cashFlowItemId: asked.cashFlowItemId ?? "", otherDocumentId: asked.personId ?? "" })]
   if (form.counter) return [factOf({ ...of, ...at, kind: into ? "receipt.income" : "payment.expense", amount: asked.amount, account: asked.costAccount ?? "", costItemId: asked.costItemId ?? "", cashFlowItemId: asked.cashFlowItemId ?? "" })]
   const side = settlementSide(form.settles!)
   const plain = operation === "customer_payment" && asked.vatDue && !mode.split

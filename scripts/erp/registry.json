@@ -12446,7 +12446,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "104aeee094afe193cfd6ff99bd9df68088288269ee9bc31b0d4044a0c0ffa502",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "104aeee094afe193cfd6ff99bd9df68088288269ee9bc31b0d4044a0c0ffa502",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.1: money given to an employee stands on 244.01 by his name until he accounts for it",
+     "money given to employees, on a real Postgres u4-D-12.1: who holds money is seen by those who see costs, given by those who pay, and stays in its own company",
+     "«Деньги у сотрудников» u4-D-12.1: says who holds how much, since when, and whom the company owes; each has the one act that is due",
+     "«Выдать деньги» u4-D-12.1 u4-D-12.2: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk",
+     "one employee, and the books u4-D-12.1: his money from the first day: what was given, spent and brought back, and how much stood after each"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.2",
@@ -12457,7 +12473,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08db3cea638aa72871cbd1020512746b76e7050cdb8347f57063f8e1ebc24834",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "08db3cea638aa72871cbd1020512746b76e7050cdb8347f57063f8e1ebc24834",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.2: a person is written once — by his name, or as somebody of the program",
+     "«Выдать деньги» u4-D-12.1 u4-D-12.2: what will change is said before the press, and what goes to the books is an ordinary payment from the cash desk"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.3",
@@ -12468,7 +12497,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "39d7c3f31fcf67edc77a03acac00e5ee10a74837358e09316a573bb8a79e3909",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "39d7c3f31fcf67edc77a03acac00e5ee10a74837358e09316a573bb8a79e3909",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.3: what he bought comes to the warehouse as a batch of his report, at what it cost without VAT",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.4",
@@ -12479,7 +12522,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "edefbbf9bba14980b89d0292ad550683295594de7b84d8527f7033a6b553e495",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "edefbbf9bba14980b89d0292ad550683295594de7b84d8527f7033a6b553e495",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.4: each expense goes to whoever it was for, with its article"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.5",
@@ -12490,7 +12545,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bdbd7c85091d8d863ce2c4055d46f87f4f70ad12126d7d23477b97bfe82d81b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bdbd7c85091d8d863ce2c4055d46f87f4f70ad12126d7d23477b97bfe82d81b5",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.5: the VAT of what was bought through an employee is never taken: it goes to the costs the same day",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.6",
@@ -12501,7 +12570,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6cf071d68e51afc8e3654e729e08937860f93893aa2f1eb6cd38f6e8806cb9df",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6cf071d68e51afc8e3654e729e08937860f93893aa2f1eb6cd38f6e8806cb9df",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.6: what is left goes back to the cash desk, and what he spent of his own is given to him — once, however often the button is pressed",
+     "«Принять отчёт» u4-D-12.3 u4-D-12.5 u4-D-12.6: receipts one by one — the sum, the VAT that goes to expenses and what is left are counted as they are typed",
+     "one employee, and the books u4-D-12.3 u4-D-12.5 u4-D-12.6: «Что записано в учёт» tells the entries of the report in plain words"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.7",
@@ -12512,7 +12595,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "529eb0cee9175cd605684c8ba64a71ac810071c1a36e18dac10194d53c153425",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "529eb0cee9175cd605684c8ba64a71ac810071c1a36e18dac10194d53c153425",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.7: a supplier he paid is owed less — the oldest invoice first — and what is over is an advance",
+     "«Выдать деньги» u4-D-12.7: who spent their own money is paid exactly that, in one press",
+     "«Принять отчёт» u4-D-12.7: spent more than was given — the difference is what the company owes, and it is asked whether to pay it now"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-12.8",
@@ -12523,7 +12620,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
+    "date": "2026-12-29",
+    "card": "047i",
+    "branch": "erp/047i-money-given-to-employees",
+    "kind": "tests",
+    "tests": [
+     "money given to employees, on a real Postgres u4-D-12.8: a report is corrected, taken back and marked as every document is; a closed day keeps it",
+     "«Принять отчёт» u4-D-12.8: a report that is taken stands as text; it is corrected in place with its own version, and what is in the books is one press away"
+    ],
+    "run_id": "52448401189",
+    "sha": "b9d8fb6e89a3bc5e9fe7d909693ff3c0900e9dc9"
+   }
   },
   {
    "id": "D-13.1",

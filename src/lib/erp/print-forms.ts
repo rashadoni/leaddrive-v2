@@ -72,7 +72,7 @@ export function cashOrderSheet(card: PaymentCard, organization: PrintParty, sign
     form, title, organization, stamp: words.stamp,
     accounts: { debit: { word: words.debit, code: account.debit }, credit: { word: words.credit, code: account.credit }, amount: { word: words.amount, figure: cashFigure(card.amount) } },
     lines: [
-      { word: form === "cashIn" ? words.from : words.to, text: card.orderWords.person.trim() || card.counterpartyName || bank }, { word: words.basis, text: basis }, { word: words.sum, text: sumInWords(card.amount, language) },
+      { word: form === "cashIn" ? words.from : words.to, text: card.orderWords.person.trim() || card.counterpartyName || card.personName || bank }, { word: words.basis, text: basis }, { word: words.sum, text: sumInWords(card.amount, language) },
       ...(/[1-9]/.test(vat) ? [{ word: words.vat, text: formatFigure(vat, SCALE.money) }] : []), { word: words.attached, text: card.orderWords.attached.trim() },
     ],
     signs: form === "cashIn" ? [accountant, { word: words.cashierTook, name: name("cashier") }] : [{ word: words.director, name: name("director") }, accountant, { word: words.got, name: "" }, { word: words.cashierGave, name: name("cashier") }],

@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Pencil, Search, Trash2, Undo2 } from "lucide-react"
+import { PersonPick } from "@/components/erp/accountable-parts"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { AccountPills, AccountWays, ChartChoice, DepositHint, GO, manat, OPERATION_DRAWING, PaymentChange, PaymentContract, PaymentPaper, PlaceShare, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
 import { isSum, paymentPage, type FormField, type PaymentWork } from "@/components/erp/payment-state"
@@ -198,6 +199,13 @@ function ForStep({ work }: { work: PaymentWork }) {
       </>
     )
   }
+  if (op.person) return (
+    <>
+      <Question>{t(into ? "whichEmployeeBack" : "whichEmployee")}</Question>
+      <PersonPick people={work.start.people} users={work.start.users} value={form.personId} onPick={(one) => work.change({ personId: one.id, personName: one.name })} wrong={has("personId") ? t("problems.personId") : ""} />
+      <Question second>{t(into ? "howMuchCame" : "howMuch")}</Question><Sum work={work} />
+    </>
+  )
   return (
     <>
       <Question>{t(into ? "howMuchCame" : "howMuch")}</Question><Sum work={work} />
@@ -467,6 +475,7 @@ function CheckStep({ work, onGo }: { work: PaymentWork; onGo: (step: PayStep) =>
       <Question>{steps("right")}</Question>
       <dl className="divide-y" data-testid="payment-facts">
         {form.counterpartyId && fact(t(into ? "payer" : "payee"), form.counterpartyName, true, "fact-party")}
+        {work.op?.person && fact(t(into ? "payer" : "payee"), form.personName, true, "fact-person")}
         {operation === "customer_payment" && form.invoice && fact(t("crm.name"), form.invoice.number, true, "fact-invoice")}
         {settles && settles !== "other" && repaid.length > 0 && fact(t("whatFor"), repaid.map((one) => { const document = documentOf(one.documentId); return <span key={`${one.documentId}-${one.debtKind}`} className="block">{one.documentId === null ? t(one.debtKind === "advance" ? "advance" : "openDebt") : document ? glance(document) : "—"}: {manat(one.amount.replace("-", ""))}</span> }), true, "fact-for")}
         {counter && work.op?.counter && fact(t(into ? "whatFrom" : "whatFor"), `${counter.code} · ${counter.name}`, true, "fact-counter")}

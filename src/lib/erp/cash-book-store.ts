@@ -33,15 +33,16 @@ export async function readCashBook(orgId: string, asked: { from: string; to: str
        WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${entity.id} AND c."bankAccountId" = '' AND (c."date" < ${from}::date OR d."kind" = ${OPENING_BALANCE_KIND} AND c."date" < ${to}::date + 1)`) as { amount: string }[],
     (await prisma.$queryRaw`
       SELECT c."documentId", to_char(c."date", 'YYYY-MM-DD') AS "day", c."direction" AS "way", SUM(c."amount")::text AS "amount", d."kind", d."number", o."id" IS NOT NULL AS "reversal",
-             COALESCE(p."name", '') AS "party", COALESCE(o."orderWords", d."orderWords") AS "words", COALESCE(b."bankName", '') AS "bankName", COALESCE(b."accountNumber", '') AS "accountNumber", COALESCE(i."key", '') AS "itemKey"
+             COALESCE(p."name", h."name", '') AS "party", COALESCE(o."orderWords", d."orderWords") AS "words", COALESCE(b."bankName", '') AS "bankName", COALESCE(b."accountNumber", '') AS "accountNumber", COALESCE(i."key", '') AS "itemKey"
         FROM "erp_cash_entries" c
         JOIN "erp_documents" d ON d."organizationId" = c."organizationId" AND d."id" = c."documentId"
         LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
         LEFT JOIN "companies" p ON p."organizationId" = d."organizationId" AND p."id" = COALESCE(d."counterpartyId", o."counterpartyId")
+        LEFT JOIN "erp_people" h ON h."organizationId" = d."organizationId" AND h."id" = COALESCE(d."personId", o."personId")
         LEFT JOIN "bank_accounts" b ON b."organizationId" = d."organizationId" AND b."id" = COALESCE(o."otherBankAccountId", d."otherBankAccountId")
         LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = COALESCE(o."cashFlowItemId", d."cashFlowItemId")
        WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${entity.id} AND c."bankAccountId" = '' AND d."kind" <> ${OPENING_BALANCE_KIND} AND c."date" >= ${from}::date AND c."date" < ${to}::date + 1
-       GROUP BY c."documentId", c."date", c."direction", d."kind", d."number", d."date", o."id", p."name", o."orderWords", d."orderWords", b."bankName", b."accountNumber", i."key"
+       GROUP BY c."documentId", c."date", c."direction", d."kind", d."number", d."date", o."id", p."name", h."name", o."orderWords", d."orderWords", b."bankName", b."accountNumber", i."key"
       HAVING SUM(c."amount") <> 0 ORDER BY c."date", d."number"`) as Row[],
     await readPrintSigners(orgId, entity.id, to),
   ]

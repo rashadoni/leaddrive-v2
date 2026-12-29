@@ -24,7 +24,7 @@ export type RepayWay = (typeof REPAY_WAYS)[number]
  * `other` — the second place of our own money; `moves: false` — the twin of a document that has already moved the money (rules
  * D-21–D-23a): it is posted and writes nothing; `counter` — «Счёт дебета» or «Счёт кредита» is the accountant's.
  */
-export interface OperationForm { settles: ContractKind | null; back?: true; other?: "bank" | "ourBank"; moves: boolean; counter: boolean; /** «Alan» is asked though there is no debt. */ party?: true }
+export interface OperationForm { settles: ContractKind | null; back?: true; other?: "bank" | "ourBank"; moves: boolean; counter: boolean; /** «Alan» is asked though there is no debt. */ party?: true; /** It is with an employee, not with a company (card 047i). */ person?: true }
 const settling = (settles: ContractKind, back?: true): OperationForm => ({ settles, moves: true, counter: false, ...(back ? { back } : {}) })
 export const OPERATION_FORMS: Record<MoneyOperation, OperationForm> = {
   supplier_payment: settling("supplier"), supplier_refund: settling("supplier", true),
@@ -38,6 +38,9 @@ export const OPERATION_FORMS: Record<MoneyOperation, OperationForm> = {
   cash_withdrawal: { settles: null, moves: false, counter: false },
   tax: { settles: null, moves: true, counter: true },
   bank_fee: { settles: null, moves: true, counter: true, party: true },
+  // «Təhtəlhesab şəxsə köçürmə» and what he brings back (card 047i): his account is the document's, as the program puts it.
+  accountable_given: { settles: null, moves: true, counter: true, person: true },
+  accountable_back: { settles: null, moves: true, counter: true, person: true },
   other_in: { settles: null, moves: true, counter: true },
   other_out: { settles: null, moves: true, counter: true },
 }
@@ -102,7 +105,7 @@ export type PaymentLineInput = z.input<typeof paymentLineSchema>
 const words = z.string().trim().max(200).default("")
 export const paymentSchema = z.object({
   legalEntityId: id, date: z.string().regex(DOCUMENT_DATE).optional(), operation: z.string().max(40),
-  bankAccountId: id.nullable().default(null), otherBankAccountId: id.nullable().default(null), counterpartyId: id.nullable().default(null),
+  bankAccountId: id.nullable().default(null), otherBankAccountId: id.nullable().default(null), counterpartyId: id.nullable().default(null), personId: id.nullable().default(null),
   /** Of an operation without a debt; of the others — the sum of the lines. */
   amount: sum.optional(),
   /** «По документу №», «от»: the bank's own paper. */
@@ -133,14 +136,14 @@ export function paymentTotal(operation: MoneyOperation, input: { amount?: string
   return fromUnits(input.lines.reduce((all, line) => all + toUnits(line.amount, SCALE.money), 0n), SCALE.money)
 }
 
-export type PaymentField = "counterpartyId" | "amount" | "contractId" | "vatKind" | "settlementDocumentId" | "bankAccountId" | "otherBankAccountId" | "costAccount"
+export type PaymentField = "counterpartyId" | "personId" | "amount" | "contractId" | "vatKind" | "settlementDocumentId" | "bankAccountId" | "otherBankAccountId" | "costAccount"
 export interface PaymentProblem { field: PaymentField; problem: "required" | "same"; line?: number }
 /**
  * What the program does not post a payment without, the first one in the order of the form (rules D-25, D-27): a draft may be
  * kept with any of them. What is left on the account is not asked about at all (rule D-35), nor an empty article (A-62a).
  */
 export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, input: {
-  bankAccountId?: string | null; otherBankAccountId?: string | null; counterpartyId?: string | null; amount?: string | null; costAccount?: string | null; vatFromDeposit?: boolean
+  bankAccountId?: string | null; otherBankAccountId?: string | null; counterpartyId?: string | null; personId?: string | null; amount?: string | null; costAccount?: string | null; vatFromDeposit?: boolean
   lines: readonly { contractId?: string | null; amount: string; vatKind?: VatKind | null; repay?: RepayWay; settlementDocumentId?: string | null }[]
 }): PaymentProblem[] {
   const form = OPERATION_FORMS[operation]
@@ -148,6 +151,7 @@ export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, inpu
   const need = (field: PaymentField, value: unknown, line?: number) => { if (!value) found.push({ field, problem: "required", ...(line ? { line } : {}) }) }
   if (isBank(kind)) need("bankAccountId", input.bankAccountId)
   if (form.settles || form.party) need("counterpartyId", input.counterpartyId)
+  if (form.person) need("personId", input.personId)
   const positive = (text: string | null | undefined) => Boolean(text) && toUnits(text as string, SCALE.money) > 0n
   if (form.settles) {
     if (!input.lines.length) need("amount", null, 1)
@@ -267,10 +271,12 @@ export function paymentCommands(state: DocumentState | null): PaymentCommand[] {
   return state === "posted" ? ["write", "post", "unpost", "mark"] : ["write", "post", "mark"]
 }
 
+/** «Təhtəlhesab şəxslərlə hesablaşmalar»: what an employee holds of ours stands on the debit, what we owe him — on the credit (card 047i, rule D-12.1). */
+export const ACCOUNTABLE_ACCOUNT = "244.01"
 /** «Счет дебета» the program puts by itself (rules D-20, D-24): other taxes and fees, other operating costs. A person changes it. */
-export const COUNTER_ACCOUNT: Partial<Record<MoneyOperation, string>> = { tax: "521.10", bank_fee: "731.10" }
+export const COUNTER_ACCOUNT: Partial<Record<MoneyOperation, string>> = { tax: "521.10", bank_fee: "731.10", accountable_given: ACCOUNTABLE_ACCOUNT, accountable_back: ACCOUNTABLE_ACCOUNT }
 /** Whether the form has «Получатель» or «Плательщик»: needed where there is a debt and of a bank's fee, free of the others that have a counter account. */
-export const asksParty = (operation: MoneyOperation): boolean => Boolean(OPERATION_FORMS[operation].settles) || OPERATION_FORMS[operation].counter
+export const asksParty = (operation: MoneyOperation): boolean => Boolean(OPERATION_FORMS[operation].settles) || OPERATION_FORMS[operation].counter && !OPERATION_FORMS[operation].person
 
 // What a payment is for, as a person says it: the lines of the document follow
 
