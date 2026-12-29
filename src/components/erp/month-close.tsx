@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Printer } from "lucide-react"
+import { wearAddress } from "@/components/erp/asset-parts"
 import { outputAddress, reportAddress, shownState, useMonthClose, type MonthAnswer, type MonthWork, type ShownState } from "@/components/erp/month-close-state"
 import { AfterBan, BanStep } from "@/components/erp/change-ban"
 import { ChecksBar, MonthChecks } from "@/components/erp/month-checks"
@@ -23,7 +24,7 @@ import type { MonthOperation, OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthOperationRow } from "@/lib/erp/month-close-store"
 import { cn } from "@/lib/utils"
 
-const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost", output_cost: "production" }
+const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost", wear: "accounting/asset-machine", output_cost: "production" }
 const GOOD = "text-emerald-700 dark:text-emerald-300", BAD = "text-red-700 dark:text-red-300"
 const TONE: Record<ShownState, string> = { done: GOOD, repeat: GO, failed: BAD, skipped: "text-muted-foreground", none: "text-muted-foreground", goes: "text-muted-foreground", before: "text-muted-foreground font-normal" }
 const TAG: Record<OperationState, "good" | "hot" | "bad" | "plain"> = { done: "good", repeat: "hot", failed: "bad", skipped: "plain", none: "plain" }
@@ -104,6 +105,7 @@ function Operation({ one, now, month }: { one: MonthOperationRow; now: string; m
         <Picture name={OPERATION_PICTURE[one.operation]} size="sm" />
         <div className="min-w-0 flex-1 basis-36"><p className="font-bold leading-snug">{t(`operations.${one.operation}.name`)}</p><p className="text-sm leading-snug text-muted-foreground">{text}</p></div>
         <Tag tone={TAG[one.state]}>{t(`did.${one.state}`)}</Tag>
+        {one.operation === "wear" && <Button asChild variant="outline" className="min-h-11 w-full bg-card"><Link href={wearAddress(month.month, month.legalEntityId)} data-testid="operation-wear">{t("see")}</Link></Button>}
         {one.operation === "output_cost" && <Button asChild variant="outline" className="min-h-11 w-full bg-card"><Link href={outputAddress(month)} data-testid="operation-output">{t("see")}</Link></Button>}
       </div>
       {one.problems.length > 0 && <Problems problems={one.problems} now={now} />}

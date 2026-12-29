@@ -197,6 +197,8 @@ BEGIN
     'erp_accounting_policies',
     'erp_accounts',
     'erp_adjustment_lines',
+    'erp_asset_terms',
+    'erp_assets',
     'erp_cash_balances',
     'erp_cash_entries',
     'erp_cash_flow_items',

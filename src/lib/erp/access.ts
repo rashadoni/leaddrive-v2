@@ -89,6 +89,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/accounting\/month\/money(\/|$)/, "money"],
   // What the workshop spent and what it has in work is written by whoever keeps the books (card 047b, rules B-513, D-5.18); the month is closed by the chief.
   [/^\/api\/v1\/accounting\/month\/output(\/|$)/, "operations"],
+  // The things the company works with are kept by whoever keeps the books (card 047h).
+  [/^\/api\/v1\/accounting\/assets(\/|$)/, "operations"],
   // «Закрытие месяца» is the chief accountant's (card 044, rule D-5.6).
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month|ban)(\/|$)/, "settings"],
 ]

@@ -25,7 +25,7 @@ export interface OutputPlace { legalEntityId: string; month: string }
 const groupOf = (about: "debitAbout" | "creditAbout") => Prisma.raw(`COALESCE((SELECT a->>'id' FROM jsonb_array_elements(e."${about}") a WHERE a->>'kind' = 'itemGroups' LIMIT 1), '')`)
 /** The documents that write the difference themselves are not among what it is counted from: those of this month. The ones of the months before are. */
 const without = (place: OutputPlace, alias: string) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "erp_documents" own WHERE own."organizationId" = ${Prisma.raw(alias)}."organizationId" AND own."id" = ${Prisma.raw(alias)}."documentId"
-  AND own."kind" = ${MONTH_OPERATION_KIND} AND own."date" >= ${first(place.month)}::date)`
+  AND own."kind" = ${MONTH_OPERATION_KIND} AND own."operation" <> 'wear' AND own."date" >= ${first(place.month)}::date)`
 
 export interface GoneFact { kind: FactKind; account: string; costItemId: string; itemGroupId: string; madeItemId: string; rulesDay: string }
 /** Everything the count of a month is made of, as the books say it now. */
@@ -56,7 +56,7 @@ export async function workshopBalances(db: Db, orgId: string, place: OutputPlace
       SELECT e."debit", ${groupOf("debitAbout")}, e."amount", e."documentId" FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${place.legalEntityId} AND e."date" < ${first(monthBy(place.month, 1))}::date AND e."debit" = ${codes}
       UNION ALL
       SELECT e."credit", ${groupOf("creditAbout")}, -e."amount", e."documentId" FROM "acc_entries" e WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${place.legalEntityId} AND e."date" < ${first(monthBy(place.month, 1))}::date AND e."credit" = ${codes}
-    ) x WHERE NOT EXISTS (SELECT 1 FROM "erp_documents" own WHERE own."organizationId" = ${orgId} AND own."id" = x."documentId" AND own."kind" = ${MONTH_OPERATION_KIND} AND own."date" >= ${first(place.month)}::date AND NOT ${whole})
+    ) x WHERE NOT EXISTS (SELECT 1 FROM "erp_documents" own WHERE own."organizationId" = ${orgId} AND own."id" = x."documentId" AND own."kind" = ${MONTH_OPERATION_KIND} AND own."operation" <> 'wear' AND own."date" >= ${first(place.month)}::date AND NOT ${whole})
      GROUP BY 1, 2 HAVING SUM(x."amount") <> 0 ORDER BY 1, 2`) as { account: string; itemGroupId: string; cost: string }[]
   return rows.map((row) => ({ ...row, cost: units(row.cost) }))
 }

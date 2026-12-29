@@ -826,7 +826,8 @@
     "accountingWages": "Aylar üzrə işçilərə və dövlətə borc",
     "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla",
     "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər",
-    "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli"
+    "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli",
+    "accountingAssets": "Maşın və dəzgahların dəyəri və köhnəlməsi"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1509,7 +1510,8 @@
     "accountingWages": "Əmək haqqı",
     "warehouseLabels": "Etiketlər",
     "warehouseReserved": "Kimə saxlanılıb?",
-    "warehousePrices": "Qiymətlər"
+    "warehousePrices": "Qiymətlər",
+    "accountingAssets": "Avadanlıq"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -45005,6 +45007,21 @@
           "text": "«Qiymətləri dəyiş»də günü seçin: 1 yanvara qədər köhnə qiymət qalacaq. Sonra etiketləri çap edin."
         },
         "trouble": "Qiyməti səhv yazmısınız? Yenisini qoyun: köhnə satışlar olduğu kimi qalır, dəyişməz."
+      },
+      "assets": {
+        "one": {
+          "name": "Bir dəfə uçota alın",
+          "text": "Maşını qaimə ilə qəbul etmisiniz? «Uçota al» basın: nədir, harada işləyir, ildə neçə faiz köhnəlir."
+        },
+        "two": {
+          "name": "Köhnəlməni proqram hesablayır",
+          "text": "Hər ay bağlananda bir hissəsi özü xərcə gedir. Sexin dəzgahı məhsulun mayasına düşür."
+        },
+        "three": {
+          "name": "Xarab olub və ya satırsınız?",
+          "text": "Kartında «Sil və ya sat» basın. Nə dəyişəcəyi əvvəlcədən yazılır."
+        },
+        "trouble": "Səhv etmisiniz? Ay bağlanmayıbsa, kartın altında «Səhvən yazmışam, sil» var. Faizi isə istənilən aydan dəyişmək olar."
       }
     },
     "start": {
@@ -46335,7 +46352,9 @@
         "opening_balance": "başlanğıc qalıqlar",
         "settlement": "köhnə borc",
         "month_operation": "reqlament əməliyyatı",
-        "production": "sexdən buraxılış"
+        "production": "sexdən buraxılış",
+        "asset_in": "avadanlığın uçota alınması",
+        "asset_out": "avadanlığın silinməsi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46599,7 +46618,9 @@
         "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
         "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
         "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}",
-        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}"
+        "production": "{count, plural, one {# buraxılış} other {# buraxılış}}",
+        "asset_in": "{count, plural, other {# avadanlıq uçota alınıb}}",
+        "asset_out": "{count, plural, other {# avadanlıq uçotdan çıxıb}}"
       }
     },
     "openingSums": {
@@ -46658,7 +46679,9 @@
         "opening_balance": "Başlanğıc qalıqlar uçota nə yazdı?",
         "settlement": "Bu qaimə uçota nə yazdı?",
         "month_operation": "Bu əməliyyat uçota nə yazdı?",
-        "production": "Bu buraxılış uçota nə yazdı?"
+        "production": "Bu buraxılış uçota nə yazdı?",
+        "asset_in": "Bu avadanlıq uçota necə yazılıb?",
+        "asset_out": "Avadanlıq çıxanda uçota nə yazılıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -46685,7 +46708,9 @@
         "opening_balance": "Başlanğıc qalıqlar",
         "settlement": "Uçotdan əvvəlki qaimə",
         "month_operation": "Reqlament əməliyyatı",
-        "production": "Buraxılış"
+        "production": "Buraxılış",
+        "asset_in": "Uçota alınma",
+        "asset_out": "Uçotdan çıxma"
       },
       "groups": {
         "sale_revenue": {
@@ -46967,6 +46992,41 @@
           "name": "Tullantı anbara qayıtdı",
           "short": "tullantı",
           "means": "istehsalın xərci bu qədər azaldı"
+        },
+        "asset_taken": {
+          "name": "Uçota alınıb",
+          "short": "avadanlıq",
+          "means": "anbardan çıxdı, indi avadanlıqdır"
+        },
+        "asset_opening": {
+          "name": "Avadanlıq əvvəldən var idi",
+          "short": "avadanlıq",
+          "means": "uçot bu dəyərlə başlayır"
+        },
+        "asset_openingWear": {
+          "name": "Əvvəlki köhnəlmə",
+          "short": "köhnəlmə",
+          "means": "uçota qədər köhnəlmiş hissə"
+        },
+        "asset_wear": {
+          "name": "Ayın köhnəlməsi",
+          "short": "köhnəlmə",
+          "means": "alış dəyərinin bir hissəsi xərcə getdi"
+        },
+        "asset_wearOff": {
+          "name": "Köhnəlmiş hissə silindi",
+          "short": "silinən köhnəlmə",
+          "means": "bu hissə artıq xərcdə idi"
+        },
+        "asset_rest": {
+          "name": "Köhnəlməmiş hissə",
+          "short": "xərc",
+          "means": "avadanlıq artıq yoxdur, qalanı xərcdir"
+        },
+        "asset_back": {
+          "name": "Anbara qayıtdı",
+          "short": "mal",
+          "means": "satmaq üçün, qalan dəyəri ilə"
         }
       },
       "budget": {
@@ -47004,7 +47064,12 @@
         "claims": "Təchizatçıya iddia",
         "vatCost": "ƏDV maya dəyərində",
         "product": "Anbardakı hazır mal",
-        "making": "Sexin xərcləri"
+        "making": "Sexin xərcləri",
+        "equipment": "Avadanlıq",
+        "equipmentWorn": "Avadanlığın köhnəlməsi",
+        "equipmentStock": "Anbardakı avadanlıq",
+        "sellingWear": "Satış xərcləri",
+        "equipmentGone": "Silinən avadanlıq"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -47088,7 +47153,14 @@
         "production_material": "Materialların istehsalata silinməsi",
         "production_waste": "Qayıdan tullantıların mədaxili",
         "output_adjust": "Məhsul (xidmət) buraxılışının düzəlişi",
-        "cost_adjust": "Silinmə dəyərinin düzəlişi"
+        "cost_adjust": "Silinmə dəyərinin düzəlişi",
+        "asset_taken": "Əsas vəsaitin uçota alınması",
+        "asset_opening": "Bölmə üzrə qalıqlar: Əsas vəsaitlər",
+        "asset_openingWear": "Bölmə üzrə qalıqlar: Əsas vəsaitlər",
+        "asset_wear": "Amortizasiyanın hesablanması",
+        "asset_wearOff": "Amortizasiyanın silinməsi",
+        "asset_rest": "Qalıq dəyərinin silinməsi",
+        "asset_back": "Əsas vəsaitin satışa verilməsi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47451,7 +47523,9 @@
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub",
         "month_operation": "Reqlament əməliyyatı ləğv olunub",
-        "production": "Buraxılış ləğv olunub"
+        "production": "Buraxılış ləğv olunub",
+        "asset_in": "Uçota alınma ləğv olunub",
+        "asset_out": "Silinmə ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -47475,7 +47549,9 @@
         "opening_balance": "Başlanğıc qalıqlar ləğv olunub",
         "settlement": "Köhnə borc ləğv olunub: {party}",
         "month_operation": "Reqlament əməliyyatı ləğv olunub",
-        "production": "Buraxılış ləğv olunub"
+        "production": "Buraxılış ləğv olunub",
+        "asset_in": "Uçota alınma ləğv olunub",
+        "asset_out": "Silinmə ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47783,7 +47859,9 @@
         "opening_balance": "başlanğıc qalıqlar yazılıb",
         "settlement": "uçotdan əvvəlki qaimə",
         "month_operation": "Ay bağlanıb",
-        "production": "sexdən hazır mal gəlib"
+        "production": "sexdən hazır mal gəlib",
+        "asset_in": "avadanlıq uçota alınıb",
+        "asset_out": "avadanlıq uçotdan çıxıb"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -50354,11 +50432,16 @@
           "name": "Sexin məhsullarının dəyəri",
           "text": "Plan qiyməti həqiqi olacaq: maaş və işıqla birlikdə",
           "done": "Məhsul neçəyə başa gəlibsə, o qiymətlə durur"
+        },
+        "wear": {
+          "name": "Avadanlığın köhnəlməsi",
+          "text": "Hər avadanlığın aylıq hissəsi xərcə yazılacaq",
+          "done": "Ayın köhnəlməsi xərcə yazılıb"
         }
       },
       "late": "{day} tarixli sənəd sonradan yazılıb",
       "refused": "{count, plural, one {# sənəd keçirilmədi} other {# sənəd keçirilmədi}}",
-      "elsewhere": "Əməkhaqqını, amortizasiyanı və mənfəət vergisini hələ köhnə proqram hesablayır.",
+      "elsewhere": "Mənfəət vergisini və valyuta fərqlərini hələ köhnə proqram hesablayır.",
       "problem": "{kind} № {number}, {day}",
       "open": "Aç",
       "closing": "{month} bağlanır",
@@ -50405,13 +50488,14 @@
         "operations": {
           "repost": "Ay ərzində sənədlərin təkrar keçirilməsi",
           "cost_adjustment": "Nomenklaturanın dəyərinin düzəlişi",
-          "output_cost": "Hesabların bağlanması 202"
+          "output_cost": "Hesabların bağlanması 202",
+          "wear": "Əsas vəsaitlərin amortizasiyası"
         },
         "entries": "Yazılışları göstər",
         "run": "Əməliyyatı yerinə yetir",
         "cancel": "Əməliyyatı ləğv et",
         "nothing": "Əməliyyat hələ yerinə yetirilməyib",
-        "elsewhere": "Amortizasiyanı, əməkhaqqını, valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
+        "elsewhere": "Valyutanın yenidən qiymətləndirilməsini, 711, 712 və 721 hesablarının, 6-cı və 7-ci qrup hesabların bağlanmasını və mənfəət vergisinin hesablanmasını köhnə proqram yerinə yetirir. Ona görə 601 və 701 hesablarının dövriyyəsi burada bağlanmır.",
         "ban": "Qadağa tarixləri",
         "cancelMonth": "Ayın bağlanmasını ləğv et",
         "outputCalculations": "Buraxılmış məhsulun maya dəyəri və kalkulyasiya"
@@ -50790,7 +50874,7 @@
         "nothing": "Bu ay hesablarda heç nə yoxdur",
         "unsaid": "{count} hesabda köhnə proqramın rəqəmi yoxdur",
         "unsaidText": "Ayın sonuna qalıqları soldakı xanalara yazın və ya cədvəli yükləyin.",
-        "outside": "Xidmət, əsas vəsait və ya idxal almısınız? Burada onlar aparılmırsa, məbləği ayrıca yazın.",
+        "outside": "İdxal malı və ya lisenziya almısınız? Burada onlar aparılmırsa, məbləği ayrıca yazın.",
         "outsideSum": "Burada aparılmayan məbləğ",
         "write": "Məbləği yaz",
         "manual": "Fərq əl ilə yazılmış əməliyyatlardandır. Bu, səhv sayılmır.",
@@ -51376,7 +51460,7 @@
           },
           "wear": {
             "name": "Avadanlığın köhnəlməsi",
-            "text": "ayın amortizasiyası",
+            "text": "dəzgah uçotda deyilsə: uçotda olanınkı özü əlavə olunur",
             "said": "Avadanlığın köhnəlməsi"
           },
           "other": {
@@ -52035,6 +52119,218 @@
         "name": "Yeni qiymətə bax: {count} mal",
         "text": "Alış bahalaşıb, satış qiyməti köhnədir"
       }
+    },
+    "assets": {
+      "name": "Avadanlıq",
+      "title": "Avadanlığınız {sum} dəyərindədir",
+      "means": "Hər ay bir az köhnəlir, proqram özü hesablayır.",
+      "take": "Uçota al",
+      "takeText": "qaimə ilə gələni və ya köhnəni",
+      "bought": "Alınıb",
+      "wornOut": "Köhnəlib",
+      "nextMonth": "{at} xərcə gedir",
+      "whereTo": "Hara gedir?",
+      "leftOf": "qalıb",
+      "wornOf": "köhnəlib {sum}",
+      "aYear": "ildə {percent}%",
+      "pieces": "{count} ədəd",
+      "waiting": "Anbarda {count, plural, other {# avadanlıq}} uçota alınmağı gözləyir",
+      "waitingText": "Uçota alınmayan avadanlıq köhnəlmir və xərcə düşmür.",
+      "which": "Hansılardır?",
+      "none": "Hələ avadanlıq yoxdur",
+      "noneLeft": "İndi uçotda avadanlıq yoxdur",
+      "noneText": "Maşın, dəzgah, noutbuk, mebel: alış birdəfəlik xərc deyil, hər ay bir hissəsi xərcə gedir. Bir dəfə uçota alın, qalanını proqram hesablayacaq.",
+      "example": {
+        "name": "Çatdırılma maşını"
+      },
+      "gone": "Uçotdan çıxanlar: {count}",
+      "atYearEnd": "il sonunda qalan dəyər",
+      "yearTook": "il ərzində xərcə gedən",
+      "kinds": {
+        "ask": "Bu nədir?",
+        "machine": "Dəzgah",
+        "vehicle": "Nəqliyyat",
+        "computer": "Texnika",
+        "building": "Bina",
+        "other": "Digər"
+      },
+      "places": {
+        "ask": "Harada işləyir?",
+        "making": {
+          "name": "Sexdə",
+          "text": "məhsulun mayasına düşür",
+          "short": "Sex",
+          "into": "məhsulun mayasına",
+          "goes": "Məhsulun mayasına"
+        },
+        "office": {
+          "name": "Ofisdə",
+          "text": "ofis xərci",
+          "short": "Ofis",
+          "into": "ofis xərcinə",
+          "goes": "Ofis xərcinə"
+        },
+        "sales": {
+          "name": "Satışda",
+          "text": "satış xərci",
+          "short": "Satış",
+          "into": "satış xərcinə",
+          "goes": "Satış xərcinə"
+        }
+      },
+      "percentAsk": "İldə neçə faiz köhnəlir?",
+      "percentHint": "Faizi mühasibiniz deyir.",
+      "forAccountant": "Mühasib üçün",
+      "methods": {
+        "ask": "Necə hesablanır?",
+        "balance": {
+          "name": "Azalan qalıqla",
+          "text": "faiz ilin əvvəlinə qalan dəyərdən"
+        },
+        "linear": {
+          "name": "Bərabər",
+          "text": "hər il alış dəyərinin eyni hissəsi"
+        }
+      },
+      "expenseAccount": "Xərc hesabı",
+      "group": "Hansı məhsulların mayasına?",
+      "groupAll": "Bütün məhsulların",
+      "newTitle": "Nəyi uçota alırıq?",
+      "sources": {
+        "warehouse": {
+          "name": "Qaimə ilə gəlib",
+          "text": "indi anbardadır"
+        },
+        "owned": {
+          "name": "Əvvəldən bizdə var",
+          "text": "dəyərini və köhnəlməsini yazın"
+        }
+      },
+      "search": "Anbarda nəyi axtarırıq?",
+      "inStock": "anbarda {count}",
+      "other": "Başqası",
+      "notFound": "Anbarda belə şey yoxdur.",
+      "nothingCame": "Anbarda heç nə yoxdur. Əvvəlcə alış qaiməsini qəbul edin və ya «Əvvəldən bizdə var» seçin.",
+      "howMany": "Neçə ədəd?",
+      "apart": "hər biri ayrıca kart olsun",
+      "costAsk": "Neçəyə alınıb?",
+      "wornAsk": "İndiyədək nə qədər köhnəlib?",
+      "wornHint": "Yenidirsə, boş qoyun",
+      "openingDay": "Uçot {day} tarixindən başlayıb: alış dəyərini və köhnəlməni həmin günə yazın.",
+      "nameAsk": "Adı",
+      "responsibleAsk": "Kim cavabdehdir?",
+      "since": "Uçota alındığı gün",
+      "problems": {
+        "name": "Adını yazın.",
+        "cost": {
+          "number": "Məbləği rəqəmlə yazın, məsələn 18 000.",
+          "zero": "Neçəyə alındığını yazın."
+        },
+        "worn": {
+          "number": "Məbləği rəqəmlə yazın, məsələn 6 000.",
+          "more": "Köhnəlmə alış dəyərindən çox ola bilməz."
+        }
+      },
+      "planTitle": "Belə köhnələcək",
+      "planMonth": "Ayda {sum}, {from}",
+      "planOwned": "Neçəyə alındığını yazın, qrafik burada görünəcək.",
+      "planPick": "Soldan nə aldığınızı seçin, qrafik burada görünəcək.",
+      "takeFor": "Uçota al: {sum}",
+      "taken": "{name} uçota alındı",
+      "readOnly": "Uçota almağa icazəniz yoxdur.",
+      "costFrom": "Proqram malların maya dəyərini {day} tarixindən hesablayır. Bu gündən əvvəl anbardan uçota almaq olmaz: günü dəyişin və ya «Əvvəldən bizdə var» seçin.",
+      "costNever": "Proqram hələ malların maya dəyərini hesablamır. Əvvəlcə «Mühasibat → Maya dəyəri»ndə ayı seçin.",
+      "answers": "məsul: {name}",
+      "changeTerms": "Yerini və faizi dəyiş",
+      "rename": "Adını dəyiş",
+      "leave": "Sil və ya sat",
+      "byYears": "Dəyəri illərlə",
+      "story": "Nələr olub?",
+      "nextOf": "{at} {sum} {place} gedir.",
+      "wholeMonth": "Bütün aya bax",
+      "events": {
+        "taken": "Anbardan uçota alınıb",
+        "takenFrom": "{name} şirkətindən alınıb, uçota qoyulub",
+        "owned": "Uçota alınıb: əvvəldən bizdə idi",
+        "terms": "İndi: {place}, ildə {percent}%",
+        "since": "{from}",
+        "first": "{place}, ildə {percent}%",
+        "wears": "{from} köhnəlir",
+        "wear": "Köhnəlmə, {year}",
+        "months": "{count} ay"
+      },
+      "accounts": "Hesablar: {cost}, köhnəlmə {wear}, xərc {expense}",
+      "entries": "Uçota nə yazılıb?",
+      "fixSums": "Məbləğləri düzəlt",
+      "fixSumsText": "Alış dəyəri və ilk köhnəlmə dəyişəcək. Bağlanmış ayları yenidən bağlamaq lazım olacaq.",
+      "takeBack": "Səhvən yazmışam, sil",
+      "takeBackAsk": "Uçotdan tam silinsin? Anbardan götürülübsə, anbara qayıdacaq.",
+      "takeBackYes": "Sil",
+      "tookBack": "Silindi",
+      "cancel": "Ləğv et",
+      "save": "Yadda saxla",
+      "saved": "Yadda saxlanıldı",
+      "termsTitle": "Nə dəyişib?",
+      "termsText": "Seçdiyiniz aydan yeni qayda ilə hesablanacaq, əvvəlki aylar olduğu kimi qalır.",
+      "fromMonth": "Hansı aydan?",
+      "fromOf": "{from}",
+      "otherMonth": "Başqa ay",
+      "aboutTitle": "Ad və məsul şəxs",
+      "monthTitle": "{of} köhnəlməsi",
+      "monthStates": {
+        "written": "Uçota yazılıb.",
+        "waits": "Ay bağlananda bu, özü yazılır.",
+        "changed": "Nəsə dəyişib: ayı yenidən bağlayın."
+      },
+      "monthNone": "Bu ay heç nə köhnəlmir",
+      "monthNoneText": "Avadanlıq uçota alınandan sonrakı aydan köhnəlir.",
+      "written": "Uçota yazılıb",
+      "closeMonth": "{whom} bağla",
+      "eachThing": "Hər biri",
+      "leaveTitle": "Nə olub?",
+      "reasons": {
+        "broken": {
+          "name": "Xarab olub",
+          "text": "daha işləmir",
+          "was": "Xarab olub",
+          "did": "Köhnəlməmiş hissəsi xərcə yazılıb: {sum}",
+          "done": "Uçotdan çıxarıldı"
+        },
+        "lost": {
+          "name": "İtib",
+          "text": "sayımda tapılmadı",
+          "was": "İtib",
+          "did": "Köhnəlməmiş hissəsi xərcə yazılıb: {sum}",
+          "done": "Uçotdan çıxarıldı"
+        },
+        "sold": {
+          "name": "Satırıq",
+          "text": "müştərini və qiyməti növbəti addımda yazacaqsınız",
+          "was": "Satışa verilib",
+          "did": "Anbara {sum} dəyərində qayıdıb, satışı yazın",
+          "done": "Satış hazırdır: müştərini və qiyməti yazın"
+        }
+      },
+      "soldDone": "Satılıb, satış keçirilib",
+      "comeBack": "Uçota qaytar",
+      "cameBack": "Uçota qaytarıldı",
+      "openSale": "Satışı aç",
+      "whenLeft": "Hansı gün?",
+      "whichWarehouse": "Hansı anbardan satılır?",
+      "comment": "Qeyd",
+      "commentHint": "məsələn: mühərriki yanıb",
+      "whatChanges": "Nə dəyişəcək?",
+      "lastWear": "Bu ayın köhnəlməsi",
+      "lastWearText": "sonuncu dəfə hesablanır",
+      "goesOff": "Uçotdan çıxır",
+      "goesOffText": "alış dəyəri",
+      "toLoss": "Xərcə gedir",
+      "toLossText": "köhnəlməmiş hissə",
+      "toWarehouse": "Anbara qayıdır",
+      "toWarehouseText": "satış oradan yazılır",
+      "saleNext": "Sonra adi satış açılacaq. {sum} məbləğindən baha satsanız, qazanc olacaq.",
+      "takeOff": "Uçotdan çıxar",
+      "toSale": "Satışa keç"
     }
   },
   "erpSettings": {
@@ -55945,7 +56241,8 @@
       "goods": "Mallar",
       "materials": "Materiallar",
       "services": "Xidmətlər",
-      "product": "Məhsul"
+      "product": "Məhsul",
+      "equipment": "Avadanlıq"
     },
     "kindUsed": "İstifadə olunur",
     "kindNotUsed": "ilk versiyada istifadə olunmur",
@@ -56238,7 +56535,17 @@
       "PRICES_CLOSED": "Satış qiymətləri sizə açıq deyil.",
       "PRICES_NONE": "Qiyməti olan mal yoxdur.",
       "SALE_AT_LOSS": "Qiymət alışdan aşağıdır. Artırın və ya rəhbərdən soruşun.",
-      "SALE_AT_LOSS_LINES": "Qiymət alışdan aşağıdır, sətir: {lines}. Artırın və ya rəhbərdən soruşun."
+      "SALE_AT_LOSS_LINES": "Qiymət alışdan aşağıdır, sətir: {lines}. Artırın və ya rəhbərdən soruşun.",
+      "ASSET_NOT_FOUND": "Bu avadanlıq tapılmadı.",
+      "ASSET_WITHOUT_COST": "Bu malın dəyəri məlum deyil. Əvvəlcə qaiməsini qiymətlə keçirin.",
+      "ASSET_COST_NOT_KEPT": "Həmin gün proqram maya dəyərini hesablamırdı. Başqa gün seçin.",
+      "ASSET_SUMS": "Məbləğlər düz deyil: köhnəlmə alış dəyərindən çox ola bilməz.",
+      "ASSET_TERMS_EARLY": "Bu aydan əvvəl hələ köhnəlmə yox idi. Daha gec ay seçin.",
+      "ASSET_KIND_STANDS": "Ayı bağlanıb, növünü dəyişmək olmaz. Əvvəlcə ayı açın.",
+      "ASSET_LEFT": "Bu avadanlıq artıq uçotda deyil. Əvvəlcə onu uçota qaytarın.",
+      "ASSET_LEFT_EARLIER": "Bu gündən sonra onun köhnəlməsi artıq bağlanmış aylara yazılıb. Daha gec gün seçin və ya ayı açın.",
+      "ASSET_WORN_ALREADY": "Köhnəlməsi artıq yazılıb, silmək olmaz. Əvvəlcə həmin ayı açın və ya «Sil və ya sat» seçin.",
+      "ASSET_SOLD": "Satış artıq keçirilib. Əvvəlcə satışı ləğv edin."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },
@@ -56389,7 +56696,9 @@
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Hesablaşma sənədi",
       "month_operation": "Reqlament əməliyyatı",
-      "production": "Növbə üzrə istehsalat hesabatı"
+      "production": "Növbə üzrə istehsalat hesabatı",
+      "asset_in": "Əsas vəsaitin uçota alınması",
+      "asset_out": "Əsas vəsaitin silinməsi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -56480,7 +56789,14 @@
       "production_material": "Materialların istehsalata silinməsi",
       "production_waste": "Qayıdan tullantıların mədaxili",
       "output_adjust": "Məhsul (xidmət) buraxılışının düzəlişi",
-      "cost_adjust": "Silinmə dəyərinin düzəlişi"
+      "cost_adjust": "Silinmə dəyərinin düzəlişi",
+      "asset_taken": "Əsas vəsaitin uçota alınması",
+      "asset_opening": "Bölmə üzrə qalıqlar: Əsas vəsaitlər",
+      "asset_openingWear": "Bölmə üzrə qalıqlar: Əsas vəsaitlər",
+      "asset_wear": "Amortizasiyanın hesablanması",
+      "asset_wearOff": "Amortizasiyanın silinməsi",
+      "asset_rest": "Qalıq dəyərinin silinməsi",
+      "asset_back": "Əsas vəsaitin satışa verilməsi"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -56690,6 +57006,27 @@
       "outside": "Burada aparılmayan, köhnə proqrama görə",
       "said": "Köhnə proqramda",
       "difference": "Fərq"
+    },
+    "assets": {
+      "title": "Əsas vəsaitlərin amortizasiyasının cədvəli",
+      "total": "Cəmi",
+      "from": "Dövr:",
+      "to": "üzrə:",
+      "over": {
+        "before": "Dövrün əvvəlinə",
+        "during": "Dövr ərzində",
+        "after": "Dövrün sonuna"
+      },
+      "columns": {
+        "name": "Əsas vəsait",
+        "cost": "Dəyəri",
+        "worn": "Amortizasiya",
+        "left": "Qalıq dəyəri",
+        "came": "Daxil olub",
+        "wear": "Hesablanıb",
+        "went": "Çıxıb",
+        "wornOff": "Silinən amortizasiya"
+      }
     }
   },
   "erpDocuments": {
@@ -56803,7 +57140,9 @@
       "opening_balance": "Qalıqların daxil edilməsi",
       "settlement": "Kontragentlə hesablaşma sənədi",
       "month_operation": "Reqlament əməliyyatı",
-      "production": "Növbə üzrə istehsalat hesabatı"
+      "production": "Növbə üzrə istehsalat hesabatı",
+      "asset_in": "Əsas vəsaitin uçota alınması",
+      "asset_out": "Əsas vəsaitin silinməsi"
     },
     "operations": {
       "goods": "Mallar (qaimə)",
