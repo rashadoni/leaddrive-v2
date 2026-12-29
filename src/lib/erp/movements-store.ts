@@ -23,7 +23,7 @@ export interface DocumentGlance { id: string; kind: BookKind; number: string; da
 export interface Analytic { kind: string; text: string; document?: DocumentGlance }
 export interface EntrySide extends Omit<BookSide, "about"> { about: Analytic[] }
 export type { EntryKind }
-export interface MovementEntry { kind: EntryKind; date: string; debit: EntrySide; credit: EntrySide; amount: string; content?: string }
+export interface MovementEntry { kind: EntryKind; date: string; debit: EntrySide; credit: EntrySide; amount: string; content?: string; /** How much of its currency it is (card 047j). */ currency?: { code: string; amount: string } }
 /** «Задолженность дебиторов» and «Задолженность кредиторам»: `byRate` — without VAT, by «% НДС»; empty for a purchase. */
 export interface DebtMove { /** «Вид движения»: a payment is «Расход», an invoice «Приход» (rule D-2.3). */ out?: true; party: string; contract: string; document: DocumentGlance; net: string; vat: string; byRate: { rate: string; net: string }[] }
 /** «Взаимозачеты НДС» of a purchase, «НДС Разделенные взаиморасчеты с покупателями» of a sale. */
@@ -96,7 +96,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const contractOf = new Map(contracts.map((contract) => [contract.id, contract.name]))
   const contract = contractOf.get(head.contractId ?? "") ?? ""
   const side = ({ about, ...rest }: BookSide): EntrySide => ({ ...rest, about: about.map(({ kind, text, document }) => ({ kind, text, ...(document ? { document } : {}) })) })
-  const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
+  const entries = book.map(({ kind, date, debit, credit, amount, content, currency }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}), ...(currency ? { currency } : {}) }))
 
   if (base.kind === OPENING_BALANCE_KIND) return { ...empty, entries, ...(await openingMoves(orgId, base, reversed ? -1n : 1n)) }
   // A correction moves debts between documents, and every pair of them stands among its entries.
@@ -107,6 +107,10 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   // «Списание НДС»: what is written off leaves «начислено» of its receipt, and no month waits for it (rule P-14a).
   if (base.kind === VAT_WRITEOFF_KIND) return { ...empty, entries, vatOffsets: vat.map(({ documentId: id, party, written, writtenVat }) => ({ out: true, party, contract, document: place(id), charged: written, chargedVat: writtenVat, paid: "0.00", paidVat: "0.00" })) }
   if (isReturnKind(base.kind)) return { ...empty, entries, ...returnMoves(base.kind, vat, await linesOf(orgId, base.id), { contract, place, itself: base, date: head.date, party: head.counterpartyName, sign: reversed ? -1n : 1n }) }
+  // In currency nothing of it is VAT: the debt is what the payment took of each invoice, with the difference of the rate (card 047j).
+  if (isMoneyKind(base.kind) && !vat.length && settlements.length) {
+    return { ...empty, entries, owed: settlements.map((row) => ({ ...(row.amount.startsWith("-") ? { out: true as const } : {}), party: row.party, contract: contractOf.get(row.contractId) ?? "", document: place(row.documentId), net: money(units(row.amount.replace("-", ""))), vat: "0.00", byRate: [] })) }
+  }
   if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).

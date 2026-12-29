@@ -6,7 +6,7 @@ export interface FunctionalityArea { id: string; on: readonly string[]; later: r
 export const FUNCTIONALITY: readonly FunctionalityArea[] = [
   {
     id: "settlements", on: ["settlements"],
-    later: ["currency", "import", "accountable", "payouts", "withholding", "debtCorrection", "supplierBills", "debtExtras", "corrections"],
+    later: ["import", "payouts", "withholding", "debtCorrection", "supplierBills", "debtExtras", "corrections"],
   },
   {
     id: "warehouse", on: ["warehouse"],

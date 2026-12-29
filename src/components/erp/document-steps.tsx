@@ -12,8 +12,10 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { sumIn } from "@/components/erp/currency-parts"
 import { OwnAccount } from "@/components/erp/document-accounts"
 import { AdvanceFact } from "@/components/erp/document-advances"
+import { InManats, RateField } from "@/components/erp/document-currency"
 import { DueFact } from "@/components/erp/document-due"
 import { HeadFields } from "@/components/erp/document-head"
 import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
@@ -33,6 +35,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { signOf } from "@/lib/erp/currency"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
 import { DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
@@ -217,7 +220,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
               <p className="-mb-2 mt-5 text-sm leading-snug text-muted-foreground" data-testid="post-means">{t(posted ? "postAgainMeans" : "postMeans")}</p>
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
-                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {/[1-9]/.test(totals.total) ? t("post", { total: shown(totals.total, SCALE.money) }) : t("postPlain")}
+                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {!/[1-9]/.test(totals.total) ? t("postPlain") : work.currency ? t("postIn", { sum: sumIn(totals.total, work.currency.code) }) : t("post", { total: shown(totals.total, SCALE.money) })}
                 </Button>,
                 // A posted document has no draft: its correction is posted (rule D-1.3).
                 !posted && <Button variant="outline" className={SIDE} onClick={() => void write("write", "/warehouse")} disabled={busy} data-testid="step-draft">{t("draft")}</Button>,
@@ -539,7 +542,7 @@ function GoodsLine({ work, line, no, asked, held, missing, last, bought, price, 
       <Badge name={line.itemName || "?"} size="sm" />
       <div className="min-w-0">
         <p className="break-words font-bold leading-snug">{line.itemName}</p>
-        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, !vat ? "" : line.vatRate === "none" ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, !vat || work.currency ? "" : line.vatRate === "none" ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="col-start-2 @[40rem]:col-start-3">
         <Quantity value={line.quantity} label={`${words("lines.quantity")}: ${line.itemName}`} invalid={say && problem === "quantity"} onChange={(quantity) => changeLine(line.key, { quantity })} testId={`line-quantity-${no}`} />
@@ -551,9 +554,9 @@ function GoodsLine({ work, line, no, asked, held, missing, last, bought, price, 
             <span className="text-foreground/60 @max-[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
               aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && (problem === "price" || needsPrice) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
-            <span>₼</span>
+            <span>{work.currency ? signOf(work.currency.code) : "₼"}</span>
           </label>
-          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
+          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? work.currency ? sumIn(ok.amount, work.currency.code) : `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
         </>
       )}
       <Button size="icon" variant="ghost" className={cn("col-start-3 row-start-1 size-10 text-muted-foreground", priced ? "@[40rem]:col-start-6" : "@[40rem]:col-start-4")} onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>
@@ -610,12 +613,16 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
         {entities.length > 1 && fact(words("head.organization"), organization, () => onGo("who"))}
         {fact(t(work.services ? "services" : "goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
           .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
-        {has("incoming") && (numberOpen || problem ? (
+        {has("incoming") && !work.currency && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
         ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}
         <DueFact work={work} />
         <AdvanceFact work={work} />
-        {lineForm === "vat" && (
+        {work.currency && (
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3" data-testid="fact-rate"><dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{t("rate")}</dt><dd className="m-0 min-w-0 flex-1"><RateField work={work} /></dd>
+            <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="no-vat-here">{t("vatAtCustoms")}</p></div>
+        )}
+        {lineForm === "vat" && !work.currency && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
@@ -623,6 +630,7 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
           </div>
         )}
       </dl>
+      {work.currency && <InManats sum={work.totals.total} code={work.currency.code} manats={work.currency.manats} testId="receipt-in-manats" />}
       <OwnAccount work={work} />
       <div className="mt-5 rounded-2xl border">
         <button type="button" aria-expanded={more} onClick={() => setMore((open) => !open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="for-accountant">

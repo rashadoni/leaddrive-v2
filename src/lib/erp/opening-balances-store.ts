@@ -351,8 +351,8 @@ async function contractsOf(orgId: string, userId: string, legalEntityId: string,
     const key = `${line.counterpartyId}|${line.contractId ?? ""}`
     if (!known.has(key)) {
       const place = { kind, legalEntityId, counterpartyId: line.counterpartyId }
-      let found = await contractFor(orgId, place, line.contractId)
-      if (!found && !(await readContracts(orgId, place)).length) found = (await createContract(orgId, userId, { ...place, without: true, number: "", date: null, name: "", validTo: null, closed: false, signed: false, dueSet: false, dueDays: 0 })).id
+      let found = await contractFor(orgId, place, line.contractId, null, "manats")
+      if (!found && !(await readContracts(orgId, place)).some((one) => one.currency === BOOKS_CURRENCY)) found = (await createContract(orgId, userId, { ...place, without: true, number: "", date: null, name: "", validTo: null, closed: false, signed: false, dueSet: false, dueDays: 0 })).id
       known.set(key, found)
     }
     made.push({ ...line, contractId: known.get(key) ?? null })

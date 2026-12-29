@@ -11,6 +11,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, Loader2, MoveLeft } from "lucide-react"
+import { sumIn } from "@/components/erp/currency-parts"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { BLOCK, KIND_PICTURE, LookSwitch, Picture, Pill, useDays, useLook } from "@/components/erp/work-parts"
@@ -40,7 +41,9 @@ const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", 
 /** What an organization began with (card 042): the debts, their VAT, the money, the budget. */
 const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.supplier", "accountable.supplierAdvance", "accountable.vat", "accountable.vatLost", "asset.taken", "asset.wear", "asset.back", "asset.rest", "asset.wearOff", "asset.opening", "asset.openingWear", ...OPENED, "manual"]
+/** What another currency adds (card 047j): what the new rate made of the money and the debts, and an exchange. */
+const RATES = ["exchange.in", "exchange.out", "exchange.loss", "exchange.gain", "rate.moneyUp", "rate.moneyDown", "rate.debtDown", "rate.debtUp", "rate.advanceUp", "rate.advanceDown"] as const satisfies readonly EntryKind[]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "production.output", "production.material", "production.waste", ...AFTER, ...MONEY, ...RATES, "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.supplier", "accountable.supplierAdvance", "accountable.vat", "accountable.vatLost", "asset.taken", "asset.wear", "asset.back", "asset.rest", "asset.wearOff", "asset.opening", "asset.openingWear", ...OPENED, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "opening.supplier": "party", "opening.supplierAdvance": "accounting/term", "opening.customer": "sale", "opening.customerAdvance": "accounting/term", "opening.inputVat": "vat", "opening.splitVat": "vat", "opening.money": "accounting/bank", "opening.budget": "accounting/tax", "opening.budgetOver": "accounting/tax",
@@ -50,12 +53,15 @@ const PICTURES: Record<EntryKind, string> = {
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
   "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff",
   "payment.accountable": "accounting/accountable", "receipt.accountable": "accounting/cash", "accountable.goods": "receive", "accountable.expense": "accounting/spent-other", "accountable.supplier": "accounting/spent-debt", "accountable.supplierAdvance": "accounting/spent-debt", "accountable.vat": "vat", "accountable.vatLost": "vat",
+  "rate.moneyUp": "accounting/currency", "rate.moneyDown": "accounting/currency", "rate.debtUp": "accounting/currency", "rate.debtDown": "accounting/currency", "rate.advanceUp": "accounting/currency", "rate.advanceDown": "accounting/currency",
+  "exchange.out": "accounting/swap", "exchange.in": "accounting/swap", "exchange.gain": "accounting/in", "exchange.loss": "accounting/fee",
   "purchase.service": "accounting/fee", "asset.taken": "accounting/asset-machine", "asset.opening": "accounting/asset-machine", "asset.openingWear": "count", "asset.wear": "count", "asset.wearOff": "writeoff", "asset.rest": "writeoff", "asset.back": "transfer", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 export const PLAIN_ACCOUNTS = {
   "205.01": "goods", "201.01": "materials", "204.01": "product", "202.03.1": "making", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
   "241.03": "inputVat", "241.04": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
+  "223.21": "bank", "531.21": "supplier", "243.21": "paidAhead", "222.02": "exchanging", "222.22": "exchanging", "611.08": "rateGain", "731.08": "rateLoss",
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "177.02.1": "claims", "701.05.1": "vatCost",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",
@@ -74,9 +80,14 @@ const fromDeposit = (one: MovementEntry) => one.credit.code === DEPOSIT_VAT_ACCO
 const TWO_ACCOUNTS: readonly EntryKind[] = ["payment.supplier", "payment.supplierAdvance"]
 const partsOf = (kind: EntryKind, rows: readonly MovementEntry[]): { part?: EntryPart; rows: readonly MovementEntry[] }[] =>
   TWO_ACCOUNTS.includes(kind) && rows.some(fromDeposit) && !rows.every(fromDeposit) ? [{ part: "goods", rows: rows.filter((one) => !fromDeposit(one)) }, { part: "vat", rows: rows.filter(fromDeposit) }] : [{ rows }]
+/** How much of their one currency the entries are; null — manats alone. */
+const ownOf = (rows: readonly MovementEntry[]) => {
+  const said = rows.flatMap((one) => (one.currency ? [one.currency] : [])), [first] = said
+  return first && said.every((one) => one.code === first.code) ? sumIn(fromUnits(said.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), first.code) : null
+}
 const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => partsOf(kind, entries.filter((one) => one.kind === kind))).flatMap(({ part, rows }) => {
   const kind = rows[0]?.kind
-  return kind ? [{ kind, part, key: part ? `${kind}-${part}` : kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
+  return kind ? [{ kind, part, key: part ? `${kind}-${part}` : kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), own: ownOf(rows), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
 })
 
 /** The entries of an invoice in a document that follows it say something else: the goods came back, the price is another; of a month — the product got its real price. */
@@ -180,7 +191,7 @@ function SimpleEntries({ data }: { data: Movements }) {
       {groups.filter(({ key }) => !only || only === key).map(({ kind, part, key, rows }) => (
         <section key={key} className="mt-6" data-testid={`entries-${key}`}>
           <h2 className="mb-2.5 text-lg font-bold leading-tight">{wordOf(kind, "name", part)}</h2>
-          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={<span className={cn(isBelow(row.amount) && MINUS)}>{figure(row.amount)} ₼</span>} testId={`entry-${key}-${index + 1}`} />)}</ul>
+          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={<span className={cn(isBelow(row.amount) && MINUS)}>{figure(row.amount)} ₼{row.currency && <span className="block text-right text-sm font-normal text-muted-foreground">{sumIn(row.currency.amount, row.currency.code)}</span>}</span>} testId={`entry-${key}-${index + 1}`} />)}</ul>
         </section>
       ))}
     </>
@@ -372,11 +383,11 @@ export function EntriesInPlace({ id, version, title, side }: { id: string; versi
     <section className={BLOCK} data-testid="entries-in-place">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"><h2 className="text-xl font-extrabold leading-tight">{title}</h2>{side}</div>
       {failed ? <p className="text-destructive" role="alert">{failed}</p> : !data ? <div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden /></div> : !groups.length ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground">{t("nothing")}</p> : (
-        <ul className="grid gap-2">{groups.map(({ kind, part, key, rows, sum }) => (
+        <ul className="grid gap-2">{groups.map(({ kind, part, key, rows, sum, own }) => (
           <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted/60 px-3.5 py-3" data-testid={`written-${key}`}>
             <span className="min-w-0 flex-1 basis-52"><b className="block break-words leading-snug">{wordOf(kind, "name", part)}</b><span className="block text-sm leading-snug text-muted-foreground">{wordOf(kind, "means", part)}</span></span>
             <span className="flex flex-wrap items-center gap-2" aria-label={t("between", { debit: code(rows, "debit").join(", "), credit: code(rows, "credit").join(", ") })}>{chips(code(rows, "debit"))}<MoveLeft className="size-5 text-orange-600" aria-hidden />{chips(code(rows, "credit"))}</span>
-            <b className="ml-auto min-w-28 whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{figure(sum).replace("-", "−")} ₼</b>
+            <b className="ml-auto min-w-28 whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{figure(sum).replace("-", "−")} ₼{own && <span className="block text-sm font-normal text-muted-foreground" data-testid={`own-${key}`}>{own}</span>}</b>
           </li>
         ))}</ul>
       )}

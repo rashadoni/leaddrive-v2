@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ChevronDown, Loader2 } from "lucide-react"
 import { ContractForm, type ContractStart } from "@/components/erp/contract-form"
+import { sumIn } from "@/components/erp/currency-parts"
 import { useContractText } from "@/components/erp/document-contract"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
@@ -254,7 +255,7 @@ function Party({ party, side, place, today, version, mayWrite, several, onOpen, 
                   {mayWrite && <Button variant="outline" size="sm" className="min-h-9 bg-card" onClick={() => onOpen(one)} data-testid={`open-contract-${one.id}`}>{t("open")}</Button>}
                 </span>
               </div>
-              {one.invoices.length > 0 ? <ul className="mt-2.5 divide-y border-t">{one.invoices.map((invoice) => <Invoice key={invoice.id} invoice={invoice} today={today} />)}</ul>
+              {one.invoices.length > 0 ? <ul className="mt-2.5 divide-y border-t">{one.invoices.map((invoice) => <Invoice key={invoice.id} invoice={invoice} currency={invoice.currencyAmount === null ? null : one.currency} today={today} />)}</ul>
                 : side === "supplier" && <p className="mt-1.5 text-sm text-muted-foreground">{t("noDebtByIt")}</p>}
             </article>
           ))}
@@ -266,7 +267,7 @@ function Party({ party, side, place, today, version, mayWrite, several, onOpen, 
 }
 
 /** An invoice that is owed; a press shows the four numbers the program keeps of it (rule P-02). */
-function Invoice({ invoice, today }: { invoice: DebtInvoice; today: string }) {
+function Invoice({ invoice, currency, today }: { invoice: DebtInvoice; /** Of a debt in another currency (card 047j). */ currency: string | null; today: string }) {
   const t = useTranslations("erpWork.contracts")
   const modules = useOrgModules()
   const { day } = useDays(today)
@@ -275,7 +276,7 @@ function Invoice({ invoice, today }: { invoice: DebtInvoice; today: string }) {
     <li>
       <button type="button" aria-expanded={open} onClick={() => setOpen((before) => !before)} className="flex w-full items-center gap-3 rounded-lg py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`debt-invoice-${invoice.id}`}>
         <span className="min-w-0 flex-1"><span className="block break-words leading-snug">{invoice.incomingNumber ? t("invoice", { number: invoice.incomingNumber }) : t("receipt", { number: invoice.number })}</span><span className="block text-sm text-muted-foreground">{day(invoice.date)}{invoice.incomingNumber && ` · ${invoice.number}`}</span></span>
-        <b className="whitespace-nowrap tabular-nums">{formatFigure(invoice.amount, SCALE.money)}</b>
+        <span className="text-right"><b className="block whitespace-nowrap tabular-nums">{currency ? sumIn(invoice.currencyAmount ?? "0", currency) : formatFigure(invoice.amount, SCALE.money)}</b>{currency && <span className="block whitespace-nowrap text-sm tabular-nums text-muted-foreground">{formatFigure(invoice.amount, SCALE.money)} ₼</span>}</span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (

@@ -38,9 +38,9 @@ const NAMES_A_DOCUMENT = 4
 
 interface GlanceRow {
   id: string; kind: StockKind; number: string; date: Date; state: DocumentState; counterpartyId: string | null
-  warehouseId: string | null; toWarehouseId: string | null; incomingNumber: string
+  warehouseId: string | null; toWarehouseId: string | null; incomingNumber: string; currency: string
 }
-const GLANCE = { id: true, kind: true, number: true, date: true, state: true, counterpartyId: true, warehouseId: true, toWarehouseId: true, incomingNumber: true }
+const GLANCE = { id: true, kind: true, number: true, date: true, state: true, counterpartyId: true, warehouseId: true, toWarehouseId: true, incomingNumber: true, currency: true }
 
 /** A report of production is named by what it made: what went into it is its inside (card 047a). */
 const MADE = { OR: [{ part: null }, { part: "product" }] }
@@ -68,7 +68,7 @@ async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights
     items: (named.get(row.id) ?? []).filter(Boolean), count: sumOf.get(row.id)?._count._all ?? 0,
     // A correction is worth what it changed the invoice by.
     total: hasSums(row.kind) && seesSums(may, row.kind) ? lessBefore(sumOf.get(row.id)?._sum) : null,
-    needsEqaime: row.state === "posted" && WITH_EQAIME.includes(row.kind) && !row.incomingNumber,
+    needsEqaime: row.state === "posted" && WITH_EQAIME.includes(row.kind) && !row.incomingNumber && row.currency === "AZN",
   }))
 }
 
@@ -84,7 +84,7 @@ function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day
   })
   const own = {
     all: here, in: going("in"), out: going("out"),
-    eqaime: { AND: [here, { state: "posted", kind: { in: WITH_EQAIME }, incomingNumber: "" }] },
+    eqaime: { AND: [here, { state: "posted", kind: { in: WITH_EQAIME }, /** A supplier abroad writes none (card 047j). */ currency: "AZN", incomingNumber: "" }] },
     draft: { AND: [here, { state: "draft" }] },
   }[shelf]
   return { AND: [{ organizationId: orgId, ...OWN, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
@@ -117,7 +117,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
   const today = (await organizationNow(orgId)).slice(0, 10)
   const week = weekOf(today)
   const monthAgo = startOf(daysBefore(today, 30))
-  const withEqaime = { organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted" }
+  const withEqaime = { organizationId: orgId, kind: { in: WITH_EQAIME }, currency: "AZN", state: "posted" }
   const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows, incoming] = await Promise.all([
     readWarehouses(orgId, userId),
     prisma.$queryRaw`

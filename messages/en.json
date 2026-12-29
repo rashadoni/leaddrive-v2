@@ -828,7 +828,8 @@
     "warehouseReserved": "Goods promised to customers: whom, how much, until which day",
     "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer",
     "accountingAssets": "What cars and machines are worth, and their wear",
-    "accountingAccountable": "Who holds how much, and what it went for"
+    "accountingAccountable": "Who holds how much, and what it went for",
+    "accountingCurrency": "Dollars and euro: money, debts, the rate"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1513,7 +1514,8 @@
     "warehouseReserved": "Kept for whom?",
     "warehousePrices": "Prices",
     "accountingAssets": "Equipment",
-    "accountingAccountable": "Money with employees"
+    "accountingAccountable": "Money with employees",
+    "accountingCurrency": "Foreign currency"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45043,6 +45045,21 @@
           "text": "It goes back or stays for the next time. If they spent their own, you see how much you owe."
         },
         "trouble": "A mistake? Open the report and press “Correct”: the warehouse, the expenses and the rest are counted again."
+      },
+      "currency": {
+        "one": {
+          "name": "Buy the currency",
+          "text": "How many manats you gave and how many dollars you got. What the bank took goes to expenses by itself."
+        },
+        "two": {
+          "name": "Take the goods in dollars",
+          "text": "If the contract is in dollars, write the prices in dollars. The goods come to the warehouse in manats by the rate of the day."
+        },
+        "three": {
+          "name": "Pay the debt in currency",
+          "text": "Press “Pay”. If the rate has changed, the program writes how much less or more the debt became."
+        },
+        "trouble": "Is the rate wrong? Press “Write my own”. A mistake in a payment? Open it and press “Correct”."
       }
     },
     "start": {
@@ -45395,7 +45412,10 @@
       "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”.",
       "isService": "Is it a service, not goods?",
       "toService": "Record a service",
-      "whoServed": "Who provided the service?"
+      "whoServed": "Who provided the service?",
+      "postIn": "Post · {sum}",
+      "rate": "Rate",
+      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -45410,7 +45430,8 @@
       "change": "What changes in stock",
       "contract": "Contract:",
       "due": "Payment due:",
-      "emptyService": "Choose a service: its line will appear here."
+      "emptyService": "Choose a service: its line will appear here.",
+      "inManats": "In manats"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -45450,7 +45471,8 @@
       "howMuchBack": "You say how much came back",
       "newPrice": "You write the new price",
       "vatOff": "The VAT goes to expenses, the debt stays",
-      "labelsText": "As many as came"
+      "labelsText": "As many as came",
+      "atRate": "By the rate {rate}"
     },
     "feed": {
       "title": "Documents",
@@ -46290,7 +46312,11 @@
       },
       "others": "Other settlements",
       "toAdjust": "Adjust a debt",
-      "toAct": "Reconciliation act"
+      "toAct": "Reconciliation act",
+      "currency": {
+        "name": "In which currency do we settle?",
+        "text": "The prices and the debt will be in it. After the first document it does not change."
+      }
     },
     "change": {
       "none": "no account",
@@ -47092,6 +47118,56 @@
           "name": "An employee paid ahead",
           "short": "advance",
           "means": "the supplier owes us now"
+        },
+        "rate_moneyUp": {
+          "name": "Our currency got dearer",
+          "short": "income",
+          "means": "the rate went up, the money is worth more manats"
+        },
+        "rate_moneyDown": {
+          "name": "Our currency got cheaper",
+          "short": "loss",
+          "means": "the rate went down, the money is worth fewer manats"
+        },
+        "rate_debtUp": {
+          "name": "Our debt got dearer",
+          "short": "loss",
+          "means": "the rate went up, the debt is more manats"
+        },
+        "rate_debtDown": {
+          "name": "Our debt got cheaper",
+          "short": "income",
+          "means": "the rate went down, the debt is fewer manats"
+        },
+        "rate_advanceUp": {
+          "name": "Our advance got dearer",
+          "short": "income",
+          "means": "the rate went up, the advance is worth more manats"
+        },
+        "rate_advanceDown": {
+          "name": "Our advance got cheaper",
+          "short": "loss",
+          "means": "the rate went down, the advance is worth fewer manats"
+        },
+        "exchange_out": {
+          "name": "Given for exchange",
+          "short": "given",
+          "means": "the money left the account and is being changed"
+        },
+        "exchange_in": {
+          "name": "Came from exchange",
+          "short": "came",
+          "means": "the changed money is on the account"
+        },
+        "exchange_gain": {
+          "name": "The bank's rate was good",
+          "short": "income",
+          "means": "the difference from the Central Bank went to income"
+        },
+        "exchange_loss": {
+          "name": "The bank took its share",
+          "short": "expense",
+          "means": "the difference from the Central Bank went to expenses"
         }
       },
       "budget": {
@@ -47134,7 +47210,10 @@
         "equipmentWorn": "Wear of the equipment",
         "equipmentStock": "Equipment on the warehouse",
         "sellingWear": "Expenses of selling",
-        "equipmentGone": "Equipment written off"
+        "equipmentGone": "Equipment written off",
+        "exchanging": "Money being changed",
+        "rateGain": "Income from the rate",
+        "rateLoss": "Loss from the rate"
       },
       "roles": {
         "stock": "account of the goods",
@@ -47233,7 +47312,17 @@
         "accountable_vat": "VAT of the advance report",
         "accountable_vatLost": "VAT charged to other expenses",
         "accountable_supplier": "Supplier paid by an employee",
-        "accountable_supplierAdvance": "Advance to a supplier by an employee"
+        "accountable_supplierAdvance": "Advance to a supplier by an employee",
+        "rate_moneyUp": "Exchange gain: money",
+        "rate_moneyDown": "Exchange loss: money",
+        "rate_debtUp": "Exchange loss: debt to a supplier",
+        "rate_debtDown": "Exchange gain: debt to a supplier",
+        "rate_advanceUp": "Exchange gain: advance given",
+        "rate_advanceDown": "Exchange loss: advance given",
+        "exchange_out": "Sent for exchange",
+        "exchange_in": "Received from exchange",
+        "exchange_gain": "Income from exchange",
+        "exchange_loss": "Loss on exchange"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -48085,7 +48174,6 @@
         "onlyVat": "VAT only",
         "whose": "choose the organization",
         "closed": "closed {day}",
-        "otherCurrency": "{currency}: manats only for now",
         "closedHint": "Empty — the account is open",
         "saved": "The account is saved",
         "save": "Save",
@@ -48136,8 +48224,13 @@
           },
           "closedOn": {
             "beforeStart": "An account cannot close before it opened"
+          },
+          "currency": {
+            "used": "There are payments on this account, so its currency stays."
           }
-        }
+        },
+        "whichCurrency": "In which currency?",
+        "inCurrency": "{currency} account"
       },
       "terms": {
         "title": "Payment terms",
@@ -48199,7 +48292,9 @@
         "from_bank": "Cash taken from the bank",
         "to_bank": "Cash paid into the bank",
         "accountable_given": "Transfer to an accountable person",
-        "accountable_back": "Return from an accountable person"
+        "accountable_back": "Return from an accountable person",
+        "currency_buy": "Foreign currency bought",
+        "currency_sell": "Foreign currency sold"
       },
       "journal": {
         "back": "Accounting",
@@ -50541,11 +50636,16 @@
           "name": "Wear of the equipment",
           "text": "The month's part of each thing goes to expenses",
           "done": "The wear of the month is in the expenses"
+        },
+        "rates": {
+          "name": "The rate of currency",
+          "text": "Money and debts in currency will stand by the rate of the last day",
+          "done": "Currency stands by the last rate of the month"
         }
       },
       "late": "A document of {day} was entered later",
       "refused": "{count, plural, one {# document was not posted} other {# documents were not posted}}",
-      "elsewhere": "The profit tax and currency differences are still counted by the old program.",
+      "elsewhere": "The profit tax is still counted by the old program.",
       "problem": "{kind} No. {number}, {day}",
       "open": "Open",
       "closing": "Closing {whom}",
@@ -50593,13 +50693,14 @@
           "repost": "Documents of the month posted again",
           "cost_adjustment": "Adjustment of the cost of goods",
           "output_cost": "Closing of accounts 202",
-          "wear": "Depreciation of fixed assets"
+          "wear": "Depreciation of fixed assets",
+          "rates": "Revaluation of foreign currency"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
         "cancel": "Cancel the operation",
         "nothing": "The operation is not carried out yet",
-        "elsewhere": "Currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
+        "elsewhere": "The closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
         "ban": "Change ban dates",
         "cancelMonth": "Cancel the month close",
         "outputCalculations": "Cost of the products released and its calculation"
@@ -52650,6 +52751,216 @@
         "warehouseId": "Choose the warehouse",
         "lines": "Write at least one receipt"
       }
+    },
+    "currency": {
+      "name": "Foreign currency",
+      "title": "We have {have} and owe {owe}",
+      "titleOwe": "We owe {owe}",
+      "titleHave": "We have {have}",
+      "means": "Everything is shown in manats too, by today's rate.",
+      "paySupplier": "Pay a supplier",
+      "buy": "Buy currency",
+      "sell": "Sell currency",
+      "transfer": "Between our accounts",
+      "fee": "Bank fee",
+      "ourMoney": "Our money",
+      "noAccount": "There is no account in currency yet.",
+      "openAccount": "Add an account",
+      "noAccountOf": "There is no {sign} account to pay from.",
+      "whomWeOwe": "Whom do we owe?",
+      "oweNobody": "We owe nobody in currency.",
+      "paidAhead": "Paid ahead",
+      "aheadText": "Advance",
+      "invoiceOf": "Invoice {number}, {day}",
+      "until": "due {day}",
+      "was": "was due {day}",
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "pay": "Pay",
+      "rateToday": "Today's rate",
+      "writeOwn": "Write my own",
+      "noRates": "The rate has not come yet. You can write your own.",
+      "ofBank": "Central Bank, {day}",
+      "handOf": "written by hand, {day}",
+      "byHand": "by hand",
+      "bankAgain": "Use the Central Bank's rate",
+      "oneIs": "How many manats is 1 {currency}?",
+      "onDay": "For which day?",
+      "saveRate": "Save the rate",
+      "dearer": "up by {by}",
+      "cheaper": "down by {by}",
+      "whatRateDid": "What did the rate do this month?",
+      "gain": "Gave",
+      "loss": "Took",
+      "rateMeans": "When a currency gets dearer, both our money and our debt grow. The program writes the difference to income or expenses itself.",
+      "whatWas": "Latest operations",
+      "draft": "not finished",
+      "did": {
+        "supplier_payment": "Supplier paid",
+        "currency_buy": "Currency bought",
+        "currency_sell": "Currency sold",
+        "own_transfer": "Moved between accounts",
+        "bank_fee": "Bank fee"
+      },
+      "nothing": "You do not work in currency yet",
+      "nothingText": "If you buy goods abroad, begin with two things: an account in currency and a contract in currency. The program takes the rate itself every day.",
+      "first": {
+        "account": {
+          "name": "Add your currency account",
+          "text": "Which account at the bank is in dollars or euro?",
+          "go": "Add an account"
+        },
+        "contract": {
+          "name": "Write the contract in currency",
+          "text": "Choose the currency in the contract: prices and the debt will be in it.",
+          "go": "Open the contracts"
+        },
+        "example": {
+          "title": "For example",
+          "bought": "We bought coffee for 10 000 $",
+          "rate": "rate {rate}",
+          "grew": "The rate went up",
+          "more": "In dollars the debt is the same, in manats it is 100,00 ₼ more. The program writes this difference itself."
+        }
+      },
+      "names": {
+        "AZN": "Manat",
+        "USD": "US dollar",
+        "EUR": "Euro",
+        "TRY": "Turkish lira",
+        "RUB": "Russian rouble",
+        "GBP": "Pound sterling",
+        "CNY": "Chinese yuan",
+        "AED": "UAE dirham",
+        "GEL": "Georgian lari",
+        "KZT": "Kazakh tenge",
+        "JPY": "Japanese yen"
+      },
+      "titles": {
+        "supplier_payment": "Whom do we pay?",
+        "currency_buy": "How much currency do we buy?",
+        "currency_sell": "How much currency do we sell?",
+        "own_transfer": "Moving money between our accounts",
+        "bank_fee": "How much did the bank take?"
+      },
+      "ofWhom": "Which company?",
+      "whom": "To whom?",
+      "weOwe": "we owe {sum}",
+      "weOweNothing": "nothing owed",
+      "noSuppliers": "There are no contracts in currency yet.",
+      "openContract": "Add a contract",
+      "whichContract": "Under which contract?",
+      "whichInvoice": "Which invoice do we pay?",
+      "howMuch": "How much?",
+      "inCurrency": "Sum",
+      "overIsAhead": "{sum} is over the invoices and becomes an advance.",
+      "oldestFirst": "The oldest debt is paid first, the rest becomes an advance.",
+      "allAhead": "Nothing is owed, so all of it becomes an advance.",
+      "which": {
+        "from": "From which account?",
+        "to": "To which account?",
+        "buyTo": "Where does the currency come?",
+        "manatsFrom": "Where do the manats leave from?",
+        "manatsTo": "Where do the manats come?",
+        "currency": "Currency"
+      },
+      "give": "We give",
+      "get": "We get",
+      "bankRate": "The bank's rate: 1 {currency} = {rate} ₼",
+      "nowThere": "now {sum}",
+      "noSecond": "There is no second {sign} account.",
+      "whichDay": "On which day?",
+      "today": "Today",
+      "otherDay": "Another day",
+      "whatChanges": "What will change?",
+      "noRate": "No rate",
+      "change": "Change",
+      "fillFirst": "Write the sum: what changes will be shown here.",
+      "debtTo": "{name}: our debt",
+      "aheadTo": "{name}: our advance",
+      "closed": "will be paid in full",
+      "willOwe": "will be left",
+      "willBeAhead": "will be ahead",
+      "willBe": "will be there",
+      "willLeft": "will be left",
+      "inManats": "In manats",
+      "notEnough": "There is not so much on the account. It can be written, but the balance goes below zero.",
+      "buyDear": "The bank sells it for {sum} more than the Central Bank. The difference goes to expenses.",
+      "buyCheap": "The bank sells it for {sum} less than the Central Bank. The difference goes to income.",
+      "sellDear": "The bank gives {sum} more than the Central Bank. The difference goes to income.",
+      "sellCheap": "The bank gives {sum} less than the Central Bank. The difference goes to expenses.",
+      "signDearer": "{sign} is dearer",
+      "signCheaper": "{sign} is cheaper",
+      "debtLess": "Our debt in manats is {sum} less: this is income.",
+      "debtMore": "Our debt in manats is {sum} more: this is an expense.",
+      "moneyLess": "The money on the account is {sum} less in manats: this is an expense.",
+      "moneyMore": "The money on the account is {sum} more in manats: this is income.",
+      "go": {
+        "supplier_payment": "Pay {sum}",
+        "currency_buy": "Buy {sum}",
+        "currency_sell": "Sell {sum}",
+        "own_transfer": "Move {sum}",
+        "bank_fee": "Write {sum}"
+      },
+      "goEmpty": {
+        "supplier_payment": "Pay",
+        "currency_buy": "Buy",
+        "currency_sell": "Sell",
+        "own_transfer": "Move",
+        "bank_fee": "Write"
+      },
+      "keep": "Keep for now",
+      "saveChange": "Save the changes",
+      "dontChange": "Leave as it was",
+      "readOnly": "You may not write payments.",
+      "problems": {
+        "counterpartyId": "Choose whom you pay",
+        "contractId": "Choose the contract",
+        "bankAccountId": "Choose the account",
+        "otherBankAccountId": "Choose this account too",
+        "amount": "Write the sum, for example 1000.50",
+        "manats": "Write the sum in manats",
+        "rate": "Write the rate, for example 1.7000"
+      },
+      "done": {
+        "supplier_payment": "The payment is written",
+        "currency_buy": "The currency is on the account",
+        "currency_sell": "The manats are on the account",
+        "own_transfer": "The money is moved",
+        "bank_fee": "The fee is written"
+      },
+      "toCurrency": "Back to currency",
+      "states": {
+        "draft": "not finished",
+        "posted": "in the books",
+        "marked": "deleted"
+      },
+      "paidFor": "paid {sum}",
+      "gotFor": "got {sum}",
+      "equals": "{sum} in manats",
+      "about": {
+        "from": "From the account",
+        "to": "To the account",
+        "rate": "Rate",
+        "purpose": "Purpose",
+        "paper": "Number of the bank's paper",
+        "comment": "Note"
+      },
+      "correct": "Correct",
+      "finish": "Finish",
+      "more": "More",
+      "press": {
+        "post": "Write to the books",
+        "unpost": "Take out of the books",
+        "mark": "Delete",
+        "unmark": "Bring back"
+      },
+      "whatItPaid": "What was paid?",
+      "whatBankDid": "What did the bank's rate do?",
+      "whatRateDidHere": "What did the rate do?",
+      "draftMeans": "This is not in the books yet: the money and the debt have not changed.",
+      "weWillOwe": "Our debt to the supplier",
+      "goodsFor": "The goods in manats",
+      "otherCurrency": "Another"
     }
   },
   "erpSettings": {
@@ -52955,7 +53266,7 @@
         "cards": "Card payments",
         "severalCashDesks": "Several cash desks per organization",
         "cashControl": "Cash stocktaking, cash limit and shifts",
-        "results": "Depreciation, profit tax, balance sheet and income statement",
+        "results": "Profit tax, balance sheet and income statement",
         "simplifiedTax": "Simplified tax and VAT-exempt organizations",
         "chartVariants": "Other charts of accounts and tax accounting",
         "policyExtras": "Additional accounting policy fields",
@@ -53117,7 +53428,7 @@
       "CASH_ITEM_USED": "This article stands in payments, so it is not deleted.",
       "PAYMENT_FIELD": "Check the marked fields.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "This invoice was not found. Refresh the page.",
-      "BANK_ACCOUNT_CURRENCY": "The books are kept in manats: this account is in another currency.",
+      "BANK_ACCOUNT_CURRENCY": "This account is in another currency. Choose a fitting one.",
       "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page.",
       "ADVANCE_TOO_MUCH": "This payment has no such advance. Make the sum smaller.",
       "ADVANCE_NOT_FOUND": "The payment you chose was not found. Choose it from the list again.",
@@ -53178,7 +53489,10 @@
       "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again.",
       "MONTH_ORDER_OF": "Close {month} first: its products are not counted yet.",
       "UNFINISHED_OVER": "This is more than the workshop spent on this group: {spent} ₼.",
-      "GROUP_NOT_FOUND": "This group is no longer in the list."
+      "GROUP_NOT_FOUND": "This group is no longer in the list.",
+      "RATE_NEEDED": "There is no rate for this day. Press “Write my own” on the page “Foreign currency”.",
+      "CONTRACT_CURRENCY": "This contract is in another currency: it cannot be settled here.",
+      "CONTRACT_CURRENCY_USED": "This contract has documents, so its currency stays. Add a new contract."
     }
   },
   "dealFiles": {
@@ -57126,7 +57440,17 @@
       "accountable_vat": "VAT of the advance report",
       "accountable_vatLost": "VAT charged to other expenses",
       "accountable_supplier": "Supplier paid by an employee",
-      "accountable_supplierAdvance": "Advance to a supplier by an employee"
+      "accountable_supplierAdvance": "Advance to a supplier by an employee",
+      "rate_moneyUp": "Exchange gain: money",
+      "rate_moneyDown": "Exchange loss: money",
+      "rate_debtUp": "Exchange loss: debt to a supplier",
+      "rate_debtDown": "Exchange gain: debt to a supplier",
+      "rate_advanceUp": "Exchange gain: advance given",
+      "rate_advanceDown": "Exchange loss: advance given",
+      "exchange_out": "Sent for exchange",
+      "exchange_in": "Received from exchange",
+      "exchange_gain": "Income from exchange",
+      "exchange_loss": "Loss on exchange"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -57522,7 +57846,10 @@
       "chooseOrganization": "Choose an organization",
       "comment": "Comment",
       "chooseContract": "Choose the contract",
-      "contractLater": "Choose the counterparty first"
+      "contractLater": "Choose the counterparty first",
+      "currency": "Currency",
+      "rate": "Rate",
+      "sumInManats": "Sum in manats"
     },
     "prices": {
       "title": "Prices and currency (Qiymətlər və valyuta)",
@@ -57595,7 +57922,8 @@
       "contractId": "Choose the contract: write its number or press “No contract”",
       "contractNumber": "Write the number of the contract",
       "contractTo": "The last day cannot be before the date of the contract",
-      "priceNeeded": "A price is needed"
+      "priceNeeded": "A price is needed",
+      "rate": "Write the rate, for example 1.7000"
     },
     "list": {
       "sender": "From",

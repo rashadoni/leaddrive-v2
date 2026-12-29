@@ -208,6 +208,7 @@ BEGIN
     'erp_contracts',
     'erp_cost_items',
     'erp_counterparty_folders',
+    'erp_currency_rates',
     'erp_customer_prices',
     'erp_document_advances',
     'erp_document_counters',

@@ -276,7 +276,7 @@ async function checked(orgId: string, input: ReportInput, id?: string): Promise<
       }),
       ...(await Promise.all(input.debts.map(async (line, index) => ({
         ...none, part: "supplier", paper: line.paper, amount: sum(line.amount, "debts", index + 1), vatRate: "none", vat: "0.00", counterpartyId: line.counterpartyId,
-        contractId: await contractFor(orgId, { kind: "supplier", legalEntityId: input.legalEntityId, counterpartyId: line.counterpartyId }, line.contractId, before[index]?.counterpartyId === line.counterpartyId ? before[index]?.contractId : null),
+        contractId: await contractFor(orgId, { kind: "supplier", legalEntityId: input.legalEntityId, counterpartyId: line.counterpartyId }, line.contractId, before[index]?.counterpartyId === line.counterpartyId ? before[index]?.contractId : null, "manats"),
       })))),
     ],
   }

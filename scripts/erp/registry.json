@@ -12644,7 +12644,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.1: the rate of a day comes from the bulletin of the Central Bank, once, and a day off has the one before it",
+     "«Valyuta» u4-D-13.1 u4-D-13.2: the rates are of the Central Bank; one written by hand goes with its day, and the bank's comes back by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.2",
@@ -12655,7 +12668,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.2: a rate written by hand stands above the bank's until it is taken away; a written document keeps the rate it has",
+     "«Valyuta» u4-D-13.1 u4-D-13.2: the rates are of the Central Bank; one written by hand goes with its day, and the bank's comes back by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.3",
@@ -12666,7 +12692,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.3: under a contract in euros a receipt is typed in euros; the goods stand in manats by the rate of its day, the debt in both, and there is no ",
+     "goods bought in currency u4-D-13.3: the prices are typed in dollars, there is no VAT to choose, and the rate of the day makes the manats",
+     "goods bought in currency u4-D-13.3: a written one says both sums, asks for no e-qaimə, is paid on the page of currency and has no return"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.4",
@@ -12677,7 +12717,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.4: before a payment the account and the invoice come to the rate of the day: dearer money is an income, a dearer debt an expense",
+     "a supplier paid in currency u4-D-13.4 u4-D-13.5: the invoice is pressed, what the rate did is said before the press, and the payment names the invoice"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.5",
@@ -12688,7 +12741,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.5: euros pay what is owed in euros — the oldest first, what is over is an advance the next receipt takes; manats do not",
+     "a supplier paid in currency u4-D-13.4 u4-D-13.5: the invoice is pressed, what the rate did is said before the press, and the payment names the invoice",
+     "a supplier paid in currency u4-D-13.5: what is over the invoice is an advance; with nothing pressed the oldest debt goes first; a sum is asked for"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.6",
@@ -12699,7 +12766,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.6: euros bought stand on the account by the Central Bank's rate, and what the bank took above it is an expense",
+     "currency bought u4-D-13.6: the two sums make the bank's own rate, and what it takes above the Central Bank is said as an expense"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.7",
@@ -12710,7 +12790,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.7: euros sold, moved to another account and taken by the bank leave by the rate of the day; an emptied account is empty in manats too",
+     "currency bought u4-D-13.7: currency sold leaves its account and the manats come; the bank that gives less than the Central Bank costs money"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.8",
@@ -12721,7 +12814,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.8: at the end of a month everything in currency comes to the rate of its last day; a later document asks for it again",
+     "foreign currency in the books, on a real Postgres u4-D-13.8: several months closed in one press are all closed: the difference of one is no news to the next"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-13.9",
@@ -12732,7 +12838,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
+    "date": "2026-12-29",
+    "card": "047j",
+    "branch": "erp/047j-money-and-debts-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.9: the page says what there is, what is owed and what the rate did; a payment is corrected, taken back and reversed as every document is",
+     "«Valyuta» u4-D-13.9: says what we have and what we owe in each currency, what it is in manats today, and which invoice is late",
+     "a payment that is written u4-D-13.9: says what it paid and what the rate did, is corrected in place and is taken out of the books by a press"
+    ],
+    "run_id": "52454133065",
+    "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
+   }
   },
   {
    "id": "D-14.1",

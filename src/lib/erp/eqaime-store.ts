@@ -27,7 +27,7 @@ const WITH_EQAIME: EqaimeKind[] = ["receipt", "sale", ...RETURN_KINDS, ADVANCE_I
 const handedBy = (kind: EqaimeKind, operation: string | null): Handed => (isReturnKind(kind) ? "return" : kind === ADVANCE_INVOICE_KIND ? "advance" : operation === "services" ? "services" : "goods")
 
 const missing = (orgId: string, filters: { legalEntityId?: string; from?: string; to?: string }) => ({
-  organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted", incomingNumber: "",
+  organizationId: orgId, kind: { in: WITH_EQAIME }, /** A supplier abroad writes none (card 047j). */ currency: "AZN", state: "posted", incomingNumber: "",
   ...(filters.legalEntityId ? { legalEntityId: filters.legalEntityId } : {}),
   ...(filters.from || filters.to ? { date: {
     ...(filters.from ? { gte: new Date(`${filters.from}T00:00:00.000Z`) } : {}), ...(filters.to ? { lte: new Date(`${filters.to}T23:59:59.000Z`) } : {}),

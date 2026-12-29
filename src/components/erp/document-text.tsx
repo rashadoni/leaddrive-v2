@@ -18,7 +18,9 @@ import { DocumentPaper } from "@/components/erp/document-paper"
 import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
+import { rateText } from "@/components/erp/currency-parts"
 import { AdvanceTaken } from "@/components/erp/document-advances"
+import { InManats, ofCard } from "@/components/erp/document-currency"
 import { LABELS_PAGE } from "@/components/erp/labels"
 import { DearerOfReceipt } from "@/components/erp/sale-prices"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
@@ -27,6 +29,7 @@ import { writeoffOf } from "@/components/erp/vat-writeoff-state"
 import { PrintCommand } from "@/components/erp/print-parts"
 import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
+import { isForeign, signOf } from "@/lib/erp/currency"
 import { DOCUMENT_PAGES, documentDateText, paymentsOf, returnsOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
@@ -51,16 +54,18 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const way = STOCK_DIRECTION[kind]
   const mayEdit = commands.includes("write")
   const wrote = posted && work.accountsOpen && kind !== "stocktaking"
-  const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber
+  const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber && /** A supplier abroad writes no e-qaimə. */ !isForeign(card.currency)
   // What a count makes stands in «Fərqi bağlayaq», each with what it is for.
   const making = commands.includes("basedOn") && !counting ? card.basedOn : []
-  const payments = mayPay ? paymentsOf(kind, card.id) : []
+  const payments = mayPay ? paymentsOf(kind, card.id, card.currency) : []
   // What follows an invoice: the goods of an act of services do not come back.
-  const returns = work.services || !commands.includes("write") ? [] : returnsOf(kind, card.id).filter((one) => mayWrite(one.kind))
+  const returns = work.services || !commands.includes("write") ? [] : returnsOf(kind, card.id, card.currency).filter((one) => mayWrite(one.kind))
   /** «Списание НДС»: the VAT of this receipt the accountant decides not to take (card 040a, rule P-13). */
   const writesOff = kind === "receipt" && mayWriteOff && card.lines.some((line) => /[1-9]/.test(line.vat ?? ""))
   /** What has come needs labels (card 047e, rule B-616). */
   const labels = (kind === "receipt" || kind === "surplus") && !work.services && commands.includes("write") && card.lines.length > 0
+  /** Of a contract in currency: what is owed in it and what the goods are worth in manats (card 047j). */
+  const inCurrency = card.sums === false ? null : ofCard(card)
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
     <div ref={page} className="@container scroll-mt-20" data-testid="document-text">
@@ -114,7 +119,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               ))}
               {!card.lines.length && <li className="py-3 text-muted-foreground">{words("lines.empty")}</li>}
             </ul>}
-            {posted && <AdvanceTaken advances={card.advances ?? []} kind={kind} total={card.totals.total} />}
+            {inCurrency && <div className="mt-3"><InManats {...inCurrency} testId="document-in-manats" /><p className="mt-2 text-sm text-muted-foreground" data-testid="document-at-rate">{t("atRate", { rate: `1 ${signOf(inCurrency.code)} = ${rateText(card.rate)} ₼` })}</p></div>}
+            {posted && <AdvanceTaken advances={card.advances ?? []} kind={kind} total={inCurrency?.sum ?? card.totals.total} currency={inCurrency?.code} />}
             {(card.comment || card.basis || card.eqaimeEntry || card.stocktaking) && (
               <div className="mt-2 space-y-1 border-t pt-3 text-sm text-muted-foreground">
                 {card.stocktaking && <p className="text-base"><Link href={`${DOCUMENT_PAGES.stocktaking}/${card.stocktaking.id}`} className="font-semibold text-primary hover:underline" data-testid="document-of-count">{t("byCount", { number: card.stocktaking.number })}</Link></p>}

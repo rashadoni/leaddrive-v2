@@ -41,10 +41,14 @@ export const OPERATION_FORMS: Record<MoneyOperation, OperationForm> = {
   // «Təhtəlhesab şəxsə köçürmə» and what he brings back (card 047i): his account is the document's, as the program puts it.
   accountable_given: { settles: null, moves: true, counter: true, person: true },
   accountable_back: { settles: null, moves: true, counter: true, person: true },
+  // «Xarici valyutanın əldə edilməsi» and its sale (card 047j): written on the page of currency, with a rate.
+  currency_buy: { settles: null, other: "ourBank", moves: true, counter: false },
+  currency_sell: { settles: null, other: "ourBank", moves: true, counter: false },
   other_in: { settles: null, moves: true, counter: true },
   other_out: { settles: null, moves: true, counter: true },
 }
-export const operationsOf = (kind: MoneyKind): readonly MoneyOperation[] => MONEY_OPERATIONS[kind]
+/** Currency is bought and sold on its own page (card 047j): the form of a payment does not have it. */
+export const operationsOf = (kind: MoneyKind): readonly MoneyOperation[] => (MONEY_OPERATIONS[kind] as readonly MoneyOperation[]).filter((one) => one !== "currency_buy" && one !== "currency_sell")
 export const hasOperation = (kind: MoneyKind, operation: string): operation is MoneyOperation => (operationsOf(kind) as readonly string[]).includes(operation)
 /** «Перевод на другой счет организации» is there when there is another account to move to (rule D-10). */
 export const offeredOperations = (kind: MoneyKind, ourAccounts: number): MoneyOperation[] => operationsOf(kind).filter((one) => OPERATION_FORMS[one].other !== "ourBank" || ourAccounts > 1)
@@ -339,7 +343,8 @@ export function settlementChange(repaid: readonly Repaid[]): { debt: string; adv
 export function rowWay(journal: "bank" | "cash", row: { kind: MoneyKind; operation: MoneyOperation; otherBankAccountId: string | null }, account = ""): "in" | "out" | "within" | "none" {
   if (!OPERATION_FORMS[row.operation].moves) return "none"
   if (journal === "bank" && !isBank(row.kind)) return row.kind === "cash_in" ? "out" : "in"
-  if (row.operation === "own_transfer") return !account ? "within" : row.otherBankAccountId === account ? "in" : "out"
+  // Currency bought or sold changes its place among ours too (card 047j).
+  if (row.operation === "own_transfer" || row.operation === "currency_buy" || row.operation === "currency_sell") return !account ? "within" : row.otherBankAccountId === account ? "in" : "out"
   return row.kind.endsWith("_in") ? "in" : "out"
 }
 

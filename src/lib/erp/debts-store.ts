@@ -4,6 +4,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
@@ -15,11 +16,11 @@ import { isMoneyKind, MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-docume
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { pressPayment } from "@/lib/erp/payments-store"
 
-interface DebtRow { counterpartyId: string; contractId: string; documentId: string; amount: string }
+interface DebtRow { counterpartyId: string; contractId: string; documentId: string; amount: string; /** "" — manats; else how much of it is owed (card 047j). */ currency: string; currencyAmount: string }
 /** What is not nothing: a counterparty, its contract, the invoice the debt stands on. */
 async function debtRows(orgId: string, side: ContractKind, legalEntityId?: string, counterpartyId?: string): Promise<DebtRow[]> {
   return (await prisma.$queryRaw`
-    SELECT "counterpartyId", "contractId", "settlementDocumentId" AS "documentId", SUM("amount")::text AS "amount"
+    SELECT "counterpartyId", "contractId", "settlementDocumentId" AS "documentId", SUM("amount")::text AS "amount", MAX("currency") AS "currency", SUM("currencyAmount")::text AS "currencyAmount"
       FROM "erp_settlements"
      WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "debtKind" = 'debt'
        AND (${legalEntityId ?? ""} = '' OR "legalEntityId" = ${legalEntityId ?? ""}) AND (${counterpartyId ?? ""} = '' OR "counterpartyId" = ${counterpartyId ?? ""})
@@ -83,7 +84,7 @@ export async function readDebts(orgId: string, side: ContractKind, legalEntityId
   }
 }
 
-export interface DebtInvoice extends InvoiceVat { id: string; number: string; date: string; incomingNumber: string; amount: string }
+export interface DebtInvoice extends InvoiceVat { id: string; number: string; date: string; incomingNumber: string; amount: string; /** Of a debt in another currency: how much of it; null — manats. */ currencyAmount: string | null }
 export interface DebtContract extends Contract { debt: string; endsSoon: boolean; invoices: DebtInvoice[] }
 /** «Договоры» as the program lists them: every contract of a side with what is owed by it. */
 export async function readContractList(orgId: string, side: ContractKind, legalEntityId?: string): Promise<(Contract & { debt: string })[]> {
@@ -108,7 +109,7 @@ export async function readPartyDebts(orgId: string, side: ContractKind, counterp
     contracts: contracts.map((contract) => ({
       ...contract, endsSoon: endsSoon(contract, now.slice(0, 10)), debt: sum(rows.filter((row) => row.contractId === contract.id)),
       invoices: documents.filter((document) => rowOf.get(document.id)?.contractId === contract.id).map((document) => ({
-        id: document.id, number: document.number, date: document.date.toISOString().slice(0, 19), incomingNumber: document.kind === SETTLEMENT_KIND ? document.paperNumber : document.incomingNumber, amount: money(units(rowOf.get(document.id)!.amount)),
+        id: document.id, number: document.number, date: document.date.toISOString().slice(0, 19), incomingNumber: document.kind === SETTLEMENT_KIND ? document.paperNumber : document.incomingNumber, amount: money(units(rowOf.get(document.id)!.amount)), currencyAmount: contract.currency === BOOKS_CURRENCY ? null : money(units(rowOf.get(document.id)!.currencyAmount)),
         ...(vat.get(document.id) ?? { charged: "0.00", chargedVat: "0.00", paid: "0.00", paidVat: "0.00" }),
       })),
     })),
@@ -130,11 +131,11 @@ async function uncountedOf(orgId: string): Promise<{ id: string; kind: DocumentK
        AND NOT EXISTS (SELECT 1 FROM "erp_facts" f WHERE f."organizationId" = d."organizationId" AND f."documentId" = d."id" AND f."kind" <> 'sale.cost')
     UNION ALL
     SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
-     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."operation" IN ('customer_payment', 'supplier_payment') AND d."kind" IN (${Prisma.join([...MONEY_KINDS])}) AND d."amount" > 0
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."operation" IN ('customer_payment', 'supplier_payment') AND d."currency" = 'AZN' AND d."kind" IN (${Prisma.join([...MONEY_KINDS])}) AND d."amount" > 0
        AND NOT EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id")
     UNION ALL
     SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
-     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" = 'receipt'
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" = 'receipt' AND d."currency" = 'AZN'
        AND EXISTS (SELECT 1 FROM "erp_facts" f JOIN "erp_documents" p ON p."organizationId" = f."organizationId" AND p."id" = f."settlementDocumentId" AND p."kind" = 'bank_out'
                     WHERE f."organizationId" = d."organizationId" AND f."documentId" = d."id" AND f."kind" = 'advance.supplier' HAVING SUM(f."amount") <> 0)
        AND NOT EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id" AND v."event" = 'paid')

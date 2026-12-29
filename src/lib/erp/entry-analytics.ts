@@ -75,7 +75,7 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
 export function contentWord(kind: string, document: string): string {
   const cash = document === "cash_in" || document === "cash_out"
   if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
-  if (document === "month_operation") return kind === "asset.wear" ? "asset_wear" : kind === "production.output" ? "output_adjust" : "cost_adjust"
+  if (document === "month_operation" && !kind.startsWith("rate.")) return kind === "asset.wear" ? "asset_wear" : kind === "production.output" ? "output_adjust" : "cost_adjust"
   if (document === "customer_return" && (kind === "sale.cost" || kind === "sale.revenue")) return "return_goods"
   return kind.replace(".", "_")
 }

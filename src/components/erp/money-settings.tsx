@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { CurrencyChoice } from "@/components/erp/currency-parts"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Block, BLOCK, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
@@ -83,7 +84,7 @@ function OurAccounts({ data, table, onChanged }: { data: Accounts; table: boolea
   const [opened, setOpened] = useState<Opened | null>(null)
   const several = data.legalEntities.length > 1
   const blank = (known?: Accounts["onCards"][number]): Opened => ({ account: null, bankName: known?.bankName ?? "", accountNumber: known?.accountNumber ?? "", legalEntityId: known?.legalEntityId ?? (several ? "" : data.legalEntities[0]?.id ?? "") })
-  const said = (one: BankAccountRow) => (one.closedOn ? <Tag>{t("closed", { day: day(one.closedOn) })}</Tag> : one.currency !== BOOKS_CURRENCY ? <Tag>{t("otherCurrency", { currency: one.currency })}</Tag>
+  const said = (one: BankAccountRow) => (one.closedOn ? <Tag>{t("closed", { day: day(one.closedOn) })}</Tag> : one.currency !== BOOKS_CURRENCY ? <Tag tone="good">{t("inCurrency", { currency: one.currency })}</Tag>
     : one.kind === "vat_deposit" ? <Tag tone="hot">{t("onlyVat")}</Tag> : !one.legalEntityId ? <Tag tone="hot">{t("whose")}</Tag> : null)
   if (opened) return <AccountForm key={opened.account?.id ?? "new"} data={data} opened={opened} onClose={() => setOpened(null)} onSaved={async () => { await onChanged(); setOpened(null) }} />
   const add = data.mayWrite && data.legalEntities.length > 0
@@ -148,7 +149,7 @@ function OurAccounts({ data, table, onChanged }: { data: Accounts; table: boolea
   )
 }
 
-interface AccountFields { legalEntityId: string; kind: BankAccountKind; bankName: string; bankCode: string; swiftCode: string; accountNumber: string; openedOn: string; closedOn: string }
+interface AccountFields { legalEntityId: string; kind: BankAccountKind; bankName: string; bankCode: string; swiftCode: string; accountNumber: string; openedOn: string; closedOn: string; currency: string }
 
 /** The card of an account (rule A-61): whose, which bank, the number, its kind; the days — for who keeps them. */
 function AccountForm({ data, opened, onSaved, onClose }: { data: Accounts; opened: Opened; onSaved: () => Promise<void>; onClose: () => void }) {
@@ -156,8 +157,8 @@ function AccountForm({ data, opened, onSaved, onClose }: { data: Accounts; opene
   const problemText = useErpProblem()
   const { account } = opened
   const [fields, setFields] = useState<AccountFields>(account ? {
-    legalEntityId: account.legalEntityId ?? "", kind: account.kind, bankName: account.bankName, bankCode: account.bankCode, swiftCode: account.swiftCode, accountNumber: account.accountNumber, openedOn: account.openedOn ?? "", closedOn: account.closedOn ?? "",
-  } : { legalEntityId: "legalEntityId" in opened ? opened.legalEntityId : "", kind: "settlement", bankName: "bankName" in opened ? opened.bankName : "", bankCode: "", swiftCode: "", accountNumber: "accountNumber" in opened ? opened.accountNumber : "", openedOn: "", closedOn: "" })
+    legalEntityId: account.legalEntityId ?? "", kind: account.kind, bankName: account.bankName, bankCode: account.bankCode, swiftCode: account.swiftCode, accountNumber: account.accountNumber, openedOn: account.openedOn ?? "", closedOn: account.closedOn ?? "", currency: account.currency,
+  } : { legalEntityId: "legalEntityId" in opened ? opened.legalEntityId : "", kind: "settlement", bankName: "bankName" in opened ? opened.bankName : "", bankCode: "", swiftCode: "", accountNumber: "accountNumber" in opened ? opened.accountNumber : "", openedOn: "", closedOn: "", currency: BOOKS_CURRENCY })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
@@ -178,7 +179,7 @@ function AccountForm({ data, opened, onSaved, onClose }: { data: Accounts; opene
       await onSaved()
     } catch (error) {
       if (error instanceof ErpError && error.code === "BANK_ACCOUNT_EXISTS") setRefused({ field: "accountNumber", problem: "exists" })
-      else if (error instanceof ErpError && error.code === "BANK_ACCOUNT_USED") setRefused({ field: "legalEntityId", problem: "used" })
+      else if (error instanceof ErpError && error.code === "BANK_ACCOUNT_USED") setRefused({ field: error.more.field === "currency" ? "currency" : "legalEntityId", problem: "used" })
       else setFailed(problemText(error))
     } finally {
       setBusy(false)
@@ -204,9 +205,10 @@ function AccountForm({ data, opened, onSaved, onClose }: { data: Accounts; opene
       )}
       <div>
         <h3 className="mb-2 font-bold">{t("whichKind")}</h3>
-        <div className="flex flex-wrap gap-2">{BANK_ACCOUNT_KINDS.map((one) => <Pill key={one} on={fields.kind === one} onPress={() => type({ kind: one })} testId={`account-kind-${one}`}>{t(`kinds.${one}`)}</Pill>)}</div>
+        <div className="flex flex-wrap gap-2">{BANK_ACCOUNT_KINDS.map((one) => <Pill key={one} on={fields.kind === one} onPress={() => type({ kind: one, ...(one === "vat_deposit" ? { currency: BOOKS_CURRENCY } : {}) })} testId={`account-kind-${one}`}>{t(`kinds.${one}`)}</Pill>)}</div>
         {fields.kind === "vat_deposit" && <p className="mt-2 text-sm text-muted-foreground" data-testid="account-vat-means">{t("vatMeans")}</p>}
       </div>
+      {fields.kind !== "vat_deposit" && <div><h3 className="mb-2 font-bold">{t("whichCurrency")}</h3><CurrencyChoice value={fields.currency} onPick={(currency) => type({ currency })} testId="account-currency" />{under("currency")}</div>}
       <div className="grid gap-3 @[36rem]:grid-cols-2">{text("accountNumber", 40, true)}{text("bankName", 200, true)}{text("bankCode", 20)}{text("swiftCode", 11)}
         {(["openedOn", "closedOn"] as const).map((field) => (
           <div key={field}>

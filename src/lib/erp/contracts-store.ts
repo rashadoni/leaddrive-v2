@@ -1,5 +1,7 @@
 import type { ErpContract } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { CURRENCIES } from "@/lib/erp/currency"
 import { contractName, contractProblem, contractTerm, usualContract, WITHOUT_CONTRACT, type Contract, type ContractInput, type ContractKind } from "@/lib/erp/contracts"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 
@@ -18,7 +20,7 @@ async function named(orgId: string, rows: readonly ErpContract[]): Promise<Contr
   return rows.map((row) => ({
     id: row.id, kind: row.kind as ContractKind, legalEntityId: row.legalEntityId, legalEntityName: entity.get(row.legalEntityId) ?? "",
     counterpartyId: row.counterpartyId, counterpartyName: party.get(row.counterpartyId) ?? "",
-    number: row.number, date: dayOf(row.date), name: row.name, validTo: dayOf(row.validTo), closed: row.closed, signed: row.signed, without: row.without, dueSet: row.dueSet, dueDays: row.dueDays,
+    number: row.number, date: dayOf(row.date), name: row.name, validTo: dayOf(row.validTo), closed: row.closed, signed: row.signed, without: row.without, dueSet: row.dueSet, dueDays: row.dueDays, currency: row.currency,
     updatedAt: row.updatedAt.toISOString(),
   }))
 }
@@ -40,11 +42,19 @@ export async function readContract(orgId: string, id: string): Promise<Contract>
 
 const isDuplicate = (error: unknown) => typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002"
 
+/** A currency the Central Bank publishes, or manats. */
+const knownCurrency = (currency: string | undefined): string => {
+  if (currency === undefined || currency === BOOKS_CURRENCY) return BOOKS_CURRENCY
+  if (!(CURRENCIES as readonly string[]).includes(currency)) throw new ErpRefusal("CONTRACT_FIELD", 400, { field: "currency", problem: "unknown" })
+  return currency
+}
+
 /** «Создать договор…», or «Без договора», which stands once for a counterparty: chosen again, it is the same one (rule A-59). */
 export async function createContract(orgId: string, userId: string, input: ContractInput): Promise<Contract> {
   const { kind, legalEntityId, counterpartyId } = input
   const problem = contractProblem(input)
   if (problem) throw new ErpRefusal("CONTRACT_FIELD", 400, problem)
+  const currency = knownCurrency(input.currency)
   const [entity, party] = await Promise.all([
     prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { id: true } }),
     prisma.company.findFirst({ where: { organizationId: orgId, id: counterpartyId }, select: { id: true } }),
@@ -61,7 +71,7 @@ export async function createContract(orgId: string, userId: string, input: Contr
   try {
     row = await prisma.erpContract.create({
       data: input.without ? { ...base, ...contractTerm(input), name: WITHOUT_CONTRACT, without: true } : {
-        ...base, ...contractTerm(input), number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
+        ...base, ...contractTerm(input), number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed, currency,
       },
       select: { id: true },
     })
@@ -71,7 +81,7 @@ export async function createContract(orgId: string, userId: string, input: Contr
     row = (await prisma.erpContract.findFirst({ where: same, select: { id: true } })) as { id: string }
   }
   const contract = await readContract(orgId, row.id)
-  await logAudit(orgId, "create", "erp_contract", contract.id, contract.name, { newValue: { kind, legalEntityId, counterpartyId, number: contract.number, date: contract.date, validTo: contract.validTo }, userId })
+  await logAudit(orgId, "create", "erp_contract", contract.id, contract.name, { newValue: { kind, legalEntityId, counterpartyId, number: contract.number, date: contract.date, validTo: contract.validTo, ...(currency === BOOKS_CURRENCY ? {} : { currency }) }, userId })
   return contract
 }
 
@@ -82,24 +92,37 @@ export async function updateContract(orgId: string, userId: string, id: string, 
   const data = before.without ? { closed: input.closed, ...term } : {
     ...term, number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
   }
-  const problem = contractProblem({ ...input, without: before.without })
+  const problem = contractProblem({ ...input, kind: before.kind, without: before.without })
   if (problem) throw new ErpRefusal("CONTRACT_FIELD", 400, problem)
-  const { count }: { count: number } = await prisma.erpContract.updateMany({ where: { organizationId: orgId, id, updatedAt: new Date(input.updatedAt) }, data: { ...data, updatedAt: new Date() } })
+  const currency = input.currency === undefined ? before.currency : knownCurrency(input.currency)
+  // What is owed under it is owed in its currency: with a document on it the currency stays (rule D-13.3).
+  if (currency !== before.currency && (await contractUsed(orgId, id))) throw new ErpRefusal("CONTRACT_CURRENCY_USED", 409, { field: "currency" })
+  const { count }: { count: number } = await prisma.erpContract.updateMany({ where: { organizationId: orgId, id, updatedAt: new Date(input.updatedAt) }, data: { ...data, currency, updatedAt: new Date() } })
   if (!count) throw new ErpRefusal("CONTRACT_STALE", 409)
   const after = await readContract(orgId, id)
-  const facts = (one: Contract) => ({ number: one.number, date: one.date, name: one.name, validTo: one.validTo, closed: one.closed, signed: one.signed, dueSet: one.dueSet, dueDays: one.dueDays })
+  const facts = (one: Contract) => ({ number: one.number, date: one.date, name: one.name, validTo: one.validTo, closed: one.closed, signed: one.signed, dueSet: one.dueSet, dueDays: one.dueDays, ...(one.currency === BOOKS_CURRENCY ? {} : { currency: one.currency }) })
   await logAudit(orgId, "update", "erp_contract", id, after.name, { oldValue: facts(before), newValue: facts(after), userId })
   return after
+}
+
+async function contractUsed(orgId: string, contractId: string): Promise<boolean> {
+  const [document, line]: ({ id: string } | { documentId: string } | null)[] = await Promise.all([
+    prisma.erpDocument.findFirst({ where: { organizationId: orgId, contractId, state: { not: "marked" } }, select: { id: true } }),
+    prisma.erpPaymentLine.findFirst({ where: { organizationId: orgId, contractId }, select: { documentId: true } }),
+  ])
+  return document !== null || line !== null
 }
 
 /**
  * The contract that stands in a document (rule A-59): the one that was named, if it is of this organization, counterparty
  * and kind; not named — the one the document has while they are the same, otherwise the only open one, otherwise nothing.
  */
-export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null): Promise<string | null> {
-  const contracts = await readContracts(orgId, place)
+export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null, /** A document that knows manats alone (card 047j). */ only?: "manats"): Promise<string | null> {
+  const all = await readContracts(orgId, place), contracts = only ? all.filter((one) => one.currency === BOOKS_CURRENCY) : all
   if (asked) {
-    if (!contracts.some((one) => one.id === asked)) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId" })
+    const named = all.find((one) => one.id === asked)
+    if (!named) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId" })
+    if (!contracts.includes(named)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "contractId", currency: named.currency })
     return asked
   }
   if (stood && contracts.some((one) => one.id === stood)) return stood
