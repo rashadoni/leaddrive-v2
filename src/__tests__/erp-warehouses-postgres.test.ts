@@ -377,7 +377,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
 
   it("u1-A-29: stock is not written off below what is there, and nothing switches that on yet", async () => {
     as("admin")
-    expect((await call(posting.GET(req("/posting-settings")))).body.data.settings).toEqual({ allowNegativeStock: false, allowNegativeStockOpen: false })
+    expect((await call(posting.GET(req("/posting-settings")))).body.data).toEqual({ settings: { allowNegativeStock: false, allowNegativeStockOpen: false }, costFrom: null })
     // There is no way to write it before rule B-314 is seen.
     expect(Object.keys(posting).filter((name) => ["POST", "PUT", "PATCH", "DELETE"].includes(name))).toEqual([])
     const columns = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(`SELECT column_default::text AS value FROM information_schema.columns WHERE table_name = 'erp_posting_settings' AND column_name = 'allowNegativeStock'`)) as { value: string }[]

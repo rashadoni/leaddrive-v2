@@ -53535,6 +53535,20 @@
         "tax": "VAT {sum}",
         "onTopText": "Handy when the supplier's invoice has prices without VAT.",
         "inSumText": "Handy when the price on the label is already final."
+      },
+      "postingPage": {
+        "ask": "There are 5 in stock. Can you sell 7?",
+        "no": "No, the program stops it",
+        "yes": "Yes, the stock goes below zero",
+        "have": "5 there",
+        "lack": "2 short",
+        "noText": "A document is not posted while goods are short. The program names the item and how many are missing.",
+        "costAsk": "From which month is the cost counted?",
+        "costFrom": "From {month}",
+        "costNone": "Not counted yet",
+        "costText": "What the goods you sold cost you. Documents before this month carry quantities only.",
+        "costOpen": "Open the cost",
+        "costSet": "Choose the month"
       }
     }
   },

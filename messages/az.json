@@ -53531,6 +53531,20 @@
         "tax": "ƏDV {sum}",
         "onTopText": "Təchizatçının qaiməsində qiymətlər ƏDV-siz yazılanda rahatdır.",
         "inSumText": "Etiketdəki qiymət artıq son qiymət olanda rahatdır."
+      },
+      "postingPage": {
+        "ask": "Anbarda 5 ədəd var. 7 ədəd satmaq olar?",
+        "no": "Yox, proqram dayandıracaq",
+        "yes": "Bəli, qalıq mənfiyə düşəcək",
+        "have": "5 var",
+        "lack": "2 çatmır",
+        "noText": "Mal çatmayanda sənəd keçirilmir. Proqram hansı maldan nə qədər çatmadığını deyir.",
+        "costAsk": "Maya dəyərini hansı aydan hesablayırıq?",
+        "costFrom": "{month} ayından",
+        "costNone": "Hələ hesablamırıq",
+        "costText": "Satılan mal sizə neçəyə başa gəlib. Bu aydan əvvəlki sənədlərdə yalnız say var.",
+        "costOpen": "Maya dəyərini aç",
+        "costSet": "Ayı seç"
       }
     }
   },
