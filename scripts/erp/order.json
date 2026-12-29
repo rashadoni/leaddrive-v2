@@ -1428,6 +1428,28 @@
    "steps": 8
   },
   {
+   "number": "047o",
+   "slice": 5,
+   "slug": "balance-sheet-and-profit-report",
+   "title": "Баланс и отчёт о прибылях по форме",
+   "kind": "work",
+   "after": [
+    "047n"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-16.1",
+    "u4-D-16.2",
+    "u4-D-16.3",
+    "u4-D-16.4",
+    "u4-D-16.5",
+    "u4-D-16.6",
+    "u4-D-16.7",
+    "u4-D-16.8"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1472,7 +1494,8 @@
     "047k",
     "047l",
     "047m",
-    "047n"
+    "047n",
+    "047o"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1502,7 +1525,8 @@
     "047k",
     "047l",
     "047m",
-    "047n"
+    "047n",
+    "047o"
    ],
    "parallel_ok": false,
    "rules": [],
