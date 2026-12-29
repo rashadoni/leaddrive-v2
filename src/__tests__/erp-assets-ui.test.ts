@@ -86,7 +86,7 @@ const sent = () => calls.filter((call) => call.method !== "GET").map((call) => [
 describe("«Оборудование»", () => {
   it("u2-B-650: says what everything is worth, what each thing cost, what of it is worn and what is left", async () => {
     await open(createElement(AssetsPage))
-    expect(text("assets-title")).toBe("Avadanlığınız 65 376 ₼ dəyərindədir")
+    expect(text("assets-title")).toBe("Əsas vəsaitləriniz 65 376 ₼ dəyərindədir")
     expect([text("assets-cost"), text("assets-worn"), text("assets-next")]).toEqual(["Alınıb108 600 ₼", "Köhnəlib43 224 ₼", "2026 dekabrda xərcə gedir1 889,11 ₼Hara gedir?"])
     expect([...one("assets-cards")!.querySelectorAll("a[data-testid]")].map((card) => card.getAttribute("href"))).toEqual(["van", "oven", "mill", "laptops", "racks"].map((id) => `/accounting/assets/${id}`))
     expect(text("asset-van")).toBe("Çatdırılma maşınıSatış · ildə 30%qalıb 43 359 ₼köhnəlib 31 641 ₼"); expect(text("asset-laptops")).toContain("Noutbuk · 3 ədəd")
