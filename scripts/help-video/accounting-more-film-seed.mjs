@@ -2,20 +2,21 @@
 /**
  * What the later films of «Mühasibat» need beyond the books of «Nümunə Ticarət MMC» (video/scenarios/accounting-more.mjs).
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|novat|accountable|abroad
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|novat|accountable|abroad|forms
  *
  * Run after `accounting-film-seed.mjs`, on the same stand and before its database is saved:
  *   assets      — after `begin`: a van, a coffee mill, laptops and shelves that were there before the books, and a roaster that has just come by an invoice.
  *   novat       — after `begin`: a receipt and a sale begun and not posted, so that both forms offer whom they are with; nothing is in the books yet.
  *   accountable — after `books`: the driver holds money from the cash desk, the manager has spent more than she was given.
  *   abroad      — after `books`: an account in euros, a supplier abroad, his coffee and what is owed for it; the rates are written, a stand asks no bank.
+ *   forms       — after `books`: the ban on changes is taken away, so that the share capital is written on the day of the first balances.
  *
  * Everybody is made up. Everything goes through the application's own API. Local stands only.
  */
 const [base = "", stage = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
-if (!["assets", "novat", "accountable", "abroad"].includes(stage)) throw new Error("assets, novat, accountable or abroad");
+if (!["assets", "novat", "accountable", "abroad", "forms"].includes(stage)) throw new Error("assets, novat, accountable, abroad or forms");
 
 const jar = new Map();
 async function send(path, { method = "GET", body, form } = {}) {
@@ -87,6 +88,8 @@ if (stage === "accountable") {
   await give(elchin, "120", day(12), "Təmir");
   await tell(elchin, day(10), { expenses: [{ spentOn: "repair", name: "Qapının təmiri", amount: "120", paper: "318" }] });
 }
+
+if (stage === "forms") await api("PUT", `${A}/ban`, { legalEntityId, section: "", scope: "all", until: null, reason: "Nizamnamə kapitalı yazılır" });
 
 if (stage === "abroad") {
   const euros = await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ66NUMN38060019787300938802", currency: "EUR" });
