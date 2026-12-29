@@ -24,7 +24,7 @@ const dayOf = (value: Date | null) => value?.toISOString().slice(0, 10) ?? ""
 
 /** The invoice of a line as the screen names it. */
 export interface OffsetInvoice {
-  document: { id: string; kind: "receipt" | "settlement"; number: string; date: string }
+  document: { id: string; kind: "receipt" | "settlement" | "landed_cost"; number: string; date: string }
   counterpartyId: string; counterpartyName: string; contractId: string; contractName: string; incomingNumber: string; incomingDate: string
   /** The whole invoice with VAT, and what of it is paid by now. */
   total: string; settled: string
@@ -49,12 +49,12 @@ export async function readRegister(db: Tx, orgId: string, asked: { legalEntityId
            NOT ${opened} AND COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < ${asked.on}::date + 1), false) AS "changed",
            ${asked.since ? Prisma.sql`COALESCE(BOOL_OR(v."event" = 'paid' AND v."vat" > 0 AND v."date" < ${asked.on}::date + 1 AND COALESCE(p."createdAt", v."saidAt") > ${asked.since}), false)` : Prisma.sql`false`} AS "late"
       FROM ${vatRegister(orgId)}
-      JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
+      JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement', 'landed_cost')
       ${asked.since ? Prisma.sql`LEFT JOIN "erp_postings" p ON p."organizationId" = v."organizationId" AND p."id" = v."postingId"` : Prisma.empty}
      WHERE v."organizationId" = ${orgId} AND v."side" = 'purchase' AND v."legalEntityId" = ${asked.legalEntityId} AND v."event" IN ('charged', 'paid', 'recognized', 'written', 'claimed')
        ${asked.ids ? Prisma.sql`AND v."settlementDocumentId" IN (${Prisma.join([...asked.ids])})` : Prisma.empty}
      GROUP BY v."settlementDocumentId", d."date", d."number", d."kind"
-    HAVING d."kind" = 'receipt' OR COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'claimed'), 0) > 0
+    HAVING d."kind" IN ('receipt', 'landed_cost') OR COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'claimed'), 0) > 0
      ORDER BY d."date", d."number"`) as (RegisterSums & { id: string; late: boolean })[]
 }
 
@@ -68,7 +68,7 @@ export async function invoicesOf(orgId: string, ids: readonly string[], on: stri
       LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
       LEFT JOIN "erp_contracts" k ON k."organizationId" = d."organizationId" AND k."id" = d."contractId"
       LEFT JOIN LATERAL (SELECT SUM(x."amount") FILTER (WHERE x."kind" LIKE 'purchase.%') AS "total", SUM(x."amount") FILTER (WHERE x."kind" = 'advance.supplier') AS "advance",
-                                COALESCE(SUM(x."amount") FILTER (WHERE x."kind" = 'purchase.goods'), 0) <> 0 AS "goods", COALESCE(SUM(x."amount") FILTER (WHERE x."kind" = 'purchase.service'), 0) <> 0 AS "services"
+                                d."kind" <> 'landed_cost' AND COALESCE(SUM(x."amount") FILTER (WHERE x."kind" = 'purchase.goods'), 0) <> 0 AS "goods", d."kind" = 'landed_cost' OR COALESCE(SUM(x."amount") FILTER (WHERE x."kind" = 'purchase.service'), 0) <> 0 AS "services"
                            FROM "erp_facts" x WHERE x."organizationId" = d."organizationId" AND x."documentId" = d."id") f ON true
       LEFT JOIN LATERAL (SELECT SUM(l."amount") FILTER (WHERE l."debtKind" = 'debt') AS "total", BOOL_OR(l."itemKind" IN ('goods', 'materials')) AS "goods", BOOL_OR(l."itemKind" = 'services') AS "services"
                            FROM "erp_opening_lines" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId" AND w."state" = 'posted'
@@ -76,7 +76,7 @@ export async function invoicesOf(orgId: string, ids: readonly string[], on: stri
       LEFT JOIN LATERAL (SELECT SUM(x."amount") AS "debt" FROM "erp_settlements" x
                           WHERE x."organizationId" = d."organizationId" AND x."settlementDocumentId" = d."id" AND x."side" = 'supplier' AND x."debtKind" = 'debt' AND x."date" < ${on}::date + 1) s ON true
      WHERE d."organizationId" = ${orgId} AND d."id" IN (${Prisma.join([...ids])})`) as {
-    id: string; kind: "receipt" | "settlement"; number: string; date: Date; counterpartyId: string | null; counterpartyName: string; contractId: string | null; contractName: string; incomingNumber: string; incomingDate: Date | null
+    id: string; kind: "receipt" | "settlement" | "landed_cost"; number: string; date: Date; counterpartyId: string | null; counterpartyName: string; contractId: string | null; contractName: string; incomingNumber: string; incomingDate: Date | null
     total: string; debt: string; advance: string; goods: boolean; services: boolean
   }[]
   return new Map(rows.map((row) => [row.id, {
@@ -105,7 +105,7 @@ export async function pickInvoices(orgId: string, asked: { legalEntityId: string
   const like = `%${asked.text.trim().replace(/[\\%_]/g, "\\$&")}%`
   const ids = ((await prisma.$queryRaw`
     SELECT d."id" FROM "erp_documents" d LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
-     WHERE d."organizationId" = ${orgId} AND d."kind" IN ('receipt', 'settlement') AND d."state" = 'posted' AND d."legalEntityId" = ${asked.legalEntityId} AND d."date" < ${asked.on}::date + 1
+     WHERE d."organizationId" = ${orgId} AND d."kind" IN ('receipt', 'settlement', 'landed_cost') AND d."state" = 'posted' AND d."legalEntityId" = ${asked.legalEntityId} AND d."date" < ${asked.on}::date + 1
        AND (c."name" ILIKE ${like} OR d."number" ILIKE ${like} OR d."incomingNumber" ILIKE ${like} OR d."paperNumber" ILIKE ${like})
        AND EXISTS (SELECT 1 FROM ${vatRegister(orgId)} WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."id" AND v."side" = 'purchase' AND v."event" IN (CASE d."kind" WHEN 'settlement' THEN 'claimed' ELSE 'charged' END, 'recognized', 'written')
                     HAVING SUM(CASE WHEN v."event" IN ('charged', 'claimed') THEN v."vat" ELSE -v."vat" END) > 0)
@@ -167,7 +167,7 @@ async function vatAccountsOf(tx: Tx, orgId: string, ids: readonly string[]): Pro
   if (!ids.length) return new Map()
   const rows = (await tx.$queryRaw`
     SELECT a."documentId", MIN(a."itemId") AS "itemId", SUM(a."vat")::text AS "vat", a."account"
-      FROM (SELECT f."documentId", f."itemId", SUM(f."amount") AS "vat", acc_account_for(${orgId}, 'inputVat', f."legalEntityId", COALESCE(p."erpKind", 'goods'), COALESCE(NULLIF(f."rulesDay", '')::date, f."date"::date)) AS "account"
+      FROM (SELECT f."documentId", f."itemId", SUM(f."amount") AS "vat", acc_account_for(${orgId}, 'inputVat', f."legalEntityId", CASE WHEN f."itemId" = '' THEN 'services' ELSE COALESCE(p."erpKind", 'goods') END, COALESCE(NULLIF(f."rulesDay", '')::date, f."date"::date)) AS "account"
               FROM "erp_facts" f LEFT JOIN "products" p ON p."organizationId" = f."organizationId" AND p."id" = f."itemId"
              WHERE f."organizationId" = ${orgId} AND f."documentId" IN (${Prisma.join([...ids])}) AND f."kind" = 'purchase.vat'
              GROUP BY f."documentId", f."itemId", f."legalEntityId", p."erpKind", f."rulesDay", f."date" HAVING SUM(f."amount") <> 0) a
@@ -212,7 +212,7 @@ async function lockOffset(tx: Tx, orgId: string, id: string): Promise<Locked> {
 
 interface Invoice { id: string; number: string; date: Date; counterpartyId: string | null; contractId: string | null }
 const receiptsOf = (db: Tx, orgId: string, legalEntityId: string, ids: readonly string[]): Promise<Invoice[]> =>
-  ids.length ? db.erpDocument.findMany({ where: { organizationId: orgId, kind: { in: ["receipt", "settlement"] }, legalEntityId, id: { in: [...ids] } }, select: { id: true, number: true, date: true, counterpartyId: true, contractId: true } }) : Promise.resolve([])
+  ids.length ? db.erpDocument.findMany({ where: { organizationId: orgId, kind: { in: ["receipt", "settlement", "landed_cost"] }, legalEntityId, id: { in: [...ids] } }, select: { id: true, number: true, date: true, counterpartyId: true, contractId: true } }) : Promise.resolve([])
 
 /** Posts the locked document as it is written: the sums are the person's, the register does not refuse them (rule P-07). */
 async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now: string): Promise<number> {

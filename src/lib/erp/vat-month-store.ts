@@ -60,8 +60,8 @@ async function statesOf(orgId: string, legalEntityId: string, months: readonly s
     SELECT to_char(m."on", 'YYYY-MM') AS "month", EXISTS (
              SELECT 1 FROM (
                SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", CASE WHEN d."kind" = 'settlement' THEN ${sum("claimed", true)} ELSE ${sum("charged", true)} END - ${sum("written", false)} AS "charged", CASE WHEN d."kind" = 'settlement' THEN 1 ELSE ${sum("written", false)} END AS "written", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
-                      d."kind" = 'receipt' AND COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
-                 FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
+                      d."kind" IN ('receipt', 'landed_cost') AND COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
+                 FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement', 'landed_cost')
                 WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized', 'written', 'claimed')
                 GROUP BY v."settlementDocumentId", d."kind") q
               WHERE CASE WHEN q."changed" THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") <> 0 WHEN q."written" <> 0 THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") > 0 ELSE q."paid" > q."taken" AND q."paidEver" > q."takenEver" END) AS "left"
@@ -98,7 +98,7 @@ async function waitingOf(orgId: string, legalEntityId: string, on: string): Prom
   const rows = (await prisma.$queryRaw`
     SELECT d."id", d."kind", d."number", d."date", COALESCE(NULLIF(d."paperNumber", ''), d."incomingNumber") AS "incomingNumber", COALESCE(c."name", '') AS "counterpartyName", v."charged"::text AS "chargedVat", v."paid"::text AS "paidVat", COALESCE(s."debt", 0)::text AS "debt", COALESCE(s."cash", 0)::text AS "cash"
       FROM (SELECT v."settlementDocumentId" AS "id", COALESCE(SUM(${charged}), 0) AS "charged", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0) AS "paid"
-              FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement')
+              FROM ${vatRegister(orgId)} JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" IN ('receipt', 'settlement', 'landed_cost')
              WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'written', 'claimed') AND v."date" < ${on}::date + 1
              GROUP BY 1 HAVING COALESCE(SUM(${charged}), 0) > COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)) v
       JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = v."id"
