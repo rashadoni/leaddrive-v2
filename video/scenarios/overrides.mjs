@@ -62,6 +62,7 @@ import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
+import kpiArena from "./kpi-arena.mjs";
 import recordCards from "./record-cards.mjs";
 import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
@@ -1048,6 +1049,7 @@ export default {
   ...personCards,
   ...inboxMaterials,
   ...analytics,
+  ...kpiArena,
   ...recordCards,
   ...serviceDesk,
   ...socialMonitoring,

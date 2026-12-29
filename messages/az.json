@@ -37858,8 +37858,8 @@
     "place": "{n, select, 1 {1-ci yer} 2 {2-ci yer} 3 {3-cü yer} other {{n} yer}}",
     "placeOf": "Yeri: {n}",
     "hero": {
-      "leader": "{name} öndədir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
-      "together": "Birinci yerdə {count} nəfərdir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "leader": "{name} öndədir: {group, select, sales {planın {percent}‑i} mtm {planın {percent}‑i} other {{percent} vaxtında}}",
+      "together": "Birinci yerdə {count} nəfərdir: {group, select, sales {planın {percent}‑i} mtm {planın {percent}‑i} other {{percent} vaxtında}}",
       "start": "Bu dövrdə hələ heç kim irəliləməyib",
       "reached": "100%-ə çatan: {count} nəfər.",
       "nobody": "Hələ heç kim 100%-ə çatmayıb.",
