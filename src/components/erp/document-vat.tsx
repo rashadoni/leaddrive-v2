@@ -26,14 +26,15 @@ export function VatOfCompany({ work }: { work: DocumentWork }) {
   const t = useTranslations("erpWork.steps.noVat")
   const { kind, form, exempt, editable, change } = work
   if (!form || !(exempt || form.vatInCost)) return null
-  if (kind === "sale") return <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="sale-without-vat">{t("sale")}</p>
+  if (kind === "sale") return <p className="w-full py-3 text-sm leading-snug text-muted-foreground" data-testid="sale-without-vat">{t("sale")}</p>
   return (
-    <>
-      <div className="flex w-full flex-wrap gap-2" role="group" aria-label={t("title")} data-testid="vat-in-cost">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{t("title")}</dt>
+      <dd className="m-0 flex flex-wrap gap-2" role="group" aria-label={t("title")} data-testid="vat-in-cost">
         {([true, false] as const).map((inCost) => <Pill key={String(inCost)} on={form.vatInCost === inCost} onPress={() => { if (editable) change({ vatInCost: inCost }) }} testId={`vat-in-cost-${inCost}`}>{t(inCost ? "inCost" : "apart")}</Pill>)}
-      </div>
+      </dd>
       {form.vatLeft && editable ? <Left work={work} /> : <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-in-cost-means">{t(form.vatInCost ? "inCostMeans" : "apartMeans")}</p>}
-    </>
+    </div>
   )
 }
 /** In the table: «ƏDV qiymətə daxil et», as the window «Sənəddə qiymətlər» of the program has it. */

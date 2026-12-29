@@ -45451,7 +45451,7 @@
       "rate": "Rate",
       "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs.",
       "noVat": {
-        "title": "Where the supplier’s VAT goes",
+        "title": "The supplier’s VAT",
         "inCost": "Into the price of the goods",
         "apart": "Apart from the goods",
         "inCostMeans": "Your company pays no VAT, so the supplier’s VAT stays in the price of the goods.",

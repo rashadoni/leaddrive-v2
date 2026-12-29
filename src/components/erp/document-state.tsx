@@ -322,6 +322,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const vatOf = (legalEntityId: string) => entities.find((one) => one.id === legalEntityId)?.vat
   /** Its organization pays no VAT on the day of the document (rule A-13). */
   const exempt = Boolean(form && exemptOn(vatOf(form.legalEntityId), form.date))
+  /** Nothing in it is with VAT, and nobody asks whether it is in the price. */
+  const vatFree = kind === "sale" && exempt && Boolean(form?.lines.every((line) => line.vatRate === "none"))
   const rateOf = (item: FoundItem): VatRate => (kind === "sale" && exempt ? "none" : item.vatRate ?? "18")
   /** A new receipt of such an organization starts with the tick; any change of the day takes it off, and only a person puts it back (rule A-13a). */
   const vatAfter = (before: Form, patch: Partial<Form>): Partial<Form> => {
@@ -684,7 +686,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     kind, id, back, base, services, bill, currency, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
-    exempt, rateOf, due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
+    exempt, vatFree, rateOf, due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, addScanned, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load, kept, setKept,
   }

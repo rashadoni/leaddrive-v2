@@ -45447,7 +45447,7 @@
       "rate": "Məzənnə",
       "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz.",
       "noVat": {
-        "title": "Təchizatçının ƏDV-si hara gedir",
+        "title": "Təchizatçının ƏDV-si",
         "inCost": "Malın qiymətinə",
         "apart": "Maldan ayrı",
         "inCostMeans": "Şirkətiniz ƏDV ödəmir, ona görə təchizatçının ƏDV-si malın qiymətində qalır.",

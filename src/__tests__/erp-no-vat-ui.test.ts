@@ -146,7 +146,7 @@ describe("a company that pays no VAT", () => {
 
   it("u1-A-13: a sale stands without VAT, whatever the card of the item says; of a company that pays, nothing of this is seen", async () => {
     await last("sale")
-    expect(text("sale-without-vat")).toBe("Ваша компания НДС не платит: в накладной покупателю его нет.")
+    expect([text("sale-without-vat"), find("price-mode-on_top"), text("paper-totals")]).toEqual(["Ваша компания НДС не платит: в накладной покупателю его нет.", null, "Итого14,20 ₼"])
     await press("step-post")
     expect([sent().vatInCost, sent().lines[0].vatRate]).toEqual([undefined, "none"])
     await act(async () => root.unmount()); root = createRoot(container); calls = []

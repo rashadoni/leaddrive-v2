@@ -623,14 +623,14 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
           <div className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3" data-testid="fact-rate"><dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{t("rate")}</dt><dd className="m-0 min-w-0 flex-1"><RateField work={work} /></dd>
             <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="no-vat-here">{t("vatAtCustoms")}</p></div>
         )}
-        {lineForm === "vat" && !work.currency && (
+        {lineForm === "vat" && !work.currency && !work.vatFree && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
             <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-means">{t(work.services ? "vatOfService" : kind === "receipt" ? "vatOfReceipt" : "vatOfSale")}</p>
-            <VatOfCompany work={work} />
           </div>
         )}
+        {lineForm === "vat" && !work.currency && <VatOfCompany work={work} />}
       </dl>
       {work.currency && <InManats sum={work.totals.total} code={work.currency.code} manats={work.currency.manats} testId="receipt-in-manats" />}
       <OwnAccount work={work} />

@@ -25,7 +25,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
   const toWarehouse = named(form.toWarehouseId, card?.toWarehouseName)
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
   const lines = form.lines.filter((line) => line.itemId)
-  const priced = lineForm === "vat", vat = priced && !work.currency
+  const priced = lineForm === "vat", vat = priced && !work.currency && !work.vatFree
   /** A surplus is priced only when its price is written (rule B-442). */
   const sums = priced || (lineForm === "price" && /[1-9]/.test(totals.total))
   const onTop = form.priceMode === "on_top"

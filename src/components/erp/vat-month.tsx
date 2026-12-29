@@ -96,7 +96,7 @@ function Opened({ answer, month, look, setLook, failed, read, choose }: {
           {looks}
         </div>
         <Months month={month} now={answer.now} onPick={(next) => choose({ month: next })} />
-        <Equation month={month} equation={equation} now={answer.now} posted={work.posted} />
+        {!(free && Object.values(month.figures).every((sum) => typeof sum !== "string" || isZero(sum))) && <Equation month={month} equation={equation} now={answer.now} posted={work.posted} />}
       </section>
       <GuidePanel guide={guide} />
       <Failed text={failed} />
