@@ -7,9 +7,10 @@ import { MONTH, monthBy } from "@/lib/erp/vat-offset"
 
 /**
  * «Перепроведение документов за месяц», then «Корректировка стоимости номенклатуры» — by FIFO it gives no entries: the cost of an invoice is final —, then the wear of
- * what the company works with, where it has anything (card 047h, rule B-644) — the workshop's goes into the cost of what it makes —, then, where the workshop makes something, «Закрытие счетов 202»: what was made is brought from its planned price to what it cost (card 047b, rule D-5.16).
+ * what the company works with, where it has anything (card 047h, rule B-644) — the workshop's goes into the cost of what it makes —, then, where the workshop makes something, «Закрытие счетов 202»: what was made is brought from its planned price to what it cost (card 047b, rule D-5.16), and last, where
+ * the organization counts its profit here, the income and the expenses go to 801 and the tax is counted (card 047l, rule D-15.2).
  */
-export const MONTH_OPERATIONS = ["repost", "cost_adjustment", "wear", "rates", "output_cost"] as const
+export const MONTH_OPERATIONS = ["repost", "cost_adjustment", "wear", "rates", "output_cost", "profit"] as const
 export type MonthOperation = (typeof MONTH_OPERATIONS)[number]
 /** «Выполнено», «Необходимо повторить», «Выполнено с ошибками», «Пропущено», «Не выполнено» (rule D-5.2). Nothing is passed over in the first version. */
 export const OPERATION_STATES = ["done", "repeat", "failed", "skipped", "none"] as const

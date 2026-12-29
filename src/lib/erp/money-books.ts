@@ -80,10 +80,10 @@ export interface CashLine extends InCurrency { legalEntityId: string; bankAccoun
 /** What came to a batch or left it: the batch is the document that brought the goods, "" — there was none to take from. */
 export interface ValueLine { legalEntityId: string; itemId: string; layerId: string; date: string; direction: "in" | "out"; quantity: string; amount: string }
 /**
- * An entry of «Операция» (card 027): `rowNo` — its line in the document, "" — a side left empty against an off-balance
+ * An entry of «Операция» (card 027) or of the result of a month (card 047l): `rowNo` — its line in the document, "" — a side left empty against an off-balance
  * account; the analytics as `aboutKey` writes them (operations.ts).
  */
-export interface EntryLine { legalEntityId: string; date: string; rowNo: string; debit: string; credit: string; debitAbout: string; creditAbout: string; content: string; debitQuantity: string; creditQuantity: string; amount: string }
+export interface EntryLine { legalEntityId: string; date: string; rowNo: string; /** Written by hand, or by the closing of a month (card 047l). */ manual: "true" | "false"; debit: string; credit: string; debitAbout: string; creditAbout: string; content: string; debitQuantity: string; creditQuantity: string; amount: string }
 export interface MoneyLines { facts: FactLine[]; settlements: SettlementLine[]; vat: VatLine[]; value: ValueLine[]; entries: EntryLine[]; cash: CashLine[] }
 export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value: [], entries: [], cash: [] }
 /** One posting's money from two hands: what the document says and what its goods cost. */
@@ -240,12 +240,12 @@ const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["le
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }
 const ENTRIES: Book<EntryLine> = {
-  table: "acc_entries", keys: ["rowNo", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
+  table: "acc_entries", keys: ["rowNo", "manual", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
   sums: [AMOUNT, { name: "debitQuantity", scale: SCALE.quantity }, { name: "creditQuantity", scale: SCALE.quantity }],
 }
 const CASH: Book<CashLine> = { table: "erp_cash_entries", keys: ["legalEntityId", "bankAccountId", "date", "direction", "currency"], sums: [AMOUNT, IN_CURRENCY] }
 /** What a column holds when it is not a text, and the accounts, whose empty side is no account at all. */
-const HELD: Record<string, "timestamp" | "integer" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
+const HELD: Record<string, "timestamp" | "integer" | "boolean" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", manual: "boolean", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
 const ROWS_A_STATEMENT = 1000
 
 /** What a line leaves unsaid: a line of manats has no currency and none of it. */
