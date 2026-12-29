@@ -4628,7 +4628,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "29c714d5acf30f275885922bc1c0e10e99df3c57a19ebf7e34458f742737dcbc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "29c714d5acf30f275885922bc1c0e10e99df3c57a19ebf7e34458f742737dcbc",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-621, u2-B-624: what is kept is there and is not free — a sale to another customer is refused, and says to whom it was promised",
+     "a sale of what is promised to another u2-B-621: the tile of an item says how much of it is free",
+     "where else it is seen u2-B-621: the story of an item names the customers and what is free; kept for nobody — nothing is drawn",
+     "goods kept for a customer u2-B-621: whoever was promised first gets first, the rest waits, and nobody gets more than was asked",
+     "goods kept for a customer u2-B-621: free is what is there less every promise, and never below zero"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-622",
@@ -4639,7 +4655,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "394887ce00f443fb2ffb5eb07e3e080efbb396c6a286cf5edb02b351f0cb2e1b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "394887ce00f443fb2ffb5eb07e3e080efbb396c6a286cf5edb02b351f0cb2e1b",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-622: a deal shows what is there; more than there is may be promised, the rest waits and stands behind the customer when it comes",
+     "a deal and its goods on the shelf u2-B-622, u2-B-623: says what is short, keeps the whole of the deal until a day by one press, and then says so",
+     "a deal and its goods on the shelf u2-B-622: without a customer it asks for one; whoever only looks has no presses; without «Склад» or goods nothing is drawn",
+     "for whom goods are kept u2-B-622: while nothing is kept the page says where goods are kept from",
+     "a sale of what is promised to another u2-B-622: a customer who thinks — the goods are kept, and no sale is written"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-623",
@@ -4650,7 +4682,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4185d6e8f674cca5208dc4450611f4bb0953d4dcdfb269dacbd4717e04238b3f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4185d6e8f674cca5208dc4450611f4bb0953d4dcdfb269dacbd4717e04238b3f",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-623: until a day and no longer than the company allows; the day after it the goods are free by themselves",
+     "a deal and its goods on the shelf u2-B-622, u2-B-623: says what is short, keeps the whole of the deal until a day by one press, and then says so",
+     "for whom goods are kept u2-B-623, u2-B-627: the rule of the company: how many days, and a paid invoice kept by itself; whoever may not set it does not see it",
+     "goods kept for a customer u2-B-623: the last day is counted in, and a day before today or beyond the rule of the company is refused by its name"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-624",
@@ -4661,7 +4708,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc6d7a68259017287f08a0dd2d68fe710ee8488f2dcfe36c0ca41bcc05bc2477",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cc6d7a68259017287f08a0dd2d68fe710ee8488f2dcfe36c0ca41bcc05bc2477",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-621, u2-B-624: what is kept is there and is not free — a sale to another customer is refused, and says to whom it was promised",
+     "goods kept for a customer, on a real Postgres u2-B-624: two sales at one moment do not pass by one promise",
+     "a sale of what is promised to another u2-B-624: says whose the goods are, and one press leaves what is free",
+     "a sale of what is promised to another u2-B-624, u2-B-626: a promise is let go on the spot, and the sale goes with the same numbers",
+     "goods kept for a customer u2-B-624: a document that takes goods by somebody's will is asked; a write-off and a correction say what was already"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-625",
@@ -4672,7 +4735,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e7f7edefeff83f2c0bfc173c26dcdfdfd09a5842ea023ef85b74549495b7fc3a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e7f7edefeff83f2c0bfc173c26dcdfdfd09a5842ea023ef85b74549495b7fc3a",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-625: the customer's own sale takes what was kept, and gives it back when it is cancelled",
+     "goods kept for a customer, on a real Postgres u2-B-625: a sale is made of the promise — the customer, what is left and the price of the deal stand already",
+     "a deal and its goods on the shelf u2-B-625, u2-B-626: from what is kept a sale is made, the day is moved, and the goods are let go"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-626",
@@ -4683,7 +4760,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "65755b40e1e9f4cb0101b4c22b6e083da1d25cd2f8143dd3fd1f299993205923",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "65755b40e1e9f4cb0101b4c22b6e083da1d25cd2f8143dd3fd1f299993205923",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-626: whoever promised hears the day before, once for a day, and who let the goods go",
+     "goods kept for a customer, on a real Postgres u2-B-626: the trial is erased with its promises: a company that begins to work has nothing kept from the days of learning",
+     "a deal and its goods on the shelf u2-B-625, u2-B-626: from what is kept a sale is made, the day is moved, and the goods are let go",
+     "for whom goods are kept u2-B-626, u2-B-627: a card for each customer with the day and the reason; what ends tomorrow is red, what is paid says «ship it»",
+     "for whom goods are kept u2-B-626: a day is moved and the goods are let go on the card itself"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-627",
@@ -4694,7 +4787,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ec4b8cc8739caa971554b96b3757ba4b34984ed12c8b8e25f04bd73efa1f3a29",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "ec4b8cc8739caa971554b96b3757ba4b34984ed12c8b8e25f04bd73efa1f3a29",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-627: an invoice paid after the switch puts its goods aside by itself, once; one paid before, or shipped already, does not",
+     "for whom goods are kept u2-B-626, u2-B-627: a card for each customer with the day and the reason; what ends tomorrow is red, what is paid says «ship it»",
+     "for whom goods are kept u2-B-623, u2-B-627: the rule of the company: how many days, and a paid invoice kept by itself; whoever may not set it does not see it",
+     "goods kept for a customer u2-B-626, u2-B-627: ends today or tomorrow, is paid, waits for goods — each group is told from the card itself"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-628",
@@ -4705,7 +4813,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c462061cc92ed20df196a80b4f43043c519ef0c5c6a5d6e8b0553647f45b9a67",
+    "date": "2026-12-29",
+    "card": "047f",
+    "branch": "erp/047f-goods-kept-for-a-customer",
+    "kind": "tests",
+    "tests": [
+     "goods kept for a customer, on a real Postgres u2-B-628: what is promised is not counted as there by «Tez bitən mallar», and the list has its sums and rights",
+     "where else it is seen u2-B-628: «Что скоро закончится?» says how much of the stock is promised"
+    ],
+    "run_id": "52419844430",
+    "sha": "36ef255aae7881a4616b56bc24b7bda45d8958c3"
+   }
   },
   {
    "id": "B-631",

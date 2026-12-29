@@ -9,7 +9,147 @@
     "date": "2026-12-29",
     "what": "take",
     "branch": "erp/047f-goods-kept-for-a-customer"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-621"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-622"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-623"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-624"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-625"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-626"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-627"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "done",
+    "rule": "u2-B-628"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-29",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-29",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-29",
+    "what": "close",
+    "branch": "erp/047f-goods-kept-for-a-customer"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-29",
+   "branch": "erp/047f-goods-kept-for-a-customer",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u2-B-621",
+    "u2-B-622",
+    "u2-B-623",
+    "u2-B-624",
+    "u2-B-625",
+    "u2-B-626",
+    "u2-B-627",
+    "u2-B-628"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-29",
+   "branch": "erp/047f-goods-kept-for-a-customer"
+  }
  }
 }
