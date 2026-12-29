@@ -128,8 +128,9 @@ async function readInvoices(orgId: string, where: Prisma.InvoiceWhereInput, take
   return { rows, codes: await codesFor(orgId, rows) }
 }
 
-/** «Göndəriləcək»: sales of the last sixty days without an e-qaimə, neither sent from here nor written on the portal by hand. */
-export async function listToSend(orgId: string, now = new Date()): Promise<{ own: Own; rows: SendRow[]; more: boolean }> {
+/** «Göndəriləcək»: sales of the last sixty days without an e-qaimə, neither sent from here nor written on the portal by hand. Those kept in
+ * «Mühasibat» are only counted (`booked`): their e-qaimə goes from there, and an empty list must not say they have one. */
+export async function listToSend(orgId: string, now = new Date()): Promise<{ own: Own; rows: SendRow[]; more: boolean; booked: number }> {
   const own = await sendOwner(orgId)
   const since = new Date(now.getTime() - SEND_LIST_DAYS * DAY_MS)
   const { rows, codes } = await readInvoices(orgId, { status: { in: [...SENDABLE_STATUSES] }, currency: "AZN", issueDate: { gte: since } }, LIST_MAX + 1)
@@ -152,7 +153,7 @@ export async function listToSend(orgId: string, now = new Date()): Promise<{ own
     }
     out.push(rowOf(invoice, own, stand, false))
   }
-  return { own, rows: out, more: rows.length > LIST_MAX }
+  return { own, rows: out, more: rows.length > LIST_MAX, booked: books.size }
 }
 
 /** The invoices picked, with what their e-qaimə will say and which codes were used for the like. */

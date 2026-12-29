@@ -37,8 +37,9 @@ export function ToSendView({ canWrite }: { canWrite: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5" data-testid="to-send">
       <section className={cn(HERO, "grid justify-items-start gap-2 p-5 @[760px]:p-7")}>
-        <h2 className="text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]">{t("list.head", { count: data.rows.length })}</h2>
+        <h2 className="text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]">{data.rows.length === 0 && data.booked ? t("list.nothing") : t("list.head", { count: data.rows.length })}</h2>
         <p className="text-[#dcc9ba]">{data.rows.length === 0 ? t("list.none") : picked.length ? t("list.picked", { count: picked.length, sum: money(sum(picked)) }) : t("list.pick")}</p>
+        {data.booked > 0 && <p className="text-[#dcc9ba]" data-testid="send-booked">{t("list.booked", { count: data.booked })} <Link href="/accounting/eqaime" className="font-semibold text-white underline underline-offset-4">{t("list.toBooks")}</Link></p>}
         {canWrite && picked.length > 0 && <button type="button" className={cn(LIGHT, "mt-2 max-[480px]:w-full")} data-testid="send-picked" onClick={() => router.push(sendHref(picked.map((row) => row.id)))}><Send aria-hidden />{t("list.send", { count: picked.length })}</button>}
       </section>
       {data.rows.length > 0 && (
