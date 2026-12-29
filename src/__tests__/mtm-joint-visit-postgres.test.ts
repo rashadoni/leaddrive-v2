@@ -1043,6 +1043,50 @@ pgDescribe("joint visit on a real Postgres", () => {
       expect(out.body.results[0].status).toBe("ok")
       expect(await pointRow(STOP_DOCTOR)).toMatchObject({ customerId: CLINIC_A, status: "VISITED" })
     })
+
+    // Zeytun via the owner, 2026-12-29: the move waits for a manager, the work does not. The place an agent named
+    // in his own waiting «İş yerini dəyiş» request is where he may visit that doctor already.
+    it("lets the agent see the doctor at the new place his own waiting request names — and nobody's workplaces change", async () => {
+      const request = await bypass(() => prisma.mtmContactChangeRequest.create({
+        data: {
+          organizationId: ORG,
+          contactId: DOCTOR_VIA_A,
+          requestedByAgentId: ELVIN,
+          kind: "WORKPLACE_UPSERT",
+          idempotencyKey: "doctor-moved-to-c",
+          requestHash: "doctor-moved-to-c",
+          reason: "Başqa klinikaya keçib",
+          expectedContactUpdatedAt: new Date(),
+          payload: { customerId: EXTRA_CLIENT },
+        },
+        select: { id: true },
+      }))
+      phoneOf(ELVIN, "AGENT")
+      const route = await call(routeDetail, `${BASE}/routes/${DOCTOR_ROUTE}`, "GET", undefined, params(DOCTOR_ROUTE))
+      const points = route.body.data.points as Array<{ id: string; otherClinics: Array<Record<string, unknown>> }>
+      expect(points.find((point) => point.id === STOP_VIA_A)!.otherClinics).toEqual([
+        expect.objectContaining({ id: EXTRA_CLIENT, latitude: CUSTOMER_AT.latitude, longitude: CUSTOMER_AT.longitude }),
+      ])
+      const { id, op } = await checkInAtStop(STOP_VIA_A, DOCTOR_VIA_A, EXTRA_CLIENT, CUSTOMER_AT)
+      expect(op.status, JSON.stringify(op).slice(0, 300)).toBe("ok")
+      expect(await visitRow(id)).toMatchObject({ customerId: EXTRA_CLIENT, contactId: DOCTOR_VIA_A, routePointId: STOP_VIA_A })
+      // The doctor's workplaces are as they were: the move is the manager's.
+      expect(await bypass(() => prisma.mtmContactWorkplace.count({ where: { contactId: DOCTOR_VIA_A, customerId: EXTRA_CLIENT, organizationId: ORG } }))).toBe(0)
+      const out = await call(syncPush, `${BASE}/mobile/sync/push`, "POST", {
+        operations: [{
+          operationId: `op-doctor-out-${doctorSequence}`,
+          entity: "visits",
+          op: "update",
+          clientTimestamp: Date.now(),
+          data: { id, status: "CHECKED_OUT", checkOutAt: new Date().toISOString(), checkOutLat: CUSTOMER_AT.latitude, checkOutLng: CUSTOMER_AT.longitude },
+        }],
+      })
+      expect(out.body.results[0].status).toBe("ok")
+      // Once refused, the place is closed again.
+      await bypass(() => prisma.mtmContactChangeRequest.update({ where: { id: request.id }, data: { status: "REJECTED" } }))
+      const again = await call(routeDetail, `${BASE}/routes/${DOCTOR_ROUTE}`, "GET", undefined, params(DOCTOR_ROUTE))
+      expect((again.body.data.points as Array<{ id: string; otherClinics: unknown[] }>).find((point) => point.id === STOP_VIA_A)!.otherClinics).toEqual([])
+    })
   })
   describe("the manager reads his line's visits", () => {
     // Owner 2026-12-02: «не видно детальной информации кто какой визит сделал

@@ -81,7 +81,7 @@ type MtmVisitRow = {
   notes?: string | null
   agent?: { id: string; name: string | null } | null
   /** The doctor the visit was to; the customer is where he works. */
-  contact?: { id: string; displayName: string | null; specialtyName?: string | null } | null
+  contact?: { id: string; displayName: string | null; specialtyName?: string | null; pendingRequestId?: string | null; deletedAt?: string | null } | null
   customer?: {
     id: string
     name: string | null
@@ -99,7 +99,7 @@ type ActiveVisitRow = {
   checkInAt: string
   agent?: { id: string; name: string | null } | null
   customer?: { id: string; name: string | null; address?: string | null } | null
-  contact?: { id: string; displayName: string | null; specialtyName?: string | null } | null
+  contact?: { id: string; displayName: string | null; specialtyName?: string | null; pendingRequestId?: string | null; deletedAt?: string | null } | null
 }
 
 type VisitViewer = { agentId: string | null; role: string }
@@ -1008,6 +1008,7 @@ export default function MtmVisitsPage() {
                           <Link href={visitHref(visit.id)} onClick={(event) => event.stopPropagation()} className="font-semibold text-foreground hover:underline">
                             {visit.contact?.displayName || visit.customer?.name || t("unknownCustomer")}
                           </Link>
+                          <DoctorCheckMark contact={visit.contact} t={t} />
                           <p className="mt-0.5 max-w-64 truncate text-xs text-muted-foreground">{visit.contact?.displayName
                             ? [visit.contact.specialtyName, visit.customer?.name].filter(Boolean).join(" · ") || t("noAddress")
                             : visit.customer?.address || t("noAddress")}</p>
@@ -1041,6 +1042,7 @@ export default function MtmVisitsPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="truncate font-semibold text-foreground">{visit.contact?.displayName || visit.customer?.name || t("unknownCustomer")}</h3>
+                          <DoctorCheckMark contact={visit.contact} t={t} />
                           {visit.contact?.displayName && visit.customer?.name ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{[visit.contact.specialtyName, visit.customer.name].filter(Boolean).join(" · ")}</p> : null}
                           <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
                             <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1157,5 +1159,20 @@ function LeftOpenVisits({ visits, now, timezone, orgId, focusedVisitId, visitHre
         ))}
       </ul>
     </section>
+  )
+}
+
+/**
+ * A visit to a doctor an agent brought in (2026-12-29): «Yoxlanılır» while the manager has not decided,
+ * «Təsdiqlənmədi» once he refused — the visit stays, and is read apart from the plan.
+ */
+function DoctorCheckMark({ contact, t }: { contact?: { pendingRequestId?: string | null; deletedAt?: string | null } | null; t: ReturnType<typeof useTranslations> }) {
+  if (!contact?.pendingRequestId) return null
+  const refused = Boolean(contact.deletedAt)
+  return (
+    <span className={`ml-1 inline-flex items-center gap-1 text-xs font-medium ${refused ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300"}`} data-testid="mtm-visit-doctor-check">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${refused ? "bg-red-500" : "bg-amber-500"}`} />
+      {refused ? t("doctorRefused") : t("doctorWaiting")}
+    </span>
   )
 }

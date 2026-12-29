@@ -15,8 +15,8 @@ function stateSecret(): string {
   return process.env.NEXTAUTH_SECRET || process.env.GOOGLE_CLIENT_SECRET || ""
 }
 
-export function signCalendarState(userId: string, orgId: string): string {
-  const payload = Buffer.from(JSON.stringify({ userId, orgId, exp: Date.now() + STATE_TTL_MS, nonce: crypto.randomBytes(16).toString("hex") })).toString("base64url")
+export function signCalendarState(userId: string, orgId: string, from: { home?: string } = {}): string {
+  const payload = Buffer.from(JSON.stringify({ ...from, userId, orgId, exp: Date.now() + STATE_TTL_MS, nonce: crypto.randomBytes(16).toString("hex") })).toString("base64url")
   const sig = crypto.createHmac("sha256", stateSecret()).update(payload).digest("base64url")
   return `${payload}.${sig}`
 }

@@ -42,7 +42,7 @@ export default function FinanceBankHelpEn() {
 
       <HelpSection title="Answer the questions">
         <HelpStep n={1}>
-          <p>In <HelpKey>Questions</HelpKey> there is one question: what the bank wrote and what the CRM thinks. If it is right, press <HelpKey>Yes, it is</HelpKey>.</p>
+          <p>In <HelpKey>Unclassified transactions</HelpKey> there is one question: what the bank wrote and what the CRM thinks. If it is right, press <HelpKey>Yes, it is</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">The payment is written. If the money is less than the invoice, it says in advance how much will still be owed.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -81,9 +81,9 @@ export default function FinanceBankHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Money in and out">
+      <HelpSection title="Receipts and payments">
         <HelpStep n={1}>
-          <p>Open <HelpKey>Money in and out</HelpKey> and pick a month, an account or the cash desk.</p>
+          <p>Open <HelpKey>Receipts and payments</HelpKey> and pick a month, an account or the cash desk.</p>
           <HelpCallout kind="see" label="What you will see">The three figures at the top are the sum of the list below. Press <HelpKey>Came in</HelpKey> or <HelpKey>Went out</HelpKey> and only that side stays.</HelpCallout>
         </HelpStep>
         <dl className="rounded-md border p-3">
@@ -111,7 +111,7 @@ export default function FinanceBankHelpEn() {
           <HelpCallout kind="see" label="What you will see">The line waits for an answer again and the payment it wrote is removed.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Later the administrator does it: opens the payment in <HelpKey>Money in and out</HelpKey> and presses <HelpKey>It is wrong, check again</HelpKey>.</p>
+          <p>Later the administrator does it: opens the payment in <HelpKey>Receipts and payments</HelpKey> and presses <HelpKey>It is wrong, check again</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">For a payment written by hand the button is called <HelpKey>Take the payment back</HelpKey>.</HelpCallout>
         </HelpStep>
       </HelpSection>

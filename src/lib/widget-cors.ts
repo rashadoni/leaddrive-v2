@@ -1,3 +1,4 @@
+import { ownDomainOfHost } from "@/lib/brand"
 import type { NextRequest } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
@@ -50,7 +51,7 @@ const OWN_BASE_DOMAIN = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.or
  */
 function isOwnAppHost(host: string): boolean {
   const h = host.toLowerCase().replace(/:\d+$/, "")
-  return h === OWN_BASE_DOMAIN || h.endsWith(`.${OWN_BASE_DOMAIN}`)
+  return h === OWN_BASE_DOMAIN || h.endsWith(`.${OWN_BASE_DOMAIN}`) || ownDomainOfHost(h) !== null
 }
 
 /**

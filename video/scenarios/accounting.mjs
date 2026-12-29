@@ -215,14 +215,14 @@ export default {
 
   // ── Debts: who owes us, whom we owe, and the act two sides sign ────────────
   "accounting-debts": {
-    route: "/accounting/reports/debts", title: v("Kim bizə borcludur, biz kimə borcluyuq", "Кто должен нам и кому должны мы", "Who Owes Us and Whom We Owe"),
+    route: "/accounting/reports/debts", title: v("Debitor və kreditor borcları", "Дебиторская и кредиторская задолженность", "Receivables and Payables"),
     posterAfterScene: 2,
     scenes: [
       {
         ready: tid("debts-figures"),
-        voice: v("Bu səhifə bir suala cavab verir: bizə kim borcludur? Cəmi üç min yeddi yüz doxsan altı manat. Bunun iki min altı yüz əlli beş manatının vaxtı artıq keçib.",
-          "Эта страница отвечает на один вопрос: кто нам должен? Всего три тысячи семьсот девяносто шесть манатов. Из них у двух тысяч шестисот пятидесяти пяти срок уже прошёл.",
-          "This page answers one question: who owes us? Three thousand seven hundred ninety-six manats in all, and two thousand six hundred fifty-five of them are already late."),
+        voice: v("Bu səhifə debitor borclarını göstərir: bizə kim borcludur. Cəmi üç min yeddi yüz doxsan altı manat. Bunun iki min altı yüz əlli beş manatının vaxtı artıq keçib.",
+          "Эта страница показывает дебиторскую задолженность: кто нам должен. Всего три тысячи семьсот девяносто шесть манатов. Из них у двух тысяч шестисот пятидесяти пяти срок уже прошёл.",
+          "This page shows the accounts receivable: who owes us. Three thousand seven hundred ninety-six manats in all, and two thousand six hundred fifty-five of them are already late."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("debts-whole")]); await h.holdUntil(0.62); await h.moveTo([tid("debts-late")]); await h.holdUntil(0.94); },
       },
       {
@@ -552,9 +552,9 @@ export default {
     scenes: [
       {
         ready: tid("home-asks"),
-        voice: v("Hesabatın adını yadda saxlamaq lazım deyil. Burada suallar var: bizə kim borcludur, pul hara getdi, hesablarda indi nə var. Altında hesabatın mühasibat adı da yazılıb.",
-          "Названия отчётов помнить не нужно. Здесь вопросы: кто нам должен, куда ушли деньги, что сейчас на счетах. Под каждым стоит и бухгалтерское название отчёта.",
-          "There is no need to remember what a report is called. Here are questions: who owes us, where the money went, what is on the accounts now. Under each is the report's accounting name."),
+        voice: v("Hesabatın adını yadda saxlamaq lazım deyil. Hazır plitələr var: debitor borcları, pul hara getdi, hesablarda indi nə var. Altında hesabatın mühasibat adı da yazılıb.",
+          "Названия отчётов помнить не нужно. Есть готовые плитки: дебиторская задолженность, куда ушли деньги, что сейчас на счетах. Под каждым стоит и бухгалтерское название отчёта.",
+          "There is no need to remember what a report is called. There are ready tiles: accounts receivable, where the money went, what is on the accounts now. Under each is the report's accounting name."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("ask-debts")]); await h.holdUntil(0.46); await h.moveTo([tid("ask-money")]); await h.holdUntil(0.62); await show(p, h, tid("ask-balance")); await h.holdUntil(0.92); await press(p, h, tid("ask-balance")); },
       },
       {

@@ -34,6 +34,7 @@ async function signInAt(host: string) {
 describe("signing in", () => {
   it("leaves a session the browser keeps at each address", async () => {
     expect(await signInAt("numune.staffdrive.app")).toMatch(/Domain=\.staffdrive\.app/)
+    expect(await signInAt("numune.leaddrive.app")).toMatch(/Domain=\.leaddrive\.app/)
     expect(await signInAt("numune.leaddrivecrm.org")).toMatch(/Domain=\.leaddrivecrm\.org/)
   })
 })

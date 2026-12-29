@@ -40,7 +40,7 @@ export default function InvoicesHelpEn() {
 
       <HelpSection title="The other views">
         <HelpStep n={1}>
-          <p><HelpKey>Customers</HelpKey>: who owes and how old the oldest debt is. <HelpKey>Invoices</HelpKey> opens that customer’s invoices.</p>
+          <p><HelpKey>Accounts receivable</HelpKey>: who owes and how old the oldest debt is. <HelpKey>Invoices</HelpKey> opens that customer’s invoices.</p>
         </HelpStep>
         <HelpStep n={2}>
           <p><HelpKey>Every month</HelpKey>: invoices made by themselves, how much and on which days. <HelpKey>Open</HelpKey> shows all the months of a customer; that is also where you change the price, skip a month and stop it.</p>

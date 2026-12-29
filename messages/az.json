@@ -810,7 +810,7 @@
     "cashForecast": "Pul 13 həftə çatırmı, hansı həftə çətindir",
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı",
     "accountingOpening": "Qalıqları və borcları köhnə proqramdan köçürmək",
-    "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
+    "financeBank": "Bank çıxarışı, mədaxil və məxaric, hesablarınız",
     "setAside": "Vergiyə, maaşa ayrılan pul və sərbəst qalan",
     "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır",
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
@@ -1462,7 +1462,7 @@
     "personnelReports": "Hesabatlar",
     "personnelSettings": "Parametrlər",
     "accountingAccess": "Kim nə edir",
-    "accountingAccountRules": "Nə hansı hesaba düşür",
+    "accountingAccountRules": "Uçot hesabları",
     "accountingContracts": "Müqavilələr və borclar",
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
@@ -1488,22 +1488,28 @@
     "accountingAdjustments": "Borcu düzəlt",
     "accountingReconciliations": "Üzləşmə aktı",
     "accountingEqaimePackage": "Qaimələri paketə yığ",
-    "accountingDebts": "Borclar: kim kimə borcludur",
+    "accountingDebts": "Debitor və kreditor borcları",
     "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
     "accountingUnpaid": "Ödənilməmiş hesablar",
     "accountingCashBook": "Kassa kitabı",
     "accountingVat": "Ayın ƏDV-si",
     "warehouseReturns": "Qaytarma və qiymət dəyişikliyi",
     "productProfit": "Məhsul üzrə qazanc",
-    "cashForecast": "Pul proqnozu",
-    "wePay": "Biz ödəyirik",
-    "wePayFormer": "Kreditor, ödəniş tapşırıqları",
+    "cashForecast": "Pul axını proqnozu",
+    "wePay": "Kreditor borcları",
+    "wePayFormer": "Biz ödəyirik, ödəniş tapşırıqları",
+    "cashForecastFormer": "Pul proqnozu",
+    "warehouseSupplyFormer": "Nə qurtarır?",
+    "warehouseReservedFormer": "Kimə saxlanılıb? Müştəri üçün saxlanan mal",
+    "accountingAssetsFormer": "Avadanlıq, köhnəlmə",
+    "accountingDebtsFormer": "Bizə kim borcludur, biz kimə borcluyuq",
+    "accountingAccountRulesFormer": "Nə hansı hesaba düşür",
     "accountingOpening": "Başlanğıc qalıqlar",
     "financeBank": "Bank",
     "financeFormer": "Maliyyə icmalı",
     "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları",
-    "setAside": "Ayrılmış pul",
-    "setAsideFormer": "Fondlar, ehtiyat, vergi üçün pul",
+    "setAside": "Məqsədli fondlar",
+    "setAsideFormer": "Ayrılmış pul, ehtiyat, vergi üçün pul",
     "accountingMonth": "Ayın bağlanması",
     "accountingMonthMoney": "Ayın bankı və kassası",
     "accountingBooksCheck": "Uçot düz gəlirmi",
@@ -1516,12 +1522,12 @@
     "accountingExpressCheck": "Ekspress-yoxlama",
     "warehouseProduction": "İstehsaldan anbara",
     "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
-    "warehouseSupply": "Nə qurtarır?",
+    "warehouseSupply": "Minimum qalıqlar",
     "accountingWages": "Əmək haqqı",
     "warehouseLabels": "Etiketlər",
-    "warehouseReserved": "Kimə saxlanılıb?",
+    "warehouseReserved": "Rezervlər",
     "warehousePrices": "Qiymətlər",
-    "accountingAssets": "Avadanlıq",
+    "accountingAssets": "Əsas vəsaitlər",
     "accountingAccountable": "Əməkdaşlarda pul",
     "accountingCurrency": "Valyuta",
     "accountingLanded": "Gömrük və daşınma",
@@ -7038,7 +7044,7 @@
     "module_manufacturing": "İstehsal",
     "module_warehouse": "Anbar",
     "module_accounting": "Mühasibat uçotu",
-    "moduleHint_finance": "Təchizatçı hesabları və onların ödənişi, ödəniş tapşırıqları və onların təsdiqi, bank hesabları, ayrılmış pul.",
+    "moduleHint_finance": "Təchizatçı hesabları və onların ödənişi, ödəniş tapşırıqları və onların təsdiqi, bank hesabları, məqsədli fondlar.",
     "module_users": "İstifadəçilər",
     "module_audit": "Audit log",
     "module_settings": "Parametrlər",
@@ -12214,8 +12220,8 @@
         "openBank": "Banka bax",
         "others": "Başqa valyutada:"
       },
-      "owed": "Sizə borcludurlar",
-      "owe": "Siz ödəməlisiniz",
+      "owed": "Debitor borcları",
+      "owe": "Kreditor borcları",
       "late": "{sum} gecikir",
       "fine": "Gecikən yoxdur",
       "left": "Qalacaq",
@@ -12274,12 +12280,12 @@
         "tax": "Vergi",
         "invoices": "Hesab-fakturalar",
         "recurring": "Hər ay yaranan hesablar",
-        "pay": "Biz ödəyirik",
+        "pay": "Kreditor borcları",
         "monthly": "Hər ay ödənən",
         "bank": "Bank",
-        "forecast": "Pul proqnozu",
+        "forecast": "Pul axını proqnozu",
         "forecastText": "13 həftə qabağa",
-        "funds": "Ayrılmış pul",
+        "funds": "Məqsədli fondlar",
         "eqaime": "E-qaimə",
         "risks": "Vergi riskləri",
         "vat": "ƏDV",
@@ -13449,7 +13455,7 @@
         "all_professional": "Professional-ın bütün xüsusiyyətləri",
         "cost_model": "Xərc modeli və Gəlirlilik",
         "budgeting_pl": "Büdcələşdirmə və P&L",
-        "finance": "Maliyyə (Debitor, Kreditor, Ayrılmış pul)",
+        "finance": "Maliyyə (Debitor, Kreditor, Məqsədli fondlar)",
         "dynamic_pricing": "Dinamik qiymətləndirmə mühərriki",
         "inbox_7ch": "7 kanallı gələn qutusu",
         "davinci_center": "Da Vinci Komanda Mərkəzi",
@@ -13491,7 +13497,7 @@
         "cost_engine": "Xərc modeli mühərriki",
         "profitability": "Gəlirlilik təhlili",
         "budgeting_pl": "Büdcələşdirmə və P&L",
-        "finance_full": "Maliyyə (Debitor, Kreditor, Ayrılmış pul)",
+        "finance_full": "Maliyyə (Debitor, Kreditor, Məqsədli fondlar)",
         "dynamic_pricing": "Dinamik qiymətləndirmə",
         "davinci": "Da Vinci",
         "dv_scoring": "Da Vinci skorinqi",
@@ -15250,7 +15256,8 @@
       "all": "Hamısı",
       "notVisited": "{month} ayında gəlinməyənlər",
       "notPlanned": "Planlaşdırılmayıb",
-      "unassigned": "Məsul əməkdaşı yoxdur"
+      "unassigned": "Məsul əməkdaşı yoxdur",
+      "waiting": "Yoxlanılır"
     },
     "hint": {
       "addToRouteNoWorkplace": "Müştərinin iş yeri göstərilməyib, marşrut isə müəssisəyə aparır. İş yerini müştəri kartında göstərin.",
@@ -15308,7 +15315,8 @@
       "assignmentIssueMultiplePrimary": "Bu tarixə kontaktın bir neçə əsas əməkdaşı var. Əvvəlcə birini saxlayın.",
       "assignmentIssueFuture": "Daha gec tarixə kontakt üçün artıq əsas əməkdaş planlaşdırılıb.",
       "assignmentIssueOpenVisit": "Çıxarılan əməkdaş hazırda bu kontaktın yanında vizitdədir. Vizit bitdikdən sonra çıxarmaq olar.",
-      "assignmentIssueRoutePlan": "Kontakt çıxarılan əməkdaşın bu tarixə və ya sonrakı keçilməmiş marşrutundadır. Onu marşrutdan çıxarın və ya daha gec tarix seçin."
+      "assignmentIssueRoutePlan": "Kontakt çıxarılan əməkdaşın bu tarixə və ya sonrakı keçilməmiş marşrutundadır. Onu marşrutdan çıxarın və ya daha gec tarix seçin.",
+      "quickWaiting": "Agentin əlavə etdiyi və menecerin hələ yoxlamadığı həkimlər. Agent onlara artıq vizit edə bilir."
     },
     "filterSpecialties": "İxtisas",
     "filterSpecialtySearch": "İxtisas axtar",
@@ -15623,7 +15631,9 @@
       "verifyFailed": "Saxlanmış ötürmə nəticəsini yoxlamaq mümkün olmadı.",
       "dismiss": "Saxlanmış ötürmə nəticəsini gizlət",
       "storageFailed": "Ötürmə tamamlandı, lakin oflayn qəbz bu cihazda saxlanıla bilmədi."
-    }
+    },
+    "waiting": "Yoxlanılır",
+    "waitingHint": "Agent bu həkimi əlavə edib, menecer hələ yoxlamayıb. Agent ona artıq vizit edə bilir."
   },
   "mtmCustomers": {
     "hours": {"title": "Qəbul saatları", "subtitle": "Planlayıcı və agentlər bunları marşrutda görür", "edit": "Saatları dəyiş", "set": "Saatları göstər", "notSetBody": "Saatlar göstərilməyib. Marşrut məhdudiyyətsiz qurulur, marşrutda isə yerin yanında «saatlar göstərilməyib» yazılır.", "dayOff": "işləmir", "lunch": "nahar {from}–{to}", "today": "bu gün", "author": "{name} göstərib · {date}", "authorNoName": "Göstərilib {date}", "weekdays": {"1": "Bazar ertəsi", "2": "Çərşənbə axşamı", "3": "Çərşənbə", "4": "Cümə axşamı", "5": "Cümə", "6": "Şənbə", "7": "Bazar"}, "weekdaysShort": {"1": "B.e.", "2": "Ç.a.", "3": "Ç.", "4": "C.a.", "5": "C.", "6": "Ş.", "7": "B."}, "hint": {"edit": "Yer nə vaxt açıqdır, naharı və istirahət günləri. Planlayıcı viziti nahara və ya istirahət gününə qoymayacaq, agent isə yerin açıq olub-olmadığını görəcək."}, "state": {"open": "İndi açıqdır · {time}-dək", "openLunch": "İndi açıqdır · nahar {time}-dan", "lunch": "Nahar · {time}-da açılacaq", "beforeOpen": "Bağlıdır · {time}-da açılacaq", "closed": "İndi bağlıdır", "dayOff": "Bu gün işləmir"}, "dialog": {"title": "Qəbul saatları · {name}", "titleMany": "Qəbul saatları · yer: {count}", "body": "Bura vizitlə nə vaxt gəlmək olar.", "copyFrom": "Saatları başqa yerdən götür", "copyNone": "—", "day": "Gün", "from": "Başlayır", "to": "Bitir", "lunch": "Nahar", "lunchFrom": "nahar başlayır", "lunchTo": "nahar bitir", "works": "{day} — işləyir", "mondayToWeekdays": "Bazar ertəsi → bütün iş günlərinə", "after": "Yadda saxladıqdan sonra planlayıcı viziti nahara və istirahət gününə qoymayacaq, agent isə yerin açıq olub-olmadığını görəcək.", "save": "Saatları yadda saxla", "cancel": "Ləğv et", "clear": "Saatları sil", "saved": "Saatlar yadda saxlanıldı", "savedMany": "Saatlar təyin edildi: {count}", "invalid": "Saatları yoxlayın: bağlanma açılmadan sonra, nahar günün içində, ən azı bir iş günü.", "failed": "Saatları yadda saxlamaq alınmadı. Yenidən cəhd edin."}},
@@ -15684,7 +15694,8 @@
         "notVisited": "{month} ayında gəlinməyənlər",
         "notPlanned": "Planlaşdırılmayıb",
         "unassigned": "Məsul əməkdaşı yoxdur",
-        "category": "Kateqoriya {category}"
+        "category": "Kateqoriya {category}",
+        "waiting": "Yoxlanılır"
       },
       "searchBox": "Ad, ünvan və ya kod",
       "hint": {
@@ -15718,7 +15729,8 @@
         "colOwner": "Müəssisənin bağlandığı əməkdaşlar. «Sərbəst» — heç kimə.",
         "colActivity": "Müəssisədə neçə kontakt (həkim) işləyir və ora cəmi neçə vizit olub.",
         "colLastVisit": "Müəssisəyə son vizit.",
-        "colNextVisit": "Bu müəssisəyə ən yaxın marşrut nöqtəsi."
+        "colNextVisit": "Bu müəssisəyə ən yaxın marşrut nöqtəsi.",
+        "quickWaiting": "Agentin yeni həkim sorğusu ilə yaranan və menecerin hələ yoxlamadığı yerlər."
       },
       "filterName": "Ad",
       "filterNamePlaceholder": "Ad və ya kod",
@@ -16500,7 +16512,9 @@
       "VIBER": "Viber",
       "TELEGRAM": "Telegram",
       "DO_NOT_CONTACT": "Əlaqə saxlamayın"
-    }
+    },
+    "waitingBanner": "Bu həkimi agent əlavə edib, menecer hələ yoxlamayıb. Agent ona artıq vizit edə bilir; rədd edilsə, həkim siyahılardan çıxacaq, vizitlər qalacaq.",
+    "waitingOpenRequest": "Sorğuya bax"
   },
   "mtmContactWorkplace": {
     "phoneInvalid": "Nömrəni ölkə kodu ilə yazın: «+» və rəqəmlər, məsələn +994501234567.",
@@ -18593,7 +18607,9 @@
     "openForMinutes": "{count} dəq",
     "remindAgent": "Agentə xatırlat",
     "reminded": "Xatırlatma göndərildi",
-    "remindFailed": "Xatırlatmanı göndərmək alınmadı. Yenidən cəhd edin."
+    "remindFailed": "Xatırlatmanı göndərmək alınmadı. Yenidən cəhd edin.",
+    "doctorWaiting": "həkim yoxlanılır",
+    "doctorRefused": "həkim təsdiqlənmədi"
   },
   "mtmVisitWorkspace": {
     "hint": {
@@ -47363,7 +47379,7 @@
           "text": "Hazır mal, gedən material"
         },
         "low": {
-          "name": "Nə qurtarır?",
+          "name": "Minimum qalıqlar",
           "text": "Təchizata vaxtında sorğu"
         },
         "price": {
@@ -47711,7 +47727,7 @@
     },
     "rules": {
       "back": "Mühasibat: sazlamalar",
-      "title": "Nə hansı hesaba düşür",
+      "title": "Uçot hesabları",
       "text": "Hesabları sənədlərə proqram özü yazır. Burada hansı olduğunu görmək və dəyişmək olar.",
       "loading": "Açılır",
       "organization": "Təşkilat",
@@ -47952,7 +47968,7 @@
         "customer": "Alıcılarla hələ müqavilə yoxdur.",
         "other": "«Digər» növündə müqavilə hələ yoxdur."
       },
-      "customersLater": "Alıcılar nə qədər borcludur və nəyin vaxtı keçib: «Bizə kim borcludur?» hesabatı",
+      "customersLater": "Alıcılar nə qədər borcludur və nəyin vaxtı keçib: «Debitor borcları» hesabatı",
       "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
       "uncountedText": "Onların borcu bu siyahıda hələ yoxdur. Sənədlərin özündə heç nə dəyişməyəcək.",
       "recount": "Borcu hesabla",
@@ -49901,7 +49917,7 @@
           "text": "Bütün sənədlərin müxabirləşmələri bir siyahıda, axtarışla."
         },
         "debts": {
-          "name": "Bizə kim borcludur?",
+          "name": "Debitor borcları",
           "text": "Kimin borcu var, nə vaxtdan ödəmir və kimə zəng etmək lazımdır."
         },
         "money": {
@@ -51195,8 +51211,8 @@
     },
     "debts": {
       "titles": {
-        "customer": "Bizə kim borcludur?",
-        "supplier": "Biz kimə borcluyuq?"
+        "customer": "Debitor borcları",
+        "supplier": "Kreditor borcları"
       },
       "sides": {
         "customer": "Bizə borcludurlar",
@@ -53566,7 +53582,7 @@
       "closeAgain": "{whomFirst} yenidən bağla"
     },
     "supply": {
-      "name": "Nə qurtarır?",
+      "name": "Minimum qalıqlar",
       "back": "Anbar",
       "title": "{count, plural, =0 {Bu gün sifariş verməyə ehtiyac yoxdur} other {# məhsul bu gün sifariş olunmalıdır}}",
       "about": "Proqram malın necə getdiyinə və neçə gün yolda olduğuna baxır",
@@ -53854,7 +53870,7 @@
     },
     "reserve": {
       "panel": "Anbar",
-      "name": "Kimə saxlanılıb?",
+      "name": "Rezervlər",
       "none": "Heç kimə mal saxlanılmayıb",
       "title": "{customers} müştəri üçün {amount} saxlanılıb",
       "titlePlain": "{customers} müştəri üçün mal saxlanılıb",
@@ -54168,7 +54184,7 @@
       }
     },
     "assets": {
-      "name": "Avadanlıq",
+      "name": "Əsas vəsaitlər",
       "title": "Avadanlığınız {sum} dəyərindədir",
       "means": "Hər ay bir az köhnəlir, proqram özü hesablayır.",
       "take": "Uçota al",
@@ -55226,7 +55242,7 @@
         "costSet": "Ayı seç"
       }
     },
-    "forms": {"name": "Balans və mənfəət", "text": "Şirkətin nəyi var, kimə borcludur və il ərzində nə qazanıb.", "back": "Hesabatlar", "pdf": "PDF aç", "excel": "Excel yüklə", "which": "Hesabat", "tabs": {"balance": "Balans", "profit": "Mənfəət", "paper": "Çap vərəqi"}, "until": "Son ay", "empty": "Uçotda hələ heç nə yoxdur. İlk sənədlər keçiriləndə balans burada özü yaranacaq.", "title": {"balance": "Şirkətin {all} əmlakı var, {own} onun özünündür", "short": "Şirkətin {all} əmlakı var, borcu isə {own} çoxdur", "profit": "{full, select, yes {{year}-ci ildə şirkət {sum} qazandı} other {{year}-ci ilin əvvəlindən şirkət {sum} qazandı}}", "loss": "{full, select, yes {{year}-ci ildə şirkət {sum} itirdi} other {{year}-ci ilin əvvəlindən şirkət {sum} itirib}}"}, "sides": {"have": "Nəyimiz var", "whose": "Bu kimin puludur", "own": "Özümüzünkü", "owe": "Borcumuz"}, "none": "Yoxdur", "same": "dəyişməyib", "yearAgo": "il əvvəl {sum}", "result": "{year}-ci ilin hələ köçürülməmiş mənfəəti", "even": "Balans düz gəlir: iki tərəf qəpiyinə qədər bərabərdir.", "lines": {"10": "Proqramlar və lisenziyalar", "11": "Avadanlıq, maşın, bina", "17": "Bizə uzun müddətə borcludurlar", "20": "Anbardakı mal", "21": "Müştərilər bizə borcludur", "22": "Bankda və kassada pul", "24": "Qabaqcadan ödənilib", "30": "Təsisçilərin qoyduğu pul", "33": "Ehtiyatlar", "34": "Şirkətin qazandığı", "40": "Uzunmüddətli kreditlər", "50": "Qısamüddətli kreditlər", "52": "Vergi borcu", "53": "Təchizatçılara və işçilərə borc", "54": "Müştərilərin avansı və başqa borclar"}, "profit": {"60": "Satdıq", "70": "Satılan mal bizə başa gəldi", "gross": "Malın üstündə qazandıq", "61": "Başqa gəlirlər", "71": "Satış xərcləri", "72": "Ofis və idarəetmə", "73": "Başqa xərclər", "62": "Bağlanmış işdən", "operating": "Xərclərdən sonra", "63": "Faizlər və məzənnə", "64": "Fövqəladə hallar", "81": "Asılı şirkətlərdən", "beforeTax": "Vergidən əvvəl", "90": "Mənfəət vergisi", "net": "Şirkətə qaldı"}, "tiles": {"more": "satış keçən ildən çoxdur", "fewer": "satış keçən ildən azdır", "goods": "hər 100 ₼ satışdan mala görə qalır", "left": "hər 100 ₼ satışdan şirkətə qalır"}, "unit": "Ölçü vahidi: manat", "press": "Rəqəmi basın: hansı hesablardan yığıldığı açılır.", "showEmpty": "Boş sətirləri də göstər", "hideEmpty": "Boş sətirləri gizlət", "steps": {"title": "{count, plural, one {Hesabata # addım qalıb} other {Hesabata # addım qalıb}}", "text": "Rəqəmlərə indi də baxmaq olar, amma onlar hələ dəyişə bilər.", "close": "Bağla", "save": "Yadda saxla", "sum": "Məbləği rəqəmlə yazın, məsələn 1200,50", "count": {"name": "Mənfəəti və vergini hesablamağa başlayın", "text": "Vergi hesablanmayınca xalis mənfəət də məlum olmur.", "go": "Mənfəət və vergi"}, "month": {"name": "{month} bağlayın", "again": "{month} yenidən bağlayın", "text": "Bundan sonra mənfəət və vergi yekunlaşır.", "go": "Ayı bağla"}, "capital": {"name": "Nizamnamə kapitalını yazın", "text": "{day} tarixinə şirkətin özünün {sum} vəsaiti olub. Onun nə qədərini təsisçilər qoyub?", "go": "Kapitalı yaz", "nominal": "Nizamnamə kapitalı, ₼", "rest": "Qalan {sum} uçotdan əvvəl qazanılmış mənfəət kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "loss": "Çatmayan {sum} uçotdan əvvəlki zərər kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "save": "Uçota yaz"}, "before": {"name": "{year}-ci ilin rəqəmlərini yazın", "text": "Formada keçən il də olmalıdır, uçot isə burada sonra başlayıb.", "go": "Rəqəmləri yaz", "hint": "Rəqəmləri köhnə proqramın hesabatından götürün. Xərcləri mənfisiz yazın.", "balance": "Balans, 31 dekabr {year}", "profit": "Mənfəət və zərər", "nature": "Xərclər növlər üzrə (sair əməliyyat xərclərindən başqa)", "all": "Bütün sətirləri göstər", "addNature": "Xərcləri növlər üzrə də yaz", "moreAssets": "Aktivlər kapital və borclardan {sum} çoxdur. Tərəflər bərabər olmalıdır.", "moreSources": "Kapital və borclar aktivlərdən {sum} çoxdur. Tərəflər bərabər olmalıdır.", "none": "Həmin il şirkət hələ yox idi? Heç nə yazmadan yadda saxlayın."}, "earlier": {"name": "{year}-ci ilin uçotdan əvvəlki hissəsini yazın", "text": "Uçot {month} başlayıb. İlin əvvəlində qazanılan və xərclənən də hesabata düşməlidir."}, "details": {"name": "Formanın başlığını tamamlayın", "text": "Fəaliyyət sahəsi və mülkiyyət növü yazılmayıb.", "textBoth": "Əvvəl fəaliyyət sahəsini yazın. Sonra VÖEN, ünvan və imza edənlər də lazım olacaq.", "go": "Yaz", "activity": "Sahə (fəaliyyət növü)", "ownership": "Mülkiyyət növü", "email": "Elektron poçt (vacib deyil)", "empty": "Bu sahəni doldurun", "badEmail": "Poçt ünvanını yoxlayın"}, "signers": {"name": "Şirkətin kartını tamamlayın", "text": "VÖEN, ünvan, direktor və baş mühasib yazılmalıdır.", "go": "Kartı aç"}, "waiting": {"name": "{count, plural, one {# sənəd hesab gözləyir} other {# sənəd hesab gözləyir}}", "text": "Hesabı seçilməyənə qədər onlar hesabata düşmür.", "go": "Sənədlərə bax"}, "stray": {"name": "{count, plural, one {# hesab öz sətrini tapmadı} other {# hesab öz sətrini tapmadı}}", "go": "Hesablar planı"}, "edit": {"year": "{year}-ci ilin rəqəmlərini dəyiş", "earlier": "{year}-ci ilin əvvəlini dəyiş", "details": "Formanın başlığını dəyiş"}, "helper": {"name": "000 hesabında fərq qalıb", "text": "Kapital yazılandan sonra da {sum} qalır. Bu kapital deyil: ilkin qalıqlardan biri səhvdir və ya çatmır. Proqram fərqi özü heç yerə yazmır.", "go": "Yazılışlara bax"}}, "by": {"label": "Xərclərin təsnifatı", "function": "Funksiya üzrə", "nature": "Xarakter üzrə", "unknown": "İlin uçotdan əvvəlki hissəsi üzrə xərclərin növləri yazılmayıb. Onları «ilin əvvəli» addımında yazın."}, "set": "Bu iki hesabat tam dəst deyil. Tam dəstə pul vəsaitlərinin hərəkəti, kapitalda dəyişikliklər və izahlı qeydlər də daxildir. Şirkətiniz üçün nə lazım olduğunu mühasibdən dəqiqləşdirin."}
+    "forms": {"name": "Balans və mənfəət", "text": "Şirkətin nəyi var, kimə borcludur və il ərzində nə qazanıb.", "back": "Hesabatlar", "pdf": "PDF aç", "excel": "Excel yüklə", "which": "Hesabat", "tabs": {"balance": "Balans", "profit": "Mənfəət", "paper": "Çap vərəqi"}, "until": "Son ay", "empty": "Uçotda hələ heç nə yoxdur. İlk sənədlər keçiriləndə balans burada özü yaranacaq.", "title": {"balance": "Şirkətin {all} əmlakı var, {own} onun özünündür", "short": "Şirkətin {all} əmlakı var, borcu isə {own} çoxdur", "profit": "{full, select, yes {{year}-ci ildə şirkət {sum} qazandı} other {{year}-ci ilin əvvəlindən şirkət {sum} qazandı}}", "loss": "{full, select, yes {{year}-ci ildə şirkət {sum} itirdi} other {{year}-ci ilin əvvəlindən şirkət {sum} itirib}}"}, "sides": {"have": "Nəyimiz var", "whose": "Bu kimin puludur", "own": "Özümüzünkü", "owe": "Borcumuz"}, "none": "Yoxdur", "same": "dəyişməyib", "yearAgo": "il əvvəl {sum}", "result": "{year}-ci ilin hələ köçürülməmiş mənfəəti", "even": "Balans düz gəlir: iki tərəf qəpiyinə qədər bərabərdir.", "lines": {"10": "Proqramlar və lisenziyalar", "11": "Avadanlıq, maşın, bina", "17": "Bizə uzun müddətə borcludurlar", "20": "Anbardakı mal", "21": "Müştərilər bizə borcludur", "22": "Bankda və kassada pul", "24": "Qabaqcadan ödənilib", "30": "Təsisçilərin qoyduğu pul", "33": "Ehtiyatlar", "34": "Şirkətin qazandığı", "40": "Uzunmüddətli kreditlər", "50": "Qısamüddətli kreditlər", "52": "Vergi borcu", "53": "Təchizatçılara və işçilərə borc", "54": "Müştərilərin avansı və başqa borclar"}, "profit": {"60": "Satdıq", "70": "Satılan mal bizə başa gəldi", "gross": "Malın üstündə qazandıq", "61": "Başqa gəlirlər", "71": "Satış xərcləri", "72": "Ofis və idarəetmə", "73": "Başqa xərclər", "62": "Bağlanmış işdən", "operating": "Xərclərdən sonra", "63": "Faizlər və məzənnə", "64": "Fövqəladə hallar", "81": "Asılı şirkətlərdən", "beforeTax": "Vergidən əvvəl", "90": "Mənfəət vergisi", "net": "Şirkətə qaldı"}, "tiles": {"more": "satış keçən ildən çoxdur", "fewer": "satış keçən ildən azdır", "goods": "hər 100 ₼ satışdan mala görə qalır", "left": "hər 100 ₼ satışdan şirkətə qalır"}, "unit": "Ölçü vahidi: manat", "press": "Rəqəmi basın: hansı hesablardan yığıldığı açılır.", "showEmpty": "Boş sətirləri də göstər", "hideEmpty": "Boş sətirləri gizlət", "steps": {"title": "{count, plural, one {Hesabata # addım qalıb} other {Hesabata # addım qalıb}}", "text": "Rəqəmlərə indi də baxmaq olar, amma onlar hələ dəyişə bilər.", "close": "Bağla", "save": "Yadda saxla", "sum": "Məbləği rəqəmlə yazın, məsələn 1200,50", "count": {"name": "Mənfəəti və vergini hesablamağa başlayın", "text": "Vergi hesablanmayınca xalis mənfəət də məlum olmur.", "go": "Mənfəət və vergi"}, "month": {"name": "{month} bağlayın", "again": "{month} yenidən bağlayın", "text": "Bundan sonra mənfəət və vergi yekunlaşır.", "go": "Ayı bağla"}, "capital": {"name": "Nizamnamə kapitalını yazın", "text": "{day} tarixinə şirkətin özünün {sum} vəsaiti olub. Onun nə qədərini təsisçilər qoyub?", "go": "Kapitalı yaz", "open": "Ayı açmaq", "nominal": "Nizamnamə kapitalı, ₼", "rest": "Qalan {sum} uçotdan əvvəl qazanılmış mənfəət kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "loss": "Çatmayan {sum} uçotdan əvvəlki zərər kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "save": "Uçota yaz"}, "before": {"name": "{year}-ci ilin rəqəmlərini yazın", "text": "Formada keçən il də olmalıdır, uçot isə burada sonra başlayıb.", "go": "Rəqəmləri yaz", "hint": "Rəqəmləri köhnə proqramın hesabatından götürün. Xərcləri mənfisiz yazın.", "balance": "Balans, 31 dekabr {year}", "profit": "Mənfəət və zərər", "nature": "Xərclər növlər üzrə (sair əməliyyat xərclərindən başqa)", "all": "Bütün sətirləri göstər", "addNature": "Xərcləri növlər üzrə də yaz", "moreAssets": "Aktivlər kapital və borclardan {sum} çoxdur. Tərəflər bərabər olmalıdır.", "moreSources": "Kapital və borclar aktivlərdən {sum} çoxdur. Tərəflər bərabər olmalıdır.", "none": "Həmin il şirkət hələ yox idi? Heç nə yazmadan yadda saxlayın."}, "earlier": {"name": "{year}-ci ilin uçotdan əvvəlki hissəsini yazın", "text": "Uçot {month} başlayıb. İlin əvvəlində qazanılan və xərclənən də hesabata düşməlidir."}, "details": {"name": "Formanın başlığını tamamlayın", "text": "Fəaliyyət sahəsi və mülkiyyət növü yazılmayıb.", "textBoth": "Əvvəl fəaliyyət sahəsini yazın. Sonra VÖEN, ünvan və imza edənlər də lazım olacaq.", "go": "Yaz", "activity": "Sahə (fəaliyyət növü)", "ownership": "Mülkiyyət növü", "email": "Elektron poçt (vacib deyil)", "empty": "Bu sahəni doldurun", "badEmail": "Poçt ünvanını yoxlayın"}, "signers": {"name": "Şirkətin kartını tamamlayın", "text": "VÖEN, ünvan, direktor və baş mühasib yazılmalıdır.", "go": "Kartı aç"}, "waiting": {"name": "{count, plural, one {# sənəd hesab gözləyir} other {# sənəd hesab gözləyir}}", "text": "Hesabı seçilməyənə qədər onlar hesabata düşmür.", "go": "Sənədlərə bax"}, "stray": {"name": "{count, plural, one {# hesab öz sətrini tapmadı} other {# hesab öz sətrini tapmadı}}", "go": "Hesablar planı"}, "edit": {"year": "{year}-ci ilin rəqəmlərini dəyiş", "earlier": "{year}-ci ilin əvvəlini dəyiş", "details": "Formanın başlığını dəyiş"}, "helper": {"name": "000 hesabında fərq qalıb", "text": "Kapital yazılandan sonra da {sum} qalır. Bu kapital deyil: ilkin qalıqlardan biri səhvdir və ya çatmır. Proqram fərqi özü heç yerə yazmır.", "go": "Yazılışlara bax"}}, "by": {"label": "Xərclərin təsnifatı", "function": "Funksiya üzrə", "nature": "Xarakter üzrə", "unknown": "İlin uçotdan əvvəlki hissəsi üzrə xərclərin növləri yazılmayıb. Onları «ilin əvvəli» addımında yazın."}, "set": "Bu iki hesabat tam dəst deyil. Tam dəstə pul vəsaitlərinin hərəkəti, kapitalda dəyişikliklər və izahlı qeydlər də daxildir. Şirkətiniz üçün nə lazım olduğunu mühasibdən dəqiqləşdirin.", "unnamed": "Kapital, hələ yazılmayıb"}
   },
   "erpSettings": {
     "month": "Ay",
@@ -55484,7 +55500,7 @@
         "text": "Anbardar, mühasib, baş mühasib: kimin hansı hüququ var"
       },
       "accountRules": {
-        "name": "Nə hansı hesaba düşür",
+        "name": "Uçot hesabları",
         "text": "Mallar, borclar və pul üçün uçot hesabları"
       },
       "money": {
@@ -55521,14 +55537,14 @@
         "barcodes": "Ştrixkodlar və etiketlər",
         "reserve": "Müştəri üçün saxlamaq",
         "priceTypes": "Qiymətlər: topdan və pərakəndə",
-        "supply": "Nə tezliklə bitəcək",
+        "supply": "Minimum qalıqlar",
         "production": "Sexdən buraxılış",
         "bankAndCash": "Bank və kassa",
         "statement": "Bank çıxarışı faylla",
         "cashFlowItems": "Pulların dövriyyəsi maddələri",
         "monthClose": "Ayın bağlanması",
         "profit": "Mənfəət və vergi",
-        "assets": "Avadanlıq və köhnəlmə",
+        "assets": "Əsas vəsaitlər və köhnəlmə",
         "operations": "Əl ilə yazılışlar",
         "reports": "Mühasibin hesabatları",
         "results": "Rəsmi formada balans, mənfəət və zərər hesabatı"
@@ -64300,7 +64316,7 @@
     "truncated": "Ödənilməmiş hesablar 10 000-dən çoxdur, cəmlər onların hamısını əhatə etmir.",
     "view": {
       "bills": "Hesablar",
-      "customers": "Müştərilər",
+      "customers": "Debitor borcları",
       "monthly": "Hər ay",
       "reconcile": "Üzləşmə",
       "figures": "Rəqəmlər"
@@ -64496,7 +64512,7 @@
         "paid": "Müştəri yazır: ödəmişik",
         "paidText": "Ödəniş günü: {day}. Pul bankda görünənə qədər hesab açıq qalır. Çıxarışı yükləyəndə CRM bu ödənişi özü tapacaq.",
         "later": "Müştəri ödəyəcəyi günü yazıb: {day}",
-        "laterText": "O günə qədər CRM xatırlatmır. Ödəniş gəlməsə, səhəri gün sizə deyəcək. «Pul proqnozu»nda da bu gündür.",
+        "laterText": "O günə qədər CRM xatırlatmır. Ödəniş gəlməsə, səhəri gün sizə deyəcək. «Pul axını proqnozu»nda da bu gündür.",
         "passed": "Söz verdiyi gün ödəmədi: {day}",
         "passedText": "Müştəri bu günü özü yazmışdı. Xatırladın və ya zəng edin.",
         "question": "Müştərinin sualı var",
@@ -64817,8 +64833,8 @@
       "confirmText": "Sizin sözünüz olmadan heç bir hesab ödənilmiş sayılmır."
     },
     "view": {
-      "questions": "Suallar",
-      "money": "Gələn və gedən pul",
+      "questions": "Təsnif edilməmiş əməliyyatlar",
+      "money": "Mədaxil və məxaric",
       "expenses": "Xərclərə nəzər",
       "accounts": "Hesablar"
     },
@@ -64965,7 +64981,7 @@
       "calm": "Cavabsız sual qalmayıb",
       "calmText": "Pulun hamısının nə olduğu məlumdur.",
       "calmFound": "CRM-in tapdıqlarını yuxarıda təsdiqləyin.",
-      "seeMoney": "Gələn və gedən pula bax",
+      "seeMoney": "Mədaxil və məxaricə bax",
       "readOnly": "Bank əməliyyatlarına maliyyəni aparan əməkdaş cavab verir."
     },
     "cat": {
@@ -65243,7 +65259,7 @@
     "hidden": "Bunu yalnız alış qiymətini görən işçilər görür. Müştəri görmür."
   },
   "cashForecast": {
-    "title": "Pul proqnozu",
+    "title": "Pul axını proqnozu",
     "toLetter": "Bazar ertəsi məktubu",
     "loading": "Yüklənir…",
     "failed": "Proqnozu oxumaq alınmadı.",
@@ -65433,7 +65449,7 @@
     }
   },
   "payBoard": {
-    "title": "Biz ödəyirik",
+    "title": "Kreditor borcları",
     "new": "Yeni ödəniş",
     "loading": "Yüklənir",
     "failed": "Siyahı açılmadı. İnternetə baxın və yenidən cəhd edin.",
@@ -65929,6 +65945,7 @@
   },
   "eqaimeSend": {
     "off": "Bu səhifə sizin şirkətdə açıq deyil.",
+    "pick": { "title": "Əvvəlcə hesab seçin", "text": "E-qaimə müştəriyə yazdığınız hesabdan hazırlanır. «Göndəriləcək» siyahısını açın və hesabı seçin.", "go": "Siyahını aç" },
     "again": "Yenidən",
     "loading": "Yüklənir",
     "invoice": "Hesab {number}",
@@ -66263,7 +66280,7 @@
       "today": "Bu gün",
       "days": "{days} gün",
       "other": "Başqa gün",
-      "will": "«Biz ödəyirik» bölməsində görünəcək: {sum}, son gün {day}.",
+      "will": "«Kreditor borcları» bölməsində görünəcək: {sum}, son gün {day}.",
       "go": "Ödənişə yaz",
       "none": "Ödəniş lazım deyil"
     },
@@ -66281,7 +66298,7 @@
       "waits": "{days, plural, =0 {Cavabınızı gözləyir} other {Cavabınızı # gün gözləyir}}",
       "waitsText": "Təsdiq və ya imtina e-Taxes-də edilir.",
       "unpaid": "Ödənişi hələ yazılmayıb",
-      "unpaidText": "Nə vaxta qədər ödəyəcəyinizi seçin, «Biz ödəyirik» bölməsinə düşəcək.",
+      "unpaidText": "Nə vaxta qədər ödəyəcəyinizi seçin, «Kreditor borcları» bölməsinə düşəcək.",
       "refused": "Müştəri qaimədən imtina edib",
       "noAnswer": "{days, plural, =0 {Bu gün göndərilib} other {Müştəri # gün cavab verməyib}}",
       "fix": "e-Taxes-də düzəlt",
@@ -66405,7 +66422,7 @@
       "other": "Alınmadı. Yenidən cəhd edin.",
       "NOT_FOUND": "Belə qaimə yoxdur.",
       "MOVED": "Bunu bu arada başqası dəyişib. Səhifəni yeniləyin.",
-      "UNDO_LATE": "Yazdığınızı yalnız 10 dəqiqə ərzində geri götürə bilərsiniz. Sonra «Biz ödəyirik»də ləğv edin.",
+      "UNDO_LATE": "Yazdığınızı yalnız 10 dəqiqə ərzində geri götürə bilərsiniz. Sonra «Kreditor borcları»nda ləğv edin.",
       "BILL_EXISTS": "Bu qaimənin ödənişi artıq var.",
       "BILL_TIED": "Bu hesab başqa qaiməyə bağlıdır.",
       "BILL_NOT_FOUND": "Bu hesab artıq yoxdur.",
@@ -66663,7 +66680,7 @@
     }
   },
   "setAside": {
-    "title": "Ayrılmış pul",
+    "title": "Məqsədli fondlar",
     "new": "Yeni zərf",
     "edit": "Redaktə et",
     "back": "Geri",
@@ -67112,7 +67129,7 @@
       "overdue": "Ödəniş gecikir",
       "overdueText": "Səhər, gündə bir dəfə: kim gecikir və nə qədər",
       "advance": "Son gün yaxınlaşır",
-      "advanceText": "Səhər, gündə bir dəfə: müştərilər, sizin ödənişlər və ayrılmış pul",
+      "advanceText": "Səhər, gündə bir dəfə: müştərilər, sizin ödənişlər və məqsədli fondlar",
       "answers": "Müştəri hesaba cavab yazıb",
       "answersText": "Dərhal: ödəmişik, sonra ödəyəcəyik və ya sual",
       "paymentOrders": "Ödəniş razılıq gözləyir",
@@ -67359,7 +67376,10 @@
       "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "Agentin göstərdiyi həkim artıq yoxdur və ya sizə açıq deyil.",
       "MTM_WORKPLACE_CONFLICT": "Həkimin iş yeri bu arada dəyişib. Kartı açıb yoxlayın.",
       "MTM_WORKPLACE_REFERENCE_INVALID": "Sorğudakı iş yeri artıq yoxdur. Kartı açıb yoxlayın."
-    }
+    },
+    "workingNew": "Həkim artıq agentin siyahısındadır və ona vizit etmək olar. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim siyahılardan çıxacaq, vizitlər qalacaq.",
+    "workingExisting": "Agent bu həkimi bazadakı həkim kimi seçib və ona artıq vizit edə bilir. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim agentdən götürüləcək.",
+    "workingPlace": "Agent həkimə yeni yerdə artıq vizit edə bilir, həkimin iş yerləri isə təsdiqə qədər dəyişmir. Sorğu göndəriləndən bəri orada vizit: {count}."
   },
   "mtmContactAgents": {
     "title": "Agentlər",

@@ -1502,8 +1502,10 @@ than 0x1fffffe8 characters», `get-dmmf`), места было на восемь
   каждом из двух адресов входят отдельно.
 - **Редирект в `proxy.ts` — от `here`, а не от `req.url`**: тот всегда указывает на адрес программы LeadDrive.
 - **Письмо ведёт на адрес компании** — `companyAppUrl(orgId)`; письма о входе — `src/lib/emails/account-letter.ts`, три языка.
-- `<компания>.leaddrive.app` ведёт на `<компания>.leaddrivecrm.org` (запись `*` и правило перехода в зоне leaddrive.app, 2026-12-27); программа там не живёт: к
-  leaddrivecrm.org привязаны подключения Meta.
+- **`<компания>.leaddrive.app` — тот же LeadDrive** (2026-12-29, владелец: «он увидит, что открылся другой сайт»): вход, переходы и письмо о пароле
+  остаются на нём (`ownDomainOfHost`). Meta, Google и TikTok знают только leaddrivecrm.org: их ответ приходит туда и сразу передаётся
+  на адрес, где человек начал (`oauth-starting-address.ts`). **Новое подключение с возвратом — через `startingHost` и
+  `handOverToStartingAddress`**, иначе там «нет сессии». Кому адрес уже открыт без перехода, решает правило в зоне leaddrive.app в Cloudflare.
 - Адреса держит одна запись `*` в зоне staffdrive.app в Cloudflare (на прод, SSL «Full»); заводить адрес клиенту не нужно. Сам
   `staffdrive.app` и `www` — продающий сайт, отдельный воркер.
 - Стерегут `lib-brand.test.ts`, `staffdrive-sign-in-cookie.test.ts` (настоящий вход Auth.js), случаи в `lib-middleware.test.ts` и `sidebar-module-icons-ui.test.ts`.
@@ -4351,7 +4353,11 @@ has expired», и об этом не сказал никто: нашли слу�
 - Стерегут `invoice-answers-postgres.test.ts` (шаг «Finance open items database gate»), `lib-invoice-answers.test.ts`, `portal-invoice-page-ui.test.ts`,
   случаи о словах клиента в `invoice-card-actions-ui.test.ts` и `invoice-board-ui.test.ts`.
 
-## «Мы платим» — `src/lib/finance/pay`, `src/components/finance/pay` (2026-12-27)
+## «Kreditor borcları» (прежде «Biz ödəyirik», «Мы платим») — `src/lib/finance/pay`, `src/components/finance/pay` (2026-12-27)
+
+**Разделы денег называются словами финансиста** (владелец 2026-12-29: «не на языке финансиста»): Debitor / Kreditor borcları, Məqsədli fondlar, Pul axını
+proqnozu, Mədaxil və məxaric, Əsas vəsaitlər, Uçot hesabları, Minimum qalıqlar, Rezervlər. Новый раздел — термином, простое объяснение — под заголовком;
+прежнее имя остаётся в `nav.<tKey>Former`, по нему раздел находят. Ниже и в других разделах этого файла встречаются прежние имена.
 
 Владелец по макету `docs/mockups/we-pay` — «Давай, строй» (шаг 4 аудита «Финансов»): счета поставщиков, прежние платёжные поручения и
 непроверенные e-qaimə одним списком (`/finance/pay`). Вкладки «Кредиторка» больше нет, её адреса ведут сюда.
@@ -5679,6 +5685,30 @@ zəngdən sonra», «Yazma və təhlil»; у плитки — рисунок (`v
 - **«Sorğularım» агента** — `GET /api/v1/mtm/mobile/my-requests` (`loadOwnAgentRequests`, только его запросы, маршрут — только отправленный им).
 - Не сделано: расстояние и карта у запроса места работы на вебе (только было → стало).
 - Стерегут `lib-mtm-agent-requests.test.ts`, `mtm-agent-requests-ui.test.ts`.
+
+## MTM: новый врач работает до решения менеджера — `src/lib/mtm/doctor-pending.ts` (2026-12-29)
+
+Зейтун через владельца: «чтоб и работа не останавливалась и запросы чтоб были под контролем» (в их прежней программе врач стоял
+«Gözləmədə», и к нему ходили). До этого врач появлялся только после одобрения; в день правки ждали 45 заявок, старейшая с 6 декабря.
+
+- **Заявка «Yeni həkim» сразу пишет врача** (`startPendingDoctor`, та же транзакция, что заявка): клинику (из базы, по имени или новую),
+  место работы и назначение агенту. Врач и новая клиника несут `pendingRequestId` — на сайте «Yoxlanılır» (фишка в списках, баннер в
+  карточке, «Sorğular»: сколько визитов уже сделано), в приложении — та же пометка. **Новый путь, который создаёт врача из заявки, зовёт его же.**
+- **Решение — тот же маршрут**: одобрение снимает пометку и пишет на врача исправленное в заявке; «Bu odur» переносит визиты, остановки,
+  обещания и планы совместных визитов на врача базы, ожидавшего — `MERGED` (`mergePendingDoctor`); отказ скрывает врача (и клинику, которую
+  больше никто не использует) и снимает его будущие остановки, **визиты остаются** с пометкой «təsdiqlənmədi» (`refusePendingDoctor`).
+  Свой ожидающий врач — не дубль своей заявки: пул дублей его исключает. Заявки до 2026-12-29 врача не писали и решаются как раньше.
+- **«Bu həkim deyil?»** — телефон до отправки спрашивает `…/contact-create-requests/similar` (имена, специальность, клиники; без номера и
+  агентов) и шлёт `existingContactId`: агент получает врача базы сразу, рядом с тем, у кого он есть (`pendingAssignmentId`; отказ его снимает).
+  Чужой врач, не похожий на набранное имя, — 400.
+- **Напоминание** — тик `commitment-escalation` (`% 10 === 2`), с 9 до 12 по часам компании: заявки старше двух дней, одна строка на
+  человека в день (`doctor-request-reminders.ts`, `remindedAt`).
+- **Смена места работы по-прежнему ждёт подтверждения, но визит туда — сразу**: клиника из базы, названная в ждущей заявке «İş yerini
+  dəyiş» этого агента, становится «другой клиникой» врача только для него и только у остановки маршрута с этим врачом
+  (`pendingWorkplaceClinics` в `doctor-visit-place.ts`: отметка при `doctorVisitPlace`, офлайн-список — `doctorOtherClinics`). Места работы
+  врача не меняются; «Sorğular» показывает, сколько визитов там уже сделано. Новое место, которого ещё нет в базе, — только после решения.
+- Стережёт блок «a new doctor works before a manager decides» в `mtm-contact-categories-postgres.test.ts` (гейт «MTM client categories database
+  gate» в `static-checks` и в деплое), визит в новое место — случай в «a doctor at his other clinic» `mtm-joint-visit-postgres.test.ts`.
 
 ## MTM: заявка на врача, который уже есть в базе — `src/lib/mtm/contact-create-request.ts` (2026-12-24)
 

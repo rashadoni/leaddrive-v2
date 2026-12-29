@@ -1,13 +1,13 @@
 "use client"
 
-/** «Мы платим» (/finance/pay): the list, a new payment, the consent and the payment itself (rewritten 2026-12-27 with the screen). */
+/** «Кредиторская задолженность» (/finance/pay): the list, a new payment, the consent and the payment itself (rewritten 2026-12-27 with the screen). */
 import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
 
 export default function FinanceBillsHelpRu() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Вы платите поставщикам" goal="Видеть, кому, сколько и когда платить, и знать, хватит ли денег">
-        Откройте в меню <HelpKey>Мы платим</HelpKey>. Сверху стоит, сколько всего нужно заплатить, под ним платежи. Все счета поставщиков в одном списке.
+        Откройте в меню <HelpKey>Кредиторская задолженность</HelpKey>. Сверху стоит, сколько всего нужно заплатить, под ним платежи. Все счета поставщиков в одном списке.
       </HelpScenario>
 
       <HelpSection title="Хватит ли денег">

@@ -77,6 +77,11 @@ export type AgentRequestRow = {
    * version the correction is checked against. Only on open requests of those two kinds.
    */
   edit?: { updatedAt: string; values: Record<string, string | null>; newPlace: boolean }
+  /**
+   * A new-doctor request that waits: the doctor already works (2026-12-29) — how many
+   * visits the agent made to him so far, and whether he is a doctor of the base the agent named.
+   */
+  working?: { visits: number; existing: boolean; newPlace?: boolean }
 }
 
 export type AgentRequestFilters = {
@@ -158,7 +163,7 @@ export async function loadAgentRequests(
     const [doctors, changes, places, pins, hours, routes] = await Promise.all([
       client.mtmContactCreateRequest.findMany({
         where: { organizationId, status, ...when, ...byAgent() },
-        select: { id: true, displayName: true, specialtyName: true, clinicName: true, status: true, submittedAt: true, reviewedAt: true, decisionComment: true, approvedContactId: true, requestedByAgent: agent },
+        select: { id: true, displayName: true, specialtyName: true, clinicName: true, status: true, submittedAt: true, reviewedAt: true, decisionComment: true, approvedContactId: true, existingContactId: true, requestedByAgent: agent },
         orderBy: { submittedAt: "desc" },
         take: TAKE,
       }),
@@ -200,6 +205,45 @@ export async function loadAgentRequests(
       }),
     ])
 
+    // The doctor each waiting request already wrote, and the visits made to him since it was sent.
+    const waitingDoctors = decided ? [] : await client.mtmContact.findMany({
+      where: { organizationId, pendingRequestId: { in: doctors.map((row) => row.id) }, deletedAt: null },
+      select: { id: true, pendingRequestId: true },
+    })
+    const doctorOf = new Map<string, string>(waitingDoctors.map((row) => [row.pendingRequestId as string, row.id]))
+    for (const row of doctors) if (!decided && row.existingContactId) doctorOf.set(row.id, row.existingContactId)
+    const visitCounts = new Map<string, number>()
+    if (doctorOf.size) {
+      const sentAt = new Map(doctors.map((row) => [row.id, row.submittedAt]))
+      const visits = await client.mtmVisit.findMany({
+        where: { organizationId, deletedAt: null, contactId: { in: [...new Set(doctorOf.values())] } },
+        select: { contactId: true, agentId: true, checkInAt: true },
+        take: 2000,
+      })
+      for (const [requestId, contactId] of doctorOf) {
+        const from = sentAt.get(requestId)
+        const agentId = doctors.find((row) => row.id === requestId)?.requestedByAgent.id
+        visitCounts.set(requestId, visits.filter((visit) => visit.contactId === contactId && visit.agentId === agentId && (!from || visit.checkInAt >= from)).length)
+      }
+    }
+
+    // A waiting move to a clinic of the base: the agent visits the doctor there already (doctor-visit-place.ts) — how often.
+    const moves = decided ? [] : changes.flatMap((row) => {
+      const customerId = row.kind === "WORKPLACE_UPSERT" ? (row.payload as { customerId?: unknown } | null)?.customerId : null
+      return typeof customerId === "string" && customerId ? [{ id: row.id, contactId: row.contact.id, customerId, agentId: row.requestedByAgent.id, since: row.submittedAt }] : []
+    })
+    const placeVisits = new Map<string, number>()
+    if (moves.length) {
+      const visits = await client.mtmVisit.findMany({
+        where: { organizationId, deletedAt: null, contactId: { in: [...new Set(moves.map((move) => move.contactId))] }, customerId: { in: [...new Set(moves.map((move) => move.customerId))] } },
+        select: { contactId: true, customerId: true, agentId: true, checkInAt: true },
+        take: 2000,
+      })
+      for (const move of moves) {
+        placeVisits.set(move.id, visits.filter((visit) => visit.contactId === move.contactId && visit.customerId === move.customerId && visit.agentId === move.agentId && visit.checkInAt >= move.since).length)
+      }
+    }
+
     const views: Map<string, WorkplaceRequestView> = await workplaceRequestViews(client as never, organizationId, changes as never)
       .catch(() => new Map())
 
@@ -226,7 +270,8 @@ export async function loadAgentRequests(
       ...doctors.map((row) => ({
         ...base(row), kind: "doctor" as const, source: "contact-create" as const,
         subject: row.displayName, specialty: row.specialtyName, place: row.clinicName,
-        contactId: row.approvedContactId, submittedAt: row.submittedAt.toISOString(),
+        contactId: row.approvedContactId ?? doctorOf.get(row.id) ?? null, submittedAt: row.submittedAt.toISOString(),
+        ...(doctorOf.has(row.id) ? { working: { visits: visitCounts.get(row.id) ?? 0, existing: Boolean(row.existingContactId) } } : {}),
       })),
       ...changes.map((row) => {
         const view = views.get(row.id)
@@ -237,6 +282,7 @@ export async function loadAgentRequests(
           fields: row.kind === "CONTACT_UPDATE" ? changedFields(row.payload) : [],
           note: row.reason || null, contactId: row.contact.id, submittedAt: row.submittedAt.toISOString(),
           ...(editableChange(row) ? { edit: editableChange(row)! } : {}),
+          ...(placeVisits.has(row.id) ? { working: { visits: placeVisits.get(row.id) ?? 0, existing: false, newPlace: true } } : {}),
         }
       }),
       ...places.map((row) => ({

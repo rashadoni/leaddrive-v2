@@ -7,7 +7,7 @@ export default function FinanceForecastHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="You look after the company's money" goal="See ahead which week the money runs short">
-        Open <HelpKey>Cash forecast</HelpKey> in the menu. The top says which week is the hardest and how much will be missing.
+        Open <HelpKey>Cash flow forecast</HelpKey> in the menu. The top says which week is the hardest and how much will be missing.
       </HelpScenario>
 
       <HelpSection title="Reading the 13 weeks">

@@ -123,9 +123,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([tid("money-figures")]); await h.holdUntil(0.55); await h.moveTo([`${tid("money-row")} >> nth=0`]); await h.holdUntil(0.75); await h.moveTo([`${tid("money-row")} >> nth=2`]); },
       },
       {
-        voice: v("Panelin sonunda bölmələr var: hesab-fakturalar, ödənişlər, bank, ayrılmış pul. Hər plitə içində indi nə olduğunu deyir. İlin cədvəlini isə yuxarıdakı Excel düyməsi verir.",
-          "В конце панели стоят разделы: счета, платежи, банк, отложенные деньги. Каждая плитка говорит, что в ней сейчас. А таблицу за год даёт кнопка Excel наверху.",
-          "At the end of the panel are the sections: invoices, payments, bank, money set aside. Each tile says what is in it now. The table for the whole year comes from the Excel button at the top."),
+        voice: v("Panelin sonunda bölmələr var: hesab-fakturalar, ödənişlər, bank, məqsədli fondlar. Hər plitə içində indi nə olduğunu deyir. İlin cədvəlini isə yuxarıdakı Excel düyməsi verir.",
+          "В конце панели стоят разделы: счета, платежи, банк, целевые фонды. Каждая плитка говорит, что в ней сейчас. А таблицу за год даёт кнопка Excel наверху.",
+          "At the end of the panel are the sections: invoices, payments, bank, designated funds. Each tile says what is in it now. The table for the whole year comes from the Excel button at the top."),
         do: async (p, l, h) => { await press(p, h, tid("bank-back")); await waitFor(p, LAST_MONTH, 15000); await show(p, h, tid("panel-wall")); await h.moveTo([tid("panel-tile-invoices")]); await h.holdUntil(0.32); await h.moveTo([tid("panel-tile-pay")]); await h.holdUntil(0.42); await h.moveTo([tid("panel-tile-bank")]); await h.holdUntil(0.66); await top(p); await h.sleep(500); await h.moveTo([tid("panel-excel")]); },
       },
     ],
@@ -191,14 +191,14 @@ export default {
 
   // ── Who owes us ───────────────────────────────────────────────────────────
   "finance-receivables": {
-    route: "/invoices?view=customers", title: v("Kim sizə borcludur", "Кто вам должен", "Who Owes You"),
+    route: "/invoices?view=customers", title: v("Debitor borcları", "Дебиторская задолженность", "Accounts Receivable"),
     posterAfterScene: 1,
     scenes: [
       {
         ready: tid("customer-row"),
-        voice: v("«Müştərilər» görünüşü borcu hesab-hesab yox, adam-adam göstərir: kim, cəmi nə qədər borcludur və ən köhnə hesabı neçə gün gecikib.",
-          "Вид «По клиентам» показывает долг не по счетам, а по людям: кто, сколько всего должен и на сколько дней просрочен самый давний счёт.",
-          "The Customers view shows the debt by customer, not by invoice: who owes you, how much in all, and how many days late the oldest invoice is."),
+        voice: v("«Debitor borcları» görünüşü borcu hesab-hesab yox, adam-adam göstərir: kim, cəmi nə qədər borcludur və ən köhnə hesabı neçə gün gecikib.",
+          "Вид «Дебиторская задолженность» показывает долг не по счетам, а по людям: кто, сколько всего должен и на сколько дней просрочен самый давний счёт.",
+          "The Accounts receivable view shows the debt by customer, not by invoice: who owes you, how much in all, and how many days late the oldest invoice is."),
         do: async (p, l, h) => { await h.holdUntil(0.4); await show(p, h, `${tid("customer-row")} >> nth=0`); await h.holdUntil(0.75); await h.moveTo([`${tid("customer-row")} >> nth=1`]); },
       },
       {
@@ -284,7 +284,7 @@ export default {
           "When a customer answers, the CRM stops, and the decision is yours. We open the invoice: the customer's words are at the top, they will pay in three days. So we press In 3 days."),
         do: async (p, l, h) => { await show(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")}`); await h.holdUntil(0.26); await press(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")} a >> nth=0`); await waitFor(p, tid("card-said"), 20000); await show(p, h, tid("card-said")); await h.holdUntil(0.78); await press(p, h, tid("hold-3")); await waitFor(p, tid("plan-again")); await h.holdUntil(0.96); },
       },
-      // Writing to all the late ones at once is not here (owner 2026-12-29: the films repeat): «Kim sizə borcludur» shows it.
+      // Writing to all the late ones at once is not here (owner 2026-12-29: the films repeat): «Debitor borcları» shows it.
     ],
   },
 
@@ -412,14 +412,14 @@ export default {
 
   // ── What we pay ───────────────────────────────────────────────────────────
   "finance-bills": {
-    route: "/finance/pay", title: v("Biz ödəyirik", "Мы платим", "What We Pay"),
+    route: "/finance/pay", title: v("Kreditor borcları", "Кредиторская задолженность", "Accounts Payable"),
     posterAfterScene: 3,
     scenes: [
       {
         ready: tid("money-ahead"),
-        voice: v("«Biz ödəyirik» sizin borcunuzdur: cəmi nə qədərdir və nə gecikir. Yanındakı şəkil isə əsas suala cavab verir: pul çatırmı?",
-          "«Мы платим» — это ваш долг: сколько всего и что просрочено. А картинка рядом отвечает на главный вопрос: хватит ли денег?",
-          "We pay is what you owe: how much in all, and what is late. The picture beside it answers the main question: is there enough money?"),
+        voice: v("«Kreditor borcları» sizin təchizatçılara borcunuzdur: cəmi nə qədərdir və nə gecikir. Yanındakı şəkil isə əsas suala cavab verir: pul çatırmı?",
+          "«Кредиторская задолженность» — это ваш долг поставщикам: сколько всего и что просрочено. А картинка рядом отвечает на главный вопрос: хватит ли денег?",
+          "Accounts payable is what you owe your suppliers: how much in all, and what is late. The picture beside it answers the main question: is there enough money?"),
         do: async (p, l, h) => { await h.holdUntil(0.22); await h.moveTo([`${tid("pay-hero")} ${tid("hero-total")}`, tid("hero-total")]); await h.holdUntil(0.62); await h.moveTo([tid("money-ahead")]); },
       },
       {
@@ -574,9 +574,9 @@ export default {
         do: async (p, l, h) => { await waitFor(p, tid("question-guess")); await h.holdUntil(0.3); await h.moveTo([tid("question-guess")]); await h.holdUntil(0.7); await press(p, h, tid("question-yes")); },
       },
       {
-        voice: v("«Gələn və gedən pul» bütün ödənişlərin siyahısıdır. Hər sətrin üstünə basmaq olar: hansı sənəddir, kim təsdiqləyib.",
-          "«Приход и расход» — это список всех платежей. Любую строку можно нажать: что за документ и кто подтвердил.",
-          "Money in and out is the list of all payments. You can press any line: which document it is and who confirmed it."),
+        voice: v("«Mədaxil və məxaric» bütün ödənişlərin siyahısıdır. Hər sətrin üstünə basmaq olar: hansı sənəddir, kim təsdiqləyib.",
+          "«Поступления и выплаты» — это список всех платежей. Любую строку можно нажать: что за документ и кто подтвердил.",
+          "Receipts and payments is the list of all payments. You can press any line: which document it is and who confirmed it."),
         do: async (p, l, h) => { await top(p); await h.holdUntil(0.06); await press(p, h, tid("view-money")); await waitFor(p, tid("money-row"), 15000); await h.holdUntil(0.56); await press(p, h, `${tid("money-row")} >> nth=0 >> ${tid("row-open")}`); await h.holdUntil(0.94); },
       },
       {
@@ -665,9 +665,9 @@ export default {
         do: async (p, l, h) => { await show(p, h, tid("group-answer")); await h.holdUntil(0.5); await h.moveTo([`${tid("row-portal")} >> nth=0`]); await h.holdUntil(0.92); },
       },
       {
-        voice: v("Təsdiqlənmiş qaiməni ödənişə yazmaq üçün bir düymə bəsdir. Son günü seçirik, qaimə öz məbləği ilə «Biz ödəyirik» bölməsinə düşür. Səhv etmisinizsə, «Geri al» basın.",
-          "Чтобы записать подтверждённую накладную в платежи, хватит одной кнопки. Выбираем срок, и она встаёт в «Мы платим» со своей суммой. Ошиблись — нажмите «Вернуть».",
-          "One button writes an approved invoice to the payments. We choose the day, and it goes to We pay with its own sum. If you made a mistake, press Undo."),
+        voice: v("Təsdiqlənmiş qaiməni ödənişə yazmaq üçün bir düymə bəsdir. Son günü seçirik, qaimə öz məbləği ilə «Kreditor borcları» bölməsinə düşür. Səhv etmisinizsə, «Geri al» basın.",
+          "Чтобы записать подтверждённую накладную в платежи, хватит одной кнопки. Выбираем срок, и она встаёт в раздел «Кредиторская задолженность» со своей суммой. Ошиблись — нажмите «Вернуть».",
+          "One button writes an approved invoice to the payments. We choose the day, and it goes to Accounts payable with its own sum. If you made a mistake, press Undo."),
         do: async (p, l, h) => { await press(p, h, `${E_ROW("Rəngli Çap", "row-pay")} ${tid("row-pay")}`); await waitFor(p, tid("pay-box")); await h.holdUntil(0.42); await press(p, h, `${tid("pay-box")} [data-choice='30']`); await h.holdUntil(0.62); await press(p, h, tid("pay-go")); await h.holdUntil(0.96); },
       },
       {
@@ -953,7 +953,7 @@ export default {
   },
 
   "finance-funds": {
-    route: "/finance/funds", title: v("Ayrılmış pul", "Отложенные деньги", "Money Set Aside"),
+    route: "/finance/funds", title: v("Məqsədli fondlar", "Целевые фонды", "Designated Funds"),
     posterAfterScene: 0,
     scenes: [
       {

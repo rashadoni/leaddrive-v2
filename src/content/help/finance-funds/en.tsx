@@ -7,7 +7,7 @@ export default function FinanceFundsHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="You answer for the company&apos;s money" goal="Know how much money is really free, and not spend the taxes and the salaries">
-        Open <HelpKey>Money set aside</HelpKey> in the menu. At the top is what is free: what is on the accounts and in cash, less what you set aside. The money stays on your account, the CRM transfers nothing.
+        Open <HelpKey>Designated funds</HelpKey> in the menu. At the top is what is free: what is on the accounts and in cash, less what you set aside. The money stays on your account, the CRM transfers nothing.
       </HelpScenario>
 
       <HelpSection title="Create an envelope">
@@ -46,7 +46,7 @@ export default function FinanceFundsHelpEn() {
           <HelpCallout kind="see" label="What you will see">The question is here and in “Bank”. Without an answer the CRM takes nothing.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>When you write a payment in “We pay”, its envelope is already chosen. Not needed? Press <HelpKey>Do not take</HelpKey>.</p>
+          <p>When you write a payment in “Accounts payable”, its envelope is already chosen. Not needed? Press <HelpKey>Do not take</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">Undo the payment, and the money returns to the envelope too.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>

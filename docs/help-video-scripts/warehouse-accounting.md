@@ -36,19 +36,20 @@
 
 | Ролик | Экран | О чём |
 |---|---|---|
-| `warehouse-supply` (`shelf`) | «Nə qurtarır?» | что закончится раньше, чем приедет новое; запас на полтора месяца; одна заявка в «Закупки» |
+| `warehouse-supply` (`shelf`) | «Minimum qalıqlar» | что закончится раньше, чем приедет новое; запас на полтора месяца; одна заявка в «Закупки» |
 | `warehouse-labels` (`shelf`) | шаги прихода, «Etiketlər» | сканер сам ставит строку; незнакомый код спрашивают один раз; этикетки на то, что пришло |
-| `warehouse-reserved` (`kept`) | счёт клиента, «Kimə saxlanılıb?» | отложить на три дня; что будет, когда этот товар продаёт другой |
+| `warehouse-reserved` (`kept`) | счёт клиента, «Rezervlər» | отложить на три дня; что будет, когда этот товар продаёт другой |
 | `warehouse-prices` (`dearer`) | «Qiymətlər» | закупка подорожала, цена старая; своя цена для опта; продажа ставит её сама |
 
 Бухгалтерия с 2026-12-29 — третий набор, `video/scenarios/accounting-more.mjs`, поверх той же компании; чего ей не хватает, добавляет `scripts/help-video/accounting-more-film-seed.mjs`.
 
 | Ролик | Экран | О чём |
 |---|---|---|
-| `accounting-assets` (`assets`, до учёта) | «Avadanlıq» | поставить печь на учёт, износ месяца, списать |
+| `accounting-assets` (`assets`, до учёта) | «Əsas vəsaitlər» | поставить печь на учёт, износ месяца, списать |
 | `accounting-accountable` (`accountable`) | «Əməkdaşlarda pul» | у кого сколько, отчёт по чекам, остаток в кассу |
 | `accounting-currency`, `accounting-landed` (`abroad`) | «Valyuta», «Gömrük və daşınma» | долг и оплата в евро; пошлина и доставка в цене товара |
 | `accounting-profit` | «Mənfəət və vergi» | сколько заработали, налог с начала года |
+| `accounting-forms` | «Balans və mənfəət» | баланс и прибыль по официальной форме, капитал, прошлый год, печатный лист |
 | `accounting-vat-deposit` | «Bankdakı pul» | один платёж на два счёта: от покупателя и поставщику |
 | `accounting-no-vat` (`novat`, до учёта) | «Vergilər» | компания, которая НДС не платит |
 
@@ -64,7 +65,7 @@
 | `accounting-start` | «Başlanğıc qalıqlar» | первый день: деньги, долги, сверка с прежней программой, начало работы. Единственный на пустом учёте (`begin`) |
 | `accounting-receive` | «Qaimələr» | накладная поставщика → товар на складе; его названия и коробки; пришло меньше |
 | `accounting-bank`, `-statement` | «Bank», «Bank çıxarışı» | деньги пришли; платежи из файла банка |
-| `accounting-debts` | «Bizə kim borcludur?», «Üzləşmə aktı» | кому звонить, кому платить, акт двух компаний |
+| `accounting-debts` | «Debitor borcları», «Üzləşmə aktı» | кому звонить, кому платить, акт двух компаний |
 | `accounting-returns` | «Qaytarma və qiymət dəyişikliyi» | возврат покупателя и новая цена поставщика |
 | `accounting-entries` | «Uçotda nə yazılıb» | что записал документ, запись руками, отмена |
 | `accounting-reports` | «Nəyi bilmək istəyirsiniz?» | отчёты вопросами, откуда цифра |
