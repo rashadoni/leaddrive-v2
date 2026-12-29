@@ -40,7 +40,15 @@ export function EQaimeSendPage() {
   const step = stepOf(rows)
   const one = rows.length === 1 ? rows[0] : null
 
-  if (!on || !ids.length) return <p className="py-20 text-center text-muted-foreground" data-testid="send-off">{t("off")}</p>
+  if (!on) return <p className="py-20 text-center text-muted-foreground" data-testid="send-off">{t("off")}</p>
+  // Opened by its address, not from an invoice: the page is open, there is only nothing to send yet.
+  if (!ids.length) return (
+    <section className={cn(PANEL, "mx-auto grid max-w-xl justify-items-center gap-3 px-6 py-12 text-center")} data-testid="send-pick">
+      <h1 className="text-2xl font-bold tracking-tight">{t("pick.title")}</h1>
+      <p className="text-muted-foreground">{t("pick.text")}</p>
+      <Button asChild data-crm-accent className="mt-2 h-12 !rounded-2xl px-5 text-base max-[480px]:w-full"><Link href={LIST_PATH} data-testid="send-pick-go">{t("pick.go")}<ArrowRight aria-hidden /></Link></Button>
+    </section>
+  )
   if (isError && !data) return <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{words.refusal(error)}<Button variant="outline" size="sm" onClick={() => void refetch()}>{t("again")}</Button></p>
   if (!data) return <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-16 animate-pulse rounded-2xl bg-muted" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>
 

@@ -121,6 +121,16 @@ describe("from an invoice", () => {
     expect([step(), text("send-done")]).toEqual(["done", expect.stringContaining("MT261200461377")])
   })
 
+  it("opened by its address, asks for an invoice and leads to the list; only where it is switched off it says so", async () => {
+    state.query = ""
+    await open(createElement(EQaimeSendPage))
+    expect(at("send-off")).toBeNull()
+    expect([text("send-pick"), at("send-pick-go")?.getAttribute("href")]).toEqual([expect.stringMatching(/^Əvvəlcə hesab seçin/), "/finance/e-qaime?side=send"])
+    state.modules = { finance: true }
+    await open(createElement(EQaimeSendPage))
+    expect([at("send-pick"), text("send-off")]).toEqual([null, "Bu səhifə sizin şirkətdə açıq deyil."])
+  })
+
   it("who only reads sees no buttons; a sale kept in the books is sent from there", async () => {
     state.role = "viewer"
     await open(createElement(EQaimeSendPage))

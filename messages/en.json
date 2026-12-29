@@ -64641,6 +64641,7 @@
   },
   "eqaimeSend": {
     "off": "This page is not open for your company.",
+    "pick": { "title": "Choose an invoice first", "text": "An e-qaimə is made from an invoice to a customer. Open the «To send» list and choose the invoice.", "go": "Open the list" },
     "again": "Again",
     "loading": "Loading",
     "invoice": "Invoice {number}",

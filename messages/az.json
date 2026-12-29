@@ -64637,6 +64637,7 @@
   },
   "eqaimeSend": {
     "off": "Bu səhifə sizin şirkətdə açıq deyil.",
+    "pick": { "title": "Əvvəlcə hesab seçin", "text": "E-qaimə müştəriyə yazdığınız hesabdan hazırlanır. «Göndəriləcək» siyahısını açın və hesabı seçin.", "go": "Siyahını aç" },
     "again": "Yenidən",
     "loading": "Yüklənir",
     "invoice": "Hesab {number}",
