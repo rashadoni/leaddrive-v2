@@ -109,7 +109,7 @@ describe("KPI Arena", () => {
     expect(document.querySelectorAll("[data-person]")).toHaveLength(4)
     await press(button("Canlı qabarcıqlar"))
     // They float in their own field, and a press opens the same card.
-    expect(find("[data-testid='arena-live-bubbles'] [data-person='Rauf Məmmədov']").style.transform).toMatch(/^translate\(/)
+    expect(find("[data-testid='arena-live-bubbles'] [data-person='Rauf Məmmədov']").style.transform).toMatch(/^translate3d\(/)
     await press(find("[data-person='Rauf Məmmədov']"))
     expect(text(find("[data-testid='arena-person']"))).toContain("43%")
   })
