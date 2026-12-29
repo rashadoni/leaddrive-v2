@@ -99,17 +99,18 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   }
 }
 
-export interface MoneyAccount extends BankAccountRow { /** What was on it at the end of each of the last days, the oldest first. */ trend: number[] }
+export interface MoneyAccount extends BankAccountRow { /** What was on it at the end of each of the last days, the oldest first. */ trend: number[]; /** Of an account in currency (card 047j): what is on it in its own. */ currencyBalance?: string }
 /** The accounts of the journal's first look: what is on each, and how it went. */
 export async function readMoneyAccounts(orgId: string, legalEntityId?: string): Promise<MoneyAccount[]> {
   const accounts = await readBankAccounts(orgId, legalEntityId)
   const rows = (await prisma.$queryRaw`
-    SELECT "bankAccountId", to_char("date", 'YYYY-MM-DD') AS "day", SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END)::text AS "net"
-      FROM "erp_cash_entries" WHERE "organizationId" = ${orgId} AND "bankAccountId" <> '' GROUP BY 1, 2 ORDER BY 2`) as { bankAccountId: string; day: string; net: string }[]
+    SELECT "bankAccountId", to_char("date", 'YYYY-MM-DD') AS "day", SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END)::text AS "net", SUM(CASE "direction" WHEN 'in' THEN "currencyAmount" ELSE -"currencyAmount" END)::text AS "own"
+      FROM "erp_cash_entries" WHERE "organizationId" = ${orgId} AND "bankAccountId" <> '' GROUP BY 1, 2 ORDER BY 2`) as { bankAccountId: string; day: string; net: string; own: string }[]
   return accounts.map((account) => {
     let sum = 0n
     const ends = rows.filter((row) => row.bankAccountId === account.id).map((row) => { sum += units(row.net); return Number(money(sum)) })
-    return { ...account, trend: ends.slice(-TREND_DAYS) }
+    const own = rows.filter((row) => row.bankAccountId === account.id).reduce((all, row) => all + units(row.own), 0n)
+    return { ...account, trend: ends.slice(-TREND_DAYS), ...(account.currency === BOOKS_CURRENCY ? {} : { currencyBalance: money(own) }) }
   })
 }
 
@@ -123,7 +124,7 @@ export async function spentByItem(orgId: string, month: string, legalEntityId?: 
       FROM "erp_documents" d
       LEFT JOIN "erp_payment_lines" l ON l."organizationId" = d."organizationId" AND l."documentId" = d."id"
       LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = COALESCE(l."cashFlowItemId", d."cashFlowItemId")
-     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN ('bank_out', 'cash_out') AND d."operation" NOT IN ('own_transfer', 'cash_withdrawal', 'to_bank')
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN ('bank_out', 'cash_out') AND d."operation" NOT IN ('own_transfer', 'cash_withdrawal', 'to_bank', 'currency_buy', 'currency_sell')
        AND to_char(d."date", 'YYYY-MM') = ${month} AND (${legalEntityId ?? ""} = '' OR d."legalEntityId" = ${legalEntityId ?? ""})
      GROUP BY 1, 2 ORDER BY SUM(COALESCE(l."amount", d."amount")) DESC, 2`) as { id: string; name: string; amount: string }[]
   return rows.map((row) => ({ ...row, amount: money(units(row.amount)) }))

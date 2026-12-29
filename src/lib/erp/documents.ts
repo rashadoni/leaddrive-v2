@@ -97,12 +97,17 @@ export const ASSETS_PAGE = "/accounting/assets"
 /** «Avans hesabatı» (card 047i): what an employee did with the money he was given. */
 export const EXPENSE_REPORT_KIND = "expense_report"
 export const ACCOUNTABLE_PAGE = "/accounting/accountable"
+/** «Валюта» (ERP card 047j). */
+export const CURRENCY_PAGE = "/accounting/currency"
+const inForeign = (currency: string | null | undefined) => Boolean(currency) && currency !== "AZN"
 /** «Себестоимость выпущенной продукции» of a month (card 047b). */
 export const OUTPUT_COST_PAGE = "/accounting/month/output"
 export const OPENING_PAGE = "/accounting/settings/opening"
 export const RETURNS_PAGE = "/warehouse/returns"
 /** «Создать на основании» → what follows this invoice (rules B-405, B-415): opened to be looked at, not written at once. */
-export const returnsOf = (kind: DocumentKind, id: string): { kind: ReturnKind; href: string }[] => {
+/** A receipt in another currency has none yet (card 047j): they are counted in manats. */
+export const returnsOf = (kind: DocumentKind, id: string, currency: string | null = null): { kind: ReturnKind; href: string }[] => {
+  if (inForeign(currency)) return []
   const open = (one: ReturnKind) => ({ kind: one, href: `${BOOK_PAGES[one]}/new?source=${encodeURIComponent(id)}` })
   return kind === "receipt" ? [open("supplier_return"), open("receipt_correction")] : kind === "sale" ? [open("customer_return")] : []
 }
@@ -124,7 +129,8 @@ export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
   stocktaking: ["surplus", "writeoff"],
 }
 /** «Создать на основании» → the payments of an invoice (rules B-405, B-415, D-28b): by the bank, and money for a sale by the cash desk too. */
-export const paymentsOf = (kind: StockKind, id: string): { kind: MoneyKind; href: string }[] => {
+export const paymentsOf = (kind: StockKind, id: string, /** A receipt in currency is paid on its own page (card 047j). */ currency: string | null = null): { kind: MoneyKind; href: string }[] => {
+  if (kind === "receipt" && inForeign(currency)) return [{ kind: "bank_out", href: `${CURRENCY_PAGE}/new?operation=supplier_payment&invoice=${encodeURIComponent(id)}` }]
   const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
   switch (kind) {
     case "receipt": return [open("bank_out", "supplier_payment")]

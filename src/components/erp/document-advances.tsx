@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check } from "lucide-react"
 import { warehouseRequest } from "@/components/erp/request"
+import { sumIn } from "@/components/erp/currency-parts"
 import type { DocumentWork, Form } from "@/components/erp/document-state"
 import { useGlance } from "@/components/erp/payment-parts"
 import { Picture, Pill } from "@/components/erp/work-parts"
@@ -25,6 +26,8 @@ import { cn } from "@/lib/utils"
 const units = (text: string) => toUnits(text, SCALE.money)
 const text = (sum: bigint) => fromUnits(sum, SCALE.money)
 const manat = (sum: string) => `${formatFigure(sum, SCALE.money)} ₼`
+/** An advance paid in currency is taken in it (card 047j). */
+const saying = (currency: string | null | undefined) => (sum: string) => (currency ? sumIn(sum, currency) : manat(sum))
 const asPaper = (one: AdvancePaper) => ({ ...one, incomingNumber: "", dueDate: null })
 export interface AheadPayment { left: string; document: AdvancePaper }
 
@@ -57,14 +60,15 @@ export function AdvanceFact({ work }: { work: DocumentWork }) {
   const [open, setOpen] = useState(false)
   const { form, ahead, kind, totals, editable } = work
   if (!form || !hasTerm(kind) || (!ahead.advances.length && form.advanceMode === "auto")) return null
+  const say = saying(work.currency?.code)
   const rest = text(units(totals.total) - units(ahead.sum))
   const taken = units(ahead.sum) > 0n
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-1 py-2.5" data-testid="fact-advance">
       <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{t(kind === "sale" ? "paidUs" : "wePaid")}</dt>
       <dd className="m-0 min-w-0 flex-1 break-words font-semibold">
-        <span data-testid="advance-says">{taken ? t("takes", { sum: manat(ahead.sum) }) : t("takesNone")}</span>
-        <span className="block text-sm font-normal text-muted-foreground" data-testid="advance-rest">{taken ? units(rest) > 0n ? t("rest", { sum: manat(rest) }) : t("closed") : t("waits", { sum: manat(text(ahead.advances.reduce((sum, one) => sum + units(one.left), 0n))) })}</span>
+        <span data-testid="advance-says">{taken ? t("takes", { sum: say(ahead.sum) }) : t("takesNone")}</span>
+        <span className="block text-sm font-normal text-muted-foreground" data-testid="advance-rest">{taken ? units(rest) > 0n ? t("rest", { sum: say(rest) }) : t("closed") : t("waits", { sum: say(text(ahead.advances.reduce((sum, one) => sum + units(one.left), 0n))) })}</span>
       </dd>
       {!open && editable && <Button variant="ghost" size="sm" className="min-h-10 text-sm text-orange-800 dark:text-orange-300" onClick={() => setOpen(true)} data-testid="advance-change">{words("change")}</Button>}
       {open && editable && <div className="mt-1.5 w-full rounded-2xl bg-muted/60 p-3.5" data-testid="advance-choice"><AdvanceChoice work={work} /></div>}
@@ -79,6 +83,7 @@ export function AdvanceChoice({ work, sheet = false }: { work: DocumentWork; she
   const nameOf = useGlance()
   const { form, ahead, change, editable, totals } = work
   if (!form) return null
+  const say = saying(work.currency?.code)
   const takenOf = (id: string) => ahead.takes.find((one) => one.documentId === id)?.amount ?? "0.00"
   /** Chosen by hand it begins with what the program would have taken. */
   const choose = (advanceMode: AdvanceMode) => change({ advanceMode, ...(advanceMode === "document" && form.advanceMode !== "document" ? { advances: Object.fromEntries(takeAdvances(totals.total, ahead.advances.map((one) => ({ documentId: one.document.id, left: one.left, vat: "0.00" })), "auto").map((one) => [one.documentId, formatFigure(one.amount, SCALE.money)])) } : {}) })
@@ -98,9 +103,9 @@ export function AdvanceChoice({ work, sheet = false }: { work: DocumentWork; she
           const over = own && typed !== null && units(typed) > units(one.left)
           return (
             <li key={one.document.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border bg-card px-3.5 py-2.5">
-              <span className="min-w-0"><b className="block leading-snug">{nameOf(asPaper(one.document))}</b><span className={cn("text-sm", over ? "font-medium text-destructive" : "text-muted-foreground")}>{t(over ? "over" : "left", { sum: manat(one.left) })}</span></span>
+              <span className="min-w-0"><b className="block leading-snug">{nameOf(asPaper(one.document))}</b><span className={cn("text-sm", over ? "font-medium text-destructive" : "text-muted-foreground")}>{t(over ? "over" : "left", { sum: say(one.left) })}</span></span>
               {own ? <Input inputMode="decimal" value={form.advances[one.document.id] ?? ""} disabled={!editable} onChange={(event) => put(one.document.id, event.target.value)} placeholder="0,00" aria-label={t("take", { name: nameOf(asPaper(one.document)) })} aria-invalid={over} className="h-10 w-36 text-right tabular-nums" data-testid={`advance-sum-${one.document.id}`} />
-                : <b className="whitespace-nowrap tabular-nums" data-testid={`advance-takes-${one.document.id}`}>{manat(takenOf(one.document.id))}</b>}
+                : <b className="whitespace-nowrap tabular-nums" data-testid={`advance-takes-${one.document.id}`}>{say(takenOf(one.document.id))}</b>}
             </li>
           )
         })}</ul>
@@ -111,9 +116,10 @@ export function AdvanceChoice({ work, sheet = false }: { work: DocumentWork; she
 }
 
 /** Of a posted invoice: what it took, by the payments. */
-export function AdvanceTaken({ advances, kind, total }: { advances: readonly (TakenAdvance & { document: AdvancePaper })[]; kind: DocumentKind; total: string }) {
+export function AdvanceTaken({ advances, kind, total, currency }: { /** The currency they were paid in; none — manats. */ currency?: string | null; advances: readonly (TakenAdvance & { document: AdvancePaper })[]; kind: DocumentKind; total: string }) {
   const t = useTranslations("erpWork.advance")
   const nameOf = useGlance()
+  const say = saying(currency)
   const taken = advances.filter((one) => units(one.amount) > 0n)
   if (!taken.length) return null
   const sum = taken.reduce((all, one) => all + units(one.amount), 0n), rest = units(total) - sum
@@ -121,9 +127,9 @@ export function AdvanceTaken({ advances, kind, total }: { advances: readonly (Ta
     <div className="mt-3 flex items-start gap-3 rounded-2xl bg-muted/60 p-3.5" data-testid="advance-taken">
       <Picture name="term" from="accounting" size="sm" />
       <div className="min-w-0 flex-1">
-        <b className="block leading-snug">{t(kind === "sale" ? "tookOfBuyer" : "tookOfOurs", { sum: manat(text(sum)) })}</b>
-        <span className="block text-sm leading-snug text-muted-foreground">{rest > 0n ? t("rest", { sum: manat(text(rest)) }) : <><Check className="mr-1 inline size-4 text-emerald-700" aria-hidden />{t("closed")}</>}</span>
-        <ul className="mt-1.5 text-sm">{taken.map((one) => <li key={one.documentId} className="flex flex-wrap justify-between gap-x-3"><Link href={`${BOOK_PAGES[one.document.kind]}/${one.documentId}`} className="font-medium text-orange-800 hover:underline dark:text-orange-300">{nameOf(asPaper(one.document))}</Link><span className="tabular-nums">{manat(one.amount)}</span></li>)}</ul>
+        <b className="block leading-snug">{t(kind === "sale" ? "tookOfBuyer" : "tookOfOurs", { sum: say(text(sum)) })}</b>
+        <span className="block text-sm leading-snug text-muted-foreground">{rest > 0n ? t("rest", { sum: say(text(rest)) }) : <><Check className="mr-1 inline size-4 text-emerald-700" aria-hidden />{t("closed")}</>}</span>
+        <ul className="mt-1.5 text-sm">{taken.map((one) => <li key={one.documentId} className="flex flex-wrap justify-between gap-x-3"><Link href={`${BOOK_PAGES[one.document.kind]}/${one.documentId}`} className="font-medium text-orange-800 hover:underline dark:text-orange-300">{nameOf(asPaper(one.document))}</Link><span className="tabular-nums">{say(one.amount)}</span></li>)}</ul>
       </div>
     </div>
   )

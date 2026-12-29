@@ -828,7 +828,8 @@
     "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər",
     "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli",
     "accountingAssets": "Maşın və dəzgahların dəyəri və köhnəlməsi",
-    "accountingAccountable": "Kimdə nə qədər pul var, nəyə xərclənib"
+    "accountingAccountable": "Kimdə nə qədər pul var, nəyə xərclənib",
+    "accountingCurrency": "Dollar və avro: pulumuz, borcumuz, məzənnə"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1513,7 +1514,8 @@
     "warehouseReserved": "Kimə saxlanılıb?",
     "warehousePrices": "Qiymətlər",
     "accountingAssets": "Avadanlıq",
-    "accountingAccountable": "Əməkdaşlarda pul"
+    "accountingAccountable": "Əməkdaşlarda pul",
+    "accountingCurrency": "Valyuta"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -45039,6 +45041,21 @@
           "text": "Kassaya qaytarır və ya növbəti dəfəyə onda qalır. Öz pulundan xərcləyibsə, borcumuz görünür."
         },
         "trouble": "Səhv yazmısınız? Hesabatı açıb «Düzəliş et» basın: anbar, xərc və qalıq özü yenidən hesablanacaq."
+      },
+      "currency": {
+        "one": {
+          "name": "Valyutanı alın",
+          "text": "Neçə manat verdiniz, neçə dollar aldınız. Bankın götürdüyü fərq özü xərcə düşür."
+        },
+        "two": {
+          "name": "Malı dollarla qəbul edin",
+          "text": "Müqavilə dollarladırsa, qiyməti də dollarla yazın. Mal anbara manatla, günün məzənnəsi ilə girəcək."
+        },
+        "three": {
+          "name": "Borcu valyuta ilə ödəyin",
+          "text": "«Ödə» basın. Məzənnə dəyişibsə, borcun nə qədər azaldığını və ya artdığını proqram özü yazacaq."
+        },
+        "trouble": "Məzənnə düz deyil? «Əllə yaz» basın. Ödənişdə səhv varsa, onu açıb «Düzəliş et» basın."
       }
     },
     "start": {
@@ -45391,7 +45408,10 @@
       "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin.",
       "isService": "Mal deyil, xidmətdir?",
       "toService": "Xidməti yaz",
-      "whoServed": "Xidməti kim göstərib?"
+      "whoServed": "Xidməti kim göstərib?",
+      "postIn": "Keçir · {sum}",
+      "rate": "Məzənnə",
+      "vatAtCustoms": "Xarici qaimədə ƏDV yoxdur: onu gömrükdə ödəyirsiniz."
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -45406,7 +45426,8 @@
       "change": "Anbarda nə dəyişəcək",
       "contract": "Müqavilə:",
       "due": "Ödəniş müddəti:",
-      "emptyService": "Xidməti seçin: sətir burada görünəcək."
+      "emptyService": "Xidməti seçin: sətir burada görünəcək.",
+      "inManats": "Manatla"
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -45446,7 +45467,8 @@
       "howMuchBack": "Neçəsinin qayıtdığını yazacaqsınız",
       "newPrice": "Yalnız yeni qiyməti yazacaqsınız",
       "vatOff": "ƏDV xərcə yazılır, borc dəyişmir",
-      "labelsText": "Nə qədər gəlibsə, o qədər"
+      "labelsText": "Nə qədər gəlibsə, o qədər",
+      "atRate": "Məzənnə: {rate}"
     },
     "feed": {
       "title": "Sənədlər",
@@ -46286,7 +46308,11 @@
       },
       "others": "Digər hesablaşmalar",
       "toAdjust": "Borcu düzəlt",
-      "toAct": "Üzləşmə aktı"
+      "toAct": "Üzləşmə aktı",
+      "currency": {
+        "name": "Hansı valyutada hesablaşırıq?",
+        "text": "Qiymətlər və borc bu valyutada olacaq. İlk sənəddən sonra valyuta dəyişmir."
+      }
     },
     "change": {
       "none": "hesab yoxdur",
@@ -47088,6 +47114,56 @@
           "name": "Əməkdaş avans verdi",
           "short": "avans",
           "means": "təchizatçı bizə borcludur"
+        },
+        "rate_moneyUp": {
+          "name": "Valyutamız bahalaşdı",
+          "short": "gəlir",
+          "means": "məzənnə artıb, hesabdakı pul manatla çoxalıb"
+        },
+        "rate_moneyDown": {
+          "name": "Valyutamız ucuzlaşdı",
+          "short": "itki",
+          "means": "məzənnə düşüb, hesabdakı pul manatla azalıb"
+        },
+        "rate_debtUp": {
+          "name": "Borcumuz bahalaşdı",
+          "short": "itki",
+          "means": "məzənnə artıb, borc manatla çoxalıb"
+        },
+        "rate_debtDown": {
+          "name": "Borcumuz ucuzlaşdı",
+          "short": "gəlir",
+          "means": "məzənnə düşüb, borc manatla azalıb"
+        },
+        "rate_advanceUp": {
+          "name": "Avansımız bahalaşdı",
+          "short": "gəlir",
+          "means": "məzənnə artıb, avans manatla çoxalıb"
+        },
+        "rate_advanceDown": {
+          "name": "Avansımız ucuzlaşdı",
+          "short": "itki",
+          "means": "məzənnə düşüb, avans manatla azalıb"
+        },
+        "exchange_out": {
+          "name": "Mübadiləyə verdik",
+          "short": "verdik",
+          "means": "pul hesabdan çıxıb, dəyişdirilir"
+        },
+        "exchange_in": {
+          "name": "Mübadilədən gəldi",
+          "short": "gəldi",
+          "means": "dəyişdirilmiş pul hesabdadır"
+        },
+        "exchange_gain": {
+          "name": "Bankın məzənnəsi sərfəli oldu",
+          "short": "gəlir",
+          "means": "Mərkəzi Bankın məzənnəsindən fərq gəlirə yazılıb"
+        },
+        "exchange_loss": {
+          "name": "Bank dəyişmək üçün pul götürdü",
+          "short": "xərc",
+          "means": "Mərkəzi Bankın məzənnəsindən fərq xərcə yazılıb"
         }
       },
       "budget": {
@@ -47130,7 +47206,10 @@
         "equipmentWorn": "Avadanlığın köhnəlməsi",
         "equipmentStock": "Anbardakı avadanlıq",
         "sellingWear": "Satış xərcləri",
-        "equipmentGone": "Silinən avadanlıq"
+        "equipmentGone": "Silinən avadanlıq",
+        "exchanging": "Mübadilədəki pul",
+        "rateGain": "Məzənnədən gəlir",
+        "rateLoss": "Məzənnədən itki"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -47229,7 +47308,17 @@
         "accountable_vat": "Avans hesabatı üzrə ƏDV",
         "accountable_vatLost": "Təyin edilmiş ƏDV-nin digər xərclərə yazılması",
         "accountable_supplier": "Təhtəlhesab şəxs vasitəsilə təchizatçıya ödəniş",
-        "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans"
+        "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans",
+        "rate_moneyUp": "Müsbət məzənnə fərqi: pul vəsaitləri",
+        "rate_moneyDown": "Mənfi məzənnə fərqi: pul vəsaitləri",
+        "rate_debtUp": "Mənfi məzənnə fərqi: təchizatçıya borc",
+        "rate_debtDown": "Müsbət məzənnə fərqi: təchizatçıya borc",
+        "rate_advanceUp": "Müsbət məzənnə fərqi: verilmiş avans",
+        "rate_advanceDown": "Mənfi məzənnə fərqi: verilmiş avans",
+        "exchange_out": "Valyuta mübadiləsinə köçürmə",
+        "exchange_in": "Valyuta mübadiləsindən daxilolma",
+        "exchange_gain": "Valyuta mübadiləsindən gəlir",
+        "exchange_loss": "Valyuta mübadiləsindən zərər"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -48081,7 +48170,6 @@
         "onlyVat": "yalnız ƏDV",
         "whose": "təşkilatı seçin",
         "closed": "{day} bağlanıb",
-        "otherCurrency": "{currency}: hələlik yalnız manat",
         "closedHint": "Boş qalsa, hesab açıqdır",
         "saved": "Hesab yazıldı",
         "save": "Yadda saxla",
@@ -48132,8 +48220,13 @@
           },
           "closedOn": {
             "beforeStart": "Hesab açılmazdan əvvəl bağlana bilməz"
+          },
+          "currency": {
+            "used": "Bu hesabla ödəniş var, valyutası dəyişmir."
           }
-        }
+        },
+        "whichCurrency": "Hansı valyutada?",
+        "inCurrency": "{currency} hesabı"
       },
       "terms": {
         "title": "Ödəniş müddəti",
@@ -48195,7 +48288,9 @@
         "from_bank": "Bankdan nağd pulun alınması",
         "to_bank": "Banka nağd pulun verilməsi",
         "accountable_given": "Təhtəlhesab şəxsə köçürmə",
-        "accountable_back": "Təhtəlhesab şəxsdən qaytarma"
+        "accountable_back": "Təhtəlhesab şəxsdən qaytarma",
+        "currency_buy": "Xarici valyutanın əldə edilməsi",
+        "currency_sell": "Xarici valyutanın satışı"
       },
       "journal": {
         "back": "Mühasibat",
@@ -50537,6 +50632,11 @@
           "name": "Avadanlığın köhnəlməsi",
           "text": "Hər avadanlığın aylıq hissəsi xərcə yazılacaq",
           "done": "Ayın köhnəlməsi xərcə yazılıb"
+        },
+        "rates": {
+          "name": "Valyutanın məzənnəsi",
+          "text": "Valyutadakı pul və borc ayın son gününün məzənnəsi ilə hesablanacaq",
+          "done": "Valyuta ayın son məzənnəsi ilə durur"
         }
       },
       "late": "{day} tarixli sənəd sonradan yazılıb",
@@ -50589,7 +50689,8 @@
           "repost": "Ay ərzində sənədlərin təkrar keçirilməsi",
           "cost_adjustment": "Nomenklaturanın dəyərinin düzəlişi",
           "output_cost": "Hesabların bağlanması 202",
-          "wear": "Əsas vəsaitlərin amortizasiyası"
+          "wear": "Əsas vəsaitlərin amortizasiyası",
+          "rates": "Valyuta vəsaitlərinin yenidən qiymətləndirilməsi"
         },
         "entries": "Yazılışları göstər",
         "run": "Əməliyyatı yerinə yetir",
@@ -52646,6 +52747,209 @@
         "warehouseId": "Anbarı seçin",
         "lines": "Heç olmasa bir çek yazın"
       }
+    },
+    "currency": {
+      "name": "Valyuta",
+      "title": "Valyutada {have} pulumuz, {owe} borcumuz var",
+      "titleOwe": "Valyutada {owe} borcumuz var",
+      "titleHave": "Valyutada {have} pulumuz var",
+      "means": "Hamısı bugünkü məzənnə ilə manatla da görünür.",
+      "paySupplier": "Təchizatçıya ödə",
+      "buy": "Valyuta al",
+      "sell": "Valyuta sat",
+      "transfer": "Hesablar arasında",
+      "fee": "Bankın komissiyası",
+      "ourMoney": "Pulumuz",
+      "noAccount": "Valyuta hesabı hələ yoxdur.",
+      "openAccount": "Hesab əlavə et",
+      "noAccountOf": "{sign} hesabınız yoxdur, ödəniş isə ondan çıxmalıdır.",
+      "whomWeOwe": "Kimə borcluyuq?",
+      "oweNobody": "Valyutada borcumuz yoxdur.",
+      "paidAhead": "Avans vermişik",
+      "aheadText": "Avans",
+      "invoiceOf": "Qaimə {number}, {day}",
+      "until": "son gün {day}",
+      "was": "son gün {day} idi",
+      "late": "{days} gün gecikir",
+      "pay": "Ödə",
+      "rateToday": "Bu gün məzənnə",
+      "writeOwn": "Əllə yaz",
+      "noRates": "Məzənnə hələ gəlməyib. Özünüz yaza bilərsiniz.",
+      "ofBank": "Mərkəzi Bank, {day}",
+      "handOf": "əllə yazılıb, {day}",
+      "byHand": "əllə",
+      "bankAgain": "Mərkəzi Bankınkını qaytar",
+      "oneIs": "1 {currency} neçə manatdır?",
+      "onDay": "Hansı günə?",
+      "saveRate": "Məzənnəni yaz",
+      "dearer": "{by} bahalaşıb",
+      "cheaper": "{by} ucuzlaşıb",
+      "whatRateDid": "Bu ay məzənnə nə etdi?",
+      "gain": "Qazandırdı",
+      "loss": "Apardı",
+      "rateMeans": "Valyuta bahalaşanda həm pulumuz, həm də borcumuz artır. Fərqi proqram özü gəlirə və ya xərcə yazır.",
+      "whatWas": "Son əməliyyatlar",
+      "draft": "bitməyib",
+      "did": {
+        "supplier_payment": "Təchizatçıya ödəniş",
+        "currency_buy": "Valyuta alışı",
+        "currency_sell": "Valyuta satışı",
+        "own_transfer": "Hesablar arasında köçürmə",
+        "bank_fee": "Bankın komissiyası"
+      },
+      "nothing": "Valyuta ilə hələ işləmirsiniz",
+      "nothingText": "Malı xaricdən alırsınızsa, iki şeydən başlayın: valyuta hesabı və valyutada müqavilə. Məzənnəni proqram hər gün özü götürür.",
+      "first": {
+        "account": {
+          "name": "Valyuta hesabını yazın",
+          "text": "Bankda dollar və ya avro hesabınız hansıdır?",
+          "go": "Hesab əlavə et"
+        },
+        "contract": {
+          "name": "Müqaviləni valyutada yazın",
+          "text": "Müqavilədə valyutanı seçin: malın qiyməti və borc onunla yazılacaq.",
+          "go": "Müqavilələri aç"
+        }
+      },
+      "names": {
+        "AZN": "Manat",
+        "USD": "ABŞ dolları",
+        "EUR": "Avro",
+        "TRY": "Türk lirəsi",
+        "RUB": "Rusiya rublu",
+        "GBP": "Funt sterlinq",
+        "CNY": "Çin yuanı",
+        "AED": "BƏƏ dirhəmi",
+        "GEL": "Gürcüstan larisi",
+        "KZT": "Qazaxıstan tengəsi",
+        "JPY": "Yaponiya yeni"
+      },
+      "titles": {
+        "supplier_payment": "Kimə ödəyirik?",
+        "currency_buy": "Nə qədər valyuta alırıq?",
+        "currency_sell": "Nə qədər valyuta satırıq?",
+        "own_transfer": "Öz hesablarımız arasında köçürmə",
+        "bank_fee": "Bank nə qədər komissiya tutub?"
+      },
+      "ofWhom": "Hansı şirkət?",
+      "whom": "Kimə?",
+      "weOwe": "{sum} borcluyuq",
+      "weOweNothing": "borcumuz yoxdur",
+      "noSuppliers": "Valyutada müqaviləniz hələ yoxdur.",
+      "openContract": "Müqavilə əlavə et",
+      "whichContract": "Hansı müqavilə ilə?",
+      "whichInvoice": "Hansı qaiməni ödəyirik?",
+      "howMuch": "Nə qədər?",
+      "inCurrency": "Məbləğ",
+      "overIsAhead": "{sum} qaimələrdən artıqdır, avans olacaq.",
+      "oldestFirst": "Əvvəl ən köhnə borc bağlanacaq, artığı avans olacaq.",
+      "allAhead": "Borc yoxdur, hamısı avans olacaq.",
+      "which": {
+        "from": "Hansı hesabdan?",
+        "to": "Hansı hesaba?",
+        "buyTo": "Valyuta hansı hesaba gəlir?",
+        "manatsFrom": "Manat hansı hesabdan çıxır?",
+        "manatsTo": "Manat hansı hesaba gəlir?",
+        "currency": "Valyuta"
+      },
+      "give": "Veririk",
+      "get": "Alırıq",
+      "bankRate": "Bankın məzənnəsi: 1 {currency} = {rate} ₼",
+      "nowThere": "indi {sum}",
+      "noSecond": "{sign} ilə ikinci hesabınız yoxdur.",
+      "whichDay": "Hansı gün?",
+      "today": "Bu gün",
+      "otherDay": "Başqa gün",
+      "whatChanges": "Nə dəyişəcək?",
+      "noRate": "Məzənnə yoxdur",
+      "change": "Dəyiş",
+      "fillFirst": "Məbləği yazın: nə dəyişəcəyi burada görünəcək.",
+      "debtTo": "{name}: borcumuz",
+      "aheadTo": "{name}: avansımız",
+      "closed": "tam bağlanır",
+      "willOwe": "qalacaq",
+      "willBeAhead": "avans olacaq",
+      "willBe": "olacaq",
+      "willLeft": "qalacaq",
+      "inManats": "Manatla",
+      "notEnough": "Hesabda bu qədər pul yoxdur. Yazmaq olar, amma qalıq mənfi olacaq.",
+      "buyDear": "Bank Mərkəzi Bankdan {sum} baha satır. Bu fərq xərcə yazılacaq.",
+      "buyCheap": "Bank Mərkəzi Bankdan {sum} ucuz satır. Bu fərq gəlirə yazılacaq.",
+      "sellDear": "Bank Mərkəzi Bankdan {sum} çox verir. Bu fərq gəlirə yazılacaq.",
+      "sellCheap": "Bank Mərkəzi Bankdan {sum} az verir. Bu fərq xərcə yazılacaq.",
+      "signDearer": "{sign} bahalaşıb",
+      "signCheaper": "{sign} ucuzlaşıb",
+      "debtLess": "Borcumuz manatla {sum} azalıb: bu, gəlirdir.",
+      "debtMore": "Borcumuz manatla {sum} artıb: bu, xərcdir.",
+      "moneyLess": "Hesabdakı pul manatla {sum} azalıb: bu, xərcdir.",
+      "moneyMore": "Hesabdakı pul manatla {sum} artıb: bu, gəlirdir.",
+      "go": {
+        "supplier_payment": "{sum} ödə",
+        "currency_buy": "{sum} al",
+        "currency_sell": "{sum} sat",
+        "own_transfer": "{sum} köçür",
+        "bank_fee": "{sum} yaz"
+      },
+      "goEmpty": {
+        "supplier_payment": "Ödə",
+        "currency_buy": "Al",
+        "currency_sell": "Sat",
+        "own_transfer": "Köçür",
+        "bank_fee": "Yaz"
+      },
+      "keep": "Hələlik saxla",
+      "saveChange": "Dəyişikliyi yaz",
+      "dontChange": "Dəyişmə",
+      "readOnly": "Ödəniş yazmaq üçün icazəniz yoxdur.",
+      "problems": {
+        "counterpartyId": "Kimə ödədiyinizi seçin",
+        "contractId": "Müqaviləni seçin",
+        "bankAccountId": "Hesabı seçin",
+        "otherBankAccountId": "Bu hesabı da seçin",
+        "amount": "Məbləği yazın, məsələn 1000,50",
+        "manats": "Manatla məbləği yazın",
+        "rate": "Məzənnəni yazın, məsələn 1,7000"
+      },
+      "done": {
+        "supplier_payment": "Ödəniş yazıldı",
+        "currency_buy": "Valyuta hesabdadır",
+        "currency_sell": "Manat hesabdadır",
+        "own_transfer": "Pul köçürüldü",
+        "bank_fee": "Komissiya yazıldı"
+      },
+      "toCurrency": "Valyutaya qayıt",
+      "states": {
+        "draft": "bitməyib",
+        "posted": "uçotdadır",
+        "marked": "silinib"
+      },
+      "paidFor": "{sum} ödənilib",
+      "gotFor": "{sum} alınıb",
+      "equals": "manatla {sum}",
+      "about": {
+        "from": "Hansı hesabdan",
+        "to": "Hansı hesaba",
+        "rate": "Məzənnə",
+        "purpose": "Təyinat",
+        "paper": "Bank sənədinin nömrəsi",
+        "comment": "Qeyd"
+      },
+      "correct": "Düzəliş et",
+      "finish": "Bitir",
+      "more": "Daha çox",
+      "press": {
+        "post": "Uçota yaz",
+        "unpost": "Uçotdan çıxar",
+        "mark": "Sil",
+        "unmark": "Geri qaytar"
+      },
+      "whatItPaid": "Nə ödənilib?",
+      "whatBankDid": "Bankın məzənnəsi nə etdi?",
+      "whatRateDidHere": "Məzənnə nə etdi?",
+      "draftMeans": "Bu, hələ uçotda deyil: pul və borc dəyişməyib.",
+      "weWillOwe": "Təchizatçıya borcumuz",
+      "goodsFor": "Malın manatla dəyəri",
+      "otherCurrency": "Başqası"
     }
   },
   "erpSettings": {
@@ -53113,7 +53417,7 @@
       "CASH_ITEM_USED": "Bu maddə ödənişlərdə yazılıb, ona görə silinmir.",
       "PAYMENT_FIELD": "İşarələnmiş xanaları yoxlayın.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
-      "BANK_ACCOUNT_CURRENCY": "Uçot manatladır: bu hesab başqa valyutadadır.",
+      "BANK_ACCOUNT_CURRENCY": "Bu hesab başqa valyutadadır. Uyğun hesabı seçin.",
       "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin.",
       "ADVANCE_TOO_MUCH": "Bu ödənişdə o qədər avans yoxdur. Məbləği azaldın.",
       "ADVANCE_NOT_FOUND": "Seçdiyiniz ödəniş tapılmadı. Siyahıdan yenidən seçin.",
@@ -53174,7 +53478,10 @@
       "COMPARISON_CHANGED": "Rəqəmlər dəyişib. Səhifəni yeniləyin və yenidən yoxlayın.",
       "MONTH_ORDER_OF": "Əvvəlcə {month} ayını bağlayın: onun məhsullarının dəyəri hələ hesablanmayıb.",
       "UNFINISHED_OVER": "Bu, sexin bu qrupa xərclədiyindən çoxdur: {spent} ₼.",
-      "GROUP_NOT_FOUND": "Bu qrup artıq siyahıda yoxdur."
+      "GROUP_NOT_FOUND": "Bu qrup artıq siyahıda yoxdur.",
+      "RATE_NEEDED": "Bu günə məzənnə yoxdur. «Valyuta» səhifəsində «Əllə yaz» basın.",
+      "CONTRACT_CURRENCY": "Bu müqavilə başqa valyutadadır: burada onunla hesablaşmaq olmaz.",
+      "CONTRACT_CURRENCY_USED": "Bu müqavilə ilə sənəd var, valyutası dəyişmir. Yeni müqavilə əlavə edin."
     }
   },
   "dealFiles": {
@@ -57122,7 +57429,17 @@
       "accountable_vat": "Avans hesabatı üzrə ƏDV",
       "accountable_vatLost": "Təyin edilmiş ƏDV-nin digər xərclərə yazılması",
       "accountable_supplier": "Təhtəlhesab şəxs vasitəsilə təchizatçıya ödəniş",
-      "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans"
+      "accountable_supplierAdvance": "Təhtəlhesab şəxs vasitəsilə təchizatçıya avans",
+      "rate_moneyUp": "Müsbət məzənnə fərqi: pul vəsaitləri",
+      "rate_moneyDown": "Mənfi məzənnə fərqi: pul vəsaitləri",
+      "rate_debtUp": "Mənfi məzənnə fərqi: təchizatçıya borc",
+      "rate_debtDown": "Müsbət məzənnə fərqi: təchizatçıya borc",
+      "rate_advanceUp": "Müsbət məzənnə fərqi: verilmiş avans",
+      "rate_advanceDown": "Mənfi məzənnə fərqi: verilmiş avans",
+      "exchange_out": "Valyuta mübadiləsinə köçürmə",
+      "exchange_in": "Valyuta mübadiləsindən daxilolma",
+      "exchange_gain": "Valyuta mübadiləsindən gəlir",
+      "exchange_loss": "Valyuta mübadiləsindən zərər"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -57518,7 +57835,10 @@
       "chooseOrganization": "Təşkilatı seçin",
       "comment": "Şərh",
       "chooseContract": "Müqaviləni seçin",
-      "contractLater": "Əvvəlcə kontragenti seçin"
+      "contractLater": "Əvvəlcə kontragenti seçin",
+      "currency": "Valyuta",
+      "rate": "Məzənnə",
+      "sumInManats": "Manatla məbləğ"
     },
     "prices": {
       "title": "Qiymətlər və valyuta",
@@ -57591,7 +57911,8 @@
       "contractId": "Müqaviləni seçin: ya nömrəsini yazın, ya da «Müqaviləsiz» basın",
       "contractNumber": "Müqavilənin nömrəsini yazın",
       "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz",
-      "priceNeeded": "Qiymət lazımdır"
+      "priceNeeded": "Qiymət lazımdır",
+      "rate": "Məzənnəni yazın, məsələn 1,7000"
     },
     "list": {
       "sender": "Göndərən",

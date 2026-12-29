@@ -7,5 +7,5 @@ import { rightsOf } from "@/lib/erp/warehouse-rights"
 export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async () => {
   if (!rightsOf(auth).cost) return refuse("FORBIDDEN", 403)
   const said = (name: string) => req.nextUrl.searchParams.get(name) || undefined
-  return ok(await readCurrencyPlace(auth.orgId, { legalEntityId: said("organization"), invoiceId: said("invoice"), documentId: said("document") }))
+  return ok({ ...(await readCurrencyPlace(auth.orgId, { legalEntityId: said("organization"), invoiceId: said("invoice"), documentId: said("document") })), mayWrite: rightsOf(auth).money })
 }))

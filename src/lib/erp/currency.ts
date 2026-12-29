@@ -164,9 +164,10 @@ export interface CurrencyPaymentCard {
 /** What the forms of a payment and of an exchange begin from. */
 export interface CurrencyPlace {
   legalEntityId: string; legalEntities: { id: string; name: string }[]; now: string
-  accounts: { id: string; name: string; currency: string; /** In its own currency. */ balance: string; kind: string }[]
+  accounts: { id: string; name: string; currency: string; /** In its own currency, and in manats as the books hold it. */ balance: string; held: string; kind: string }[]
   /** Whom we owe in currency, or whom we may pay ahead: everyone with a contract in it. */
   suppliers: { id: string; name: string; contracts: { id: string; name: string; currency: string }[]; debts: CurrencyDebt[] }[]
   /** «Создать на основании»: the receipt the payment was opened from. */
   invoice: { documentId: string; counterpartyId: string; contractId: string; currency: string } | null
+  mayWrite: boolean
 }

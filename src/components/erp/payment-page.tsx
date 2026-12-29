@@ -1,12 +1,13 @@
 "use client"
 
 /** A page of a payment (ERP card 032): a new one, or the one that is written — in the look this person works in. */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
+import { currencyPaymentAddress } from "@/components/erp/currency-parts"
 import { GO } from "@/components/erp/payment-parts"
 import { PaymentSheet } from "@/components/erp/payment-sheet"
 import { kindOfPage, paymentPage, usePayment, usePaymentStart, type Asked, type PaymentStart } from "@/components/erp/payment-state"
@@ -26,6 +27,7 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
   const t = useTranslations("erpWork.payment")
   const params = useParams<{ way: string; id: string }>()
   const query = useSearchParams()
+  const router = useRouter()
   const [look, setLook] = useLook()
   const kind = kindOfPage(journal, params?.way)
   const id = params?.id && params.id !== "new" ? params.id : null
@@ -34,7 +36,10 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
     to: query?.get("to") ?? "", sum: query?.get("sum") ?? "", then: query?.get("then") ?? "", against: query?.get("against") ?? "",
   }
   const { data, failed, take } = usePaymentStart(kind ?? "bank_out", id, asked.organization, id ? {} : { invoice: query?.get("invoice") ?? "", line: query?.get("line") ?? "", crmInvoice: query?.get("crmInvoice") ?? "", crmPayment: query?.get("crmPayment") ?? "" })
-  if (!kind || !data || !look) {
+  /** A payment in currency has a page of its own (card 047j). */
+  const inCurrency = Boolean(data?.saved?.currency)
+  useEffect(() => { if (inCurrency && id) router.replace(currencyPaymentAddress(id)) }, [id, inCurrency, router])
+  if (!kind || !data || !look || inCurrency) {
     return (
       <div className="flex-1 space-y-4 p-4 md:p-6">
         <BackToJournal journal={journal} />

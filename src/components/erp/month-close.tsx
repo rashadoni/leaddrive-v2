@@ -24,7 +24,7 @@ import type { MonthOperation, OperationState } from "@/lib/erp/month-close"
 import type { MonthClose, MonthOperationRow } from "@/lib/erp/month-close-store"
 import { cn } from "@/lib/utils"
 
-const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost", wear: "accounting/asset-machine", output_cost: "production" }
+const OPERATION_PICTURE: Record<MonthOperation, string> = { repost: "documents", cost_adjustment: "cost", wear: "accounting/asset-machine", rates: "accounting/currency", output_cost: "production" }
 const GOOD = "text-emerald-700 dark:text-emerald-300", BAD = "text-red-700 dark:text-red-300"
 const TONE: Record<ShownState, string> = { done: GOOD, repeat: GO, failed: BAD, skipped: "text-muted-foreground", none: "text-muted-foreground", goes: "text-muted-foreground", before: "text-muted-foreground font-normal" }
 const TAG: Record<OperationState, "good" | "hot" | "bad" | "plain"> = { done: "good", repeat: "hot", failed: "bad", skipped: "plain", none: "plain" }

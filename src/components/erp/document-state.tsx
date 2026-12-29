@@ -18,6 +18,8 @@ import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-ac
 import { readKeptRefusal, type KeptRefusal } from "@/components/erp/kept-refusal"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { accountInCurrency, inManats, isForeign, readRate, shortRate, type RateRow } from "@/lib/erp/currency"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import type { BillGlance } from "@/lib/erp/bills-store"
 import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, isServices, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
@@ -57,6 +59,8 @@ export interface Form {
   dueDate: string
   /** «Способ зачёта аванса» and — «По документу» — how much of each payment, as it is typed (rule R-02). */
   advanceMode: AdvanceMode; advances: Record<string, string>
+  /** The rate a person wrote for a receipt in currency (card 047j); null — the one of the Central Bank. */
+  ownRate: string | null
 }
 /** A contract that is being written in the document itself: it becomes one when the person goes on (rule A-59). */
 export interface NewContract { how: "with" | "without"; number: string; date: string; validTo: string }
@@ -90,14 +94,14 @@ const toForm = (card: DocumentCard): Form => ({
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true, costAccount: card.costAccount ?? "", costItemId: card.costItemId ?? "",
   toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
-  signed: card.signed === true, originalReceived: card.originalReceived === true, dueDate: card.dueByHand ? card.dueDate ?? "" : "",
+  signed: card.signed === true, originalReceived: card.originalReceived === true, dueDate: card.dueByHand ? card.dueDate ?? "" : "", ownRate: card.rateByHand && isForeign(card.currency) ? shortRate(card.rate).replace(".", ",") : null,
   advanceMode: card.advanceMode ?? "auto", advances: card.advanceMode === "document" ? Object.fromEntries((card.advances ?? []).map((one) => [one.documentId, shown(one.amount, SCALE.money)])) : {},
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
-    quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
+    quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.currencyPrice ?? line.price), vatRate: line.vatRate,
     warehouseId: line.warehouseId ?? "", warehouseName: line.warehouseName ?? "", cost: optionalFigure(card.kind, "cost", line.amount),
     accounted: line.accounted ?? "", account: line.account ?? "", costAccount: line.costAccount ?? "", costItemId: line.costItemId ?? "",
-    ...(LINE_FORM[card.kind] === "vat" && card.sums !== false && sumCameFirst(line) ? { exact: { quantity: line.quantity, amount: line.amount } } : {}),
+    ...(LINE_FORM[card.kind] === "vat" && card.sums !== false && line.currencyPrice === undefined && sumCameFirst(line) ? { exact: { quantity: line.quantity, amount: line.amount } } : {}),
   })),
 })
 /** A price or a cost that may be left empty is shown empty when it is nothing. */
@@ -121,6 +125,12 @@ export const linePrice = (item: { price?: string }) => (item.price ? shown(item.
 
 /** What «Подбор» shows of an item: with what is on the document's warehouse. */
 export interface Pickable extends FoundItem { stock: string }
+
+/** Of a contract in another currency the prices are other numbers: the ones that stood go (card 047j). */
+function inCurrencyOf(form: Form, contracts: readonly Contract[] | null, contractId: string): Partial<Form> {
+  const of = (id: string) => contracts?.find((one) => one.id === id)?.currency ?? BOOKS_CURRENCY
+  return of(contractId) === of(form.contractId) ? {} : { ownRate: null, lines: form.lines.map((line) => ({ ...line, price: "", exact: undefined })) }
+}
 
 /** The day of the document is closed for this person (card 047): up to when, and whether they are the one who opens months. */
 export interface ClosedDay { until: string; mayOpen: boolean }
@@ -230,7 +240,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "", contractId: "",
           warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: answer.document.incomingNumber ?? "", incomingDate: answer.document.incomingDate ?? "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", advanceMode: "auto", advances: {},
+          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", advanceMode: "auto", advances: {}, ownRate: null,
         })
         setInvoice(answer.document.invoice ?? null)
         setBill(answer.document.bill ?? null)
@@ -276,14 +286,32 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         if (!live) return
         setContracts(found)
         // The one that stands stays; otherwise the only open one stands by itself (rule A-59).
-        setForm((before) => before && ({ ...before, contractId: found.some((one) => one.id === before.contractId) ? before.contractId : usualContract(found)?.id ?? "" }))
+        setForm((before) => {
+          if (!before) return before
+          const contractId = found.some((one) => one.id === before.contractId) ? before.contractId : usualContract(found)?.id ?? ""
+          return { ...before, ...(contractId === before.contractId ? {} : inCurrencyOf(before, found, contractId)), contractId }
+        })
       })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [contractKind, ofEntity, ofParty, problemText])
 
-  const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(sums ? kind : "transfer", lineEntry(line), form.priceMode)) : []), [form, kind, sums])
+  /** The currency of the contract a receipt stands on (card 047j, rule D-13.3): its prices are typed in it; null — manats. */
+  const ofContract = kind !== "receipt" || !sums || !form ? null : contracts ? contracts.find((one) => one.id === form.contractId)?.currency : card?.contractId === form.contractId ? card?.currency : null
+  const code = isForeign(ofContract) ? ofContract : null, day = form?.date.slice(0, 10) ?? ""
+  const [ofDay, setOfDay] = useState<{ at: string; rate: Pick<RateRow, "rate" | "day" | "source"> | null } | null>(null)
+  useEffect(() => {
+    if (!code || !day) return
+    let live = true
+    warehouseRequest<{ rate: Pick<RateRow, "rate" | "day" | "source"> | null }>(`/currency-rate?${new URLSearchParams({ currency: code, day })}`).then(({ rate }) => { if (live) setOfDay({ at: `${code}|${day}`, rate }) }).catch(() => { if (live) setOfDay({ at: `${code}|${day}`, rate: null }) })
+    return () => { live = false }
+  }, [code, day])
+  // In currency there is no VAT on the invoice: it is paid at the customs.
+  const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(sums ? kind : "transfer", code ? { ...line, vatRate: "none" as const } : lineEntry(line), code ? "in_sum" : form.priceMode)) : []), [code, form, kind, sums])
   const totals = useMemo(() => documentTotals(figures.filter((one): one is LineFigures => !("problem" in one))), [figures])
+  const bankRate = ofDay?.at === `${code}|${day}` ? ofDay.rate : null
+  const rate = !code ? null : form?.ownRate != null ? readRate(form.ownRate) : bankRate?.rate ?? null
+  const currency = code ? { code, rate, bank: bankRate, waits: ofDay?.at !== `${code}|${day}`, byHand: form?.ownRate != null, manats: rate ? inManats(totals.total, rate) : null } : null
   const editable = commands.includes("write")
   const marked = card?.state === "marked"
   const posted = card?.state === "posted"
@@ -294,7 +322,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     const another = (["legalEntityId", "counterpartyId"] as const).some((field) => patch[field] !== undefined && patch[field] !== before[field])
     // Of another contract there are other payments: what was named among the first ones goes.
     const others = another || (patch.contractId !== undefined && patch.contractId !== before.contractId)
-    return { ...before, ...(another ? { contractId: "" } : {}), ...(others ? { advances: {} } : {}), ...patch }
+    return { ...before, ...(another ? { contractId: "" } : {}), ...(others ? { advances: {} } : {}), ...(patch.contractId === undefined || another ? {} : inCurrencyOf(before, contracts, patch.contractId)), ...patch }
   })
   /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
   const chooseWarehouse = (warehouseId: string) => setForm((before) => {
@@ -310,7 +338,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...(patch.price !== undefined || patch.itemId !== undefined ? { exact: undefined } : {}), ...patch } : line)) }))
   /** An item pressed on its card (the steps): a line with its price and one of it; the way in counts from there. */
   const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
-    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
+    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice && !code ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
   }] }))
   /** The item of a code that was read (card 047e, rule B-612): its own line grows, an empty line is filled, or a new one stands. */
   const addScanned = (item: FoundItem & { stock?: string }, times = 1) => setForm((before) => {
@@ -318,7 +346,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     const lines = [...before.lines], own = lines.findIndex((line) => line.itemId === item.id), empty = lines.findIndex((line) => !line.itemId)
     if (own >= 0) lines[own] = { ...lines[own], quantity: plainQuantity(fromUnits(toUnits(readNumber(lines[own].quantity) ?? "0", SCALE.quantity) + BigInt(times) * 1000n, SCALE.quantity)) }
     else {
-      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18" as VatRate, accounted: counting ? item.stock ?? "" : "" }
+      const line = { ...NEW_LINE, key: empty >= 0 ? lines[empty].key : nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity: String(times), price: offersPrice && !code ? linePrice(item) : "", vatRate: item.vatRate ?? "18" as VatRate, accounted: counting ? item.stock ?? "" : "" }
       lines.splice(empty >= 0 ? empty : lines.length, empty >= 0 ? 1 : 0, line)
     }
     return { ...before, lines }
@@ -351,6 +379,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       if (!newContract.number.trim() && (posting || begun)) return { field: "contractNumber", line: 0 }
       if (newContract.date && newContract.validTo && newContract.validTo < newContract.date) return { field: "contractTo", line: 0 }
     }
+    if (code && form.ownRate !== null && !rate) return { field: "rate", line: 0 }
     if (has("incoming") && incomingNumberOf(form.incomingNumber) === null) return { field: "incomingNumber", line: 0 }
     if (posting) {
       for (const { field, id: needed } of POSTING_NEEDS) if (has(field) && !form[needed]) return { field: needed, line: 0 }
@@ -374,7 +403,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     // Of an e-qaimə, what did not come at all is not a line of the receipt.
     lines: written.lines.filter((line) => !eqaimeId || /[1-9]/.test(readNumber(line.quantity) ?? "1")).map((line) => ({
       itemId: line.itemId, quantity: line.quantity,
-      ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate, ...("amount" in lineEntry(line) ? { amount: (lineEntry(line) as { amount: string }).amount } : {}) } : {}),
+      ...(lineForm === "vat" ? { price: line.price, vatRate: code ? "none" : line.vatRate, ...(!code && "amount" in lineEntry(line) ? { amount: (lineEntry(line) as { amount: string }).amount } : {}) } : {}),
       ...((lineForm === "price" || (counting && sums)) && line.price.trim() ? { price: line.price } : {}),
       ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
       ...(counting && line.accounted ? { accounted: line.accounted } : {}),
@@ -384,6 +413,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("operation") && written.operation ? { operation: written.operation } : {}),
     ...(has("counterparty") ? { counterpartyId: written.counterpartyId || null } : {}),
     ...(has("contract") && written.contractId ? { contractId: written.contractId } : {}),
+    ...(code ? { rate: written.ownRate === null ? null : readRate(written.ownRate) } : {}),
     ...(has("warehouse") ? { warehouseId: written.warehouseId || null } : {}),
     // Said only when it is a person's own day, or when that day is taken back.
     ...(written.dueDate ? { dueDate: written.dueDate } : card?.dueByHand ? { dueDate: null } : {}),
@@ -571,7 +601,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity), price: linePrice(line) })) })
   })
   /** The price of a line whose item was just chosen: the card's, of what was found — the last purchase; without one, another item's price does not stay. */
-  const priceAfter = (line: FormLine, item: FoundItem) => (offersPrice ? linePrice(item) || (line.itemId ? "" : line.price) : counting && line.itemId !== item.id ? "" : line.price)
+  const priceAfter = (line: FormLine, item: FoundItem) => (offersPrice && !code ? linePrice(item) || (line.itemId ? "" : line.price) : counting && line.itemId !== item.id ? "" : line.price)
   /** «Подбор» hands its lines over: a line for each item taken, with the price of its card. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
@@ -613,7 +643,18 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...accounts.filter((column) => !(services && column === "account") && (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
     ...((form?.costAccountsInLines || services) && accountsOpen ? ["costAccount" as const] : []),
   ]
-  const taken = useTakenAccounts({ kind, services, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
+  const ofRules = useTakenAccounts({ kind, services, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
+  /** What is owed in currency stands on the account of currency beside the one the rules name (card 047j). */
+  const taken = useMemo(() => {
+    if (!code || !ofRules.settlement) return ofRules
+    const names = { ...ofRules.names }
+    const settlement = Object.fromEntries(Object.entries(ofRules.settlement).map(([role, account]) => {
+      const own = accountInCurrency(account, code)
+      names[own] ??= names[account]
+      return [role, own]
+    })) as typeof ofRules.settlement
+    return { ...ofRules, settlement, names }
+  }, [code, ofRules])
   /** «Срок оплаты» as it stands now: the day, the usual one, and where it comes from (rules A-28, A-28a). */
   const ownTerm = contracts?.find((one) => one.id === form?.contractId) ?? (card?.contract?.id === form?.contractId ? card?.contract : null)
   const usualDays = ownTerm?.dueSet ? ownTerm.dueDays : dueDays ?? 0
@@ -623,7 +664,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return {
-    kind, id, back, base, services, bill, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
+    kind, id, back, base, services, bill, currency, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,

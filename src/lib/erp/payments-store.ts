@@ -137,6 +137,8 @@ export interface PaymentLineCard {
   repay: RepayWay; settlementDocumentId: string | null; settlementDocument: SettlementGlance | null; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null
 }
 export interface PaymentCard {
+  /** Of a payment in another currency (card 047j): it is opened on its own page; none — manats. */
+  currency?: string
   id: string; kind: MoneyKind; legalEntityId: string; legalEntityName: string; number: string; date: string; state: DocumentState; operation: MoneyOperation; amount: string
   counterpartyId: string | null; counterpartyName: string; /** The employee it is given to or comes back from (card 047i). */ personId: string | null; personName: string; bankAccountId: string | null; otherBankAccountId: string | null
   paperNumber: string; paperDate: string | null; purpose: string; comment: string; cashFlowItemId: string | null
@@ -191,7 +193,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
   const nameOf = new Map(contracts.map((one) => [one.id, one.name]))
   const words = head.orderWords ?? {}
   return {
-    id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
+    ...(head.currency === BOOKS_CURRENCY ? {} : { currency: head.currency }), id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
     counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", personId: head.personId, personName: person?.name ?? "", bankAccountId: head.bankAccountId, otherBankAccountId: head.otherBankAccountId, paperNumber: head.paperNumber, paperDate: isoDay(head.paperDate),
     purpose: head.purpose, comment: head.comment, cashFlowItemId: head.cashFlowItemId, moneyAccount: head.moneyAccount, costAccount: head.costAccount, costItemId: head.costItemId,
     vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, depositLineId: head.depositLineId, invoice: invoice && { ...invoice, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },

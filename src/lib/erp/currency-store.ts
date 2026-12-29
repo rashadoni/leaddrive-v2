@@ -210,7 +210,7 @@ export async function readCurrencyPayment(orgId: string, id: string): Promise<Cu
 }
 
 /** `documentId` — the payment that is open: what it has paid is still to be paid, as if it were not there. */
-export async function readCurrencyPlace(orgId: string, asked: { legalEntityId?: string; invoiceId?: string; documentId?: string }): Promise<CurrencyPlace> {
+export async function readCurrencyPlace(orgId: string, asked: { legalEntityId?: string; invoiceId?: string; documentId?: string }): Promise<Omit<CurrencyPlace, "mayWrite">> {
   const now = await organizationNow(orgId)
   const legalEntities: { id: string; name: string }[] = await prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } })
   const paper: { id: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null; currency: string } | null = asked.invoiceId
@@ -227,7 +227,10 @@ export async function readCurrencyPlace(orgId: string, asked: { legalEntityId?: 
   const owed = (one: { debts: CurrencyDebt[] }) => one.debts.some((debt) => debt.debtKind === "debt")
   return {
     legalEntityId, legalEntities, now,
-    accounts: accounts.filter((one) => one.kind !== "vat_deposit" && !one.closedOn).map((one) => ({ id: one.id, name: nameOf(one), currency: one.currency, kind: one.kind, balance: isForeign(one.currency) ? money(moneys.find((held) => held.bankAccountId === one.id && held.currency === one.currency)?.currencyAmount) : one.balance })),
+    accounts: accounts.filter((one) => one.kind !== "vat_deposit" && !one.closedOn).map((one) => {
+      const own = moneys.find((held) => held.bankAccountId === one.id && held.currency === one.currency)
+      return { id: one.id, name: nameOf(one), currency: one.currency, kind: one.kind, ...(isForeign(one.currency) ? { balance: money(own?.currencyAmount), held: money(own?.amount) } : { balance: one.balance, held: one.balance }) }
+    }),
     suppliers: suppliers.sort((a, b) => Number(owed(b)) - Number(owed(a)) || a.name.localeCompare(b.name, "az")),
     invoice: paper && { documentId: paper.id, counterpartyId: paper.counterpartyId!, contractId: paper.contractId!, currency: paper.currency },
   }

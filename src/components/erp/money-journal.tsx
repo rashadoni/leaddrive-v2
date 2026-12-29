@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, BookOpen, Loader2, Plus } from "lucide-react"
 import { CASH_BOOK_PAGE } from "@/components/erp/cash-book"
+import { currencyPaymentAddress, sumIn } from "@/components/erp/currency-parts"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { bankPicture } from "@/components/erp/money-settings"
 import { useMonthName } from "@/components/erp/month-field"
@@ -129,7 +130,7 @@ function AccountCards({ accounts, chosen, onChoose }: { accounts: readonly Money
           <button type="button" aria-pressed={chosen === one.id} onClick={() => onChoose(chosen === one.id ? "" : one.id)} data-testid={`money-account-${one.id}`}
             className={cn("flex h-full w-full flex-col gap-3 rounded-2xl border-2 bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", chosen === one.id ? "border-primary" : "border-border")}>
             <span className="flex items-start gap-3.5"><Picture name={bankPicture(one.kind)} from="accounting" /><span className="min-w-0"><b className="block break-words text-[1.05rem] leading-snug">{one.kind === "vat_deposit" ? kinds("vatDeposit") : one.bankName}</b><span className="block text-sm text-muted-foreground">{kinds(`kinds.${one.kind}`)} · {shortAccount(one.accountNumber)}</span></span></span>
-            <span className="mt-auto flex items-end justify-between gap-3"><b className="whitespace-nowrap text-2xl font-extrabold tabular-nums">{manat(one.balance)}</b><Line points={one.trend} /></span>
+            <span className="mt-auto flex items-end justify-between gap-3"><b className="whitespace-nowrap text-2xl font-extrabold tabular-nums">{one.currencyBalance === undefined ? manat(one.balance) : sumIn(one.currencyBalance, one.currency)}{one.currencyBalance !== undefined && <span className="block text-sm font-normal text-muted-foreground">{manat(one.balance)}</span>}</b><Line points={one.trend} /></span>
           </button>
         </li>
       ))}
@@ -196,11 +197,11 @@ function Feed({ data, journal, account }: { data: Data; journal: MoneyJournalNam
               {rows.map((row) => {
                 const way = rowWay(journal, row, account)
                 return (
-                  <li key={row.id} data-testid={`money-row-${row.id}`} data-way={way}><Link href={paymentPage(row.kind, row.id)} className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-2xl border-2 border-transparent bg-muted/60 p-3 transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <li key={row.id} data-testid={`money-row-${row.id}`} data-way={way}><Link href={row.currency ? currencyPaymentAddress(row.id) : paymentPage(row.kind, row.id)} className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-2xl border-2 border-transparent bg-muted/60 p-3 transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Picture name={OPERATION_DRAWING[row.operation][1]} from={OPERATION_DRAWING[row.operation][0]} size="sm" />
                     <span className="min-w-0 flex-1 basis-44"><b className={cn("block break-words leading-snug", row.state === "marked" && "text-muted-foreground line-through")}>{row.counterpartyName || operationName(row.kind, row.operation)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.counterpartyName ? operationName(row.kind, row.operation) : "", way === "none" ? t(row.operation === "from_own_account" ? "ofOther" : "recordOnly") : row.purpose, row.number].filter(Boolean).join(" · ")}</span></span>
                     {row.state !== "posted" && <Tag>{t(row.state)}</Tag>}
-                    <b className={cn("whitespace-nowrap text-lg font-extrabold tabular-nums", row.state !== "posted" || way === "within" || way === "none" ? "text-muted-foreground" : way === "in" && "text-emerald-700 dark:text-emerald-300")}>{way === "in" ? "+" : way === "out" ? "−" : ""}{manat(row.amount)}{row.whole && <span className="block text-right text-sm font-normal text-muted-foreground" data-testid={`part-${row.id}`}>{t("ofWhole", { sum: manat(row.whole) })}</span>}</b>
+                    <b className={cn("whitespace-nowrap text-lg font-extrabold tabular-nums", row.state !== "posted" || way === "within" || way === "none" ? "text-muted-foreground" : way === "in" && "text-emerald-700 dark:text-emerald-300")}>{way === "in" ? "+" : way === "out" ? "−" : ""}{row.currency ? sumIn(row.currencyAmount ?? "0", row.currency) : manat(row.amount)}{row.currency && <span className="block text-right text-sm font-normal text-muted-foreground" data-testid={`manats-${row.id}`}>{manat(row.amount)}</span>}{row.whole && <span className="block text-right text-sm font-normal text-muted-foreground" data-testid={`part-${row.id}`}>{t("ofWhole", { sum: manat(row.whole) })}</span>}</b>
                   </Link></li>
                 )
               })}
@@ -313,8 +314,8 @@ function JournalTable({ data, journal, organization, account, onAccount, party, 
       case "date": return documentDateText(row.date)
       case "number": return row.number
       case "came": return comesIn(row.kind) ? formatFigure(row.amount, SCALE.money) : ""
-      case "went": return comesIn(row.kind) ? "" : formatFigure(row.amount, SCALE.money)
-      case "currency": return "AZN"
+      case "went": return comesIn(row.kind) ? "" : formatFigure(row.currencyAmount ?? row.amount, SCALE.money)
+      case "currency": return row.currency ?? "AZN"
       case "purpose": return row.purpose
       case "party": return row.counterpartyName
       case "operation": return operationName(row.kind, row.operation)
@@ -347,7 +348,7 @@ function JournalTable({ data, journal, organization, account, onAccount, party, 
             {!rows.length && <tr><td colSpan={COLUMNS[journal].length + (journal === "cash" ? 1 : 0)} className="px-3 py-8 text-center text-muted-foreground" data-testid="table-empty">{t("tableEmpty")}</td></tr>}
             {rows.slice(0, shown).map((row) => (
               <tr key={row.id} className={cn("border-b last:border-b-0 hover:bg-muted/30", row.state === "draft" && "text-muted-foreground", row.state === "marked" && "text-muted-foreground line-through")} data-testid={`sheet-row-${row.id}`} data-state={row.state}>
-                {COLUMNS[journal].map((column) => <td key={column} className={cn("px-3 py-2", sum(column) ? "whitespace-nowrap text-right tabular-nums" : column === "date" || column === "number" || column === "paperDate" ? "whitespace-nowrap tabular-nums" : "min-w-28")}>{column === "date" ? <Link href={paymentPage(row.kind, row.id)} className="font-medium text-orange-800 hover:underline dark:text-orange-300" title={t("open")}>{cell(row, column)}</Link> : cell(row, column)}</td>)}
+                {COLUMNS[journal].map((column) => <td key={column} className={cn("px-3 py-2", sum(column) ? "whitespace-nowrap text-right tabular-nums" : column === "date" || column === "number" || column === "paperDate" ? "whitespace-nowrap tabular-nums" : "min-w-28")}>{column === "date" ? <Link href={row.currency ? currencyPaymentAddress(row.id) : paymentPage(row.kind, row.id)} className="font-medium text-orange-800 hover:underline dark:text-orange-300" title={t("open")}>{cell(row, column)}</Link> : cell(row, column)}</td>)}
                 {journal === "cash" && <td className="whitespace-nowrap px-3 py-2 text-right">{row.state !== "marked" && <PrintCommand kind={row.kind} id={row.id} plain />}</td>}
               </tr>
             ))}

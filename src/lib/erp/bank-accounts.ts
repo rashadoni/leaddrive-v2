@@ -53,7 +53,7 @@ export interface BankAccountRow {
   updatedAt: string
 }
 
-export type BankAccountField = "legalEntityId" | "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "closedOn"
+export type BankAccountField = "legalEntityId" | "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "closedOn" | "currency"
 /** The first thing wrong with an account, by its field; null — nothing. */
 export function bankAccountProblem(input: Pick<BankAccountInput, "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "openedOn" | "closedOn">): { field: BankAccountField; problem: string } | null {
   const problem = ourBankAccountProblem({ ...emptyOurBankAccount(BOOKS_CURRENCY), bankName: input.bankName, bankCode: input.bankCode, swiftCode: input.swiftCode, accountNumber: input.accountNumber })

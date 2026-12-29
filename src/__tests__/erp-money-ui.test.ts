@@ -140,7 +140,7 @@ describe("«Pulun ayarları»", () => {
     // The deposit account of VAT is called what it is, not by its bank.
     expect(text("account-vat")).toContain(w.vatDeposit)
     expect(text("account-vat")).toContain(w.onlyVat)
-    expect(text("account-usd")).toContain(w.otherCurrency.replace("{currency}", "USD"))
+    expect(text("account-usd")).toContain(w.inCurrency.replace("{currency}", "USD"))
     expect(text("account-nobody")).toContain(w.whose)
     expect(at("accounts-file").getAttribute("href")).toBe("/warehouse/file-load?catalog=bankAccounts")
   })

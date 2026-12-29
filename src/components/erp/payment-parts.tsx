@@ -32,6 +32,7 @@ export const OPERATION_DRAWING: Record<MoneyOperation, readonly [PictureFolder, 
   customer_payment: ["accounting", "in"], supplier_refund: ["accounting", "refund"], other_settlement: ["warehouse", "party"], from_own_account: ["accounting", "swap"], cash_deposit: ["accounting", "cash"], other_in: ["accounting", "in"],
   supplier_payment: ["warehouse", "receive"], customer_refund: ["accounting", "refund"], tax: ["accounting", "tax"], own_transfer: ["accounting", "swap"], cash_withdrawal: ["accounting", "cash"], bank_fee: ["accounting", "fee"],
   other_out: ["accounting", "other"], from_bank: ["accounting", "bank"], to_bank: ["accounting", "bank"], accountable_given: ["accounting", "accountable"], accountable_back: ["accounting", "accountable"],
+  currency_buy: ["accounting", "currency"], currency_sell: ["accounting", "currency"],
 }
 
 /** «Вид операции» as the program calls it: two of them the cash desk names its own way (rule D-12). */

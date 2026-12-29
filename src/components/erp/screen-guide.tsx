@@ -63,6 +63,7 @@ export const GUIDES = {
   // Card 047d: the wages «Кадры» have written.
   wages: ["kabinet/team", "kabinet/pay", "production"],
   // Card 047i: money given, the receipts, the rest.
+  currency: ["accounting/currency", "receive", "accounting/pay"],
   accountable: ["accounting/accountable", "accounting/spent-other", "accounting/cash"],
   // Card 047h: a thing taken into the books, its wear, its end.
   assets: ["accounting/asset-vehicle", "count", "writeoff"],
