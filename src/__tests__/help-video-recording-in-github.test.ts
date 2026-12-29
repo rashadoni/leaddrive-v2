@@ -377,8 +377,8 @@ describe("who films what", () => {
   // Equipment, money at the staff, currency, customs, profit, a company without VAT, the deposit account (ERP cards 047h–047n).
   it("films the later parts of the books, each with what it needs beyond them", async () => {
     const lessons = Object.keys((await import("../../video/scenarios/accounting-more.mjs")).default)
-    expect(lessons).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency", "accounting-landed", "accounting-profit", "accounting-vat-deposit", "accounting-no-vat"])
-    expect(filmPlan(lessons.join(" "), "az").include.map((one) => one.lessons)).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency accounting-landed", "accounting-profit accounting-vat-deposit", "accounting-no-vat"])
+    expect(lessons).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency", "accounting-landed", "accounting-profit", "accounting-forms", "accounting-vat-deposit", "accounting-no-vat"])
+    expect(filmPlan(lessons.join(" "), "az").include.map((one) => one.lessons)).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency accounting-landed", "accounting-profit accounting-forms accounting-vat-deposit", "accounting-no-vat"])
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('node scripts/help-video/accounting-more-film-seed.mjs "$SITE" "$more"')
   })
 
