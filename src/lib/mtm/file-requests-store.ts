@@ -455,8 +455,8 @@ export async function openOwnFilePhoto(self: AttendanceSelf, side: FilePhotoSide
   })
   return { bytes: await readEmployeeFileBytes(organizationId, file.key), mimeType: file.mime }
 }
-/** All of it to HR; the first question that is not answered is named instead. */
-export async function sendOwnFileAnswers(self: AttendanceSelf, now = new Date()): Promise<OwnFileRequest> {
+/** All of it to HR; the first question that is not answered is named instead. `quiet` — the invented people of the demonstration company: HR are not told. */
+export async function sendOwnFileAnswers(self: AttendanceSelf, now = new Date(), { quiet = false }: { quiet?: boolean } = {}): Promise<OwnFileRequest> {
   const { organizationId, agentId } = self
   const sent = await prisma.$transaction(async (tx: Tx) => {
     const { today, dossier } = await own(tx, self, now), row = await ownRow(tx, self), { inside, answered } = read(organizationId, row, today, dossier), left = known(row.questions).find((question) => !answered.includes(question))
@@ -467,7 +467,7 @@ export async function sendOwnFileAnswers(self: AttendanceSelf, now = new Date())
     const card = await tx.mtmAgent.findFirstOrThrow({ where: { organizationId, id: agentId }, select: { name: true, userId: true } })
     return { view: ownView(organizationId, written, today, dossier), managers: await personnelManagerIds(tx, organizationId, card.userId), name: card.name, id: row.id, change: row.origin === "self" }
   })
-  if (sent.managers.length) await tellManagers(organizationId, sent).catch((error: unknown) => console.error("[file requests] notice:", error instanceof Error ? error.name : typeof error))
+  if (sent.managers.length && !quiet) await tellManagers(organizationId, sent).catch((error: unknown) => console.error("[file requests] notice:", error instanceof Error ? error.name : typeof error))
   return sent.view
 }
 /** «Nəsə dəyişib?» — a request the person opens themselves, about one thing. */

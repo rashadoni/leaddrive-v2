@@ -361,7 +361,7 @@ export function MeSection({ panel, onFile }: { panel: KabinetPanel; /** The ques
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionDocument")}</h4>
+            <h4 className="kb-h">{d("tabs.person")}</h4>
             <dl className="kb-facts">
               <Fact label={d("legalName")} value={person.legalName} />
               <Fact label={d("birthDate")} value={day(person.birthDate)} />
@@ -372,7 +372,7 @@ export function MeSection({ panel, onFile }: { panel: KabinetPanel; /** The ques
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionFamily")}</h4>
+            <h4 className="kb-h">{d("tabs.family")}</h4>
             <dl className="kb-facts">
               <Fact label={d("maritalStatus")} value={pick("marital", family.maritalStatus)} />
               {family.members.map((member, index) => <Fact key={index} label={d(`relations.${member.relation}` as never)} value={`${member.name}${member.birthDate ? ` · ${day(member.birthDate)}` : ""}`} />)}
@@ -387,7 +387,7 @@ export function MeSection({ panel, onFile }: { panel: KabinetPanel; /** The ques
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionContract")}</h4>
+            <h4 className="kb-h">{d("tabs.contract")}</h4>
             <dl className="kb-facts">
               <Fact label={d("contractNumber")} value={contract.number} />
               <Fact label={d("signedOn")} value={day(contract.signedOn)} />

@@ -15,6 +15,9 @@
 import { z } from "zod"
 import { normaliseFin } from "@/lib/contacts/person-document"
 
+/** The questionnaire (file-questions.ts) reads a FİN with the same rule. */
+export { normaliseFin }
+
 export const DOSSIER_DOC_KINDS = ["id_card", "residence_permit", "passport"] as const
 export const DOSSIER_GENDERS = ["female", "male"] as const
 export const DOSSIER_MARITAL = ["single", "married", "divorced", "widowed"] as const

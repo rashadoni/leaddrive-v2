@@ -6,7 +6,7 @@
  * to ask («all», or a card's id), `request=` whose answers — so «Back» goes back and a notice opens the right one.
  * Rules: src/lib/mtm/file-questions.ts.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft } from "lucide-react"
@@ -33,25 +33,28 @@ export function MtmAttendanceFiles() {
   const [page, setPage] = useState<FileRequestsPage | null>(null), [failed, setFailed] = useState(false), [said, setSaid] = useState<Said>(null)
   const load = useCallback(async () => { const answer = await askJson(API); if (answer.ok) { setPage(answer.data as FileRequestsPage); setFailed(false) } else setFailed(true) }, [])
   useEffect(() => { void load() }, [load])
+  // The page scrolls inside the shell, not in the window: what opens is shown from its top.
+  const top = useRef<HTMLDivElement | null>(null), toTop = useCallback(() => { window.setTimeout(() => top.current?.scrollIntoView?.({ block: "start" }), 0) }, [])
   const go = useCallback((place: Place, words: Said = null) => {
     window.history.pushState(null, "", `${pathname}?${new URLSearchParams({ tab: "files", ...place } as Record<string, string>)}`)
-    setSaid(words); window.scrollTo?.({ top: 0 })
-  }, [pathname])
+    setSaid(words); toTop()
+  }, [pathname, toTop])
   const ask = params.get("ask"), topic = FILE_TOPICS.find((one) => one === params.get("topic")) ?? null, request = params.get("request")
   const back = <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-muted-foreground hover:text-foreground" data-testid="files-back" onClick={() => { void load(); go({}) }}><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("backToList")}</button>
 
   if (failed) return <Notice tone="error" testId="files-failed">{t("loadFailed")} <button type="button" className="font-semibold underline" onClick={() => void load()}>{t("retry")}</button></Notice>
   if (!page) return <p role="status" className="text-muted-foreground">{t("loading")}</p>
-  return <div className="@container space-y-4" data-testid="files-page">
+  return <div ref={top} className="@container scroll-mt-20 space-y-4" data-testid="files-page">
     {request ? <>{back}<Check key={request} id={request} onDone={(words) => { void load(); go({}, words) }} /></>
-      : ask ? <>{back}<Ask key={`${ask}:${topic}`} page={page} only={ask === "all" ? null : ask} topic={topic} onSent={() => void load()} onDone={() => go({})} /></>
+      : ask ? <>{back}<Ask key={`${ask}:${topic}`} page={page} only={ask === "all" ? null : ask} topic={topic} onSent={() => { void load(); toTop() }} onDone={() => go({})} /></>
       : <>{said ? <Notice tone={said.tone} testId="files-said">{said.text}</Notice> : null}<Home page={page} go={go} reload={load} onSaid={setSaid} /></>}
   </div>
 }
 
 function useSlips() {
-  const q = useTranslations("fileQuestions")
-  return (missing: readonly FileTopic[]) => missing.map((topic) => q(`topics.${topic}`).toLocaleLowerCase()).join(", ")
+  const q = useTranslations("fileQuestions"), locale = useLocale()
+  // «Whom to call in an emergency» is a question; in a list of what is missing it is the contact.
+  return (missing: readonly FileTopic[]) => missing.map((topic) => q(topic === "emergency" ? "questions.emergency" : `topics.${topic}`).toLocaleLowerCase(locale)).join(", ")
 }
 /** The words that go to somebody without the app: HR send them from their own WhatsApp. */
 function useLetter(slug: string) {
@@ -118,7 +121,7 @@ function Ask({ page, only, topic, onSent, onDone }: { page: FileRequestsPage; on
     // One person asked on purpose is asked for what was chosen; of many, each only for what their file lacks.
     const answer = await askJson(API, "POST", { topics, agentIds: people, days, again: !!one })
     setBusy(false)
-    if (answer.ok) { setMade(answer.data as Asked); onSent(); window.scrollTo?.({ top: 0 }) } else setFailed(t("failed"))
+    if (answer.ok) { setMade(answer.data as Asked); onSent() } else setFailed(t("failed"))
   }
   if (made) return <Sent made={made} letter={letter} onDone={onDone} />
   if (only && !one) return <Notice tone="error" testId="files-ask-missing">{t("missing")}</Notice>

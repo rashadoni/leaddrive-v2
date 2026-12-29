@@ -236,6 +236,7 @@ textarea.kb-input { resize: vertical; }
 /* «Şəxsi məlumatlarım»: one question on the page, as on a phone. */
 .kb-today-wide { grid-column: 1 / -1; }
 .kb-file-page { max-width: 600px; }
+.kb-file { scroll-margin-top: 84px; }
 .kb-file, .kb-file > form { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .kb-file-card { display: grid; gap: 12px; padding: 20px; color: var(--mw-text); font-size: 15.5px; line-height: 1.45; }
 .kb-file-card > .mw-ico { justify-self: start; }
@@ -266,7 +267,7 @@ textarea.kb-input { resize: vertical; }
 .kb-field[data-wrong] .kb-error, .kb-file-card .kb-error { margin: 0; font-size: 14px; }
 .kb-file-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .kb-file-shots > :only-child { grid-column: 1 / -1; }
-.kb-file-shot { display: grid; justify-items: center; align-content: center; gap: 8px; height: 100%; min-height: 148px; padding: 12px 8px; border: 2px dashed var(--mw-line-strong); border-radius: 16px; background: var(--mw-row); text-align: center; cursor: pointer; }
+.kb-file-shot { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 148px; padding: 12px 8px; border: 2px dashed var(--mw-line-strong); border-radius: 16px; background: var(--mw-row); text-align: center; cursor: pointer; }
 .kb-file-shot:hover, .kb-file-shot:focus-within { border-color: var(--mw-accent); }
 .kb-file-shot[data-kept] { border-style: solid; border-color: #15803d; padding: 6px 6px 10px; }
 .kb-file-shot[data-wrong] { border-color: #dc2626; }

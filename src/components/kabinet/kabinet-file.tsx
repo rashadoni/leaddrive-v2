@@ -187,11 +187,11 @@ function Question({ question, request, draft, problem, busy, onChange, onPhoto }
     return <Field key={key} id={id} label={label} hint={over.hint} problem={bad}>{over.rows ? <textarea {...props} rows={over.rows} onChange={(event) => onChange({ [key]: event.target.value })} /> : <input {...props} inputMode={over.mode} onChange={(event) => onChange({ [key]: event.target.value })} />}</Field>
   }
   const day = (key: string, label: string, hint?: string) => <Field key={key} id={`kf-${key}`} label={label} hint={hint} problem={wrong(key)}><DatePartsInput id={`kf-${key}`} value={text(draft, key)} invalid={!!wrong(key)} onChange={(value) => onChange({ [key]: value })} testId={`kabinet-file-${key}`} /></Field>
-  const chips = <T extends string>(key: string, values: readonly T[], label: (value: T) => string, over: { value?: T | null; onPick?: (value: T) => void } = {}) => <div><div className="kb-chips kb-file-chips" role="group" data-testid={`kabinet-file-${key}`}>{values.map((value) => <button key={value} type="button" className="kb-chip" aria-pressed={(over.value === undefined ? draft[key] : over.value) === value} onClick={() => (over.onPick ?? ((one: T) => onChange({ [key]: one })))(value)}>{label(value)}</button>)}</div>{wrong(key) && <p className="kb-error" role="alert">{wrong(key)}</p>}</div>
+  const chips = <T extends string>(key: string, values: readonly T[], label: (value: T) => string, over: { value?: T | null; onPick?: (value: T) => void } = {}) => <div><div className="kb-chips kb-file-chips" role="group" data-testid={`kabinet-file-${key}-choice`}>{values.map((value) => <button key={value} type="button" className="kb-chip" aria-pressed={(over.value === undefined ? draft[key] : over.value) === value} onClick={() => (over.onPick ?? ((one: T) => onChange({ [key]: one })))(value)}>{label(value)}</button>)}</div>{wrong(key) && <p className="kb-error" role="alert">{wrong(key)}</p>}</div>
 
   if (question === "photos") {
     const kind = (draft.docKind as FileDocKind | undefined) ?? request.docKind
-    return <><div className="kb-file-shots">{photoSides(kind).map((side) => <PhotoSlot key={side} side={side} label={kind === "passport" ? q("sides.passport") : q(`sides.${side}`)} kept={!!request.photos[side]} stamp={request.photos} busy={busy} problem={wrong(side)} onPick={(file) => onPhoto(side, file)} />)}</div>
+    return <><div className="kb-file-shots">{photoSides(kind).map((side) => <PhotoSlot key={side} side={side} label={kind === "passport" ? q("sides.passport") : q(`sides.${side}`)} kept={!!request.photos[side]} stamp={request.photos} busy={busy} wrong={problem?.field === side} onPick={(file) => onPhoto(side, file)} />)}</div>{(["front", "back"] as const).map((side) => (wrong(side) ? <p key={side} className="kb-error" role="alert">{q(`sides.${kind === "passport" ? "passport" : side}`)}: {wrong(side)}</p> : null))}
       <p className="kb-label">{t("documentKind")}</p>{chips("docKind", ["id_card", "residence_permit", "passport"] as const, (value) => d(`docKinds.${value}`), { value: kind })}</>
   }
   if (question === "name") return <>{field("legalName", t("legalName"), { auto: "name" })}{day("birthDate", t("birthDate"))}</>
@@ -221,14 +221,14 @@ function Field({ id, label, hint, problem, children }: { id: string; label: stri
 }
 
 /** One side of the document: the phone asks itself whether to take the picture or to choose one. */
-function PhotoSlot({ side, label, kept, stamp, busy, problem, onPick }: { side: FilePhotoSide; label: string; kept: boolean; stamp: unknown; busy: boolean; problem: string | null; onPick: (file: File) => void }) {
+function PhotoSlot({ side, label, kept, stamp, busy, wrong, onPick }: { side: FilePhotoSide; label: string; kept: boolean; stamp: unknown; busy: boolean; wrong: boolean; onPick: (file: File) => void }) {
   const t = useTranslations("kabinet.file"), [shown, setShown] = useState(0)
   // The address is the same after a retake; the picture is not.
   useEffect(() => { setShown((value) => value + 1) }, [stamp])
-  return <div><label className="kb-file-shot" data-kept={kept || undefined} data-wrong={problem ? true : undefined}><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} aria-label={label} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onPick(file) }} data-testid={`kabinet-file-photo-${side}`} />
+  return <label className="kb-file-shot" data-kept={kept || undefined} data-wrong={wrong || undefined}><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} aria-label={label} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onPick(file) }} data-testid={`kabinet-file-photo-${side}`} />
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {kept ? <img src={`${KABINET_API}/file-request/photo?side=${side}&v=${shown}`} alt={t("photoAlt", { side: label })} /> : <Picture name="file/camera" size={34} />}
-    <span className="kb-file-shot-text"><b>{label}</b><small>{busy ? t("photoSending") : t(kept ? "photoAgain" : "photoTake")}</small></span></label>{problem && <p className="kb-error" role="alert">{problem}</p>}</div>
+    <span className="kb-file-shot-text"><b>{label}</b><small>{busy ? t("photoSending") : t(kept ? "photoAgain" : "photoTake")}</small></span></label>
 }
 
 /** Where on the card the two numbers are. A drawing of nobody's document. */

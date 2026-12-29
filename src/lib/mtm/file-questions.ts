@@ -13,10 +13,9 @@
  *
  * Pure: src/lib/mtm/file-requests-store.ts seals, reads and writes.
  */
-import { normaliseFin } from "@/lib/contacts/person-document"
-import { ibanValid } from "@/lib/clm/requisites-read"
+import { ibanValid } from "@/lib/iban"
 import {
-  DOSSIER_DOC_KINDS, DOSSIER_EDUCATION_LEVELS, DOSSIER_MARITAL, DOSSIER_MAX_MEMBERS, DOSSIER_MILITARY, maskedSecret,
+  DOSSIER_DOC_KINDS, DOSSIER_EDUCATION_LEVELS, DOSSIER_MARITAL, DOSSIER_MAX_MEMBERS, DOSSIER_MILITARY, maskedSecret, normaliseFin,
   type DossierEducation, type EmployeeDossier,
 } from "@/lib/mtm/employee-dossier"
 
