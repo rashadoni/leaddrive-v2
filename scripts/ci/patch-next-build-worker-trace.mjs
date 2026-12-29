@@ -29,8 +29,18 @@
  * this makes it `false`. The worker then keeps no copy of its spans and
  * returns `debugTraceEvents: []`. In the parent those events only feed
  * `recordTraceEvents`, i.e. the .next/trace debug file; no build output reads
- * them. `buildTraceContext` — output file tracing for the standalone bundle —
- * is not touched.
+ * them.
+ *
+ * `buildTraceContext` crossed the same limit by itself on 2026-12-29: at 2,822
+ * routes the worker threw the same RangeError six minutes into the build, and
+ * the step stood still. Nearly all of it was `entriesTrace.depModArray`, the
+ * list of every module the entries reach, where a route is named by its whole
+ * next-app-loader request — the ~100 KB query again, and it grows with the
+ * number of routes too. Nothing reads that list any more: it was for the
+ * removed `turbotrace`; collect-build-traces.js, which writes the standalone
+ * bundle's file lists, takes only `chunksTrace`. So the worker leaves it out,
+ * says how long its answer is, and an answer that does not fit into one string
+ * is an error with a name instead of a build that waits for ever.
  *
  * Two more changes, for the memory the server compiler ends with. Measured
  * 2026-12-24 in GitHub Actions at 2,522 routes: 3.6 GiB of live heap after the
@@ -101,6 +111,11 @@ const PREMISES = [
     "the worker no longer returns getTraceEvents() as debugTraceEvents",
   ],
   [
+    "dist/build/collect-build-traces.js",
+    "entryNameFilesMap } = (buildTraceContext == null ? void 0 : buildTraceContext.chunksTrace) || {}",
+    "collect-build-traces no longer takes its lists from chunksTrace",
+  ],
+  [
     "dist/trace/trace.js",
     "shouldSaveTraceEvents = state.shouldSaveTraceEvents;",
     "initializeTraceState no longer reads shouldSaveTraceEvents",
@@ -111,6 +126,35 @@ const PREMISES = [
     "spans are no longer kept only when shouldSaveTraceEvents is set",
   ],
 ]
+
+// The end of workerMain in the worker: the list nobody reads is dropped, and the answer is measured.
+const WORKER = "dist/build/webpack-build/impl.js"
+const ANSWER = [
+  [
+    "            result.buildTraceContext.entriesTrace.depModArray = depModArray;",
+    `            delete result.buildTraceContext.entriesTrace.depModArray; ${MARKER}`,
+  ],
+  [
+    `    return {
+        ...result,
+        debugTraceEvents: (0, _trace.getTraceEvents)()
+    };`,
+    `    const answer = {
+        ...result,
+        debugTraceEvents: (0, _trace.getTraceEvents)()
+    };
+    let length;
+    try {
+        length = JSON.stringify(answer).length;
+    } catch (error) {
+        throw new Error(\`the result of the \${workerData.compilerName} compiler does not fit into one string (\${error.message}): see scripts/ci/patch-next-build-worker-trace.mjs\`);
+    }
+    console.log(\`  \${workerData.compilerName} compiler: its result is \${length} characters of 536870888\`);
+    return answer; ${MARKER}`,
+  ],
+]
+// Whoever reads the list again must get it back.
+const LIST_READERS = ["dist/build/collect-build-traces.js", "dist/build/webpack-build/index.js"]
 
 function refuse(message) {
   console.error(`::error::${NAME}: ${message}`)
@@ -168,6 +212,20 @@ for (const [file, text, meaning] of PREMISES) {
   if (!source.includes(text)) refuse(`next ${version}: ${meaning} (${file})`)
 }
 
+for (const file of LIST_READERS) {
+  if (readFileSync(path.join(nextDir, file), "utf8").includes("depModArray")) refuse(`next ${version}: ${file} reads entriesTrace.depModArray, which this patch drops`)
+}
+const workerFile = path.join(nextDir, WORKER)
+const workerSource = readFileSync(workerFile, "utf8")
+const workerPatched = ANSWER.every(([, after]) => occurrences(workerSource, after) === 1)
+if (!workerPatched) {
+  for (const [before] of ANSWER) {
+    if (occurrences(workerSource, before) !== 1) {
+      refuse(`expected «${before.trim().split("\n")[0]}» exactly once in ${workerFile}, found ${occurrences(workerSource, before)}: the worker's answer is no longer put together the way this patch knows`)
+    }
+  }
+}
+
 const target = path.join(nextDir, "dist/build/webpack-build/index.js")
 const source = readFileSync(target, "utf8")
 const unpatched = occurrences(source, NEEDLE)
@@ -188,6 +246,12 @@ if (unpatched === 0 && patched === 1) {
   console.log("  - shouldSaveTraceEvents: true")
   console.log(`  + shouldSaveTraceEvents: false ${MARKER}`)
   console.log("  The worker now returns debugTraceEvents: [] instead of every span over IPC.")
+}
+if (workerPatched) {
+  console.log(`${NAME}: already patched — ${workerFile}`)
+} else {
+  writeFileSync(workerFile, ANSWER.reduce((text, [before, after]) => text.replace(before, () => after), workerSource))
+  console.log(`${NAME}: patched ${workerFile} — the list of every module stays in the worker, and its answer is measured`)
 }
 shareTracedFiles()
 shortenNames()
