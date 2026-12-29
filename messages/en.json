@@ -47629,6 +47629,26 @@
           "name": "VAT of the advance",
           "short": "VAT of the advance",
           "means": "from the deposit account"
+        },
+        "goodsIn": {
+          "name": "Money for the goods",
+          "short": "goods",
+          "means": "to the bank account"
+        },
+        "vatIn": {
+          "name": "The VAT came",
+          "short": "VAT",
+          "means": "to the deposit account"
+        },
+        "goodsInAhead": {
+          "name": "Customer advance for the goods",
+          "short": "advance",
+          "means": "to the bank account"
+        },
+        "vatInAhead": {
+          "name": "VAT of the advance",
+          "short": "VAT of the advance",
+          "means": "to the deposit account"
         }
       },
       "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted.",
@@ -48969,7 +48989,8 @@
         "chooseDocument": "Choose the document",
         "depositAccount": "VAT deposit account",
         "employee": "Accountable person",
-        "chooseEmployee": "Choose"
+        "chooseEmployee": "Choose",
+        "vatToDeposit": "VAT comes to the deposit account"
       },
       "contractNamed": "Contract {name}",
       "ratesRight": "Yes, the rates are right",
@@ -49008,7 +49029,21 @@
         "short": "The deposit account is short of {sum}",
         "shortText": "Fill the account first, or post the payment as it is. If you fill it, this payment waits as a draft.",
         "fill": "Fill it: {sum}",
-        "hint": "18/118 of the payment always leaves the deposit account. Change the sum and the division changes too."
+        "hint": "18/118 of the payment always leaves the deposit account. Change the sum and the division changes too.",
+        "in": {
+          "title": "Which account did the money come to?",
+          "two": {
+            "name": "Goods to the bank account, VAT to the deposit one",
+            "text": "The program divides the sum itself"
+          },
+          "one": {
+            "name": "All of it to one account",
+            "text": "The VAT came to the bank account too"
+          },
+          "noVat": "There is no VAT in this sum: nothing comes to the deposit account.",
+          "sayVat": "Say above whether there is VAT in this sum, and the program divides the money.",
+          "hint": "The VAT of this payment comes to the deposit account, the rest to the bank account. Change the sum or the VAT, and the division changes too."
+        }
       },
       "vatFrom": "VAT from:",
       "vatToTake": "VAT that can be taken off",
@@ -49017,7 +49052,9 @@
       "noDeposit": "The VAT deposit account is not entered yet.",
       "fromDepositAccount": "{sum} will leave account {account}",
       "whichEmployee": "To whom?",
-      "whichEmployeeBack": "Who brought it back?"
+      "whichEmployeeBack": "Who brought it back?",
+      "vatTo": "VAT to this account:",
+      "toDepositAccount": "{sum} comes to account {account}"
     },
     "advance": {
       "paidUs": "The customer paid ahead",

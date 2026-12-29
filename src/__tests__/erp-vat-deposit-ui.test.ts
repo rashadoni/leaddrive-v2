@@ -31,7 +31,7 @@ import { SUPPLIED_CASH_ITEMS } from "@/lib/erp/cash-flow-items"
 import { parseSupply } from "@/lib/erp/chart"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
 import type { MoneyKind } from "@/lib/erp/money-documents"
-import { depositShare, partOn, takesFromDeposit } from "@/lib/erp/payments"
+import { depositShare, partOn, throughDeposit } from "@/lib/erp/payments"
 import { takesWriteoff, writeoffLines } from "@/lib/erp/vat-writeoff"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -188,7 +188,7 @@ describe("a payment from two accounts", () => {
       await press(kind)
       expect([plain("from-account"), plain("from-deposit")]).toEqual([expect.stringContaining("1 525,42 ₼"), expect.stringContaining("274,58 ₼")])
     }
-    expect([["11800"], ["1800"], ["100"], ["118", "100"], ["0.03"]].map((sums) => depositShare(sums.map((amount) => ({ amount }))))).toEqual(["1800.00", "274.58", "15.25", "33.25", "0.00"])
+    expect([["11800"], ["1800"], ["100"], ["118", "100"], ["0.03"]].map((sums) => depositShare("supplier_payment", sums.map((amount) => ({ amount }))))).toEqual(["1800.00", "274.58", "15.25", "33.25", "0.00"])
     const one = { kind: "bank_out" as const, operation: "supplier_payment", vatFromDeposit: true, otherBankAccountId: "dep", amount: "11800.00" }
     expect([partOn("kb", one, [{ amount: "11800" }]), partOn("dep", one, [{ amount: "11800" }]), partOn("kb", { ...one, vatFromDeposit: false }, [{ amount: "11800" }])]).toEqual(["10000.00", "1800.00", "11800.00"])
   })
@@ -215,7 +215,7 @@ describe("a payment from two accounts", () => {
     respond = money({ start: { ...START, accounts: [account("kb")] } })
     await openPayment(KOFE)
     expect(find("payment-ways")).toBeNull()
-    expect([["bank_out", "supplier_payment", true], ["bank_out", "supplier_payment", false], ["bank_out", "tax", true], ["cash_out", "supplier_payment", true], ["bank_in", "customer_payment", true]].map(([kind, operation, vatFromDeposit]) => takesFromDeposit({ kind, operation, vatFromDeposit } as Parameters<typeof takesFromDeposit>[0]))).toEqual([true, false, false, false, false])
+    expect([["bank_out", "supplier_payment", true], ["bank_out", "supplier_payment", false], ["bank_out", "tax", true], ["cash_out", "supplier_payment", true], ["bank_in", "customer_payment", true]].map(([kind, operation, vatFromDeposit]) => throughDeposit({ kind, operation, vatFromDeposit } as Parameters<typeof throughDeposit>[0]))).toEqual([true, false, false, false, true])
     await again()
     sheet()
     respond = money()
@@ -228,6 +228,36 @@ describe("a payment from two accounts", () => {
     await choose("line-vatKind-1", "vat18")
     await press("command-post")
     expect(sent()!.body).toMatchObject({ vatFromDeposit: true, vatPayment: true, vatDue: false, otherBankAccountId: "dep" })
+  })
+
+  it("u3-D-31a: of a buyer's money the same is asked the other way round — its VAT comes to the deposit account, as much as the payment names", async () => {
+    const OF = { ...contract, kind: "customer" }, SALE = { ...RECEIPT, kind: "sale" }
+    const incoming = money()
+    respond = (call) => (call.url.includes("/payments/open") ? ok({ ...OPEN, debts: [{ ...OPEN.debts[0], document: SALE }], contracts: [OF], toTake: null }) : incoming(call))
+    await openPayment("operation=customer_payment&counterparty=kofe&name=Kofe", "ru", "new", "bank_in")
+    await type("payment-amount", "11800")
+    expect([plain("payment-ways").startsWith("Куда пришли деньги?"), pressed("way-one"), find("way-places")]).toEqual([true, "true", null])
+    // Without a rate there is no VAT to come: the page asks for it, and divides as soon as it is chosen.
+    await press("way-two")
+    expect([plain("way-no-vat").startsWith("Ответьте выше"), find("way-places")]).toEqual([true, null])
+    await press("vat-exempt")
+    expect([plain("way-no-vat").startsWith("В этой сумме НДС нет"), find("way-places")]).toEqual([true, null])
+    await press("vat-vat18")
+    expect([find("way-no-vat"), plain("from-account"), plain("from-deposit"), find("deposit-short")]).toEqual([null, expect.stringMatching(/71 340,50 → 81 340,50 ₼.*10 000,00 ₼/), expect.stringMatching(/4 000,00 → 5 800,00 ₼.*1 800,00 ₼/), null])
+    expect([plain("deposit-hint").startsWith("На депозитный приходит НДС этого платежа"), plain("paper-deposit")]).toEqual([true, "НДС на этот счёт: Депозитный счёт НДС"])
+    await press("payment-next")
+    expect(plain("fact-place")).toMatch(/Куда пришли деньги\?.*10 000,00 ₼.*1 800,00 ₼/)
+    await press("payment-post")
+    expect(sent()!.body).toMatchObject({ post: true, operation: "customer_payment", bankAccountId: "kb", otherBankAccountId: "dep", vatFromDeposit: true })
+    // The program's form: its own tick, and «Сумма НДС» written by hand is what comes.
+    await again()
+    sheet()
+    await openPayment("operation=customer_payment&counterparty=kofe&name=Kofe", "ru", "new", "bank_in")
+    await type("sheet-amount", "1180")
+    await choose("line-vatKind-1", "vat18")
+    await press("sheet-vatFromDeposit")
+    await type("line-vatAmount-1", "150")
+    expect([at("sheet-vatFromDeposit").parentElement!.textContent, plain("sheet-deposit-share")]).toEqual(["Поступление НДС на депозитный счёт", "на счёт 224.04.1 придёт 150,00 ₼"])
   })
 
   it("u3-D-31v: a posted payment shows both accounts and its two entries in words", async () => {

@@ -19,7 +19,7 @@ import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math
 import { documentDateText, isReturnKind, LANDED_KIND } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
-import { isBank } from "@/lib/erp/payments"
+import { isBank, mayDivide } from "@/lib/erp/payments"
 import type { SettlementGlance } from "@/lib/erp/payments-store"
 import { foldWallText } from "@/lib/module-wall"
 import { cn } from "@/lib/utils"
@@ -81,7 +81,7 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
       <p>{operationName(kind, operation)}</p>
       {(form.counterpartyName || form.personName) && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName || form.personName}</Said></p>}
       <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && !divided && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
-      {divided && <p data-testid="paper-deposit">{t("vatFrom")} <Said>{placeName(form.otherBankAccountId ?? "-") || "—"}</Said></p>}
+      {divided && <p data-testid="paper-deposit">{t(into ? "vatTo" : "vatFrom")} <Said>{placeName(form.otherBankAccountId ?? "-") || "—"}</Said></p>}
       {form.paperNumber && <p>{t("bankPaper")} <Said>{[form.paperNumber, form.paperDate && form.paperDate.split("-").reverse().join(".")].filter(Boolean).join(", ")}</Said></p>}
       {repaid.length > 0 && settles && settles !== "other" && (
         <table className="mt-3 w-full border-collapse"><tbody>{repaid.map((one) => {
@@ -216,7 +216,7 @@ export function AccountPills({ work, field, without }: { work: PaymentWork; fiel
     </>
   )
 }
-/** One of our accounts and what of the payment leaves it: before and after. */
+/** One of our accounts and what of the payment goes through it: before and after. */
 export function PlaceShare({ part, name, amount, before, after, testId }: { part: "goods" | "vat"; name: string; amount: string; before?: string; after?: string; testId?: string }) {
   const t = useTranslations("erpWork.payment.ways")
   return (
@@ -235,15 +235,17 @@ export function PlaceShare({ part, name, amount, before, after, testId }: { part
 /**
  * «Hansı hesabdan ödəyirik?» (card 040a, rules D-30–D-31b): the whole sum from one account, or its VAT from the deposit one. One account stands
  * by itself, as in the program; an organization without a deposit account is not asked. What is short there does not keep the payment (rule D-36).
+ * Of a buyer's money the same is asked the other way round (card 047n, rule D-31a): the VAT the payment names came to the deposit account.
  */
 export function AccountWays({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
   const router = useRouter()
   const { kind, start, saved, form, operation, divided, deposits, places, total, busy, has } = work
   const placeName = usePlaceName(start.accounts)
-  if (kind !== "bank_out" || operation !== "supplier_payment" || (!deposits.length && !divided)) return null
+  if (!mayDivide(kind, operation) || (!deposits.length && !divided)) return null
+  const into = comesIn(kind), said = (key: string) => t(`ways.${into ? "in." : ""}${key}` as never)
   const deposit = places.find((one) => one.id === form.otherBankAccountId)
-  const short = divided && deposit?.after.startsWith("-") ? deposit.after.slice(1) : ""
+  const short = divided && !into && deposit?.after.startsWith("-") ? deposit.after.slice(1) : ""
   const fill = async () => {
     // The payment waits as a draft while the money is moved: nothing that was typed is lost.
     const card = await work.write("write")
@@ -251,12 +253,13 @@ export function AccountWays({ work }: { work: PaymentWork }) {
   }
   return (
     <section className="mt-7" data-testid="payment-ways">
-      <h2 className="mb-3 text-xl font-extrabold leading-snug">{t("ways.title")}</h2>
+      <h2 className="mb-3 text-xl font-extrabold leading-snug">{said("title")}</h2>
       <div className="grid gap-2.5 @[34rem]:grid-cols-2">
-        <Tile picture="vatacc" from="accounting" name={t("ways.two.name")} text={t("ways.two.text")} on={divided} onPress={() => work.takeFromDeposit(true)} testId="way-two" />
-        <Tile picture="bank" from="accounting" name={t("ways.one.name")} text={t("ways.one.text")} on={!divided} onPress={() => work.takeFromDeposit(false)} testId="way-one" />
+        <Tile picture="vatacc" from="accounting" name={said("two.name")} text={said("two.text")} on={divided} onPress={() => work.takeFromDeposit(true)} testId="way-two" />
+        <Tile picture="bank" from="accounting" name={said("one.name")} text={said("one.text")} on={!divided} onPress={() => work.takeFromDeposit(false)} testId="way-one" />
       </div>
       {divided && deposits.length > 1 && <div className="mt-3 flex flex-wrap gap-2" data-testid="choose-deposit">{deposits.map((one) => <Pill key={one.id} on={form.otherBankAccountId === one.id} onPress={() => work.change({ otherBankAccountId: one.id })} testId={`deposit-${one.id}`}>{`${one.bankName}, ${shortAccount(one.accountNumber)}`}</Pill>)}</div>}
+      {divided && into && isSum(total) && places.length < 2 && <p className="mt-2.5 rounded-2xl bg-primary/10 p-3.5 leading-snug" data-testid="way-no-vat">{t(form.lines.every((line) => line.vatKind) ? "ways.in.noVat" : "ways.in.sayVat")}</p>}
       {divided && isSum(total) && places.length === 2 && (
         <div className="mt-2.5 grid gap-2.5 @[40rem]:grid-cols-2" data-testid="way-places">
           {places.map((one) => <PlaceShare key={one.id} part={one.id === form.otherBankAccountId ? "vat" : "goods"} name={placeName(one.id)} amount={one.amount} before={one.before} after={one.after} testId={one.id === form.otherBankAccountId ? "from-deposit" : "from-account"} />)}
@@ -277,7 +280,7 @@ export function AccountWays({ work }: { work: PaymentWork }) {
 export function DepositHint({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment.ways")
   if (!work.divided) return null
-  return <div className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs" data-testid="deposit-hint"><Picture name="tax" from="accounting" size="sm" /><p className="min-w-0 text-sm leading-snug">{t("hint")}</p></div>
+  return <div className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-xs" data-testid="deposit-hint"><Picture name="tax" from="accounting" size="sm" /><p className="min-w-0 text-sm leading-snug">{t(comesIn(work.kind) ? "in.hint" : "hint")}</p></div>
 }
 
 /** Whether the sum that is typed reads as a number. */

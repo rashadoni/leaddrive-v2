@@ -26,7 +26,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
-import { asksParty, cashMoves, isBank, PURPOSE_MAX, takesFromDeposit, VAT_KINDS, vatDueOfParts, type PaymentCommand } from "@/lib/erp/payments"
+import { asksParty, cashMoves, isBank, PURPOSE_MAX, throughDeposit, VAT_KINDS, vatDueOfParts, type PaymentCommand } from "@/lib/erp/payments"
 import type { OwedParty, PaymentAction } from "@/lib/erp/payments-store"
 import { cn } from "@/lib/utils"
 
@@ -185,7 +185,7 @@ function ForStep({ work }: { work: PaymentWork }) {
         {chosen && <PaymentContract work={work} />}
         {chosen && (op.back || settles === "other"
           ? <><SumAndVat work={work} />{op.back && <Returned work={work} />}</>
-          : into ? <><SumAndVat work={work} /><Invoices work={work} /><VatDue work={work} /></> : <><Invoices work={work} /><AccountWays work={work} /><SumAndVat work={work} /></>)}
+          : into ? <><SumAndVat work={work} /><Invoices work={work} /><AccountWays work={work} /><VatDue work={work} /></> : <><Invoices work={work} /><AccountWays work={work} /><SumAndVat work={work} /></>)}
       </>
     )
   }
@@ -480,7 +480,7 @@ function CheckStep({ work, onGo }: { work: PaymentWork; onGo: (step: PayStep) =>
         {settles && settles !== "other" && repaid.length > 0 && fact(t("whatFor"), repaid.map((one) => { const document = documentOf(one.documentId); return <span key={`${one.documentId}-${one.debtKind}`} className="block">{one.documentId === null ? t(one.debtKind === "advance" ? "advance" : "openDebt") : document ? glance(document) : "—"}: {manat(one.amount.replace("-", ""))}</span> }), true, "fact-for")}
         {counter && work.op?.counter && fact(t(into ? "whatFrom" : "whatFor"), `${counter.code} · ${counter.name}`, true, "fact-counter")}
         {fact(t("sum"), <>{manat(total ?? "0")}{isSum(vat) && <span className="block font-normal text-muted-foreground">{t("vatOf", { sum: figure(vat) })}</span>}</>, true, "fact-sum")}
-        {divided && places.length === 2 ? fact(t("ways.title"), places.map((one) => <span key={one.id} className="flex flex-wrap justify-between gap-x-3"><span>{placeName(one.id)}</span><span className="whitespace-nowrap tabular-nums">{manat(one.amount)}</span></span>), true, "fact-place") : fact(t(form.otherBankAccountId ? "way" : isBank(kind) ? "account" : "desk"), form.otherBankAccountId ? [placeName(form.bankAccountId), placeName(form.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? form.bankAccountId : null), true, "fact-place")}
+        {divided && places.length === 2 ? fact(t(into ? "ways.in.title" : "ways.title"), places.map((one) => <span key={one.id} className="flex flex-wrap justify-between gap-x-3"><span>{placeName(one.id)}</span><span className="whitespace-nowrap tabular-nums">{manat(one.amount)}</span></span>), true, "fact-place") : fact(t(form.otherBankAccountId ? "way" : isBank(kind) ? "account" : "desk"), form.otherBankAccountId ? [placeName(form.bankAccountId), placeName(form.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? form.bankAccountId : null), true, "fact-place")}
         {fact(t("day"), day(form.date), true, "fact-day")}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3">
           <dt className="w-36 shrink-0 pt-2 text-muted-foreground max-sm:w-full max-sm:text-sm"><Label htmlFor="payment-purpose" className="text-base font-normal">{t("purposeName")}</Label></dt>
@@ -519,8 +519,8 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
   const placeName = usePlaceName(start.accounts)
   const [more, setMore] = useState(false)
   if (!saved) return null
-  /** The goods from one account, the VAT from the other: two sums of one payment (card 040a). */
-  const two = takesFromDeposit(saved) ? cashMoves(kind, saved.operation, saved, saved.amount, saved.lines) : []
+  /** The goods through one account, the VAT through the other: two sums of one payment (cards 040a, 047n). */
+  const two = throughDeposit(saved) ? cashMoves(kind, saved.operation, saved, saved.amount, saved.lines) : []
   const into = comesIn(kind), quiet = commands.filter((one): one is PaymentAction & PaymentCommand => one === "unpost" || one === "mark" || one === "unmark")
   const [folder, name] = OPERATION_DRAWING[saved.operation]
   const line = (key: string, title: string, under: string, sum: string) => <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{title}</b>{under && <span className="block break-words text-sm leading-snug text-muted-foreground">{under}</span>}</span><b className="ml-auto whitespace-nowrap text-lg tabular-nums">{manat(sum.replace("-", ""))}</b></li>
