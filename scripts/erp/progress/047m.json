@@ -1,0 +1,15 @@
+{
+ "key": "047m",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/047m-company-without-vat",
+  "taken_at": "2026-12-29",
+  "history": [
+   {
+    "date": "2026-12-29",
+    "what": "take",
+    "branch": "erp/047m-company-without-vat"
+   }
+  ]
+ }
+}
