@@ -63,7 +63,7 @@ export function MonthCloseSheet({ work, answer, month, looks }: { work: MonthWor
         </ol>
       </section>
       <p className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm" data-testid="sheet-counts">{OPERATION_STATES.map((state) => <span key={state} className="inline-flex items-center gap-1.5"><Dot state={state} /> {s(`states.${state}`)}: <b className="tabular-nums" data-testid={`count-${state}`}>{month.counts[state]}</b></span>)}</p>
-      <p className="text-sm leading-snug text-muted-foreground" data-testid="sheet-elsewhere">{s("elsewhere")}</p>
+      {!month.countsProfit && <p className="text-sm leading-snug text-muted-foreground" data-testid="sheet-elsewhere">{s("elsewhere")}</p>}
     </SettingsPage>
   )
 }

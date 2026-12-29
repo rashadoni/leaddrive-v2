@@ -44,6 +44,8 @@ export function groupOf(account: string): ResultGroup | null {
   if (/^721/.test(account)) return "office"
   return /^6/.test(account) ? "otherIn" : /^7/.test(account) ? "otherOut" : null
 }
+/** So much less: what is left after the tax. */
+export const less = (sum: string, what: string): string => money(units(sum) - units(what))
 /** The accounts whose expenses are carried article by article, as the program does. */
 export const BY_ARTICLE = /^(711|712|721)/
 
@@ -61,6 +63,21 @@ export function ladderOf(rows: readonly ResultRow[], from: string, to: string): 
     sold: money(sold), cost: money(sums.cost), markup: money(markup), selling: money(sums.selling), office: money(sums.office), otherIn: money(-sums.otherIn), otherOut: money(sums.otherOut),
     profit: money(markup - sums.selling - sums.office - sums.otherIn - sums.otherOut),
   }
+}
+
+/** What a step of the ladder is made of: an account, or an article of the expenses of selling and of the office. Told as the step is: income and expense without a sign. */
+export interface ResultPart { group: ResultGroup; account: string; article: string; sum: string }
+export function partsOf(rows: readonly ResultRow[], from: string, to: string): ResultPart[] {
+  const parts = new Map<string, { group: ResultGroup; account: string; article: string; sum: bigint }>()
+  for (const row of rows) {
+    const group = !row.closing && row.month >= from && row.month <= to ? groupOf(row.account) : null
+    if (!group) continue
+    const key = `${row.account}|${row.article}`, one = parts.get(key) ?? { group, account: row.account, article: row.article, sum: 0n }
+    // The VAT inside the revenue is taken off what was sold: it stands there with a minus.
+    one.sum += group === "revenue" || group === "otherIn" || group === "vat" ? -units(row.sum) : units(row.sum)
+    parts.set(key, one)
+  }
+  return [...parts.values()].filter((one) => one.sum !== 0n).sort((a, b) => (a.sum > b.sum ? -1 : a.sum < b.sum ? 1 : a.account < b.account ? -1 : 1)).map((one) => ({ ...one, sum: money(one.sum) }))
 }
 
 // The tax

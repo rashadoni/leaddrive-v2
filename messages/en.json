@@ -830,7 +830,8 @@
     "accountingAssets": "What cars and machines are worth, and their wear",
     "accountingAccountable": "Who holds how much, and what it went for",
     "accountingCurrency": "Dollars and euro: money, debts, the rate",
-    "accountingLanded": "Duty and delivery in the goods’ price"
+    "accountingLanded": "Duty and delivery in the goods’ price",
+    "accountingProfit": "How much was earned and the tax on it"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1517,7 +1518,8 @@
     "accountingAssets": "Equipment",
     "accountingAccountable": "Money with employees",
     "accountingCurrency": "Foreign currency",
-    "accountingLanded": "Customs and delivery"
+    "accountingLanded": "Customs and delivery",
+    "accountingProfit": "Profit and tax"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45077,6 +45079,21 @@
           "text": "Profit is counted with the duty and delivery. If some goods are sold already, their share becomes an expense when the month is closed."
         },
         "trouble": "A wrong sum? Open the paper and press “Correct”: the price of the goods is counted anew."
+      },
+      "profit": {
+        "one": {
+          "name": "Work as usual",
+          "text": "Sales, purchases, pay, rent. The profit adds up from them by itself, every day."
+        },
+        "two": {
+          "name": "See where the money went",
+          "text": "Press a line, for example “Office expenses”: you will see pay, rent and all the rest."
+        },
+        "three": {
+          "name": "Close the month",
+          "text": "The profit and the tax go into the books. The tax is counted since January: a month of loss lowers it."
+        },
+        "trouble": "Forgot an expense? Enter it on the day it happened. The month will ask to be closed again by itself."
       }
     },
     "start": {
@@ -47207,6 +47224,26 @@
           "name": "Border VAT offset",
           "short": "offset",
           "means": "taken off this month’s VAT"
+        },
+        "result_close": {
+          "name": "Income and expenses made the profit",
+          "short": "the month",
+          "means": "the accounts of income and expense begin a new month from zero"
+        },
+        "result_before": {
+          "name": "Profit of earlier years",
+          "short": "earlier years",
+          "means": "it is not of this year, and its tax is not counted here"
+        },
+        "result_tax": {
+          "name": "Profit tax",
+          "short": "tax",
+          "means": "so much was added to what is owed to the budget"
+        },
+        "result_year": {
+          "name": "Profit of the year",
+          "short": "the year",
+          "means": "the year is closed, the next one begins from zero"
         }
       },
       "budget": {
@@ -47254,7 +47291,11 @@
         "rateGain": "Income from the rate",
         "rateLoss": "Loss from the rate",
         "importVat": "VAT at the border",
-        "customs": "Settlements with the customs"
+        "customs": "Settlements with the customs",
+        "result": "Profit and loss",
+        "profitTaxCost": "Profit tax expense",
+        "profitTax": "Profit tax: owed to the budget",
+        "retained": "Profit of earlier years"
       },
       "roles": {
         "stock": "account of the goods",
@@ -47366,7 +47407,11 @@
         "exchange_loss": "Loss on exchange",
         "customs_cost": "Customs payments in the cost of goods",
         "customs_vat": "VAT paid at the customs",
-        "customs_vatTaken": "Offset of VAT paid at the customs"
+        "customs_vatTaken": "Offset of VAT paid at the customs",
+        "result_close": "Closing of income and expense accounts",
+        "result_before": "Result of earlier years",
+        "result_tax": "Profit tax",
+        "result_year": "Closing of the year"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -50702,6 +50747,11 @@
           "name": "The rate of currency",
           "text": "Money and debts in currency will stand by the rate of the last day",
           "done": "Currency stands by the last rate of the month"
+        },
+        "profit": {
+          "name": "Profit and the profit tax",
+          "text": "The income and the expenses of the month will make the profit, and the tax is counted from it",
+          "done": "The profit and the tax are in the books"
         }
       },
       "late": "A document of {day} was entered later",
@@ -50755,7 +50805,8 @@
           "cost_adjustment": "Adjustment of the cost of goods",
           "output_cost": "Closing of accounts 202",
           "wear": "Depreciation of fixed assets",
-          "rates": "Revaluation of foreign currency"
+          "rates": "Revaluation of foreign currency",
+          "profit": "Closing of accounts 711, 712, 721, groups 6 and 7. Profit tax"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
@@ -50884,7 +50935,8 @@
       },
       "see": "Look",
       "progressOf": "{month}: {done} of {total} counted",
-      "general": "General costs of the workshop"
+      "general": "General costs of the workshop",
+      "countHere": "Count it here"
     },
     "monthMoney": {
       "back": "Month close",
@@ -53176,6 +53228,156 @@
         "sourceId": "This invoice has no prices: there is nothing to divide by"
       },
       "otherCompany": "Another company"
+    },
+    "profit": {
+      "name": "Profit and tax",
+      "about": "Sales less all expenses. Counted by itself, from your documents.",
+      "titleProfit": "{month}: you earned {sum}",
+      "titleLoss": "{month}: a loss of {sum}",
+      "titleNothing": "{month}: no sales yet",
+      "afterTax": "After all expenses and the profit tax.",
+      "beforeTax": "After all expenses. The profit tax is not taken off yet.",
+      "year": {
+        "title": "{year} month by month",
+        "earlier": "Previous year",
+        "later": "Next year",
+        "earned": "earned",
+        "lost": "loss",
+        "closed": "in the books"
+      },
+      "ladder": {
+        "title": "What the profit is made of",
+        "period": "For which time",
+        "january": "Since January",
+        "press": "Press a line to see what it is made of."
+      },
+      "rows": {
+        "sold": {
+          "name": "You sold",
+          "text": "without VAT"
+        },
+        "cost": {
+          "name": "These goods cost",
+          "text": "purchase, customs, the workshop"
+        },
+        "markup": {
+          "name": "Left from sales"
+        },
+        "selling": {
+          "name": "Selling expenses",
+          "text": "sales people, delivery, advertising"
+        },
+        "office": {
+          "name": "Office expenses",
+          "text": "pay, rent, phones"
+        },
+        "otherIn": {
+          "name": "Other income",
+          "text": "currency rate, interest, goods found"
+        },
+        "otherOut": {
+          "name": "Other expenses",
+          "text": "bank, currency rate, losses, fines"
+        },
+        "profit": {
+          "name": "Profit before tax"
+        },
+        "tax": {
+          "name": "Profit tax",
+          "text": "counted since January"
+        },
+        "taxBack": {
+          "name": "Tax given back",
+          "text": "the year is weaker than it seemed"
+        },
+        "net": {
+          "name": "Net profit"
+        }
+      },
+      "inside": {
+        "vat": "VAT inside the selling price",
+        "noArticle": "No article"
+      },
+      "countedFrom": "The tax is counted here from {month}. Before that the old program counted it.",
+      "standing": {
+        "done": "In the books",
+        "doneText": "{month} is closed, the profit and the tax stand in the entries.",
+        "entries": "Show the entries",
+        "open": "{month} is not closed yet",
+        "going": "{month} is still going on",
+        "openText": "The figures are live: enter a document and they change. The profit and the tax go into the books when you close the month.",
+        "again": "Close {whom} again",
+        "againText": "Something changed after the closing: a document, an account or the rate. The profit and the tax will be counted again.",
+        "close": "Close {whom}",
+        "closeAgain": "Close {whom} again"
+      },
+      "tax": {
+        "title": "Profit tax",
+        "ofMonth": "For {month}: {sum}",
+        "back": "For {month} {sum} came back: the year is weaker",
+        "none": "No profit since January, and no tax",
+        "profit": "Profit since January",
+        "earlier": "Before the books began here",
+        "notDeducted": "Expenses that do not lower the tax",
+        "losses": "Losses of earlier years",
+        "year": "{rate} % of {base}",
+        "yearNone": "Tax since January",
+        "paid": "counted {counted}, paid {paid}",
+        "left": "Left to pay for the closed months",
+        "over": "Paid ahead",
+        "settled": "All paid",
+        "pay": "Pay",
+        "change": "Adjust the tax"
+      },
+      "note": {
+        "title": "Adjust the tax for {month}",
+        "notDeducted": "Expenses that do not lower the tax",
+        "notDeductedText": "For example, gifts or spending without papers. They stay in the books, but tax is paid on this sum.",
+        "losses": "Losses of earlier years you take this month",
+        "lossesText": "How much may be taken is for the accountant to decide.",
+        "save": "Save",
+        "cancel": "Leave as it is"
+      },
+      "begin": {
+        "title": "Count the profit tax",
+        "text": "When you close a month, the program counts the tax since January and writes the profit into the books.",
+        "from": "From which month",
+        "rate": "Rate, %",
+        "earlier": "Was the year kept in another program before?",
+        "earlierText": "The tax is counted for the whole year. Write what there was from January to {into}. If there was nothing, leave it empty.",
+        "earlierProfit": "Profit of those months",
+        "earlierTax": "Tax already counted for them",
+        "go": "Count",
+        "chief": "The chief accountant turns this on.",
+        "closed": "All months are closed for changes. Open a month first."
+      },
+      "yearEnd": {
+        "title": "End of the year",
+        "text": "When you close December, the profit of {year} goes to account {account}, and {next} begins from zero.",
+        "done": "The profit of {year} went to account {account}. {next} begins from zero."
+      },
+      "settings": {
+        "title": "Settings",
+        "says": "Counted from {from}, rate {rate} %",
+        "rate": "Rate for {year}, %",
+        "retained": "Where the profit of the year goes in December",
+        "accounts": {
+          "341": "profit of the reporting period",
+          "342": "as in the old program",
+          "343": "retained profit of earlier years"
+        },
+        "save": "Save",
+        "stop": "Stop counting the profit and the tax"
+      },
+      "problems": {
+        "sum": "Write the sum as a number, for example 1 200.50",
+        "rate": "Write the rate as a number from 0 to 100"
+      },
+      "nothing": {
+        "title": "Here you will see how much you earned",
+        "text": "Post your first sale and the figures appear by themselves. For now, an example of a furniture shop.",
+        "example": "Example: wardrobes bought for 5,000, sold for 8,000, rent 1,000"
+      }
     }
   },
   "erpSettings": {
@@ -57399,7 +57601,12 @@
       "LANDED_FIELD": "Something is missing in the paper: it is marked red.",
       "LANDED_SOURCE": "The invoice of these goods is not posted. Post it first.",
       "LANDED_WORKING": "“{name}” of this invoice is already on the books as equipment: nothing can be added to its price here.",
-      "LANDED_ON_INVOICE": "Customs or delivery stands on this invoice (No. {number}). Take it out of the price first."
+      "LANDED_ON_INVOICE": "Customs or delivery stands on this invoice (No. {number}). Take it out of the price first.",
+      "PROFIT_COUNTED": "The profit and the tax are counted here already. Refresh the page.",
+      "PROFIT_NOT_COUNTED": "The profit and the tax are not counted here yet.",
+      "PROFIT_MONTH": "This month cannot be chosen: there were no books in it, or it has not come yet.",
+      "PROFIT_MONTHS_CLOSED": "First take back the closing of the months, the last one first: the profit and the tax are written in them.",
+      "MONTH_ORDER_PROFIT": "Close {month} first: the tax is counted since January."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -57670,7 +57877,11 @@
       "exchange_out": "Sent for exchange",
       "exchange_in": "Received from exchange",
       "exchange_gain": "Income from exchange",
-      "exchange_loss": "Loss on exchange"
+      "exchange_loss": "Loss on exchange",
+      "result_close": "Closing of income and expense accounts",
+      "result_before": "Result of earlier years",
+      "result_tax": "Profit tax",
+      "result_year": "Closing of the year"
     },
     "shown": {
       "sums": "Shown: amounts"

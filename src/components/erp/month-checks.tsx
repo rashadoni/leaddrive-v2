@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
+import { CountedElsewhere } from "@/components/erp/profit-counted"
 import { useMonthWords } from "@/components/erp/vat-month-parts"
 import { Block, Picture, Tag, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -129,7 +130,7 @@ export function MonthChecks({ checks, month, now, title }: { checks: readonly Mo
           )
         })}
       </ul>
-      <p className="mt-3 rounded-2xl bg-muted/60 px-4 py-3 text-sm leading-snug" data-testid="month-elsewhere">{t("elsewhere")}</p>
+      {!month.countsProfit && <CountedElsewhere month={month} className="mt-3 rounded-2xl bg-muted/60 px-4 py-3" />}
     </Block>
   )
 }

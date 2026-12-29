@@ -6,6 +6,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { closedFor, readBans } from "@/lib/erp/change-ban-store"
 import { bannedUntil } from "@/lib/erp/change-ban"
+import { readChart } from "@/lib/erp/chart-store"
 import { inTransaction } from "@/lib/erp/document-writes"
 import { MONTH_OPERATION_KIND } from "@/lib/erp/documents"
 import { FIRST_DAY } from "@/lib/erp/entries-store"
@@ -15,7 +16,7 @@ import { NO_MONEY, type EntryLine, type MoneyLines } from "@/lib/erp/money-books
 import { closingMoment, monthsBetween, type KeptState } from "@/lib/erp/month-close"
 import { aboutKey } from "@/lib/erp/operations"
 import { bringBookTo } from "@/lib/erp/posting-store"
-import { closingLines, ladderOf, monthsToRepeat, PROFIT_TAX_ACCOUNT, taxDebt, taxOfMonth, taxUpTo, USUAL_RATE, rateOn, type Ladder, type ProfitAction, type ProfitNote, type ProfitSettings, type ResultRow, type RetainedAccount, type TaxCount } from "@/lib/erp/profit"
+import { BY_ARTICLE, closingLines, ladderOf, monthsToRepeat, partsOf, PROFIT_TAX_ACCOUNT, taxDebt, taxOfMonth, taxUpTo, USUAL_RATE, rateOn, type Ladder, type ProfitAction, type ProfitNote, type ProfitSettings, type ResultPart, type ResultRow, type RetainedAccount, type TaxCount } from "@/lib/erp/profit"
 import { lastDayOf } from "@/lib/erp/vat-offset"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -79,12 +80,15 @@ async function write(tx: Db, orgId: string, userId: string, id: string, month: s
 // What the screen shows
 
 export interface ProfitMonth { month: string; profit: string; /** What falls on the month; null — the tax is not counted. */ tax: string | null; closed: boolean }
+/** A part of a step with its name: of the article, where the expense has one; of the account otherwise. */
+export interface ProfitPart extends Omit<ResultPart, "article"> { /** Of the account by the chart. */ name: string; /** "" — written without an article; null — the account keeps none. */ article: string | null }
 export interface ProfitView {
   legalEntityId: string; legalEntityName: string; month: string
   /** The first month of the books; null — nothing is written. */ begins: string | null
   settings: ProfitSettings | null
   /** Where counting may begin, the first of them offered; none — the months are closed for changes. */ mayBeginFrom: string[]
   ladder: Ladder; /** The same since January. */ sinceJanuary: Ladder
+  /** What the steps are made of. */ parts: { month: ProfitPart[]; january: ProfitPart[] }
   year: ProfitMonth[]
   /** null — not counted, or not yet in this month. */ tax: { of: TaxCount; month: string; counted: string; paid: string; left: string } | null
   note: ProfitNote
@@ -118,9 +122,13 @@ export async function readProfitView(orgId: string, entity: { id: string; name: 
   // Counting begins with this year: what it had before is asked, what the years before it had is not of this tax.
   const own = free.filter((one) => one >= `${now.slice(0, 4)}-01`)
   const debt = taxDebt(rows)
+  const raw = { month: partsOf(rows, month, month), january: partsOf(rows, `${year}-01`, month) }, articles = [...new Set(raw.january.flatMap((one) => one.article || []))]
+  const [chart, named] = [await readChart(orgId), articles.length ? ((await prisma.erpCostItem.findMany({ where: { organizationId: orgId, id: { in: articles } }, select: { id: true, name: true } })) as { id: string; name: string }[]) : []]
+  const accounts = new Map(chart.map((one) => [one.code, one.name])), articleOf = new Map(named.map((one) => [one.id, one.name]))
+  const withNames = (parts: readonly ResultPart[]) => parts.map((one): ProfitPart => ({ ...one, name: accounts.get(one.account) ?? "", article: BY_ARTICLE.test(one.account) ? articleOf.get(one.article) ?? "" : null }))
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month, begins, settings, mayBeginFrom: [...own, ...free.filter((one) => !own.includes(one)).reverse()],
-    ladder: ladderOf(rows, month, month), sinceJanuary: ladderOf(rows, `${year}-01`, month),
+    ladder: ladderOf(rows, month, month), sinceJanuary: ladderOf(rows, `${year}-01`, month), parts: { month: withNames(raw.month), january: withNames(raw.january) },
     year: months.map((one) => ({ month: one, profit: ladderOf(rows, one, one).profit, tax: counts(one) ? taxOfMonth(rows, one, settings!, notes) : null, closed: closed.has(one) && !repeat.has(one) })),
     tax: counts(month) ? { of: taxUpTo(rows, month, settings!, notes), month: taxOfMonth(rows, month, settings!, notes), ...debt } : null,
     note: { month, ...(notes.find((one) => one.month === month) ?? NO_NOTE) },

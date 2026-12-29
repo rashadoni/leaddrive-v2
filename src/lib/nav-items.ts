@@ -547,6 +547,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/currency", icon: BadgeDollarSign, tKey: "accountingCurrency", group: "Accounting", permissionScope: "accounting" },
   // ERP card 047i: money given to employees, and what they did with it.
   { module: "accounting", href: "/accounting/accountable", icon: HandCoins, tKey: "accountingAccountable", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 047l: what a month and its year earned, and the profit tax.
+  { module: "accounting", href: "/accounting/profit", icon: TrendingUp, tKey: "accountingProfit", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },
