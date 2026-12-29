@@ -29,7 +29,7 @@ export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson,
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
 export const EVENING = ["personnel-reports"]
 /** The word the seed takes: a morning, a year with somebody gone and its months of pay approved, such a year of a company that keeps its books here, or merch-film-seed.mjs's company on its first day. */
-export const SEEDS = { ...MORNING, "personnel-analytics": "year", "personnel-wages": "books", "personnel-trailer-wages": "books", "mtm-setup": "new" }
+export const SEEDS = { ...MORNING, "personnel-analytics": "year", "personnel-wages": "books", "personnel-trailerwages": "books", "mtm-setup": "new" }
 /** The state of the example a film begins from (accounting-film-seed.mjs): the first balances are entered on books that have nothing yet. */
 export const stageOf = (lesson) => (sectionOf(lesson) !== "accounting" ? "ready" : ["accounting-start", "accounting-assets", "accounting-no-vat"].includes(lesson) ? "begin" : "books")
 export const BEFORE_NINE = "08:52", MIDDAY = "14:20", AFTER_SIX = "18:20", PER_MACHINE = 5

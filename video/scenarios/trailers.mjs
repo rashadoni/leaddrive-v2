@@ -5,7 +5,7 @@
  *
  * A fifth shows how the parts hold together, on three cases (the same day: «взаимосвязи между ними с примерами, кейсами»): an order, goods that run
  * out, a month of pay. Each case needs an example of its own, so they are three takes joined afterwards: warehouse-trailer-order,
- * warehouse-trailer-supply, personnel-trailer-wages.
+ * warehouse-trailer-supply, personnel-trailerwages.
  *
  * Each is filmed on the example of its section, with real buttons pressed. The words name no sums: a figure on the screen may move.
  */
@@ -229,7 +229,7 @@ export default {
         async (p, h) => { await h.holdUntil(0.1); await press(p, h, tid("debts-side-supplier")); await waitFor(p, tid("debts-supplier")); await h.holdUntil(0.4); await show(p, h, "[data-testid^='debts-party-']:has-text('Kofe İdxal')"); await h.holdUntil(0.95); }),
     ],
   },
-  "personnel-trailer-wages": {
+  "personnel-trailerwages": {
     route: `${HR}/timesheet`, title: az("Bir şirkət, bir proqram: ay bitdi"), posterAfterScene: 1,
     scenes: [
       scene(null, tid("attendance-month-grid"), "Üçüncü hadisə. Ay bitdi. Əməkdaşlar telefonda gəliş-gedişi qeyd edib, tabel də özü yığılıb. Əmək haqqı məhz ondan hesablanır.",
