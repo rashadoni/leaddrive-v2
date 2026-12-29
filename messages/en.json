@@ -43507,7 +43507,27 @@
       "inactiveTab": "Inactive",
       "allTab": "All",
       "count": "{count, plural, one {# supplier} other {# suppliers}}",
-      "open": "Open card"
+      "open": "Open card",
+      "voenHint": "Type the 10 digits: the name, director, city and address come from the tax registry. A foreign company has none — leave it empty.",
+      "voenShort": "A VÖEN has 10 digits, you have {count}. Correct it or leave it empty.",
+      "asking": "Looking in the tax registry…",
+      "filled": "Filled in from the tax registry. Check it and add the rest.",
+      "inactiveNote": "The tax registry says this company is not active. Ask them before you buy.",
+      "works": "Active",
+      "worksNot": "Not active",
+      "vatPayer": "VAT payer",
+      "vatPayerNot": "Not a VAT payer",
+      "fromRegistry": "from the registry",
+      "notFound": "The registry has no company with this VÖEN. Check the digits. For a sole trader, type the details yourself.",
+      "unavailable": "The tax registry is not answering now. Type the details yourself or check again.",
+      "tryAgain": "Check again",
+      "knownSupplier": "{quoted, select, yes {{name}} other {“{name}”}} is already among your suppliers.",
+      "knownSupplierInactive": "{quoted, select, yes {{name}} other {“{name}”}} is already among your suppliers, but inactive.",
+      "knownHint": "With a second card, purchases from this company would be split between the two.",
+      "openKnown": "Open the card",
+      "addAnyway": "Add a second card anyway",
+      "more": "Add a website and a note",
+      "knownCompany": "{quoted, select, yes {{name}} other {“{name}”}} is in your list of companies too. The supplier gets a card of its own."
     },
     "common": {
       "requestStatus": {

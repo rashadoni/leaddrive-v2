@@ -23,10 +23,15 @@ export default function ProcurementSuppliersHelpRu() {
       <HelpSection title="Шаг за шагом: добавить поставщика">
         <HelpStep n={1}>
           <p>Нажмите <HelpKey>Добавить поставщика</HelpKey>.</p>
-          <HelpCallout kind="see" label="Что вы увидите">Окно: название, VÖEN, руководитель, телефон, e-mail, сайт, город, адрес и заметки.</HelpCallout>
+          <HelpCallout kind="see" label="Что вы увидите">Первым в окне стоит VÖEN, курсор уже в нём.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Укажите хотя бы название, в заметке — условия оплаты, и нажмите <HelpKey>Сохранить</HelpKey>.</p>
+          <p>Впишите 10 цифр VÖEN. Нажимать ничего не нужно: программа сама возьмёт из реестра налоговой название, руководителя, город и адрес.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Действует ли компания и платит ли она ƏDV. Над полями из реестра написано «из реестра»; то, что вы вписали сами, не меняется.</HelpCallout>
+          <HelpCallout kind="tip">Если поставщик с таким VÖEN у вас уже есть, окно скажет об этом и покажет кнопку <HelpKey>Открыть карточку</HelpKey>. У иностранной компании VÖEN нет: оставьте поле пустым и впишите название сами.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Добавьте телефон и e-mail, в заметке — условия оплаты, и нажмите <HelpKey>Сохранить</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">Поставщик появляется в списке; его e-mail потом используется для отправки PDF заказа.</HelpCallout>
         </HelpStep>
       </HelpSection>

@@ -43503,7 +43503,27 @@
       "inactiveTab": "Qeyri-aktiv",
       "allTab": "Hamısı",
       "count": "{count, plural, one {# təchizatçı} other {# təchizatçı}}",
-      "open": "Kartı aç"
+      "open": "Kartı aç",
+      "voenHint": "10 rəqəmi yazın: ad, rəhbər, şəhər və ünvan vergi reyestrindən özü yazılacaq. Xarici şirkətdirsə, boş buraxın.",
+      "voenShort": "VÖEN 10 rəqəmdir, sizdə {count} rəqəm var. Düzəldin və ya boş buraxın.",
+      "asking": "Vergi reyestrində axtarılır…",
+      "filled": "Vergi reyestrindən yazıldı. Yoxlayın və qalanını əlavə edin.",
+      "inactiveNote": "Bu şirkət vergi reyestrində aktiv deyil. Alış etməzdən əvvəl özündən soruşun.",
+      "works": "Aktiv",
+      "worksNot": "Aktiv deyil",
+      "vatPayer": "ƏDV ödəyicisi",
+      "vatPayerNot": "ƏDV ödəyicisi deyil",
+      "fromRegistry": "reyestrdən",
+      "notFound": "Reyestrdə bu VÖEN ilə şirkət yoxdur. Rəqəmləri yoxlayın. Fərdi sahibkardırsa, məlumatı özünüz yazın.",
+      "unavailable": "Vergi reyestri indi cavab vermir. Məlumatı özünüz yazın və ya yenidən yoxlayın.",
+      "tryAgain": "Yenidən yoxla",
+      "knownSupplier": "{quoted, select, yes {{name}} other {«{name}»}} artıq təchizatçılarınızdadır.",
+      "knownSupplierInactive": "{quoted, select, yes {{name}} other {«{name}»}} artıq təchizatçılarınızdadır, amma qeyri-aktivdir.",
+      "knownHint": "İkinci kart açsanız, bu şirkətdən alışlar iki karta bölünəcək.",
+      "openKnown": "Kartını aç",
+      "addAnyway": "Yenə də ikinci kart aç",
+      "more": "Sayt və qeyd əlavə et",
+      "knownCompany": "{quoted, select, yes {{name}} other {«{name}»}} şirkətlər siyahınızda da var. Təchizatçı kimi ayrıca kartı olacaq."
     },
     "common": {
       "requestStatus": {

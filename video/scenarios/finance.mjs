@@ -284,19 +284,7 @@ export default {
           "When a customer answers, the CRM stops, and the decision is yours. We open the invoice: the customer's words are at the top, they will pay in three days. So we press In 3 days."),
         do: async (p, l, h) => { await show(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")}`); await h.holdUntil(0.26); await press(p, h, `${tid("whatsapp-answered")} ${tid("whatsapp-row")} a >> nth=0`); await waitFor(p, tid("card-said"), 20000); await show(p, h, tid("card-said")); await h.holdUntil(0.78); await press(p, h, tid("hold-3")); await waitFor(p, tid("plan-again")); await h.holdUntil(0.96); },
       },
-      {
-        route: "/invoices", ready: tid("remind-late"),
-        voice: v("Gözləmək istəmirsinizsə, gecikənlərin hamısına bir basışla yazın. Kimə WhatsApp, kimə məktub gedəcəyi sətrində yazılıb. Cavab yazmış müştəri isə işarəsiz durur.",
-          "Не хотите ждать — напишите всем опоздавшим одним нажатием. Кому уйдёт WhatsApp, а кому письмо, написано в строке. Клиент, который уже ответил, стоит без галочки.",
-          "If you would rather not wait, write to all the late ones with one press. Each row says whether WhatsApp or a letter goes. A customer who has already answered stands unticked."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("remind-late")); await waitFor(p, tid("pick-late")); await h.holdUntil(0.5); await show(p, h, "li:has([data-way='whatsapp']:checked)"); await h.holdUntil(0.66); await h.moveTo(["li:has([data-way='email'])"]); await h.holdUntil(0.84); await h.moveTo([`li:has(${tid("pick-one")}:not(:checked))`]); },
-      },
-      {
-        voice: v("Göndəririk, mesajın çatdığı və oxunduğu elə buradaca görünür. Müştəri STOP yazsa, WhatsApp-da ona bir daha yazılmır. Bir mesaj təxminən dörd qəpikdir, pulunu Meta tutur.",
-          "Отправляем, и прямо здесь видно, что сообщение дошло и прочитано. Напишет клиент «стоп» — в WhatsApp ему больше не пишем. Одно сообщение стоит около четырёх гяпиков, деньги берёт Meta.",
-          "We send, and right here you see the message arrive and be read. If a customer writes STOP, they get no more WhatsApp messages. One message costs about four gapik, and Meta charges it."),
-        do: async (p, l, h) => { await h.holdUntil(0.03); await press(p, h, tid("pick-go")); await waitFor(p, tid("pick-sent")); await h.holdUntil(0.45); await show(p, h, `${tid("sent-row")} >> nth=0`); await h.holdUntil(0.96); },
-      },
+      // Writing to all the late ones at once is not here (owner 2026-12-29: the films repeat): «Kim sizə borcludur» shows it.
     ],
   },
 
