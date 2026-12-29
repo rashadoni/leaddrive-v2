@@ -142,6 +142,8 @@ ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NU
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}
+-- The month the cost is counted from (card 025), as its migration adds it.
+ALTER TABLE "erp_posting_settings" ADD COLUMN "costFrom" DATE;
 ${policy("companies")}
 ${policy("contacts")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)

@@ -340,6 +340,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await rls.runWithRlsBypass(async () => {
       await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: plain, shortName: "Plain", name: `Boş ${x.n}`, prefix: "PL", voen: "" } })
       await prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: plain, page: "vat", validFrom: new Date("2020-01-01T00:00:00Z"), vatExempt: true, advanceInvoices: "always" } })
+    })
+    // The ban's own trigger reads the books, and they answer nobody without a company.
+    await rls.runWithTenant(ORG, async () => {
       await prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId: x.entity, scope: "all", until: new Date("2019-12-31T00:00:00Z") } })
       // One person's own date does not close the books of the others.
       await prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId: x.entity, scope: "user", userId: "someone", until: new Date("2020-06-30T00:00:00Z") } })
