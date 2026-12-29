@@ -83,6 +83,14 @@ export function MtmAgentRequestsPage() {
 
   useEffect(() => { void load() }, [load])
 
+  // A doctor's card links to his waiting request: «/mtm/requests?kind=doctor&request=…» opens it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const asked = params.get("kind")
+    if (asked && (TILES as string[]).includes(asked)) setKind(asked as AgentRequestKind | "all")
+    if (params.get("request")) setPicked(params.get("request"))
+  }, [])
+
   const rows = useMemo(() => page?.rows ?? [], [page])
   const chosen = rows.find((row) => row.id === picked) ?? rows[0] ?? null
   const decided = useCallback(() => {
@@ -229,6 +237,11 @@ export function MtmAgentRequestsPage() {
                   <dt className="text-muted-foreground">{t("sent")}</dt><dd className="flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />{when(chosen.submittedAt)}</dd>
                   {chosen.reviewedAt ? <><dt className="text-muted-foreground">{t("decidedAt")}</dt><dd>{when(chosen.reviewedAt)}</dd></> : null}
                 </dl>
+                {chosen.working && status === "open" ? (
+                  <p className="rounded-xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground" data-testid="mtm-request-working">
+                    {chosen.working.newPlace ? t("workingPlace", { count: chosen.working.visits }) : chosen.working.existing ? t("workingExisting", { count: chosen.working.visits }) : t("workingNew", { count: chosen.working.visits })}
+                  </p>
+                ) : null}
                 {status === "decided" ? (
                   <div className="space-y-2 rounded-xl bg-muted/50 p-3 text-sm">
                     <StatusChip status={chosen.status} label={t(`decision.${chosen.status}`)} />

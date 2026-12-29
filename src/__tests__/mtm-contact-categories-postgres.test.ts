@@ -3258,12 +3258,12 @@ pgDescribe("client categories on a real Postgres", () => {
       expect(users).not.toContain("doctor-other-lead")
       // The company's web administrator may decide any request; told in his language.
       expect(users).toContain("doctor-web-admin")
-      expect(told.find((row) => row.userId === "doctor-web-admin")?.title).toBe("New doctor: an agent asks to add one")
+      expect(told.find((row) => row.userId === "doctor-web-admin")?.title).toBe("A new doctor from an agent — check him")
       expect(told.find((row) => row.userId === "doctor-lead")).toMatchObject({
         type: "info",
         isRead: false,
-        title: "Yeni həkim: agent əlavə etməyi xahiş edir",
-        message: "Fictional Doctor Agent «Fictional Newdoctor» həkimini (Fictional Request Clinic) əlavə etməyi xahiş edir. Yoxlayın və təsdiq edin və ya rədd edin.",
+        title: "Agentdən yeni həkim — yoxlayın",
+        message: "Fictional Doctor Agent «Fictional Newdoctor» həkimini (Fictional Request Clinic) əlavə etdi. Agent ona artıq vizit edə bilir; yoxlayın və təsdiq edin və ya rədd edin.",
       })
 
       // The phone repeats the sending: the same request, nobody told twice.
@@ -3316,6 +3316,180 @@ pgDescribe("client categories on a real Postgres", () => {
         expect(refused.status, customerId).toBe(400)
         expect((await refused.json()).code, customerId).toBe("MTM_WORKPLACE_REFERENCE_INVALID")
       }
+    })
+  })
+
+  // Zeytun via the owner, 2026-12-29: «чтоб и работа не останавливалась и
+  // запросы чтоб были под контролем». The doctor works from the moment the
+  // agent asks for him; the manager's decision settles him (doctor-pending.ts).
+  describe("a new doctor works before a manager decides", () => {
+    const params = (id: string) => ({ params: Promise.resolve({ id }) })
+    const ids = {} as Record<"agent" | "other" | "baseClinic" | "base", string>
+    const asAgent = async () => {
+      const { resolveMobileAuth } = await import("@/lib/mobile-auth")
+      vi.mocked(resolveMobileAuth).mockResolvedValue({ agentId: ids.agent, userId: `user-of-${ids.agent}`, orgId: ORG, email: "pending-agent@example.com", name: "Agent", role: "AGENT" } as never)
+    }
+    const submit = async (key: string, body: Record<string, unknown>) => {
+      await asAgent()
+      const { POST } = await import("@/app/api/v2/mtm/mobile/route-field/contact-create-requests/route")
+      const response = await POST(send("POST", "/api/v2/mtm/mobile/route-field/contact-create-requests", { idempotencyKey: key, ...body }))
+      return { status: response.status, body: await response.json() }
+    }
+    const decide = async (id: string, body: Record<string, unknown>) => {
+      const { POST } = await import("@/app/api/v1/mtm/contact-create-requests/[id]/decision/route")
+      const response = await POST(send("POST", `/api/v1/mtm/contact-create-requests/${id}/decision`, body), params(id))
+      return { status: response.status, body: await response.json() }
+    }
+    const queue = async () => {
+      const { GET } = await import("@/app/api/v1/mtm/contact-create-requests/route")
+      const response = await GET(new NextRequest("http://localhost:3000/api/v1/mtm/contact-create-requests"))
+      return (await response.json()).data.requests as Array<{ id: string; matches: Array<{ id: string }> }>
+    }
+    const agentList = async (search: string) => {
+      await asAgent()
+      const { GET } = await import("@/app/api/v2/mtm/mobile/route-field/contacts/route")
+      const response = await GET(new NextRequest(`http://localhost:3000/api/v2/mtm/mobile/route-field/contacts?search=${encodeURIComponent(search)}`))
+      const body = await response.json()
+      if (response.status !== 200) throw new Error(`list ${response.status}: ${JSON.stringify(body).slice(0, 300)}`)
+      return (body.data.contacts as Array<{ id: string; name: string }>).map((row) => row.name)
+    }
+    const visit = (contactId: string, customerId: string) => bypass(() => prisma.mtmVisit.create({
+      data: { organizationId: ORG, agentId: ids.agent, customerId, contactId, status: "CHECKED_OUT", checkInAt: new Date(), checkOutAt: new Date() },
+      select: { id: true },
+    }))
+    const doctorOf = (requestId: string) => bypass(() => prisma.mtmContact.findFirstOrThrow({
+      where: { organizationId: ORG, pendingRequestId: requestId },
+      select: { id: true, status: true, source: true, deletedAt: true, workplaces: { select: { customerId: true } } },
+    }))
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        await prisma.user.create({ data: { id: "pending-admin", organizationId: ORG, email: "pending-admin@example.com", name: "Pending admin", passwordHash: "-", role: "admin", preferredLanguage: "az" } })
+        ids.agent = (await prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictiva Pendingagent", role: "AGENT" }, select: { id: true } })).id
+        ids.other = (await prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictiva Holder", role: "AGENT" }, select: { id: true } })).id
+        ids.baseClinic = (await prisma.mtmCustomer.create({ data: { organizationId: ORG, name: "Fictiva Mərkəz Klinikası", objectType: "CLINIC", latitude: 40.4, longitude: 49.8 }, select: { id: true } })).id
+        // A doctor of the base, another agent's.
+        ids.base = (await prisma.mtmContact.create({ data: { organizationId: ORG, firstName: "Gülnarə", lastName: "Bazova", displayName: "Gülnarə Bazova", type: "DOCTOR", specialtyName: "Nevroloq" }, select: { id: true } })).id
+        await prisma.mtmContactWorkplace.create({ data: { organizationId: ORG, contactId: ids.base, customerId: ids.baseClinic, isPrimary: true } })
+        await prisma.mtmContactAgentAssignment.create({ data: { organizationId: ORG, contactId: ids.base, agentId: ids.other, role: "PRIMARY", effectiveFrom: new Date("2026-01-01T00:00:00.000Z") } })
+      })
+    })
+
+    it("writes the doctor, his new clinic and the agent's assignment with the request — the agent has him at once", async () => {
+      const sent = await submit("pending-new-1", { displayName: "Nərgiz Yenizadə", specialtyName: "Terapevt", clinicName: "Fictiva Təzə Klinika" })
+      expect(sent.status, JSON.stringify(sent.body).slice(0, 300)).toBe(201)
+      expect(sent.body.data.doctor).toMatchObject({ displayName: "Nərgiz Yenizadə", waiting: true })
+      const doctor = await doctorOf(sent.body.data.id)
+      expect(doctor).toMatchObject({ id: sent.body.data.doctor.id, status: "ACTIVE", source: "FIELD_PENDING", deletedAt: null })
+      const clinic = await bypass(() => prisma.mtmCustomer.findUniqueOrThrow({ where: { id: doctor.workplaces[0].customerId }, select: { name: true, pendingRequestId: true } }))
+      expect(clinic).toEqual({ name: "Fictiva Təzə Klinika", pendingRequestId: sent.body.data.id })
+      expect(await agentList("Yenizadə")).toEqual(["Nərgiz Yenizadə"])
+      // The phone repeats the sending: the same request and the same doctor, not a second one.
+      const again = await submit("pending-new-1", { displayName: "Nərgiz Yenizadə", specialtyName: "Terapevt", clinicName: "Fictiva Təzə Klinika" })
+      expect(again.body).toMatchObject({ idempotent: true, data: { doctor: { id: doctor.id, waiting: true } } })
+      expect(await bypass(() => prisma.mtmContact.count({ where: { organizationId: ORG, displayName: "Nərgiz Yenizadə" } }))).toBe(1)
+      // The manager's queue does not offer the doctor the request wrote as «already in the base».
+      expect((await queue()).find((row) => row.id === sent.body.data.id)?.matches.map((match) => match.id)).not.toContain(doctor.id)
+    })
+
+    it("approval clears the mark and keeps the doctor, his visits and his clinic", async () => {
+      const requestId = (await bypass(() => prisma.mtmContactCreateRequest.findFirstOrThrow({ where: { organizationId: ORG, idempotencyKey: "pending-new-1" }, select: { id: true } }))).id
+      const doctor = await doctorOf(requestId)
+      const made = await visit(doctor.id, doctor.workplaces[0].customerId)
+      const approved = await decide(requestId, { decision: "APPROVED" })
+      expect(approved.status, JSON.stringify(approved.body).slice(0, 300)).toBe(200)
+      const after = await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: doctor.id }, select: { pendingRequestId: true, source: true, deletedAt: true } }))
+      expect(after).toEqual({ pendingRequestId: null, source: "FIELD_APPROVED", deletedAt: null })
+      const clinic = await bypass(() => prisma.mtmCustomer.findUniqueOrThrow({ where: { id: doctor.workplaces[0].customerId }, select: { pendingRequestId: true, deletedAt: true } }))
+      expect(clinic).toEqual({ pendingRequestId: null, deletedAt: null })
+      expect(await bypass(() => prisma.mtmVisit.findUniqueOrThrow({ where: { id: made.id }, select: { contactId: true } }))).toEqual({ contactId: doctor.id })
+      expect(await bypass(() => prisma.mtmContactCreateRequest.findUniqueOrThrow({ where: { id: requestId }, select: { status: true, approvedContactId: true } })))
+        .toEqual({ status: "APPROVED", approvedContactId: doctor.id })
+      expect(await agentList("Yenizadə")).toEqual(["Nərgiz Yenizadə"])
+    })
+
+    it("refusal takes the doctor off the lists and his stops off the routes; the visit stays, his name marked", async () => {
+      const sent = await submit("pending-new-2", { displayName: "Rədd Edilənova", specialtyName: "Terapevt", clinicName: "Fictiva Yalnış Klinika" })
+      expect(sent.status).toBe(201)
+      const doctor = await doctorOf(sent.body.data.id)
+      const clinicId = doctor.workplaces[0].customerId
+      const made = await visit(doctor.id, clinicId)
+      const route = await bypass(() => prisma.mtmRoute.create({ data: { organizationId: ORG, agentId: ids.agent, date: new Date(Date.now() + 86_400_000) }, select: { id: true } }))
+      const stop = await bypass(() => prisma.mtmRoutePoint.create({ data: { organizationId: ORG, routeId: route.id, customerId: clinicId, contactId: doctor.id, orderIndex: 1 }, select: { id: true } }))
+      const refused = await decide(sent.body.data.id, { decision: "REJECTED", comment: "Belə həkim yoxdur" })
+      expect(refused.status, JSON.stringify(refused.body).slice(0, 300)).toBe(200)
+      const after = await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: doctor.id }, select: { status: true, deletedAt: true, pendingRequestId: true } }))
+      expect(after.status).toBe("INACTIVE")
+      expect(after.deletedAt).not.toBeNull()
+      expect(after.pendingRequestId).toBe(sent.body.data.id)
+      expect(await agentList("Edilənova")).toEqual([])
+      expect(await bypass(() => prisma.mtmContactAgentAssignment.count({ where: { organizationId: ORG, contactId: doctor.id, deletedAt: null } }))).toBe(0)
+      expect((await bypass(() => prisma.mtmRoutePoint.findUniqueOrThrow({ where: { id: stop.id }, select: { deletedAt: true } }))).deletedAt).not.toBeNull()
+      // The visit stays, still naming the doctor.
+      expect(await bypass(() => prisma.mtmVisit.findUniqueOrThrow({ where: { id: made.id }, select: { contactId: true, deletedAt: true } }))).toEqual({ contactId: doctor.id, deletedAt: null })
+      // The clinic only this request made leaves the lists; visited, it stays readable.
+      const clinic = await bypass(() => prisma.mtmCustomer.findUniqueOrThrow({ where: { id: clinicId }, select: { deletedAt: true, status: true } }))
+      expect(clinic.deletedAt).not.toBeNull()
+      expect(clinic.status).toBe("INACTIVE")
+    })
+
+    it("«a doctor of the base»: the waiting doctor's visits move onto him, the waiting one is hidden as his duplicate", async () => {
+      const sent = await submit("pending-new-3", { displayName: "Bazova Gülnarə", specialtyName: "Nevroloq", clinicName: "Fictiva Mərkəz Klinikası" })
+      expect(sent.status).toBe(201)
+      const doctor = await doctorOf(sent.body.data.id)
+      // The base's clinic, not a second one of that name.
+      expect(doctor.workplaces[0].customerId).toBe(ids.baseClinic)
+      const made = await visit(doctor.id, ids.baseClinic)
+      const queued = (await queue()).find((row) => row.id === sent.body.data.id)
+      expect(queued?.matches.map((match) => match.id)).toEqual([ids.base])
+      // Without a choice the manager is told the base has her.
+      expect((await decide(sent.body.data.id, { decision: "APPROVED" })).body.code).toBe("MTM_CONTACT_CREATE_DUPLICATE")
+      const linked = await decide(sent.body.data.id, { decision: "APPROVED", existingContactId: ids.base })
+      expect(linked.status, JSON.stringify(linked.body).slice(0, 300)).toBe(200)
+      expect(await bypass(() => prisma.mtmVisit.findUniqueOrThrow({ where: { id: made.id }, select: { contactId: true } }))).toEqual({ contactId: ids.base })
+      const hidden = await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: doctor.id }, select: { status: true, duplicateOfContactId: true, deletedAt: true } }))
+      expect(hidden).toMatchObject({ status: "MERGED", duplicateOfContactId: ids.base })
+      expect(hidden.deletedAt).not.toBeNull()
+      const assignments = await bypass(() => prisma.mtmContactAgentAssignment.findMany({ where: { organizationId: ORG, contactId: ids.base, deletedAt: null }, select: { agentId: true, role: true } }))
+      expect(assignments.map((row) => [row.agentId, row.role]).sort()).toEqual([[ids.agent, "SECONDARY"], [ids.other, "PRIMARY"]].sort())
+      expect((await bypass(() => prisma.mtmCustomer.findUniqueOrThrow({ where: { id: ids.baseClinic }, select: { deletedAt: true } }))).deletedAt).toBeNull()
+    })
+
+    it("an agent who says «this is her» gets the doctor of the base at once — and loses her on refusal", async () => {
+      await asAgent()
+      const { POST: similar } = await import("@/app/api/v2/mtm/mobile/route-field/contact-create-requests/similar/route")
+      const asked = await similar(send("POST", "/api/v2/mtm/mobile/route-field/contact-create-requests/similar", { displayName: "Gülnarə Bazova", specialtyName: "Nevroloq" }))
+      const found = await asked.json()
+      expect(asked.status).toBe(200)
+      // After the merge above she is already his.
+      expect(found.data.doctors).toEqual([expect.objectContaining({ id: ids.base, exact: true, mine: true, clinics: ["Fictiva Mərkəz Klinikası"] })])
+      expect(found.data.doctors[0]).not.toHaveProperty("phone")
+      // A doctor of the base he does not have yet.
+      const stranger = await bypass(() => prisma.mtmContact.create({ data: { organizationId: ORG, firstName: "Səbinə", lastName: "Özgəova", displayName: "Səbinə Özgəova", type: "DOCTOR" }, select: { id: true } }))
+      // Named, but not like what he typed: refused.
+      expect((await submit("pending-pick-0", { displayName: "Başqa Adam", clinicName: "Fictiva Mərkəz Klinikası", existingContactId: stranger.id })).status).toBe(400)
+      const picked = await submit("pending-pick-1", { displayName: "Səbinə Özgəova", clinicName: "Fictiva Mərkəz Klinikası", existingContactId: stranger.id })
+      expect(picked.status, JSON.stringify(picked.body).slice(0, 300)).toBe(201)
+      expect(picked.body.data.doctor).toMatchObject({ id: stranger.id, waiting: false })
+      expect(await agentList("Özgəova")).toEqual(["Səbinə Özgəova"])
+      expect(await bypass(() => prisma.mtmContact.count({ where: { organizationId: ORG, displayName: "Səbinə Özgəova" } }))).toBe(1)
+      expect((await decide(picked.body.data.id, { decision: "REJECTED" })).status).toBe(200)
+      expect(await agentList("Özgəova")).toEqual([])
+      expect((await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: stranger.id }, select: { deletedAt: true } }))).deletedAt).toBeNull()
+    })
+
+    it("reminds whoever may decide of a request that waited over two days — once a morning", async () => {
+      const sent = await submit("pending-new-4", { displayName: "Gözləyən Həkimova", clinicName: "Fictiva Mərkəz Klinikası" })
+      const morning = new Date("2026-12-29T07:00:00.000Z") // 11:00 in Baku
+      await bypass(() => prisma.mtmContactCreateRequest.update({ where: { id: sent.body.data.id }, data: { submittedAt: new Date(morning.getTime() - 3 * 86_400_000) } }))
+      const { remindWaitingDoctorRequests } = await import("@/lib/mtm/doctor-request-reminders")
+      // Before nine nobody is woken.
+      expect(await bypass(() => remindWaitingDoctorRequests(new Date("2026-12-29T03:00:00.000Z")))).toMatchObject({ told: 0 })
+      const first = await bypass(() => remindWaitingDoctorRequests(morning))
+      expect(first.told).toBeGreaterThan(0)
+      const told = await bypass(() => prisma.notification.findFirstOrThrow({ where: { organizationId: ORG, userId: "pending-admin", entityId: "waiting-2026-12-29" }, select: { title: true, message: true } }))
+      expect(told).toEqual({ title: "Həkim sorğuları gözləyir", message: "1 sorğu iki gündən çoxdur gözləyir, ən köhnəsi 3 gündür. Agentlər bu həkimlərə artıq vizit edir." })
+      expect((await bypass(() => remindWaitingDoctorRequests(new Date(morning.getTime() + 3_600_000)))).told).toBe(0)
     })
   })
 

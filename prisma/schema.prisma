@@ -7583,6 +7583,8 @@ model MtmCustomer {
   phone                  String?
   contactPerson          String?
   notes                  String?
+  /// A clinic a waiting new-doctor request had to make (2026-12-29).
+  pendingRequestId       String?
   geofenceRadius         Int? // F-22: per-customer override; null = use org-level setting
   /// «Часы приёма» (src/lib/mtm/customer-hours.ts): ISO weekday "1".."7" → { open, close, breakFrom?, breakTo? } or null (does not work). NULL = not given.
   workingHours           Json?
@@ -7782,6 +7784,9 @@ model MtmContact {
   source                String              @default("ADMIN")
   verifiedAt            DateTime?
   verifiedBy            String?
+  /// The new-doctor request that brought this doctor in before a manager
+  /// decided it (2026-12-29): set while it waits; refusal leaves it with deletedAt.
+  pendingRequestId      String?
   duplicateOfContactId  String?
   duplicateOfContact    MtmContact?         @relation("MtmContactDuplicates", fields: [duplicateOfContactId], references: [id], onDelete: SetNull)
   duplicates            MtmContact[]        @relation("MtmContactDuplicates")
@@ -8230,6 +8235,11 @@ model MtmContactCreateRequest {
   requesterLatitude  Float?
   requesterLongitude Float?
   duplicateSnapshot  Json?
+  /// The doctor of the base the agent said this is (2026-12-29).
+  existingContactId  String?
+  /// The agent's assignment to that doctor, given at once and ended on refusal.
+  pendingAssignmentId String?
+  remindedAt         DateTime?
   approvedContactId  String?
   approvedContact    MtmContact?       @relation("MtmApprovedContactCreateRequests", fields: [organizationId, approvedContactId], references: [organizationId, id], onDelete: Restrict)
   approvedCustomerId String?

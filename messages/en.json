@@ -15254,7 +15254,8 @@
       "all": "All",
       "notVisited": "Not visited in {month}",
       "notPlanned": "Not planned",
-      "unassigned": "No one responsible"
+      "unassigned": "No one responsible",
+      "waiting": "Being checked"
     },
     "hint": {
       "addToRouteNoWorkplace": "The client has no workplace, and a route goes to an institution. Set the workplace on the client's card.",
@@ -15312,7 +15313,8 @@
       "assignmentIssueMultiplePrimary": "On this date the contact has several primary employees. First leave only one.",
       "assignmentIssueFuture": "A primary employee is already planned for this contact from a later date.",
       "assignmentIssueOpenVisit": "The employee being removed is on a visit to this contact right now. They can be removed once the visit ends.",
-      "assignmentIssueRoutePlan": "The contact is on an unfinished route of the employee being removed, on or after this date. Take it off the route or pick a later date."
+      "assignmentIssueRoutePlan": "The contact is on an unfinished route of the employee being removed, on or after this date. Take it off the route or pick a later date.",
+      "quickWaiting": "Doctors an agent added that no manager has checked yet. The agent can visit them already."
     },
     "filterSpecialties": "Specialty",
     "filterSpecialtySearch": "Find a specialty",
@@ -15627,7 +15629,9 @@
       "verifyFailed": "Could not verify the saved transfer result.",
       "dismiss": "Dismiss saved transfer result",
       "storageFailed": "The transfer succeeded, but its offline receipt could not be saved on this device."
-    }
+    },
+    "waiting": "Being checked",
+    "waitingHint": "An agent added this doctor; no manager has checked him yet. The agent can visit him already."
   },
   "mtmCustomers": {
     "hours": {"title": "Visiting hours", "subtitle": "The planner and the agents see them on the route", "edit": "Change hours", "set": "Set hours", "notSetBody": "No hours given. The route is planned without limits, and the place says «no hours» on the route.", "dayOff": "closed", "lunch": "lunch {from}–{to}", "today": "today", "author": "Set by {name} · {date}", "authorNoName": "Set {date}", "weekdays": {"1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday"}, "weekdaysShort": {"1": "Mon", "2": "Tue", "3": "Wed", "4": "Thu", "5": "Fri", "6": "Sat", "7": "Sun"}, "hint": {"edit": "When the place is open, its lunch and days off. The planner will not put a visit on the lunch or a day off, and the agent sees whether it is open."}, "state": {"open": "Open now · until {time}", "openLunch": "Open now · lunch from {time}", "lunch": "Lunch · opens at {time}", "beforeOpen": "Closed · opens at {time}", "closed": "Closed now", "dayOff": "Closed today"}, "dialog": {"title": "Visiting hours · {name}", "titleMany": "Visiting hours · places: {count}", "body": "When a visit can come here.", "copyFrom": "Copy hours from another place", "copyNone": "—", "day": "Day", "from": "From", "to": "To", "lunch": "Lunch", "lunchFrom": "lunch from", "lunchTo": "lunch to", "works": "{day} — open", "mondayToWeekdays": "Monday → all weekdays", "after": "Once saved, the planner will not put a visit on the lunch or a day off, and the agent sees whether the place is open.", "save": "Save hours", "cancel": "Cancel", "clear": "Remove hours", "saved": "Hours saved", "savedMany": "Hours set: {count}", "invalid": "Check the hours: closing after opening, lunch inside the day, at least one working day.", "failed": "Could not save the hours. Try again."}},
@@ -15688,7 +15692,8 @@
         "notVisited": "Not visited in {month}",
         "notPlanned": "Not planned",
         "unassigned": "No one responsible",
-        "category": "Category {category}"
+        "category": "Category {category}",
+        "waiting": "Being checked"
       },
       "searchBox": "Name, address or code",
       "hint": {
@@ -15722,7 +15727,8 @@
         "colOwner": "The employees the institution is assigned to. «Unassigned» means nobody.",
         "colActivity": "How many contacts (doctors) work at the institution and how many visits there have been in total.",
         "colLastVisit": "The last visit to the institution.",
-        "colNextVisit": "The nearest route stop at this institution."
+        "colNextVisit": "The nearest route stop at this institution.",
+        "quickWaiting": "Places that came with an agent's new-doctor request and no manager has checked yet."
       },
       "filterName": "Name",
       "filterNamePlaceholder": "Name or code",
@@ -16504,7 +16510,9 @@
       "VIBER": "Viber",
       "TELEGRAM": "Telegram",
       "DO_NOT_CONTACT": "Do not contact"
-    }
+    },
+    "waitingBanner": "An agent added this doctor; no manager has checked him yet. The agent can visit him already; if the request is rejected the doctor leaves the lists and the visits stay.",
+    "waitingOpenRequest": "Open the request"
   },
   "mtmContactWorkplace": {
     "phoneInvalid": "Write the number with its country code: «+» and digits, e.g. +994501234567.",
@@ -18597,7 +18605,9 @@
     "openForMinutes": "{count} min",
     "remindAgent": "Remind the agent",
     "reminded": "Reminder sent",
-    "remindFailed": "Could not send the reminder. Try again."
+    "remindFailed": "Could not send the reminder. Try again.",
+    "doctorWaiting": "doctor being checked",
+    "doctorRefused": "doctor not approved"
   },
   "mtmVisitWorkspace": {
     "hint": {
@@ -67363,7 +67373,10 @@
       "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "The doctor the agent named no longer exists or is not open to you.",
       "MTM_WORKPLACE_CONFLICT": "The doctor's workplace changed meanwhile. Open the card and check.",
       "MTM_WORKPLACE_REFERENCE_INVALID": "The workplace in the request no longer exists. Open the card and check."
-    }
+    },
+    "workingNew": "The doctor is already in the agent's list and can be visited. Visits since the request: {count}. If you reject it, the doctor leaves the lists and the visits stay.",
+    "workingExisting": "The agent picked this doctor of the base and can visit him already. Visits since the request: {count}. If you reject it, the doctor is taken back from the agent.",
+    "workingPlace": "The agent can visit the doctor at the new place already; the doctor's workplaces stay as they are until approval. Visits there since the request: {count}."
   },
   "mtmContactAgents": {
     "title": "Agents",

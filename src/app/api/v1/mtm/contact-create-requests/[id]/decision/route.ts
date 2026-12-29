@@ -11,7 +11,15 @@ import {
   rankContactDuplicates,
   splitContactName,
 } from "@/lib/mtm/contact-create-request"
-import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
+import {
+  approvePendingDoctor,
+  mergePendingDoctor,
+  PENDING_SOURCE,
+  PendingDoctorRefusal,
+  pendingDoctorOf,
+  refusePendingDoctor,
+  requestClinic,
+} from "@/lib/mtm/doctor-pending"
 import { composePersonName } from "@/lib/mtm/person-name"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -70,15 +78,22 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
       if (claimed.count !== 1) throw new DecisionConflict("MTM_CONTACT_CREATE_CONFLICT", "Request changed concurrently")
 
       if (parsed.data.decision === "REJECTED") {
+        // The doctor the request wrote leaves the agent's lists; his visits stay (doctor-pending.ts).
+        await refusePendingDoctor(tx, { organizationId: auth.orgId, requestId: id, pendingAssignmentId: requestRecord.pendingAssignmentId })
         return tx.mtmContactCreateRequest.update({
           where: { id },
           data: { status: "REJECTED", reviewedAt: new Date() },
         })
       }
 
-      const ranked = rankContactDuplicates(requestRecord, await loadContactPool(tx as never, auth.orgId))
-      const existingContactId = parsed.data.existingContactId ?? null
-      if (existingContactId && !ranked.some((match) => match.id === existingContactId)) {
+      // Since 2026-12-29 the request wrote its doctor at once; he is not his own duplicate.
+      const pending = await pendingDoctorOf(tx, auth.orgId, id)
+      const pool = (await loadContactPool(tx as never, auth.orgId)).filter((contact) => contact.id !== pending?.id)
+      const ranked = rankContactDuplicates(requestRecord, pool)
+      // The doctor of the base the agent named stands, unless the manager names another or says «a new doctor».
+      const agentPick = requestRecord.existingContactId ?? null
+      const existingContactId = parsed.data.existingContactId ?? (parsed.data.newDoctor ? null : agentPick)
+      if (existingContactId && existingContactId !== agentPick && !ranked.some((match) => match.id === existingContactId)) {
         throw new DecisionConflict("MTM_CONTACT_CREATE_MATCH_GONE", "The doctor named is not a match of this request")
       }
       if (!existingContactId && !parsed.data.newDoctor && ranked.some((match) => match.exact)) {
@@ -93,7 +108,7 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
       const fullName = composePersonName({ ...names, middleName })
       if (!existingContactId && ranked.some((match) => match.exact)) {
         if (!middleName) throw new DecisionConflict("MTM_CONTACT_CREATE_MIDDLE_NAME_REQUIRED", "A doctor of the same name exists: give the patronymic")
-        const sameFull = rankContactDuplicates({ ...requestRecord, displayName: fullName }, await loadContactPool(tx as never, auth.orgId))
+        const sameFull = rankContactDuplicates({ ...requestRecord, displayName: fullName }, pool)
           .filter((match) => match.exact)
         if (sameFull.length) {
           throw new DecisionConflict(
@@ -103,40 +118,40 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
           )
         }
       }
+      // The agent's doctor of the base, given to him at once, when the manager settles on another.
+      if (requestRecord.pendingAssignmentId && existingContactId !== agentPick) {
+        await tx.mtmContactAgentAssignment.updateMany({
+          where: { id: requestRecord.pendingAssignmentId, organizationId: auth.orgId, source: PENDING_SOURCE, deletedAt: null },
+          data: { deletedAt: new Date() },
+        })
+      }
+
+      if (pending && !existingContactId) {
+        const approved = await approvePendingDoctor(tx, {
+          request: requestRecord,
+          pending,
+          fullName,
+          middleName,
+          reviewerUserId: auth.userId || null,
+        })
+        await tx.mtmContactCreateRequest.update({
+          where: { id },
+          data: { status: "APPROVED", approvedContactId: approved.contactId, approvedCustomerId: approved.customerId, reviewedAt: new Date() },
+        })
+        return {
+          ...requestRecord,
+          status: "APPROVED",
+          approvedContact: { id: approved.contactId, displayName: approved.displayName },
+          approvedCustomerId: approved.customerId,
+        }
+      }
 
       // The clinic the agent picked from the base (2026-12-02); otherwise the
       // one named so, and failing that a new clinic — at the agent's point
       // when he stood there.
-      let customer = requestRecord.requestedCustomerId
-        ? await tx.mtmCustomer.findFirst({
-            where: { id: requestRecord.requestedCustomerId, organizationId: auth.orgId, deletedAt: null, objectType: { not: "DOCTOR" } },
-            select: { id: true },
-          })
-        : null
-      if (requestRecord.requestedCustomerId && !customer) {
-        throw new DecisionConflict("MTM_WORKPLACE_REFERENCE_INVALID", "The clinic picked by the agent no longer exists")
-      }
-      customer ??= await tx.mtmCustomer.findFirst({
-        where: { organizationId: auth.orgId, deletedAt: null, name: { equals: requestRecord.clinicName, mode: "insensitive" } },
-        select: { id: true },
-      })
-      let customerWasCreated = false
-      if (!customer) {
-        customer = await tx.mtmCustomer.create({
-          data: {
-            organizationId: auth.orgId,
-            name: requestRecord.clinicName,
-            objectType: "CLINIC",
-            category: "B",
-            status: "ACTIVE",
-            address: requestRecord.address,
-            ...normalizeMtmCoordinates({ latitude: requestRecord.placeLatitude, longitude: requestRecord.placeLongitude }),
-            notes: `Created from approved doctor request ${requestRecord.id}`,
-          },
-          select: { id: true },
-        })
-        customerWasCreated = true
-      }
+      const clinic = await requestClinic(tx, requestRecord, null)
+      const customer = { id: clinic.id }
+      const customerWasCreated = clinic.created
 
       const activeCustomerAssignment = await tx.mtmCustomerAgentAssignment.findFirst({
         where: {
@@ -188,6 +203,16 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
             },
           })
         }
+        // The clinic a waiting doctor's request made is now this doctor's real one.
+        await tx.mtmCustomer.updateMany({
+          where: { id: customer.id, organizationId: auth.orgId, pendingRequestId: id },
+          data: { pendingRequestId: null },
+        })
+        // The agent's own pick, given at once: it stays, as an approved assignment.
+        await tx.mtmContactAgentAssignment.updateMany({
+          where: { organizationId: auth.orgId, contactId: existingContactId, agentId: requestRecord.requestedByAgentId, source: PENDING_SOURCE, deletedAt: null },
+          data: { source: "CONTACT_CREATE_APPROVAL", assignedBy: auth.userId || null, reason: "Approved doctor request for a doctor of the base" },
+        })
         const contactAssignments = await tx.mtmContactAgentAssignment.findMany({
           where: {
             organizationId: auth.orgId,
@@ -213,6 +238,10 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
               reason: "Approved doctor request for a doctor of the base",
             },
           })
+        }
+        // What the agent did with the waiting doctor moves onto this one.
+        if (pending) {
+          await mergePendingDoctor(tx, { organizationId: auth.orgId, requestId: id, pendingContactId: pending.id, intoContactId: existingContactId })
         }
         const contact = await tx.mtmContact.findFirst({
           where: { id: existingContactId, organizationId: auth.orgId },
@@ -278,6 +307,9 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
     })
     return NextResponse.json({ success: true, data: result })
   } catch (error) {
+    if (error instanceof PendingDoctorRefusal) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 409 })
+    }
     if (error instanceof DecisionConflict) {
       return NextResponse.json({ error: error.message, code: error.code, duplicateCandidates: error.candidates }, { status: 409 })
     }

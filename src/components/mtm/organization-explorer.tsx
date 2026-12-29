@@ -348,6 +348,7 @@ const QUICK_LABEL = {
   NOT_PLANNED: "notPlanned",
   UNASSIGNED: "unassigned",
   NO_HOURS: "noHours",
+  WAITING: "waiting",
 } as const
 
 /** What each chip holds, under the cursor. */
@@ -357,6 +358,7 @@ const QUICK_HINT = {
   NOT_PLANNED: "explorer.hint.quickNotPlanned",
   UNASSIGNED: "explorer.hint.quickUnassigned",
   NO_HOURS: "explorer.hint.quickNoHours",
+  WAITING: "explorer.hint.quickWaiting",
 } as const
 
 /** «Seymur Misal» → «Seymur M.»: who was there, in a narrow column. */
@@ -1043,6 +1045,10 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
       : []),
     ...(typeof quickCounts?.UNASSIGNED === "number" && (quickCounts.UNASSIGNED > 0 || filters.quick === "UNASSIGNED")
       ? [{ value: "UNASSIGNED", label: tx("explorer.quick.unassigned"), count: quickCounts.UNASSIGNED, testId: "organization-quick-unassigned" }]
+      : []),
+    // Clinics a waiting new-doctor request made (2026-12-29).
+    ...((quickCounts?.WAITING ?? 0) > 0 || filters.quick === "WAITING"
+      ? [{ value: "WAITING", label: tx("explorer.quick.waiting"), count: quickCounts?.WAITING, testId: "organization-quick-waiting" }]
       : []),
   ]
   const categoryChips: MtmQuickChip[] = (quickCounts?.categories.length ?? 0) >= 2 || filters.category

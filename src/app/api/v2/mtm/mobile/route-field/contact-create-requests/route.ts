@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -10,6 +11,7 @@ import { contactRequestHash, rankContactDuplicates } from "@/lib/mtm/contact-cre
 import { notifyContactCreateRequestReviewers } from "@/lib/mtm/contact-create-request-notify"
 import { workplaceClinicWhere } from "@/lib/mtm/workplace-clinics"
 import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
+import { PendingDoctorRefusal, startPendingDoctor } from "@/lib/mtm/doctor-pending"
 
 const bodySchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(128),
@@ -27,6 +29,9 @@ const bodySchema = z.object({
   placeLongitude: z.number().finite().gte(-180).lte(180).nullable().optional(),
   requesterLatitude: z.number().finite().gte(-90).lte(90).nullable().optional(),
   requesterLongitude: z.number().finite().gte(-180).lte(180).nullable().optional(),
+  // «Bu odur» (2026-12-29): the doctor of the base the agent says this is —
+  // one of the similar doctors the phone showed him before sending.
+  existingContactId: z.string().trim().min(1).max(128).nullable().optional(),
 }).superRefine((value, ctx) => {
   for (const [lat, lng] of [["placeLatitude", "placeLongitude"], ["requesterLatitude", "requesterLongitude"]] as const) {
     if ((value[lat] == null) !== (value[lng] == null)) {
@@ -37,6 +42,16 @@ const bodySchema = z.object({
     ctx.addIssue({ code: "custom", path: ["placeLatitude"], message: "A clinic of the base has its own point" })
   }
 })
+
+/** The doctor a stored request lets the agent visit: the waiting one it wrote, or the doctor of the base named. */
+async function doctorOfRequest(organizationId: string, request: { id: string; existingContactId: string | null; approvedContactId: string | null }) {
+  const id = request.approvedContactId ?? request.existingContactId
+  const doctor = await prisma.mtmContact.findFirst({
+    where: { organizationId, deletedAt: null, ...(id ? { id } : { pendingRequestId: request.id }) },
+    select: { id: true, displayName: true, pendingRequestId: true },
+  })
+  return doctor ? { id: doctor.id, displayName: doctor.displayName, waiting: Boolean(doctor.pendingRequestId) } : null
+}
 
 const duplicateSelect = { id: true, displayName: true, specialtyName: true, phone: true } as const
 
@@ -83,6 +98,7 @@ export const GET = withMobileRls(async (req, auth) => {
       approvedContactId: true,
       approvedCustomerId: true,
       requestedCustomerId: true,
+      existingContactId: true,
     },
   })
   return NextResponse.json({ success: true, data: { requests } })
@@ -100,6 +116,7 @@ export const POST = withMobileRls(async (req, auth) => {
   if (!actor?.agentId || actor.role !== "AGENT" || actor.agentId !== auth.agentId) {
     return NextResponse.json({ error: "Forbidden", code: "MTM_ROUTE_FIELD_AGENT_REQUIRED" }, { status: 403 })
   }
+  const agentId = actor.agentId
   // The organization may switch the request itself off ("what an agent may
   // do"). Reading the agent's earlier requests (GET) stays open.
   if (!agentPermissionEnabled(await getMtmSettings(auth.orgId), "contactCreateRequest")) {
@@ -137,6 +154,7 @@ export const POST = withMobileRls(async (req, auth) => {
     ...(picked ? { requestedCustomerId: picked.id } : {}),
     ...(place.latitude !== null ? { placeLatitude: place.latitude, placeLongitude: place.longitude } : {}),
     ...(requester.latitude !== null ? { requesterLatitude: requester.latitude, requesterLongitude: requester.longitude } : {}),
+    ...(body.existingContactId ? { existingContactId: body.existingContactId } : {}),
   }
   const requestHash = contactRequestHash(normalized)
   const existing = await prisma.mtmContactCreateRequest.findFirst({
@@ -147,7 +165,7 @@ export const POST = withMobileRls(async (req, auth) => {
     if (existing.requestHash !== requestHash) {
       return NextResponse.json({ error: "Idempotency key was reused", code: "MTM_CONTACT_CREATE_IDEMPOTENCY_MISMATCH" }, { status: 409 })
     }
-    return NextResponse.json({ success: true, data: existing, idempotent: true })
+    return NextResponse.json({ success: true, data: { ...existing, doctor: await doctorOfRequest(auth.orgId, existing) }, idempotent: true })
   }
 
   const pool = await prisma.mtmContact.findMany({
@@ -157,16 +175,37 @@ export const POST = withMobileRls(async (req, auth) => {
     take: 5000,
   })
   const duplicates = rankContactDuplicates(normalized, pool)
-  const created = await prisma.mtmContactCreateRequest.create({
-    data: {
-      organizationId: auth.orgId,
-      requestedByAgentId: actor.agentId,
-      idempotencyKey: body.idempotencyKey,
-      requestHash,
-      ...normalized,
-      duplicateSnapshot: duplicates,
-    },
-  })
+  // Only a doctor the name the agent typed points to: never «any doctor of the base».
+  if (body.existingContactId && !duplicates.some((match) => match.id === body.existingContactId)) {
+    return NextResponse.json({ error: "The doctor named is not like the one asked for", code: "MTM_CONTACT_CREATE_MATCH_GONE" }, { status: 400 })
+  }
+  let created: Awaited<ReturnType<typeof prisma.mtmContactCreateRequest.create>>
+  let working: Awaited<ReturnType<typeof startPendingDoctor>>
+  try {
+    // The request and the doctor the agent can visit now: both, or neither.
+    ;({ created, working } = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const request = await tx.mtmContactCreateRequest.create({
+        data: {
+          organizationId: auth.orgId,
+          requestedByAgentId: agentId,
+          idempotencyKey: body.idempotencyKey,
+          requestHash,
+          ...normalized,
+          duplicateSnapshot: duplicates,
+        },
+      })
+      const started = await startPendingDoctor(tx, request)
+      const stored = started.kind === "existing" && started.assignmentId
+        ? await tx.mtmContactCreateRequest.update({ where: { id: request.id }, data: { pendingAssignmentId: started.assignmentId } })
+        : request
+      return { created: stored, working: started }
+    }))
+  } catch (error) {
+    if (error instanceof PendingDoctorRefusal) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 400 })
+    }
+    throw error
+  }
   // Whoever may decide it is told now (owner, 2026-10-20: the first request had
   // waited twelve days unseen). Not awaited, never fails the request; a repeat
   // of the same sending returned above and tells nobody twice.
@@ -177,5 +216,9 @@ export const POST = withMobileRls(async (req, auth) => {
     doctorName: created.displayName,
     clinicName: created.clinicName,
   })
-  return NextResponse.json({ success: true, data: { ...created, duplicateCandidates: duplicates } }, { status: 201 })
+  return NextResponse.json({
+    success: true,
+    // `doctor`: the doctor the agent can visit now — new and waiting, or the doctor of the base he named.
+    data: { ...created, duplicateCandidates: duplicates, doctor: { id: working.contactId, displayName: working.displayName, waiting: working.kind === "doctor" } },
+  }, { status: 201 })
 }, { requiredCapability: "route-field" })
