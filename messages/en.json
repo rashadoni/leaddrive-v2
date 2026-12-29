@@ -37723,6 +37723,7 @@
     "raceTitle": "How close is everybody to the target?",
     "raceHint": "The chequered line is 100%, the dashed one is where the person stood {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}. Press a person to see where the percent comes from.",
     "bubblesHint": "The bigger the bubble, the closer the target. Press a person to see where the percent comes from.",
+    "liveHint": "The bigger and higher the bubble, the closer the target. You can drag them with the mouse. Press a person to see where the percent comes from.",
     "goal": {
       "sales": "Target: the sales plan for these days.",
       "mtm": "Target: visits of the route, tasks on time, photos accepted.",
@@ -37813,7 +37814,8 @@
     },
     "view": {
       "race": "Race",
-      "bubbles": "Bubbles"
+      "bubbles": "Bubbles",
+      "live": "Live bubbles"
     },
     "units": {
       "minutes": "{count} min",

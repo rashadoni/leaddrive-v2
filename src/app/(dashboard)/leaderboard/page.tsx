@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { CheckSquare, FolderKanban, Headphones, MapPin, RotateCw, TrendingUp, type LucideIcon } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
+import { ArenaLiveBubbles } from "@/components/leaderboard/bubbles"
 import { ArenaHero } from "@/components/leaderboard/hero"
 import { firstName, percent } from "@/components/leaderboard/look"
 import { PersonSheet } from "@/components/leaderboard/person-sheet"
@@ -52,7 +53,7 @@ export default function LeaderboardPage() {
   const t = useTranslations("leaderboard")
   const [groups, setGroups] = useState<LeaderboardGroup[] | null>(null), [manages, setManages] = useState(false)
   const [group, setGroup] = useState<LeaderboardGroup | null>(null), [period, setPeriod] = useState<LeaderboardPeriod>("month")
-  const [view, setView] = useState<"race" | "bubbles">("race")
+  const [view, setView] = useState<"race" | "bubbles" | "live">("race")
   const [answered, setAnswered] = useState<LeaderboardResult | null>(null), [failed, setFailed] = useState<string | null>(null)
   const [leaders, setLeaders] = useState<Leaders>({}), [picked, setPicked] = useState<{ board: string; id: string } | null>(null)
   const latest = useRef(0), asked = `${group}:${period}`
@@ -133,10 +134,10 @@ export default function LeaderboardPage() {
               <section className="mb-4 rounded-2xl border border-border bg-card p-3 sm:p-5">
                 <div className="mb-1.5 flex flex-wrap items-center gap-3 px-2 sm:px-0">
                   <h2 className="flex-1 basis-56 text-lg font-bold">{t("raceTitle")}</h2>
-                  <Choice label={t("viewLabel")} value={view} onPick={setView} options={[{ value: "race", label: t("view.race") }, { value: "bubbles", label: t("view.bubbles") }]} />
+                  <Choice label={t("viewLabel")} value={view} onPick={setView} options={[{ value: "race", label: t("view.race") }, { value: "bubbles", label: t("view.bubbles") }, { value: "live", label: t("view.live") }]} />
                 </div>
-                <p className="mb-3 px-2 text-sm text-muted-foreground sm:px-0">{t(`goal.${group}`)} {view === "race" ? t("raceHint", { period }) : t("bubblesHint")}</p>
-                {view === "race" ? <ArenaRace agents={agents} group={group} selected={openId} onOpen={(agent) => open(agent.id)} /> : <ArenaBubbles agents={agents} onOpen={(agent) => open(agent.id)} />}
+                <p className="mb-3 px-2 text-sm text-muted-foreground sm:px-0">{t(`goal.${group}`)} {view === "race" ? t("raceHint", { period }) : t(view === "live" ? "liveHint" : "bubblesHint")}</p>
+                {view === "race" ? <ArenaRace agents={agents} group={group} selected={openId} onOpen={(agent) => open(agent.id)} /> : view === "live" ? <ArenaLiveBubbles agents={agents} onOpen={(agent) => open(agent.id)} /> : <ArenaBubbles agents={agents} onOpen={(agent) => open(agent.id)} />}
               </section>
             </>
           )}

@@ -101,12 +101,17 @@ describe("KPI Arena", () => {
     expect(text(find("[data-part='photos']"))).toContain("Bu dövrdə tələb olunmayıb, faizə təsir etmir")
     expect(text(find("[data-part='visits']"))).toContain("57 / 60 vizit")
   })
-  it("the period is asked of the server and the bubbles hold the same people", async () => {
+  it("the period is asked of the server and both kinds of bubbles hold the same people", async () => {
     await show()
     await press(button("Rüb"))
     expect(asked).toContain("/api/v1/leaderboard/arena?group=sales&period=quarter")
     await press(button("Qabarcıqlar"))
     expect(document.querySelectorAll("[data-person]")).toHaveLength(4)
+    await press(button("Canlı qabarcıqlar"))
+    // They float in their own field, and a press opens the same card.
+    expect(find("[data-testid='arena-live-bubbles'] [data-person='Rauf Məmmədov']").style.transform).toMatch(/^translate\(/)
+    await press(find("[data-person='Rauf Məmmədov']"))
+    expect(text(find("[data-testid='arena-person']"))).toContain("43%")
   })
   it("a failure says so and can be tried again", async () => {
     broken = true

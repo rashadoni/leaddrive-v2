@@ -37719,6 +37719,7 @@
     "raceTitle": "Kim hədəfə nə qədər yaxındır?",
     "raceHint": "Damalı xətt 100%-dir, qırıq xətt {period, select, week {keçən həftənin} month {keçən ayın} quarter {keçən rübün} year {keçən ilin} other {əvvəlki dövrün}} yeridir. Adama basın, faizin haradan gəldiyi açılacaq.",
     "bubblesHint": "Qabarcıq nə qədər böyükdürsə, hədəfə o qədər yaxındır. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "liveHint": "Qabarcıq nə qədər böyük və yuxarıdadırsa, hədəfə o qədər yaxındır. Onları siçanla çəkmək olar. Adama basın, faizin haradan gəldiyi açılacaq.",
     "goal": {
       "sales": "Hədəf: bu günlərin satış planı.",
       "mtm": "Hədəf: marşrut üzrə vizitlər, vaxtında bitən tapşırıqlar, qəbul edilən fotolar.",
@@ -37809,7 +37810,8 @@
     },
     "view": {
       "race": "Yarış",
-      "bubbles": "Qabarcıqlar"
+      "bubbles": "Qabarcıqlar",
+      "live": "Canlı qabarcıqlar"
     },
     "units": {
       "minutes": "{count} dəq",

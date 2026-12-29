@@ -15,6 +15,7 @@ export default function LeaderboardHelpEn() {
           <HelpDef term={"The top of the page"}>{"Who is ahead, who has grown the most since the period before, and who needs help."}</HelpDef>
           <HelpDef term={"Race"}>{"Everybody moves to the chequered line, which is 100%. The dashed line is where the person stood in the period before."}</HelpDef>
           <HelpDef term={"Bubbles"}>{"The same people and percents: the bigger the bubble, the closer the target."}</HelpDef>
+          <HelpDef term={"Live bubbles"}>{"The bubbles float and can be dragged with the mouse: the bigger and higher, the closer the target."}</HelpDef>
           <HelpDef term={"No place yet"}>{"People with nothing to measure yet, and the reason. It is not a zero."}</HelpDef>
         </dl>
       </HelpSection>

@@ -15,6 +15,7 @@ export default function LeaderboardHelpAz() {
           <HelpDef term={"Səhifənin yuxarısı"}>{"Kim öndədir, keçən dövrdən bəri ən çox kim irəliləyib, kimə kömək lazımdır."}</HelpDef>
           <HelpDef term={"Yarış"}>{"Hamı damalı xəttə doğru gedir, bu xətt 100%-dir. Qırıq xətt adamın keçən dövrdəki yeridir."}</HelpDef>
           <HelpDef term={"Qabarcıqlar"}>{"Həmin adamlar, həmin faizlər: qabarcıq nə qədər böyükdürsə, hədəf o qədər yaxındır."}</HelpDef>
+          <HelpDef term={"Canlı qabarcıqlar"}>{"Qabarcıqlar üzür, siçanla çəkmək olar: nə qədər böyük və yuxarıdadırsa, hədəf o qədər yaxındır."}</HelpDef>
           <HelpDef term={"Yer vermək hələ tezdir"}>{"Ölçməyə hələ rəqəmi olmayanlar və səbəbi. Bu, sıfır deyil."}</HelpDef>
         </dl>
       </HelpSection>
