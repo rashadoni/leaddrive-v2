@@ -189,13 +189,14 @@ export default {
         voice: v("Daşınma da belə: qaiməni seçirik, kim daşıyıb, neçəyə. Bir neçə mal varsa, xərci qiymətə və ya miqdara görə bölmək olar.",
           "С перевозкой так же: выбираем накладную, кто вёз и сколько взял. Если товаров несколько, расход можно разделить по цене или по количеству.",
           "Carriage goes the same way: we choose the invoice, who carried the goods and for how much. If there are several items, the cost can be shared by price or by quantity."),
-        do: async (p, l, h) => { await go(p, "/accounting/landed", `${tid("landed-carriage")}`); await press(p, h, tid("landed-carriage")); await waitFor(p, "[data-testid^='source-']"); await press(p, h, "[data-testid^='source-']:has-text('Trieste')"); await waitFor(p, tid("paper-title")); await h.holdUntil(0.42); await press(p, h, "[data-testid^='carrier-']:has-text('Yol')"); await type(p, h, tid("sum-of-service"), "354", 0.68); await h.holdUntil(0.78); await show(p, h, tid("paper-goods")); await h.holdUntil(0.94); await press(p, h, tid("paper-post")); await waitFor(p, tid("paper-state")); },
+        do: async (p, l, h) => { await go(p, "/accounting/landed", `${tid("landed-carriage")}`); await press(p, h, tid("landed-carriage")); await waitFor(p, "[data-testid^='source-']"); await press(p, h, "[data-testid^='source-']:has-text('Trieste')"); await waitFor(p, tid("paper-title")); await press(p, h, "[data-testid^='carrier-']:has-text('Yol')"); await type(p, h, tid("sum-of-service"), "354", 0.56); await h.holdUntil(0.95); },
       },
       {
         voice: v("Budur nəticə. Zolaq qiymətin nədən ibarət olduğunu göstərir: təchizatçının qiyməti, gömrük, daşınma. Satış qiymətini artıq buna baxıb qoyun. Mal artıq satılıbsa, onun payını proqram ay bağlananda özü xərcə yazacaq.",
           "Вот результат. Полоска показывает, из чего сложилась цена: поставщик, таможня, перевозка. Цену продажи теперь ставьте, глядя на неё. Если часть товара уже продана, её долю программа запишет в расход сама, когда закроется месяц.",
           "Here is the result. The bar shows what the price is made of: the supplier, the customs, the carriage. Set your selling price by it. If some of the goods are sold already, the program writes their share as a cost when the month is closed."),
-        do: async (p, l, h) => { await go(p, "/accounting/landed", tid("landed-costs")); await h.holdUntil(0.16); await show(p, h, tid("landed-costs")); await h.holdUntil(0.95); },
+        // The carriage is added here, not at the end of the scene before: its sentence is short, and the film would stand silent.
+        do: async (p, l, h) => { await press(p, h, tid("paper-post")); await waitFor(p, tid("paper-state")); await go(p, "/accounting/landed", tid("landed-costs")); await show(p, h, tid("landed-costs")); await h.holdUntil(0.95); },
       },
     ],
   },

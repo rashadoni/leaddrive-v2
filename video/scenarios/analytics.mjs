@@ -69,10 +69,32 @@ export default {
       },
       {
         voice: v(
-          "Aşağıda hər bölmənin öz bloku var: pul, satış, müştərilər, komanda. Yalnız sizə açıq olan bölmələr görünür.",
-          "Ниже у каждого раздела свой блок: деньги, продажи, клиенты, команда. Видны только те разделы, которые вам открыты.",
-          "Below, each section has its own block: money, sales, customers, team. You see only the sections that are open to you."),
+          "Aşağıda hər bölmənin öz bloku var: pul, satış, müştərilər, komanda, insanlar. Yalnız sizə açıq olan bölmələr görünür.",
+          "Ниже у каждого раздела свой блок: деньги, продажи, клиенты, команда, люди. Видны только те разделы, которые вам открыты.",
+          "Below, each section has its own block: money, sales, customers, team, people. You see only the sections that are open to you."),
         do: async (p, l, h) => { await lift(p, h, "main [data-block='money']"); await h.holdUntil(0.35); await h.moveTo(["main [data-row='overdueDebt']"]); await h.holdUntil(0.7); await h.moveTo(["main [data-row='newCustomers']"]); },
+      },
+      {
+        // «People» (2026-12-27): only a company that keeps its staff here has the block.
+        voice: v(
+          "«İnsanlar» bloku kadrlar haqqındadır: neçə nəfər işləyir, kim işə gəlib, kim çıxıb, neçə gecikmə olub. Rəqəmə basın, adlar açılacaq. Aşağıdakı düymə isə bütün təfərrüatı göstərir.",
+          "Блок «Люди» — о кадрах: сколько человек работает, кто пришёл, кто ушёл, сколько было опозданий. Нажмите на цифру, и откроются имена. А кнопка внизу покажет все подробности.",
+          "The block about people is your staff: how many work here, who joined, who left, and how often somebody was late. Press a figure, and the names open. The button below shows all the details."),
+        do: async (p, l, h) => {
+          await lift(p, h, "main [data-block='people']");
+          await h.holdUntil(0.14);
+          await h.moveTo(["main [data-row='staffWorking']"]);
+          await h.holdUntil(0.26);
+          await h.moveTo(["main [data-row='staffJoined']"]);
+          await h.holdUntil(0.42);
+          await press(p, h, "main [data-row='staffLate']");
+          await waitFor(p, `${RECORDS} li`);
+          await h.holdUntil(0.62);
+          await h.moveTo([`${RECORDS} li >> nth=0`]);
+          await h.holdUntil(0.78);
+          await press(p, h, `${RECORDS} button:has-text(${quoted(say(l, "analyticsHome.close"))})`);
+          await h.moveTo([`main [data-block='people'] a:has-text(${quoted(say(l, "analyticsHome.peopleDetails"))})`]);
+        },
       },
       {
         voice: v(
