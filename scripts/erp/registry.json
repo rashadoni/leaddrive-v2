@@ -4837,7 +4837,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bef5584ea31d70d9420f94b63b7b754bdcbbcdee3132e622e7f59ae6b1d690ee",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bef5584ea31d70d9420f94b63b7b754bdcbbcdee3132e622e7f59ae6b1d690ee",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-631: a kind is counted from the retail price or from the last purchase, rounded as the company says; an item may have its own",
+     "the prices of the company u2-B-631, u2-B-635, u2-B-636: what an item costs and what stays of it; what was bought dearer leads to its price; what is sold at a loss is red",
+     "one kind of price u2-B-631: a new one is shown on the company's own goods; without a name it is not made; a name that is taken is said",
+     "prices u2-B-631: below retail, above the purchase, by hand; rounded to the nearest step, a half goes up, and never to nothing",
+     "prices u2-B-631: a kind without a name, with a percent that is no figure or too far, is not made"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-632",
@@ -4848,7 +4864,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "576d36291d465e2d1618ed2b1ec6e34b2bd3ab27f5d19f22ac490173d40a4228",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "576d36291d465e2d1618ed2b1ec6e34b2bd3ab27f5d19f22ac490173d40a4228",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-632: from today a retail price is the product's own at once; from a later day it waits, a sale of that day takes it, and the day brings it into the CRM",
+     "the prices of the company u2-B-632: prices typed one under another go in together from a day, a wrong one is said, and what waits can be taken back",
+     "prices u2-B-632: from today, up to a year ahead, never from yesterday, and only from a day that is"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-633",
@@ -4859,7 +4889,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "51224691be2c77dda513ee0557961e1eef1575580617f2ac8b6df20ba888a120",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "51224691be2c77dda513ee0557961e1eef1575580617f2ac8b6df20ba888a120",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-633: a change of many is shown before it is written, and what was shown is what is written",
+     "a change of many u2-B-633: seen before it is written; a loss is named, one is left out, and exactly what stood there is sent",
+     "a change of many u2-B-633: nothing is chosen yet — it says what to do and sends nothing",
+     "prices u2-B-633: a percent up or down, rounded"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-634",
@@ -4870,7 +4915,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1a385f882f302dd77c51f4f7522ec63c5cf8f9c10881961a93a05351e2271af6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1a385f882f302dd77c51f4f7522ec63c5cf8f9c10881961a93a05351e2271af6",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-634: the customer's own price stands in a sale by itself; everybody else buys at the retail one; a kind that is over gives them back to it",
+     "one kind of price u2-B-634: a customer is found and put to the price, taken off by one press; the kind is closed after a question",
+     "a sale u2-B-634: says at which price the customer buys; a line of another price is offered it, and another kind reprices what stands there",
+     "a sale u2-B-634: with the retail price alone there is nothing to choose, and nothing is shown"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-635",
@@ -4881,7 +4941,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "292f3bc6d408c1b1b7670866455f572034f156abba29b27434b9fbd9efa89387",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "292f3bc6d408c1b1b7670866455f572034f156abba29b27434b9fbd9efa89387",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-635: bought dearer and sold at the old price — it is said, with the price that leaves the same share; looked at once, it is quiet until the next rise",
+     "the prices of the company u2-B-631, u2-B-635, u2-B-636: what an item costs and what stays of it; what was bought dearer leads to its price; what is sold at a loss is red",
+     "what was bought dearer u2-B-635: was, is and will be; one price is moved, another stays, and one press writes both answers",
+     "prices u2-B-635: a purchase that rose by a hundredth is dearer, kopecks of rounding are not; the offered price keeps the share"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-636",
@@ -4892,7 +4967,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9f51935c40b72f2e452a6dfcddf3eefa062ef75724013a6dca36c69d842fb4b7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9f51935c40b72f2e452a6dfcddf3eefa062ef75724013a6dca36c69d842fb4b7",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-636: what is sold at a loss and what has no price stand in groups of their own",
+     "the prices of the company u2-B-631, u2-B-635, u2-B-636: what an item costs and what stays of it; what was bought dearer leads to its price; what is sold at a loss is red",
+     "the prices of the company u2-B-636: a seller sees the prices and neither the purchase nor the presses",
+     "prices u2-B-636: what stays is the price without its ƏDV less the purchase; below nothing — a loss; without either there is nothing to say"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-637",
@@ -4903,7 +4993,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b01e0045eb8f5ee287b973c8163db8b144ab27fa5288fc082ea271ac72e0c55c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b01e0045eb8f5ee287b973c8163db8b144ab27fa5288fc082ea271ac72e0c55c",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-637: «Не продавать дешевле закупки» stops whoever does not see the purchase and says only the line; whoever sees it decides",
+     "the prices of the company u2-B-637: «Не продавать дешевле закупки» is turned on by one press",
+     "a sale u2-B-637: a line below the purchase says so and offers the customer's price; whoever does not see the purchase is stopped by the books with the line named"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-638",
@@ -4914,7 +5018,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "feb172a205974881515908fc417f93832ca471672320a9fd8f637348fbf6c69b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "feb172a205974881515908fc417f93832ca471672320a9fd8f637348fbf6c69b",
+    "date": "2026-12-29",
+    "card": "047g",
+    "branch": "erp/047g-wholesale-and-retail-prices",
+    "kind": "tests",
+    "tests": [
+     "prices of sale, on a real Postgres u2-B-638: the story of an item says how its price and its purchase went; a seller sees the prices and not the purchase; another company sees nothing",
+     "one item u2-B-638: the year is drawn, each kind says what stays, and a new price is set in place"
+    ],
+    "run_id": "52433345538",
+    "sha": "bdb2bdc9f60878dd869170b4b85277635d8f0f80"
+   }
   },
   {
    "id": "B-641",

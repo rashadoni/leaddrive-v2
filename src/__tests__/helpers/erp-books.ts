@@ -10,7 +10,7 @@ export const ERP_BOOK_TABLES = [
   "erp_express_runs", "erp_express_settings",
   "erp_month_signatures", "erp_client_accounts", "erp_goods_tolerances", "erp_month_figures", "erp_vat_filings",
   "acc_pinned_entries", "acc_pinned_months", "erp_change_ban_log", "erp_change_bans", "erp_month_balances",
-  "erp_wage_months", "erp_item_supply", "erp_reservations", "erp_reservation_lines", "erp_reservation_takes",
+  "erp_wage_months", "erp_item_supply", "erp_reservations", "erp_reservation_lines", "erp_reservation_takes", "erp_price_kinds", "erp_price_changes", "erp_prices", "erp_price_looks", "erp_customer_prices",
   "erp_unfinished_work", "erp_month_runs", "erp_month_operations",
   "erp_vat_decisions", "erp_trial_steps", "erp_opening_checks", "erp_report_settings",
   "erp_payment_lines", "erp_vat_offset_lines", "erp_opening_lines", "erp_vat_writeoff_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",

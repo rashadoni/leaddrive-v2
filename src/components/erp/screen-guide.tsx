@@ -72,6 +72,8 @@ export const GUIDES = {
   labels: ["receive", "label", "scan"],
   // Card 047f: goods kept for customers.
   reserve: ["reserve", "sale", "count"],
+  // Card 047g: the prices of sale.
+  prices: ["price", "party", "label"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],

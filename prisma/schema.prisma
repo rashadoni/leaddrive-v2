@@ -27713,6 +27713,8 @@ model ErpPostingSettings {
   reserveDays        Int      @default(14)
   /// «Счёт оплачен — отложить самому» since this moment; null — off.
   reservePaidSince   DateTime?
+  /// «Не продавать дешевле закупки» (card 047g, rule B-637).
+  guardLoss          Boolean   @default(false)
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 
@@ -28590,6 +28592,80 @@ model ErpReservationTake {
   @@id([organizationId, documentId, reservationId, itemId])
   @@index([organizationId, reservationId], map: "erp_reservation_takes_reservation_idx")
   @@map("erp_reservation_takes")
+}
+
+/// «Цены: опт и розница» (ERP card 047g, src/lib/erp/prices.ts). A kind of a sale price; "retail" is the CRM product's own price.
+model ErpPriceKind {
+  organizationId String
+  id             String    @default(cuid())
+  name           String    @default("")
+  /// "retail" — below the retail price, "purchase" — above the last purchase, "hand".
+  basis          String
+  percent        Decimal   @default(0) @db.Decimal(5, 2)
+  step           Decimal   @default(0.01) @db.Decimal(5, 2)
+  position       Int       @default(0)
+  closedAt       DateTime?
+  createdById    String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@map("erp_price_kinds")
+}
+
+/// «Новые цены»: one press, from one day.
+model ErpPriceChange {
+  organizationId String
+  id             String    @default(cuid())
+  kindId         String
+  fromOn         DateTime  @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+  /// The retail prices were written into the products.
+  appliedAt      DateTime?
+  canceledAt     DateTime?
+  canceledById   String?
+
+  @@id([organizationId, id])
+  @@map("erp_price_changes")
+}
+
+model ErpPrice {
+  organizationId String
+  changeId       String
+  itemId         String
+  /// Empty — the rule of the kind counts again.
+  price          Decimal? @db.Decimal(15, 2)
+  was            Decimal? @db.Decimal(15, 2)
+
+  @@id([organizationId, changeId, itemId])
+  @@index([organizationId, itemId], map: "erp_prices_item_idx")
+  @@map("erp_prices")
+}
+
+/// What the goods were bought for when their price was last looked at.
+model ErpPriceLook {
+  organizationId String
+  itemId         String
+  purchase       Decimal  @db.Decimal(15, 2)
+  lookedAt       DateTime @default(now())
+  lookedById     String   @default("")
+
+  @@id([organizationId, itemId])
+  @@map("erp_price_looks")
+}
+
+/// At which kind of price a customer buys; no row — at the retail one.
+model ErpCustomerPrice {
+  organizationId String
+  counterpartyId String
+  kindId         String
+  sinceAt        DateTime @default(now())
+  authorId       String   @default("")
+
+  @@id([organizationId, counterpartyId])
+  @@index([organizationId, kindId], map: "erp_customer_prices_kind_idx")
+  @@map("erp_customer_prices")
 }
 
 /// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by

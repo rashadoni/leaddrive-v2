@@ -825,7 +825,8 @@
     "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu",
     "accountingWages": "Aylar üzrə işçilərə və dövlətə borc",
     "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla",
-    "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər"
+    "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər",
+    "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1507,7 +1508,8 @@
     "warehouseSupply": "Nə qurtarır?",
     "accountingWages": "Əmək haqqı",
     "warehouseLabels": "Etiketlər",
-    "warehouseReserved": "Kimə saxlanılıb?"
+    "warehouseReserved": "Kimə saxlanılıb?",
+    "warehousePrices": "Qiymətlər"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44988,6 +44990,21 @@
           "text": "Bir gün qalmış malı saxlayana xəbər gedir. Uzadın, satın və ya buraxın. Heç nə etməsəniz, mal özü sərbəst olur."
         },
         "trouble": "Mal lazımdır, amma başqasına saxlanılıb? «Sərbəst burax» basın: saxlayan bunu biləcək."
+      },
+      "prices": {
+        "one": {
+          "name": "Alış bahalaşanda xəbər verir",
+          "text": "Malı qəbul edirsiniz, proqram köhnə alışla tutuşdurur. «Qiymətlərə bax» basın: yeni qiymət təklif olunub."
+        },
+        "two": {
+          "name": "Topdan alana öz qiyməti",
+          "text": "«Yeni qiymət növü» yaradın və müştərini əlavə edin. Satış yazanda onun qiyməti özü durur."
+        },
+        "three": {
+          "name": "Yeni qiymət gününü gözləyir",
+          "text": "«Qiymətləri dəyiş»də günü seçin: 1 yanvara qədər köhnə qiymət qalacaq. Sonra etiketləri çap edin."
+        },
+        "trouble": "Qiyməti səhv yazmısınız? Yenisini qoyun: köhnə satışlar olduğu kimi qalır, dəyişməz."
       }
     },
     "start": {
@@ -45472,7 +45489,9 @@
         "receive": "Qəbul et",
         "supply": "{count} məhsul sifariş olunmalıdır",
         "supplyText": "Yoxsa yenisi gələnə qədər qurtarar",
-        "supplyLook": "Bax"
+        "supplyLook": "Bax",
+        "prices": "{count} mal alışda bahalaşıb",
+        "pricesText": "Satış qiyməti isə köhnədir"
       },
       "week": {
         "title": "Həftənin hərəkəti",
@@ -45564,6 +45583,10 @@
         "low": {
           "name": "Nə qurtarır?",
           "text": "Təchizata vaxtında sorğu"
+        },
+        "price": {
+          "name": "Qiymətlər",
+          "text": "Pərakəndə, topdan, sizə nə qalır"
         },
         "label": {
           "name": "Etiket çap et",
@@ -51798,6 +51821,220 @@
         "free": "Sərbəst: {free}"
       },
       "freeOf": "sərbəst {free}, anbarda {stock}"
+    },
+    "prices": {
+      "panel": "Anbar",
+      "name": "Qiymətlər",
+      "title": "{count} mal alışda bahalaşıb, qiyməti isə köhnədir",
+      "titleMeans": "Hər satışda əvvəlkindən az qazanırsınız.",
+      "means": "Mal kimə neçəyədir və hər satışdan sizə nə qalır.",
+      "look": "Qiymətlərə bax",
+      "kinds": "Qiymət növləri",
+      "retail": "Pərakəndə",
+      "retailFor": "kassa, etiket, sövdələşmə",
+      "customers": "{count, plural, =0 {hələ heç kim almır} other {# müştəri}}",
+      "newKind": "Yeni qiymət növü",
+      "newKindFor": "topdan, VIP, işçilər üçün",
+      "rules": {
+        "own": "hər malın öz qiyməti",
+        "retail": "pərakəndədən {percent}% az",
+        "purchase": "alışdan {percent}% çox",
+        "hand": "hər malın öz qiyməti"
+      },
+      "listOf": "{kind} qiymət",
+      "change": "Qiymətləri dəyiş",
+      "changeOne": "Qiyməti dəyiş",
+      "setUp": "Tənzimlə",
+      "pdf": "Qiymət cədvəli, PDF",
+      "find": "Mal və ya artikul",
+      "groups": {
+        "all": "Hamısı",
+        "rose": "Alış bahalaşıb",
+        "loss": "Zərərinə",
+        "none": "Qiyməti yoxdur"
+      },
+      "nothingHere": "Burada heç nə yoxdur.",
+      "noGoods": "Hələ mal yoxdur. Əvvəlcə malı qəbul edin.",
+      "more": "Daha göstər",
+      "bar": {
+        "bought": "alış {sum}",
+        "stays": "qalır {sum}",
+        "plus": "+{sum}"
+      },
+      "neverBought": "hələ alınmayıb",
+      "noPrice": "qiymət yoxdur",
+      "rose": "alış {before} → {now}",
+      "next": "{day}: {price}",
+      "ownPrice": "öz qiyməti",
+      "byOffer": "qiymət kataloqda hesablanır",
+      "atLoss": "alışdan ucuz",
+      "vatInside": "Satış qiymətinin içində ƏDV var. «Qalır» ƏDV çıxandan sonradır.",
+      "round": "Yuvarlaqlaşdır",
+      "toList": "Bütün qiymətlər",
+      "goods": "{count} mal",
+      "put": "{count} qiyməti {since} qoy",
+      "from": {
+        "name": "Nə vaxtdan?",
+        "today": "Bu gün",
+        "tomorrow": "Sabah",
+        "month": "Yeni aydan",
+        "other": "Başqa gün",
+        "calendar": "təqvimdən seç",
+        "sinceToday": "bu gündən",
+        "sinceTomorrow": "sabahdan",
+        "since": "{day}"
+      },
+      "ahead": {
+        "name": "{count} malın yeni qiyməti {since} işləyəcək",
+        "cancel": "Ləğv et",
+        "ask": "Bu qiymətlər qoyulmasın?",
+        "yes": "Bəli, ləğv et",
+        "no": "Geri",
+        "canceled": "Yeni qiymətlər ləğv olundu, köhnələri qalır"
+      },
+      "written": {
+        "now": "{count} malın yeni qiyməti işləyir",
+        "later": "{count} malın yeni qiyməti {since} işləyəcək",
+        "labels": "Rəfdəki etiketlər köhnəldi.",
+        "sales": "Yeni satışlar bu qiyməti özü götürür.",
+        "waits": "O günə qədər köhnə qiymət qalır.",
+        "print": "Etiketləri çap et",
+        "close": "Bağla"
+      },
+      "guard": {
+        "name": "Alışdan ucuz satma",
+        "on": "Alış qiymətini görməyən satıcı zərərinə sata bilmir. Görən üçün yalnız xəbərdarlıq çıxır.",
+        "off": "İndi zərərinə satmaq olar. Alış qiymətini görən adama proqram xəbərdarlıq edir.",
+        "saved": "Yadda saxlanıldı"
+      },
+      "sheet": {
+        "item": "Mal",
+        "unit": "Vahid",
+        "bought": "Alış, ƏDV-siz",
+        "price": "Qiymət",
+        "stays": "Qalır",
+        "priceOf": "Qiymət: {name}",
+        "wrong": "Qiymət rəqəmlə yazılır, məsələn 12,50. Düz olmayan: {count}"
+      },
+      "rise": {
+        "title": "Alış bahalaşıb. Yeni qiymət nə qədər olsun?",
+        "means": "Təklif etdiyimiz qiymətdə payınız əvvəlki kimi qalır.",
+        "none": "Bahalaşan mal yoxdur",
+        "noneMeans": "Alış bahalaşanda mal burada özü görünəcək.",
+        "bought": "alış <s>{before}</s> → <b>{now}</b>",
+        "was": "əvvəl",
+        "is": "indi",
+        "will": "olacaq",
+        "stands": "Qiymət {price} qalır",
+        "change": "Dəyiş",
+        "keep": "Qalsın",
+        "keepAll": "Hamısı olduğu kimi qalsın",
+        "newOf": "Yeni qiymət: {name}"
+      },
+      "changing": {
+        "kind": "Hansı qiymət?",
+        "own": "Bu qiymət özü hesablanır: {rule}. Dəyişdiyiniz malların öz qiyməti olacaq.",
+        "what": "Hansı mallar?",
+        "all": "Hamısı",
+        "folder": "Qovluqdan",
+        "receipt": "Qaimə ilə gələn",
+        "items": "Özüm seçim",
+        "find": "Malı tapın",
+        "leave": "Çıxar: {name}",
+        "back": "Qaytar: {name}",
+        "much": "Neçə faiz?",
+        "out": "Belə olacaq",
+        "choose": "Malları seçin, nəticə burada görünəcək.",
+        "zero": "Faizi yazın.",
+        "nothing": "Dəyişən qiymət yoxdur.",
+        "rest": "Daha {count} mal",
+        "loss": "{count} mal alışdan ucuz olacaq: hər satış zərərdir."
+      },
+      "kind": {
+        "retail": "Hər malın pərakəndə qiyməti özünündür. Burada yalnız necə yuvarlaqlaşdırmaq seçilir.",
+        "name": "Adı",
+        "nameFor": "Topdan",
+        "how": "Necə hesablansın?",
+        "basis": {
+          "retail": {
+            "name": "Pərakəndədən ucuz",
+            "text": "pərakəndə dəyişəndə özü dəyişir"
+          },
+          "purchase": {
+            "name": "Alışın üstünə",
+            "text": "yeni alışda özü dəyişir"
+          },
+          "hand": {
+            "name": "Əl ilə",
+            "text": "hər malın öz qiyməti"
+          }
+        },
+        "much": {
+          "retail": "Neçə faiz ucuz?",
+          "purchase": "Neçə faiz çox?"
+        },
+        "byHand": "Qiymətləri sonra «Cədvəl»də yazacaqsınız. Yazılmayan mal pərakəndə qiymətə satılır.",
+        "then": "Yaratdıqdan sonra bu qiymətə alan müştəriləri əlavə edəcəksiniz.",
+        "make": "Yarat",
+        "save": "Yadda saxla",
+        "made": "Qiymət növü yaradıldı",
+        "saved": "Yadda saxlanıldı",
+        "close": "Bu növü bağla",
+        "ask": "{count, plural, =0 {Bu qiymət bağlansın?} other {# müştəri pərakəndə qiymətə alacaq. Bağlansın?}}",
+        "yes": "Bağla",
+        "closed": "Qiymət növü bağlandı",
+        "missing": "Bu qiymət növü yoxdur və ya bağlanıb.",
+        "write": "Qiymətləri yaz",
+        "problems": {
+          "NAME_EMPTY": "Adını yazın.",
+          "NAME_LONG": "Ad 40 işarədən uzun olmasın."
+        }
+      },
+      "who": {
+        "name": "Kim bu qiymətə alır?",
+        "find": "Müştəri əlavə et: adı və ya VÖEN",
+        "nobody": "Belə müştəri tapılmadı.",
+        "bought": "axırıncı alış {day}",
+        "never": "hələ almayıb",
+        "remove": "Çıxar",
+        "left": "{name} pərakəndə qiymətə alır",
+        "back": "Qaytar",
+        "empty": "Hələ heç kim yoxdur. Müştərini yuxarıda tapın.",
+        "others": "Qalan hamı pərakəndə qiymətə alır. Satış yazanda qiymət özü durur."
+      },
+      "item": {
+        "stays": "Hər satışdan ({unit}) sizə {sum} ₼ qalır.",
+        "loss": "Zərər: hər {unit} üçün {sum} ₼ itirirsiniz.",
+        "price": "Pərakəndə qiyməti {price} ₼.",
+        "noPrice": "Hələ qiyməti yoxdur.",
+        "unit": "ədəd",
+        "byOffer": "Bu malın qiymətini kataloq hesablayır. Onu məhsulun öz səhifəsində dəyişin.",
+        "new": "Yeni qiymət: {kind}",
+        "put": "Qiyməti {since} qoy",
+        "byRule": "Yenə özü hesablansın",
+        "change": "Dəyiş",
+        "how": "Qiymət necə dəyişib?",
+        "whom": "Kimə neçəyə?",
+        "noStory": "Hələ nə alınıb, nə də qiyməti qoyulub.",
+        "drawn": "Satış qiyməti: {sold}. Alış: {paid}.",
+        "today": "bu gün",
+        "sold": "satış",
+        "bought": "alış",
+        "left": "sizə qalan",
+        "vat": "Satış ƏDV ilə, alış ƏDV-siz göstərilir."
+      },
+      "sale": {
+        "buys": "Müştərinin qiyməti: {kind}",
+        "other": "Başqa qiymət",
+        "differs": "{count, plural, other {# sətirdə qiymət başqadır.}}",
+        "put": "{kind} qiyməti qoy",
+        "loss": "Alışdan ucuzdur: {bought} ₼-a alınıb, ƏDV-siz.",
+        "putPrice": "Qoy: {price}"
+      },
+      "receipt": {
+        "name": "Yeni qiymətə bax: {count} mal",
+        "text": "Alış bahalaşıb, satış qiyməti köhnədir"
+      }
     }
   },
   "erpSettings": {
@@ -55908,7 +56145,7 @@
       "ITEM_NOT_FOUND": "Mal tapılmadı.",
       "ITEM_STALE": "Siz redaktə edərkən malı başqası dəyişdi. Yenidən açın.",
       "ITEM_INVALID": "Qeyd olunmuş sahələri yoxlayın.",
-      "PRICE_BY_OFFER": "Bu qiymət CRM kataloqunda dəyişdirilir.",
+      "PRICE_BY_OFFER": "Bu malın qiymətini kataloq hesablayır, burada dəyişilmir.",
       "COSTS_HIDDEN": "Alış qiymətləri sizə açıq deyil.",
       "FOLDER_NOT_FOUND": "Qrup tapılmadı.",
       "FOLDER_NOT_EMPTY": "Qrup boş deyil: əvvəlcə içindəkiləri köçürün və ya silin.",
@@ -55988,7 +56225,20 @@
       "SOURCE_NOT_FOUND": "Sənəd tapılmadı.",
       "UNTIL_WRONG": "Günü seçin.",
       "UNTIL_PAST": "Bu gün artıq keçib.",
-      "UNTIL_FAR": "Şirkətdə bu qədər uzun saxlamırlar."
+      "UNTIL_FAR": "Şirkətdə bu qədər uzun saxlamırlar.",
+      "PRICE_KIND_NOT_FOUND": "Bu qiymət növü yoxdur və ya bağlanıb.",
+      "PRICE_KINDS_FULL": "Bundan çox qiymət növü olmur. Lazım olmayanı bağlayın.",
+      "PERCENT_WRONG": "Faizi rəqəmlə yazın, məsələn 12.",
+      "PERCENT_FAR": "Faiz çox böyükdür.",
+      "FROM_WRONG": "Günü seçin.",
+      "FROM_PAST": "Keçmiş günə qiymət qoyulmur: o günün satışları artıq olub.",
+      "FROM_FAR": "Bir ildən uzağa qiymət qoyulmur.",
+      "PRICES_SAME": "Bu qiymətlər onsuz da belədir.",
+      "PRICE_CHANGE_BEGUN": "Bu qiymətlər artıq işləyir. Yenisini qoyun.",
+      "PRICES_CLOSED": "Satış qiymətləri sizə açıq deyil.",
+      "PRICES_NONE": "Qiyməti olan mal yoxdur.",
+      "SALE_AT_LOSS": "Qiymət alışdan aşağıdır. Artırın və ya rəhbərdən soruşun.",
+      "SALE_AT_LOSS_LINES": "Qiymət alışdan aşağıdır, sətir: {lines}. Artırın və ya rəhbərdən soruşun."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },

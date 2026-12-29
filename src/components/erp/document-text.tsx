@@ -20,6 +20,7 @@ import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { AdvanceTaken } from "@/components/erp/document-advances"
 import { LABELS_PAGE } from "@/components/erp/labels"
+import { DearerOfReceipt } from "@/components/erp/sale-prices"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay, useMayWriteKind, useMayWriteOff } from "@/components/erp/use-may-write"
 import { writeoffOf } from "@/components/erp/vat-writeoff-state"
@@ -154,6 +155,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
                 {making.map((target) => <Tile key={target} picture={KIND_PICTURE[target]} name={t(`make.${target}`)} text={t("linesGo")} onPress={() => void basedOn(target)} testId={`based-on-${target}`} />)}
                 {returns.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(`make.${one.kind}`)} text={t(one.kind === "receipt_correction" ? "newPrice" : "howMuchBack")} href={one.href} testId={`based-on-${one.kind}`} />)}
                 {labels && <Tile picture="label" name={t("make.labels")} text={t("labelsText")} href={`${LABELS_PAGE}?document=${encodeURIComponent(card.id)}`} testId="based-on-labels" />}
+                {kind === "receipt" && <DearerOfReceipt itemIds={card.lines.map((line) => line.itemId)} />}
                 {writesOff && <Tile picture={KIND_PICTURE.vat_writeoff} name={t("make.vat_writeoff")} text={t("vatOff")} href={writeoffOf(card.id)} testId="based-on-vat_writeoff" />}
               </div>
             </Block>
