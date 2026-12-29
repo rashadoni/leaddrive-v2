@@ -77,9 +77,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.08); await press(p, h, tid("supply-group-coming")); await waitFor(p, SHORT("Qəhvə dənəli")); await h.holdUntil(0.45); await show(p, h, SHORT("Qəhvə dənəli")); },
       },
       {
-        voice: v("Sağda sorğu hazırdır: üç mal, təchizatçısı və son qiymətlərlə məbləği. «Təchizata göndər» basırıq.",
-          "Справа готов запрос: три товара, их поставщик и сумма по последним ценам. Нажимаем «Отправить в закупки».",
-          "On the right the request is ready: three items, their supplier and the sum at the last prices. We press Send to purchasing."),
+        voice: v("Sağda sorğu hazırdır: üç mal, təchizatçılar üzrə bölünüb, son qiymətlərlə məbləği də var. «Təchizata göndər» basırıq.",
+          "Справа готов запрос: три товара, разложены по поставщикам, и сумма по последним ценам. Нажимаем «Отправить в закупки».",
+          "On the right the request is ready: three items, sorted by supplier, and the sum at the last prices. We press Send to purchasing."),
         do: async (p, l, h) => { await h.holdUntil(0.12); await show(p, h, tid("supply-request")); await h.holdUntil(0.55); await show(p, h, tid("request-sum")); await h.holdUntil(0.9); await press(p, h, tid("request-send")); },
       },
       {
