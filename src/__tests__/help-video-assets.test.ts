@@ -271,15 +271,18 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
     for (const locale of LOCALES) {
       expect(films("/warehouse", locale)).toEqual([
-        "warehouse", "warehouse-start", "warehouse-receipts", "accounting-receive", "warehouse-sales", "invoice-shipment", "accounting-returns",
-        "warehouse-transfers", "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature",
+        "warehouse", "warehouse-start", "warehouse-receipts", "accounting-receive", "warehouse-labels", "warehouse-sales", "warehouse-reserved",
+        "invoice-shipment", "accounting-returns", "warehouse-transfers", "warehouse-stocktaking", "warehouse-own-use", "warehouse-production",
+        "warehouse-output-cost", "warehouse-supply", "warehouse-prices", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature",
         "warehouse-directories",
       ])
       // The way a company goes: the balances, the work, the month, and the rules and the accounts it goes by at the end.
       expect(films("/accounting", locale)).toEqual([
-        "accounting", "accounting-start", "accounting-receive", "accounting-bank", "accounting-statement", "accounting-debts", "accounting-returns",
-        "accounting-entries", "accounting-reports", "accounting-eqaime", "accounting-vat", "accounting-month", "accounting-month-open",
-        "accounting-compare", "accounting-express", "accounting-people", "accounting-policy", "accounting-chart",
+        "accounting", "accounting-start", "accounting-receive", "accounting-landed", "accounting-bank", "accounting-statement",
+        "accounting-accountable", "accounting-currency", "accounting-debts", "accounting-returns", "accounting-entries", "accounting-assets",
+        "personnel-wages", "accounting-reports", "accounting-eqaime", "accounting-vat", "accounting-vat-deposit", "accounting-month",
+        "warehouse-output-cost", "accounting-month-open", "accounting-compare", "accounting-profit", "accounting-express", "accounting-people",
+        "accounting-policy", "accounting-no-vat", "accounting-chart",
       ])
       for (const film of films("/accounting", locale)) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(25)
       for (const [path, slug] of [
@@ -310,10 +313,26 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         ["/accounting/month", "accounting-month"],
         ["/accounting/month/open", "accounting-month-open"],
         ["/accounting/month/compare", "accounting-compare"],
+        ["/warehouse/supply", "warehouse-supply"],
+        ["/warehouse/labels", "warehouse-labels"],
+        ["/warehouse/reserved", "warehouse-reserved"],
+        ["/warehouse/prices", "warehouse-prices"],
+        ["/warehouse/production/new", "warehouse-production"],
+        ["/accounting/month/output", "warehouse-output-cost"],
+        ["/accounting/wages", "personnel-wages"],
+        ["/accounting/assets/cm1", "accounting-assets"],
+        ["/accounting/accountable/cm1", "accounting-accountable"],
+        ["/accounting/currency", "accounting-currency"],
+        ["/accounting/landed/new", "accounting-landed"],
+        ["/accounting/profit", "accounting-profit"],
         ["/invoices", "invoices"],
       ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
     }
     expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
+    // The deposit account and the company without VAT have no screens of their own: their films stand beside the payment, the VAT and the policy.
+    for (const [path, film] of [["/accounting/bank", "accounting-vat-deposit"], ["/accounting/vat", "accounting-vat-deposit"], ["/accounting/settings/policy", "accounting-no-vat"]] as const) {
+      for (const locale of LOCALES) expect(films(path, locale), `${path} ${locale}`).toContain(film)
+    }
   })
 
   it("«Tədbirlər» and «Sorğular»: three films each, in every language", () => {
