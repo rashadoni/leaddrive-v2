@@ -14,13 +14,10 @@ import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { endedEnvelopeCode, signerStateCode, spentTokenHash, verifySigningLink } from "@/lib/esign/signing-session"
-import { signingNoticeRecipients } from "@/lib/esign/notice-recipients"
 import { canSignerTransition, canEnvelopeTransition, deriveEnvelopeStatus } from "@/lib/esign/state-machine"
+import { announceDeclined } from "@/lib/esign/contract-completion"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
-import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
-import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 import { notifySignSender } from "@/lib/sign-docs/notify"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
 
@@ -236,39 +233,7 @@ export async function POST(
       .then((row: { id: string; title: string; createdBy: string | null } | null) => (row ? notifySignSender(signer.organizationId, "declined", row, who) : undefined))
       .catch(() => {})
   }
-  if (envelopeDeclined && envelope.contractId) {
-    ;(async () => {
-      try {
-        const contractRow = await prisma.contract.findFirst({
-          where: { id: envelope!.contractId },
-          select: { id: true, organizationId: true, title: true, createdBy: true },
-        })
-        if (contractRow) {
-          // The author while that person works here, otherwise the administrators and managers:
-          // a refusal nobody hears of is a contract nobody corrects (signingNoticeRecipients).
-          const recipients = await signingNoticeRecipients(contractRow.organizationId, contractRow.createdBy)
-          const localeOf = await recipientLocales(contractRow.organizationId, recipients)
-          await Promise.allSettled(
-            recipients.map((recipient) => {
-              const notice = contractEventNotice(localeOf(recipient), "declined", { contract: contractRow.title, signer: signer!.fullName })
-              return createNotification({
-                organizationId: contractRow.organizationId,
-                userId: recipient,
-                type: "error",
-                title: notice.title,
-                message: notice.message,
-                entityType: "contract",
-                entityId: contractRow.id,
-                kind: "contract.declined",
-              })
-            }),
-          )
-        }
-      } catch {
-        // Best-effort: suppress all errors
-      }
-    })()
-  }
+  if (envelopeDeclined && envelope.contractId) void announceDeclined(envelope.contractId, signer.fullName)
 
   return NextResponse.json({
     success: true,

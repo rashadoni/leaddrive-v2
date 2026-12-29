@@ -171,6 +171,11 @@ export default function ContractDetailHelpEn() {
             <strong>mobile number (WhatsApp)</strong> or an <strong>email</strong>. Add more people (up to 10)
             with <HelpKey>Add signer</HelpKey>. A message of your own is optional.
           </p>
+          <HelpCallout kind="tip" label="Through DocuSign">
+            If the company's DocuSign account is connected in Settings → Integrations, the window first asks{" "}
+            <strong>How to send it?</strong> With <HelpKey>Through DocuSign</HelpKey> DocuSign writes the letter, so
+            everybody needs an email. Once it is signed, the contract takes effect by itself and the signed PDF is among its files.
+          </HelpCallout>
           <HelpCallout kind="see" label="What you'll see">
             A signer with a number gets the link in WhatsApp and confirms the signature with a six-digit code
             sent to that same number. A signer without a number signs by the link from the email, without a

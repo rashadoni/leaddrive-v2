@@ -36,7 +36,7 @@ export async function POST(req: Request) {
           role: "signer",
           status: { in: ["sent", "viewed"] },
           email: { equals: email, mode: "insensitive" },
-          envelope: { status: { in: ["sent", "in_progress"] }, contract: portalContractWhere(user.organizationId, companyId) },
+          envelope: { provider: "native", status: { in: ["sent", "in_progress"] }, contract: portalContractWhere(user.organizationId, companyId) },
         },
         select: { id: true, status: true, envelopeId: true, envelope: { select: { expiresAt: true } } },
       })

@@ -1,6 +1,6 @@
 /**
  * CLM Slice 2a — Send an e-sign envelope.
- * CLM Slice 7d — provider seam (native only; external sends hard-gated).
+ * Through the CRM's own signature or the organization's DocuSign.
  *
  * POST /api/v1/contracts/:id/esign/:envelopeId/send
  *
@@ -23,25 +23,9 @@
  * flow then reads the BOUND version's body — never the live Contract.renderedBody
  * — so a subsequent /amend cannot change what the signers are asked to sign.
  *
- * Slice 7d provider seam (Codex hardening):
- *   • Accepts an optional `provider` field in the POST body (default "native").
- *   • If provider !== "native" → HARD REJECT with 501 immediately, before
- *     touching any config, envelope, or running the native preflight.
- *     This gate is lifted once the external provider path replicates ALL
- *     native invariants — see PARITY INVARIANTS comment below.
- *   • If provider === "native" (or absent) → the EXISTING hardened native flow
- *     runs byte-for-byte unchanged.
- *
- * PARITY INVARIANTS — a real external provider MUST implement ALL of these
- * before this gate is lifted (see [P3] in memory/deferred_findings.md):
- *   1. Contract lifecycle preflight guard (only approved/live contracts can be signed).
- *   2. created → sent CAS state-machine transition (canEnvelopeTransition).
- *   3. Immutable ContractVersion binding + boundContentHash (FIX B).
- *   4. Signer HMAC token / CAS (or provider-equivalent with same guarantees).
- *   5. Transactional persistence: provider, externalEnvelopeId, providerConfigId,
- *      status='sent', sentAt — all committed atomically.
- *   6. Audit event (envelope_sent) written in the same transaction.
- *   Only after ALL six are replicated may this early-501 guard be removed.
+ * `provider` in the body — "native" (default) or "docusign". Both go through the same checks and
+ * pin the same immutable version; from there DocuSign has its own path (src/lib/esign/docusign/send.ts):
+ * DocuSign writes to the signers, and no link of ours exists for that envelope.
  *
  * Returns the updated envelope + signers + signing links (so the sender
  * can copy them if email delivery isn't configured).
@@ -68,6 +52,8 @@ import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delive
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 import { voidOtherContractEnvelopes } from "@/lib/clm/envelope-guards"
+import { DOCUSIGN } from "@/lib/esign/docusign/config"
+import { sendContractByDocuSign } from "@/lib/esign/docusign/send"
 
 // The signing link's host: configuration first, the request only as the last resort
 // (src/lib/esign/signing-base-url.ts).
@@ -88,42 +74,18 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
 
   const { id: contractId, envelopeId } = await params
 
-  // ── Slice 7d: read optional provider from body (default "native") ─────────
-  // Parse body once so the native path can re-use parsed data below.
   let bodyJson: Record<string, unknown> = {}
   try {
     const raw = await req.text()
     if (raw) bodyJson = JSON.parse(raw)
   } catch {
-    // Body may be empty (no-op for native); ignore parse errors
+    // The native path is called with no body at all.
   }
   const requestedProvider = (typeof bodyJson.provider === "string" ? bodyJson.provider : "native") || "native"
 
-  // ── Slice 7d (Codex hardening): hard-reject non-native sends EARLY ────────
-  //
-  // External provider sending is DISABLED until the provider path replicates
-  // ALL native invariants (see PARITY INVARIANTS in the file header).
-  // This check fires BEFORE any config resolution, envelope DB touch, or
-  // native preflight — so no partial non-native send path can execute.
-  //
-  // The provider seam (EsignProviderConfig CRUD, resolver, UI) is KEPT —
-  // operators may still store DocuSign credentials; only SENDING via an
-  // external provider is gated off.
-  //
-  // To lift this gate: implement ALL six PARITY INVARIANTS listed in the
-  // file header, then remove this block and wire the resolved provider.
-  if (requestedProvider !== "native") {
-    return NextResponse.json(
-      {
-        error:
-          "External e-signature providers (e.g. DocuSign) are not yet available for sending — use the native provider.",
-        hint: "Omit the `provider` field or set it to \"native\" to use the hardened native e-sign flow.",
-      },
-      { status: 501 }
-    )
+  if (requestedProvider !== "native" && requestedProvider !== DOCUSIGN) {
+    return NextResponse.json({ error: `Unknown e-sign provider "${requestedProvider}"`, code: "UNKNOWN_PROVIDER" }, { status: 400 })
   }
-
-  // ── Below: NATIVE PATH — byte-for-byte unchanged from Slice 2a ───────────
 
   const esignSecret = process.env.ESIGN_SECRET
   if (!esignSecret) {
@@ -250,6 +212,34 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
       return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 
+    if (requestedProvider === DOCUSIGN) {
+      const outcome = await sendContractByDocuSign({
+        orgId,
+        contractId,
+        envelopeId: envelope.id,
+        boundVersion: { id: boundVersion.id, contentHash: boundVersion.contentHash },
+        actorUserId: session?.userId ?? null,
+        baseUrl: getBaseUrl(req),
+        ipAddress: req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip") ?? null,
+        userAgent: req.headers.get("user-agent") ?? null,
+      })
+      if (!outcome.ok) return NextResponse.json({ error: outcome.error, code: outcome.code }, { status: outcome.status })
+      const rows = (await prisma.esignSigner.findMany({
+        where: { envelopeId: envelope.id, organizationId: orgId },
+        orderBy: { order: "asc" },
+        select: SIGNER_VIEW_SELECT,
+      })) as SignerRow[]
+      return NextResponse.json({
+        success: true,
+        data: {
+          envelope: { id: envelope.id, contractId, status: "sent", provider: DOCUSIGN, subject: envelope.subject, expiresAt: envelope.expiresAt, sentAt: outcome.sentAt },
+          signers: rows.map((row) => signerView(row)),
+          signingLinks: [],
+          delivery: [],
+        },
+      })
+    }
+
     // ── Who can be asked for a code ───────────────────────────────────────────
     const signerContacts = envelope.signers as Array<{ id: string; role: string; phone: string | null }>
     const sender = signerContacts.some((signer) => signer.phone) ? await signingSender().catch(() => null) : null
@@ -326,6 +316,7 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
             contractId,
             organizationId: orgId,
             status: "created",
+            provider: "native",
           },
           data: {
             status: "sent",

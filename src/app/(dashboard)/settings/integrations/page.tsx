@@ -17,6 +17,7 @@ import { PageDescription } from "@/components/page-description"
 import { WebTrackingCard } from "@/components/settings/web-tracking-card"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
+import { DocuSignConnect } from "@/components/settings/docusign-connect"
 import { HelpButton } from "@/components/help/help-button"
 
 interface WebhookData {
@@ -129,11 +130,6 @@ export default function IntegrationsPage() {
   const [teamsContractAlerts, setTeamsContractAlerts] = useState(false)
   const [teamsTestResult, setTeamsTestResult] = useState<string | null>(null)
 
-  // DocuSign sends nothing yet (src/lib/esign/providers: a stub, and the send
-  // route answers 501 to any external provider), so the page does not offer to
-  // connect it. Credentials an organization stored earlier can still be removed.
-  const [docuSignConfigId, setDocuSignConfigId] = useState<string | null>(null)
-
   const headers = useMemo(
     () => orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     [orgId]
@@ -160,18 +156,6 @@ export default function IntegrationsPage() {
       const res = await fetch("/api/v1/integrations/teams", { headers })
       const json = await res.json()
       if (json.success) setTeamsConfigs(json.data)
-    } catch {}
-  }, [headers])
-
-  const fetchEsignProvider = useCallback(async () => {
-    try {
-      const res = await fetch("/api/v1/integrations/esign-provider", { headers })
-      const json = await res.json()
-      if (json.success) {
-        const stored = (json.data as Array<{ id: string; provider: string }>)
-          .find((c) => c.provider === "docusign")
-        setDocuSignConfigId(stored?.id ?? null)
-      }
     } catch {}
   }, [headers])
 
@@ -235,7 +219,6 @@ export default function IntegrationsPage() {
     fetchTeams()
     fetchGcalStatus()
     fetchOutlookStatus()
-    fetchEsignProvider()
     // Check for a calendar callback result in URL
     const params = new URLSearchParams(window.location.search)
     if (params.get("gcal") === "success") {
@@ -246,7 +229,7 @@ export default function IntegrationsPage() {
       setOutlookConnected(true)
       window.history.replaceState({}, "", window.location.pathname)
     }
-  }, [fetchEsignProvider, fetchGcalStatus, fetchOutlookStatus, fetchSlack, fetchTeams, fetchWebhooks])
+  }, [fetchGcalStatus, fetchOutlookStatus, fetchSlack, fetchTeams, fetchWebhooks])
 
   const createWebhook = async () => {
     if (!webhookUrl || webhookEvents.length === 0) return
@@ -366,15 +349,6 @@ export default function IntegrationsPage() {
       body: JSON.stringify({ id: cfg.id, settings: { ...(cfg.settings ?? {}), contractAlerts: newVal } }),
     })
     fetchTeams()
-  }
-
-  const removeDocuSign = async () => {
-    if (!docuSignConfigId || !confirm(t("esignProviderRemoveConfirm"))) return
-    try {
-      await fetch(`/api/v1/integrations/esign-provider?id=${encodeURIComponent(docuSignConfigId)}`, { method: "DELETE", headers })
-    } catch {}
-    // What is left is what the server says is left.
-    fetchEsignProvider()
   }
 
   return (
@@ -655,25 +629,7 @@ export default function IntegrationsPage() {
                 {t("esignProviderConnected")}
               </span>
             </div>
-            {/* DocuSign — not sending yet */}
-            <div data-testid="esign-docusign-row" className="flex items-center justify-between gap-3 p-3 border border-dashed border-border rounded-lg">
-              <div>
-                <p className="text-sm font-medium">{t("esignProviderDocuSign")}</p>
-                <p className="text-xs text-muted-foreground">
-                  {docuSignConfigId ? t("esignProviderDocuSignStoredHint") : t("esignProviderDocuSignSoonHint")}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                  {t("esignProviderSoon")}
-                </span>
-                {docuSignConfigId && (
-                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={removeDocuSign}>
-                    {t("esignProviderRemove")}
-                  </Button>
-                )}
-              </div>
-            </div>
+            <DocuSignConnect orgId={session?.user?.organizationId} />
           </div>
         </CardContent>
       </Card>

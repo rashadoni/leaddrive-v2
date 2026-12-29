@@ -6,7 +6,11 @@
  *
  * Runs inside the caller's tenant scope.
  */
+import path from "node:path"
+import { readFile } from "node:fs/promises"
 import { prisma } from "@/lib/prisma"
+import { openTenantFileBytes } from "@/lib/crypto/tenant-file-encryption"
+import { runtimePublicUploadDirectory } from "@/lib/runtime-paths"
 import { generateContractPdf } from "@/lib/clm/contract-pdf"
 import { generateContractDocumentPdf } from "@/lib/clm/contract-document-pdf"
 import type { SignatureSheet } from "@/lib/clm/signature-sheet"
@@ -67,6 +71,10 @@ export async function buildContractPdfFile(orgId: string, contractId: string, op
     renderedBody = progress.body
     signatureSheet = progress.sheet
   } else if (opts.signed) {
+    // Signed at DocuSign: the signed copy is DocuSign's own file, with its certificate — a sheet of ours
+    // would describe signatures we did not take.
+    const external = await loadExternalSignedCopy(orgId, contract, opts.envelopeId ?? null)
+    if (external) return external
     const signed = await loadSignedCopy(orgId, contract.id, opts.envelopeId ?? null)
     if (!signed) return { ok: false, status: 404, error: "This contract has no signed copy" }
     renderedBody = signed.body
@@ -84,6 +92,28 @@ export async function buildContractPdfFile(orgId: string, contractId: string, op
   })
   const safeNumber = contract.contractNumber.replace(/[^\w.\-]/g, "_").slice(0, 50)
   return { ok: true, bytes, filename: signatureSheet && !opts.progressEnvelopeId ? `${safeNumber}-signed.pdf` : `${safeNumber}.pdf` }
+}
+
+/** The file DocuSign returned for the envelope that signed the contract; null when the CRM's own signature did. */
+async function loadExternalSignedCopy(orgId: string, contract: { id: string; signedBy: string | null }, asked: string | null): Promise<PdfFile | null> {
+  const envelopeId = asked ?? (contract.signedBy?.startsWith("esign:") ? contract.signedBy.slice("esign:".length) : null)
+  if (!envelopeId) return null
+  const envelope = await prisma.esignEnvelope.findFirst({
+    where: { id: envelopeId, organizationId: orgId, contractId: contract.id, documentId: null, status: "completed" },
+    select: { provider: true, externalFileId: true },
+  })
+  if (!envelope || (envelope.provider ?? "native") === "native") return null
+  const file = envelope.externalFileId
+    ? await prisma.contractFile.findFirst({ where: { id: envelope.externalFileId, organizationId: orgId, contractId: contract.id }, select: { fileName: true, originalName: true } })
+    : null
+  if (!file) return { ok: false, status: 409, error: "The signed file has not come from DocuSign yet — try again in a few minutes" }
+  try {
+    const stored = await readFile(path.join(runtimePublicUploadDirectory("contracts"), path.basename(file.fileName)))
+    return { ok: true, bytes: await openTenantFileBytes(orgId, stored), filename: file.originalName }
+  } catch (error) {
+    console.error(`[esign] DocuSign file of envelope ${envelopeId}:`, error instanceof Error ? error.message : typeof error)
+    return { ok: false, status: 503, error: "The signed file cannot be read" }
+  }
 }
 
 /**

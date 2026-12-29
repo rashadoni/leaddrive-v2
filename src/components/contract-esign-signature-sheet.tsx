@@ -34,11 +34,14 @@ export function EsignSignatureSheet({
   envelope,
   signedVersion,
   pdfUrl,
+  docuSign = null,
 }: {
   envelope: { signers: SheetSigner[] }
   /** versionNo is null for a price protocol or act, which has no versions. */
   signedVersion: { versionNo: number | null; contentHash: string }
   pdfUrl: string
+  /** Signed at DocuSign: the PDF is DocuSign's own, with its certificate, and comes a little after the signature. */
+  docuSign?: { fileReady: boolean } | null
 }) {
   const t = useTranslations("contracts")
   // the moment of signing is written the way the app's language writes it, not the machine's (audit 2026-12-05)
@@ -57,8 +60,8 @@ export function EsignSignatureSheet({
     <div className="rounded-md border bg-muted/30 p-3 space-y-2" data-testid="esign-signature-sheet">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold">{t("esignSheetTitle")}</span>
-        <Hint text={t("esignSignedPdfHint")}>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => window.open(pdfUrl, "_blank")}>
+        <Hint text={t(docuSign ? (docuSign.fileReady ? "esignDocuSignPdfHint" : "esignDocuSignPdfWait") : "esignSignedPdfHint")}>
+          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={docuSign !== null && !docuSign.fileReady} onClick={() => window.open(pdfUrl, "_blank")}>
             <Download className="h-3 w-3 mr-1" />
             {t("esignSignedPdf")}
           </Button>
@@ -69,12 +72,12 @@ export function EsignSignatureSheet({
           <div key={signer.id} className="h-full rounded-md border bg-card p-2.5 text-xs space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium break-words">{signer.fullName}</span>
-              <Hint text={t("esignSimpleSignatureHint")}>
+              <Hint text={t(docuSign ? "esignDocuSignHint" : "esignSimpleSignatureHint")}>
                 <span
                   tabIndex={0}
                   className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
                 >
-                  {t("esignSimpleSignature")}
+                  {docuSign ? "DocuSign" : t("esignSimpleSignature")}
                 </span>
               </Hint>
             </div>
@@ -83,8 +86,8 @@ export function EsignSignatureSheet({
             </div>
             {signer.signedAt ? (
               <>
-                <div>{methodLabel(signer.signatureMethod)}</div>
-                <div data-testid={`sheet-confirmation-${signer.id}`}>
+                {!docuSign && <div>{methodLabel(signer.signatureMethod)}</div>}
+                {!docuSign && <div data-testid={`sheet-confirmation-${signer.id}`}>
                   {signer.code ? (
                     <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
                       {t("esignSheetByCode", { phone: signer.code.phoneMasked })}
@@ -92,7 +95,7 @@ export function EsignSignatureSheet({
                   ) : (
                     <span className="text-muted-foreground">{t("esignSheetNoCode")}</span>
                   )}
-                </div>
+                </div>}
                 <div>
                   {t("esignSignedAt")}: <span data-testid={`sheet-signed-at-${signer.id}`}>{formatDateTime(signer.signedAt, locale)}</span>
                 </div>

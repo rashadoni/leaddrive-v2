@@ -16139,6 +16139,14 @@ model EsignEnvelope {
    */
   providerConfigId   String?
   providerConfig     EsignProviderConfig? @relation(fields: [providerConfigId], references: [id], onDelete: SetNull)
+  /// What DocuSign last said about the envelope, in its own word; NULL for a native one (src/lib/esign/docusign).
+  externalStatus     String?
+  externalCheckedAt  DateTime?
+  /// Nothing is left to do at DocuSign: over there too, or never made there.
+  externalClosedAt   DateTime?
+  /// The signed PDF with DocuSign's certificate: a ContractFile of the contract.
+  externalFileId     String?
+  externalError      String?
   /**
    * A price protocol or acceptance act this envelope signs instead of the contract itself
    * (contract-documents.ts). NULL for a contract envelope. The body is the document's frozen
@@ -16162,6 +16170,7 @@ model EsignEnvelope {
   @@index([providerConfigId])
   @@index([documentId])
   @@index([signDocumentId])
+  @@unique([provider, externalEnvelopeId])
   @@map("esign_envelopes")
 }
 
@@ -16206,7 +16215,7 @@ model EsignSigner {
   declinedAt       DateTime?
   declineReason    String?
   /**
-   * drawn | typed | uploaded — DB CHECK enforced.
+   * drawn | typed | uploaded | external (signed at DocuSign) — DB CHECK enforced.
    */
   signatureMethod  String?
   /**
@@ -24368,7 +24377,7 @@ model EsignProviderConfig {
   /**
    * ENCRYPTED JSON blob containing the provider OAuth/API credentials.
    * Encrypted at rest via encryptForTenant(orgId, JSON.stringify(creds)).
-   * Shape for "docusign": { clientId, clientSecret, accountId, basePath? }
+   * Shape for "docusign": src/lib/esign/docusign/config.ts.
    * NEVER returned in GET; the API masks this column.
    */
   config         String

@@ -34,6 +34,7 @@ import { Prisma } from "@prisma/client"
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     contract: { findFirst: vi.fn() },
+    esignProviderConfig: { findFirst: vi.fn().mockResolvedValue(null) },
     esignEnvelope: {
       create: vi.fn(),
       findMany: vi.fn(),
@@ -648,21 +649,12 @@ describe("POST /api/v1/contracts/[id]/esign/[envelopeId]/send", () => {
     expect(res.status).toBe(403)
   })
 
-  // Slice 7d (Codex hardening): non-native provider sends hard-rejected EARLY
-  it("returns 501 EARLY for provider=docusign — no envelope DB touch, native preflight not run", async () => {
-    // Arrange: do NOT set up esignEnvelope.findFirst — if the route touches the DB
-    // before the early-501 guard, this mock returning undefined would expose the bug.
-    vi.mocked((prisma as any).esignEnvelope.findFirst).mockResolvedValue(undefined)
-
-    const res = await sendEnvelope(makeSendReq({ provider: "docusign" }), makeSendParams())
-
-    expect(res.status).toBe(501)
-    const json = await res.json()
-    expect(json.error).toMatch(/external e-signature providers/i)
-    expect(json.error).toMatch(/not yet available/i)
-    // Critical: envelope was NOT queried — the early gate fired before any DB touch
+  // DocuSign's own path is proved on a real Postgres: docusign-contracts-postgres.test.ts.
+  it("a provider nobody knows is a 400 before anything is read", async () => {
+    const res = await sendEnvelope(makeSendReq({ provider: "adobe" }), makeSendParams())
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe("UNKNOWN_PROVIDER")
     expect((prisma as any).esignEnvelope.findFirst).not.toHaveBeenCalled()
-    // Critical: no $transaction ran — native preflight was not entered
     expect(mockTransaction()).not.toHaveBeenCalled()
   })
 

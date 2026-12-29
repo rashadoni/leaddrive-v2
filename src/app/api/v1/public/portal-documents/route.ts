@@ -21,7 +21,7 @@ export async function GET() {
           select: { id: true, contractNumber: true, title: true, status: true, startDate: true, endDate: true, signedAt: true },
         }),
         prisma.esignEnvelope.findMany({
-          where: { organizationId: user.organizationId, status: { in: ["sent", "in_progress"] }, contract: portalContractWhere(user.organizationId, companyId) },
+          where: { organizationId: user.organizationId, provider: "native", status: { in: ["sent", "in_progress"] }, contract: portalContractWhere(user.organizationId, companyId) },
           select: WAITING_ENVELOPE_SELECT,
         }),
       ])

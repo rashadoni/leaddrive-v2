@@ -5129,6 +5129,26 @@
     "esignErrTooMany": "Слишком много подписантов: не больше 20.",
     "esignErrNoSigner": "Укажите хотя бы одного подписанта.",
     "esignErrUnfilled": "В тексте договора остались незаполненные поля. Заполните их, потом отправляйте на подпись.",
+    "esignByDocuSign": "подписано в DocuSign",
+    "esignRemindDocuSignHint": "DocuSign ещё раз отправит письмо тому, чья сейчас очередь.",
+    "esignVia": "Как отправить?",
+    "esignViaNative": "Ссылкой LeadDrive",
+    "esignViaNativeHint": "Ссылка в WhatsApp или на почту, код подтверждения на номер.",
+    "esignViaDocuSign": "Через DocuSign",
+    "esignViaDocuSignHint": "Письмо отправит DocuSign, подпись ставят на его странице.",
+    "esignSendExplainDocuSign": "Каждый получит письмо от DocuSign, поэтому почта нужна у всех. Как только подпишут, договор здесь сам вступит в силу, а подписанный PDF появится в файлах.",
+    "esignErrDocuSignEmail": "DocuSign пишет на почту: укажите почту каждого подписанта.",
+    "esignErrDocuSignAccess": "DocuSign не пускает программу. Администратору нужно подключить его заново в «Настройки → Интеграции».",
+    "esignErrDocuSignSilent": "DocuSign не ответил. Отправьте ещё раз через несколько минут.",
+    "esignErrDocuSignRefused": "DocuSign не принял договор. Проверьте адреса почты и лимит вашего аккаунта DocuSign.",
+    "esignErrChanged": "Пока договор отправлялся, он изменился, поэтому приглашение отозвано. Отправьте заново.",
+    "esignDocuSignPdfHint": "Подписанный файл DocuSign, в конце — его сертификат.",
+    "esignDocuSignPdfWait": "Подписанный файл ещё не пришёл из DocuSign, это занимает несколько минут.",
+    "esignDocuSignHint": "Подпись поставлена в DocuSign. В Азербайджане собственноручной по закону равна только усиленная электронная подпись — ASAN İmza или SİMA.",
+    "docusignBounced": "Письмо DocuSign не дошло до адреса. Проверьте почту и отправьте договор заново.",
+    "docusignNotTaken": "В DocuSign подписано, но в нынешнем состоянии договор подпись не принимает.",
+    "docusignSignedAfter": "Это приглашение отозвано здесь, но в DocuSign его уже успели подписать. Уточните у второй стороны.",
+    "docusignNotWithdrawn": "Отозвать приглашение в DocuSign пока не удалось. Программа пробует ещё раз.",
     "esignWaitApproval": "На подпись договор отправляют после согласования. Сначала отправьте его на согласование.",
     "esignWaitAlreadySigned": "Этот договор уже подписан.",
     "esignWaitClosed": "Договор закрыт — на подпись его уже не отправить.",
@@ -12886,16 +12906,10 @@
     "contractAlertsLabel": "Оповещения о событиях договора",
     "contractAlertsHint": "Отправлять оповещения о подписании, согласовании и решении по договору.",
     "esignProvider": "Провайдер электронной подписи",
-    "esignProviderSubtitle": "Договоры подписываются встроенной подписью по ссылке. Настраивать ничего не нужно.",
+    "esignProviderSubtitle": "Договоры подписываются по ссылке LeadDrive, настраивать для этого ничего не нужно. При желании подключите и свой аккаунт DocuSign.",
     "esignProviderNative": "Встроенный",
-    "esignProviderDocuSign": "DocuSign",
     "esignProviderConnected": "Подключён",
-    "esignProviderBuiltInOn": "Встроенная подпись работает",
-    "esignProviderSoon": "Скоро",
-    "esignProviderDocuSignSoonHint": "Отправка договоров через DocuSign пока недоступна.",
-    "esignProviderDocuSignStoredHint": "Данные DocuSign сохранены, но отправка через DocuSign пока недоступна: договоры подписываются встроенной подписью. Сохранённые данные можно удалить.",
-    "esignProviderRemove": "Удалить",
-    "esignProviderRemoveConfirm": "Удалить данные DocuSign?"
+    "esignProviderBuiltInOn": "Встроенная подпись работает"
   },
   "macrosPage": {
     "title": "Действия одной кнопкой",
@@ -65157,5 +65171,52 @@
       "SLOW": "Слишком часто. Попробуйте через минуту.",
       "other": "Не получилось отправить. Попробуйте ещё раз."
     }
+  },
+  "docusign": {
+    "offHint": "Если у компании есть аккаунт DocuSign, договоры можно отправлять и через него.",
+    "connectedHint": "Договоры отправляются из аккаунта «{account}». В окне отправки выбирают: ссылка LeadDrive или DocuSign.",
+    "consentHint": "Остался один шаг: дайте разрешение в DocuSign, потом вернитесь сюда и проверьте.",
+    "demoNote": "Это тестовая среда DocuSign: подписи в ней не имеют юридической силы.",
+    "connected": "Подключён",
+    "connect": "Подключить",
+    "change": "Изменить",
+    "disconnect": "Отключить",
+    "giveConsent": "Дать разрешение в DocuSign",
+    "check": "Проверить",
+    "cancel": "Отмена",
+    "optional": "(необязательно)",
+    "intro": "Эти данные берёт администратор DocuSign: Settings → Apps and Keys.",
+    "redirectLabel": "Сначала добавьте этот адрес в DocuSign",
+    "redirectWhere": "Apps and Keys → ваше приложение → Additional settings → Redirect URIs.",
+    "environment": "Среда DocuSign",
+    "env": {
+      "production": "Рабочий аккаунт",
+      "demo": "Тестовый аккаунт"
+    },
+    "label": {
+      "integrationKey": "Integration Key",
+      "userId": "User ID",
+      "privateKey": "RSA Private Key",
+      "accountId": "API Account ID"
+    },
+    "where": {
+      "integrationKey": "На странице Apps and Keys рядом с названием приложения.",
+      "userId": "Вверху страницы Apps and Keys. Договоры отправляются от имени этого пользователя.",
+      "privateKey": "Service Integration → Generate RSA. Ключ показывают один раз, скопируйте его целиком.",
+      "accountId": "Нужен, если аккаунтов несколько; иначе возьмём основной."
+    },
+    "field": {
+      "integrationKey": "Integration Key выглядит так: 8-4-4-4-12 знаков. Скопируйте его целиком.",
+      "userId": "User ID выглядит так: 8-4-4-4-12 знаков. Почта не подходит.",
+      "privateKey": "Ключ не читается. Скопируйте всё от строки «BEGIN» до строки «END».",
+      "accountId": "API Account ID выглядит так: 8-4-4-4-12 знаков."
+    },
+    "errAccess": "DocuSign не принял эти данные. Проверьте, что ключ, пользователь и среда — от одного аккаунта.",
+    "errUnavailable": "DocuSign не ответил. Попробуйте чуть позже.",
+    "errInUse": "В DocuSign ещё {count, plural, one {# договор} few {# договора} many {# договоров} other {# договора}}. Отключить можно, когда их подпишут или отзовут.",
+    "errOther": "Не получилось. Попробуйте ещё раз.",
+    "stillWaiting": "DocuSign пока не видит разрешения. Проверьте, что на открывшейся странице вы нажали «Accept».",
+    "disconnectTitle": "Отключить DocuSign?",
+    "disconnectText": "Договоры будут уходить только ссылкой LeadDrive. Подписанные файлы останутся."
   }
 }

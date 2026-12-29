@@ -35,23 +35,15 @@
  * wrong tries and the signature are one transaction on the locked signer row;
  * the database itself refuses `signed` without a confirmed code.
  */
-import { createHash } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { endedEnvelopeCode, signerStateCode, spentTokenHash, verifyAndLoad } from "@/lib/esign/signing-session"
-import { signingNoticeRecipients } from "@/lib/esign/notice-recipients"
-import { voidOtherContractEnvelopes } from "@/lib/clm/envelope-guards"
+import { SignConflictError, announceCompleted, completeContractEnvelope, scheduleRenewalReminders } from "@/lib/esign/contract-completion"
 import { canEnvelopeTransition, deriveEnvelopeStatus } from "@/lib/esign/state-machine"
 import { validateSignaturePayload } from "@/lib/esign/signature-validator"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
-import { createNotification } from "@/lib/notifications"
-import { sendContractAlert } from "@/lib/integrations/contract-alerts"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
-import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
-import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
-import { completeRenewalSource } from "@/lib/clm/contract-renewal"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
 import { applySignedAmendment, type AmendmentApplied } from "@/lib/clm/contract-amendment-server"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
@@ -65,13 +57,6 @@ import { placesOf, readSignFile } from "@/lib/sign-docs/files"
 import { readPlaceValues } from "@/lib/sign-docs/places"
 import { deliverToSigner, inviteNextSigner, type InvitedNext } from "@/lib/sign-docs/envelope"
 import { notifySignSender } from "@/lib/sign-docs/notify"
-
-class SignConflictError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = "SignConflictError"
-  }
-}
 
 // ─── GET — load signing page data ────────────────────────────────────────────
 
@@ -632,141 +617,21 @@ export async function POST(
         }
 
         if (suggestedEnvelopeStatus === "completed") {
-          const freshContract = await tx.contract.findFirst({
-            where: { id: contract.id, organizationId: contract.organizationId },
-            select: { status: true, signedAt: true },
-          })
-          if (!freshContract) {
-            throw new SignConflictError("Contract not found")
-          }
-
-          const eligibilityError = getContractSignatureEligibilityError(freshContract)
-          if (eligibilityError) {
-            throw new SignConflictError(eligibilityError)
-          }
-
-          // ── Envelope → completed
-          const envCompletedAuditBuild = buildAuditEvent({
-            organizationId: signer.organizationId,
-            envelopeId: envelope.id,
-            signerId: null,
-            eventType: "envelope_completed",
-            actorType: "system",
-            actorId: null,
-            metadata: { triggeredBySignerId: signer.id },
-            at: now,
-          })
-          if (!envCompletedAuditBuild.ok) {
-            throw new Error("buildAuditEvent envelope_completed failed: " + envCompletedAuditBuild.error)
-          }
-
-          await tx.esignEnvelope.update({
-            where: { id: envelope.id },
-            data: { status: "completed", completedAt: now },
-          })
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await tx.esignAuditEvent.create({ data: envCompletedAuditBuild.record as any })
-
-          // ── Contract.signedAt + signedBy. First signature activates; re-sign keeps current live status.
-          const nextContractStatus = freshContract.status === "approved" ? "active" : freshContract.status
-          const contractCas = await tx.contract.updateMany({
-            where: {
-              id: contract.id,
-              organizationId: contract.organizationId,
-              status: freshContract.status,
-              signedAt: freshContract.signedAt,
+          // The contract takes effect: one path for every way an envelope completes
+          // (src/lib/esign/contract-completion.ts), DocuSign's included.
+          const bound = freshEnvelope as { contractVersionId?: string | null; boundContentHash?: string | null } | null
+          await completeContractEnvelope(tx, {
+            envelope: {
+              id: envelope.id,
+              contractVersionId: bound?.contractVersionId ?? envelope.contractVersionId,
+              boundContentHash: bound?.boundContentHash ?? envelope.boundContentHash,
             },
-            data: {
-              signedAt: now,
-              signedBy: `esign:${envelope.id}`,
-              status: nextContractStatus,
-            },
-          })
-          if (contractCas.count !== 1) {
-            throw new SignConflictError("Contract state changed concurrently, retry")
-          }
-          // A renewal that takes effect: the contract it renews is «Продлён» now
-          // (owner 2026-11-26, «Продление»; src/lib/clm/contract-renewal.ts).
-          if (nextContractStatus === "active" && freshContract.status === "approved") {
-            await completeRenewalSource(tx, { orgId: contract.organizationId, contractId: contract.id })
-          }
-          // The contract is signed through this envelope: any other invitation to sign it is moot,
-          // as after a paper signature (src/lib/clm/envelope-guards.ts). Its links die here.
-          await voidOtherContractEnvelopes(tx, {
-            orgId: contract.organizationId,
-            contractId: contract.id,
-            keepEnvelopeId: envelope.id,
-            reason: "contract_signed",
-            actorUserId: null,
+            contract: { id: contract.id, organizationId: contract.organizationId },
+            fallbackBody: signingBody,
+            triggeredBySignerId: signer.id,
             at: now,
             ipAddress: ip,
             userAgent: ua,
-          })
-
-          // ── FIX C: Mint canonical signed ContractVersion from the BOUND body.
-          //
-          // signingBody is resolved in verifyAndLoad from the bound ContractVersion
-          // (or falls back to Contract.renderedBody for legacy envelopes without a
-          // bound version). This ensures the canonical version captures what was
-          // actually displayed and signed — not a subsequent /amend body.
-          //
-          // Cross-check: if the fresh envelope still has a bound version, confirm
-          // it hasn't been tampered (immutable by design — defense-in-depth only).
-          const freshContractVersionId = (freshEnvelope as any)?.contractVersionId ?? envelope.contractVersionId
-          const freshBoundContentHash = (freshEnvelope as any)?.boundContentHash ?? envelope.boundContentHash
-
-          let canonicalBody = signingBody
-          let canonicalContentHash = createHash("sha256").update(canonicalBody).digest("hex")
-
-          if (freshContractVersionId && freshBoundContentHash) {
-            // Read the bound version inside the tx to get the authoritative body
-            const txBoundVersion = await tx.contractVersion.findUnique({
-              where: { id: freshContractVersionId },
-              select: { renderedBody: true, contentHash: true },
-            })
-            if (txBoundVersion) {
-              if (txBoundVersion.contentHash !== freshBoundContentHash) {
-                // Immutable version mutated — fail safe (should be impossible)
-                throw new Error(
-                  `[sign POST] Bound version integrity violation: envelope=${envelope.id} ` +
-                  `stored=${freshBoundContentHash} actual=${txBoundVersion.contentHash}`
-                )
-              }
-              canonicalBody = txBoundVersion.renderedBody ?? canonicalBody
-              canonicalContentHash = txBoundVersion.contentHash
-            }
-          }
-
-          const maxResult = await tx.$queryRaw<Array<{ max: number | null }>>`
-            SELECT MAX("versionNo") as max
-            FROM contract_versions
-            WHERE "contractId" = ${contract.id}
-          `
-          const currentMax = maxResult[0]?.max ?? 0
-          const nextVersionNo = (typeof currentMax === "number" ? currentMax : Number(currentMax ?? 0)) + 1
-
-          // ── Slice 4a: canonical-swap — demote any prior canonical before minting
-          // the new one. Without this, a signed amendment would violate the partial
-          // unique index (one isCanonicalSigned=true per contract). The demote and the
-          // new mint are inside the same transaction → atomic: either both land or
-          // neither does. The old canonical is preserved in version history (just
-          // isCanonicalSigned=false now).
-          await tx.contractVersion.updateMany({
-            where: { contractId: contract.id, isCanonicalSigned: true },
-            data: { isCanonicalSigned: false },
-          })
-
-          await tx.contractVersion.create({
-            data: {
-              organizationId: contract.organizationId,
-              contractId: contract.id,
-              versionNo: nextVersionNo,
-              renderedBody: canonicalBody || null,
-              contentHash: canonicalContentHash,
-              source: "signed",
-              isCanonicalSigned: true,
-              createdBy: `esign:${envelope.id}`,
-            },
           })
 
           return { conflict: false, completed: true } as const
@@ -825,17 +690,7 @@ export async function POST(
 
   // A contract that took effect by e-signature gets its renewal reminders, as one signed on paper
   // or created with an end date does — the wizard and templates never scheduled them.
-  if (envelopeCompleted && contract && !document) {
-    const signed = await prisma.contract.findFirst({
-      where: { id: contract.id, organizationId: contract.organizationId },
-      select: { status: true, endDate: true },
-    }).catch(() => null)
-    if (signed?.status === "active" && signed.endDate) {
-      await upsertRenewalAlerts(contract.organizationId, contract.id, signed.endDate).catch((err) => {
-        console.error("[sign POST] renewal alerts not scheduled:", err)
-      })
-    }
-  }
+  if (envelopeCompleted && contract && !document) await scheduleRenewalReminders(contract.organizationId, contract.id)
 
   // A PDF from «İmzalar»: the next person is written to, or the sender hears that it is done. Waited
   // for — the page shows «signing…» for a second longer, and a restart of the server right after the
@@ -873,47 +728,7 @@ export async function POST(
   // person works here, otherwise its administrators and managers (signingNoticeRecipients): a
   // contract with no author used to be signed in silence.
   // NEVER block the public sign response on a notification error.
-  if (envelopeCompleted && contract) {
-    const subject = envelope.subject
-    ;(async () => {
-      try {
-        const recipients = await signingNoticeRecipients(contract.organizationId, contract.createdBy)
-        const localeOf = await recipientLocales(contract.organizationId, recipients)
-        await Promise.allSettled(
-          recipients.map((recipient) => {
-            // A protocol or act fully signed is not the contract signed: the contract's own alerts
-            // («contract.signed») are not for a document.
-            const notice = document
-              ? contractEventNotice(localeOf(recipient), "document_signed", { contract: contract.title, subject })
-              : contractEventNotice(localeOf(recipient), "signed", { contract: contract.title })
-            return createNotification({
-              organizationId: contract.organizationId,
-              userId: recipient,
-              type: "success",
-              title: notice.title,
-              message: notice.message,
-              entityType: "contract",
-              entityId: contract.id,
-              ...(document ? {} : { kind: "contract.signed" }),
-            })
-          }),
-        )
-      } catch {
-        // Best-effort: suppress all errors
-      }
-
-      // Slack/Teams alert — best-effort, after in-app notification
-      if (document) return
-      try {
-        await sendContractAlert(contract.organizationId, "contract.signed", {
-          contractNumber: contract.contractNumber,
-          title: contract.title,
-        })
-      } catch {
-        // Best-effort: suppress all errors
-      }
-    })()
-  }
+  if (envelopeCompleted && contract) void announceCompleted(contract, envelope.subject, Boolean(document))
 
   // Everybody on a completed envelope gets the final PDF. After the response
   // is decided: a copy that does not go never undoes a signature.

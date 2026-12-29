@@ -53,6 +53,17 @@ export function esignRefusalKey(code: unknown, fallback: string): string {
       return "esignErrNoSigner"
     case "UNRESOLVED_VARIABLES":
       return "esignErrUnfilled"
+    case "DOCUSIGN_EMAIL_REQUIRED":
+      return "esignErrDocuSignEmail"
+    case "DOCUSIGN_NOT_CONNECTED":
+    case "DOCUSIGN_ACCESS":
+      return "esignErrDocuSignAccess"
+    case "DOCUSIGN_UNAVAILABLE":
+      return "esignErrDocuSignSilent"
+    case "DOCUSIGN_REFUSED":
+      return "esignErrDocuSignRefused"
+    case "CONTRACT_CHANGED":
+      return "esignErrChanged"
     default:
       return fallback
   }

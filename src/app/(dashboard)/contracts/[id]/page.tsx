@@ -109,7 +109,19 @@ interface EsignEnvelope {
   createdAt: string
   /** The immutable text a completed envelope bound its signers to. */
   signedVersion?: { versionNo: number; contentHash: string } | null
+  provider?: string
+  /** At DocuSign (src/lib/esign/docusign): whether its signed file has come, and what the sender has to know. */
+  external?: { fileReady: boolean; status: string | null; problem: string | null } | null
   signers: EsignSigner[]
+}
+
+/** The words for what went wrong with an envelope at DocuSign; null — nothing the sender can do about. */
+function docuSignProblemKey(problem: string | null | undefined): string | null {
+  if (problem === "address_bounced") return "docusignBounced"
+  if (problem === "contract_not_signable") return "docusignNotTaken"
+  if (problem === "signed_after_withdrawal") return "docusignSignedAfter"
+  if (problem === "withdraw_failed") return "docusignNotWithdrawn"
+  return null
 }
 
 /**
@@ -341,6 +353,9 @@ export default function ContractDetailPage() {
   const [esignSent, setEsignSent] = useState<{ signers: SignerView[]; expiresAt: string | null }>({ signers: [], expiresAt: null })
   const [esignLoading, setEsignLoading] = useState(false)
   const [esignError, setEsignError] = useState<string | null>(null)
+  /** The organization's DocuSign is connected: the window asks which way to send. */
+  const [docuSignOn, setDocuSignOn] = useState(false)
+  const [esignVia, setEsignVia] = useState<"native" | "docusign">("native")
   // Signing links are only returned at send time; stored per-send session only
   const [esignLinks, setEsignLinks] = useState<SigningLink[]>([])
   const [esignLinksDialogOpen, setEsignLinksDialogOpen] = useState(false)
@@ -690,6 +705,7 @@ export default function ContractDetailPage() {
       })
       const json = await res.json()
       if (json.success && Array.isArray(json.data)) setEnvelopes(json.data)
+      if (json.success) setDocuSignOn(Boolean(json.providers?.docusign))
     } catch (err) {
       console.error(err)
     } finally {
@@ -1184,9 +1200,10 @@ export default function ContractDetailPage() {
   }
 
   const handleSendForSignature = async () => {
-    const problem = signerDraftsProblem(esignSigners)
+    const viaDocuSign = docuSignOn && esignVia === "docusign"
+    const problem = signerDraftsProblem(esignSigners, viaDocuSign)
     if (problem) {
-      setEsignError(t(problem === "name" ? "esignSignerNameRequired" : problem === "bad_email" ? "esignSignerBadEmail" : "esignSignerContactRequired"))
+      setEsignError(t(problem === "name" ? "esignSignerNameRequired" : problem === "bad_email" ? "esignSignerBadEmail" : problem === "no_email" ? "esignErrDocuSignEmail" : "esignSignerContactRequired"))
       return
     }
     setEsignLoading(true)
@@ -1222,6 +1239,7 @@ export default function ContractDetailPage() {
       const sendRes = await fetch(`/api/v1/contracts/${params.id}/esign/${envelopeId}/send`, {
         method: "POST",
         headers,
+        ...(viaDocuSign ? { body: JSON.stringify({ provider: "docusign" }) } : {}),
       })
       const sendJson = await sendRes.json().catch(() => null)
       if (!sendRes.ok || !sendJson?.success) {
@@ -2806,6 +2824,7 @@ export default function ContractDetailPage() {
                     <Badge variant={envelopeStatusBadge(env.status)} className="text-xs capitalize shrink-0">
                       {envelopeStatusLabel(env.status)}
                     </Badge>
+                    {env.provider === "docusign" && <Badge variant="outline" className="shrink-0 text-xs">DocuSign</Badge>}
                     <span className="font-medium flex-1 min-w-0 break-words">{env.subject}</span>
                   </div>
                   {/* Dates */}
@@ -2820,6 +2839,9 @@ export default function ContractDetailPage() {
                       <span>{t("esignExpiresAt")}: {formatDate(env.expiresAt)}</span>
                     )}
                   </div>
+                  {docuSignProblemKey(env.external?.problem) && (
+                    <p className="text-xs text-destructive" data-testid={`docusign-problem-${env.id}`}>{t(docuSignProblemKey(env.external?.problem) as never)}</p>
+                  )}
                   {/* Signers: where each stands, how each was reached, and what to do about one who has not signed */}
                   {env.signers.length > 0 && (
                     <div className="divide-y divide-border/50 pl-1 border-l-2 border-border/30 ml-1">
@@ -2834,6 +2856,7 @@ export default function ContractDetailPage() {
                               ? `/api/v1/contracts/${params.id}/esign/${env.id}/signers`
                               : null
                           }
+                          viaDocuSign={env.provider === "docusign"}
                           onChanged={fetchEnvelopes}
                         />
                       ))}
@@ -2845,6 +2868,7 @@ export default function ContractDetailPage() {
                       envelope={env}
                       signedVersion={env.signedVersion}
                       pdfUrl={contractPdfUrl(String(params.id), locale, env.id)}
+                      docuSign={env.provider === "docusign" ? { fileReady: Boolean(env.external?.fileReady) } : null}
                     />
                   )}
                 </div>
@@ -2873,10 +2897,27 @@ export default function ContractDetailPage() {
         </DialogHeader>
         <DialogContent>
           <div className="space-y-4" data-testid="esign-send-form">
+            {docuSignOn && (
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("esignVia")} data-testid="esign-via">
+                {(["native", "docusign"] as const).map((via) => (
+                  <button
+                    key={via}
+                    type="button"
+                    role="radio"
+                    aria-checked={esignVia === via}
+                    onClick={() => { setEsignVia(via); setEsignError(null) }}
+                    className={`rounded-lg border p-3 text-left ${esignVia === via ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+                  >
+                    <span className="block text-sm font-medium">{t(via === "docusign" ? "esignViaDocuSign" : "esignViaNative")}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{t(via === "docusign" ? "esignViaDocuSignHint" : "esignViaNativeHint")}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <SignerDraftFields rows={esignSigners} onChange={setEsignSigners} idPrefix="esign-signer" withRole />
 
-            <p className="rounded-lg bg-primary/5 p-3 text-sm">{t("esignSendExplain")}</p>
-            {esignSigners.some((s) => !s.phone.trim()) && (
+            <p className="rounded-lg bg-primary/5 p-3 text-sm">{t(docuSignOn && esignVia === "docusign" ? "esignSendExplainDocuSign" : "esignSendExplain")}</p>
+            {!(docuSignOn && esignVia === "docusign") && esignSigners.some((s) => !s.phone.trim()) && (
               <p className="text-xs text-muted-foreground">{t("esignNoPhoneNote")}</p>
             )}
 
