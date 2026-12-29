@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261229-warehouse-accounting"
+const HELP_VIDEO_ASSET_VERSION = "20261229-personal-files"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -463,7 +463,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
   { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
   // Personnel (filmed 2026-12-22 in `demo`): the personal file, documents for signature, «Kabinetim», announcements.
-  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"], more: ["personnel-property", "personnel-leaving"] },
+  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"], more: ["personnel-files", "personnel-property", "personnel-leaving"] },
   { slug: "personnel-kabinet", routes: [] },
   { slug: "personnel-documents", routes: ["/mtm/attendance/documents"], more: ["personnel-certificates"] },
   { slug: "personnel-announcements", routes: ["/mtm/attendance/announcements"] },
@@ -473,12 +473,14 @@ const HELP_VIDEO_ENTRIES_RAW = [
     slug: "personnel-start",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-today", "personnel-time", "personnel-timesheet", "personnel-leave", "personnel-people", "personnel-hiring", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-analytics", "personnel-reports", "personnel-settings", "personnel-shifts", "personnel-door", "personnel-company", "personnel-kabinet"],
+    more: ["personnel-today", "personnel-time", "personnel-timesheet", "personnel-leave", "personnel-people", "personnel-files", "personnel-hiring", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-analytics", "personnel-reports", "personnel-settings", "personnel-shifts", "personnel-door", "personnel-company", "personnel-kabinet"],
   },
   { slug: "personnel-today", routes: [] },
   { slug: "personnel-time", routes: [] },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
-  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-time", "personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
+  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-files", "personnel-time", "personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
+  // The questionnaire (filmed 2026-12-29): the employee answers on the phone, HR compare and accept.
+  { slug: "personnel-files", routes: [] },
   // Hiring (filmed 2026-12-28): the search, a candidate at every step, the meeting, and the day the person starts.
   { slug: "personnel-hiring", routes: ["/mtm/attendance/hiring"] },
   { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
@@ -708,6 +710,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-today": "Personnel · Today",
   "personnel-timesheet": "Personnel · Timesheet",
   "personnel-people": "Personnel · Employees",
+  "personnel-files": "Personnel · Personal Files",
   "personnel-hiring": "Personnel · Vacancies",
   "personnel-positions": "Personnel · Positions and Pay",
   "personnel-explanations": "Personnel · Explanations",
@@ -1018,6 +1021,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-today": { az: "Bu gün", ru: "Сегодня" },
   "personnel-timesheet": { az: "Tabel", ru: "Табель" },
   "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
+  "personnel-files": { az: "Şəxsi işlər", ru: "Личные дела" },
   "personnel-hiring": { az: "Vakansiyalar", ru: "Вакансии" },
   "personnel-positions": { az: "Vəzifələr və maaş", ru: "Должности и оклад" },
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
