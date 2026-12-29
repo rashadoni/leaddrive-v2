@@ -8,6 +8,7 @@
  * its saved state before every film. Names and sums in the selectors are the seed's.
  */
 import { execFile } from "node:child_process";
+import { openChrome, openFiles, openSignIn } from "./eqaime-install.mjs";
 import { openPortal, withExtension } from "./eqaime-portal.mjs";
 
 const tid = (id) => `[data-testid='${id}']`;
@@ -704,6 +705,100 @@ export default {
           "«Закупки и продажи» ставят месяцы рядом: у кого и на сколько купили, кому продали и на что изменилась цена. Отменённые накладные в счёт не идут.",
           "Purchases and sales puts the months side by side: whom you bought from and for how much, whom you sold to, and which prices changed. Cancelled invoices are not counted."),
         do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, `${tid("sums-net")} >> nth=0`); await h.holdUntil(0.52); await show(p, h, tid("sums-prices")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // The extension from its file to the first invoices, for somebody who has never done it (owner 2026-12-29: «видео гайде написано подробно?» — «Да, снимай»).
+  // The folder, Chrome and the portal are drawn for the lesson (eqaime-install.mjs); what the extension does is real.
+  "finance-e-qaime-install": {
+    route: "/finance/e-qaime", title: v("Genişlənməni quraşdırmaq: addım-addım", "Установить расширение: шаг за шагом", "Installing the Extension, Step by Step"),
+    posterAfterScene: 6,
+    scenes: [
+      {
+        ready: tid("first-go"),
+        voice: v("Elektron qaimələr LeadDrive-a özü gəlsin deyə kompüterə kiçik bir əlavə qurulur: Chrome genişlənməsi. Bunu bir dəfə edirsiniz, bir neçə dəqiqə çəkir. Telefon yox, kompüter lazımdır, brauzer isə Google Chrome.",
+          "Чтобы электронные накладные сами приходили в LeadDrive, на компьютер ставят небольшое дополнение: расширение для Chrome. Это делают один раз, за несколько минут. Нужен компьютер, не телефон, и браузер Google Chrome.",
+          "For your electronic invoices to come to LeadDrive by themselves, a small add-on is put on the computer: a Chrome extension. You do it once, and it takes a few minutes. You need a computer, not a phone, and the Google Chrome browser."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([`${tid("first-day")} li >> nth=0`]); await h.holdUntil(0.6); await h.moveTo([`${tid("first-day")} li >> nth=1`]); await h.holdUntil(0.82); await h.moveTo([tid("first-go")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("«Genişlənməni quraşdır» basırıq. Dörd addım açılır, onlar həmişə burada yazılı qalır. Birinci addım: «Faylı yüklə». Kompüterə bir zip faylı düşür.",
+          "Нажимаем «Установить расширение». Открываются четыре шага, они всегда остаются здесь текстом. Первый шаг: «Скачать файл». На компьютер приходит zip-файл.",
+          "We press Install the extension. Four steps open, and they always stay here in writing. The first step is Download the file. A zip file comes to the computer."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("first-go")); await waitFor(p, tid("install-steps")); await show(p, h, tid("install-steps")); await h.holdUntil(0.62); await press(p, h, tid("install-get")); await h.holdUntil(0.96); },
+      },
+      {
+        route: openFiles, ready: tid("zip"),
+        voice: v("Fayl yükləmələr qovluğundadır. Ekranda dərs üçün çəkilmiş nümunədir, sizdə rənglər başqa ola bilər. Faylın üstündə siçanın sağ düyməsini basın və «Extract All» seçin. Mac kompüterində isə faylı iki dəfə basmaq kifayətdir.",
+          "Файл лежит в папке «Загрузки». На экране пример, нарисованный для урока, у вас цвета могут быть другими. Нажмите на файл правой кнопкой мыши и выберите «Извлечь все». На компьютере Mac достаточно нажать на файл дважды.",
+          "The file is in the Downloads folder. On the screen is a sample drawn for this lesson, your colours may differ. Press the file with the right mouse button and choose Extract All. On a Mac it is enough to press the file twice."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo([tid("zip")]); await h.holdUntil(0.52); await p.locator(tid("zip")).click({ button: "right", timeout: 4000 }).catch(() => missing("zip")); await waitFor(p, tid("zip-menu"), 4000); await h.holdUntil(0.66); await h.moveTo([tid("zip-extract")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Yer kimi sənədlər qovluğunu seçin. Orada «leaddrive-e-qaime» adlı qovluq yaranır. Onu silməyin və başqa yerə köçürməyin: genişlənmə hər dəfə oradan işləyir. Qovluq olmasa, Chrome genişlənməni tapmayacaq.",
+          "Местом выберите папку «Документы». Там появится папка «leaddrive-e-qaime». Не удаляйте её и не переносите: расширение каждый раз работает из неё. Не будет папки, и Chrome не найдёт расширение.",
+          "Choose the Documents folder as the place. A folder called leaddrive-e-qaime appears there. Do not delete it and do not move it: the extension runs from it every time. Without the folder, Chrome will not find the extension."),
+        do: async (p, l, h) => { await press(p, h, tid("zip-extract")); await waitFor(p, tid("where"), 4000); await press(p, h, tid("to-documents")); await h.holdUntil(0.28); await press(p, h, tid("where-go")); await waitFor(p, tid("unpacked"), 4000); await h.holdUntil(0.5); await h.moveTo([tid("unpacked")]); await h.holdUntil(0.96); },
+      },
+      {
+        route: openChrome, ready: tid("address"),
+        voice: v("İndi Chrome-u açın. Yuxarıdakı ünvan sətrinə ekranda gördüyünüz ünvanı yazın və Enter basın. Yazmaq istəmirsinizsə, sağdakı üç nöqtəni basın, «Extensions», sonra «Manage Extensions» seçin: eyni səhifə açılır.",
+          "Теперь откройте Chrome. В адресной строке наверху напишите адрес, который видите на экране, и нажмите Enter. Не хотите писать: нажмите три точки справа, «Расширения», потом «Управление расширениями». Откроется та же страница.",
+          "Now open Chrome. In the address bar at the top, type the address you see on the screen and press Enter. If you would rather not type, press the three dots on the right, Extensions, then Manage extensions: the same page opens."),
+        do: async (p, l, h) => { await h.holdUntil(0.08); await h.typeIn([tid("address")], "chrome://extensions", 0.4); await h.holdUntil(0.46); await p.keyboard.press("Enter").catch(() => {}); await waitFor(p, tid("extensions"), 4000); await h.holdUntil(0.6); await press(p, h, tid("dots")); await waitFor(p, tid("chrome-menu"), 4000); await h.holdUntil(0.78); await press(p, h, tid("menu-manage")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Sağ yuxarıda «Developer mode» açarını yandırın. Solda yeni düymələr görünür. Bu açar həmişə yanılı qalsın: söndürsəniz, Chrome genişlənməni dayandırır.",
+          "Справа наверху включите «Режим разработчика». Слева появятся новые кнопки. Этот переключатель оставьте включённым: если выключить, Chrome остановит расширение.",
+          "At the top right, turn on Developer mode. New buttons appear on the left. Leave this switch on: if you turn it off, Chrome stops the extension."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("mode")); await waitFor(p, tid("tools"), 4000); await h.holdUntil(0.42); await h.moveTo([tid("load")]); await h.holdUntil(0.62); await h.moveTo([tid("mode")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Solda «Load unpacked» basın. Qovluq seçmək üçün pəncərə açılır. Sənədlərə keçin, «leaddrive-e-qaime» qovluğunu bir dəfə basıb seçin və aşağıdakı düymə ilə təsdiqləyin.",
+          "Слева нажмите «Загрузить распакованное расширение». Откроется окно выбора папки. Перейдите в «Документы», выберите папку «leaddrive-e-qaime» одним нажатием и подтвердите кнопкой внизу.",
+          "On the left, press Load unpacked. A window for choosing a folder opens. Go to Documents, pick the folder leaddrive-e-qaime with one press, and confirm with the button at the bottom."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, tid("load")); await waitFor(p, tid("picker"), 4000); await h.holdUntil(0.42); await press(p, h, tid("pick-documents")); await waitFor(p, tid("pick-list"), 4000); await h.holdUntil(0.6); await press(p, h, tid("pick-folder")); await h.holdUntil(0.82); await h.moveTo([tid("pick-go")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Siyahıda «LeadDrive e-Qaimə» göründüsə, alındı. Sağ aşağıdakı açarı yanılı olmalıdır. Chrome manifest faylını tapmadığını yazırsa, seçdiyiniz qovluğun içində eyni adlı bir qovluq da var: onu seçin.",
+          "Если в списке появилось «LeadDrive e-Qaimə», всё получилось. Переключатель справа внизу должен быть включён. Если Chrome пишет, что не нашёл файл манифеста, внутри выбранной папки есть ещё одна с тем же именем: выберите её.",
+          "If LeadDrive e-Qaimə has appeared in the list, it worked. The switch at its bottom right must be on. If Chrome says the manifest file is missing, there is one more folder of the same name inside the one you picked: pick that one."),
+        do: async (p, l, h) => { await press(p, h, tid("pick-go")); await waitFor(p, tid("installed"), 4000); await h.moveTo([`${tid("installed")} b`]); await h.holdUntil(0.3); await h.moveTo([tid("installed-on")]); await h.holdUntil(0.46); await p.evaluate(() => { document.querySelector("[data-testid='trouble']").hidden = false; }).catch(() => missing("trouble")); await h.holdUntil(0.76); await h.moveTo([tid("inner")]); await h.holdUntil(0.96); },
+      },
+      {
+        route: async (p) => { await withExtension(p); return "/finance/e-qaime"; }, ready: tid("first-go"),
+        voice: v("LeadDrive-a qayıdın və səhifəni yeniləyin. Düymə dəyişib, indi orada «e-Taxes-dən yüklə» yazılıb. Deməli, LeadDrive genişlənməni görür. Düyməni basırıq.",
+          "Вернитесь в LeadDrive и обновите страницу. Кнопка изменилась, теперь на ней написано «Загрузить с e-Taxes». Значит, LeadDrive видит расширение. Нажимаем её.",
+          "Go back to LeadDrive and reload the page. The button has changed, now it says Read from e-Taxes. That means LeadDrive sees the extension. We press it."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("first-go")]); await h.holdUntil(0.84); await press(p, h, tid("first-go")); await h.holdUntil(0.96); },
+      },
+      {
+        route: (p, l) => openSignIn(p, l, OWN), ready: tid("portal-sign"),
+        voice: v("Vergi portalı açılır. Oraya həmişəki kimi, ASAN İmza ilə və öz şirkətiniz adından daxil olun. LeadDrive şifrənizi soruşmur və görmür. Girişdən sonra sağ aşağıda LeadDrive pəncərəsi özü açılır.",
+          "Открывается налоговый портал. Войдите туда как всегда, по ASAN İmza и от имени своей компании. LeadDrive пароль не спрашивает и не видит. После входа справа внизу само откроется окно LeadDrive.",
+          "The tax portal opens. Sign in there as you always do, with ASAN İmza and for your own company. LeadDrive does not ask for your password and does not see it. After the sign-in, the LeadDrive window opens by itself at the bottom right."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await press(p, h, tid("portal-sign")); await h.holdUntil(0.66); await waitFor(p, ".card .start", 9000); await h.moveTo([".card .title"]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Pəncərə qaimələri özü oxuyur: gələnləri də, göndərilənləri də, keçən ayın birindən bu günə qədər. Qurtarana qədər bu səhifəni bağlamayın. Daha uzun dövr lazımdırsa, tarixləri dəyişin və düyməni yenidən basın.",
+          "Окно само читает накладные: и входящие, и исходящие, с первого числа прошлого месяца по сегодня. Пока оно не закончит, не закрывайте эту страницу. Нужен период подлиннее: поменяйте даты и нажмите кнопку ещё раз.",
+          "The window reads the invoices by itself: both the received and the sent ones, from the first day of last month until today. Do not close this page until it is done. If you need a longer period, change the dates and press the button again."),
+        do: async (p, l, h) => { await h.moveTo([".card .status"]); await waitFor(p, ".card .status.ok", 20000); await h.holdUntil(0.68); await h.moveTo([".card .from"]); await h.holdUntil(0.84); await h.moveTo([".card .open-ld"]); await h.holdUntil(0.96); },
+      },
+      {
+        route: "/finance/e-qaime?side=inbox", ready: tid("eqaime-rows"),
+        voice: v("Hazırdır. Qaimələr LeadDrive-dadır və nə etmək lazım olduğuna görə düzülüb. Genişlənməni bir daha quraşdırmırsınız. Növbəti dəfə «Yenilə» basıb portala daxil olun, yeni qaimələr özü gələcək.",
+          "Готово. Накладные в LeadDrive и стоят по тому, что с ними нужно сделать. Второй раз расширение ставить не надо. В следующий раз нажмите «Обновить» и войдите на портал, новые накладные придут сами.",
+          "Done. The invoices are in LeadDrive, in the order of what there is to do with them. You do not install the extension again. Next time press Refresh and sign in to the portal, and the new invoices will come by themselves."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, `${tid("eqaime-rows")} >> nth=0`); await h.holdUntil(0.6); await top(p); await h.moveTo([tid("hero-refresh")]); await h.holdUntil(0.96); },
+      },
+      {
+        route: async (p) => { await withExtension(p, "1.0.0"); return "/finance/e-qaime"; }, ready: tid("extension-old"),
+        voice: v("Genişlənmə özü yenilənmir. Yeni versiya çıxanda bu səhifədə belə bir xəbər görəcəksiniz. «Necə yeniləməli» basın: yeni faylı yükləyir, köhnə genişlənməni Chrome-dan silir və yenisini eyni qayda ilə qoşursunuz.",
+          "Само расширение не обновляется. Когда выйдет новая версия, вы увидите на этой странице такое сообщение. Нажмите «Как обновить»: скачиваете новый файл, удаляете старое расширение из Chrome и подключаете новое так же, как сейчас.",
+          "The extension does not renew itself. When a new version comes out, you will see a message like this on the page. Press How to update: you download the new file, remove the old extension from Chrome, and add the new one the same way as now."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, tid("extension-old")); await h.holdUntil(0.48); await press(p, h, tid("extension-renew")); await waitFor(p, tid("renew-steps"), 5000); await show(p, h, tid("renew-steps")); await h.holdUntil(0.96); },
       },
     ],
   },
