@@ -91,12 +91,17 @@ async function cardOf(tx: Prisma.TransactionClient, organizationId: string, agen
 }
 
 /** The file as the card shows it: without the three secrets, with their masks and what is still missing. */
+/** Whether the person is asked about their file already, for the card's «Özündən soruş». */
+async function askedOf(tx: Prisma.TransactionClient, organizationId: string, agentId: string): Promise<EmployeeDossierView["fileRequest"]> {
+  const row = await tx.mtmFileRequest.findFirst({ where: { organizationId, agentId, closedAt: null }, select: { id: true, submittedAt: true, answered: true, questions: true } })
+  return row ? { id: row.id, sent: row.submittedAt !== null, answered: row.answered, total: row.questions.length } : null
+}
 export async function readEmployeeDossierView(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<EmployeeDossierView> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const access = await attendanceEmployeeManager(tx, actor), organizationId = actor.organizationId
     const card = await cardOf(tx, organizationId, agentId)
     const kept = await keptFile(tx, organizationId, agentId)
-    return dossierView(kept.dossier, { version: kept.version, updatedAt: kept.updatedAt, editable: access.isAdmin || card.userId !== actor.userId }, currentDateKey(now, access.timezone))
+    return { ...dossierView(kept.dossier, { version: kept.version, updatedAt: kept.updatedAt, editable: access.isAdmin || card.userId !== actor.userId }, currentDateKey(now, access.timezone)), fileRequest: await askedOf(tx, organizationId, agentId) }
   })
 }
 
@@ -132,7 +137,7 @@ export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: st
       await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "mtm_employee_dossier", entityId: agentId,
         action: "MTM_ATTENDANCE_DOSSIER_SAVED", metadataKind: AUDIT_KIND,
         newData: { version, sections: changedSections(kept.dossier, dossier), secrets: DOSSIER_SECRETS.filter((key) => before[key] !== after[key]) } } })
-      return dossierView(dossier, { version, updatedAt, editable: true }, today)
+      return { ...dossierView(dossier, { version, updatedAt, editable: true }, today), fileRequest: await askedOf(tx, organizationId, agentId) }
     }, { timeout: 15_000 })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
@@ -141,17 +146,24 @@ export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: st
 }
 
 /**
- * A labour contract both have signed (labour-contract-store.ts): its number, date, term and trial go to the file, the rest
- * of it stays as it was. In the caller's transaction; the journal says it came from the contract.
+ * A change that did not come from the card's form: a labour contract both have signed, or the answers of a questionnaire HR let
+ * in. The rest of the file stays as it was; the journal names the sections and where they came from (`from`). In the caller's
+ * transaction. True — something changed.
  */
-export async function fileSignedContract(tx: Prisma.TransactionClient, organizationId: string, agentId: string, signed: Pick<EmployeeDossier["contract"], "number" | "signedOn" | "term" | "endsOn" | "probationMonths">, by: string | null): Promise<void> {
-  const kept = await keptFile(tx, organizationId, agentId), dossier: EmployeeDossier = { ...kept.dossier, contract: { ...kept.dossier.contract, ...signed } }
-  if (!changedSections(kept.dossier, dossier).length) return
-  const data = { dossier: seal(organizationId, dossier), updatedBy: by }
-  if (kept.version === 0) await tx.mtmEmployeeDossier.create({ data: { organizationId, agentId, ...data, birthdayRead: true } })
+export async function changeEmployeeDossier(tx: Prisma.TransactionClient, organizationId: string, agentId: string, by: string | null, from: "signed_contract" | "questionnaire", change: (dossier: EmployeeDossier) => EmployeeDossier): Promise<boolean> {
+  const kept = await keptFile(tx, organizationId, agentId), dossier = change(kept.dossier), sections = changedSections(kept.dossier, dossier)
+  if (!sections.length) return false
+  const data = { dossier: seal(organizationId, dossier), finBlindIndex: finIndex(organizationId, dossier.person.fin), updatedBy: by, birthday: birthdayOf(dossier.person.birthDate), birthdayRead: true }
+  if (kept.version === 0) await tx.mtmEmployeeDossier.create({ data: { organizationId, agentId, ...data } })
   else if ((await tx.mtmEmployeeDossier.updateMany({ where: { organizationId, agentId, version: kept.version }, data: { ...data, version: kept.version + 1 } })).count !== 1) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
+  const before = dossierSecrets(kept.dossier), after = dossierSecrets(dossier)
   await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: by, agentId, entity: "mtm_employee_dossier", entityId: agentId,
-    action: "MTM_ATTENDANCE_DOSSIER_SAVED", metadataKind: AUDIT_KIND, newData: { version: kept.version + 1, sections: ["contract"], secrets: [], from: "signed_contract" } } })
+    action: "MTM_ATTENDANCE_DOSSIER_SAVED", metadataKind: AUDIT_KIND, newData: { version: kept.version + 1, sections, secrets: DOSSIER_SECRETS.filter((key) => before[key] !== after[key]), from } } })
+  return true
+}
+/** A labour contract both have signed (labour-contract-store.ts): its number, date, term and trial go to the file. */
+export async function fileSignedContract(tx: Prisma.TransactionClient, organizationId: string, agentId: string, signed: Pick<EmployeeDossier["contract"], "number" | "signedOn" | "term" | "endsOn" | "probationMonths">, by: string | null): Promise<void> {
+  await changeEmployeeDossier(tx, organizationId, agentId, by, "signed_contract", (dossier) => ({ ...dossier, contract: { ...dossier.contract, ...signed } }))
 }
 
 /** The files of many people at once, for what is counted from them (personnel-deadlines-store.ts). One that does not open is left out. */

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { resolveMobileAuth, type MobileAuthResult } from "@/lib/mobile-auth"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
+import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 
 export const KABINET_COOKIE = "ld_kabinet"
 /** The cookie goes to these routes only — not to the page, not to the CRM, not to Time's own API. */
@@ -144,6 +145,8 @@ export function withKabinet<C = unknown>(handler: KabinetHandler<C>) {
 
 /** A refusal of the stores the kabinet calls, by its code; anything else is not said. */
 export function kabinetFailure(error: unknown) {
+  // An answer refused at its field: `problem` says which and why, the page puts it there.
+  if (error instanceof EmployeeDocumentProblemError && error.problem) return kabinetJson({ success: false, code: error.code, problem: error.problem }, error.status)
   if (error instanceof AttendanceRequestError) return kabinetRefusal(error.code, error.status)
   console.error("[kabinet] failed:", error instanceof Error ? error.message : typeof error)
   return kabinetRefusal("KABINET_FAILED", 500)

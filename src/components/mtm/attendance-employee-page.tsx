@@ -315,7 +315,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
             { id: "remove", label: d("tabs.remove"), sub: d("rare.remove"), icon: <Trash2 />, onClick: () => open("remove"), testId: "employee-more-remove", danger: true },
           ]} /></div></div>
       {tab === "exit" ? null : <EmployeeExitBand agentId={agentId} revision={exitChanges} onOpen={() => open("exit")} />}
-      <DossierGuide state={dossier} onOpen={openField} />
+      <DossierGuide state={dossier} agentId={agentId} onOpen={openField} />
     </section>
     <PersonnelDeadlines agentId={agentId} revision={`${dossier.view?.updatedAt ?? ""}:${exitChanges}:${employee.history.length}`} onOpen={open} />
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 @[56rem]:grid-cols-[repeat(2,minmax(0,1fr))]">

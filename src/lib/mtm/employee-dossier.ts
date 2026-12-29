@@ -287,6 +287,8 @@ export interface EmployeeDossierView {
   updatedAt: string | null
   /** Whether this reader may change the file. HR do not change their own. */
   editable: boolean
+  /** What the person is asked about their file now (file-requests-store.ts); only on HR's card. */
+  fileRequest?: { id: string; sent: boolean; answered: number; total: number } | null
 }
 
 export function dossierView(dossier: EmployeeDossier, kept: { version: number; updatedAt: Date | null; editable: boolean }, today: string): EmployeeDossierView {
