@@ -24,14 +24,14 @@ const PRODUCT = (name) => `${tid("profit-row")}:has-text('${name}') button`;
 export default {
   // ── The forecast ──────────────────────────────────────────────────────────
   "finance-forecast": {
-    route: "/finance/forecast", title: v("Pul proqnozu", "Прогноз денег", "Cash Forecast"),
+    route: "/finance/forecast", title: v("Pul axını proqnozu", "Прогноз денежного потока", "Cash Flow Forecast"),
     posterAfterScene: 1,
     scenes: [
       {
         ready: tid("forecast-hero"),
-        voice: v("Pul üç həftədən sonra da çatacaqmı? «Pul proqnozu» növbəti on üç həftəni göstərir. Ən çətin həftə və nə qədər pulun çatmayacağı yuxarıda yazılıb.",
-          "Хватит ли денег через три недели? «Прогноз денег» показывает тринадцать недель вперёд. Сверху написано, какая неделя самая трудная и сколько не хватит.",
-          "Will there be enough money in three weeks? The cash forecast shows the next thirteen weeks. At the top it says which week is the hardest and how much will be missing."),
+        voice: v("Pul üç həftədən sonra da çatacaqmı? «Pul axını proqnozu» növbəti on üç həftəni göstərir. Ən çətin həftə və nə qədər pulun çatmayacağı yuxarıda yazılıb.",
+          "Хватит ли денег через три недели? «Прогноз денежного потока» показывает тринадцать недель вперёд. Сверху написано, какая неделя самая трудная и сколько не хватит.",
+          "Will there be enough money in three weeks? The cash flow forecast shows the next thirteen weeks. At the top it says which week is the hardest and how much will be missing."),
         do: async (p, l, h) => { await h.holdUntil(0.55); await h.moveTo([tid("forecast-headline")]); await h.holdUntil(0.92); },
       },
       {

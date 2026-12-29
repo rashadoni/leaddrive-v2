@@ -1,13 +1,13 @@
 "use client"
 
-/** «Pul proqnozu» (/finance/forecast): the thirteen weeks, what can be done, «what if» and Monday's letter. */
+/** «Pul axını proqnozu» (/finance/forecast): the thirteen weeks, what can be done, «what if» and Monday's letter. */
 import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
 
 export default function FinanceForecastHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Şirkətin puluna cavabdehsiniz" goal="Pulun hansı həftə çatmayacağını əvvəlcədən görmək">
-        Menyudan <HelpKey>Pul proqnozu</HelpKey> bölməsini açın. Yuxarıda ən çətin həftə və nə qədər çatmayacağı yazılır.
+        Menyudan <HelpKey>Pul axını proqnozu</HelpKey> bölməsini açın. Yuxarıda ən çətin həftə və nə qədər çatmayacağı yazılır.
       </HelpScenario>
 
       <HelpSection title="13 həftəyə necə baxmalı">

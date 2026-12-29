@@ -810,7 +810,7 @@
     "cashForecast": "Pul 13 həftə çatırmı, hansı həftə çətindir",
     "wePay": "Kimə, nə vaxt və nə qədər ödəyəcəksiniz, pul çatırmı",
     "accountingOpening": "Qalıqları və borcları köhnə proqramdan köçürmək",
-    "financeBank": "Bank çıxarışı, gələn və gedən pul, hesablarınız",
+    "financeBank": "Bank çıxarışı, mədaxil və məxaric, hesablarınız",
     "setAside": "Vergiyə, maaşa ayrılan pul və sərbəst qalan",
     "accountingMonth": "Ayı bağlayın: gec yazılan sənədlər yenidən hesablanır",
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
@@ -1459,7 +1459,7 @@
     "personnelReports": "Hesabatlar",
     "personnelSettings": "Parametrlər",
     "accountingAccess": "Kim nə edir",
-    "accountingAccountRules": "Nə hansı hesaba düşür",
+    "accountingAccountRules": "Uçot hesabları",
     "accountingContracts": "Müqavilələr və borclar",
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
@@ -1485,22 +1485,28 @@
     "accountingAdjustments": "Borcu düzəlt",
     "accountingReconciliations": "Üzləşmə aktı",
     "accountingEqaimePackage": "Qaimələri paketə yığ",
-    "accountingDebts": "Borclar: kim kimə borcludur",
+    "accountingDebts": "Debitor və kreditor borcları",
     "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
     "accountingUnpaid": "Ödənilməmiş hesablar",
     "accountingCashBook": "Kassa kitabı",
     "accountingVat": "Ayın ƏDV-si",
     "warehouseReturns": "Qaytarma və qiymət dəyişikliyi",
     "productProfit": "Məhsul üzrə qazanc",
-    "cashForecast": "Pul proqnozu",
-    "wePay": "Biz ödəyirik",
-    "wePayFormer": "Kreditor, ödəniş tapşırıqları",
+    "cashForecast": "Pul axını proqnozu",
+    "wePay": "Kreditor borcları",
+    "wePayFormer": "Biz ödəyirik, ödəniş tapşırıqları",
+    "cashForecastFormer": "Pul proqnozu",
+    "warehouseSupplyFormer": "Nə qurtarır?",
+    "warehouseReservedFormer": "Kimə saxlanılıb? Müştəri üçün saxlanan mal",
+    "accountingAssetsFormer": "Avadanlıq, köhnəlmə",
+    "accountingDebtsFormer": "Bizə kim borcludur, biz kimə borcluyuq",
+    "accountingAccountRulesFormer": "Nə hansı hesaba düşür",
     "accountingOpening": "Başlanğıc qalıqlar",
     "financeBank": "Bank",
     "financeFormer": "Maliyyə icmalı",
     "financeBankFormer": "Ödənişlər, bank çıxarışı, bank hesabları",
-    "setAside": "Ayrılmış pul",
-    "setAsideFormer": "Fondlar, ehtiyat, vergi üçün pul",
+    "setAside": "Məqsədli fondlar",
+    "setAsideFormer": "Ayrılmış pul, ehtiyat, vergi üçün pul",
     "accountingMonth": "Ayın bağlanması",
     "accountingMonthMoney": "Ayın bankı və kassası",
     "accountingBooksCheck": "Uçot düz gəlirmi",
@@ -1513,12 +1519,12 @@
     "accountingExpressCheck": "Ekspress-yoxlama",
     "warehouseProduction": "İstehsaldan anbara",
     "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
-    "warehouseSupply": "Nə qurtarır?",
+    "warehouseSupply": "Minimum qalıqlar",
     "accountingWages": "Əmək haqqı",
     "warehouseLabels": "Etiketlər",
-    "warehouseReserved": "Kimə saxlanılıb?",
+    "warehouseReserved": "Rezervlər",
     "warehousePrices": "Qiymətlər",
-    "accountingAssets": "Avadanlıq",
+    "accountingAssets": "Əsas vəsaitlər",
     "accountingAccountable": "Əməkdaşlarda pul",
     "accountingCurrency": "Valyuta",
     "accountingLanded": "Gömrük və daşınma",
@@ -7032,7 +7038,7 @@
     "module_manufacturing": "İstehsal",
     "module_warehouse": "Anbar",
     "module_accounting": "Mühasibat uçotu",
-    "moduleHint_finance": "Təchizatçı hesabları və onların ödənişi, ödəniş tapşırıqları və onların təsdiqi, bank hesabları, ayrılmış pul.",
+    "moduleHint_finance": "Təchizatçı hesabları və onların ödənişi, ödəniş tapşırıqları və onların təsdiqi, bank hesabları, məqsədli fondlar.",
     "module_users": "İstifadəçilər",
     "module_audit": "Audit log",
     "module_settings": "Parametrlər",
@@ -12208,8 +12214,8 @@
         "openBank": "Banka bax",
         "others": "Başqa valyutada:"
       },
-      "owed": "Sizə borcludurlar",
-      "owe": "Siz ödəməlisiniz",
+      "owed": "Debitor borcları",
+      "owe": "Kreditor borcları",
       "late": "{sum} gecikir",
       "fine": "Gecikən yoxdur",
       "left": "Qalacaq",
@@ -12268,12 +12274,12 @@
         "tax": "Vergi",
         "invoices": "Hesab-fakturalar",
         "recurring": "Hər ay yaranan hesablar",
-        "pay": "Biz ödəyirik",
+        "pay": "Kreditor borcları",
         "monthly": "Hər ay ödənən",
         "bank": "Bank",
-        "forecast": "Pul proqnozu",
+        "forecast": "Pul axını proqnozu",
         "forecastText": "13 həftə qabağa",
-        "funds": "Ayrılmış pul",
+        "funds": "Məqsədli fondlar",
         "eqaime": "E-qaimə",
         "risks": "Vergi riskləri",
         "vat": "ƏDV",
@@ -13442,7 +13448,7 @@
         "all_professional": "Professional-ın bütün xüsusiyyətləri",
         "cost_model": "Xərc modeli və Gəlirlilik",
         "budgeting_pl": "Büdcələşdirmə və P&L",
-        "finance": "Maliyyə (Debitor, Kreditor, Ayrılmış pul)",
+        "finance": "Maliyyə (Debitor, Kreditor, Məqsədli fondlar)",
         "dynamic_pricing": "Dinamik qiymətləndirmə mühərriki",
         "inbox_7ch": "7 kanallı gələn qutusu",
         "davinci_center": "Da Vinci Komanda Mərkəzi",
@@ -13484,7 +13490,7 @@
         "cost_engine": "Xərc modeli mühərriki",
         "profitability": "Gəlirlilik təhlili",
         "budgeting_pl": "Büdcələşdirmə və P&L",
-        "finance_full": "Maliyyə (Debitor, Kreditor, Ayrılmış pul)",
+        "finance_full": "Maliyyə (Debitor, Kreditor, Məqsədli fondlar)",
         "dynamic_pricing": "Dinamik qiymətləndirmə",
         "davinci": "Da Vinci",
         "dv_scoring": "Da Vinci skorinqi",
@@ -46109,7 +46115,7 @@
           "text": "Hazır mal, gedən material"
         },
         "low": {
-          "name": "Nə qurtarır?",
+          "name": "Minimum qalıqlar",
           "text": "Təchizata vaxtında sorğu"
         },
         "price": {
@@ -46457,7 +46463,7 @@
     },
     "rules": {
       "back": "Mühasibat: sazlamalar",
-      "title": "Nə hansı hesaba düşür",
+      "title": "Uçot hesabları",
       "text": "Hesabları sənədlərə proqram özü yazır. Burada hansı olduğunu görmək və dəyişmək olar.",
       "loading": "Açılır",
       "organization": "Təşkilat",
@@ -46698,7 +46704,7 @@
         "customer": "Alıcılarla hələ müqavilə yoxdur.",
         "other": "«Digər» növündə müqavilə hələ yoxdur."
       },
-      "customersLater": "Alıcılar nə qədər borcludur və nəyin vaxtı keçib: «Bizə kim borcludur?» hesabatı",
+      "customersLater": "Alıcılar nə qədər borcludur və nəyin vaxtı keçib: «Debitor borcları» hesabatı",
       "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
       "uncountedText": "Onların borcu bu siyahıda hələ yoxdur. Sənədlərin özündə heç nə dəyişməyəcək.",
       "recount": "Borcu hesabla",
@@ -48647,7 +48653,7 @@
           "text": "Bütün sənədlərin müxabirləşmələri bir siyahıda, axtarışla."
         },
         "debts": {
-          "name": "Bizə kim borcludur?",
+          "name": "Debitor borcları",
           "text": "Kimin borcu var, nə vaxtdan ödəmir və kimə zəng etmək lazımdır."
         },
         "money": {
@@ -49941,8 +49947,8 @@
     },
     "debts": {
       "titles": {
-        "customer": "Bizə kim borcludur?",
-        "supplier": "Biz kimə borcluyuq?"
+        "customer": "Debitor borcları",
+        "supplier": "Kreditor borcları"
       },
       "sides": {
         "customer": "Bizə borcludurlar",
@@ -52312,7 +52318,7 @@
       "closeAgain": "{whomFirst} yenidən bağla"
     },
     "supply": {
-      "name": "Nə qurtarır?",
+      "name": "Minimum qalıqlar",
       "back": "Anbar",
       "title": "{count, plural, =0 {Bu gün sifariş verməyə ehtiyac yoxdur} other {# məhsul bu gün sifariş olunmalıdır}}",
       "about": "Proqram malın necə getdiyinə və neçə gün yolda olduğuna baxır",
@@ -52600,7 +52606,7 @@
     },
     "reserve": {
       "panel": "Anbar",
-      "name": "Kimə saxlanılıb?",
+      "name": "Rezervlər",
       "none": "Heç kimə mal saxlanılmayıb",
       "title": "{customers} müştəri üçün {amount} saxlanılıb",
       "titlePlain": "{customers} müştəri üçün mal saxlanılıb",
@@ -52914,7 +52920,7 @@
       }
     },
     "assets": {
-      "name": "Avadanlıq",
+      "name": "Əsas vəsaitlər",
       "title": "Avadanlığınız {sum} dəyərindədir",
       "means": "Hər ay bir az köhnəlir, proqram özü hesablayır.",
       "take": "Uçota al",
@@ -54230,7 +54236,7 @@
         "text": "Anbardar, mühasib, baş mühasib: kimin hansı hüququ var"
       },
       "accountRules": {
-        "name": "Nə hansı hesaba düşür",
+        "name": "Uçot hesabları",
         "text": "Mallar, borclar və pul üçün uçot hesabları"
       },
       "money": {
@@ -54267,14 +54273,14 @@
         "barcodes": "Ştrixkodlar və etiketlər",
         "reserve": "Müştəri üçün saxlamaq",
         "priceTypes": "Qiymətlər: topdan və pərakəndə",
-        "supply": "Nə tezliklə bitəcək",
+        "supply": "Minimum qalıqlar",
         "production": "Sexdən buraxılış",
         "bankAndCash": "Bank və kassa",
         "statement": "Bank çıxarışı faylla",
         "cashFlowItems": "Pulların dövriyyəsi maddələri",
         "monthClose": "Ayın bağlanması",
         "profit": "Mənfəət və vergi",
-        "assets": "Avadanlıq və köhnəlmə",
+        "assets": "Əsas vəsaitlər və köhnəlmə",
         "operations": "Əl ilə yazılışlar",
         "reports": "Mühasibin hesabatları",
         "results": "Rəsmi formada balans, mənfəət və zərər hesabatı"
@@ -63042,7 +63048,7 @@
     "truncated": "Ödənilməmiş hesablar 10 000-dən çoxdur, cəmlər onların hamısını əhatə etmir.",
     "view": {
       "bills": "Hesablar",
-      "customers": "Müştərilər",
+      "customers": "Debitor borcları",
       "monthly": "Hər ay",
       "reconcile": "Üzləşmə",
       "figures": "Rəqəmlər"
@@ -63238,7 +63244,7 @@
         "paid": "Müştəri yazır: ödəmişik",
         "paidText": "Ödəniş günü: {day}. Pul bankda görünənə qədər hesab açıq qalır. Çıxarışı yükləyəndə CRM bu ödənişi özü tapacaq.",
         "later": "Müştəri ödəyəcəyi günü yazıb: {day}",
-        "laterText": "O günə qədər CRM xatırlatmır. Ödəniş gəlməsə, səhəri gün sizə deyəcək. «Pul proqnozu»nda da bu gündür.",
+        "laterText": "O günə qədər CRM xatırlatmır. Ödəniş gəlməsə, səhəri gün sizə deyəcək. «Pul axını proqnozu»nda da bu gündür.",
         "passed": "Söz verdiyi gün ödəmədi: {day}",
         "passedText": "Müştəri bu günü özü yazmışdı. Xatırladın və ya zəng edin.",
         "question": "Müştərinin sualı var",
@@ -63559,8 +63565,8 @@
       "confirmText": "Sizin sözünüz olmadan heç bir hesab ödənilmiş sayılmır."
     },
     "view": {
-      "questions": "Suallar",
-      "money": "Gələn və gedən pul",
+      "questions": "Təsnif edilməmiş əməliyyatlar",
+      "money": "Mədaxil və məxaric",
       "expenses": "Xərclərə nəzər",
       "accounts": "Hesablar"
     },
@@ -63707,7 +63713,7 @@
       "calm": "Cavabsız sual qalmayıb",
       "calmText": "Pulun hamısının nə olduğu məlumdur.",
       "calmFound": "CRM-in tapdıqlarını yuxarıda təsdiqləyin.",
-      "seeMoney": "Gələn və gedən pula bax",
+      "seeMoney": "Mədaxil və məxaricə bax",
       "readOnly": "Bank əməliyyatlarına maliyyəni aparan əməkdaş cavab verir."
     },
     "cat": {
@@ -63985,7 +63991,7 @@
     "hidden": "Bunu yalnız alış qiymətini görən işçilər görür. Müştəri görmür."
   },
   "cashForecast": {
-    "title": "Pul proqnozu",
+    "title": "Pul axını proqnozu",
     "toLetter": "Bazar ertəsi məktubu",
     "loading": "Yüklənir…",
     "failed": "Proqnozu oxumaq alınmadı.",
@@ -64175,7 +64181,7 @@
     }
   },
   "payBoard": {
-    "title": "Biz ödəyirik",
+    "title": "Kreditor borcları",
     "new": "Yeni ödəniş",
     "loading": "Yüklənir",
     "failed": "Siyahı açılmadı. İnternetə baxın və yenidən cəhd edin.",
@@ -64972,7 +64978,7 @@
       "today": "Bu gün",
       "days": "{days} gün",
       "other": "Başqa gün",
-      "will": "«Biz ödəyirik» bölməsində görünəcək: {sum}, son gün {day}.",
+      "will": "«Kreditor borcları» bölməsində görünəcək: {sum}, son gün {day}.",
       "go": "Ödənişə yaz",
       "none": "Ödəniş lazım deyil"
     },
@@ -64990,7 +64996,7 @@
       "waits": "{days, plural, =0 {Cavabınızı gözləyir} other {Cavabınızı # gün gözləyir}}",
       "waitsText": "Təsdiq və ya imtina e-Taxes-də edilir.",
       "unpaid": "Ödənişi hələ yazılmayıb",
-      "unpaidText": "Nə vaxta qədər ödəyəcəyinizi seçin, «Biz ödəyirik» bölməsinə düşəcək.",
+      "unpaidText": "Nə vaxta qədər ödəyəcəyinizi seçin, «Kreditor borcları» bölməsinə düşəcək.",
       "refused": "Müştəri qaimədən imtina edib",
       "noAnswer": "{days, plural, =0 {Bu gün göndərilib} other {Müştəri # gün cavab verməyib}}",
       "fix": "e-Taxes-də düzəlt",
@@ -65114,7 +65120,7 @@
       "other": "Alınmadı. Yenidən cəhd edin.",
       "NOT_FOUND": "Belə qaimə yoxdur.",
       "MOVED": "Bunu bu arada başqası dəyişib. Səhifəni yeniləyin.",
-      "UNDO_LATE": "Yazdığınızı yalnız 10 dəqiqə ərzində geri götürə bilərsiniz. Sonra «Biz ödəyirik»də ləğv edin.",
+      "UNDO_LATE": "Yazdığınızı yalnız 10 dəqiqə ərzində geri götürə bilərsiniz. Sonra «Kreditor borcları»nda ləğv edin.",
       "BILL_EXISTS": "Bu qaimənin ödənişi artıq var.",
       "BILL_TIED": "Bu hesab başqa qaiməyə bağlıdır.",
       "BILL_NOT_FOUND": "Bu hesab artıq yoxdur.",
@@ -65372,7 +65378,7 @@
     }
   },
   "setAside": {
-    "title": "Ayrılmış pul",
+    "title": "Məqsədli fondlar",
     "new": "Yeni zərf",
     "edit": "Redaktə et",
     "back": "Geri",
@@ -65821,7 +65827,7 @@
       "overdue": "Ödəniş gecikir",
       "overdueText": "Səhər, gündə bir dəfə: kim gecikir və nə qədər",
       "advance": "Son gün yaxınlaşır",
-      "advanceText": "Səhər, gündə bir dəfə: müştərilər, sizin ödənişlər və ayrılmış pul",
+      "advanceText": "Səhər, gündə bir dəfə: müştərilər, sizin ödənişlər və məqsədli fondlar",
       "answers": "Müştəri hesaba cavab yazıb",
       "answersText": "Dərhal: ödəmişik, sonra ödəyəcəyik və ya sual",
       "paymentOrders": "Ödəniş razılıq gözləyir",

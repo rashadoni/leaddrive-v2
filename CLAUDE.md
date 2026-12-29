@@ -4325,7 +4325,11 @@ has expired», и об этом не сказал никто: нашли слу�
 - Стерегут `invoice-answers-postgres.test.ts` (шаг «Finance open items database gate»), `lib-invoice-answers.test.ts`, `portal-invoice-page-ui.test.ts`,
   случаи о словах клиента в `invoice-card-actions-ui.test.ts` и `invoice-board-ui.test.ts`.
 
-## «Мы платим» — `src/lib/finance/pay`, `src/components/finance/pay` (2026-12-27)
+## «Kreditor borcları» (прежде «Biz ödəyirik», «Мы платим») — `src/lib/finance/pay`, `src/components/finance/pay` (2026-12-27)
+
+**Разделы денег называются словами финансиста** (владелец 2026-12-29: «не на языке финансиста»): Debitor / Kreditor borcları, Məqsədli fondlar, Pul axını
+proqnozu, Mədaxil və məxaric, Əsas vəsaitlər, Uçot hesabları, Minimum qalıqlar, Rezervlər. Новый раздел — термином, простое объяснение — под заголовком;
+прежнее имя остаётся в `nav.<tKey>Former`, по нему раздел находят. Ниже и в других разделах этого файла встречаются прежние имена.
 
 Владелец по макету `docs/mockups/we-pay` — «Давай, строй» (шаг 4 аудита «Финансов»): счета поставщиков, прежние платёжные поручения и
 непроверенные e-qaimə одним списком (`/finance/pay`). Вкладки «Кредиторка» больше нет, её адреса ведут сюда.

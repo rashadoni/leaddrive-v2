@@ -1445,7 +1445,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "finance-forecast": {
-    title: { en: "Cash forecast", ru: "Прогноз денег", az: "Pul proqnozu" },
+    title: { en: "Cash flow forecast", ru: "Прогноз денежного потока", az: "Pul axını proqnozu" },
     subtitle: {
       en: "Will the money last the next 13 weeks, and what to do about the hard one.",
       ru: "Хватит ли денег на 13 недель и что делать с трудной неделей.",
@@ -1497,7 +1497,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "finance-funds": {
-    title: { en: "Money set aside", ru: "Отложенные деньги", az: "Ayrılmış pul" },
+    title: { en: "Designated funds", ru: "Целевые фонды", az: "Məqsədli fondlar" },
     subtitle: {
       en: "How much money is really free, and what is kept for taxes, salaries and purchases.",
       ru: "Сколько денег на самом деле свободно и что отложено на налоги, зарплату и покупки.",

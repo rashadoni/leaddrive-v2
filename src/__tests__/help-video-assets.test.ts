@@ -218,7 +218,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         if (slugs.length > 1) expect(list, `${at} ${locale}`).toEqual(slugs)
       }
     }
-    expect(formatHelpVideoTitle("finance-forecast", "az")).toBe("Pul proqnozu")
+    expect(formatHelpVideoTitle("finance-forecast", "az")).toBe("Pul axını proqnozu")
     expect(formatHelpVideoTitle("finance-discount", "ru")).toBe("Цена скидки")
     expect(formatHelpVideoTitle("warehouse-profit", "en")).toBe("Profit by Product")
   })
