@@ -64779,7 +64779,7 @@
       "note": "It works only on a computer, in Chrome. The extension does not ask for your e-Taxes password or send it to LeadDrive: you sign in yourself.",
       "step": {
         "file": "Press “Download the file” and unpack the zip into “Documents”. Do not delete that folder later: the extension runs from it.",
-        "mode": "In Chrome open chrome://extensions and turn on “Developer mode” at the top right.",
+        "mode": "In Chrome open chrome://extensions and turn on “Developer mode” at the top right. Leave it on: if you turn it off, the extension stops.",
         "folder": "Press “Load unpacked” and choose the folder “leaddrive-e-qaime” that holds the file “manifest”.",
         "enter": "Sign in to e-Taxes: the button “LeadDrive · e-qaimə” shows at the bottom right.",
         "fileAgain": "Press “Download the file” and unpack the zip into “Documents”. If it asks about the old files, replace them.",

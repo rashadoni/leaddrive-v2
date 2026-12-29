@@ -12,7 +12,7 @@ export default function FinanceEQaimeHelpEn() {
 
       <HelpSection title="How to bring the invoices in">
         <HelpStep n={1}>
-          <p>The first time press <HelpKey>Install the extension</HelpKey> and follow the four steps. It is done on a computer, in Google Chrome. Do not delete the unpacked folder later: the extension runs from it.</p>
+          <p>The first time press <HelpKey>Install the extension</HelpKey> and follow the four steps. It is done on a computer, in Google Chrome. Do not delete the unpacked folder later: the extension runs from it. Leave “Developer mode”, which you turn on in Chrome, on as well.</p>
           <HelpCallout kind="see" label="What you will see">The button “LeadDrive · e-qaimə” shows at the bottom right of the portal.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

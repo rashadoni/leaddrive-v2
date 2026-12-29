@@ -64775,7 +64775,7 @@
       "note": "Bu, yalnız kompüterdə, Chrome-da işləyir. Genişlənmə e-Taxes şifrənizi istəmir və LeadDrive-a göndərmir: girişi özünüz edirsiniz.",
       "step": {
         "file": "«Faylı yüklə» basın və zip faylını «Sənədlər» (Documents) qovluğuna çıxarın. Sonra onu silməyin: genişlənmə oradan işləyir.",
-        "mode": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın.",
+        "mode": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın. O, həmişə yanılı qalsın: söndürsəniz, genişlənmə dayanır.",
         "folder": "«Load unpacked» basın və içində «manifest» faylı olan «leaddrive-e-qaime» qovluğunu seçin.",
         "enter": "e-Taxes-ə daxil olun: sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.",
         "fileAgain": "«Faylı yüklə» basın və zip faylını «Sənədlər» (Documents) qovluğuna çıxarın. Köhnə faylları soruşsa, əvəz edin.",

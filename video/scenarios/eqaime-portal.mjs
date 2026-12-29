@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 
 const EXT = new URL("../../extensions/e-qaime/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, EXT), "utf8");
-const { version } = JSON.parse(read("manifest.json"));
+const { version, description } = JSON.parse(read("manifest.json"));
 const ICON = `data:image/png;base64,${readFileSync(new URL("icons/icon32.png", EXT)).toString("base64")}`;
+/** The real extension, for the pages drawn in the lesson about installing it (eqaime-install.mjs). */
+export const EXTENSION = { version, description, icon: ICON, picture: `data:image/png;base64,${readFileSync(new URL("icons/icon128.png", EXT)).toString("base64")}`, code: [read("core.js"), read("etaxes.js")] };
 const WORDS = {
   az: { page: "Vergi portalı", drawn: "Dərs üçün çəkilmiş nümunə səhifə", drafts: "Qaralamalar", sent: "Göndərilənlər", none: "Hələ yoxdur", phone: "Telefonunuz", ask: "Sənədi imzalayırsınız?", code: "Yoxlama kodu", pin: "PIN2 yaz", ok: "İmzalandı" },
   ru: { page: "Налоговый портал", drawn: "Страница-пример, нарисована для урока", drafts: "Черновики", sent: "Отправленные", none: "Пока нет", phone: "Ваш телефон", ask: "Подписываете документ?", code: "Код проверки", pin: "Ввести PIN2", ok: "Подписано" },
@@ -89,11 +91,11 @@ section p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:1
 ${script(read("core.js"))}${script(read("etaxes.js"))}</body></html>`;
 };
 
-/** LeadDrive's own pages see the extension installed: the one that is open and those opened after it. */
-export async function withExtension(p) {
-  const mark = (installed) => { const put = () => document.documentElement?.setAttribute("data-leaddrive-eqaime", installed); put(); document.addEventListener("DOMContentLoaded", put); };
-  await p.addInitScript(mark, version);
-  await p.evaluate(mark, version);
+/** LeadDrive's own pages see the extension installed — of this version — the one that is open and those opened after it. */
+export async function withExtension(p, installed = version) {
+  const mark = (mine) => { const put = () => document.documentElement?.setAttribute("data-leaddrive-eqaime", mine); put(); document.addEventListener("DOMContentLoaded", put); };
+  await p.addInitScript(mark, installed);
+  await p.evaluate(mark, installed);
 }
 
 export async function openPortal(p, language, own) {
