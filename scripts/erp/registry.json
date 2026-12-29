@@ -12455,6 +12455,94 @@
    "blocked_by": [],
    "text_hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
    "status": "not_started"
+  },
+  {
+   "id": "D-15.1",
+   "slug": "u4-D-15.1",
+   "title": "С какого месяца считать прибыль",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "80a67b7e1e86dc586d229ccf74fa2730527a3ff728919cbc177f8b55fc8028b5",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.2",
+   "slug": "u4-D-15.2",
+   "title": "Доходы и расходы месяца — на 801",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e2256066dbad0819422894baa3f10b5f9ac904990b6a3e74d88e33091b8052a7",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.3",
+   "slug": "u4-D-15.3",
+   "title": "Налог с начала года",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "6a64597e92e2d946759133f00f5a18509919259340759dd02b5d5c7ac9cbf636",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.4",
+   "slug": "u4-D-15.4",
+   "title": "Что не уменьшает налог",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b0680f0b518369ee3d87ed8c0114d2d1eb3c02198d801e4be0aad8e274822f52",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.5",
+   "slug": "u4-D-15.5",
+   "title": "Начали не с января",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "fcd9b5703f5edb6297a34cac6aa8e6d13361db0ccc92757edf2efd066413b17f",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.6",
+   "slug": "u4-D-15.6",
+   "title": "Закрытие года",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "1dd315b714a3118bab281a06fa1c3e028c04aeedc68f7ba0024bee7131ea8c76",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.7",
+   "slug": "u4-D-15.7",
+   "title": "Когда закрыть заново",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "08a5b6b93da57bd5757d12bb51ca4b6714f4c8384e4538d4591507555d075969",
+   "status": "not_started"
+  },
+  {
+   "id": "D-15.8",
+   "slug": "u4-D-15.8",
+   "title": "Страница «Прибыль и налог»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "88c8ee216d5268679e23980cc63fc7af854dfb2fd10c7c4338098c6095a7a6ea",
+   "status": "not_started"
   }
  ]
 }

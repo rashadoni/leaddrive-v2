@@ -1375,6 +1375,28 @@
    "steps": 9
   },
   {
+   "number": "047l",
+   "slice": 5,
+   "slug": "profit-and-its-tax",
+   "title": "Прибыль и налог на прибыль, закрытие года",
+   "kind": "work",
+   "after": [
+    "047k"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-15.1",
+    "u4-D-15.2",
+    "u4-D-15.3",
+    "u4-D-15.4",
+    "u4-D-15.5",
+    "u4-D-15.6",
+    "u4-D-15.7",
+    "u4-D-15.8"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1416,7 +1438,8 @@
     "047h",
     "047i",
     "047j",
-    "047k"
+    "047k",
+    "047l"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1443,7 +1466,8 @@
     "047h",
     "047i",
     "047j",
-    "047k"
+    "047k",
+    "047l"
    ],
    "parallel_ok": false,
    "rules": [],
