@@ -54,6 +54,7 @@ import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { DealLineItems } from "@/components/deals/deal-line-items"
 import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
 import { DealProductionTab } from "@/components/deals/deal-production-tab"
+import { KeepGoods } from "@/components/products/keep-goods"
 import { CardSignatures } from "@/components/signatures/card-signatures"
 import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
@@ -1077,6 +1078,9 @@ export default function DealDetailPage() {
       </RecordActionBar>
 
       <RecordDocTiles title={td("docsTitle")} tiles={docTiles} feature="deal.documents" testId="deal-docs" />
+
+      {/* Whether its goods are in the warehouse, and one press that keeps them for the customer (ERP card 047f) — only with «Склад» */}
+      {kind !== "lost" && <KeepGoods key={`${moneyKey}-${deal.updatedAt}`} kind="deal" id={id} />}
 
       <QuoteCreateDialog
         open={quoteOpen}

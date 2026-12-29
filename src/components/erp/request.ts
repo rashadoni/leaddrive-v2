@@ -51,6 +51,11 @@ export function useErpProblem() {
       const { line, stock } = error.more as { line?: number; stock?: string }
       return line && stock !== undefined ? store("NEGATIVE_STOCK_LINE", { ...named, line, stock: plainQuantity(stock) }) : store("NEGATIVE_STOCK_OF", named)
     }
+    // Goods promised to customers: how many are free and to whom the rest (card 047f, rule B-624) — for the documents that have no shelf of their own to say it on.
+    if (error instanceof ErpError && code === "KEPT_FOR_OTHERS" && Array.isArray(error.more.kept)) {
+      const { item, unit, free, kept } = error.more as unknown as { item: string; unit: string; free: string; kept: { counterparty: string }[] }
+      return store("KEPT_OF", { item, free: `${plainQuantity(free)}${unit ? ` ${unit}` : ""}`, customers: [...new Set(kept.map((one) => one.counterparty))].join(", ") })
+    }
     // A closed day is named, and who may move the date (card 046, rule D-1.6).
     if (error instanceof ErpError && code === "PERIOD_CLOSED" && typeof error.more.until === "string") return t("PERIOD_CLOSED_UNTIL", { day: error.more.until.split("-").reverse().join(".") })
     if (store.has(code as never)) return store(code as never)

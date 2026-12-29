@@ -70,7 +70,9 @@ function Card({ id, asked, answer, onSaved }: { id: string; asked: string; answe
   // The days of the road when nobody says them: by the last orders, else a week.
   const road = card.rules.leadDays === null && item ? item.leadDays : card.roads.length ? [...card.roads].map((one) => one.days).sort((a, b) => a - b)[Math.floor(card.roads.length / 2)] : LEAD_DAYS
   const pack = rules.pack ?? (card.rules.pack === null ? item?.pack : undefined) ?? "0.000"
-  const counted = broken ? null : supplyOf({ held: item?.held ?? "0.000", used: item?.used ?? "0.000", days: item?.usedDays ?? USED_DAYS, coming: "0.000", leadDays: rules.leadDays ?? road, keepDays: rules.keepDays ?? KEEP_DAYS, own: rules.own, pack })
+  // What is promised to customers is not there to live on (card 047f).
+  const free = fromUnits(toUnits(item?.held ?? "0", SCALE.quantity) - toUnits(item?.promised ?? "0", SCALE.quantity), SCALE.quantity)
+  const counted = broken ? null : supplyOf({ held: free, used: item?.used ?? "0.000", days: item?.usedDays ?? USED_DAYS, coming: "0.000", leadDays: rules.leadDays ?? road, keepDays: rules.keepDays ?? KEEP_DAYS, own: rules.own, pack })
   const keep = rules.keepDays ?? KEEP_DAYS, top = Math.max(1, ...card.weeks.map((one) => Number(one.quantity)))
   const changed = JSON.stringify(rules) !== JSON.stringify(card.rules)
   const save = async () => {
@@ -128,7 +130,8 @@ function Card({ id, asked, answer, onSaved }: { id: string; asked: string; answe
         </div>
         <section className={cn(BLOCK, "@[64rem]:sticky @[64rem]:top-4")} data-testid="supply-shelf">
           <h2 className="text-lg font-bold leading-tight" data-testid="shelf-title">{counted ? t("card.tell", { quantity: withUnit(counted.least, card.unit) }) : t("card.tellNothing")}</h2>
-          {counted && <Shelf held={item?.held ?? "0.000"} least={counted.least} most={counted.most} />}
+          {counted && <Shelf held={free} least={counted.least} most={counted.most} />}
+          {Number(item?.promised) > 0 && <p className="mt-2 text-sm text-muted-foreground" data-testid="shelf-promised">{t("card.promised", { held: withUnit(item!.held, card.unit), quantity: withUnit(item!.promised, card.unit) })}</p>}
           <label className="mt-4 flex items-start gap-2.5"><input type="checkbox" className="mt-0.5 size-5 accent-orange-600" checked={draft.own} disabled={!mayWrite} onChange={(event) => set({ own: event.target.checked })} data-testid="own-limits" /><span>{t("card.own")}</span></label>
           {draft.own && (
             <div className="mt-3 grid grid-cols-2 gap-3">

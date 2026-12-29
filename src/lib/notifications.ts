@@ -41,6 +41,7 @@ import { discussionNoticeUrl } from "@/lib/discussions/model"
 import { financeNoticePath } from "@/lib/finance/notice-paths"
 import { EXPRESS_NOTICE_ENTITY, expressNoticeUrl } from "@/lib/notifications/erp-express-notice"
 import { SUPPLY_NOTICE_ENTITY, SUPPLY_NOTICE_URL } from "@/lib/notifications/erp-supply-notice"
+import { RESERVE_NOTICE_ENTITY, RESERVE_NOTICE_URL } from "@/lib/notifications/erp-reserve-notice"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
@@ -73,6 +74,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // The night's check of the books: the organization and the month it is about.
     case EXPRESS_NOTICE_ENTITY: return expressNoticeUrl(entityId)
     case SUPPLY_NOTICE_ENTITY: return SUPPLY_NOTICE_URL
+    case RESERVE_NOTICE_ENTITY: return RESERVE_NOTICE_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
     // ABOUT a lead is a small lie the recipient pays for with a search.

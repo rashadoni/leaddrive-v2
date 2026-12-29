@@ -15,6 +15,7 @@ import {
 } from "@/lib/erp/supply"
 import { RECEIVABLE_STATUSES } from "@/lib/procurement/order-status"
 import { procurementNumber } from "@/lib/procurement/numbering"
+import { promisedOf } from "@/lib/erp/reserve-store"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
@@ -41,6 +42,7 @@ export interface Coming { quantity: string; /** The request or the order it is i
 export interface SupplyItem extends Supply {
   id: string; name: string; unit: string; held: string; /** What «leaves in a day» is counted by: so much in so many days. */ used: string; usedDays: number; leadDays: number; /** Where the days come from: a person, the last orders, or nobody. */ leadFrom: "card" | "orders" | "none"
   keepDays: number; pack: string; own: boolean; supplier: string; supplierId: string; /** "" — not known, or not for this person. */ price: string; coming: Coming[]
+  /** Of what is there so much is promised to customers (card 047f): it is not counted as there. */ promised: string
 }
 export interface SupplyShelf { items: SupplyItem[]; more: boolean; counts: Record<SupplyGroup, number>; today: string }
 
@@ -73,6 +75,7 @@ export async function readSupply(orgId: string, asked: { legalEntityId?: string;
       select: { name: true, productId: true, quantity: true, request: { select: { id: true, seq: true, neededBy: true } } },
     }) as Promise<{ name: string; productId: string | null; quantity: unknown; request: { id: string; seq: number; neededBy: Date | null } }[]>,
   ])
+  const promised = await promisedOf(orgId, today, asked.legalEntityId)
   const said = new Map(rules.map((one) => [one.itemId, one])), went = new Map(left.map((one) => [one.itemId, one])), held = new Map(stock.map((one) => [one.itemId, one.quantity]))
   const ids = [...new Set([...stock, ...left, ...rules].map((one) => one.itemId))]
   if (!ids.length) return { items: [], today }
@@ -118,12 +121,13 @@ export async function readSupply(orgId: string, asked: { legalEntityId?: string;
       const leadDays = mine?.leadTimeDays ?? road ?? LEAD_DAYS, keepDays = rule?.keepDays ?? KEEP_DAYS, packSize = rule?.packSize != null ? quantity(rule.packSize) : pack.get(one.id) ?? "0.000"
       const own = rule?.least != null && rule.most != null ? { least: quantity(rule.least), most: quantity(rule.most) } : null
       const stands = quantity(held.get(one.id) ?? "0"), used = quantity(went.get(one.id)?.used ?? "0"), usedDays = went.get(one.id)?.days ?? USED_DAYS
+      const aside = promised.get(one.id) ?? 0n
       const counted = supplyOf({
-        held: stands, used, days: usedDays,
+        held: fromUnits(toUnits(stands, SCALE.quantity) - aside, SCALE.quantity), used, days: usedDays,
         coming: on.reduce((sum, part) => fromUnits(toUnits(sum, SCALE.quantity) + toUnits(part.quantity, SCALE.quantity), SCALE.quantity), "0.000"), leadDays, keepDays, own, pack: packSize,
       })
       return counted ? [{
-        ...counted, id: one.id, name: one.name, unit: one.unit ?? "", held: stands, used, usedDays, leadDays, leadFrom: mine?.leadTimeDays != null ? "card" : road !== null ? "orders" : "none", keepDays, pack: packSize, own: own !== null,
+        ...counted, id: one.id, name: one.name, unit: one.unit ?? "", held: stands, promised: fromUnits(aside, SCALE.quantity), used, usedDays, leadDays, leadFrom: mine?.leadTimeDays != null ? "card" : road !== null ? "orders" : "none", keepDays, pack: packSize, own: own !== null,
         supplier: mine?.defaultSupplier?.name ?? last.get(one.id)?.name ?? "", supplierId: mine?.defaultSupplierId ?? last.get(one.id)?.counterpartyId ?? "", price: paid.get(one.id) ?? kept.get(one.id) ?? "", coming: on,
       }] : []
     }),

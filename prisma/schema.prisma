@@ -27709,6 +27709,10 @@ model ErpPostingSettings {
   costFrom           DateTime? @db.Date
   /// The number of the last barcode of the company's own (card 047e, rule B-615).
   lastItemCode       Int      @default(0)
+  /// «Сколько дней держать» отложенное at most (card 047f, rule B-623).
+  reserveDays        Int      @default(14)
+  /// «Счёт оплачен — отложить самому» since this moment; null — off.
+  reservePaidSince   DateTime?
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 
@@ -28537,6 +28541,55 @@ model ErpWageMonth {
   @@id([organizationId, month])
   @@unique([organizationId, documentId])
   @@map("erp_wage_months")
+}
+
+/// Goods promised to a customer until a day (ERP card 047f, rules B-621–B-628): for a deal, a quote or an invoice of the CRM, or by hand.
+model ErpReservation {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  warehouseId    String
+  counterpartyId String
+  dealId         String?
+  quoteId        String?
+  invoiceId      String?
+  /// The last day it is kept.
+  untilOn        DateTime  @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  releasedAt     DateTime?
+  releasedById   String?
+  /// The last day the author was told about.
+  toldFor        DateTime? @db.Date
+
+  @@id([organizationId, id])
+  @@map("erp_reservations")
+}
+
+model ErpReservationLine {
+  organizationId String
+  reservationId  String
+  itemId         String
+  lineNo         Int
+  quantity       Decimal @db.Decimal(15, 3)
+
+  @@id([organizationId, reservationId, itemId])
+  @@index([organizationId, itemId], map: "erp_reservation_lines_item_idx")
+  @@map("erp_reservation_lines")
+}
+
+/// What a sale took of a promise; written by the posting (src/lib/erp/reserve-take.ts) and gone with it.
+model ErpReservationTake {
+  organizationId String
+  documentId     String
+  reservationId  String
+  itemId         String
+  quantity       Decimal @db.Decimal(15, 3)
+
+  @@id([organizationId, documentId, reservationId, itemId])
+  @@index([organizationId, reservationId], map: "erp_reservation_takes_reservation_idx")
+  @@map("erp_reservation_takes")
 }
 
 /// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by

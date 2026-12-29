@@ -28,6 +28,7 @@ import { askInvoices, InvoiceRefused, useInvoiceWords } from "../board/kit"
 import { InvoiceChain } from "../invoice-chain"
 import { InvoiceSheet } from "../invoice-sheet"
 import { InvoiceBooks, InvoiceShipment, useInvoiceWork } from "../invoice-shipment"
+import { KeepGoods } from "@/components/products/keep-goods"
 import { CardFacts, CardHistory } from "./card-history"
 import { CardHero } from "./card-hero"
 import type { ReminderChat } from "@/lib/invoices/whatsapp/chat"
@@ -145,6 +146,7 @@ export function InvoiceCard() {
 
       {/* The books know both: what came for it and what was shipped (ERP card 036); without them — the shipment alone. */}
       {books.data ? <InvoiceBooks invoiceId={invoice.id} books={books.data} state={invoice.status} onChanged={() => { void read(); void books.read() }} /> : books.without && <InvoiceShipment invoiceId={invoice.id} />}
+      {state.group !== "draft" && invoice.status !== "cancelled" && <KeepGoods kind="invoice" id={invoice.id} />}
       {invoice.contract && <InvoiceProtocolCheck invoiceId={invoice.id} contractId={invoice.contract.id} items={invoice.items.map((line) => ({ productId: line.productId ?? null, name: line.name, unitPrice: Number(line.unitPrice) }))} onRecorded={() => setReload((before) => before + 1)} />}
       <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={user?.organizationId} collapsed />
 
