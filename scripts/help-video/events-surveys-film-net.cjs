@@ -83,7 +83,7 @@ if (DIR && process.env.DATABASE_URL) {
       if (method === "getMe") return json({ ok: true, result: { id: 7000000001, is_bot: true, username: "numune_reklam_bot" } })
       if (method === "setWebhook") {
         const update = { update_id: Math.floor(Date.now() / 1000), my_chat_member: { chat: { id: -1007000001, type: "supergroup", title: "Maliyyə, Nümunə Reklam" }, from: { id: 7000000002, username: "kamran_e" }, new_chat_member: { status: "member" } } }
-        setTimeout(() => { real(`http://127.0.0.1:${process.env.PORT}${new URL(body.url).pathname}`, { method: "POST", body: JSON.stringify(update), headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": body.secret_token } }).catch(() => {}) }, 6500)
+        setTimeout(() => { real(`http://127.0.0.1:${process.env.PORT}${new URL(body.url).pathname}`, { method: "POST", body: JSON.stringify(update), headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": body.secret_token } }).catch(() => {}) }, 3000)
       }
       return json({ ok: true, result: method === "sendMessage" ? { message_id: ++messages } : true })
     }

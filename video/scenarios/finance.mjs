@@ -381,7 +381,7 @@ export default {
         voice: v("«Hamıya göndər» basırıq. Kimə lazım deyilsə, işarəsini götürmək olar. Hər müştəriyə öz aktı gedir: məktubda PDF və cavab düyməsi var. Göndəririk.",
           "Нажимаем «Отправить всем». С тех, кому не нужно, отметку можно снять. Каждому клиенту уходит его акт: в письме PDF и кнопка ответа. Отправляем.",
           "We press Send to all. You can untick anyone who does not need it. Each customer gets their own statement: the letter has the PDF and a button to answer. We send it."),
-        do: async (p, l, h) => { await top(p); await h.holdUntil(0.06); await press(p, h, tid("reconcile-send")); await waitFor(p, tid("send-panel")); await h.holdUntil(0.38); await show(p, h, `${tid("send-panel")} label >> nth=1`); await h.holdUntil(0.82); await press(p, h, tid("send-go")); await p.locator(tid("send-panel")).waitFor({ state: "hidden", timeout: 40000 }).catch(() => missing("every letter gone")); },
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.06); await press(p, h, tid("reconcile-send")); await waitFor(p, tid("send-panel")); await h.holdUntil(0.3); await show(p, h, `${tid("send-panel")} label >> nth=1`); await h.holdUntil(0.62); await press(p, h, tid("send-go")); await p.locator(tid("send-panel")).waitFor({ state: "hidden", timeout: 40000 }).catch(() => missing("every letter gone")); },
       },
       {
         route: actPage("Nərgiz"), ready: tid("act-sum"),
@@ -799,7 +799,7 @@ export default {
         voice: v("Telegramı qoşaq. Telegramda BotFather sizə bot yaradır və açarını verir, onu bura yapışdırırıq. Sonra botu maliyyə qrupunuza əlavə edirsiniz, proqram isə qrupu özü tapır: heç bir nömrə köçürmək lazım deyil.",
           "Подключим Telegram. В самом Telegram «BotFather» создаёт вам бота и даёт ключ, вставляем его сюда. Потом вы добавляете бота в свою финансовую группу, а программа находит группу сама: никаких номеров переписывать не нужно.",
           "Let us connect Telegram. In Telegram itself, BotFather makes you a bot and gives you its key; we paste it here. Then you add the bot to your finance group, and the program finds the group by itself: there are no numbers to copy."),
-        do: async (p, l, h) => { await press(p, h, tid("telegram-connect")); await waitFor(p, tid("telegram-token")); await h.holdUntil(0.24); await type(p, h, tid("telegram-token"), BOT_KEY, 0.44); await press(p, h, tid("telegram-bot-connect")); await waitFor(p, tid("telegram-waiting"), 20000); await h.holdUntil(0.66); await waitFor(p, tid("telegram-take"), 30000); await show(p, h, tid("telegram-group")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await press(p, h, tid("telegram-connect")); await waitFor(p, tid("telegram-token")); await h.holdUntil(0.18); await type(p, h, tid("telegram-token"), BOT_KEY, 0.34); await press(p, h, tid("telegram-bot-connect")); await waitFor(p, tid("telegram-waiting"), 20000); await h.holdUntil(0.66); await waitFor(p, tid("telegram-take"), 30000); await show(p, h, tid("telegram-group")); await h.holdUntil(0.95); },
       },
       {
         voice: v("Qrupun yanında «Bura göndər» basırıq, qrupa dərhal bir mesaj gəlir. Bundan sonra gecikən ödəniş də, razılıq gözləyən ödəniş də ora yazılır. Botu qrupdan çıxarsalar, bunu burada görəcəksiniz.",
