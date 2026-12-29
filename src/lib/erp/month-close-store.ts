@@ -116,7 +116,9 @@ async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<Kep
                WHERE t."organizationId" = o."organizationId" AND t."fromMonth" <= o."month" AND t."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(t."txid", o."seen")) END,
              -- «Переоценка валюты» (card 047j): something in currency that came later, or another rate of the last day of the month.
              CASE WHEN o."operation" = 'rates' THEN (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${linesInCurrency} l
-               WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month') END,
+               WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'
+                 -- The difference of the month before, written by this very closing, was there when the operation was carried out.
+                 AND NOT (p."txid" = o."txid" AND EXISTS (SELECT 1 FROM "erp_documents" w WHERE w."organizationId" = p."organizationId" AND w."id" = p."documentId" AND w."kind" = ${MONTH_OPERATION_KIND}))) END,
              CASE WHEN o."operation" = 'rates' THEN (SELECT MIN(r."day")::timestamp FROM "erp_currency_rates" r WHERE r."organizationId" = o."organizationId" AND r."day" = (o."month" + interval '1 month' - interval '1 day')::date AND r."updatedAt" > o."executedAt") END,
              CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(u."month")::timestamp FROM "erp_unfinished_work" u
                WHERE u."organizationId" = o."organizationId" AND u."legalEntityId" = o."legalEntityId" AND u."month" = o."month" AND u."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(u."txid", o."seen")) END

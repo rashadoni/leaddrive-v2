@@ -393,6 +393,14 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([(await wrote(done!.document!.id)).length, (await operationOf(x, "2026-11"))?.state]).toEqual([2, "done"])
   })
 
+  it("u4-D-13.8: several months closed in one press are all closed: the difference of one is no news to the next", async () => {
+    const x = await firm()
+    for (const [day, rate] of [["2026-10-02", "1.9"], ["2026-10-31", "1.92"]]) good(await writeRate("EUR", day, rate))
+    await paid(buyEuros(x, "2026-10-02", "1000", "1900"))
+    await close(x, "2026-11")
+    expect([(await operationOf(x, "2026-10"))?.state, (await operationOf(x, "2026-11"))?.state]).toEqual(["done", "done"])
+  })
+
   it("u4-D-13.9: the page says what there is, what is owed and what the rate did; a payment is corrected, taken back and reversed as every document is", async () => {
     const x = await firm(), coffee = await item("Qəhvə")
     const today = (await rls.runWithTenant(ORG, async () => (await import("@/lib/erp/organization-clock")).organizationNow(ORG))).slice(0, 10), first = `${today.slice(0, 7)}-01`
