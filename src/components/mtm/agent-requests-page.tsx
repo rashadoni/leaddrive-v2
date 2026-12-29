@@ -238,7 +238,7 @@ export function MtmAgentRequestsPage() {
                   {chosen.reviewedAt ? <><dt className="text-muted-foreground">{t("decidedAt")}</dt><dd>{when(chosen.reviewedAt)}</dd></> : null}
                 </dl>
                 {chosen.working && status === "open" ? (
-                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" data-testid="mtm-request-working">
+                  <p className="rounded-xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground" data-testid="mtm-request-working">
                     {chosen.working.newPlace ? t("workingPlace", { count: chosen.working.visits }) : chosen.working.existing ? t("workingExisting", { count: chosen.working.visits }) : t("workingNew", { count: chosen.working.visits })}
                   </p>
                 ) : null}

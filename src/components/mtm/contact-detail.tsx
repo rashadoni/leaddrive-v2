@@ -488,7 +488,7 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
       </div>
 
       {contact.pendingRequestId ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200" data-testid="mtm-contact-waiting">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground" data-testid="mtm-contact-waiting">
           <span>{t("waitingBanner")}</span>
           <Link href={`/mtm/requests?kind=doctor&request=${encodeURIComponent(contact.pendingRequestId)}`} className="font-semibold underline-offset-2 hover:underline">{t("waitingOpenRequest")}</Link>
         </div>
