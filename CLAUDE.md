@@ -383,7 +383,11 @@ from current main before staging» (`booking_artifact_admission=BLOCKED`), не
   работы… человеку, который первый раз»): шестнадцать роликов, сценарии — `video/scenarios/warehouse-accounting.mjs`, пример —
   `scripts/help-video/warehouse-film-seed.mjs`, порядок съёмки — `docs/help-video-scripts/warehouse-accounting.md`. Ролики жмут
   настоящие кнопки, поэтому база возвращается из шаблона перед каждым. **Карточка ERP меняет экран — его ролик переснимается.**
-  Бухгалтерия сняла ещё четырнадцать 2026-12-28 (`video/scenarios/accounting.mjs`, три месяца учёта — `accounting-film-seed.mjs`).
+  Бухгалтерия сняла ещё четырнадцать 2026-12-28 (`video/scenarios/accounting.mjs`, три месяца учёта — `accounting-film-seed.mjs`). Ещё пятнадцать — 2026-12-29
+  (`shelf.mjs`, `accounting-more.mjs`, `personnel-wages`): штрихкоды, бронь, цены, цех, оборудование, валюта, таможня, прибыль, депозит НДС.
+- **Публикуются только ролики, снятые с `main`, и следующий набор — только когда прежний стоит на сайте** (2026-12-29, полдня переделок). Съёмка с ветки
+  годится для пробы, публикация её не возьмёт. В одной съёмке — уроки одного раздела. Набор, уже принятый в `main`, но ещё не выложенный, роняет
+  загрузку: «expected master does not match its digest».
 - **Разделы инбокса сняты на выдуманном застройщике** (2026-12-23): «Cavabsız müştəri xəbərdarlığı», «Susan müştərilər»,
   «AI müştərini xatırlayır» — сценарии `video/scenarios/inbox-sections.mjs`, пример `scripts/help-video/inbox-sections-film-seed.ts`
   (пишет только на `localhost`). Уведомление, напоминание, платный шаблон, задачу и ответ ИИ в кадре делает само приложение;
