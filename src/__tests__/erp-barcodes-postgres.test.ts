@@ -181,6 +181,18 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
     const winner = answers[0].status === 200 ? one : two
     expect([answers.find((answer) => answer.status === 409)?.body.name, (await listed(one.id)).length + (await listed(two.id)).length]).toEqual([winner.name, 1])
+    // Many pairs at once: whoever comes between the look and the writing of another does not take his code off.
+    const codes = Array.from({ length: 24 }, (_, index) => { const body = `869100330${String(index).padStart(3, "0")}`; return `${body}${(10 - ([...body].reduce((sum, digit, at) => sum + Number(digit) * (at % 2 ? 3 : 1), 0) % 10)) % 10}` })
+    const pairs = await Promise.all(codes.map((code) => Promise.all([one, two].map((goods) => give(goods.id, { code })))))
+    expect(pairs.map((pair) => pair.map((answer) => answer.status).sort().join(" "))).toEqual(codes.map(() => "200 409"))
+    expect((await listed(one.id)).length + (await listed(two.id)).length).toBe(1 + codes.length)
+  })
+
+  it("u2-B-611 a code of an item that is gone is free again", async () => {
+    const sugar = await item("Şəkər")
+    await rls.runWithTenant(ORG, () => prisma.posBarcode.create({ data: { organizationId: ORG, code: "8690003300355", productId: "gone-long-ago" } }))
+    good(await give(sugar.id, { code: "8690003300355" }))
+    expect(await listed(sugar.id)).toEqual([["8690003300355", false]])
   })
 
   it("u2-B-612 a scanned item comes as the list of goods gives it: with its price and what the warehouse holds; a service is not taken", async () => {
