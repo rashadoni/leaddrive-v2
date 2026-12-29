@@ -370,6 +370,8 @@ describe("who films what", () => {
     expect(filmPlan("warehouse-supply warehouse-labels warehouse-reserved", "az").include.map((one) => one.lessons)).toEqual(["warehouse-supply warehouse-labels", "warehouse-reserved"])
     const said = (flag: string, lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", flag, lesson], { encoding: "utf8" }).trim()
     expect([said("--more", "warehouse-supply"), said("--more", "warehouse-labels"), said("--more", "warehouse-reserved"), said("--more", "warehouse-prices"), said("--seed", "personnel-wages")]).toEqual(["shelf", "shelf", "kept", "dearer", "books"])
+    // Its company keeps books, and their functions come from the migrations, not from the schema: without them the first payment of the example fails (2026-12-29).
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toMatch(/" \$LESSONS " != \*" personnel-wages "\* \]\] \|\| DATABASE_URL="\$db" node scripts\/help-video\/warehouse-film-db\.mjs/)
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
   })
 
