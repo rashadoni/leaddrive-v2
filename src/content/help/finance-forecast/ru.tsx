@@ -7,7 +7,7 @@ export default function FinanceForecastHelpRu() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Вы отвечаете за деньги компании" goal="Заранее увидеть, на какой неделе денег не хватит">
-        Откройте в меню <HelpKey>Прогноз денег</HelpKey>. Вверху написано, какая неделя самая трудная и сколько не хватит.
+        Откройте в меню <HelpKey>Прогноз денежного потока</HelpKey>. Вверху написано, какая неделя самая трудная и сколько не хватит.
       </HelpScenario>
 
       <HelpSection title="Как смотреть на 13 недель">

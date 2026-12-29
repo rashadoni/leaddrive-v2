@@ -27,6 +27,7 @@ const routeFieldContactListSelect = (workplaceWhere: Prisma.MtmContactWorkplaceW
   specialtyName: true,
   type: true,
   category: true,
+  pendingRequestId: true,
   workplaces: {
     where: workplaceWhere,
     orderBy: [{ isPrimary: "desc" }, { startedOn: "desc" }, { id: "asc" }],
@@ -83,6 +84,8 @@ function projectRouteFieldContactListItem(source: RouteFieldContactListSource) {
     specialty: source.specialtyName,
     type: source.type,
     category: source.category,
+    // Brought in by this company's agent and not yet checked by a manager (2026-12-29): visited all the same.
+    waiting: Boolean(source.pendingRequestId),
     workplace: workplace
       ? { name: workplace.customer.name, phone: workplace.phone }
       : null,

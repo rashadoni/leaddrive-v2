@@ -1,13 +1,13 @@
 "use client"
 
-/** «Ayrılmış pul» (/finance/funds): what is free, an envelope and how it fills, what the bank sent (2026-12-28, with the screen). */
+/** «Məqsədli fondlar» (/finance/funds): what is free, an envelope and how it fills, what the bank sent (2026-12-28, with the screen). */
 import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
 
 export default function FinanceFundsHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Şirkətin puluna siz cavabdehsiniz" goal="Nə qədər pulun həqiqətən sərbəst olduğunu bilmək və vergini, maaşı xərcləməmək">
-        Menyuda <HelpKey>Ayrılmış pul</HelpKey> açın. Yuxarıda sərbəst pulunuz yazılır: hesablarda və kassada olan minus ayırdığınız. Pul hesabınızda qalır, CRM bankda heç nə köçürmür.
+        Menyuda <HelpKey>Məqsədli fondlar</HelpKey> açın. Yuxarıda sərbəst pulunuz yazılır: hesablarda və kassada olan minus ayırdığınız. Pul hesabınızda qalır, CRM bankda heç nə köçürmür.
       </HelpScenario>
 
       <HelpSection title="Zərf yaradın">
@@ -46,7 +46,7 @@ export default function FinanceFundsHelpAz() {
           <HelpCallout kind="see" label="Nə görəcəksiniz">Sual burada və «Bank» bölməsində görünür. Cavabsız CRM heç nə götürmür.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>«Biz ödəyirik» bölməsində ödənişi yazanda zərf seçilmiş olur. Lazım deyilsə, <HelpKey>Zərfdən götürmə</HelpKey> basın.</p>
+          <p>«Kreditor borcları» bölməsində ödənişi yazanda zərf seçilmiş olur. Lazım deyilsə, <HelpKey>Zərfdən götürmə</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Ödənişi geri qaytarsanız, pul da zərfə qayıdır.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>

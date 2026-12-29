@@ -42,7 +42,7 @@ export default function FinanceBankHelpRu() {
 
       <HelpSection title="Ответьте на вопросы">
         <HelpStep n={1}>
-          <p>На вкладке <HelpKey>Вопросы</HelpKey> стоит один вопрос: что написал банк и что думает CRM. Если верно, нажмите <HelpKey>Да, это он</HelpKey>.</p>
+          <p>На вкладке <HelpKey>Неразнесённые операции</HelpKey> стоит один вопрос: что написал банк и что думает CRM. Если верно, нажмите <HelpKey>Да, это он</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">Оплата записана. Если денег меньше, чем в счёте, заранее написано, сколько останется долга.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -70,9 +70,9 @@ export default function FinanceBankHelpRu() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Приход и расход">
+      <HelpSection title="Поступления и выплаты">
         <HelpStep n={1}>
-          <p>Откройте <HelpKey>Приход и расход</HelpKey> и выберите месяц, счёт или кассу.</p>
+          <p>Откройте <HelpKey>Поступления и выплаты</HelpKey> и выберите месяц, счёт или кассу.</p>
           <HelpCallout kind="see" label="Что вы увидите">Три цифры сверху — сумма списка под ними. Нажмите <HelpKey>Пришло</HelpKey> или <HelpKey>Ушло</HelpKey>, и останется только эта сторона.</HelpCallout>
         </HelpStep>
         <dl className="rounded-md border p-3">
@@ -111,7 +111,7 @@ export default function FinanceBankHelpRu() {
           <HelpCallout kind="see" label="Что вы увидите">Строка снова ждёт ответа, записанная оплата снята.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Позже это делает администратор: открывает оплату в списке <HelpKey>Приход и расход</HelpKey> и нажимает <HelpKey>Ошибка, проверить заново</HelpKey>.</p>
+          <p>Позже это делает администратор: открывает оплату в списке <HelpKey>Поступления и выплаты</HelpKey> и нажимает <HelpKey>Ошибка, проверить заново</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">У оплаты, записанной руками, кнопка называется <HelpKey>Отменить оплату</HelpKey>.</HelpCallout>
         </HelpStep>
       </HelpSection>

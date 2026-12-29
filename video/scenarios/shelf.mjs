@@ -30,7 +30,7 @@ const COFFEE = "4760012000257", BEANS = "4760012000479";
 export default {
   // ── Nə qurtarır? (card 047c; the example — shelf-film-seed.mjs … shelf) ──
   "warehouse-supply": {
-    route: "/warehouse", title: v("Nə qurtarır?", "Что скоро закончится?", "What Is Running Out?"),
+    route: "/warehouse", title: v("Minimum qalıqlar", "Минимальные остатки", "Minimum Stock"),
     read: ["panel"], posterAfterScene: 2,
     scenes: [
       {
@@ -188,9 +188,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, `${tid("keep-asking")} ${tid("keep-3")}`); await h.holdUntil(0.36); await press(p, h, tid("keep-confirm")); await waitFor(p, tid("keep-sell")); await h.holdUntil(0.6); await show(p, h, tid("keep-goods")); },
       },
       {
-        voice: v("Kimə nə saxlanılıb? Anbarda ayrıca səhifə var. Burada hər müştərinin malı, son günü və kimin saxladığı görünür. «Sahil Kafe»nin balı sabah sərbəst olacaq: zəng edib soruşmaq vaxtıdır.",
-          "Кому что отложено? Для этого на складе есть отдельная страница. Здесь видно товар каждого клиента, последний день и кто отложил. Мёд «Сахил Кафе» завтра освободится: самое время позвонить и спросить.",
-          "What is kept for whom? The warehouse has a page for that. Here you see each customer's goods, the last day and who kept them. Sahil Cafe's honey is free again tomorrow: it is time to call and ask."),
+        voice: v("Kimə nə saxlanılıb? Bunun üçün anbarda «Rezervlər» səhifəsi var. Burada hər müştərinin malı, son günü və kimin saxladığı görünür. «Sahil Kafe»nin balı sabah sərbəst olacaq: zəng edib soruşmaq vaxtıdır.",
+          "Кому что отложено? Для этого на складе есть страница «Резервы». Здесь видно товар каждого клиента, последний день и кто отложил. Мёд «Сахил Кафе» завтра освободится: самое время позвонить и спросить.",
+          "What is kept for whom? The warehouse has the Reservations page for that. Here you see each customer's goods, the last day and who kept them. Sahil Cafe's honey is free again tomorrow: it is time to call and ask."),
         do: async (p, l, h) => { await go(p, "/warehouse/reserved", tid("reserved-cards")); await h.holdUntil(0.24); await show(p, h, tid("reserved-title")); await h.holdUntil(0.4); await show(p, h, `${tid("reserved-cards")} > *:has-text('Dəniz')`); await h.holdUntil(0.66); await show(p, h, `${tid("reserved-cards")} > *:has-text('Sahil')`); },
       },
       {

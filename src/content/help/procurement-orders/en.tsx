@@ -9,7 +9,7 @@ export default function ProcurementOrdersHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="A purchasing officer, a manager or finance" goal="Take an order through approval, send it to the supplier and receive the goods">
-        An order is made from a supplier quote in a purchase request. Who approves is set in «Approval limits».
+        An order is made from a supplier quote in a purchase request. Who approves is set in “Approval limits”.
       </HelpScenario>
 
       <HelpSection title="What's on the page">

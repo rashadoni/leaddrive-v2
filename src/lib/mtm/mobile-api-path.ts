@@ -46,6 +46,8 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/route-field/attendance/file-request",
   "/api/v2/mtm/mobile/route-field/attendance/file-request/photo",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
+  // «Bu həkim deyil?» (2026-12-29): the doctors of the base like the one about to be asked for.
+  "/api/v2/mtm/mobile/route-field/contact-create-requests/similar",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",
   "/api/v2/mtm/mobile/route-field/organizations",

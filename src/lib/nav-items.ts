@@ -440,7 +440,7 @@ export const navItems: NavItem[] = [
   // The electronic invoices of e-Taxes by what there is to do with them (owner 2026-12-28, docs/mockups/e-qaime).
   { module: "finance", href: "/finance/e-qaime", icon: ReceiptText, tKey: "eqaime", searchKeys: ["eqaimeFormer"], group: "Finance", permissionScope: "finance" },
   // Will the money last the next thirteen weeks (owner 2026-12-27, docs/mockups/owner-money).
-  { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", group: "Finance", permissionScope: "finance" },
+  { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", searchKeys: ["cashForecastFormer"], group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
   // subscriptions nobody can create, the profitability and the price list of one IT company, and the sales plan by
   // departments nobody can add. Their pages, data and gates stay; they open by address.
@@ -496,9 +496,9 @@ export const navItems: NavItem[] = [
   // «Отчёт производства за смену» (ERP card 047a): the warehouse's side of «Производство», in the menu of a company that has both.
   { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
   // «Что скоро закончится?» (ERP card 047c): what to order today, and the request to «Закупки».
-  { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", searchKeys: ["warehouseSupplyFormer"], group: "Warehouse", permissionScope: "warehouse" },
   // «Кому отложено?» (ERP card 047f): goods promised to customers.
-  { module: "warehouse", href: "/warehouse/reserved", icon: PackageCheck, tKey: "warehouseReserved", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reserved", icon: PackageCheck, tKey: "warehouseReserved", searchKeys: ["warehouseReservedFormer"], group: "Warehouse", permissionScope: "warehouse" },
   // «Цены» (ERP card 047g): retail, wholesale, and what to do when a purchase is dearer.
   { module: "warehouse", href: "/warehouse/prices", icon: Tags, tKey: "warehousePrices", group: "Warehouse", permissionScope: "warehouse" },
   // «Этикетки» with barcodes (ERP card 047e): from a receipt or by name.
@@ -550,7 +550,7 @@ export const navItems: NavItem[] = [
   // ERP card 047d: the months of pay «Кадры» have written into the books.
   { module: "accounting", href: "/accounting/wages", icon: Banknote, tKey: "accountingWages", group: "Accounting", permissionScope: "accounting" },
   // ERP card 047h: what the company works with, and how it wears out.
-  { module: "accounting", href: "/accounting/assets", icon: Hammer, tKey: "accountingAssets", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/assets", icon: Hammer, tKey: "accountingAssets", searchKeys: ["accountingAssetsFormer"], group: "Accounting", permissionScope: "accounting" },
   // ERP card 047k: duty and carriage in the cost of goods.
   { module: "accounting", href: "/accounting/landed", icon: Container, tKey: "accountingLanded", group: "Accounting", permissionScope: "accounting" },
   // ERP card 047j: money and debts in another currency.
@@ -586,7 +586,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/subkonto", icon: UsersRound, tKey: "accountingSubkonto", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/journal", icon: NotebookText, tKey: "accountingJournal", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   // ERP card 037: who owes whom, where the money went, the invoices nobody paid; the cash book of the cash desk.
-  { module: "accounting", href: "/accounting/reports/debts", icon: UsersRound, tKey: "accountingDebts", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/debts", icon: UsersRound, tKey: "accountingDebts", searchKeys: ["accountingDebtsFormer"], group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/money", icon: Landmark, tKey: "accountingMoneyFlow", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/unpaid", icon: Receipt, tKey: "accountingUnpaid", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
@@ -604,7 +604,7 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/taxes", icon: Percent, tKey: "accountingTaxes", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/chart", icon: ClipboardList, tKey: "accountingChart", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // ERP card 023: which account takes what, and who does what.
-  { module: "accounting", href: "/accounting/settings/accounts", icon: Waypoints, tKey: "accountingAccountRules", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/accounts", icon: Waypoints, tKey: "accountingAccountRules", searchKeys: ["accountingAccountRulesFormer"], group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/access", icon: UsersRound, tKey: "accountingAccess", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // «Помощник ввода остатков» (ERP card 042): what an organization had and owed on the evening before its books begin.

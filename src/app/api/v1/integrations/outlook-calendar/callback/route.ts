@@ -1,3 +1,4 @@
+import { handOverToStartingAddress, programOrigin } from "@/lib/oauth-starting-address"
 import type { Prisma } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -7,12 +8,15 @@ import { readCalendarState } from "@/lib/calendar/oauth-state"
 import { exchangeMicrosoftCode, microsoftCalendarConfigured, microsoftIdentity } from "@/lib/calendar/microsoft"
 
 export async function GET(req: NextRequest) {
+  const home = handOverToStartingAddress(req)
+  if (home) return home
   const { searchParams } = new URL(req.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")
   const error = searchParams.get("error")
   const appUrl = process.env.NEXTAUTH_URL || "https://app.leaddrivecrm.org"
-  const back = (reason: string) => NextResponse.redirect(`${appUrl}/settings/integrations?outlook=error&reason=${reason}`)
+  const shownAt = programOrigin(req)
+  const back = (reason: string) => NextResponse.redirect(`${shownAt}/settings/integrations?outlook=error&reason=${reason}`)
 
   if (error) return back(error)
   if (!code || !state) return back("missing_params")
@@ -36,7 +40,7 @@ export async function GET(req: NextRequest) {
       expiry_date: tokens.expires_at === null ? null : tokens.expires_at * 1000,
       scope: tokens.scope,
     }, identity)))
-    return NextResponse.redirect(`${appUrl}/settings/integrations?outlook=success`)
+    return NextResponse.redirect(`${shownAt}/settings/integrations?outlook=success`)
   } catch {
     console.error("[Outlook] OAuth callback failed", { code: "CALENDAR_CONNECT_FAILED" })
     return back("token_exchange")

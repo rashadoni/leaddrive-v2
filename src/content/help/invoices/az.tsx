@@ -40,7 +40,7 @@ export default function InvoicesHelpAz() {
 
       <HelpSection title="Başqa görünüşlər">
         <HelpStep n={1}>
-          <p><HelpKey>Müştərilər</HelpKey>: kim borcludur və ən köhnə borcu neçə gündür. <HelpKey>Hesabları</HelpKey> basanda onun hesabları açılır.</p>
+          <p><HelpKey>Debitor borcları</HelpKey>: kim borcludur və ən köhnə borcu neçə gündür. <HelpKey>Hesabları</HelpKey> basanda onun hesabları açılır.</p>
         </HelpStep>
         <HelpStep n={2}>
           <p><HelpKey>Hər ay</HelpKey>: özü yaranan hesablar, nə qədər və hansı günlər. <HelpKey>Aç</HelpKey> müştərinin bütün aylarını göstərir; qiymət də orada dəyişir, ay da orada buraxılır, hesab da orada dayandırılır.</p>

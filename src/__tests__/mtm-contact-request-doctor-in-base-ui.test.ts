@@ -103,7 +103,7 @@ describe("a request for a doctor the base already has", () => {
     fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: { status: "APPROVED" } }))
     await act(async () => { create.click() })
     expect(sentBody()).toMatchObject({ decision: "APPROVED", newDoctor: true, middleName: "Vüqar qızı" })
-    expect(toastSuccess).toHaveBeenCalledWith("Həkim əlavə edildi")
+    expect(toastSuccess).toHaveBeenCalledWith("Həkim təsdiqləndi")
   })
 
   it("says the refusal in Azerbaijani and shows the doctor when the base got her after the card was loaded", async () => {

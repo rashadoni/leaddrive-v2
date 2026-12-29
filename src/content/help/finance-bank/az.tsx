@@ -42,7 +42,7 @@ export default function FinanceBankHelpAz() {
 
       <HelpSection title="Suallara cavab verin">
         <HelpStep n={1}>
-          <p><HelpKey>Suallar</HelpKey> görünüşündə bir sual durur: bank nə yazıb və CRM nə düşünür. Düzdürsə, <HelpKey>Hə, odur</HelpKey> basın.</p>
+          <p><HelpKey>Təsnif edilməmiş əməliyyatlar</HelpKey> görünüşündə bir sual durur: bank nə yazıb və CRM nə düşünür. Düzdürsə, <HelpKey>Hə, odur</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Ödəniş yazılır. Pul hesabdan azdırsa, nə qədər borc qalacağı əvvəlcədən yazılıb.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -70,9 +70,9 @@ export default function FinanceBankHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Gələn və gedən pul">
+      <HelpSection title="Mədaxil və məxaric">
         <HelpStep n={1}>
-          <p><HelpKey>Gələn və gedən pul</HelpKey> görünüşünü açın və ayı, hesabı və ya kassanı seçin.</p>
+          <p><HelpKey>Mədaxil və məxaric</HelpKey> görünüşünü açın və ayı, hesabı və ya kassanı seçin.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Yuxarıdakı üç rəqəm aşağıdakı siyahının cəmidir. <HelpKey>Gəlib</HelpKey> və ya <HelpKey>Gedib</HelpKey> üstünə basanda yalnız o tərəf qalır.</HelpCallout>
         </HelpStep>
         <dl className="rounded-md border p-3">
@@ -111,7 +111,7 @@ export default function FinanceBankHelpAz() {
           <HelpCallout kind="see" label="Nə görəcəksiniz">Sətir yenidən cavab gözləyir, yazdığı ödəniş silinir.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Sonra bunu administrator edir: <HelpKey>Gələn və gedən pul</HelpKey> siyahısında ödənişi açır və <HelpKey>Səhvdir, yenidən yoxla</HelpKey> basır.</p>
+          <p>Sonra bunu administrator edir: <HelpKey>Mədaxil və məxaric</HelpKey> siyahısında ödənişi açır və <HelpKey>Səhvdir, yenidən yoxla</HelpKey> basır.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Əllə yazılmış ödənişdə düymənin adı <HelpKey>Ödənişi geri al</HelpKey> olur.</HelpCallout>
         </HelpStep>
       </HelpSection>

@@ -7,6 +7,8 @@ export interface ContactDuplicateSource {
   displayName: string
   specialtyName?: string | null
   phone?: string | null
+  /** A doctor a waiting request wrote at once (2026-12-29): never his own request's duplicate. */
+  pendingRequestId?: string | null
 }
 
 export function normalizeContactText(value: string | null | undefined): string {
@@ -109,7 +111,7 @@ type MatchDb = {
 export async function loadContactPool(db: MatchDb, organizationId: string): Promise<ContactDuplicateSource[]> {
   return (await db.mtmContact.findMany({
     where: { organizationId, deletedAt: null },
-    select: { id: true, displayName: true, specialtyName: true, phone: true },
+    select: { id: true, displayName: true, specialtyName: true, phone: true, pendingRequestId: true },
     orderBy: { updatedAt: "desc" },
     take: 5000,
   } as never)) as ContactDuplicateSource[]

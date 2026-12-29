@@ -235,7 +235,7 @@ describe("who owes whom", () => {
   it("u3-T-02#037: the other side is one press away, by its own words", async () => {
     await show(debts, "ru")
     await press("debts-side-supplier")
-    expect([plain(container.querySelector("h1")), Boolean(find("debts-party-kofe")), find("debts-party-nar")]).toEqual(["Кому должны мы?", true, null])
+    expect([plain(container.querySelector("h1")), Boolean(find("debts-party-kofe")), find("debts-party-nar")]).toEqual(["Кредиторская задолженность", true, null])
     expect(text("debts-call")).toBe("Кому заплатить?")
     expect(new URLSearchParams(window.location.search).get("side")).toBe("supplier")
   })

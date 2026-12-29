@@ -44,7 +44,12 @@ beforeEach(() => {
   vi.mocked(prisma.mtmContact.findMany).mockResolvedValue([{
     id: "contact-1", displayName: "Dr Aydin Aliyev", specialtyName: "Cardiology", phone: "0501112233",
   }] as never)
-  vi.mocked(prisma.mtmContactCreateRequest.create).mockResolvedValue({ id: "request-1", status: "SUBMITTED" } as never)
+  vi.mocked(prisma.mtmContactCreateRequest.create).mockResolvedValue({ id: "request-1", status: "SUBMITTED", organizationId: "org-1", requestedByAgentId: "agent-1", displayName: body.displayName, clinicName: body.clinicName } as never)
+  // The doctor works from the moment he is asked for (2026-12-29): his clinic and the doctor are written with the request.
+  vi.mocked(prisma.mtmCustomer.findFirst).mockResolvedValue(null)
+  vi.mocked(prisma.mtmCustomer.create).mockResolvedValue({ id: "clinic-1" } as never)
+  vi.mocked(prisma.mtmCustomerAgentAssignment.findFirst).mockResolvedValue(null)
+  vi.mocked(prisma.mtmContact.create).mockResolvedValue({ id: "contact-new", displayName: body.displayName } as never)
 })
 
 describe("POST mobile doctor create request", () => {
@@ -76,8 +81,20 @@ describe("POST mobile doctor create request", () => {
     const payload = await response.json()
     expect(payload).toMatchObject({
       success: true,
-      data: { id: "request-1", duplicateCandidates: [{ id: "contact-1", exact: true }] },
+      data: {
+        id: "request-1",
+        duplicateCandidates: [{ id: "contact-1", exact: true }],
+        doctor: { id: "contact-new", displayName: body.displayName, waiting: true },
+      },
     })
+    // The new doctor carries the request until a manager decides it, and the agent has him at once.
+    expect(prisma.mtmContact.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        pendingRequestId: "request-1",
+        source: "FIELD_PENDING",
+        agentAssignments: { create: expect.objectContaining({ agentId: "agent-1", role: "PRIMARY" }) },
+      }),
+    }))
     expect(prisma.mtmContactCreateRequest.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         organizationId: "org-1",
@@ -95,7 +112,7 @@ describe("POST mobile doctor create request", () => {
       data: { requestHash: string }
     }).data
     vi.mocked(prisma.mtmContactCreateRequest.findFirst).mockResolvedValue({
-      id: "request-1", requestHash: firstCreate.requestHash, status: "SUBMITTED", approvedContact: null,
+      id: "request-1", requestHash: firstCreate.requestHash, status: "SUBMITTED", approvedContact: null, approvedContactId: null, existingContactId: null,
     } as never)
     expect((await POST(request(body))).status).toBe(200)
     expect((await POST(request({ ...body, clinicName: "Other Clinic" }))).status).toBe(409)

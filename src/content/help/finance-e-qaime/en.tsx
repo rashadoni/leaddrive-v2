@@ -58,7 +58,7 @@ export default function FinanceEQaimeHelpEn() {
       <HelpSection title="Write an invoice to payments">
         <HelpStep n={1}>
           <p>Press <HelpKey>To payments</HelpKey> and choose the day to pay by: <HelpKey>Today</HelpKey>, in 15 or 30 days, <HelpKey>Another day</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">Before you press, it says which sum and which day will show in “We pay”.</HelpCallout>
+          <HelpCallout kind="see" label="What you will see">Before you press, it says which sum and which day will show in “Accounts payable”.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>Press <HelpKey>Write to payments</HelpKey>.</p>
@@ -105,7 +105,7 @@ export default function FinanceEQaimeHelpEn() {
 
       <HelpSection title="What the groups mean">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Not in payments">The invoice is confirmed, but it is not in “We pay” yet.</HelpDef>
+          <HelpDef term="Not in payments">The invoice is confirmed, but it is not in “Accounts payable” yet.</HelpDef>
           <HelpDef term="Written and paid">The payment is written or paid, the invoice is in the books, or there is nothing to pay.</HelpDef>
           <HelpDef term="Refused by the customer">An outgoing invoice the customer refused: e-Taxes does not count that sale.</HelpDef>
           <HelpDef term="Cancelled">In no sum.</HelpDef>

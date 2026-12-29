@@ -16,7 +16,8 @@
  */
 import type { Prisma } from "@prisma/client"
 
-export const MTM_CLIENT_QUICK_FILTERS = ["NOT_VISITED", "NOT_PLANNED", "UNASSIGNED"] as const
+// «Yoxlanılır» (2026-12-29): a doctor, or a clinic, an agent's request brought in and no manager has decided yet.
+export const MTM_CLIENT_QUICK_FILTERS = ["NOT_VISITED", "NOT_PLANNED", "UNASSIGNED", "WAITING"] as const
 export type MtmClientQuickFilter = (typeof MTM_CLIENT_QUICK_FILTERS)[number]
 
 export function mtmClientQuickFilter(value: string | null | undefined): MtmClientQuickFilter | null {
@@ -65,6 +66,8 @@ export type MtmClientQuickCounts = {
   NOT_PLANNED: number
   /** Null where the reader may not look for clients nobody has. */
   UNASSIGNED: number | null
+  /** Brought in by an agent's request that waits for a manager. */
+  WAITING: number
   /** How many in each class (A, B, VIP…), under the chosen quick view. */
   categories: Array<{ category: string; count: number }>
 }

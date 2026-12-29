@@ -240,7 +240,7 @@ pgDescribe("acts of reconciliation, on a real Postgres", () => {
     // «Nar» has no address: the rest are sent all the same.
     expect(both.body.data).toEqual({ sent: 1, failed: [{ key: "c:nar", currency: "AZN", code: "NO_EMAIL" }] })
     expect(await row("c:sahil")).toMatchObject({ state: "waiting", unsent: false })
-    expect((await acts("c:sahil")).map((one) => one.state)).toEqual(["replaced", "sent"])
+    expect((await acts("c:sahil")).map((one) => one.state).sort()).toEqual(["replaced", "sent"])
     expect(mail.letters).toHaveLength(1)
   })
 

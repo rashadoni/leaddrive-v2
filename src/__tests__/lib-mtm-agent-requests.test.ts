@@ -43,6 +43,14 @@ function fakeClient(tables: Record<string, Row[]>) {
       mtmRouteChangeRequest: table("route"),
       mtmCustomer: { findMany: async () => [{ id: "c-new", name: "Yeni Klinika", address: null, latitude: null, longitude: null }] },
       mtmContactWorkplace: { findMany: async () => [{ id: "w-old", customer: { name: "Köhnə Klinika", address: null, latitude: null, longitude: null } }] },
+      // The doctor «d-1» already wrote (2026-12-29), and the visits made to him.
+      mtmContact: { findMany: async () => [{ id: "k-d1", pendingRequestId: "d-1" }] },
+      mtmVisit: { findMany: async () => [
+        { contactId: "k-d1", agentId: "a-1", checkInAt: at(22) },
+        { contactId: "k-d1", agentId: "a-1", checkInAt: at(23) },
+        { contactId: "k-d1", agentId: "a-2", checkInAt: at(23) },
+        { contactId: "k-d1", agentId: "a-1", checkInAt: at(19) },
+      ] },
     } as never,
   }
 }
@@ -75,6 +83,17 @@ describe("«Sorğular»: the agents' requests in one list", () => {
     expect(page.rows.find((row) => row.id === "p-1")!.submittedAt).toBe(at(22).toISOString())
     expect(page.counts).toMatchObject({ all: 5, doctor: 1, workplace: 1, data: 0, place: 1, location: 1, hours: 0, route: 1 })
     expect(page.agents.map((one) => one.name)).toEqual(["Elnur Misalov", "Güllü Nümunəli"])
+  })
+
+  it("names the doctor a waiting request already wrote, with the visits his agent made since it was sent", async () => {
+    const { client } = fakeClient(tables())
+    const page = await loadAgentRequests(client, "org", admin, { status: "open" })
+    const doctor = page.rows.find((row) => row.id === "d-1")!
+    // Only the requesting agent's visits, and only since the request: two of the four.
+    expect(doctor.contactId).toBe("k-d1")
+    expect(doctor.working).toEqual({ visits: 2, existing: false })
+    // A waiting move to a clinic of the base: the visits there since it was sent (none here).
+    expect(page.rows.find((row) => row.id === "ch-1")!.working).toEqual({ visits: 0, existing: false, newPlace: true })
   })
 
   it("narrows the list and the tiles by agent and by search; the kind narrows only the list", async () => {

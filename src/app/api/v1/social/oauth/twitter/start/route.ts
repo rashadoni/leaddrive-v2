@@ -1,3 +1,4 @@
+import { startingHost } from "@/lib/oauth-starting-address"
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { withSocialConnectAuth } from "@/lib/social/oauth-access"
@@ -21,7 +22,7 @@ function base64url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
-export const GET = withSocialConnectAuth("write", async (_req, auth) => {
+export const GET = withSocialConnectAuth("write", async (req, auth) => {
   const orgId = auth.orgId
 
   const clientId = process.env.TWITTER_CLIENT_ID
@@ -37,7 +38,7 @@ export const GET = withSocialConnectAuth("write", async (_req, auth) => {
   const challenge = base64url(crypto.createHash("sha256").update(verifier).digest())
   const state = base64url(crypto.randomBytes(16))
 
-  const payload = JSON.stringify({ orgId, state, v: encryptToken(verifier, "oauth:twitter:pkce"), ts: Date.now() })
+  const payload = JSON.stringify({ orgId, state, v: encryptToken(verifier, "oauth:twitter:pkce"), ts: Date.now(), ...startingHost(req) })
   const secret = process.env.NEXTAUTH_SECRET || "ld-social-oauth"
   const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex")
   const signedState = Buffer.from(payload + "." + sig).toString("base64url")

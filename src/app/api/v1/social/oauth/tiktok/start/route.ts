@@ -1,3 +1,4 @@
+import { startingHost } from "@/lib/oauth-starting-address"
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { withSocialConnectAuth } from "@/lib/social/oauth-access"
@@ -21,7 +22,7 @@ function base64url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
-export const GET = withSocialConnectAuth("write", async (_req, auth) => {
+export const GET = withSocialConnectAuth("write", async (req, auth) => {
   const clientKey = process.env.TIKTOK_CLIENT_KEY
   const redirectUri = process.env.TIKTOK_REDIRECT_URI
   if (!clientKey || !redirectUri) {
@@ -32,7 +33,7 @@ export const GET = withSocialConnectAuth("write", async (_req, auth) => {
   }
 
   const state = base64url(crypto.randomBytes(16))
-  const payload = JSON.stringify({ orgId: auth.orgId, state, ts: Date.now() })
+  const payload = JSON.stringify({ orgId: auth.orgId, state, ts: Date.now(), ...startingHost(req) })
   const secret = process.env.NEXTAUTH_SECRET || "ld-social-oauth"
   const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex")
   // Carry the SIGNED payload (not the raw nonce) in the OAuth `state` param so the

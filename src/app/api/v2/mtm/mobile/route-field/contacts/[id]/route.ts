@@ -33,6 +33,7 @@ const routeFieldContactSelect = (workplaceWhere: Prisma.MtmContactWorkplaceWhere
   type: true,
   category: true,
   status: true,
+  pendingRequestId: true,
   workplaces: {
     where: workplaceWhere,
     orderBy: [{ isPrimary: "desc" }, { startedOn: "desc" }, { id: "asc" }],
@@ -83,6 +84,8 @@ function projectRouteFieldContact(source: RouteFieldContactSource, opensCard: Se
     type: source.type,
     category: source.category,
     status: source.status,
+    // Brought in by an agent's request no manager has decided yet (2026-12-29).
+    waiting: Boolean(source.pendingRequestId),
     workplaces: source.workplaces.map((workplace) => ({
       id: workplace.id,
       customerId: opensCard.has(workplace.customer.id) ? workplace.customer.id : null,

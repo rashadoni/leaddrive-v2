@@ -156,6 +156,8 @@ type Contact = {
   productCategory: string | null
   categoryData: Record<string, unknown>
   verificationStatus: string
+  /** An agent's request brought this doctor in; no manager has decided it yet (2026-12-29). */
+  pendingRequestId?: string | null
   consentStatus: string
   contactPreference: string | null
   source: string
@@ -484,6 +486,13 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
           {t("updatedAt", { date: dateTimeFormatter.format(new Date(history[0]?.createdAt ?? contact.createdAt)) })}
         </span>
       </div>
+
+      {contact.pendingRequestId ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground" data-testid="mtm-contact-waiting">
+          <span>{t("waitingBanner")}</span>
+          <Link href={`/mtm/requests?kind=doctor&request=${encodeURIComponent(contact.pendingRequestId)}`} className="font-semibold underline-offset-2 hover:underline">{t("waitingOpenRequest")}</Link>
+        </div>
+      ) : null}
 
       <header className="overflow-hidden rounded-2xl border border-border bg-card">
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:p-5">

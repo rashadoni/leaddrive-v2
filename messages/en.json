@@ -810,7 +810,7 @@
     "cashForecast": "Will the money last 13 weeks and which week is hard",
     "wePay": "Whom, when and how much to pay, and whether the money is enough",
     "accountingOpening": "Bring balances and debts over from the previous program",
-    "financeBank": "The bank statement, money in and out, your accounts",
+    "financeBank": "The bank statement, receipts and payments, your accounts",
     "setAside": "What is kept for taxes and salaries, and how much is free",
     "accountingMonth": "Close a month: what was entered late is counted again",
     "accountingMonthMoney": "Compare the statement balance with the books",
@@ -1462,7 +1462,7 @@
     "personnelReports": "Reports",
     "personnelSettings": "Settings",
     "accountingAccess": "Who does what",
-    "accountingAccountRules": "What goes to which account",
+    "accountingAccountRules": "Posting accounts",
     "accountingContracts": "Contracts and debts",
     "accountingNotReflected": "What the books are missing",
     "warehouseEqaime": "Receive by invoice",
@@ -1488,22 +1488,28 @@
     "accountingAdjustments": "Adjust a debt",
     "accountingReconciliations": "Reconciliation act",
     "accountingEqaimePackage": "Export invoices",
-    "accountingDebts": "Debts: who owes whom",
+    "accountingDebts": "Receivables and payables",
     "accountingMoneyFlow": "Where the money came from and went",
     "accountingUnpaid": "Unpaid customer invoices",
     "accountingCashBook": "Cash book",
     "accountingVat": "VAT of the month",
     "warehouseReturns": "Returns and price changes",
     "productProfit": "Profit by product",
-    "cashForecast": "Cash forecast",
-    "wePay": "We pay",
-    "wePayFormer": "Payables, payment orders",
+    "cashForecast": "Cash flow forecast",
+    "wePay": "Accounts payable",
+    "wePayFormer": "We pay, payment orders",
+    "cashForecastFormer": "Cash forecast",
+    "warehouseSupplyFormer": "What is running out?",
+    "warehouseReservedFormer": "Kept for whom? Goods kept for a customer",
+    "accountingAssetsFormer": "Equipment, wear",
+    "accountingDebtsFormer": "Who owes us, whom we owe",
+    "accountingAccountRulesFormer": "What goes to which account",
     "accountingOpening": "Opening balances",
     "financeBank": "Bank",
     "financeFormer": "Finance overview",
     "financeBankFormer": "Payments, bank statement, bank accounts",
-    "setAside": "Money set aside",
-    "setAsideFormer": "Funds, reserve, money for taxes",
+    "setAside": "Designated funds",
+    "setAsideFormer": "Money set aside, reserve, money for taxes",
     "accountingMonth": "Month close",
     "accountingMonthMoney": "Bank and cash of a month",
     "accountingBooksCheck": "Do the books agree",
@@ -1516,12 +1522,12 @@
     "accountingExpressCheck": "Express check",
     "warehouseProduction": "From the workshop",
     "accountingMonthOutput": "Cost of what the workshop made",
-    "warehouseSupply": "What is running out?",
+    "warehouseSupply": "Minimum stock",
     "accountingWages": "Wages",
     "warehouseLabels": "Labels",
-    "warehouseReserved": "Kept for whom?",
+    "warehouseReserved": "Reservations",
     "warehousePrices": "Prices",
-    "accountingAssets": "Equipment",
+    "accountingAssets": "Fixed assets",
     "accountingAccountable": "Money with employees",
     "accountingCurrency": "Foreign currency",
     "accountingLanded": "Customs and delivery",
@@ -7038,7 +7044,7 @@
     "module_manufacturing": "Manufacturing",
     "module_warehouse": "Warehouse",
     "module_accounting": "Accounting",
-    "moduleHint_finance": "Vendor bills and their payments, payment orders and their approval, bank accounts, money set aside.",
+    "moduleHint_finance": "Vendor bills and their payments, payment orders and their approval, bank accounts, designated funds.",
     "module_users": "Users",
     "module_audit": "Audit log",
     "module_settings": "Settings",
@@ -12218,8 +12224,8 @@
         "openBank": "Open the bank",
         "others": "In another currency:"
       },
-      "owed": "Owed to you",
-      "owe": "You owe",
+      "owed": "Accounts receivable",
+      "owe": "Accounts payable",
       "late": "{sum} is late",
       "fine": "Nothing is late",
       "left": "Will be left",
@@ -12278,12 +12284,12 @@
         "tax": "Taxes",
         "invoices": "Invoices",
         "recurring": "Monthly invoices",
-        "pay": "We pay",
+        "pay": "Accounts payable",
         "monthly": "Paid every month",
         "bank": "Bank",
-        "forecast": "Cash forecast",
+        "forecast": "Cash flow forecast",
         "forecastText": "13 weeks ahead",
-        "funds": "Money set aside",
+        "funds": "Designated funds",
         "eqaime": "E-qaimə",
         "risks": "Tax risks",
         "vat": "VAT",
@@ -13453,7 +13459,7 @@
         "all_professional": "All Professional features",
         "cost_model": "Cost Model & Profitability",
         "budgeting_pl": "Budgeting & P&L",
-        "finance": "Finance (Receivables, Payables, Money set aside)",
+        "finance": "Finance (Receivables, Payables, Designated funds)",
         "dynamic_pricing": "Dynamic Pricing Engine",
         "inbox_7ch": "7-Channel Inbox",
         "davinci_center": "Da Vinci Team Center",
@@ -13495,7 +13501,7 @@
         "cost_engine": "Cost Model Engine",
         "profitability": "Profitability Analysis",
         "budgeting_pl": "Budgeting & P&L",
-        "finance_full": "Finance (Receivables, Payables, Money set aside)",
+        "finance_full": "Finance (Receivables, Payables, Designated funds)",
         "dynamic_pricing": "Dynamic Pricing",
         "davinci": "Da Vinci",
         "dv_scoring": "Da Vinci Scoring",
@@ -15254,7 +15260,8 @@
       "all": "All",
       "notVisited": "Not visited in {month}",
       "notPlanned": "Not planned",
-      "unassigned": "No one responsible"
+      "unassigned": "No one responsible",
+      "waiting": "Being checked"
     },
     "hint": {
       "addToRouteNoWorkplace": "The client has no workplace, and a route goes to an institution. Set the workplace on the client's card.",
@@ -15312,7 +15319,8 @@
       "assignmentIssueMultiplePrimary": "On this date the contact has several primary employees. First leave only one.",
       "assignmentIssueFuture": "A primary employee is already planned for this contact from a later date.",
       "assignmentIssueOpenVisit": "The employee being removed is on a visit to this contact right now. They can be removed once the visit ends.",
-      "assignmentIssueRoutePlan": "The contact is on an unfinished route of the employee being removed, on or after this date. Take it off the route or pick a later date."
+      "assignmentIssueRoutePlan": "The contact is on an unfinished route of the employee being removed, on or after this date. Take it off the route or pick a later date.",
+      "quickWaiting": "Doctors an agent added that no manager has checked yet. The agent can visit them already."
     },
     "filterSpecialties": "Specialty",
     "filterSpecialtySearch": "Find a specialty",
@@ -15627,7 +15635,9 @@
       "verifyFailed": "Could not verify the saved transfer result.",
       "dismiss": "Dismiss saved transfer result",
       "storageFailed": "The transfer succeeded, but its offline receipt could not be saved on this device."
-    }
+    },
+    "waiting": "Being checked",
+    "waitingHint": "An agent added this doctor; no manager has checked him yet. The agent can visit him already."
   },
   "mtmCustomers": {
     "hours": {"title": "Visiting hours", "subtitle": "The planner and the agents see them on the route", "edit": "Change hours", "set": "Set hours", "notSetBody": "No hours given. The route is planned without limits, and the place says «no hours» on the route.", "dayOff": "closed", "lunch": "lunch {from}–{to}", "today": "today", "author": "Set by {name} · {date}", "authorNoName": "Set {date}", "weekdays": {"1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday"}, "weekdaysShort": {"1": "Mon", "2": "Tue", "3": "Wed", "4": "Thu", "5": "Fri", "6": "Sat", "7": "Sun"}, "hint": {"edit": "When the place is open, its lunch and days off. The planner will not put a visit on the lunch or a day off, and the agent sees whether it is open."}, "state": {"open": "Open now · until {time}", "openLunch": "Open now · lunch from {time}", "lunch": "Lunch · opens at {time}", "beforeOpen": "Closed · opens at {time}", "closed": "Closed now", "dayOff": "Closed today"}, "dialog": {"title": "Visiting hours · {name}", "titleMany": "Visiting hours · places: {count}", "body": "When a visit can come here.", "copyFrom": "Copy hours from another place", "copyNone": "—", "day": "Day", "from": "From", "to": "To", "lunch": "Lunch", "lunchFrom": "lunch from", "lunchTo": "lunch to", "works": "{day} — open", "mondayToWeekdays": "Monday → all weekdays", "after": "Once saved, the planner will not put a visit on the lunch or a day off, and the agent sees whether the place is open.", "save": "Save hours", "cancel": "Cancel", "clear": "Remove hours", "saved": "Hours saved", "savedMany": "Hours set: {count}", "invalid": "Check the hours: closing after opening, lunch inside the day, at least one working day.", "failed": "Could not save the hours. Try again."}},
@@ -15688,7 +15698,8 @@
         "notVisited": "Not visited in {month}",
         "notPlanned": "Not planned",
         "unassigned": "No one responsible",
-        "category": "Category {category}"
+        "category": "Category {category}",
+        "waiting": "Being checked"
       },
       "searchBox": "Name, address or code",
       "hint": {
@@ -15722,7 +15733,8 @@
         "colOwner": "The employees the institution is assigned to. «Unassigned» means nobody.",
         "colActivity": "How many contacts (doctors) work at the institution and how many visits there have been in total.",
         "colLastVisit": "The last visit to the institution.",
-        "colNextVisit": "The nearest route stop at this institution."
+        "colNextVisit": "The nearest route stop at this institution.",
+        "quickWaiting": "Places that came with an agent's new-doctor request and no manager has checked yet."
       },
       "filterName": "Name",
       "filterNamePlaceholder": "Name or code",
@@ -16504,7 +16516,9 @@
       "VIBER": "Viber",
       "TELEGRAM": "Telegram",
       "DO_NOT_CONTACT": "Do not contact"
-    }
+    },
+    "waitingBanner": "An agent added this doctor; no manager has checked him yet. The agent can visit him already; if the request is rejected the doctor leaves the lists and the visits stay.",
+    "waitingOpenRequest": "Open the request"
   },
   "mtmContactWorkplace": {
     "phoneInvalid": "Write the number with its country code: «+» and digits, e.g. +994501234567.",
@@ -18597,7 +18611,9 @@
     "openForMinutes": "{count} min",
     "remindAgent": "Remind the agent",
     "reminded": "Reminder sent",
-    "remindFailed": "Could not send the reminder. Try again."
+    "remindFailed": "Could not send the reminder. Try again.",
+    "doctorWaiting": "doctor being checked",
+    "doctorRefused": "doctor not approved"
   },
   "mtmVisitWorkspace": {
     "hint": {
@@ -43960,18 +43976,120 @@
     },
     "approvalSettings": {
       "title": "Approval limits",
-      "subtitle": "Who approves a purchase order, by its total. An order outside every band goes to a manager.",
-      "band": "From {min} up to {max}",
-      "bandOpen": "From {min}",
-      "from": "From",
-      "to": "Up to (empty — no limit)",
-      "approvers": "Approvers in order",
-      "addApprover": "Add approver",
-      "addBand": "Add band",
-      "removeBand": "Remove band",
-      "person": "Person",
-      "adminOnly": "Only an administrator changes the limits.",
-      "overlap": "Bands must not overlap"
+      "adminOnly": "Only an administrator changes the rule.",
+      "reading": "Reading the rule",
+      "notRead": "The rule could not be read.",
+      "readAgain": "Read again",
+      "guide": {
+        "open": "How does it work?",
+        "sum": {
+          "title": "The sum chooses the way",
+          "text": "An order falls on a step by its sum. The steps follow one another. An order in another currency is counted in {currency} at the rate of the day; with no rate it goes through the top step."
+        },
+        "own": {
+          "title": "Nobody approves their own order",
+          "text": "Whoever wrote the order cannot pass it. One person does not approve two steps when somebody else can take the second. An administrator may approve any step."
+        },
+        "new": {
+          "title": "A new rule is for new orders",
+          "text": "An order already waiting for approval goes by the rule it began with."
+        }
+      },
+      "and": "and",
+      "or": "or",
+      "unknownPerson": "Deleted employee",
+      "said": {
+        "manager": "the manager",
+        "finance": "finance",
+        "procurement": "purchasing",
+        "admin": "the administrator"
+      },
+      "onlyThis": "this person only",
+      "nobody": "nobody has this role",
+      "gone": "no longer works here",
+      "closed": "“Purchasing” is closed to them",
+      "severalPeople": "any of {count}",
+      "rule": {
+        "none": "No rule yet: the manager approves every order",
+        "noneHint": "If a second person should look at large orders, choose a ready rule below.",
+        "one": "Every order is approved by {who}",
+        "two": "<nw>Up to {sum}</nw> approved by {first}, above that by {second}",
+        "firstPart": "<nw>Up to {sum}</nw> {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "part": "<nw>up to {sum}</nw> {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "last": "above that {n, select, 1 {one person} 2 {two} 3 {three} 4 {four} other {five}}",
+        "long": "Orders are divided by sum into {n} steps"
+      },
+      "range": {
+        "all": "Any sum",
+        "upTo": "<nw>Up to {sum}</nw>",
+        "from": "<nw>From {sum}</nw>",
+        "between": "{from} – {to}"
+      },
+      "try": {
+        "title": "Move the sum and see who the order goes through",
+        "sum": "Sum of the order"
+      },
+      "way": {
+        "written": "Order written",
+        "writtenBy": "in purchasing",
+        "goes": "Approved",
+        "goesHow": "ready to send to the supplier",
+        "waits": "Will wait for an administrator",
+        "emptyRole": "nobody has the role “{role}”"
+      },
+      "hole": {
+        "role": "Nobody has the role “{role}”.",
+        "person": "{name} can no longer approve.",
+        "every": "Only an administrator can pass an order there.",
+        "above": "<nw>From {sum}</nw>, only an administrator can pass an order there.",
+        "choose": "Choose someone else"
+      },
+      "approvals": "{n, select, 1 {one approval} 2 {two approvals} 3 {three approvals} 4 {four approvals} other {five approvals}}",
+      "orders": "{count, plural, one {order} other {orders}} in 3 months",
+      "change": "Change",
+      "add": "Add a step for larger orders",
+      "edit": {
+        "endsAt": "Up to what sum is this step?",
+        "startsAt": "From what sum does this step begin?",
+        "above": "In 3 months, {count, plural, one {# order} other {# orders}} of this sum or more.",
+        "tooLow": "Type a sum above {sum}.",
+        "tooHigh": "The next step begins at {sum}; this sum has to be smaller.",
+        "who": "Who approves?",
+        "whoHint": "The one on top looks first. Until they approve, the order does not go to the next.",
+        "up": "{name}: up",
+        "down": "{name}: down",
+        "takeOut": "{name}: take out",
+        "add": "Whom to add?",
+        "addHint": "Choose a role and anyone who has it can approve. Choose a name and only that person can.",
+        "full": "One step takes no more than {count} approvals. Take somebody out first.",
+        "find": "Find by name",
+        "done": "Done",
+        "remove": "Remove the step"
+      },
+      "ready": {
+        "1": {
+          "title": "One person approves everything",
+          "text": "The manager looks at every order. For a small team."
+        },
+        "2": {
+          "title": "A second person for large orders",
+          "text": "Up to {low} the manager, above that the administrator too."
+        },
+        "3": {
+          "title": "Three steps",
+          "text": "Up to {low} the manager, up to {high} finance too, above that the administrator too."
+        }
+      },
+      "unsaved": "The rule is changed but not saved yet",
+      "undo": "Leave as it was",
+      "save": "Save",
+      "saving": "Saving…",
+      "savedNow": "The rule is saved",
+      "refused": {
+        "person": "One of the chosen people no longer works here. Put somebody else in.",
+        "rules": "The rule was not saved: check the sums.",
+        "other": "It could not be saved. Try again in a little while."
+      }
     },
     "dealTab": {
       "tab": "Purchasing",
@@ -47265,7 +47383,7 @@
           "text": "What is ready, what was used"
         },
         "low": {
-          "name": "What is running out?",
+          "name": "Minimum stock",
           "text": "A request to purchasing in time"
         },
         "price": {
@@ -47613,7 +47731,7 @@
     },
     "rules": {
       "back": "Accounting: settings",
-      "title": "What goes to which account",
+      "title": "Posting accounts",
       "text": "The program puts the accounts into the documents. Here you see which ones and can change them.",
       "loading": "Opening",
       "organization": "Organization",
@@ -47854,7 +47972,7 @@
         "customer": "There are no contracts with customers yet.",
         "other": "There are no contracts of the kind “Other” yet."
       },
-      "customersLater": "How much customers owe and what is late: the report «Who owes us?»",
+      "customersLater": "How much customers owe and what is late: the report «Accounts receivable»",
       "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
       "uncountedText": "Their debt is not in this list yet. Nothing changes in the documents themselves.",
       "recount": "Count the debt",
@@ -49803,7 +49921,7 @@
           "text": "Entries of all documents in one list, with search."
         },
         "debts": {
-          "name": "Who owes us?",
+          "name": "Accounts receivable",
           "text": "Who owes, how long they have not paid and whom to call."
         },
         "money": {
@@ -51097,8 +51215,8 @@
     },
     "debts": {
       "titles": {
-        "customer": "Who owes us?",
-        "supplier": "Whom do we owe?"
+        "customer": "Accounts receivable",
+        "supplier": "Accounts payable"
       },
       "sides": {
         "customer": "They owe us",
@@ -53468,7 +53586,7 @@
       "closeAgain": "Close {whom} again"
     },
     "supply": {
-      "name": "What is running out?",
+      "name": "Minimum stock",
       "back": "Warehouse",
       "title": "{count, plural, =0 {Nothing has to be ordered today} one {# item has to be ordered today} other {# items have to be ordered today}}",
       "about": "The program looks at how goods leave and how many days they travel",
@@ -53756,7 +53874,7 @@
     },
     "reserve": {
       "panel": "Warehouse",
-      "name": "Kept for whom?",
+      "name": "Reservations",
       "none": "Nothing is kept for anybody",
       "title": "{amount} kept for {customers, plural, one {# customer} other {# customers}}",
       "titlePlain": "Goods kept for {customers, plural, one {# customer} other {# customers}}",
@@ -54070,7 +54188,7 @@
       }
     },
     "assets": {
-      "name": "Equipment",
+      "name": "Fixed assets",
       "title": "Your equipment is worth {sum}",
       "means": "It wears out a little every month, the program counts it by itself.",
       "take": "Take into the books",
@@ -55386,7 +55504,7 @@
         "text": "Storekeeper, accountant, chief accountant: who has which rights"
       },
       "accountRules": {
-        "name": "What goes to which account",
+        "name": "Posting accounts",
         "text": "The accounts for goods, debts and money"
       },
       "money": {
@@ -55423,14 +55541,14 @@
         "barcodes": "Barcodes and labels",
         "reserve": "Kept for a customer",
         "priceTypes": "Prices: wholesale and retail",
-        "supply": "What runs out soon",
+        "supply": "Minimum stock",
         "production": "Output of the workshop",
         "bankAndCash": "Bank and cash",
         "statement": "Bank statement from a file",
         "cashFlowItems": "Cash flow items",
         "monthClose": "Closing the month",
         "profit": "Profit and tax",
-        "assets": "Equipment and wear",
+        "assets": "Fixed assets and depreciation",
         "operations": "Manual entries",
         "reports": "Accountant's reports",
         "results": "Balance sheet and income statement in the official form"
@@ -64202,7 +64320,7 @@
     "truncated": "There are more than 10,000 unpaid invoices: the sums do not cover all of them.",
     "view": {
       "bills": "Invoices",
-      "customers": "Customers",
+      "customers": "Accounts receivable",
       "monthly": "Every month",
       "reconcile": "Statements",
       "figures": "Figures"
@@ -64719,8 +64837,8 @@
       "confirmText": "No invoice becomes paid without your word."
     },
     "view": {
-      "questions": "Questions",
-      "money": "Money in and out",
+      "questions": "Unclassified transactions",
+      "money": "Receipts and payments",
       "expenses": "Expense check",
       "accounts": "Accounts"
     },
@@ -64867,7 +64985,7 @@
       "calm": "No questions are left",
       "calmText": "It is known what all the money is.",
       "calmFound": "Confirm above what the CRM found.",
-      "seeMoney": "See the money in and out",
+      "seeMoney": "See receipts and payments",
       "readOnly": "The movements are answered by whoever runs the finances."
     },
     "cat": {
@@ -65145,7 +65263,7 @@
     "hidden": "Only those who see purchase prices see this. The customer does not."
   },
   "cashForecast": {
-    "title": "Cash forecast",
+    "title": "Cash flow forecast",
     "toLetter": "Monday letter",
     "loading": "Loading…",
     "failed": "The forecast could not be read.",
@@ -65335,7 +65453,7 @@
     }
   },
   "payBoard": {
-    "title": "We pay",
+    "title": "Accounts payable",
     "new": "New payment",
     "loading": "Loading",
     "failed": "The list did not open. Check the connection and try again.",
@@ -65831,6 +65949,7 @@
   },
   "eqaimeSend": {
     "off": "This page is not open for your company.",
+    "pick": { "title": "Choose an invoice first", "text": "An e-qaimə is made from an invoice to a customer. Open the «To send» list and choose the invoice.", "go": "Open the list" },
     "again": "Again",
     "loading": "Loading",
     "invoice": "Invoice {number}",
@@ -66165,7 +66284,7 @@
       "today": "Today",
       "days": "{days, plural, one {# day} other {# days}}",
       "other": "Another day",
-      "will": "It will show in “We pay”: {sum}, due {day}.",
+      "will": "It will show in “Accounts payable”: {sum}, due {day}.",
       "go": "Write to payments",
       "none": "Nothing to pay"
     },
@@ -66183,7 +66302,7 @@
       "waits": "{days, plural, =0 {Waiting for your answer} one {Waiting for your answer for # day} other {Waiting for your answer for # days}}",
       "waitsText": "You confirm or refuse it on e-Taxes.",
       "unpaid": "Not written to payments yet",
-      "unpaidText": "Choose the day to pay by, and it goes to “We pay”.",
+      "unpaidText": "Choose the day to pay by, and it goes to “Accounts payable”.",
       "refused": "The customer refused the invoice",
       "noAnswer": "{days, plural, =0 {Sent today} one {No answer from the customer for # day} other {No answer from the customer for # days}}",
       "fix": "Correct on e-Taxes",
@@ -66307,7 +66426,7 @@
       "other": "It did not work. Try again.",
       "NOT_FOUND": "There is no such invoice.",
       "MOVED": "Somebody changed it meanwhile. Refresh the page.",
-      "UNDO_LATE": "You can take your own entry back within 10 minutes. After that cancel it in “We pay”.",
+      "UNDO_LATE": "You can take your own entry back within 10 minutes. After that cancel it in “Accounts payable”.",
       "BILL_EXISTS": "This invoice has a payment already.",
       "BILL_TIED": "That bill is tied to another invoice.",
       "BILL_NOT_FOUND": "That bill is no longer there.",
@@ -66565,7 +66684,7 @@
     }
   },
   "setAside": {
-    "title": "Money set aside",
+    "title": "Designated funds",
     "new": "New envelope",
     "edit": "Edit",
     "back": "Back",
@@ -67261,7 +67380,10 @@
       "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "The doctor the agent named no longer exists or is not open to you.",
       "MTM_WORKPLACE_CONFLICT": "The doctor's workplace changed meanwhile. Open the card and check.",
       "MTM_WORKPLACE_REFERENCE_INVALID": "The workplace in the request no longer exists. Open the card and check."
-    }
+    },
+    "workingNew": "The doctor is already in the agent's list and can be visited. Visits since the request: {count}. If you reject it, the doctor leaves the lists and the visits stay.",
+    "workingExisting": "The agent picked this doctor of the base and can visit him already. Visits since the request: {count}. If you reject it, the doctor is taken back from the agent.",
+    "workingPlace": "The agent can visit the doctor at the new place already; the doctor's workplaces stay as they are until approval. Visits there since the request: {count}."
   },
   "mtmContactAgents": {
     "title": "Agents",

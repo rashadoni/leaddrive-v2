@@ -21,8 +21,8 @@ export default function FinanceoverviewHelpAz() {
         </HelpStep>
         <dl className="rounded-md border p-3">
           <HelpDef term="Bankda və kassada">Son çıxarışlardakı qalıq, ondan sonra yazılan ödənişlər və kassa.</HelpDef>
-          <HelpDef term="Sizə borcludurlar">Müştərilərin ödəmədiyi hesablar. Zolaqlı hissə hələ gəlməyən puldur.</HelpDef>
-          <HelpDef term="Siz ödəməlisiniz">Təchizatçıların ödənilməmiş hesabları və ödəniş tapşırıqları.</HelpDef>
+          <HelpDef term="Debitor borcları">Müştərilərin ödəmədiyi hesablar. Zolaqlı hissə hələ gəlməyən puldur.</HelpDef>
+          <HelpDef term="Kreditor borcları">Təchizatçıların ödənilməmiş hesabları və ödəniş tapşırıqları.</HelpDef>
           <HelpDef term="Qalacaq">Hamı sizə ödəsə və siz hamıya ödəsəniz, nə qədər qalacaq.</HelpDef>
         </dl>
       </HelpSection>

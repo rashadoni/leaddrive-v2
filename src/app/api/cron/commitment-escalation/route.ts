@@ -22,6 +22,7 @@ import { runSignedContracts } from "@/lib/mtm/labour-contract-store"
 import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { runHiring } from "@/lib/mtm/hiring-store"
 import { runFileRequests } from "@/lib/mtm/file-requests-store"
+import { remindWaitingDoctorRequests } from "@/lib/mtm/doctor-request-reminders"
 import { docuSignTick } from "@/lib/esign/docusign/sync"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
@@ -171,6 +172,14 @@ export async function POST(req: NextRequest) {
                 return null
               })
             : null
+          // A new-doctor request that waited over two days asks again, once a morning (lib/mtm/doctor-request-reminders):
+          // the doctor works meanwhile, so nothing else reminds anyone of it.
+          const doctorRequests = now.getUTCMinutes() % 10 === 2
+            ? await remindWaitingDoctorRequests(now).catch((error) => {
+                console.error("[commitment-escalation] doctor request reminders failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
           // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
           // sells and the mark for deletion thirty days after a trial's end.
           const trials = now.getUTCMinutes() === 17
@@ -190,6 +199,7 @@ export async function POST(req: NextRequest) {
             ...(personnelDeadlines && personnelDeadlines.told > 0 ? { personnelDeadlines } : {}),
             ...(hiring && hiring.told + hiring.erased > 0 ? { hiring } : {}),
             ...(fileRequests && fileRequests.reminded + fileRequests.closed > 0 ? { fileRequests } : {}),
+            ...(doctorRequests && doctorRequests.told > 0 ? { doctorRequests } : {}),
           }
         },
       )
