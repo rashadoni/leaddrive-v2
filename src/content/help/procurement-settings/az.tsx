@@ -17,6 +17,8 @@ export default function ProcurementSettingsHelpAz() {
           <HelpDef term="Tünd lövhə">bütün qayda bir cümlə ilə. Altındakı xətdə məbləği sürüşdürün: sifarişin kimdən keçəcəyi adbaad görünür.</HelpDef>
           <HelpDef term="Pillə">bir məbləğdən o birinə qədər olan sifarişlər və onları təsdiqləyənlər. Pillələr bir-birinin ardınca gəlir, arada boşluq qalmır.</HelpDef>
           <HelpDef term="Sarı xəbərdarlıq">seçilən vəzifədə heç kim yoxdur və ya seçilən adam artıq işləmir. Belə sifarişi yalnız administrator keçirə bilər.</HelpDef>
+          <HelpDef term="Tender hansı məbləğdən lazımdır?">bu məbləğ və daha böyük sifariş tenderlə alınır; tendersiz göndərəndə səbəb soruşulur. Basan kimi yadda saxlanılır.</HelpDef>
+          <HelpDef term="Kimdən almaq olar?">hamıdan və ya yalnız təsdiqlədiyiniz təchizatçıdan. Bağlanmış təchizatçıya heç bir halda sifariş getmir.</HelpDef>
         </dl>
       </HelpSection>
 
