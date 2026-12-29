@@ -17,18 +17,13 @@
  *
  * Called inside the tenant's context (withMtmAttendanceAuth): the tables are under FORCE RLS.
  */
-import path from "node:path"
-import { randomBytes } from "node:crypto"
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
-import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
-import { isSafeOrganizationPathSegment } from "@/lib/upload-path-policy"
 import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
+import { dropEmployeeFileBytes, keepEmployeeFileBytes, readEmployeeFileBytes } from "@/lib/mtm/employee-file-bytes"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
 import { attendanceEmployeeManager } from "@/lib/mtm/attendance-employee-store"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
@@ -55,8 +50,8 @@ import { leaveOrderText } from "@/lib/mtm/leave-order-text"
 import type { LeaveOrderFacts } from "@/lib/mtm/leave-contract"
 import { buildSignaturePage } from "@/lib/mtm/employee-document-pdf"
 import {
-  EMPLOYEE_DOCUMENT_DEFAULT_DAYS, EMPLOYEE_FILE_MAX_BYTES, EMPLOYEE_FILE_TYPES, EMPLOYEE_FILES_PER_CARD, employeeDocumentCounts,
-  employeeDocumentBatch, employeeDocumentSendInput, employeeFileDownloadName, employeeFileTitle, employeeFileType, leaveOrderPlaces, signaturePagePlaces,
+  EMPLOYEE_DOCUMENT_DEFAULT_DAYS, EMPLOYEE_FILE_TYPES, EMPLOYEE_FILES_PER_CARD, employeeDocumentCounts,
+  employeeDocumentBatch, employeeDocumentSendInput, employeeFileDownloadName, employeeFileTitle, leaveOrderPlaces, signaturePagePlaces,
   type EmployeeDocumentBatch, type EmployeeDocumentCounts, type EmployeeDocumentRow, type EmployeeDocumentSigner, type EmployeeDocumentSource, type EmployeeFileExtension,
 } from "@/lib/mtm/employee-documents"
 import { inspectPdf, mergePdfs, SIGN_FILE_MAX_BYTES } from "@/lib/sign-docs/pdf-file"
@@ -69,12 +64,10 @@ import type { SignPlace } from "@/lib/sign-docs/places"
 
 type Tx = Prisma.TransactionClient
 const AUDIT_KIND = "mtm_attendance_documents"
-export const EMPLOYEE_FILES_DIRECTORY = "employee-files"
 export const EMPLOYEE_SIGN_DOCUMENTS_TABLE = "mtm_employee_sign_documents"
 /** What a contract, a bonus or a reprimand was filled in with — sealed; read by what counts from it (the month's pay, step 3). */
 export const sealPaperFields = (organizationId: string, fields: AnyTemplateFields) => encryptForTenantBound(organizationId, EMPLOYEE_SIGN_DOCUMENTS_TABLE, "sealedFields", JSON.stringify(fields))
 export const openPaperFields = <T extends AnyTemplateFields>(organizationId: string, sealed: string): T => JSON.parse(decryptForTenantBound(organizationId, EMPLOYEE_SIGN_DOCUMENTS_TABLE, "sealedFields", sealed)) as T
-const STORED_NAME = /^[0-9a-f]{32}\.(pdf|jpg|png|webp)$/
 
 const fail = (code: string, status = 409): never => { throw new AttendanceRequestError(code, status) }
 
@@ -95,11 +88,6 @@ export { ownCard as isOwnEmployeeCard, audit as auditEmployeeDocument, fail as e
 // ── Files HR keeps for a person ────────────────────────────────────────────────────────────────────────────
 
 export interface EmployeeFileRow { id: string; title: string; fileName: string; mimeType: string; fileSize: number; createdAt: string; uploadedBy: string | null }
-
-function filePath(orgId: string, key: string): string {
-  if (!isSafeOrganizationPathSegment(orgId) || !STORED_NAME.test(key)) fail("MTM_ATTENDANCE_FILE_NOT_FOUND", 404)
-  return path.join(runtimePrivateUploadDirectory(EMPLOYEE_FILES_DIRECTORY), orgId, key)
-}
 
 export async function listEmployeeFiles(actor: AttendanceReviewer, agentId: string): Promise<{ files: EmployeeFileRow[]; manageable: boolean }> {
   return prisma.$transaction(async (tx: Tx) => {
@@ -123,31 +111,23 @@ async function userNames(tx: Tx, organizationId: string, ids: Array<string | nul
 
 /** Keep a file for this person: sealed on disk first, the row after — a row never names bytes that are not there. */
 export async function addEmployeeFile(actor: AttendanceReviewer, agentId: string, input: { bytes: Buffer; fileName: string; title?: string | null }): Promise<EmployeeFileRow> {
-  if (input.bytes.length === 0) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_FILE_INVALID", "EMPTY")
-  if (input.bytes.length > EMPLOYEE_FILE_MAX_BYTES) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_FILE_INVALID", "TOO_LARGE", 413)
-  const type = employeeFileType(input.bytes)
-  if (!type) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_FILE_INVALID", "TYPE")
-  const organizationId = actor.organizationId
-  const key = `${randomBytes(16).toString("hex")}.${type.ext}`
-  const target = filePath(organizationId, key)
-  await mkdir(path.dirname(target), { recursive: true, mode: 0o750 })
-  await writeFile(target, sealTenantFile(organizationId, input.bytes), { mode: 0o640 })
+  const organizationId = actor.organizationId, kept = await keepEmployeeFileBytes(organizationId, input.bytes)
   try {
     return await prisma.$transaction(async (tx: Tx) => {
       const access = await attendanceEmployeeManager(tx, actor), card = await cardOf(tx, organizationId, agentId)
       if (ownCard(access, card, actor)) fail("MTM_ATTENDANCE_DOCUMENTS_OWN", 403)
       await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
       if (await tx.mtmEmployeeFile.count({ where: { organizationId, agentId } }) >= EMPLOYEE_FILES_PER_CARD) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_FILE_INVALID", "TOO_MANY", 409)
-      const fileName = (input.fileName || `file.${type.ext}`).slice(0, 255)
+      const fileName = (input.fileName || `file.${kept.ext}`).slice(0, 255)
       const row = await tx.mtmEmployeeFile.create({
-        data: { organizationId, agentId, title: employeeFileTitle(input.title, fileName), fileName, fileKey: key, mimeType: type.mime, fileSize: input.bytes.length, uploadedBy: actor.userId },
+        data: { organizationId, agentId, title: employeeFileTitle(input.title, fileName), fileName, fileKey: kept.key, mimeType: kept.mime, fileSize: kept.size, uploadedBy: actor.userId },
         select: { id: true, title: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
       })
       await audit(tx, actor, agentId, "MTM_ATTENDANCE_FILE_ADDED", "mtm_employee_file", row.id, { title: row.title, mimeType: row.mimeType, fileSize: row.fileSize })
       return { ...row, createdAt: row.createdAt.toISOString(), uploadedBy: null }
     })
   } catch (error) {
-    await unlink(target).catch(() => {})
+    await dropEmployeeFileBytes(organizationId, kept.key)
     throw error
   }
 }
@@ -163,13 +143,7 @@ export async function openEmployeeFile(actor: AttendanceReviewer, agentId: strin
     await audit(tx, actor, agentId, "MTM_ATTENDANCE_FILE_OPENED", "mtm_employee_file", found!.id, { mimeType: found!.mimeType })
     return found!
   })
-  let stored: Buffer
-  try {
-    stored = await readFile(filePath(organizationId, row.fileKey))
-  } catch {
-    return fail("MTM_ATTENDANCE_FILE_UNAVAILABLE", 503)
-  }
-  const bytes = await openTenantFileBytes(organizationId, stored)
+  const bytes = await readEmployeeFileBytes(organizationId, row.fileKey)
   const ext = (Object.entries(EMPLOYEE_FILE_TYPES).find(([, mime]) => mime === row.mimeType)?.[0] ?? "pdf") as EmployeeFileExtension
   return { bytes, mimeType: row.mimeType, downloadName: employeeFileDownloadName(row.fileName, ext) }
 }
@@ -184,7 +158,7 @@ export async function removeEmployeeFile(actor: AttendanceReviewer, agentId: str
     await audit(tx, actor, agentId, "MTM_ATTENDANCE_FILE_REMOVED", "mtm_employee_file", row.id, { title: row.title })
     return row
   })
-  await unlink(filePath(organizationId, removed.fileKey)).catch(() => {})
+  await dropEmployeeFileBytes(organizationId, removed.fileKey)
   return { id: removed.id }
 }
 

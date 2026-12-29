@@ -135,6 +135,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   mtm_attendance_certificate: "mtm",
   mtm_attendance_deadline: "mtm",
   mtm_attendance_hiring: "mtm",
+  mtm_attendance_file_request: "mtm",
   // Purchasing for a customer order (src/lib/procurement/notify.ts). Both open in the
   // Procurement module, as the screens do: an order needs the `procurement` scope
   // (/procurement/orders), a request the `purchase-requests` one (/procurement/requests).
@@ -353,6 +354,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "mtm.attendanceCertificate.asked", entityType: "mtm_attendance_certificate" },
     { kind: "mtm.attendanceDeadline.near", entityType: "mtm_attendance_deadline" },
     { kind: "mtm.attendanceHiring.candidate", entityType: "mtm_attendance_hiring" },
+    { kind: "mtm.attendanceFile.answered", entityType: "mtm_attendance_file_request" },
     // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
     // «The deal changed» is told about requests and orders alike — same section either way.
     { kind: "procurement.request.submitted",      entityType: "purchase_request" },

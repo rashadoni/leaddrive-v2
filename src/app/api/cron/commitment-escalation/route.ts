@@ -20,6 +20,7 @@ import { runEmploymentExits } from "@/lib/mtm/employment-exits-store"
 import { runSignedContracts } from "@/lib/mtm/labour-contract-store"
 import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { runHiring } from "@/lib/mtm/hiring-store"
+import { runFileRequests } from "@/lib/mtm/file-requests-store"
 import { docuSignTick } from "@/lib/esign/docusign/sync"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
@@ -156,6 +157,13 @@ export async function POST(req: NextRequest) {
                 return null
               })
             : null
+          // Who has not answered about their own file is reminded once; who left is asked no more (lib/mtm/file-requests-store).
+          const fileRequests = now.getUTCMinutes() % 10 === 9
+            ? await runFileRequests(now).catch((error) => {
+                console.error("[commitment-escalation] file requests failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
           // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
           // sells and the mark for deletion thirty days after a trial's end.
           const trials = now.getUTCMinutes() === 17
@@ -174,6 +182,7 @@ export async function POST(req: NextRequest) {
             ...(signedContracts && signedContracts.organizations > 0 ? { signedContracts } : {}),
             ...(personnelDeadlines && personnelDeadlines.told > 0 ? { personnelDeadlines } : {}),
             ...(hiring && hiring.told + hiring.erased > 0 ? { hiring } : {}),
+            ...(fileRequests && fileRequests.reminded + fileRequests.closed > 0 ? { fileRequests } : {}),
           }
         },
       )

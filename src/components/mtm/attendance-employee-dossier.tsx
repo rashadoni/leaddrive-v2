@@ -14,6 +14,7 @@
  * server writes who asked), «Change» types a new one over the kept one. What is wrong is said at the field itself,
  * in whichever section it is.
  */
+import Link from "next/link"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { CheckCircle2, Plus, ShieldCheck, Trash2 } from "lucide-react"
@@ -182,14 +183,14 @@ const isDay = (gap: DossierGap) => gap === "birthDate" || gap === "contractSigne
  * What the file still lacks, and one button that asks for it: a question at a time, where to look for the answer,
  * saved at once. Nobody has to know which section a field lives in.
  */
-export function DossierGuide({ state, onOpen }: { state: DossierState; onOpen: (tab: DossierTab, field: string) => void }) {
-  const t = useTranslations("personnelDossier")
+export function DossierGuide({ state, agentId, onOpen }: { state: DossierState; agentId: string; onOpen: (tab: DossierTab, field: string) => void }) {
+  const t = useTranslations("personnelDossier"), a = useTranslations("personnelFiles")
   const [asking, setAsking] = useState<DossierGap | null>(null), [value, setValue] = useState(""), [level, setLevel] = useState<NonNullable<DossierAnswer["level"]>>("bachelor")
   const [wrong, setWrong] = useState<string | null>(null)
   const input = useRef<HTMLInputElement & HTMLSelectElement>(null), view = state.view
   useEffect(() => { if (asking) input.current?.focus() }, [asking])
   if (!view) return null
-  const { missing, percent } = view.completeness
+  const { missing, percent } = view.completeness, asked = view.fileRequest ?? null
   const gap = asking && missing.includes(asking) ? asking : null
   const ask = (next: DossierGap | null) => { setAsking(next); setValue(""); setWrong(null) }
   const after = (current: DossierGap) => { const at = DOSSIER_ESSENTIALS.indexOf(current); return missing.find((item) => DOSSIER_ESSENTIALS.indexOf(item) > at) ?? null }
@@ -228,7 +229,10 @@ export function DossierGuide({ state, onOpen }: { state: DossierState; onOpen: (
     <div className="min-w-0 flex-[1_1_18rem]"><b className="text-lg">{t("missingCount", { count: missing.length })}</b>
       <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">{missing.map((item, at) => <span key={item}><button type="button" className="min-h-6 underline decoration-dotted underline-offset-4 hover:text-foreground"
         data-testid={`dossier-gap-${item}`} onClick={() => onOpen(dossierTabOf(GAP_FIELD[item]), GAP_FIELD[item])}>{t(`gap.${item}`)}</button>{at < missing.length - 1 ? "," : ""}</span>)}</p>{bits}</div>
-    {view.editable ? <Button type="button" className="min-h-12 rounded-full px-6 max-sm:w-full" onClick={() => ask(missing[0]!)} data-testid="dossier-ask-start">{t("askStart")}</Button> : null}
+    {/* The person knows it better and types it themselves; HR fill in what is under their hand (docs/mockups/personnel-self-file). */}
+    {view.editable ? <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">{asked && !asked.sent ? <span className="text-sm font-semibold text-muted-foreground" data-testid="dossier-asked">{a("cardWaiting", { answered: asked.answered, total: asked.total })}</span>
+      : <Button asChild className="min-h-12 rounded-full px-6 max-sm:w-full"><Link href={`/mtm/attendance/people?tab=files&${asked ? `request=${encodeURIComponent(asked.id)}` : `ask=${encodeURIComponent(agentId)}`}`} prefetch={false} data-testid="dossier-ask-person">{a(asked ? "cardCheck" : "cardAsk")}</Link></Button>}
+      <Button type="button" variant="outline" className="min-h-12 rounded-full px-6 max-sm:w-full" onClick={() => ask(missing[0]!)} data-testid="dossier-ask-start">{t("askStart")}</Button></div> : null}
   </div>
 }
 

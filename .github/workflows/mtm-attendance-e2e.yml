@@ -22,6 +22,8 @@ on:
       - 'src/lib/mtm/certificate*.ts'
       - 'src/lib/mtm/employee-property*.ts'
       - 'src/lib/mtm/hiring*.ts'
+      - 'src/lib/mtm/file-*.ts'
+      - 'src/components/kabinet/kabinet-file.tsx'
       - 'src/components/mtm/hiring-*.tsx'
       - 'src/lib/mtm/workday*.ts'
       - 'src/lib/mobile-auth.ts'

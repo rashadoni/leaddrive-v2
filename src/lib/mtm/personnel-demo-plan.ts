@@ -261,6 +261,10 @@ export const PERSONNEL_DEMO_CERTIFICATES: ReadonlyArray<{ person: string; kind: 
 /** Days that are near when the company is filled: whose, and in how many days. */
 export const PERSONNEL_DEMO_DEADLINES = { contract: { person: "p09", inDays: 26 }, document: { person: "p12", inDays: 18 } } as const
 
+/** «Şəxsi işlər»: who has moved to another address and who is asked for a bank account. */
+export const PERSONNEL_DEMO_MOVED = { key: "p07", address: "Bakı şəhəri, Nümunə küçəsi 48, mənzil 12" }
+export const PERSONNEL_DEMO_ASKED = "p16"
+
 type DemoStep = { days: number; at: string; step: { action: "missed" | "offer" | "thinking" } | { action: "meet"; past?: true } | { action: "reject"; reason: "pay" | "experience" } }
 /** Whom the company looks for: two places of the staff list that stand empty, and people at every step. `days` — how long ago; the numbers belong to nobody. */
 export const PERSONNEL_DEMO_VACANCIES: ReadonlyArray<{ position: string; days: number; pay: { from: string; to: string } | null; wants: string[]; about: string; candidates: ReadonlyArray<{ name: string; phone: string; source: "insta" | "site" | "wa" | "team" | "hand"; by?: string; days: number; note?: string; stars?: number; steps: DemoStep[] }> }> = [

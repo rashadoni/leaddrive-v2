@@ -22576,6 +22576,155 @@
     "rateLimited": "Too many requests. The page will try again in a minute.",
     "connectionLost": "Could not refresh. Check your internet connection — the page will try again."
   },
+  "mtmSetup": {
+    "title": "Module setup",
+    "subtitle": "Answer a few questions and the menu is built around your work.",
+    "adminOnly": "An administrator sets the module up. Ask them if something should change.",
+    "loadFailed": "The settings did not open.",
+    "retry": "Try again",
+    "saveFailed": "Not saved. Your answers are still here, press the button again.",
+    "progress": "Step {at} of {count}",
+    "back": "Back",
+    "next": "Continue",
+    "build": "Build the module",
+    "open": "Go to the dashboard",
+    "ruleName": "Whole company",
+    "invite": {
+      "title": "Let's set the module up for your work",
+      "text": "Choose who goes out and what they do on site. Sections you do not need leave the menu.",
+      "start": "Start",
+      "later": "Later"
+    },
+    "profile": {
+      "distributor": "Distributor",
+      "distributorText": "Agents go round the shops and take orders",
+      "pharma": "Pharmaceutical company",
+      "pharmaText": "Representatives visit doctors and pharmacies",
+      "brand": "Brand and merchandising",
+      "brandText": "They check shelves and take photos",
+      "service": "Service and installation",
+      "serviceText": "A technician goes to an address and does the job"
+    },
+    "who": {
+      "agent": "Sales agents",
+      "agentText": "Go round the shops",
+      "med": "Medical representatives",
+      "medText": "Visit doctors and pharmacies",
+      "merch": "Merchandisers",
+      "merchText": "Arrange and check the shelf",
+      "fix": "Technicians",
+      "fixText": "Work at the address"
+    },
+    "work": {
+      "order": "Take an order",
+      "orderText": "Choose goods on the phone. Which agents take orders is set on their cards",
+      "orderAsk": "LeadDrive connects the Orders section, write to us",
+      "photo": "Take photos",
+      "photoText": "A photo belongs to its visit",
+      "shelf": "Compare the shelf with the plan",
+      "shelfText": "Planogram",
+      "merch": "Count stock and stands",
+      "merchText": "Merchandising",
+      "present": "Show a presentation",
+      "presentText": "To a doctor or a shop",
+      "promo": "Run a pharmacy promotion",
+      "promoText": "Pharmacy promotions",
+      "task": "Do tasks",
+      "taskText": "A manager gives them, an agent closes them"
+    },
+    "team": {
+      "small": "Up to 5 people",
+      "mid": "6–30",
+      "big": "More than 30"
+    },
+    "watch": {
+      "title": "What should we watch?",
+      "zone": "A visit starts on site",
+      "zoneText": "An alert comes about a visit far from the place or one that lasts too long",
+      "eta": "The client sees the agent is coming",
+      "etaText": "The client gets a link by SMS. An SMS service must be connected",
+      "close": "A forgotten day closes itself",
+      "closeText": "At {hour}:00 the day closes and GPS stops",
+      "rating": "Leaderboard of agents",
+      "ratingText": "Who works better"
+    },
+    "check": {
+      "changes": "What will change",
+      "added": "Added to the menu: {list}",
+      "removed": "Hidden from the menu: {list}",
+      "kept": "Hiding is not deleting: the data stays and a section can come back any day. To return here: Settings → Module setup."
+    },
+    "rule": {
+      "zoneOn": "An agent starts a visit only at the client. An alert comes about a visit far away or one that lasts too long",
+      "zoneOff": "An agent may start a visit anywhere, no alerts come",
+      "etaOn": "When an agent sets off, the client gets a link",
+      "etaOff": "Clients get no links, and links already sent stop opening",
+      "closeOn": "A forgotten day closes itself at {hour}:00",
+      "closeOff": "A forgotten day does not close itself",
+      "tasksOn": "Agents may create tasks themselves",
+      "tasksOff": "Agents do not create tasks themselves",
+      "photoOn": "A visit on the phone will have the photo button",
+      "photoOff": "A visit on the phone will not have the photo button",
+      "presentOn": "A visit on the phone will have the presentation button",
+      "presentOff": "A visit on the phone will not have the presentation button"
+    },
+    "section": {
+      "tasks": "What a manager asked for",
+      "planograms": "How goods should stand on a shelf",
+      "merchandising": "Stock, stands and vinyls",
+      "promotions": "Promotions in pharmacies",
+      "contacts": "Doctors and other people",
+      "products": "Presentations for a visit",
+      "alerts": "Visits far away and too long",
+      "photos": "Pictures from visits",
+      "operations": "Announcements and messages to agents",
+      "analytics": "Figures and charts",
+      "leaderboard": "Places of agents",
+      "activity": "Who did what and when"
+    },
+    "first": {
+      "places": "Load institutions from Excel",
+      "agents": "Add agents",
+      "route": "Build the first route",
+      "orders": "Switch orders on in the card of the agent who takes them",
+      "ordersAsk": "Write to LeadDrive to connect the Orders section",
+      "planogram": "Lay out the first planogram",
+      "goods": "Choose the goods to be counted",
+      "products": "Upload presentations",
+      "sms": "Check the link that goes to a client"
+    },
+    "menu": {
+      "title": "Your menu will look like this",
+      "count": "{shown} of {all} sections shown",
+      "empty": "Appears after the first question"
+    },
+    "heads": {
+      "profile": {
+        "title": "What does your company do in the field?",
+        "text": "Choose the closest one. Everything can be changed later."
+      },
+      "who": {
+        "title": "Who goes out?",
+        "text": "You can choose several."
+      },
+      "work": {
+        "title": "What do they do on site?",
+        "text": "Tick what you need; the rest takes no room in the menu."
+      },
+      "team": {
+        "title": "Is the team big?",
+        "text": "A small team is shown fewer sections."
+      },
+      "check": {
+        "title": "Check and build",
+        "text": "Any section can be switched on or off right here."
+      },
+      "done": {
+        "title": "The module is ready",
+        "text": "Your menu is already like this. Begin with the first task."
+      }
+    }
+  },
   "mtmSettingsPage": {
     "optCustomerEtaAgentsSelectedWhat": "To try it on a few agents first.",
     "optCustomerEtaAgentsAllWhat": "Any agent's customer gets the link.",
@@ -35737,7 +35886,8 @@
       "erp_express_check_missed": "The night check of the books did not run",
       "erp_supply_order": "Goods have to be ordered",
       "erp_reserve_ends": "Goods kept for a customer end soon",
-      "erp_reserve_released": "The goods I kept were let go"
+      "erp_reserve_released": "The goods I kept were let go",
+      "mtm_attendanceFile_answered": "Personnel: an employee sent their details"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -40214,7 +40364,8 @@
       "overtime": "Overtime",
       "journal": "Mark log",
       "decisions": "Decision history",
-      "months": "Closed months"
+      "months": "Closed months",
+      "files": "Personal files"
     },
     "timesheetTitle": "Timesheet",
     "previousMonth": "Previous month",
@@ -40860,7 +41011,8 @@
     "employeeCardWorkPhoneHint": "Colleagues see it in «Kabinetim». The sign-in number is not shown.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, ext. 105",
     "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters.",
-    "explanationsOrder": "Write a reprimand order"
+    "explanationsOrder": "Write a reprimand order",
+    "peopleFilesHint": "Who lacks what, asking them and checking the answers."
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field for Android",
@@ -57101,7 +57253,11 @@
       "MTM_ATTENDANCE_CERTIFICATE_ASKED": "You asked for this one already — it is being made.",
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "HR have answered already. Refresh the page.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
-      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields."
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields.",
+      "MTM_ATTENDANCE_FILE_REQUEST_NOT_FOUND": "These questions are closed already. Refresh the page.",
+      "MTM_ATTENDANCE_FILE_REQUEST_OPEN": "You have open questions: finish them first.",
+      "MTM_ATTENDANCE_FILE_REQUEST_ASKED": "HR asked for this: it cannot be taken back.",
+      "MTM_ATTENDANCE_FILE_BUSY": "Photos are being sent too often. Try again in a minute."
     },
     "bar": {
       "signOut": "Sign out"
@@ -57440,6 +57596,119 @@
         "declined": "declined",
         "withdrawn": "taken back"
       }
+    },
+    "file": {
+      "title": "My personal details",
+      "greeting": "Hello, {name}!",
+      "why": "HR need a few details for your contract and your salary.",
+      "keep": "Keep these at hand",
+      "keepDocument": "Your identity document",
+      "keepBank": "Your bank’s app",
+      "keepDiploma": "Your diploma",
+      "seen": "Only HR and the administrator see your answers.",
+      "until": "Please answer by {date}.",
+      "start": "Start: {count, plural, one {# question} other {# questions}}",
+      "next": "Continue",
+      "finish": "Done",
+      "previous": "Previous question",
+      "later": "I will continue later",
+      "saving": "Saving…",
+      "step": "{step} of {total}",
+      "returnedWhy": "HR write: {reason}",
+      "summary": "Look once more and send",
+      "send": "Send to HR",
+      "sending": "Sending…",
+      "notAnswered": "No answer",
+      "photosDone": "{count, plural, one {# photo} other {# photos}}",
+      "children": "{count, plural, one {# child} other {# children}}",
+      "sentTitle": "Sent, thank you!",
+      "sentText": "You can change the answers until HR check them.",
+      "change": "Change",
+      "withdraw": "Take the report back",
+      "close": "Back to the kabinet",
+      "changedTitle": "Has anything changed?",
+      "changedText": "Moved, got married, changed your document: say it here, HR will confirm it.",
+      "nothingAsked": "Nothing is asked of you now.",
+      "hotAsked": "HR ask for your details",
+      "hotAskedText": "{answered} of {total} answers ready",
+      "hotAskedUntil": "{answered} of {total} answers ready, the last day is {date}",
+      "hotReturned": "{count, plural, one {One answer needs correcting} other {# answers need correcting}}",
+      "hotReturnedText": "The reason is beside it",
+      "hotSelf": "The change is not sent yet",
+      "answer": "Answer",
+      "continue": "Continue",
+      "checking": "being checked",
+      "waiting": "{count, plural, one {# question} other {# questions}}",
+      "q": {
+        "photos": "Take a photo of your document",
+        "name": "How is your name written in the document?",
+        "numbers": "FİN and the document’s number",
+        "numbersPassport": "The passport’s number",
+        "address": "Where are you registered?",
+        "emergency": "Whom should we call if something happens to you?",
+        "family": "What is your marital status?",
+        "education": "Where did you study?",
+        "military": "Are you liable for military service?",
+        "account": "Which account should the salary go to?"
+      },
+      "h": {
+        "photos": "The writing must be readable. Only HR and the administrator see the photo; it goes to no AI.",
+        "name": "Surname, name, father’s name: letter by letter as in the document.",
+        "numbers": "They are in these two places on the card.",
+        "numbersPassport": "It is at the top of the page with the photo.",
+        "address": "As in the document or in the registration certificate.",
+        "emergency": "We will call only in an emergency.",
+        "family": "Write your children too: they may bring extra days of leave.",
+        "education": "Your highest level is enough.",
+        "military": "If you have a military ticket, write its number.",
+        "account": "It is in your bank’s app, under the account details. The program says at once if a digit is wrong."
+      },
+      "photoTake": "Take or choose a photo",
+      "photoAgain": "Take it again",
+      "photoSending": "Sending…",
+      "photoAlt": "{side}: your photo",
+      "photoProblem": "The photo did not open. Take it again with the phone’s camera.",
+      "photoLarge": "The photo is too large. Take it again.",
+      "documentKind": "Which document is it?",
+      "legalName": "Surname, name, father’s name",
+      "birthDate": "Date of birth",
+      "fin": "FİN",
+      "docNumber": "Series and number",
+      "docNumberExample": "AA 1234567",
+      "docExpiresOn": "Valid until",
+      "optional": "if any",
+      "keptSecret": "Kept: {value}. Type over it to change it.",
+      "registered": "Registered address",
+      "addressExample": "City, street, house, flat",
+      "same": "I live at this address",
+      "living": "Where you live",
+      "who": {
+        "spouse": "Spouse",
+        "mother": "Mother",
+        "father": "Father",
+        "other": "Somebody else"
+      },
+      "whoOther": "Who is it?",
+      "emergencyName": "Name",
+      "emergencyPhone": "Phone",
+      "childName": "The child’s name and surname",
+      "childBirth": "Date of birth",
+      "addChild": "Add a child",
+      "removeChild": "Remove",
+      "institution": "University, college or school",
+      "speciality": "Speciality",
+      "graduatedYear": "Year of graduation",
+      "ticketNumber": "Military ticket number",
+      "rank": "Rank",
+      "iban": "IBAN",
+      "bank": "The bank’s name",
+      "sample": "SAMPLE",
+      "sampleAlt": "Where the FİN and the number are on the card: a sample",
+      "sampleName": "SURNAME NAME",
+      "sampleNameLabel": "Surname, name",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
     }
   },
   "firstLook": {
@@ -65708,153 +65977,184 @@
     "disconnectTitle": "Disconnect DocuSign?",
     "disconnectText": "Contracts will go only with a LeadDrive link. Signed files stay."
   },
-  "mtmSetup": {
-    "title": "Module setup",
-    "subtitle": "Answer a few questions and the menu is built around your work.",
-    "adminOnly": "An administrator sets the module up. Ask them if something should change.",
-    "loadFailed": "The settings did not open.",
-    "retry": "Try again",
-    "saveFailed": "Not saved. Your answers are still here, press the button again.",
-    "progress": "Step {at} of {count}",
-    "back": "Back",
-    "next": "Continue",
-    "build": "Build the module",
-    "open": "Go to the dashboard",
-    "ruleName": "Whole company",
-    "invite": {
-      "title": "Let's set the module up for your work",
-      "text": "Choose who goes out and what they do on site. Sections you do not need leave the menu.",
-      "start": "Start",
-      "later": "Later"
+  "fileQuestions": {
+    "topics": {
+      "document": "Identity document",
+      "address": "Address",
+      "emergency": "Whom to call in an emergency",
+      "family": "Family",
+      "education": "Education",
+      "account": "Bank account",
+      "military": "Military record"
     },
-    "profile": {
-      "distributor": "Distributor",
-      "distributorText": "Agents go round the shops and take orders",
-      "pharma": "Pharmaceutical company",
-      "pharmaText": "Representatives visit doctors and pharmacies",
-      "brand": "Brand and merchandising",
-      "brandText": "They check shelves and take photos",
-      "service": "Service and installation",
-      "serviceText": "A technician goes to an address and does the job"
+    "topicHints": {
+      "document": "Photo, FİN, number",
+      "address": "Registered and living address",
+      "emergency": "Name and phone",
+      "family": "Marital status, children",
+      "education": "Where and when they graduated",
+      "account": "The salary will go there",
+      "military": "Duty, ticket number"
     },
-    "who": {
-      "agent": "Sales agents",
-      "agentText": "Go round the shops",
-      "med": "Medical representatives",
-      "medText": "Visit doctors and pharmacies",
-      "merch": "Merchandisers",
-      "merchText": "Arrange and check the shelf",
-      "fix": "Technicians",
-      "fixText": "Work at the address"
+    "questions": {
+      "photos": "Photo of the document",
+      "name": "Name and date of birth",
+      "numbers": "FİN and number",
+      "address": "Address",
+      "emergency": "Emergency contact",
+      "family": "Family",
+      "education": "Education",
+      "military": "Military record",
+      "account": "Bank account"
     },
-    "work": {
-      "order": "Take an order",
-      "orderText": "Choose goods on the phone. Which agents take orders is set on their cards",
-      "orderAsk": "LeadDrive connects the Orders section, write to us",
-      "photo": "Take photos",
-      "photoText": "A photo belongs to its visit",
-      "shelf": "Compare the shelf with the plan",
-      "shelfText": "Planogram",
-      "merch": "Count stock and stands",
-      "merchText": "Merchandising",
-      "present": "Show a presentation",
-      "presentText": "To a doctor or a shop",
-      "promo": "Run a pharmacy promotion",
-      "promoText": "Pharmacy promotions",
-      "task": "Do tasks",
-      "taskText": "A manager gives them, an agent closes them"
+    "reasons": {
+      "blurred": "The photo is not clear",
+      "mismatch": "Does not match the document",
+      "incomplete": "Not written in full",
+      "other": "Another reason"
     },
-    "team": {
-      "small": "Up to 5 people",
-      "mid": "6–30",
-      "big": "More than 30"
+    "sides": {
+      "front": "Front",
+      "back": "Back",
+      "passport": "The page with the photo"
     },
-    "watch": {
-      "title": "What should we watch?",
-      "zone": "A visit starts on site",
-      "zoneText": "An alert comes about a visit far from the place or one that lasts too long",
-      "eta": "The client sees the agent is coming",
-      "etaText": "The client gets a link by SMS. An SMS service must be connected",
-      "close": "A forgotten day closes itself",
-      "closeText": "At {hour}:00 the day closes and GPS stops",
-      "rating": "Leaderboard of agents",
-      "ratingText": "Who works better"
-    },
-    "check": {
-      "changes": "What will change",
-      "added": "Added to the menu: {list}",
-      "removed": "Hidden from the menu: {list}",
-      "kept": "Hiding is not deleting: the data stays and a section can come back any day. To return here: Settings → Module setup."
-    },
-    "rule": {
-      "zoneOn": "An agent starts a visit only at the client. An alert comes about a visit far away or one that lasts too long",
-      "zoneOff": "An agent may start a visit anywhere, no alerts come",
-      "etaOn": "When an agent sets off, the client gets a link",
-      "etaOff": "Clients get no links, and links already sent stop opening",
-      "closeOn": "A forgotten day closes itself at {hour}:00",
-      "closeOff": "A forgotten day does not close itself",
-      "tasksOn": "Agents may create tasks themselves",
-      "tasksOff": "Agents do not create tasks themselves",
-      "photoOn": "A visit on the phone will have the photo button",
-      "photoOff": "A visit on the phone will not have the photo button",
-      "presentOn": "A visit on the phone will have the presentation button",
-      "presentOff": "A visit on the phone will not have the presentation button"
-    },
-    "section": {
-      "tasks": "What a manager asked for",
-      "planograms": "How goods should stand on a shelf",
-      "merchandising": "Stock, stands and vinyls",
-      "promotions": "Promotions in pharmacies",
-      "contacts": "Doctors and other people",
-      "products": "Presentations for a visit",
-      "alerts": "Visits far away and too long",
-      "photos": "Pictures from visits",
-      "operations": "Announcements and messages to agents",
-      "analytics": "Figures and charts",
-      "leaderboard": "Places of agents",
-      "activity": "Who did what and when"
-    },
-    "first": {
-      "places": "Load institutions from Excel",
-      "agents": "Add agents",
-      "route": "Build the first route",
-      "orders": "Switch orders on in the card of the agent who takes them",
-      "ordersAsk": "Write to LeadDrive to connect the Orders section",
-      "planogram": "Lay out the first planogram",
-      "goods": "Choose the goods to be counted",
-      "products": "Upload presentations",
-      "sms": "Check the link that goes to a client"
-    },
-    "menu": {
-      "title": "Your menu will look like this",
-      "count": "{shown} of {all} sections shown",
-      "empty": "Appears after the first question"
-    },
-    "heads": {
-      "profile": {
-        "title": "What does your company do in the field?",
-        "text": "Choose the closest one. Everything can be changed later."
-      },
-      "who": {
-        "title": "Who goes out?",
-        "text": "You can choose several."
-      },
-      "work": {
-        "title": "What do they do on site?",
-        "text": "Tick what you need; the rest takes no room in the menu."
-      },
-      "team": {
-        "title": "Is the team big?",
-        "text": "A small team is shown fewer sections."
-      },
-      "check": {
-        "title": "Check and build",
-        "text": "Any section can be switched on or off right here."
-      },
-      "done": {
-        "title": "The module is ready",
-        "text": "Your menu is already like this. Begin with the first task."
-      }
+    "problems": {
+      "REQUIRED": "Fill in this field",
+      "LONG": "Too long, make it shorter",
+      "CHOOSE": "Choose one",
+      "FIN_INVALID": "A FİN is 7 characters: Latin letters and digits",
+      "NOT_A_DAY": "Write the date in full",
+      "IN_FUTURE": "This day has not come yet",
+      "TOO_LONG_AGO": "Check the year",
+      "EXPIRED": "This day has passed: a valid document is needed",
+      "PHONE_INVALID": "Write the phone in full",
+      "YEAR": "Write the year in four digits, for example 2016",
+      "IBAN_INVALID": "The IBAN is not right: check the digits",
+      "PHOTO": "A photo of this side is needed"
     }
+  },
+  "personnelFiles": {
+    "loading": "Opening the personal files…",
+    "loadFailed": "The personal files could not be opened.",
+    "retry": "Try again",
+    "back": "Back",
+    "backToList": "Personal files",
+    "failed": "That did not work. Try again.",
+    "title": "{count, plural, one {Something is missing in # employee’s file} other {Something is missing in the files of # employees}}",
+    "titleFull": "Everybody’s personal file is full",
+    "intro": "The employees fill them in themselves. You only check.",
+    "introFull": "Whoever moves or changes a document will say so themselves.",
+    "askAll": "{count, plural, one {Ask # person} other {Ask # people}}",
+    "toCheck": "{count, plural, one {One answer waits for a check} other {# answers wait for a check}}",
+    "toCheckText": "{name}: check and confirm",
+    "noCheck": "Nothing to check",
+    "noCheckText": "Answers will appear here",
+    "waitingTile": "{count, plural, one {# person is answering} other {# people are answering}}",
+    "waitingNone": "No answers are awaited",
+    "waitingTileText": "The program reminds them before the last day",
+    "expiring": "{name}: the document runs out on {date}",
+    "expired": "{name}: the document has run out",
+    "expiringText": "Ask for the new one",
+    "expiringMore": "Ask for the new one, {count} more like this",
+    "notAsked": "Not asked yet",
+    "lacks": "Missing: {list}",
+    "askOne": "Ask",
+    "showAll": "Show all: {count}",
+    "noPhone": "No phone number",
+    "waiting": "Waiting for an answer",
+    "checkTitle": "To be checked",
+    "answered": "{answered} of {total} answers",
+    "askedOn": "Sent: {date}",
+    "dueOn": "last day {date}",
+    "notOpened": "not opened yet",
+    "returnedState": "a correction is awaited",
+    "selfState": "Writing about a change, not sent yet",
+    "sentChange": "Reports a change, {date}",
+    "sentAnswers": "Answers came on {date}",
+    "check": "Check",
+    "remind": "Remind",
+    "reminded": "Reminded today",
+    "remindSaid": "{name}: the reminder is sent",
+    "link": "Send the link",
+    "stop": "Stop asking",
+    "stopAsk": "{name}: stop asking? The answers written so far will be deleted.",
+    "stopYes": "Stop",
+    "keep": "Keep",
+    "stopped": "{name}: no longer asked",
+    "askTitle": "What shall we ask?",
+    "askOneTitle": "{name}: what shall we ask?",
+    "askText": "The program marked what is missing. What the file has already is not asked twice.",
+    "askOneText": "The program marked what is missing. You can add what may have changed.",
+    "whom": "Whom?",
+    "search": "Name or department",
+    "chosen": "Chosen: {count}",
+    "chooseAll": "Choose all",
+    "chooseNone": "Clear all",
+    "unreachable": "No phone number, cannot be asked: {names}",
+    "until": "By when?",
+    "days": {
+      "3": "3 days",
+      "7": "1 week",
+      "14": "2 weeks",
+      "none": "No last day"
+    },
+    "howSent": "Those who have the Time app get a notification. To the others you send the link in WhatsApp yourself, the text is ready.",
+    "send": "{count, plural, one {Send to # person} other {Send to # people}}",
+    "sendOne": "Send",
+    "sending": "Sending…",
+    "chooseTopics": "Choose what to ask",
+    "choosePeople": "Choose whom to ask",
+    "sentTitle": "The request is sent",
+    "sentPush": "{count, plural, one {A notification went to # person’s phone} other {Notifications went to # people’s phones}}",
+    "sentLinks": "{count, plural, one {# person has no Time app: send the link in WhatsApp} other {# people have no Time app: send the link in WhatsApp}}",
+    "whatsapp": "Send in WhatsApp",
+    "copy": "Copy the text",
+    "copied": "Copied",
+    "sentNobody": "Nobody was asked",
+    "skipped": {
+      "open": "asked already",
+      "nothing": "nothing is missing",
+      "own": "your own card is asked for by another HR person",
+      "unreachable": "no phone number"
+    },
+    "done": "Back to the list",
+    "letter": "Hello, {name}! HR need a few of your details, it takes a few minutes. Answer here: {url}\nSign in with this phone number. If you have no password, press “First time, or forgot your password?”: a code will come to WhatsApp.",
+    "checkHead": "{name}: answers",
+    "changeHead": "{name} reports a change",
+    "checkText": "Compare with the document. Mark what is wrong, the program writes the rest to the personal file.",
+    "changeText": "What was before is crossed out. If it is right, the program writes the new one to the file.",
+    "photos": "Photo of the document",
+    "photoOpen": "Enlarge",
+    "right": "Right",
+    "wrong": "Send back",
+    "was": "Before",
+    "same": "The same as in the file",
+    "sameAddress": "At the same address",
+    "iban": "IBAN",
+    "bank": "Bank",
+    "why": "Choose the reason, {name} will see it on the phone",
+    "ownWords": "Say it in your own words",
+    "ownWordsExample": "For example: the last digit of the number is not visible",
+    "noteNeeded": "Write the reason",
+    "noteLong": "Too long, make it shorter",
+    "call": "Before paying to a new account, talk to {name}: did they write it themselves?",
+    "acceptAll": "All right, write it to the file",
+    "acceptOne": "Right, write it to the file",
+    "acceptSome": "{count, plural, one {Write what is right, send # question back} other {Write what is right, send # questions back}}",
+    "returnAll": "Send all back",
+    "saving": "Writing…",
+    "accepted": "{name}: written to the personal file",
+    "acceptedSome": "{name}: what is right is written, the rest went back",
+    "returned": "{name}: the answers went back",
+    "stale": "{name} changed an answer meanwhile. Look once more.",
+    "ownCard": "Your own answers are confirmed by another HR person or an administrator.",
+    "needsPay": "A bank account is checked by somebody who sees the salaries. They will confirm these answers.",
+    "notSent": "{name} has not sent the answers yet.",
+    "missing": "This request is closed already.",
+    "looked": "Who looked at the FİN and the number is written in the journal.",
+    "tooManyFiles": "There are too many files on the card: delete old ones, then confirm.",
+    "cardAsk": "Ask the employee",
+    "cardWaiting": "The employee is asked: {answered} of {total}",
+    "cardCheck": "Check the answers"
   }
 }

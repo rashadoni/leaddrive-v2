@@ -10,6 +10,8 @@ import { formatDate, formatTime } from "@/lib/format-date"
 import {
   hoursText, kabinetCall, type AttendanceRequestDto, type EmployeeDossierView, type KabinetDay, type KabinetDocument, type KabinetPanel, type OwnLeave,
 } from "@/components/kabinet/kabinet-api"
+import { ChangeTiles } from "@/components/kabinet/kabinet-file"
+import { FILE_CHANGE_TOPICS, type FileTopic } from "@/lib/mtm/file-questions"
 import { useRefusal } from "@/components/kabinet/use-refusal"
 
 export type Load<T> = { state: "loading" } | { state: "failed"; problem: string } | { state: "ready"; value: T }
@@ -336,7 +338,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return <div><dt>{label}</dt><dd>{value || "—"}</dd></div>
 }
 
-export function MeSection({ panel }: { panel: KabinetPanel }) {
+export function MeSection({ panel, onFile }: { panel: KabinetPanel; /** The questions about their file, or a change they report. */ onFile: (topic: FileTopic | null) => void }) {
   const t = useTranslations("kabinet"), d = useTranslations("personnelDossier"), locale = useLocale()
   const [load] = useLoad<EmployeeDossierView>("/my-data")
   const day = (value: string | null) => value ? dayText(value, locale) : null
@@ -346,6 +348,9 @@ export function MeSection({ panel }: { panel: KabinetPanel }) {
       const { person, family, education, military, contract } = view.dossier
       return (
         <div className="kb-me" data-testid="kabinet-my-data">
+          {panel.fileRequest ? <div className="kb-row" data-state="turn" data-testid="kabinet-me-file"><div className="kb-row-main"><b>{panel.fileRequest.state === "sent" ? t("file.sentTitle") : t(panel.fileRequest.origin === "self" ? "file.hotSelf" : "file.hotAsked")}</b><small>{panel.fileRequest.state === "sent" ? t("file.sentText") : t("file.hotAskedText", { answered: panel.fileRequest.answered, total: panel.fileRequest.questions })}</small></div>
+            <div className="kb-row-side"><button type="button" className="mw-btn mw-btn-main" onClick={() => onFile(null)}>{t(panel.fileRequest.state === "sent" ? "file.change" : panel.fileRequest.answered ? "file.continue" : "file.answer")}</button></div></div>
+            : <ChangeTiles changeable={FILE_CHANGE_TOPICS} onPick={onFile} />}
           <section>
             <h4 className="kb-h">{t("me.work")}</h4>
             <dl className="kb-facts">
@@ -356,7 +361,7 @@ export function MeSection({ panel }: { panel: KabinetPanel }) {
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionDocument")}</h4>
+            <h4 className="kb-h">{d("tabs.person")}</h4>
             <dl className="kb-facts">
               <Fact label={d("legalName")} value={person.legalName} />
               <Fact label={d("birthDate")} value={day(person.birthDate)} />
@@ -367,7 +372,7 @@ export function MeSection({ panel }: { panel: KabinetPanel }) {
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionFamily")}</h4>
+            <h4 className="kb-h">{d("tabs.family")}</h4>
             <dl className="kb-facts">
               <Fact label={d("maritalStatus")} value={pick("marital", family.maritalStatus)} />
               {family.members.map((member, index) => <Fact key={index} label={d(`relations.${member.relation}` as never)} value={`${member.name}${member.birthDate ? ` · ${day(member.birthDate)}` : ""}`} />)}
@@ -382,7 +387,7 @@ export function MeSection({ panel }: { panel: KabinetPanel }) {
             </dl>
           </section>
           <section>
-            <h4 className="kb-h">{d("sectionContract")}</h4>
+            <h4 className="kb-h">{d("tabs.contract")}</h4>
             <dl className="kb-facts">
               <Fact label={d("contractNumber")} value={contract.number} />
               <Fact label={d("signedOn")} value={day(contract.signedOn)} />
@@ -391,7 +396,6 @@ export function MeSection({ panel }: { panel: KabinetPanel }) {
             </dl>
           </section>
           {view.completeness.missing.length > 0 && <p className="kb-note" data-testid="kabinet-my-data-missing">{t("me.missing", { list: view.completeness.missing.map((gap) => d(`gap.${gap}` as never)).join(", ") })}</p>}
-          <p className="kb-note">{t("me.wrong")}</p>
         </div>
       )
     }}</Waiting>

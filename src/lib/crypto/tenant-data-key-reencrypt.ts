@@ -95,6 +95,7 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   mtm_employment_exits: ["details"],
   // An issued certificate is not rewritten (src/lib/mtm/certificates-store.ts).
   mtm_certificates: ["details"],
+  mtm_file_requests: ["answers"],
   // The slips of an approved month are not rewritten (src/lib/mtm/payroll-store.ts).
   mtm_payroll_slips: ["answers", "slip"],
 }

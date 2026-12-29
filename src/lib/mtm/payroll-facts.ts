@@ -66,6 +66,14 @@ export async function readStandings(tx: Tx, organizationId: string, ids: readonl
   const rows = await tx.mtmPayrollPerson.findMany({ where: { organizationId, agentId: { in: [...ids] } }, select: { agentId: true, details: true } }) as Array<{ agentId: string; details: string }>
   return new Map(rows.map((row) => [row.agentId, openStanding(organizationId, row.details)]))
 }
+/** The account a person named themselves and HR let in (file-requests-store.ts); everything else that stands for them stays. True — it is another one. */
+export async function keepPayAccount(tx: Tx, organizationId: string, agentId: string, by: string, account: { iban: string; bank: string | null }): Promise<boolean> {
+  const standing = (await readStandings(tx, organizationId, [agentId])).get(agentId) ?? NO_STANDING
+  if (standing.account === account.iban && standing.bank === account.bank) return false
+  const details = sealStanding(organizationId, { ...standing, account: account.iban, bank: account.bank ?? (standing.account === account.iban ? standing.bank : null) })
+  await tx.mtmPayrollPerson.upsert({ where: { organizationId_agentId: { organizationId, agentId } }, create: { organizationId, agentId, details, updatedBy: by }, update: { details, updatedBy: by } })
+  return true
+}
 export interface PayrollLeaving { id: string; name: string; position: string | null; lastDay: string; /** The order of leaving that carries the settlement; null — the person was closed without one. */ exitId: string | null }
 
 type Away = { leave: Array<PaySpan & { days: Set<string>; whole: number }>; /** Of the year before as well: an illness is counted from its first day, and earlier ones leave the average. */ sick: PaySpan[]; other: Array<PaySpan & { days: Set<string> }>; trip: Array<PaySpan & { days: Set<string> }>; unpaid: Set<string> }

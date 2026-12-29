@@ -12,12 +12,14 @@ import { useLocale, useTranslations } from "next-intl"
 import { ArrowRight, ChevronDown, LayoutGrid, LogOut, Search } from "lucide-react"
 import { formatDate, formatTime } from "@/lib/format-date"
 import { foldText, hoursText, initials, kabinetCall, readStored, RECENT_KEY, store, type KabinetPanel } from "@/components/kabinet/kabinet-api"
-import { AskSection, ClockSection, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
+import { AskSection, ClockSection, dayText, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
 import { ApprovalsSection, ColleaguesSection, TabelSection, TeamLeaveCalendar, TeamTodaySection } from "@/components/kabinet/kabinet-team-sections"
 import { CertificatesSection } from "@/components/kabinet/kabinet-certificates"
 import { PaySection } from "@/components/kabinet/kabinet-pay"
 import { KabinetCodeFlow } from "@/components/kabinet/kabinet-code-flow"
 import { KabinetNewsBlock, NewsSection } from "@/components/kabinet/kabinet-news"
+import { FileView } from "@/components/kabinet/kabinet-file"
+import type { FileTopic } from "@/lib/mtm/file-questions"
 
 export type SectionId = "clock" | "tabel" | "pay" | "leave" | "ask" | "sign" | "docs" | "certificates" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
 type Block = { id: "work" | "papers" | "lead"; sections: SectionId[] }
@@ -50,9 +52,14 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
   const [recent, setRecent] = useState<SectionId[]>([])
   const [now, setNow] = useState(() => new Date())
   const [passwordChanged, setPasswordChanged] = useState(false)
+  // The questions about the person's own file take the whole page: one question at a time, as on a phone.
+  const [filling, setFilling] = useState<{ topic: FileTopic | null } | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
+    // The link HR send opens the questions at once; opened again later it opens the panel.
+    const asked = new URLSearchParams(window.location.search).get("open")
+    if (asked === "file") { setFilling({ topic: null }); window.history.replaceState(null, "", window.location.pathname) }
     const stored = readStored(RECENT_KEY)
     if (stored) setRecent(stored.split(",").filter((id): id is SectionId => id in ICON).slice(0, 3))
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
@@ -92,6 +99,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "sign") return panel.documents.turn ? { text: t("tiles.waiting"), count: panel.documents.turn } : null
     if (id === "docs") return panel.documents.signed ? { text: t("tiles.documents", { count: panel.documents.signed }) } : null
     if (id === "certificates") return panel.certificates?.waiting ? { text: t("tiles.pending", { count: panel.certificates.waiting }), tone: "amber" } : panel.certificates?.ready ? { text: t("tiles.certificatesReady", { count: panel.certificates.ready }) } : null
+    if (id === "me" && panel.fileRequest) return panel.fileRequest.state === "sent" ? { text: t("file.checking") } : { text: t("file.waiting", { count: panel.fileRequest.questions - panel.fileRequest.answered }), tone: "amber" }
     if (id === "me") return panel.file ? panel.file.missing ? { text: t("tiles.fileMissing", { count: panel.file.missing }), tone: "amber" } : { text: t("tiles.fileFull") } : null
     if (id === "tabel") return panel.month ? { text: t("tiles.tabelDays", { count: panel.month.workedDays }) } : null
     // The month whose slip is ready, never the sum: the panel is open on the screen in front of whoever is near.
@@ -134,7 +142,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "sign") return <SignSection onChanged={reload} />
     if (id === "docs") return <DocsSection />
     if (id === "certificates") return <CertificatesSection onChanged={reload} />
-    if (id === "me") return <MeSection panel={panel} />
+    if (id === "me") return <MeSection panel={panel} onFile={(topic) => setFilling({ topic })} />
     return panel.person.phone
       ? passwordChanged
         ? <p className="kb-ok" role="status">{t("account.passwordChanged")}</p>
@@ -206,6 +214,15 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     window.location.assign(`${window.location.pathname}?lang=${language}`)
   }
 
+  const file = panel.fileRequest && panel.fileRequest.state !== "sent" ? panel.fileRequest : null
+  const fileText = !file ? "" : file.state === "returned" ? t("file.hotReturnedText") : file.dueOn ? t("file.hotAskedUntil", { answered: file.answered, total: file.questions, date: dayText(file.dueOn, locale) }) : t("file.hotAskedText", { answered: file.answered, total: file.questions })
+  if (filling) return (
+    <div className="mw-screen kb-screen" data-testid="kabinet-filling"><div className="mw-layer">
+      <header className="mw-bar"><span className="mw-bar-title"><LayoutGrid aria-hidden="true" />{t("file.title")}</span><button type="button" className="mw-bar-close" onClick={() => setFilling(null)}>{t("close")}</button></header>
+      <div className="mw-page kb-file-page"><FileView topic={filling.topic} name={firstName} onChanged={reload} onClose={() => { setFilling(null); reload() }} /></div>
+    </div></div>
+  )
+
   return (
     <div className="mw-screen kb-screen" data-testid="kabinet-panel">
       <div className="mw-layer">
@@ -249,6 +266,11 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
             <section className="mw-block kb-today" data-testid="kabinet-today">
               <div className="mw-cat-head"><h3>{t("today.title")}</h3><span>{dateLine}</span></div>
               <div className="mw-tiles">
+                {file && <button type="button" className="mw-tile kb-today-wide" data-hot onClick={() => setFilling({ topic: null })} data-testid="kabinet-today-file">
+                  <span className="mw-ico"><Icon name="me" /></span>
+                  <span className="mw-tile-text"><span className="mw-tile-name">{file.state === "returned" ? t("file.hotReturned", { count: file.questions }) : t(file.origin === "self" ? "file.hotSelf" : "file.hotAsked")}</span><span className="mw-tile-desc">{fileText}</span></span>
+                  <span className="kb-go">{t(file.answered ? "file.continue" : "file.answer")}<ArrowRight aria-hidden="true" /></span>
+                </button>}
                 <button type="button" className="mw-tile" onClick={() => open("clock", {})} data-testid="kabinet-today-day">
                   <span className="mw-ico"><Icon name="clock" /></span>
                   <span className="mw-tile-text"><span className="mw-tile-name">{dayTile.name}</span><span className="mw-tile-desc">{dayTile.desc}</span></span>

@@ -286,7 +286,8 @@ jobs:
           db=postgresql://postgres:postgres@127.0.0.1:5432/film
           psql "$db" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$db" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
-          [[ "$SECTION" != warehouse && "$SECTION" != accounting ]] || DATABASE_URL="$db" node scripts/help-video/warehouse-film-db.mjs "$SITE_DIR"
+          # The lesson about wages is of the personnel section, and its company keeps books too.
+          [[ "$SECTION" != warehouse && "$SECTION" != accounting && " $LESSONS " != *" personnel-wages "* ]] || DATABASE_URL="$db" node scripts/help-video/warehouse-film-db.mjs "$SITE_DIR"
           secret="$(openssl rand -hex 32)"; password="$(openssl rand -hex 16)"
           echo "::add-mask::$secret"; echo "::add-mask::$password"
           mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/logs"

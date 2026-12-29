@@ -16,26 +16,27 @@ export type { KabinetColleague, KabinetMonth, KabinetMonthDay, KabinetTeamLeave,
 export const KABINET_API = "/api/v1/public/kabinet"
 
 export class KabinetError extends Error {
-  constructor(public readonly code: string, public readonly status: number, public readonly retryAfter: number | null = null) { super(code) }
+  /** `problem` — an answer refused at its field: «numbers.fin:FIN_INVALID». */
+  constructor(public readonly code: string, public readonly status: number, public readonly retryAfter: number | null = null, public readonly problem: string | null = null) { super(code) }
 }
 
-export async function kabinetCall<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function kabinetCall<T>(path: string, init: { method?: string; body?: unknown; /** A photograph goes as a form. */ form?: FormData } = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${KABINET_API}${path}`, {
       method: init.method ?? "GET",
       headers: init.body === undefined ? undefined : { "content-type": "application/json" },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       credentials: "same-origin",
       cache: "no-store",
     })
   } catch {
     throw new KabinetError("KABINET_UNAVAILABLE", 0)
   }
-  const json = (await response.json().catch(() => null)) as { success?: boolean; code?: string; data?: T } | null
+  const json = (await response.json().catch(() => null)) as { success?: boolean; code?: string; problem?: string; data?: T } | null
   if (!response.ok || json?.success === false) {
     const retry = Number(response.headers.get("retry-after"))
-    throw new KabinetError(json?.code ?? (response.status === 401 ? "KABINET_SIGNED_OUT" : "generic"), response.status, Number.isFinite(retry) && retry > 0 ? retry : null)
+    throw new KabinetError(json?.code ?? (response.status === 401 ? "KABINET_SIGNED_OUT" : "generic"), response.status, Number.isFinite(retry) && retry > 0 ? retry : null, json?.problem ?? null)
   }
   return json?.data as T
 }

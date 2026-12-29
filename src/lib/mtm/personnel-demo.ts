@@ -21,13 +21,14 @@ import { meetingSlots } from "@/lib/mtm/hiring"
 import { addCandidate, changeCandidate, readHiringSwitch, saveVacancy, stepCandidate } from "@/lib/mtm/hiring-store"
 import { dossierBody, type EmployeeDossier } from "@/lib/mtm/employee-dossier"
 import { readEmployeeDossierView, saveEmployeeDossier } from "@/lib/mtm/employee-dossier-store"
+import { saveOwnFileAnswer, sendOwnFileAnswers, startOwnFileChange } from "@/lib/mtm/file-requests-store"
 import { changeProperty, issueProperty } from "@/lib/mtm/employee-property-store"
 import { issueLeaveOrder, readLeaveOrders } from "@/lib/mtm/leave-orders"
 import { leaveTimezone, readLeaveFacts, readLeaveHolidays, saveLeaveEntitlement } from "@/lib/mtm/leave-store"
 import { leaveBalance, leaveChargedDates } from "@/lib/mtm/leave-year"
 import {
   demoDossier, demoFirstDay, demoLeaveOpening, demoSomebodyAway, demoWaitingRequest, demoYear, isPersonnelDemoCode, personnelDemoCode, planDemoDay,
-  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CERTIFICATES, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_DEADLINES, PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_VACANCIES, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
+  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_ASKED, PERSONNEL_DEMO_CERTIFICATES, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_DEADLINES, PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_MOVED, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_VACANCIES, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
 } from "@/lib/mtm/personnel-demo-plan"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import { applyMtmWorkdayEvent, WORKFORCE_ATTENDANCE_REVIEW_POLICY_VERSION } from "@/lib/mtm/workday"
@@ -60,7 +61,7 @@ const AHEAD_DAYS = 35
 const WAITING_REQUESTS = 3
 
 type Tx = Prisma.TransactionClient
-type State = { people: string[]; extras: boolean; positions: boolean; exits: boolean; papers: boolean; hiring: string[] | null }
+type State = { people: string[]; extras: boolean; positions: boolean; exits: boolean; papers: boolean; files: boolean; hiring: string[] | null }
 type Card = { id: string; person: DemoPerson }
 export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number; exits: number; papers: number; candidates: number }
 
@@ -77,10 +78,10 @@ const workdayIdOf = (person: DemoPerson, date: string) => `${PERSONNEL_DEMO_PREF
 async function readState(organizationId: string): Promise<State> {
   const row = await prisma.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, select: { value: true } })
   const value = (row?.value ?? {}) as Partial<State>
-  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true, exits: value.exits === true, papers: value.papers === true, hiring: Array.isArray(value.hiring) ? value.hiring.filter((one) => typeof one === "string") : null }
+  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true, exits: value.exits === true, papers: value.papers === true, files: value.files === true, hiring: Array.isArray(value.hiring) ? value.hiring.filter((one) => typeof one === "string") : null }
 }
 async function writeState(organizationId: string, state: State) {
-  const value = { people: state.people, extras: state.extras, positions: state.positions, exits: state.exits, papers: state.papers, ...(state.hiring ? { hiring: state.hiring } : {}) }
+  const value = { people: state.people, extras: state.extras, positions: state.positions, exits: state.exits, papers: state.papers, files: state.files, ...(state.hiring ? { hiring: state.hiring } : {}) }
   await prisma.mtmSetting.upsert({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, create: { organizationId, key: PERSONNEL_DEMO_STATE_KEY, value }, update: { value } })
 }
 
@@ -425,6 +426,19 @@ async function keepMeetingsAhead(clock: Clock, vacancyIds: readonly string[]) {
   await prisma.mtmCandidate.updateMany({ where: { organizationId: clock.organizationId, vacancyId: { in: [...vacancyIds] }, vacancy: { closedAt: null }, stage: "meet", rejectedAt: null, meetToldAt: { not: null }, meetAt: { lt: new Date(clock.now.getTime() - 86_400_000) } }, data: { meetAt: localDateTimeToUtc(meetingSlots(clock.today)[0], clock.timezone), meetToldAt: clock.now } })
 }
 
+/** «Şəxsi işlər»: one person has moved and waits for HR to look, another is asked for the account the salary goes to. Nobody is told. */
+async function ensureFileRequests(actor: AttendanceReviewer, clock: Clock, cards: readonly Card[]) {
+  const { organizationId } = actor, idOf = (key: string) => cards.find((card) => card.person.key === key)?.id, moved = idOf(PERSONNEL_DEMO_MOVED.key), asked = idOf(PERSONNEL_DEMO_ASKED)
+  if (moved && !(await prisma.mtmFileRequest.count({ where: { organizationId, agentId: moved } }))) {
+    const self = { organizationId, agentId: moved, role: "EMPLOYEE" }
+    await startOwnFileChange(self, { topic: "address" }, clock.now)
+    await saveOwnFileAnswer(self, { question: "address", value: { registered: PERSONNEL_DEMO_MOVED.address, same: true } }, clock.now)
+    await sendOwnFileAnswers(self, clock.now, { quiet: true })
+  }
+  if (asked && !(await prisma.mtmFileRequest.count({ where: { organizationId, agentId: asked } })))
+    await prisma.mtmFileRequest.create({ data: { organizationId, agentId: asked, origin: "hr", createdBy: actor.userId, asked: ["account"], questions: ["account"], remindedAt: clock.now } })
+}
+
 export async function fillPersonnelDemo(organizationId: string, now: Date = new Date()): Promise<PersonnelDemoResult> {
   const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0, exits: 0, papers: 0, candidates: 0 }
   if (!(await readAttendanceFeature(prisma, organizationId))) return { ...result, state: "off" }
@@ -467,6 +481,11 @@ export async function fillPersonnelDemo(organizationId: string, now: Date = new 
     state.papers = true
     await writeState(organizationId, state)
     result.papers = await ensurePapers(actor, clock, cards)
+  }
+  if (!state.files && cards.length) {
+    state.files = true
+    await writeState(organizationId, state)
+    await ensureFileRequests(actor, clock, cards)
   }
   if (!state.hiring && cards.length && (await readHiringSwitch(prisma, organizationId))) {
     state.hiring = []

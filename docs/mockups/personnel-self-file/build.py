@@ -1,0 +1,18 @@
+# python3 build.py: src.html + the product's own drawings -> index.html
+import pathlib, re
+here = pathlib.Path(__file__).parent; icons = here.parents[2] / "public/icons"
+USED = {"team": "kabinet/colleagues", "me": "kabinet/me", "home": "kabinet/home", "edu": "kabinet/education", "ask": "kabinet/ask", "leave": "kabinet/leave", "signed": "documents/signed", "wait": "documents/waiting", "day": "documents/deadline", "archive": "documents/archive", "contract": "documents/contract", "salary": "documents/salary", "add": "documents/add", "time": "kabinet/clock"}
+OWN = {
+  "idc": '<rect x="3" y="9" width="42" height="30" rx="6" fill="#2F6FED"/><path d="M3 15a6 6 0 0 1 6-6h30a6 6 0 0 1 6 6v2H3z" fill="#12355B"/><rect x="8" y="21" width="12" height="13" rx="2.500" fill="#fff"/><circle cx="14" cy="25.500" r="2.600" fill="#F26B1D"/><path d="M9.500 34c0-3 2-4.500 4.500-4.500s4.500 1.500 4.500 4.500z" fill="#F26B1D"/><g fill="#fff"><rect x="24" y="22" width="16" height="3" rx="1.500"/><rect x="24" y="28" width="11" height="3" rx="1.500" opacity=".75"/></g>',
+  "cam": '<path d="M5 17a5 5 0 0 1 5-5h5l3-4h12l3 4h5a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" fill="#12355B"/><circle cx="24" cy="25" r="9.500" fill="#fff"/><circle cx="24" cy="25" r="6.500" fill="#56B4F5"/><circle cx="21.500" cy="22.500" r="2" fill="#fff"/><circle cx="37.500" cy="18" r="2" fill="#FFB020"/>',
+  "sos": '<circle cx="24" cy="24" r="20" fill="#E5484D"/><path d="M16.5 14c-3 3.600-.5 10 4.500 14.800s10.800 7 14 3.800c1.300-1.300.7-2.500-.8-3.200l-4-1.900c-1.100-.5-1.900 0-2.900 1.200-3.200-1.200-6-4-7.300-7.200 1.200-1 1.700-1.700 1.100-2.900l-1.900-3.900c-.7-1.300-2-1.500-2.700-.7z" fill="#fff"/><path d="M32 11v8M28 15h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  "family": '<circle cx="15" cy="14" r="7" fill="#F26B1D"/><path d="M3 38c0-9 5-14 12-14s12 5 12 14z" fill="#FFB020"/><circle cx="34" cy="16" r="6.500" fill="#8B5CF6"/><path d="M23 38c0-8.500 4.500-13 11-13s11 4.500 11 13z" fill="#C4B0FA"/><circle cx="24.500" cy="28" r="5" fill="#12355B"/><path d="M15.500 43c0-6 3.500-9 9-9s9 3 9 9z" fill="#56B4F5"/>',
+  "bank": '<path d="M4 18L24 6l20 12v4H4z" fill="#12355B"/><g fill="#56B4F5"><rect x="9" y="24" width="6" height="12"/><rect x="21" y="24" width="6" height="12"/><rect x="33" y="24" width="6" height="12"/></g><rect x="4" y="37" width="40" height="6" rx="2" fill="#12355B"/><circle cx="24" cy="15" r="3" fill="#FFB020"/>',
+  "mil": '<path d="M24 4l17 6v13c0 10-7 17-17 21C14 40 7 33 7 23V10z" fill="#4D7C4A"/><path d="M24 4v40C14 40 7 33 7 23V10z" fill="#6BA067"/><path d="M24 14l3 6.200 6.800 1-4.900 4.700 1.200 6.700L24 29.400l-6.100 3.200 1.200-6.700-4.900-4.700 6.800-1z" fill="#FFD25E"/>',
+  "send": '<path d="M4 23L44 6l-9 36-12-10z" fill="#56B4F5"/><path d="M44 6L23 32l-3 10-3-13z" fill="#12355B"/><path d="M4 23L44 6 17 29z" fill="#BFE3FB"/>',
+  "check": '<rect x="7" y="7" width="34" height="36" rx="6" fill="#FFB020"/><rect x="12" y="13" width="24" height="25" rx="3" fill="#fff"/><rect x="17" y="4" width="14" height="8" rx="3" fill="#12355B"/><path d="M17 25.500l5 5 9.500-10.500" fill="none" stroke="#17A673" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+}
+inner = lambda s: re.sub(r"^<svg[^>]*>|</svg>\s*$", "", s.strip())
+sprite = "".join(f'<symbol id="i-{k}" viewBox="0 0 48 48">{body}</symbol>' for k, body in [*((k, inner((icons / f"{p}.svg").read_text())) for k, p in USED.items()), *OWN.items()])
+(here / "index.html").write_text((here / "src.html").read_text().replace("@@SPRITE@@", sprite))
+print(len((here / "index.html").read_text()))
