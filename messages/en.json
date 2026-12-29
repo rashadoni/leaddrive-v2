@@ -14981,6 +14981,30 @@
     "leaveConfirm": "Discard"
   },
   "mtmAgentSection": {
+    "today": {
+      "title": "Today",
+      "dayActive": "Day started at {time}",
+      "dayPaused": "On a break · day started at {time}",
+      "dayClosed": "Day over · {from}–{to}",
+      "dayNotStarted": "Day not started yet",
+      "plan": "Plan",
+      "noPlan": "no route",
+      "visits": "Visits",
+      "unplanned": "{count} off the plan",
+      "week": "Visits this week",
+      "signal": "Last signal",
+      "noSignal": "no signal",
+      "signalMinutes": "{count} min ago",
+      "signalHours": "{count} h ago",
+      "signalDays": "{count} d ago",
+      "openWeek": "Open the week on the Panel",
+      "hint": {
+        "plan": "Stops of today's route visited / stops planned.",
+        "visits": "Visits finished today; off the plan — to a client not on the route.",
+        "week": "Visits this week so far. Plan: {planned} stops, {actual} done; days worked: {days}.",
+        "signal": "When the phone last sent its position. Coloured when the day is on and nothing came for over an hour."
+      }
+    },
     "hint": {
       "sectionMap": "Show this employee on the live map — where they are now.",
       "sectionHistory": "Where the employee was during the day: path on the map, stops and visits in time order. Today opens first.",

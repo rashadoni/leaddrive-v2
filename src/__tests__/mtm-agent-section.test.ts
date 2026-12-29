@@ -178,6 +178,15 @@ function stubServer() {
     if (path === "/api/v1/mtm/contacts/facets") {
       return json({ success: true, data: { specialtyCodes: [], profiles: [], qualificationCategories: [], regions: [], administrativeDistricts: [], localities: [], cityDistricts: [], organizationKinds: [], objectTypes: [], asOf: "2026-10-02" } })
     }
+    // The Panel's week of one employee, which the card's «Bu gün» reads.
+    if (path === "/api/v1/mtm/week") return json({ success: true, data: {
+      today: "2026-10-02",
+      days: [
+        { date: "2026-10-01", isToday: false, summary: { plannedStops: 6, actualStops: 6, visits: 6, unplannedVisits: 0 }, workday: { state: "CLOSED", startedAt: "2026-10-01T05:00:00Z", completedAt: "2026-10-01T14:00:00Z" } },
+        { date: "2026-10-02", isToday: true, summary: { plannedStops: 8, actualStops: 3, visits: 4, unplannedVisits: 1 }, workday: { state: "ACTIVE", startedAt: "2026-10-02T05:05:00Z", completedAt: null } },
+      ],
+      gps: { recordedAt: new Date(Date.now() - 20 * 60_000).toISOString(), freshness: "ONLINE" },
+    } })
     if (path === "/api/v1/mtm/contacts/views") return json({ success: true, data: { views: [] } })
     if (path === "/api/v1/mtm/contacts") {
       const owner = params.get("ownerAgentId")
@@ -362,6 +371,20 @@ describe("an employee's own section", () => {
     expect(container.querySelector("[data-testid='mtm-contact-owner']")).toBeNull()
     expect(calls.some((call) => call.url.startsWith("/api/v1/mtm/contacts/views"))).toBe(false)
     expect(navigation.replace).not.toHaveBeenCalled()
+  })
+
+  // Audit 2026-12-28: the card showed no day, plan, visits or last signal — what a manager opens it for.
+  it("says how the employee's day goes: the plan, the visits, the week and the last signal", async () => {
+    const { container } = await openSection()
+    await until(() => container.querySelector("[data-testid='mtm-agent-today']") !== null, "the day block")
+    const today = words<Record<string, string>>("az", "mtmAgentSection.today")
+    const text = (id: string) => container.querySelector(`[data-testid='${id}']`)?.textContent ?? ""
+    expect(text("mtm-agent-today-plan")).toContain("3/8")
+    expect(text("mtm-agent-today-visits")).toContain(fill(today.unplanned, { count: 1 }))
+    expect(text("mtm-agent-today-week")).toContain("10")
+    expect(text("mtm-agent-today-signal")).toContain(fill(today.signalMinutes, { count: 20 }))
+    expect(container.querySelector("[data-testid='mtm-agent-today-open-week']")?.getAttribute("href")).toBe(`/mtm?weekAgentId=${ANAR.id}`)
+    expect(calls.some((call) => call.url.startsWith(`/api/v1/mtm/week?agentId=${ANAR.id}`))).toBe(true)
   })
 
   it("detaches a ticked client from the employee", async () => {
