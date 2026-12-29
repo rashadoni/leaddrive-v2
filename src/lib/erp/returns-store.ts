@@ -39,9 +39,9 @@ const isoDay = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : 
 
 interface SourceHead {
   id: string; kind: "sale" | "receipt"; operation: string | null; number: string; date: Date; state: DocumentState; legalEntityId: string; counterpartyId: string | null; contractId: string | null; warehouseId: string | null
-  priceMode: PriceMode; incomingNumber: string; incomingDate: Date | null; currency: string
+  priceMode: PriceMode; incomingNumber: string; incomingDate: Date | null; currency: string; vatInCost: boolean
 }
-const SOURCE = { currency: true, id: true, kind: true, operation: true, number: true, date: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, warehouseId: true, priceMode: true, incomingNumber: true, incomingDate: true } as const
+const SOURCE = { vatInCost: true, currency: true, id: true, kind: true, operation: true, number: true, date: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, warehouseId: true, priceMode: true, incomingNumber: true, incomingDate: true } as const
 async function sourceOf(db: Tx, orgId: string, kind: ReturnKind, id: string): Promise<SourceHead> {
   const row: SourceHead | null = await db.erpDocument.findFirst({ where: { organizationId: orgId, id, kind: RETURN_FORMS[kind].source }, select: SOURCE })
   // An act of services brought no goods: there is nothing to return of it.
@@ -117,6 +117,8 @@ export interface ReturnSource {
   document: { id: string; kind: "sale" | "receipt"; number: string; date: string; incomingNumber: string; incomingDate: string | null }
   legalEntityId: string; legalEntityName: string; counterpartyId: string; counterpartyName: string; contractId: string; contractName: string
   warehouseId: string | null; warehouses: { id: string; name: string }[]; priceMode: PriceMode; lines: ReturnGoods[]
+  /** The invoice has its VAT in the cost: nothing of it is restored, and no account is asked for (rule A-13). */
+  vatInCost: boolean
   /** What is still to be paid of the invoice, without this document. */
   debt: string
   /** The VAT of the supplier's invoice that is in the budget already (rule B-475). */
@@ -158,7 +160,7 @@ export async function readReturnSource(orgId: string, kind: ReturnKind, sourceId
   return {
     kind, now, document: { id: source.id, kind: source.kind, number: source.number, date: wallClock(source.date), incomingNumber: source.incomingNumber, incomingDate: isoDay(source.incomingDate) },
     legalEntityId: source.legalEntityId, legalEntityName: entity?.name ?? "", counterpartyId: source.counterpartyId ?? "", counterpartyName: party?.name ?? "", contractId: source.contractId ?? "", contractName: contracts[0]?.name ?? "",
-    warehouseId, warehouses, priceMode: source.priceMode, debt, vatTaken: money(taken?.vat), split: mode?.split === true, vatAccounts: chart.filter((one) => one.code.startsWith("241.") && !groups.has(one.code)).map(({ code, name }) => ({ code, name })),
+    warehouseId, warehouses, priceMode: source.priceMode, debt, vatTaken: money(taken?.vat), split: mode?.split === true, vatInCost: source.vatInCost, vatAccounts: chart.filter((one) => one.code.startsWith("241.") && !groups.has(one.code)).map(({ code, name }) => ({ code, name })),
     lines: lines.map((line) => ({
       ...line, itemName: product.get(line.itemId)?.name ?? "", unit: product.get(line.itemId)?.unit ?? "", stock: leaves ? stock.get(line.itemId) ?? "0.000" : null,
       batches: (layers.get(line.itemId) ?? []).flatMap((one: { layerId: string; quantity: bigint }) => { const from = paper.get(one.layerId); return from ? [{ number: from.number, date: wallClock(from.date), quantity: fromUnits(one.quantity, SCALE.quantity) }] : [] }),
@@ -324,7 +326,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: ReturnKin
   const rows = await rowsOf(tx, orgId, [id])
   if (!rows.length) throw new ErpRefusal("REQUIRED", 400, { field: "lines" })
   // «Поле «Счёт НДС» не заполнено» (rule V-04a): nothing puts it there but the accountant.
-  if (goods && !head.vatAccount) throw new ErpRefusal("REQUIRED", 400, { field: "vatAccount" })
+  if (goods && !head.vatAccount && !source.vatInCost) throw new ErpRefusal("REQUIRED", 400, { field: "vatAccount" })
   const standing = new Map((await standingLines(tx, orgId, source.id, id)).map((line) => [line.lineNo, line]))
   if (goods) for (const row of rows) {
     const left = standing.get(row.sourceLineNo ?? 0)?.quantity ?? "0.000"
@@ -332,7 +334,8 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: ReturnKin
   }
   const lines = rows.map((row) => {
     const after = sums(row), before = beforeOf(row)
-    const tax = units(money(after.vat)) - (before ? units(money(before.vat)) : 0n)
+    // Bought with the VAT in the cost, it goes back with it: there is no VAT to restore (rule A-13).
+    const tax = source.vatInCost ? 0n : units(money(after.vat)) - (before ? units(money(before.vat)) : 0n)
     const total = units(after.total) - (before ? units(before.total) : 0n)
     return { itemId: row.itemId, quantity: decimal(row.quantity, SCALE.quantity), vatRate: row.vatRate, vat: fromUnits(tax, SCALE.money), net: fromUnits(total - tax, SCALE.money) }
   })

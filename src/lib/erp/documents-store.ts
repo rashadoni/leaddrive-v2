@@ -24,7 +24,7 @@ import { takeAdvances, type AdvanceMode, type TakenAdvance } from "@/lib/erp/adv
 import { advancesAt, NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney, type AdvancesTaken } from "@/lib/erp/money-books"
 import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { namesAccount } from "@/lib/erp/account-rules"
-import { saleVatMode } from "@/lib/erp/accounting-settings-store"
+import { isVatExempt, saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, type VatRate } from "@/lib/erp/nomenclature"
 import { pricesFor, salePrices } from "@/lib/erp/prices-store"
 import { ratesOn } from "@/lib/erp/vat-rates-on"
@@ -120,6 +120,8 @@ export interface DocumentHead {
   /** «Подписан» of a sale, «Оригинал получен» of a receipt (rule E-08). */
   signed: boolean
   originalReceived: boolean
+  /** «ƏDV qiymətə daxil et»: the VAT of a receipt lies in the cost of what was bought (rule A-13). */
+  vatInCost: boolean
   /** The currency of its contract, the rate it stands at, and its sum in currency (rule D-13.3); of manats — "AZN", "1.000000" and nothing. */
   currency: string
   rate: string
@@ -199,6 +201,11 @@ async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<strin
 
 interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null; currencyPrice?: string; currencyAmount?: string }
 
+/** The rate an item stands with in a new line: its own — or «ƏDV-siz» in a sale of a company that pays no VAT on this day (rule A-13). */
+async function ratesFor(orgId: string, kind: DocumentKind, legalEntityId: string, itemIds: readonly string[], day: string): Promise<Map<string, VatRate>> {
+  if (kind === "sale" && legalEntityId && (await isVatExempt(prisma, orgId, legalEntityId, day))) return new Map(itemIds.map((id) => [id, "none"]))
+  return ratesOn(orgId, [...itemIds], day)
+}
 const priced = (price: string | number | undefined) => price !== undefined && String(price).trim() !== ""
 /** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
 async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, mode: PriceMode): Promise<CountedLine[]> {
@@ -210,7 +217,7 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
   // A line of a stocktaking that came without «Кол-во учет» takes it from the books at the document's date (rule B-432).
   const place = { legalEntityId: input.legalEntityId, warehouseId: input.warehouseId ?? "", at: date }
   const [items, rates, warehouses, held] = await Promise.all([
-    itemsOf(orgId, itemIds), LINE_FORM[kind] === "vat" ? ratesOn(orgId, itemIds, day) : new Map<string, VatRate>(),
+    itemsOf(orgId, itemIds), LINE_FORM[kind] === "vat" ? ratesFor(orgId, kind, input.legalEntityId, itemIds, day) : new Map<string, VatRate>(),
     ownWarehouse ? warehouseNames(orgId, ids(input.lines.map((line) => line.warehouseId ?? null))) : new Map<string, string>(),
     counting && place.warehouseId ? stockByAccount(orgId, place, [...new Set(itemIds)]) : [],
   ])
@@ -353,7 +360,7 @@ interface HeadRow {
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null; contractId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
-  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown; billId: string | null
+  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; vatInCost: boolean; eqaimeId: string | null; eqaimeLines: unknown; billId: string | null
   dueDate: Date | null; dueByHand: boolean; advanceMode: AdvanceMode; currency: string; rate: unknown; rateByHand: boolean; currencyAmount: unknown
 }
 interface LineRow {
@@ -363,7 +370,7 @@ interface LineRow {
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
 /** A line without its VAT, both to the kopeck: what its goods cost. */
-const netOf = (line: { total: unknown; vat: unknown }) => fromUnits(toUnits(String(line.total), SCALE.money) - toUnits(decimal(line.vat, SCALE.lineVat), SCALE.money), SCALE.money)
+const netOf = (line: { total: unknown; vat: unknown }, /** The VAT stays in it (rule A-13). */ whole = false) => fromUnits(toUnits(String(line.total), SCALE.money) - (whole ? 0n : toUnits(decimal(line.vat, SCALE.lineVat), SCALE.money)), SCALE.money)
 
 function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>, warehouses: Map<string, string> = new Map(), costItems: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
   return rows.map((row) => {
@@ -409,7 +416,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     dueDate: hasTerm(row.kind as DocumentKind) ? dayOf(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null, dueByHand: row.dueByHand, advanceMode: row.advanceMode,
     basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? row.otherIncomeId ?? "",
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
-    signed: row.signed, originalReceived: row.originalReceived,
+    signed: row.signed, originalReceived: row.originalReceived, vatInCost: row.vatInCost,
     currency: row.currency, rate: decimal(row.rate, RATE_SCALE), rateByHand: row.rateByHand, currencyTotal: isForeign(row.currency) ? decimal(row.currencyAmount, SCALE.money) : null,
   }
 }
@@ -567,7 +574,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     services && asked.billId ? fillFromBill(orgId, asked.billId) : null,
     kind === "sale" && asked.reservationId ? readSaleOf(orgId, asked.reservationId) : null,
   ])
-  const kept = promised ? await saleLines(orgId, promised.lines, date, promised.counterpartyId) : null
+  const kept = promised ? await saleLines(orgId, promised.place.legalEntityId, promised.lines, date, promised.counterpartyId) : null
   const warehouseId = services ? null : promised?.place.warehouseId ?? warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
     legalEntityId: promised?.place.legalEntityId ?? received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: promised ? "on_top" : received?.priceMode ?? filled?.priceMode ?? priceMode,
@@ -581,9 +588,9 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
 }
 
 /** The goods kept for a customer as the lines of a sale: at the price the deal or the quote named, else at the one of the item's card (card 047f). */
-async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string, counterpartyId: string): Promise<FilledLine[]> {
+async function saleLines(orgId: string, legalEntityId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string, counterpartyId: string): Promise<FilledLine[]> {
   const ids = lines.map((line) => line.itemId)
-  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), salePrices(orgId, ids, { counterpartyId, day: date.slice(0, 10) })])
+  const [rates, prices] = await Promise.all([ratesFor(orgId, "sale", legalEntityId, ids, date.slice(0, 10)), salePrices(orgId, ids, { counterpartyId, day: date.slice(0, 10) })])
   return lines.map((line) => ({ itemId: line.itemId, itemName: line.name, unit: line.unit, quantity: line.quantity, price: line.price ?? prices.get(line.itemId) ?? "", vatRate: rates.get(line.itemId) ?? "18" }))
 }
 
@@ -659,7 +666,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   const foreign = kind === "receipt" && isForeign(head.currency)
   const advances = party && hasTerm(kind) && !foreign ? await advancesOf(tx, orgId, side, { ...party, number: head.number }, head.advanceMode, fromUnits(summed.reduce((sum, line) => sum + toUnits(line.total, SCALE.money), 0n), SCALE.money)) : undefined
   const money = party && foreign ? await receiptInCurrency(tx, orgId, head, party, summed.map((line, index) => ({ itemId: line.itemId, amount: line.total, currencyAmount: decimal(lines[index].currencyAmount, SCALE.money), cost: line.cost })))
-    : party && kind === "receipt" ? purchaseMoney(party, summed, advances)
+    : party && kind === "receipt" ? purchaseMoney(party, summed, advances, head.vatInCost)
     : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)), advances)
       : NO_MONEY
   /** The account the document names for the other side: its own, a line's with the tick, 000 for an opening stock. */
@@ -671,7 +678,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now, money, {
     document: { id, kind, legalEntityId: head.legalEntityId, date },
     // Without VAT: «Сумма» of a receipt less its VAT, «Сумма» of what was found, «Стоимость» of the opening stock.
-    lines: services ? [] : lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line), ...placeOf(line) })),
+    lines: services ? [] : lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line, head.vatInCost), ...placeOf(line) })),
   })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
@@ -816,6 +823,8 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     ...(kind === "sale" && input.signed !== undefined ? { signed: input.signed } : {}),
     ...(kind === "receipt" && input.originalReceived !== undefined ? { originalReceived: input.originalReceived } : {}),
     ...(hasTerm(kind) && input.advanceMode !== undefined ? { advanceMode: input.advanceMode } : {}),
+    // In currency there is no VAT on the invoice: nothing to put anywhere.
+    ...(kind !== "receipt" ? {} : terms ? { vatInCost: false } : input.vatInCost !== undefined ? { vatInCost: input.vatInCost } : id ? {} : { vatInCost: await isVatExempt(prisma, orgId, input.legalEntityId, date.slice(0, 10)) }),
   }
   const named = hasTerm(kind) && input.advanceMode !== undefined ? (input.advanceMode === "document" ? input.advances ?? [] : []) : null
   await checkNamed(orgId, named ?? [], id)
@@ -1016,7 +1025,7 @@ export async function pickItems(orgId: string, kind: DocumentKind, place: { lega
   const ids = found.map((row) => row.id)
   const [stock, rates, prices] = await Promise.all([
     stockOn(prisma, orgId, place, ids),
-    ratesOn(orgId, ids, place.at.slice(0, 10)),
+    ratesFor(orgId, kind, place.legalEntityId, ids, place.at.slice(0, 10)),
     pricesFor(orgId, kind, ids, seesCost, { day: place.at.slice(0, 10), legalEntityId: place.legalEntityId }),
   ])
   return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))

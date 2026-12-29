@@ -111,20 +111,22 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
     if (amount !== 0n || vat !== 0n) made.push({ legalEntityId, side, counterpartyId, settlementDocumentId: documentId, event, date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(vat, SCALE.money) })
   }
   const left = new Map([...open].map(([id, one]) => [id, { net: above(toMoney(one.net)), vat: above(toMoney(one.vat)) }]))
+  /** Of an invoice whose VAT lies in the cost the money is one sum: nothing of it waits for the offset (rule A-13). */
+  const whole = (id: string | null | undefined) => side === "purchase" && Boolean(id && open.get(id)?.inCost)
   for (const [index, line] of asked.lines.entries()) {
     const parts = repaid.filter((one) => one.line === index)
     // «Это оплата НДС»: with the supplier the whole payment is VAT; the register of the offsets does not hear of it (rules D-31, D-26v).
     const shares = operation === "supplier_payment" && asked.vatPayment ? parts.map((one) => positive(one.amount)) : vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => positive(one.amount)))
     if (back) {
       // What was settled is open again, on the document it was settled by.
-      parts.forEach((part, at) => say(side === "sale" ? "paid" : "settled", part.documentId ?? asked.id, toMoney(shares[at]) - toMoney(positive(part.amount)), -toMoney(shares[at])))
+      parts.forEach((part, at) => { const vat = whole(part.documentId) ? 0n : toMoney(shares[at]); say(side === "sale" ? "paid" : "settled", part.documentId ?? asked.id, vat - toMoney(positive(part.amount)), -vat) })
       // In the register of the offsets the money of a return stands with a minus on the return, whether the supplier owed it or not (rule D-19a).
       const claim = line.settlementDocumentId ?? parts.find((part) => claims.includes(part.documentId ?? ""))?.documentId ?? ""
-      if (kind === "bank_in" && claims.includes(claim)) { const taken = toMoney(vatInside(line.amount, line.vatRate)); say("paid", claim, taken - toMoney(line.amount), -taken) }
+      if (kind === "bank_in" && claims.includes(claim)) { const taken = whole(claim) ? 0n : toMoney(vatInside(line.amount, line.vatRate)); say("paid", claim, taken - toMoney(line.amount), -taken) }
       continue
     }
     parts.forEach((part, at) => {
-      const sum = toMoney(positive(part.amount)), vat = toMoney(shares[at]), net = sum - vat
+      const sum = toMoney(positive(part.amount)), vat = whole(part.documentId) ? 0n : toMoney(shares[at]), net = sum - vat
       const invoice = part.debtKind === "debt" && part.documentId ? left.get(part.documentId) : undefined
       const onVat = invoice ? least(vat, invoice.vat) : 0n, onNet = invoice ? least(net, invoice.net) : 0n
       const settled = side === "sale" ? "paid" : "settled"
@@ -135,7 +137,7 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
       }
       say(settled, asked.id, net - onNet, vat - onVat)
       if (side === "purchase" && kind === "bank_out" && part.debtKind === "debt" && part.documentId) {
-        const taken = toMoney(vatInside(positive(part.amount), line.vatRate))
+        const taken = whole(part.documentId) ? 0n : toMoney(vatInside(positive(part.amount), line.vatRate))
         say("paid", part.documentId, sum - taken, taken)
       }
     })

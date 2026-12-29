@@ -409,7 +409,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
   // Money for goods we returned stands on «Претензии», whether the payment was made from the return or found it by itself (rule D-19).
   const claims: { id: string }[] = head.operation === "supplier_refund" ? await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: "supplier_return", id: { in: [...new Set([...invoices, ...lines.flatMap((line) => line.settlementDocumentId ?? [])])] } }, select: { id: true } }) : []
   const facts = paymentFacts(asked, repaid, mode, new Set(claims.map((one) => one.id)))
-  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, invoices, place.side === "customer" ? "sale" : "purchase", id), claims.map((one) => one.id))
+  const vat = paymentVat({ ...asked, counterpartyId: place.counterpartyId }, repaid, mode, await openVatOf(tx, orgId, [...new Set([...invoices, ...claims.map((one) => one.id)])], place.side === "customer" ? "sale" : "purchase", id), claims.map((one) => one.id))
   const said: MoneyLines = { ...NO_MONEY, facts, settlements, vat, cash }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })

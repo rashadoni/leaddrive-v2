@@ -121,6 +121,8 @@ export function purchaseMoney(
   head: InvoiceHead,
   lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string; /** «Счёт затрат» of a service and its article. */ cost?: { account: string; costItemId: string } }[],
   advances: AdvancesTaken = NO_ADVANCES,
+  /** «ƏDV dəyərə daxil» (rule A-13): the goods take the whole sum and nothing waits for the offset; the settlements still know the VAT the supplier asked for. */
+  vatInCost = false,
 ): MoneyLines {
   const { legalEntityId, counterpartyId, date } = head
   let goods = 0n
@@ -131,20 +133,22 @@ export function purchaseMoney(
     goods += net
     vat += tax
     const fact = (kind: FactKind, units: bigint, more: Partial<FactLine> = {}): FactLine[] => (units === 0n ? [] : [factOf({ legalEntityId, kind, date, itemId: line.itemId, amount: fromUnits(units, SCALE.money), ...more })])
-    return [...(line.cost ? fact("purchase.service", net, line.cost) : fact("purchase.goods", net)), ...fact("purchase.vat", tax)]
+    const cost = vatInCost ? net + tax : net
+    return [...(line.cost ? fact("purchase.service", cost, line.cost) : fact("purchase.goods", cost)), ...(vatInCost ? [] : fact("purchase.vat", tax))]
   })
   // A receipt written without prices has goods and no debt yet: the accountant puts the prices, and the books follow.
   if (goods + vat === 0n) return NO_MONEY
   const offset = offsetOf(head, "supplier", advances.taken)
   // «Начислено» of a supplier's invoice stands on it whole (rule P-02); what was settled ahead moves from the payment onto the invoice.
   const moved = divideByAdvances(fromUnits(goods, SCALE.money), fromUnits(vat, SCALE.money), advances.vat).onAdvances
+  const movedNet = sumOf(moved.map((one) => one.net)), movedVat = sumOf(moved.map((one) => one.vat))
   const settled = (settlementDocumentId: string, amount: bigint, tax: bigint): VatLine => ({ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId, event: "settled", date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(tax, SCALE.money) })
   return {
     ...NO_MONEY, facts: [...facts, ...offset.facts],
     settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(goods + vat, SCALE.money) }],
-    vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(goods, SCALE.money), vat: fromUnits(vat, SCALE.money) },
-      ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
-      ...paidByAdvance(head, head.id, advances.taken)],
+    vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(vatInCost ? goods + vat : goods, SCALE.money), vat: fromUnits(vatInCost ? 0n : vat, SCALE.money) },
+      ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, vatInCost ? movedNet + movedVat : movedNet, vatInCost ? 0n : movedVat),
+      ...(vatInCost ? [] : paidByAdvance(head, head.id, advances.taken))],
   }
 }
 
@@ -153,7 +157,7 @@ export function purchaseMoney(
  * What is paid at the border is owed on 538.01, where everything between us and the customs runs under one contract, and its VAT is off the budget the same moment: the register of invoices
  * hears of a sum without VAT.
  */
-export function landedMoney(head: InvoiceHead & { sourceId: string; /** Paid at the border: the accounts of the debt and of its VAT. */ border: { account: string; vatAccount: string } | null }, goods: readonly { itemId: string; amount: string }[], vat: string, advances: AdvancesTaken = NO_ADVANCES): MoneyLines {
+export function landedMoney(head: InvoiceHead & { sourceId: string; /** Its VAT is in the sums of the goods already (rule A-13). */ vatInCost?: boolean; /** Paid at the border: the accounts of the debt and of its VAT. */ border: { account: string; vatAccount: string } | null }, goods: readonly { itemId: string; amount: string }[], vat: string, advances: AdvancesTaken = NO_ADVANCES): MoneyLines {
   const { legalEntityId, counterpartyId, date, border } = head
   const cost = sumOf(goods.map((one) => one.amount)), tax = toUnits(vat, SCALE.money)
   if (cost + tax === 0n) return NO_MONEY
@@ -170,7 +174,7 @@ export function landedMoney(head: InvoiceHead & { sourceId: string; /** Paid at 
     ...NO_MONEY, facts: [...facts, ...offset.facts],
     settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(cost + tax, SCALE.money) }],
     vat: [line(head.id, "charged", charged.net, charged.vat), ...moved.map((one) => line(one.documentId, "settled", -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), line(head.id, "settled", sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
-      ...paidByAdvance(head, head.id, advances.taken)],
+      ...(head.vatInCost ? [] : paidByAdvance(head, head.id, advances.taken))],
   }
 }
 
@@ -383,15 +387,26 @@ export async function bankRatesOf(tx: Tx, orgId: string, payments: readonly { do
   return found
 }
 
+/** Which of these papers of a supplier have their VAT in the cost: a receipt, a bill of a carrier, and what was returned or corrected of such a receipt (rule A-13). */
+export async function withVatInCost(tx: Tx, orgId: string, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const rows = (await tx.$queryRaw`
+    SELECT d."id" FROM "erp_documents" d LEFT JOIN "erp_documents" b ON b."organizationId" = d."organizationId" AND b."id" = d."basedOnId" AND d."kind" IN ('supplier_return', 'receipt_correction')
+     WHERE d."organizationId" = ${orgId} AND d."id" IN (${Prisma.join([...ids])}) AND (d."vatInCost" OR COALESCE(b."vatInCost", false))`) as { id: string }[]
+  return new Set(rows.map((row) => row.id))
+}
 /** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */
-export interface OpenVat { net: string; vat: string }
+export interface OpenVat { net: string; vat: string; /** Its VAT lies in the cost (rule A-13): a payment of it settles one sum. */ inCost?: boolean }
 export async function openVatOf(tx: Tx, orgId: string, documentIds: readonly string[], side: VatLine["side"], without: string): Promise<Map<string, OpenVat>> {
   if (!documentIds.length) return new Map()
   const rows = (await tx.$queryRaw`
     SELECT "settlementDocumentId" AS "id", SUM(CASE "event" WHEN 'charged' THEN "amount" ELSE -"amount" END)::text AS "net", SUM(CASE "event" WHEN 'charged' THEN "vat" ELSE -"vat" END)::text AS "vat"
       FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "event" IN ('charged', ${side === "sale" ? "paid" : "settled"}) AND "settlementDocumentId" IN (${Prisma.join([...documentIds])}) AND "documentId" <> ${without}
      GROUP BY 1`) as ({ id: string } & OpenVat)[]
-  return new Map(rows.map(({ id, net, vat }) => [id, { net, vat }]))
+  const inCost = side === "sale" ? new Set<string>() : await withVatInCost(tx, orgId, documentIds)
+  const found = new Map<string, OpenVat>(rows.map(({ id, net, vat }) => [id, { net, vat, ...(inCost.has(id) ? { inCost: true } : {}) }]))
+  for (const id of inCost) if (!found.has(id)) found.set(id, { net: "0", vat: "0", inCost: true })
+  return found
 }
 
 /** The four numbers of an invoice, a supplier's or our own (rules P-02, C-03): «начислено» and «оплачено», each without VAT and its VAT. */

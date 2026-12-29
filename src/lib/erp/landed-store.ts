@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
+import { isVatExempt, vatHistories } from "@/lib/erp/accounting-settings-store"
 import { takeAdvances } from "@/lib/erp/advance-offset"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { createCounterparty } from "@/lib/erp/counterparties-store"
@@ -33,7 +34,7 @@ const unique = (values: readonly (string | null | undefined)[]) => [...new Set(v
 
 interface Head {
   id: string; number: string; date: Date; state: DocumentState; operation: LandedWay; legalEntityId: string; basedOnId: string; counterpartyId: string | null; contractId: string | null
-  paperNumber: string; paperDate: Date | null; comment: string; authorId: string; updatedAt: Date; postingNo: number
+  paperNumber: string; paperDate: Date | null; comment: string; authorId: string; updatedAt: Date; postingNo: number; vatInCost: boolean
 }
 interface LineRow { documentId: string; lineNo: number; part: LandedLine["part"]; name: string; percent: unknown; amount: unknown; vatRate: VatRate; vat: unknown; spread: Spread }
 const linesOf = (db: Tx, orgId: string, ids: readonly string[]): Promise<LineRow[]> => (ids.length ? db.erpLandedLine.findMany({ where: { organizationId: orgId, documentId: { in: [...ids] } }, orderBy: [{ documentId: "asc" }, { lineNo: "asc" }] }) : Promise.resolve([]))
@@ -51,7 +52,7 @@ async function goodsOf(db: Tx, orgId: string, ids: readonly string[], without = 
   const names = Prisma.join([...ids])
   const rows = (await db.$queryRaw`
     SELECT l."documentId", l."itemId", COALESCE(p."name", '') AS "name", COALESCE(p."unit", '') AS "unit", l."quantity"::text AS "quantity", l."amount"::text AS "amount", COALESCE(f."added", 0)::text AS "added", COALESCE(g."gone", 0)::text AS "gone"
-      FROM (SELECT "documentId", "itemId", MIN("lineNo") AS "lineNo", SUM("quantity") AS "quantity", SUM("total" - round("vat", 2)) AS "amount" FROM "erp_document_lines" WHERE "organizationId" = ${orgId} AND "documentId" IN (${names}) GROUP BY 1, 2) l
+      FROM (SELECT w."documentId", w."itemId", MIN(w."lineNo") AS "lineNo", SUM(w."quantity") AS "quantity", SUM(w."total" - CASE WHEN o."vatInCost" THEN 0 ELSE round(w."vat", 2) END) AS "amount" FROM "erp_document_lines" w JOIN "erp_documents" o ON o."organizationId" = w."organizationId" AND o."id" = w."documentId" WHERE w."organizationId" = ${orgId} AND w."documentId" IN (${names}) GROUP BY 1, 2) l
       LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = l."itemId"
       LEFT JOIN (SELECT f."layerId", f."itemId", SUM(f."amount") AS "added" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" = ${LANDED_KIND}
                   WHERE f."organizationId" = ${orgId} AND f."layerId" IN (${names}) AND f."kind" IN ('purchase.goods', 'customs.cost') AND f."documentId" <> ${without} GROUP BY 1, 2) f ON f."layerId" = l."documentId" AND f."itemId" = l."itemId"
@@ -66,13 +67,13 @@ const namesOf = async (orgId: string, ids: readonly (string | null)[]): Promise<
 const entitiesOf = (orgId: string): Promise<{ id: string; name: string }[]> => prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } })
 
 async function sourcesOf(orgId: string, heads: readonly SourceHead[], without = ""): Promise<LandedSource[]> {
-  const [goods, names, entities, papers] = await Promise.all([goodsOf(prisma, orgId, heads.map((one) => one.id), without), namesOf(orgId, heads.map((one) => one.counterpartyId)), entitiesOf(orgId), glances(orgId, { basedOnId: { in: heads.map((one) => one.id) }, state: { not: "marked" }, id: { not: without } })])
+  const [free, goods, names, entities, papers] = await Promise.all([vatHistories(orgId), goodsOf(prisma, orgId, heads.map((one) => one.id), without), namesOf(orgId, heads.map((one) => one.counterpartyId)), entitiesOf(orgId), glances(orgId, { basedOnId: { in: heads.map((one) => one.id) }, state: { not: "marked" }, id: { not: without } })])
   return heads.map((head) => {
     const own = goods.get(head.id) ?? []
     return {
       id: head.id, number: head.number, date: wallClock(head.date), incomingNumber: head.incomingNumber, legalEntityId: head.legalEntityId, legalEntityName: entities.find((one) => one.id === head.legalEntityId)?.name ?? "",
       counterpartyId: head.counterpartyId ?? "", counterpartyName: names.get(head.counterpartyId ?? "") ?? "", currency: head.currency, currencyAmount: money(head.currencyAmount), rate: String(head.rate),
-      amount: fromUnits(own.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), goods: own, papers: papers.filter((one) => one.sourceId === head.id),
+      amount: fromUnits(own.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), goods: own, papers: papers.filter((one) => one.sourceId === head.id), ...(free.has(head.legalEntityId) ? { vat: free.get(head.legalEntityId) } : {}),
     }
   })
 }
@@ -95,7 +96,7 @@ async function glances(orgId: string, where: Record<string, unknown>, take?: num
   ])
   const names = await namesOf(orgId, [...heads.map((one) => one.counterpartyId), ...sources.map((one) => one.counterpartyId)])
   return heads.map((head) => {
-    const source = sources.find((one) => one.id === head.basedOnId), sums = landedSums(lines.filter((line) => line.documentId === head.id).map(asLine))
+    const source = sources.find((one) => one.id === head.basedOnId), sums = landedSums(lines.filter((line) => line.documentId === head.id).map(asLine), head.vatInCost)
     return {
       id: head.id, way: head.operation, number: head.number, date: wallClock(head.date), state: head.state, counterpartyName: names.get(head.counterpartyId ?? "") ?? "", paperNumber: head.paperNumber,
       sourceId: head.basedOnId, sourceNumber: source?.number ?? "", sourceName: names.get(source?.counterpartyId ?? "") ?? "", cost: sums.cost, total: sums.total,
@@ -135,7 +136,7 @@ export async function readLanded(orgId: string, id: string): Promise<LandedCard>
   return {
     id, way: head.operation, number: head.number, date: wallClock(head.date), state: head.state, counterpartyId: head.counterpartyId ?? "", counterpartyName: names.get(head.counterpartyId ?? "") ?? "", contractId: head.contractId, contractName: contracts[0]?.name ?? "",
     paperNumber: head.paperNumber, paperDate: head.paperDate?.toISOString().slice(0, 10) ?? null, comment: head.comment, sourceId: head.basedOnId, sourceNumber: source.number, sourceName: source.counterpartyName, legalEntityId: head.legalEntityId, legalEntityName: source.legalEntityName,
-    lines, sums: landedSums(lines), goods: dearer(goods, lines) ?? [], source: of, authorName: author?.name ?? "", updatedAt: head.updatedAt.toISOString(), open,
+    lines, sums: landedSums(lines, head.vatInCost), goods: dearer(goods, lines, head.vatInCost) ?? [], vatInCost: head.vatInCost, source: of, authorName: author?.name ?? "", updatedAt: head.updatedAt.toISOString(), open,
   }
 }
 
@@ -260,12 +261,12 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
   if (problem) throw new ErpRefusal("LANDED_FIELD", 400, { ...problem })
   if (!head.counterpartyId || !head.contractId) throw new ErpRefusal("LANDED_FIELD", 400, { field: "contractId", problem: "required" })
   await refuseWorking(tx, orgId, head.basedOnId)
-  const after = dearer(goods, lines) ?? [], sums = landedSums(lines), date = wallClock(head.date)
+  const after = dearer(goods, lines, head.vatInCost) ?? [], sums = landedSums(lines, head.vatInCost), date = wallClock(head.date)
   const place = { id, legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, contractId: head.contractId, date }
   await lockDebts(tx, orgId, [{ legalEntityId: head.legalEntityId, side: "supplier", counterpartyId: head.counterpartyId }])
   const standing = head.operation === "customs" ? { advances: [], vat: [] } : await advancesAt(tx, orgId, "supplier", { ...place, number: head.number })
   const money = landedMoney(
-    { ...place, sourceId: head.basedOnId, border: head.operation === "customs" ? { account: CUSTOMS_ACCOUNT, vatAccount: IMPORT_VAT_ACCOUNT } : null },
+    { ...place, sourceId: head.basedOnId, vatInCost: head.vatInCost, border: head.operation === "customs" ? { account: CUSTOMS_ACCOUNT, vatAccount: IMPORT_VAT_ACCOUNT } : null },
     after.map((one) => ({ itemId: one.itemId, amount: one.extra })), sums.vat, { taken: takeAdvances(sums.total, standing.advances, "auto"), vat: standing.vat },
   )
   const costed = after.map((one) => ({ itemId: one.itemId, quantity: "0", amount: one.extra, account: "", costItemId: "" }))
@@ -296,7 +297,9 @@ export async function writeLanded(orgId: string, userId: string, input: LandedIn
   // The customs are paid at once; a carrier waits as long as his contract, or the company's own terms, say.
   const [terms, agreed] = input.way === "carriage" && contractId ? await Promise.all([readPaymentTerms(orgId), readContracts(orgId, { ids: [contractId] })]) : [null, []]
   const dueDate = terms ? usualDueDate("receipt", date, terms, agreed[0] ?? null) : date.slice(0, 10)
-  const fields = { dueDate: new Date(`${dueDate}T00:00:00.000Z`), date: asWallClock(date), operation: input.way, basedOnId: source.id, counterpartyId, contractId, paperNumber: input.paperNumber, paperDate: input.paperDate ? new Date(`${input.paperDate}T00:00:00.000Z`) : null, comment: input.comment }
+  // A company that pays no VAT on this day has nowhere to put it but the goods (rule A-13).
+  const vatInCost = await isVatExempt(prisma, orgId, legalEntityId, date.slice(0, 10))
+  const fields = { vatInCost, dueDate: new Date(`${dueDate}T00:00:00.000Z`), date: asWallClock(date), operation: input.way, basedOnId: source.id, counterpartyId, contractId, paperNumber: input.paperNumber, paperDate: input.paperDate ? new Date(`${input.paperDate}T00:00:00.000Z`) : null, comment: input.comment }
   const lines = input.lines.map((line, index) => {
     const amount = typedSum(line.amount)!, vatRate = line.part === "service" ? line.vatRate : "none"
     return { organizationId: orgId, lineNo: index + 1, part: line.part, name: line.name, percent: line.part === "duty" ? typedPercent(line.percent) : null, amount, vatRate, vat: vatInside(amount, vatRate), spread: line.spread }

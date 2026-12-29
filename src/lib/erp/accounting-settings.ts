@@ -49,6 +49,10 @@ export function recordOn<T extends SettingsRecord>(history: readonly T[], day: s
   return history.reduce<T | null>((found, record) => (record.validFrom <= month && (!found || record.validFrom > found.validFrom) ? record : found), null)
 }
 
+/** When an organization paid no VAT, by month: said only of those that ever paid none (rule A-13). */
+export type VatHistory = { validFrom: Month; exempt: boolean }[]
+export const exemptOn = (history: VatHistory | undefined, day: string): boolean => recordOn((history ?? []).map((one) => ({ ...one, id: "" })), day)?.exempt === true
+
 /** The form shows the latest record, whatever month it starts in. */
 export const latest = <T extends SettingsRecord>(history: readonly T[]): T => history.reduce((found, record) => (record.validFrom > found.validFrom ? record : found))
 
