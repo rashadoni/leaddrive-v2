@@ -271,7 +271,8 @@ function Changed({ account, debts, rate, sign }: { account?: CurrencyPlace["acco
   const t = useTranslations("erpWork.currency")
   const debt = added(debts.map((one) => rateDifference(one, rate))), money = account ? rateDifference({ amount: account.held, currencyAmount: account.balance }, rate) : "0.00"
   if (isZero(debt) && isZero(money)) return null
-  const say = (key: string, by: string) => <span key={key} className="block">{t(key as never, { sum: manat(by.replace("-", "")) })}</span>
+  const words = t as unknown as (key: string, values: Record<string, string>) => string
+  const say = (key: string, by: string) => <span key={key} className="block">{words(key, { sum: manat(by.replace("-", "")) })}</span>
   return (
     <div className={SAY} data-testid="effect-say">
       <Tag tone="plain">{t(Number(isZero(debt) ? money : debt) > 0 ? "signDearer" : "signCheaper", { sign })}</Tag>

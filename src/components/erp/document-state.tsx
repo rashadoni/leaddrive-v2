@@ -649,6 +649,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (!code || !ofRules.settlement) return ofRules
     const names = { ...ofRules.names }
     const settlement = Object.fromEntries(Object.entries(ofRules.settlement).map(([role, account]) => {
+      if (!account) return [role, account]
       const own = accountInCurrency(account, code)
       names[own] ??= names[account]
       return [role, own]
