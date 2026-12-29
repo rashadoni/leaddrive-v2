@@ -1330,6 +1330,51 @@
    "steps": 9
   },
   {
+   "number": "047j",
+   "slice": 5,
+   "slug": "money-and-debts-in-currency",
+   "title": "Валюта: деньги, долги, курс",
+   "kind": "work",
+   "after": [
+    "047i"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-13.1",
+    "u4-D-13.2",
+    "u4-D-13.3",
+    "u4-D-13.4",
+    "u4-D-13.5",
+    "u4-D-13.6",
+    "u4-D-13.7",
+    "u4-D-13.8",
+    "u4-D-13.9"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047k",
+   "slice": 5,
+   "slug": "customs-and-delivery-in-the-price",
+   "title": "Таможня и доставка в цене товара",
+   "kind": "work",
+   "after": [
+    "047j"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-14.1",
+    "u4-D-14.2",
+    "u4-D-14.3",
+    "u4-D-14.4",
+    "u4-D-14.5",
+    "u4-D-14.6",
+    "u4-D-14.7",
+    "u4-D-14.8"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1369,7 +1414,9 @@
     "047f",
     "047g",
     "047h",
-    "047i"
+    "047i",
+    "047j",
+    "047k"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1394,7 +1441,9 @@
     "047f",
     "047g",
     "047h",
-    "047i"
+    "047i",
+    "047j",
+    "047k"
    ],
    "parallel_ok": false,
    "rules": [],
