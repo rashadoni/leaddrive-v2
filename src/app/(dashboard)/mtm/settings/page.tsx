@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Hint } from "@/components/hint"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
@@ -124,6 +125,7 @@ function highestRequiredPhotoMinimum(policies: PolicySummary[]): number {
 export default function MtmSettingsPage() {
   const t = useTranslations("nav")
   const ts = useTranslations("mtmSettingsPage")
+  const tSetup = useTranslations("mtmSetup")
   const locale = useLocale()
   const { data: session } = useSession()
   // Mirrors the PUT guard: only an administrator changes admin-only switches.
@@ -1056,7 +1058,8 @@ export default function MtmSettingsPage() {
 
   return (
     <div className="space-y-5">
-      <MtmPageHeader title={t("mtmSettings")} description={ts("wall.hero")} help="mtm-settings" />
+      <MtmPageHeader title={t("mtmSettings")} description={ts("wall.hero")} help="mtm-settings"
+        actions={canChangeAdminOnly ? <Button asChild variant="outline"><Link href="/mtm/setup" data-testid="mtm-settings-setup">{tSetup("title")}</Link></Button> : null} />
 
       {/* Search, as on «Bütün modullar»: «foto» keeps the photo tiles bright. */}
       <div className="relative max-w-2xl">

@@ -22575,6 +22575,155 @@
     "rateLimited": "Həddindən çox sorğu. Səhifə bir dəqiqədən sonra yenidən cəhd edəcək.",
     "connectionLost": "Məlumatı yeniləmək alınmadı. İnternet bağlantısını yoxlayın — səhifə yenidən cəhd edəcək."
   },
+  "mtmSetup": {
+    "title": "Modulun qurulması",
+    "subtitle": "Bir neçə suala cavab verin, menyu sizin işinizə uyğun yığılsın.",
+    "adminOnly": "Modulu administrator qurur. Dəyişiklik lazımdırsa, ona yazın.",
+    "loadFailed": "Parametrlər açılmadı.",
+    "retry": "Yenidən cəhd et",
+    "saveFailed": "Yadda saxlanmadı. Seçdikləriniz yerindədir, düyməni bir də basın.",
+    "progress": "Addım {at} / {count}",
+    "back": "Geri",
+    "next": "Davam et",
+    "build": "Modulu qur",
+    "open": "Panelə keç",
+    "ruleName": "Bütün şirkət",
+    "invite": {
+      "title": "Modulu işinizə uyğun quraq",
+      "text": "Sahəyə kimin çıxdığını və nə etdiyini seçin. Lazım olmayan bölmələr menyudan yığışacaq.",
+      "start": "Başla",
+      "later": "Sonra"
+    },
+    "profile": {
+      "distributor": "Distribütor",
+      "distributorText": "Agentlər mağazaları gəzib sifariş yazır",
+      "pharma": "Əczaçılıq şirkəti",
+      "pharmaText": "Nümayəndələr həkimə və aptekə gedir",
+      "brand": "Brend və merçendayzinq",
+      "brandText": "Rəflərə baxır, foto çəkir",
+      "service": "Servis və quraşdırma",
+      "serviceText": "Usta ünvana gedib işi görür"
+    },
+    "who": {
+      "agent": "Satış agentləri",
+      "agentText": "Mağazaları gəzir",
+      "med": "Tibbi nümayəndələr",
+      "medText": "Həkim və apteklərə gedir",
+      "merch": "Merçendayzerlər",
+      "merchText": "Rəfi düzür və yoxlayır",
+      "fix": "Ustalar",
+      "fixText": "Ünvanda iş görür"
+    },
+    "work": {
+      "order": "Sifariş yazır",
+      "orderText": "Malı telefonda seçir. Hansı agentin yazacağını onun kartında seçirsiniz",
+      "orderAsk": "«Sifarişlər» bölməsini LeadDrive qoşur, bizə yazın",
+      "photo": "Foto çəkir",
+      "photoText": "Şəkil vizitə bağlanır",
+      "shelf": "Rəfi planla tutuşdurur",
+      "shelfText": "Planoqram",
+      "merch": "Qalığı və stendləri sayır",
+      "merchText": "Merçendayzinq",
+      "present": "Təqdimat göstərir",
+      "presentText": "Həkimə və ya mağazaya",
+      "promo": "Aptek promosu aparır",
+      "promoText": "Aptek promoları",
+      "task": "Tapşırıq yerinə yetirir",
+      "taskText": "Rəhbər verir, agent bağlayır"
+    },
+    "team": {
+      "small": "5 nəfərə qədər",
+      "mid": "6–30",
+      "big": "30-dan çox"
+    },
+    "watch": {
+      "title": "Nəyə nəzarət edək?",
+      "zone": "Vizit yerində başlasın",
+      "zoneText": "Uzaqda başlayan və çox uzanan vizitə xəbərdarlıq gəlir",
+      "eta": "Müştəri agentin yolda olduğunu görsün",
+      "etaText": "Müştəriyə SMS ilə link gedir. SMS xidməti qoşulu olmalıdır",
+      "close": "Unudulmuş gün özü bağlansın",
+      "closeText": "Saat {hour}:00-da gün bağlanır, GPS dayanır",
+      "rating": "Agentlərin reytinqi",
+      "ratingText": "Kim daha yaxşı işləyir"
+    },
+    "check": {
+      "changes": "Nə dəyişəcək",
+      "added": "Menyuya əlavə olunacaq: {list}",
+      "removed": "Menyudan gizlənəcək: {list}",
+      "kept": "Gizlətmək silmək deyil: məlumatlar qalır, bölməni istənilən vaxt qaytarmaq olar. Buraya «Parametrlər → Modulun qurulması» ilə qayıdırsınız."
+    },
+    "rule": {
+      "zoneOn": "Agent viziti yalnız müştərinin yanında başlayır. Uzaqda və ya çox uzanan vizitə xəbərdarlıq gəlir",
+      "zoneOff": "Agent viziti istənilən yerdən başlaya bilər, xəbərdarlıq gəlmir",
+      "etaOn": "Agent yola çıxanda müştəriyə link gedir",
+      "etaOff": "Müştərilərə link getmir, göndərilmiş linklər açılmayacaq",
+      "closeOn": "Unudulmuş gün saat {hour}:00-da özü bağlanır",
+      "closeOff": "Unudulmuş gün özü bağlanmır",
+      "tasksOn": "Agent özü də tapşırıq yarada bilər",
+      "tasksOff": "Agent özü tapşırıq yarada bilməz",
+      "photoOn": "Telefonda vizitdə foto düyməsi olacaq",
+      "photoOff": "Telefonda vizitdə foto düyməsi olmayacaq",
+      "presentOn": "Telefonda vizitdə təqdimat düyməsi olacaq",
+      "presentOff": "Telefonda vizitdə təqdimat düyməsi olmayacaq"
+    },
+    "section": {
+      "tasks": "Rəhbərin verdiyi işlər",
+      "planograms": "Rəfdə mal necə durmalıdır",
+      "merchandising": "Qalıq, stend və vinillər",
+      "promotions": "Apteklərdə aksiyalar",
+      "contacts": "Həkimlər və digər şəxslər",
+      "products": "Vizitdə göstərilən təqdimatlar",
+      "alerts": "Uzaq və uzun vizitlər",
+      "photos": "Vizitlərdə çəkilən şəkillər",
+      "operations": "Agentlərə elan və mesaj",
+      "analytics": "Rəqəmlər və qrafiklər",
+      "leaderboard": "Agentlərin yeri",
+      "activity": "Kim nə vaxt nə edib"
+    },
+    "first": {
+      "places": "Müəssisələri Excel ilə yükləyin",
+      "agents": "Agentləri əlavə edin",
+      "route": "Birinci marşrutu qurun",
+      "orders": "Sifariş yazan agentin kartında «Sifariş»i yandırın",
+      "ordersAsk": "«Sifarişlər» bölməsini qoşmaq üçün LeadDrive-a yazın",
+      "planogram": "Birinci planoqramı düzün",
+      "goods": "Sayılacaq malları seçin",
+      "products": "Təqdimatları yükləyin",
+      "sms": "Müştəriyə gedən linki yoxlayın"
+    },
+    "menu": {
+      "title": "Menyunuz belə olacaq",
+      "count": "{all} bölmədən {shown} görünür",
+      "empty": "Birinci sualdan sonra görünəcək"
+    },
+    "heads": {
+      "profile": {
+        "title": "Şirkətiniz sahədə nə edir?",
+        "text": "Ən yaxın olanı seçin. Sonra hər şeyi dəyişmək olar."
+      },
+      "who": {
+        "title": "Sahəyə kim çıxır?",
+        "text": "Bir neçəsini seçə bilərsiniz."
+      },
+      "work": {
+        "title": "Ünvanda nə iş görürlər?",
+        "text": "Lazım olanları seçin, qalanları menyuda yer tutmasın."
+      },
+      "team": {
+        "title": "Komanda böyükdür?",
+        "text": "Kiçik komandaya az bölmə göstəririk."
+      },
+      "check": {
+        "title": "Yoxlayın və qurun",
+        "text": "İstədiyiniz bölməni burada yandırın və ya söndürün."
+      },
+      "done": {
+        "title": "Modul hazırdır",
+        "text": "Menyunuz artıq belədir. Birinci işdən başlayın."
+      }
+    }
+  },
   "mtmSettingsPage": {
     "optCustomerEtaAgentsSelectedWhat": "Əvvəl bir neçə agentdə yoxlamaq üçün.",
     "optCustomerEtaAgentsAllWhat": "Hər agentin müştərisi link alır.",

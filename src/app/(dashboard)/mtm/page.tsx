@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { useLocale, useTranslations } from "next-intl"
 import { PageDescription } from "@/components/page-description"
 import { HelpButton } from "@/components/help/help-button"
+import { FieldSetupInvite } from "@/components/mtm/setup/field-setup-invite"
 import { OperationalWeekHome } from "@/components/mtm/operational-week-home"
 import { Button } from "@/components/ui/button"
 import { createDateFormatter, formatDate, formatTime } from "@/lib/format-date"
@@ -119,6 +120,7 @@ export default function MtmDashboardPage() {
 
   return (
     <div className="space-y-5">
+      <FieldSetupInvite />
       {/* Owner 2026-10-11: the team view is the home screen and carries its
           own heading (the date, whether it is a working day, the filters).
           The greeting and the clock remain above one employee's week only,

@@ -22579,6 +22579,155 @@
     "rateLimited": "Too many requests. The page will try again in a minute.",
     "connectionLost": "Could not refresh. Check your internet connection — the page will try again."
   },
+  "mtmSetup": {
+    "title": "Module setup",
+    "subtitle": "Answer a few questions and the menu is built around your work.",
+    "adminOnly": "An administrator sets the module up. Ask them if something should change.",
+    "loadFailed": "The settings did not open.",
+    "retry": "Try again",
+    "saveFailed": "Not saved. Your answers are still here, press the button again.",
+    "progress": "Step {at} of {count}",
+    "back": "Back",
+    "next": "Continue",
+    "build": "Build the module",
+    "open": "Go to the dashboard",
+    "ruleName": "Whole company",
+    "invite": {
+      "title": "Let's set the module up for your work",
+      "text": "Choose who goes out and what they do on site. Sections you do not need leave the menu.",
+      "start": "Start",
+      "later": "Later"
+    },
+    "profile": {
+      "distributor": "Distributor",
+      "distributorText": "Agents go round the shops and take orders",
+      "pharma": "Pharmaceutical company",
+      "pharmaText": "Representatives visit doctors and pharmacies",
+      "brand": "Brand and merchandising",
+      "brandText": "They check shelves and take photos",
+      "service": "Service and installation",
+      "serviceText": "A technician goes to an address and does the job"
+    },
+    "who": {
+      "agent": "Sales agents",
+      "agentText": "Go round the shops",
+      "med": "Medical representatives",
+      "medText": "Visit doctors and pharmacies",
+      "merch": "Merchandisers",
+      "merchText": "Arrange and check the shelf",
+      "fix": "Technicians",
+      "fixText": "Work at the address"
+    },
+    "work": {
+      "order": "Take an order",
+      "orderText": "Choose goods on the phone. Which agents take orders is set on their cards",
+      "orderAsk": "LeadDrive connects the Orders section, write to us",
+      "photo": "Take photos",
+      "photoText": "A photo belongs to its visit",
+      "shelf": "Compare the shelf with the plan",
+      "shelfText": "Planogram",
+      "merch": "Count stock and stands",
+      "merchText": "Merchandising",
+      "present": "Show a presentation",
+      "presentText": "To a doctor or a shop",
+      "promo": "Run a pharmacy promotion",
+      "promoText": "Pharmacy promotions",
+      "task": "Do tasks",
+      "taskText": "A manager gives them, an agent closes them"
+    },
+    "team": {
+      "small": "Up to 5 people",
+      "mid": "6–30",
+      "big": "More than 30"
+    },
+    "watch": {
+      "title": "What should we watch?",
+      "zone": "A visit starts on site",
+      "zoneText": "An alert comes about a visit far from the place or one that lasts too long",
+      "eta": "The client sees the agent is coming",
+      "etaText": "The client gets a link by SMS. An SMS service must be connected",
+      "close": "A forgotten day closes itself",
+      "closeText": "At {hour}:00 the day closes and GPS stops",
+      "rating": "Leaderboard of agents",
+      "ratingText": "Who works better"
+    },
+    "check": {
+      "changes": "What will change",
+      "added": "Added to the menu: {list}",
+      "removed": "Hidden from the menu: {list}",
+      "kept": "Hiding is not deleting: the data stays and a section can come back any day. To return here: Settings → Module setup."
+    },
+    "rule": {
+      "zoneOn": "An agent starts a visit only at the client. An alert comes about a visit far away or one that lasts too long",
+      "zoneOff": "An agent may start a visit anywhere, no alerts come",
+      "etaOn": "When an agent sets off, the client gets a link",
+      "etaOff": "Clients get no links, and links already sent stop opening",
+      "closeOn": "A forgotten day closes itself at {hour}:00",
+      "closeOff": "A forgotten day does not close itself",
+      "tasksOn": "Agents may create tasks themselves",
+      "tasksOff": "Agents do not create tasks themselves",
+      "photoOn": "A visit on the phone will have the photo button",
+      "photoOff": "A visit on the phone will not have the photo button",
+      "presentOn": "A visit on the phone will have the presentation button",
+      "presentOff": "A visit on the phone will not have the presentation button"
+    },
+    "section": {
+      "tasks": "What a manager asked for",
+      "planograms": "How goods should stand on a shelf",
+      "merchandising": "Stock, stands and vinyls",
+      "promotions": "Promotions in pharmacies",
+      "contacts": "Doctors and other people",
+      "products": "Presentations for a visit",
+      "alerts": "Visits far away and too long",
+      "photos": "Pictures from visits",
+      "operations": "Announcements and messages to agents",
+      "analytics": "Figures and charts",
+      "leaderboard": "Places of agents",
+      "activity": "Who did what and when"
+    },
+    "first": {
+      "places": "Load institutions from Excel",
+      "agents": "Add agents",
+      "route": "Build the first route",
+      "orders": "Switch orders on in the card of the agent who takes them",
+      "ordersAsk": "Write to LeadDrive to connect the Orders section",
+      "planogram": "Lay out the first planogram",
+      "goods": "Choose the goods to be counted",
+      "products": "Upload presentations",
+      "sms": "Check the link that goes to a client"
+    },
+    "menu": {
+      "title": "Your menu will look like this",
+      "count": "{shown} of {all} sections shown",
+      "empty": "Appears after the first question"
+    },
+    "heads": {
+      "profile": {
+        "title": "What does your company do in the field?",
+        "text": "Choose the closest one. Everything can be changed later."
+      },
+      "who": {
+        "title": "Who goes out?",
+        "text": "You can choose several."
+      },
+      "work": {
+        "title": "What do they do on site?",
+        "text": "Tick what you need; the rest takes no room in the menu."
+      },
+      "team": {
+        "title": "Is the team big?",
+        "text": "A small team is shown fewer sections."
+      },
+      "check": {
+        "title": "Check and build",
+        "text": "Any section can be switched on or off right here."
+      },
+      "done": {
+        "title": "The module is ready",
+        "text": "Your menu is already like this. Begin with the first task."
+      }
+    }
+  },
   "mtmSettingsPage": {
     "optCustomerEtaAgentsSelectedWhat": "To try it on a few agents first.",
     "optCustomerEtaAgentsAllWhat": "Any agent's customer gets the link.",
