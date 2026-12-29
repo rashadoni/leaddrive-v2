@@ -8,6 +8,7 @@
  * its saved state before every film. Names and sums in the selectors are the seed's.
  */
 import { execFile } from "node:child_process";
+import { openPortal, withExtension } from "./eqaime-portal.mjs";
 
 const tid = (id) => `[data-testid='${id}']`;
 const missing = (selector) => console.log(`    ! not on the screen: ${selector}`);
@@ -69,6 +70,11 @@ const actPage = (name) => async (p, l) => {
   return `${new URL(url, "http://localhost").pathname}?lang=${l}`;
 };
 const E_ROW = (name, what) => `${tid("eqaime-row")}:has-text('${name}'):has(${tid(what)})`;
+
+const OWN = { name: "Nümunə Reklam MMC", voen: "1700987651" };
+/** The page of the invoice being sent, where the film comes back to from the portal. */
+let sendPage = null;
+const E_SEND = (group, name) => `${tid(`send-${group}`)} ${tid("send-row")}:has-text('${name}')`;
 
 export default {
   // ── The panel ─────────────────────────────────────────────────────────────
@@ -698,6 +704,73 @@ export default {
           "«Закупки и продажи» ставят месяцы рядом: у кого и на сколько купили, кому продали и на что изменилась цена. Отменённые накладные в счёт не идут.",
           "Purchases and sales puts the months side by side: whom you bought from and for how much, whom you sold to, and which prices changed. Cancelled invoices are not counted."),
         do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, `${tid("sums-net")} >> nth=0`); await h.holdUntil(0.52); await show(p, h, tid("sums-prices")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
+
+  // An e-qaimə from an invoice: the portal here is a page drawn for the lesson, the window on it is the real extension (eqaime-portal.mjs).
+  "finance-e-qaime-send": {
+    route: "/invoices", title: v("Hesabdan e-qaimə göndərmək", "Отправить e-qaimə из счёта", "Sending an e-Qaimə From an Invoice"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("invoice-row"),
+        voice: v("Müştəriyə hesab göndərmisiniz, indi ona elektron qaimə lazımdır. Hər şeyi portalda yenidən yazmağa ehtiyac yoxdur. Hesabı açın: kartda yazılıb ki, elektron qaiməsi hələ yoxdur.",
+          "Вы отправили клиенту счёт, теперь ему нужна электронная накладная. Набирать всё заново на портале не надо. Откройте счёт: на карточке написано, что электронной накладной ещё нет.",
+          "You have sent a customer an invoice, and now they need an electronic tax invoice. There is no need to type it all again on the portal. Open the invoice: its card says there is no electronic one yet."),
+        do: async (p, l, h) => { await withExtension(p); await h.holdUntil(0.46); await press(p, h, `${tid("invoice-row")}:has-text('Yeni menyu dizaynı') a >> nth=0`); await waitFor(p, tid("eqaime-strip"), 20000); await show(p, h, tid("eqaime-strip")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Düyməni basırıq. Proqram özü yoxlayır: sizin adınız və VÖEN, müştərinin VÖEN-i, məbləğ. Sağda qaimənin necə olacağı görünür: mallar, məbləğ və ƏDV hesabdan keçib.",
+          "Нажимаем кнопку. Программа сама проверяет: ваше название и ВОЕН, ВОЕН клиента, сумму. Справа видно, какой будет накладная: товары, сумма и НДС перешли из счёта.",
+          "We press the button. The program checks it itself: your name and tax number, the customer's tax number, the sum. On the right you see what the document will say: the goods, the sum and the VAT came from the invoice."),
+        do: async (p, l, h) => { await press(p, h, tid("eqaime-send-go")); await waitFor(p, tid("send-check"), 20000); const at = new URL(p.url()); sendPage = at.pathname + at.search; await h.holdUntil(0.3); await h.moveTo([`${tid("send-check")} li >> nth=0`]); await h.holdUntil(0.5); await h.moveTo([`${tid("send-check")} li >> nth=2`]); await h.holdUntil(0.66); await h.moveTo([tid("send-sheet")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Bir cavab çatmır: bu xidmətin vergi kodu. Proqram əvvəlki qaimələrinizdəki kodları təklif edir. Uyğun olanı seçirik. Kod yadda qalır, növbəti dəfə soruşulmayacaq. Uyğun kod yoxdursa, aşağıda adla axtarın.",
+          "Не хватает одного ответа: налогового кода этой услуги. Программа предлагает коды из ваших прежних накладных. Выбираем подходящий. Код запомнится, в следующий раз его не спросят. Если подходящего нет, поищите ниже по названию.",
+          "One answer is missing: the tax code of this service. The program offers the codes from your earlier documents. We pick the right one. It is remembered and will not be asked next time. If none of them fits, search below by name."),
+        do: async (p, l, h) => { await show(p, h, `${tid("send-check")} [data-code] >> nth=0`); await h.holdUntil(0.44); await press(p, h, `${tid("send-check")} [data-code] >> nth=0`); await h.sleep(900); await h.moveTo([tid("send-sheet")]); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Hər şey yerindədir. «Portala yüklə» basırıq. Bu, LeadDrive genişlənməsi olan kompüterdə, Google Chrome-da edilir. Genişlənmə vergi portalını özü açır.",
+          "Всё на месте. Нажимаем «Загрузить на портал». Делают это на компьютере, в браузере Google Chrome с расширением LeadDrive. Расширение само откроет налоговый портал.",
+          "Everything is in place. We press Upload to the portal. This is done on a computer, in Google Chrome with the LeadDrive extension. The extension opens the tax portal itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await press(p, h, tid("send-load")); await h.holdUntil(0.96); },
+      },
+      {
+        route: (p, l) => openPortal(p, l, OWN), ready: ".card .send-list",
+        voice: v("Portala həmişəki kimi, öz şirkətiniz adından daxil olursunuz. Ekranda dərs üçün çəkilmiş nümunə səhifədir. Aşağıdakı LeadDrive pəncərəsi isə əsl pəncərədir: qaiməni portala qaralama kimi özü yazır. Müştəriyə hələ heç nə getməyib.",
+          "На портал вы входите как всегда, от имени своей компании. На экране страница-пример, нарисованная для урока. А окно LeadDrive внизу настоящее: оно само записывает накладную на портал как черновик. Клиенту пока ничего не ушло.",
+          "You sign in to the portal as you always do, for your own company. On the screen is a sample page drawn for this lesson. The LeadDrive window at the bottom is the real one: it writes the document to the portal as a draft by itself. Nothing has gone to the customer yet."),
+        do: async (p, l, h) => { await waitFor(p, tid("portal-drafts"), 15000); await h.holdUntil(0.5); await h.moveTo([".card .send-title"]); await h.holdUntil(0.74); await h.moveTo([tid("portal-drafts")]); await waitFor(p, ".send-sign", 15000); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Qalır imzanız. «İmzala» basırıq. Pəncərədəki kodu telefondakı ilə tutuşdurun. Eynidirsə, ikinci PİN kodunuzu telefonda yazın. Bu kod LeadDrive-a gəlmir. İmzadan sonra qaimə müştəriyə gedir.",
+          "Осталась ваша подпись. Нажимаем «Подписать». Сравните код в окне с кодом в телефоне. Если они совпали, введите второй ПИН-код в телефоне. В LeadDrive этот код не попадает. После подписи накладная уходит клиенту.",
+          "What is left is your signature. We press Sign. Compare the code in the window with the one in your phone. If they match, type your second PIN in the phone. That PIN never reaches LeadDrive. Once it is signed, the document goes to the customer."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, ".send-sign"); await waitFor(p, tid("portal-pin"), 8000); await h.moveTo([".card .status"]); await h.holdUntil(0.42); await h.moveTo([tid("portal-code")]); await h.holdUntil(0.58); await press(p, h, tid("portal-pin")); await waitFor(p, ".card .status.ok", 12000); await h.holdUntil(0.96); },
+      },
+      {
+        route: () => sendPage, ready: tid("send-done"),
+        voice: v("LeadDrive-a qayıdırıq. Qaimə göndərilib, nömrəsi hesaba özü yazılıb. Hesabın kartında da indi həmin nömrə durur.",
+          "Возвращаемся в LeadDrive. Накладная отправлена, её номер сам записан в счёт. На карточке счёта теперь тоже стоит этот номер.",
+          "We go back to LeadDrive. The document is sent, and its number is written to the invoice by itself. The card of the invoice shows that number now too."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("send-done")]); await h.holdUntil(0.56); await press(p, h, tid("send-return")); await waitFor(p, tid("eqaime-strip"), 20000); await show(p, h, tid("eqaime-strip")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime?side=send", ready: tid("to-send"),
+        voice: v("Belə hesablar çoxdursa, «E-qaimə» səhifəsində «Göndəriləcək» bölməsini açın. Hazır olanlar bir yerdə seçilib, nəyisə çatmayanlar ayrıca durur. Seçilmişləri birlikdə göndərin: addımlar eynidir.",
+          "Если таких счетов много, откройте на странице «E-qaimə» раздел «К отправке». Готовые уже выбраны вместе, а те, где чего-то не хватает, стоят отдельно. Отправьте выбранные вместе: шаги те же.",
+          "If there are many such invoices, open To send on the E-qaimə page. Those that are ready are picked together, and those that lack something stand apart. Send the picked ones together: the steps are the same."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, E_SEND("ready", "Xəzər Otel")); await h.holdUntil(0.54); await show(p, h, E_SEND("asks", "Nərgiz")); await h.holdUntil(0.74); await top(p); await press(p, h, tid("send-picked")); await waitFor(p, tid("send-pile"), 15000); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime?side=outbox", ready: tid("eqaime-rows"),
+        voice: v("Sonra müştəri qaiməni portalda təsdiqləyir və ya imtina edir. Cavabını «Yenilə» düyməsi gətirir. İmtina edibsə, hesabı düzəldin və yeni qaimə göndərin.",
+          "Потом клиент подтверждает накладную на портале или отказывается. Его ответ приносит кнопка «Обновить». Если отказался, исправьте счёт и отправьте новую накладную.",
+          "Then the customer approves the document on the portal or refuses it. The Refresh button brings the answer. If they refused, correct the invoice and send a new one."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, `${tid("eqaime-row")}:has-text('Ağ Gəmi') >> nth=0`); await h.holdUntil(0.4); await top(p); await h.moveTo([tid("hero-refresh")]); await h.holdUntil(0.62); await show(p, h, `${tid("eqaime-row")}:has-text('Nərgiz') >> nth=0`); await h.holdUntil(0.95); },
       },
     ],
   },

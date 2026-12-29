@@ -15,6 +15,9 @@
 import { z } from "zod"
 import { normaliseFin } from "@/lib/contacts/person-document"
 
+/** The questionnaire (file-questions.ts) reads a FİN with the same rule. */
+export { normaliseFin }
+
 export const DOSSIER_DOC_KINDS = ["id_card", "residence_permit", "passport"] as const
 export const DOSSIER_GENDERS = ["female", "male"] as const
 export const DOSSIER_MARITAL = ["single", "married", "divorced", "widowed"] as const
@@ -287,6 +290,8 @@ export interface EmployeeDossierView {
   updatedAt: string | null
   /** Whether this reader may change the file. HR do not change their own. */
   editable: boolean
+  /** What the person is asked about their file now (file-requests-store.ts); only on HR's card. */
+  fileRequest?: { id: string; sent: boolean; answered: number; total: number } | null
 }
 
 export function dossierView(dossier: EmployeeDossier, kept: { version: number; updatedAt: Date | null; editable: boolean }, today: string): EmployeeDossierView {

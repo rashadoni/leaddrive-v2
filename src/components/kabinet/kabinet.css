@@ -232,3 +232,49 @@ textarea.kb-input { resize: vertical; }
 .kb-pay-sum span::first-letter, .kb-pay-months b::first-letter { text-transform: uppercase; }
 .kb-pay-part { margin-top: 20px; }
 .kb-pay-num { font-size: 15px; font-weight: 700; color: var(--mw-ink); }
+
+/* «Şəxsi məlumatlarım»: one question on the page, as on a phone. */
+.kb-today-wide { grid-column: 1 / -1; }
+.kb-file-page { max-width: 600px; }
+.kb-file { scroll-margin-top: 84px; }
+.kb-file, .kb-file > form { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.kb-file-card { display: grid; gap: 12px; padding: 20px; color: var(--mw-text); font-size: 15.5px; line-height: 1.45; }
+.kb-file-card > .mw-ico { justify-self: start; }
+.kb-file-q { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; color: var(--mw-ink); text-wrap: balance; }
+.kb-file-card .kb-lead, .kb-file-card .kb-hint { font-size: 14px; }
+.kb-file-card .kb-label { font-size: 14.5px; }
+.kb-file-card .kb-input { min-height: 48px; font-size: 16px; }
+.kb-file-step { font-size: 14px; font-weight: 700; color: var(--mw-group); }
+.kb-file-until { font-weight: 700; color: var(--mw-ink); }
+.kb-file-bar { height: 8px; border-radius: 999px; background: var(--mw-line); overflow: hidden; }
+.kb-file-bar i { display: block; height: 100%; border-radius: 999px; background: var(--mw-accent); transition: width 0.25s var(--mw-ease); }
+.kb-file-why { padding: 11px 14px; border-radius: 13px; background: var(--mw-accent-soft); font-size: 15px; font-weight: 600; color: var(--mw-ink); overflow-wrap: anywhere; }
+.kb-file-keep { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.kb-file-keep li { display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--mw-ink); }
+.kb-file-list { grid-template-columns: 1fr; }
+.kb-file-end { display: grid; gap: 8px; justify-items: center; }
+.kb-file-end .kb-wide { height: 50px; font-size: 16px; border-radius: 14px; }
+.kb-file-quiet { justify-self: center; min-height: 44px; padding: 8px 14px; font-size: 15px; color: var(--mw-muted); text-decoration: none; }
+.kb-file-quiet:hover { color: var(--mw-ink); text-decoration: underline; }
+.kb-file-chips { margin-bottom: 0; }
+.kb-file-chips .kb-chip { height: 44px; padding: 0 16px; border-radius: 13px; font-size: 15px; }
+.kb-file-chips .kb-chip[aria-pressed="true"] { border-color: var(--mw-action); background: var(--mw-action); color: var(--mw-action-text); }
+.kb-file-check { display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 15px; font-weight: 600; color: var(--mw-ink); }
+.kb-file-check input { width: 20px; height: 20px; accent-color: var(--mw-accent); }
+.kb-file-child { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--mw-row); }
+.kb-date { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 5.5rem; gap: 8px; }
+.kb-field[data-wrong] .kb-input[aria-invalid] { border-color: #dc2626; }
+.kb-field[data-wrong] .kb-error, .kb-file-card .kb-error { margin: 0; font-size: 14px; }
+.kb-file-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kb-file-shots > :only-child { grid-column: 1 / -1; }
+.kb-file-shot { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 148px; padding: 12px 8px; border: 2px dashed var(--mw-line-strong); border-radius: 16px; background: var(--mw-row); text-align: center; cursor: pointer; }
+.kb-file-shot:hover, .kb-file-shot:focus-within { border-color: var(--mw-accent); }
+.kb-file-shot[data-kept] { border-style: solid; border-color: #15803d; padding: 6px 6px 10px; }
+.kb-file-shot[data-wrong] { border-color: #dc2626; }
+.kb-file-shot img { display: block; }
+.kb-file-shot > img { width: 100%; height: 104px; object-fit: cover; border-radius: 11px; }
+.kb-file-shot-text { display: grid; gap: 1px; }
+.kb-file-shot-text b { font-size: 14.5px; color: var(--mw-ink); }
+.kb-file-shot-text small { font-size: 13px; color: var(--mw-muted); }
+.kb-file-sample { display: block; width: 100%; max-width: 340px; height: auto; border-radius: 12px; justify-self: center; }
+@media (max-width: 640px) { .kb-file-card { padding: 16px; } }

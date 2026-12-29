@@ -6030,6 +6030,46 @@ model EQaimeInvoice {
   @@map("e_qaime_invoices")
 }
 
+/// «E-qaimə göndər» (src/lib/finance/e-qaime-send): what an invoice of the CRM became on the tax portal. One living row an
+/// invoice — the partial unique index is in the migration.
+model EQaimeSend {
+  id             String    @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  ownVoen        String
+  total          Decimal   @db.Decimal(18, 2)
+  /// ready → loading (the portal gave a number) → loaded (its draft waits for the signature) → sent; refused by the portal, dropped by a person.
+  state          String    @default("ready")
+  serialNumber   String?
+  /// The draft's id on the portal.
+  portalId       String?
+  /// Why the portal did not take it, in its own words.
+  refusal        String?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  loadedAt       DateTime?
+  sentAt         DateTime?
+  closedAt       DateTime?
+
+  @@unique([organizationId, serialNumber])
+  @@index([organizationId, invoiceId])
+  @@map("e_qaime_sends")
+}
+
+/// The tax code of a good or a service without one in the catalogue, named once by a person.
+model EQaimeCode {
+  id             String   @id @default(cuid())
+  organizationId String
+  nameKey        String
+  code           String
+  codeName       String?
+  setBy          String?
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@unique([organizationId, nameKey])
+  @@map("e_qaime_codes")
+}
+
 model Fund {
   id             String       @id @default(cuid())
   organizationId String
@@ -7212,6 +7252,7 @@ model MtmAgent {
   employmentChanges MtmEmploymentChange[]
   employmentExits MtmEmploymentExit[]
   certificates MtmCertificate[]
+  fileRequests MtmFileRequest[]
   payrollSlips MtmPayrollSlip[]
   payrollPersons MtmPayrollPerson[]
   issuedProperty MtmEmployeeProperty[]
@@ -25581,6 +25622,43 @@ model MtmEmploymentChange {
   @@map("mtm_employment_changes")
 }
 
+/// «Şəxsi iş anketi»: what a person is asked for their personal file, until HR let it in (src/lib/mtm/file-requests-store.ts).
+model MtmFileRequest {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** hr | self */
+  origin String
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dueOn DateTime? @db.Date
+  asked String[]
+  questions String[]
+  returned String[] @default([])
+  /** Sealed with the organization's key; empty once the request is closed. */
+  answers String?
+  answered Int @default(0)
+  /** `employee-files/<orgId>/<hex>.<ext>`: the photographs, until they become files of the card. */
+  frontKey String?
+  frontMime String?
+  frontSize Int?
+  backKey String?
+  backMime String?
+  backSize Int?
+  openedAt DateTime?
+  submittedAt DateTime?
+  returnedAt DateTime?
+  remindedAt DateTime?
+  closedAt DateTime?
+  closedBy String?
+  /** accepted | cancelled | withdrawn | left */
+  outcome String?
+  @@index([organizationId, closedAt])
+  @@index([organizationId, agentId, createdAt])
+  @@map("mtm_file_requests")
+}
 /// A certificate a person asked for in «Kabinetim» or Time, or HR made (src/lib/mtm/certificates.ts).
 model MtmCertificate {
   id String @id @default(cuid())

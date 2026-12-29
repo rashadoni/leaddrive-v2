@@ -17,11 +17,7 @@ vi.mock("@/lib/ai/voice/section-reader", () => ({ readSection: vi.fn() }))
 vi.mock("@/lib/ai/voice/summaries", () => ({
   buildSalesPeriodSummary: vi.fn(),
 }))
-vi.mock("@/lib/leaderboard/sales", () => ({ computeSalesLeaderboard: vi.fn() }))
-vi.mock("@/lib/leaderboard/mtm", () => ({ computeMtmLeaderboard: vi.fn() }))
-vi.mock("@/lib/leaderboard/tickets", () => ({ computeTicketsLeaderboard: vi.fn() }))
-vi.mock("@/lib/leaderboard/projects", () => ({ computeProjectsLeaderboard: vi.fn() }))
-vi.mock("@/lib/leaderboard/tasks", () => ({ computeTasksLeaderboard: vi.fn() }))
+vi.mock("@/lib/leaderboard/board", () => ({ computeBoard: vi.fn() }))
 vi.mock("@/lib/leaderboard/config-loader", () => ({
   loadLeaderboardConfig: vi.fn().mockResolvedValue({
     mtmWeights: { task: 0.5, photo: 0.3, route: 0.2 },
@@ -32,7 +28,7 @@ vi.mock("@/lib/leaderboard/config-loader", () => ({
 import { prisma } from "@/lib/prisma"
 import { readSection } from "@/lib/ai/voice/section-reader"
 import { buildSalesPeriodSummary } from "@/lib/ai/voice/summaries"
-import { computeTasksLeaderboard } from "@/lib/leaderboard/tasks"
+import { computeBoard } from "@/lib/leaderboard/board"
 import {
   executeChatAnalyticsTool,
   loadChatAnalyticsTimezone,
@@ -81,7 +77,7 @@ beforeEach(() => {
     money: { amount: 4000, currency: "AZN", mixedCurrencies: false },
     wonDealsWithoutHistory: 0,
   })
-  vi.mocked(computeTasksLeaderboard).mockResolvedValue([])
+  vi.mocked(computeBoard).mockResolvedValue({ agents: [], waiting: [{ id: "u", name: "Aysu", reason: "no_work", count: 0 }] })
 })
 
 describe("chat analytics executor", () => {
@@ -286,13 +282,9 @@ describe("chat analytics executor", () => {
     }, context())
 
     expect(result.success).toBe(true)
-    expect(computeTasksLeaderboard).toHaveBeenCalledWith(
-      "org-1",
-      "month",
-      NOW,
-      expect.any(Object),
-      "Asia/Baku",
-    )
+    // The month of the person's own calendar, and nobody without work is called zero.
+    expect(computeBoard).toHaveBeenCalledWith("org-1", "tasks", expect.objectContaining({ period: "month", start: new Date("2026-07-31T20:00:00.000Z"), end: NOW, timezone: "Asia/Baku" }), expect.any(Object))
+    expect(result.data).toMatchObject({ rows: [], withoutPlace: [{ name: "Aysu", reason: "no_work", count: 0 }] })
     expect(result.data?.timezone).toBe("Asia/Baku")
   })
 

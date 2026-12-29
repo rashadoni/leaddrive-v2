@@ -25,32 +25,30 @@ export default function settingsleaderboardHelpAz() {
       >
         Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>KPI Arena tənzimləməsi</HelpKey> yolu ilə
         çatırsınız. Bütün dəyişikliklər yalnız sizin təşkilatınıza tətbiq olunur. Bu səhifə Arena
-        lövhəsinin <em>özü</em> deyil — burada qaydaları qoyursunuz, lövhələr isə həmin qaydalarla
-        qabarcıqları rəngləyir. Yadda saxladıqdan sonra dəyişikliklər MTM, dəstək, layihə və tapşırıq
-        lövhələrinə <strong>dərhal</strong> tətbiq olunur (satış lövhəsi öz kvota məntiqindən istifadə
-        edir və buradakı çəkilərdən təsirlənmir).
+        lövhəsinin <em>özü</em> deyil — burada qaydaları qoyursunuz, lövhə statusları həmin qaydalarla verir. Yadda saxladıqdan sonra dəyişikliklər MTM, dəstək, layihə və tapşırıq
+        lövhələrinə <strong>dərhal</strong> tətbiq olunur (paylar yalnız sahə agentlərinə aiddir; satışda status ayın neçə günü keçdiyini nəzərə alır).
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
           Yuxarıda kubok (trophy) ikonası, <HelpKey>KPI Arena tənzimləməsi</HelpKey> başlığı və qısa
-          izah var. Altında iki kart gəlir: birincisi <strong>MTM çəkiləri</strong>, ikincisi{" "}
+          izah var. Altında iki kart gəlir: birincisi <strong>Sahə agentinin faizi nədən yığılır</strong>, ikincisi{" "}
           <strong>Status həddləri</strong> (içində canlı önizləmə ilə). Ən aşağıda{" "}
           <HelpKey>Yadda saxla</HelpKey> düyməsi durur; əgər artıq dəyişiklik etmisinizsə, yanında{" "}
           <HelpKey>Defolta qaytar</HelpKey> düyməsi, etməmisinizsə «Daxili defolt istifadə olunur»
           yazısı görünür. Səhifə açılarkən bir an yüklənmə dövrəsi (spinner) görünə bilər.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="MTM çəkiləri">
+          <HelpDef term="Sahə agentinin faizi nədən yığılır">
             Sahə agentinin KPI faizinin neçə hissədən yığıldığını göstərən üç amil:{" "}
             <strong>Tapşırıq icrası</strong>, <strong>Foto təsdiqi</strong> və{" "}
             <strong>Marşrut icrası</strong>. Hər biri 0–1 arası sürgü ilə qoyulur, sistem isə onları
             avtomatik 100%-ə normallaşdırır — yəni mütləq rəqəm yox, nisbi balans önəmlidir.
           </HelpDef>
           <HelpDef term="Status həddləri">
-            Hər status üçün minimum KPI faizi. Beş status var: <strong>Üstələyir</strong>,{" "}
-            <strong>Qrafikdə</strong>, <strong>Geri qalır</strong>, <strong>Risk altında</strong> və
-            ən aşağıdakı <strong>Kritik</strong> (onun ayrıca həddi yoxdur — qalan hamısının altındakı
+            Hər status üçün minimum KPI faizi. Beş status var: <strong>Hədəfdən yuxarı</strong>,{" "}
+            <strong>Qrafikdədir</strong>, <strong>Bir az geri qalır</strong>, <strong>Kömək lazımdır</strong> və
+            ən aşağıdakı <strong>Təcili kömək lazımdır</strong> (onun ayrıca həddi yoxdur — qalan hamısının altındakı
             agentlər ora düşür).
           </HelpDef>
           <HelpDef term="Canlı önizləmə">
@@ -65,10 +63,10 @@ export default function settingsleaderboardHelpAz() {
         </dl>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: MTM çəkilərini tənzimlə">
+      <HelpSection title="Addım-addım: sahə agentinin faizindəki payları təyin edin">
         <HelpStep n={1}>
           <p>
-            Birinci kartı (<HelpKey>MTM çəkiləri</HelpKey>) tapın. İçində üç sürgü var:{" "}
+            Birinci kartı (<HelpKey>Sahə agentinin faizi nədən yığılır</HelpKey>) tapın. İçində üç sürgü var:{" "}
             <strong>Tapşırıq icrası</strong>, <strong>Foto təsdiqi</strong> və{" "}
             <strong>Marşrut icrası</strong>.
           </p>
@@ -107,25 +105,23 @@ export default function settingsleaderboardHelpAz() {
         <HelpStep n={1}>
           <p>
             İkinci kartda (<HelpKey>Status həddləri</HelpKey>) dörd rəqəm sahəsi var — hər status üçün
-            bir: <strong>Üstələyir</strong>, <strong>Qrafikdə</strong>, <strong>Geri qalır</strong>,{" "}
-            <strong>Risk altında</strong>. Hər sahənin solunda statusun rəngli nöqtəsi, sağında{" "}
+            bir: <strong>Hədəfdən yuxarı</strong>, <strong>Qrafikdədir</strong>, <strong>Bir az geri qalır</strong>,{" "}
+            <strong>Kömək lazımdır</strong>. Hər sahənin solunda statusun rəngli nöqtəsi, sağında{" "}
             <strong>%</strong> işarəsi var.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər sahə yalnız rəqəm qəbul edir (0–200 arası). Məsələn <strong>Qrafikdə</strong> 90
-            yazsanız, KPI-si 90%-dən böyük (lakin «Üstələyir» həddindən kiçik) olan agentlər
-            «Qrafikdə» sayılacaq.
+            Hər sahə yalnız rəqəm qəbul edir (0–200 arası). Məsələn <strong>Qrafikdədir</strong> 90
+            yazsanız, KPI-si 90%-dən böyük (lakin «Hədəfdən yuxarı» həddindən kiçik) olan agentlər
+            «Qrafikdədir» sayılacaq.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Rəqəmləri <strong>azalan</strong> sırada qoyun: Üstələyir ≥ Qrafikdə ≥ Geri qalır ≥ Risk
-            altında.
+            Rəqəmləri <strong>azalan</strong> sırada qoyun: Hədəfdən yuxarı ≥ Qrafikdədir ≥ Bir az geri qalır ≥ Kömək lazımdır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sıra pozulsa (məs. «Geri qalır» «Qrafikdə»-dən böyük olsa), sahələrin altında qırmızı
-            xəbərdarlıq çıxır: «Həddlər azalmalıdır: Üstələyir ≥ Qrafikdə ≥ Geri qalır ≥ Risk
-            altında.» və <HelpKey>Yadda saxla</HelpKey> düyməsi qeyri-aktiv qalır.
+            Sıra pozulsa (məs. «Bir az geri qalır» «Qrafikdədir»-dən böyük olsa), sahələrin altında qırmızı
+            xəbərdarlıq çıxır: «Rəqəmlər yuxarıdan aşağı azalmalıdır: hər status özündən yuxarıdakından kiçik olsun.» və <HelpKey>Yadda saxla</HelpKey> düyməsi qeyri-aktiv qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -135,7 +131,7 @@ export default function settingsleaderboardHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hər nümunə qabarcıq içində faizi, altında isə hazırkı həddlərə görə status etiketini
-            (məs. «Üstələyir», «Qrafikdə») göstərir. Rəqəmləri dəyişdikcə bu qabarcıqların rəngi
+            (məs. «Hədəfdən yuxarı», «Qrafikdədir») göstərir. Rəqəmləri dəyişdikcə bu qabarcıqların rəngi
             (qırmızı → narıncı → yaşıl) və etiketləri dərhal yenilənir — bu, lövhənin yadda
             saxlamadan sonra necə görünəcəyinin eynisidir.
           </HelpCallout>
@@ -185,9 +181,8 @@ export default function settingsleaderboardHelpAz() {
         <p>
           Bu tənzimləmə bütöv təşkilat üçündür və <HelpKey>settings:write</HelpKey> icazəsi tələb
           edir — adi agent onu dəyişə bilməz. Dəyişikliklər yalnız sizin tenant-ınızın lövhələrinə
-          təsir edir, başqa təşkilatlar görmür. Qeyd: çəkilər həm də dəstək, layihə və tapşırıq
-          lövhələrindəki statusları tənzimləyir, təkcə MTM-i deyil; satış lövhəsi isə öz kvota
-          məntiqi ilə işləyir.
+          təsir edir, başqa təşkilatlar görmür. Qeyd: həddlər həm də dəstək, layihə və tapşırıq
+          lövhələrindəki statusları tənzimləyir, təkcə MTM-i deyil; satışda status ayın neçə günü keçdiyini nəzərə alır.
         </p>
       </HelpCallout>
     </div>

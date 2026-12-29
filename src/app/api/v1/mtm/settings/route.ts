@@ -27,6 +27,7 @@ import { ATTENDANCE_RISK_SETTING_KEYS, saveAttendanceRiskPolicy } from "@/lib/mt
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { ATTENDANCE_AUTO_CLOSE_BY_KEY, ATTENDANCE_AUTO_CLOSE_SETTING_KEY } from "@/lib/mtm/attendance-auto-close"
 import { ATTENDANCE_TWO_STEP_SETTING_KEY } from "@/lib/mtm/attendance-approval-chain"
+import { coerceFieldMenuHidden, coerceFieldSetupAnswers } from "@/lib/mtm/field-setup"
 import { WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, WORKDAY_AUTO_CLOSE_SINCE_KEY } from "@/lib/mtm/workday-auto-close"
 
 const MODULE_TOGGLE_ROLES = ["admin", "superadmin"]
@@ -89,7 +90,7 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
     // Same rule for what a field agent may ask for ("Access & permissions").
     // Who is told of agents' requests reaches every administrator's and
     // manager's bell, so it is an administrator's choice like the module switches.
-    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS, WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY]) {
+    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS, WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY, "fieldMenuHidden", "fieldSetupAnswers"]) {
       if (body[key] !== undefined && !MODULE_TOGGLE_ROLES.includes(auth.role)) {
         delete body[key]
         ignoredKeys.push(key)
@@ -195,6 +196,15 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
         return NextResponse.json({ error: "Choose who is told of agents' requests", code: roles.code, key: MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY }, { status: 400 })
       }
       body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY] = roles.data
+    }
+    // Only known names, each once: a name nobody reads would sit there as if it hid something.
+    for (const [key, known] of [["fieldMenuHidden", coerceFieldMenuHidden], ["fieldSetupAnswers", coerceFieldSetupAnswers]] as const) {
+      if (body[key] === undefined) continue
+      const names = known(body[key])
+      if (!Array.isArray(body[key]) || names.length !== body[key].length) {
+        return NextResponse.json({ error: "Unknown name in the list", code: "MTM_FIELD_SETUP_INVALID", key }, { status: 400 })
+      }
+      body[key] = names
     }
     if (body.timezone !== undefined && !isValidTimezone(body.timezone)) {
       return NextResponse.json({ error: "Invalid IANA timezone" }, { status: 400 })

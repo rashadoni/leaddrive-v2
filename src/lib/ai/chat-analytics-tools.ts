@@ -138,7 +138,7 @@ export const CHAT_ANALYTICS_TOOLS: Tool[] = [
   {
     name: "get_kpi_arena",
     description:
-      "Read the same normalized employee ranking shown in LeadDrive KPI Arena. Use for KPI/Arena rank, attainment, status, or volume questions. Sales is quota-based and always applies the current quarter; other groups use the Arena's own documented period semantics. Never substitute this for an exact custom-date CRM event report.",
+      "Read the same normalized employee ranking shown in LeadDrive KPI Arena. Use for KPI/Arena rank, attainment, status, or volume questions. Sales is what was won against the plan for the same days; other groups use the Arena's own documented period semantics. People in withoutPlace have nothing to measure yet: never call them zero or critical. Never substitute this for an exact custom-date CRM event report.",
     input_schema: {
       type: "object",
       additionalProperties: false,

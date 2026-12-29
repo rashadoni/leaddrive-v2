@@ -1,3 +1,4 @@
+import type { FieldMenuSection } from "@/lib/mtm/field-setup"
 import { BOOKING_WORKSPACE_ENABLED } from "@/lib/booking/release-phase"
 /**
  * Single source of truth for the CRM's main navigation.
@@ -128,6 +129,8 @@ export interface NavItem {
    * `accessibleNavItems` (menus) applies it. Unknown = shown.
    */
   orgSetting?: NavOrgSettingKey
+  /** A page of Route & Field the company may take out of its menu (lib/mtm/field-setup.ts); its address still opens. */
+  fieldSection?: FieldMenuSection
   /** A second switch, for a page a company may close inside a section it uses. */
   alsoSetting?: NavOrgSettingKey
   /** An administrator sees the item even with `orgSetting` off: it holds that switch. */
@@ -193,6 +196,8 @@ export interface OrgNavContext {
    * tenant has no MTM — every switch then counts as ON, the historical menu.
    */
   orgSettings?: Partial<Record<NavOrgSettingKey, boolean>>
+  /** Pages of Route & Field this company took out of its menu. Absent while loading: nothing is hidden. */
+  hiddenFieldSections?: readonly string[]
   /**
    * Sections of Settings an admin ticked for this person (lib/settings-sections),
    * as the session carries them — already empty for admins and reviewers.
@@ -447,6 +452,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", searchKeys: ["financeFormer"], group: "Finance", permissionScope: "finance" },
   // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
   { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
+  // An e-qaimə from an invoice (owner 2026-12-29, docs/mockups/e-qaime-send): off until the first one is signed on the live portal.
+  { module: "finance", feature: "e_qaime_send", href: "/finance/e-qaime/send", icon: ReceiptText, tKey: "eqaimeSend", group: "Finance", permissionScope: "finance", partOf: "/finance/e-qaime" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability", menuHidden: true },
   { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance", menuHidden: true },
   // ── Signatures & Requests ────────────────────────────────────────────────
@@ -629,7 +636,7 @@ export const navItems: NavItem[] = [
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/calendar", icon: CalendarDays, tKey: "mtmCalendar", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/map", icon: MapPin, tKey: "mtmMap", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/visits", icon: CheckSquare, tKey: "mtmVisits", group: "Route & Field", mtmSection: "daily" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily", fieldSection: "tasks" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/planograms", icon: PlanogramIcon, tKey: "mtmPlanograms", group: "Route & Field", mtmSection: "daily", orgSetting: "planogramsEnabled" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/merchandising", icon: MerchIcon, tKey: "mtmMerch", group: "Route & Field", mtmSection: "daily", orgSetting: "merchandisingEnabled" },
   { module: "mtm", href: "/mtm/promotions", icon: FileBadge, tKey: "mtmPromotions", group: "Route & Field", mtmSection: "daily", orgSetting: "pharmacyPromotionsEnabled" },
@@ -638,14 +645,14 @@ export const navItems: NavItem[] = [
   // «Sorğular» (owner 2026-12-28): everything agents send for a decision, in one list with search.
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/requests", icon: Inbox, tKey: "mtmRequests", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/agents", icon: UserCog, tKey: "mtmAgents", group: "Route & Field", mtmSection: "reference" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/products", icon: PackageOpen, tKey: "mtmProducts", group: "Route & Field", mtmSection: "reference" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/alerts", icon: AlertTriangle, tKey: "mtmAlerts", group: "Route & Field", mtmSection: "control" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/photos", icon: Camera, tKey: "mtmPhotos", group: "Route & Field", mtmSection: "control" },
-  { module: "mtm", href: "/mtm/operations", icon: Radio, tKey: "mtmOperations", group: "Route & Field", mtmSection: "control" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/analytics", icon: BarChart3, tKey: "mtmAnalytics", group: "Route & Field", mtmSection: "results" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/products", icon: PackageOpen, tKey: "mtmProducts", group: "Route & Field", mtmSection: "reference", fieldSection: "products" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/alerts", icon: AlertTriangle, tKey: "mtmAlerts", group: "Route & Field", mtmSection: "control", fieldSection: "alerts" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/photos", icon: Camera, tKey: "mtmPhotos", group: "Route & Field", mtmSection: "control", fieldSection: "photos" },
+  { module: "mtm", href: "/mtm/operations", icon: Radio, tKey: "mtmOperations", group: "Route & Field", mtmSection: "control", fieldSection: "operations" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/analytics", icon: BarChart3, tKey: "mtmAnalytics", group: "Route & Field", mtmSection: "results", fieldSection: "analytics" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/reports", icon: FileBarChart, tKey: "mtmReports", group: "Route & Field", mtmSection: "results" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/leaderboard", icon: Trophy, tKey: "mtmLeaderboard", group: "Route & Field", mtmSection: "results" },
-  { module: "mtm", tenantCapability: "route-field", href: "/mtm/activity", icon: Activity, tKey: "mtmActivity", group: "Route & Field", mtmSection: "results" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/leaderboard", icon: Trophy, tKey: "mtmLeaderboard", group: "Route & Field", mtmSection: "results", fieldSection: "leaderboard" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/activity", icon: Activity, tKey: "mtmActivity", group: "Route & Field", mtmSection: "results", fieldSection: "activity" },
   // Who works in the module and as what: the employee card behind each login.
   // Admin-only like the endpoints it calls — linking a card to a login is how a
   // person is given (or takes) a field scope.
@@ -908,6 +915,7 @@ export function isNavItemEnabled(
 
 /** Attendance stays hidden until opt-in is known; legacy menu behavior is retained. */
 export function isNavItemOrgSettingEnabled(org: OrgNavContext, item: NavItem): boolean {
+  if (item.fieldSection && org.hiddenFieldSections?.includes(item.fieldSection)) return false
   if (item.orgSettingAdminBypass && (org.role === "admin" || org.role === "superadmin")) return true
   return [item.orgSetting, item.alsoSetting].every((key) => !key || isNavOrgSettingOn(key, org.orgSettings?.[key]))
 }

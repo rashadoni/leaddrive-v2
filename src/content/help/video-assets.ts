@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261229-finance-e-qaime"
+const HELP_VIDEO_ASSET_VERSION = "20261229-analytics-people"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -881,7 +881,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM: readonly string[] = []
+const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>

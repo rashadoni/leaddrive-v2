@@ -1,174 +1,150 @@
-import { describe, it, expect, vi } from "vitest"
+/**
+ * What gives a place on the KPI Arena (owner, 2026-12-29). Every case is one the old rule got wrong: nobody's work was
+ * «0 %, critical», one task stood above forty-eight, late work lowered nothing, an agent never asked for a photo lost 30 %.
+ */
+import { describe, expect, it, vi } from "vitest"
 
-// The aggregator modules `import { prisma }` at top-level; the PURE builders
-// under test never touch it, but the import must resolve.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }))
 
-import { buildTicketAgents, type TicketRow } from "@/lib/leaderboard/tickets"
-import { buildProjectAgents, type ProjectRow } from "@/lib/leaderboard/projects"
-import { buildTaskAgents, type CompletedTaskRow } from "@/lib/leaderboard/tasks"
-import { mtmAttainment, mtmToNormalized, type MtmRanking } from "@/lib/leaderboard/mtm"
-import { statusFromAttainment, DEFAULT_STATUS_THRESHOLDS, type StatusThresholds } from "@/lib/leaderboard/types"
+import { buildDeadlineItems } from "@/lib/leaderboard/agent-items"
+import { buildFieldBoard } from "@/lib/leaderboard/mtm"
+import { buildProjectBoard, type ProjectRow } from "@/lib/leaderboard/projects"
+import { buildSalesBoard, planFor, planQuarters, type QuotaRow } from "@/lib/leaderboard/sales"
+import { buildTaskBoard, type TaskRow } from "@/lib/leaderboard/tasks"
+import { buildTicketBoard, type TicketRow } from "@/lib/leaderboard/tickets"
+import { daysLeft, scoreWindow } from "@/lib/leaderboard/window"
 
-const d = (iso: string) => new Date(iso)
-const metric = (a: { metrics: { key: string; value: number }[] }, k: string) =>
-  a.metrics.find((m) => m.key === k)!.value
+const ZONE = "Asia/Baku"
+const NOW = new Date("2026-12-29T10:00:00Z")
+const month = scoreWindow("month", NOW, ZONE)!
+const day = (key: string, hour = 8) => new Date(`2026-${key}T${String(hour).padStart(2, "0")}:00:00Z`)
+const person = (id: string) => ({ id, name: id, avatar: null })
+const metric = (agent: { metrics: Array<{ key: string; value: number }> }, key: string) => agent.metrics.find((one) => one.key === key)?.value
 
-describe("buildTicketAgents", () => {
-  const users = [
-    { id: "A", name: "Ann", avatar: null },
-    { id: "B", name: "Bob", avatar: null },
-  ]
-  // Ann: 2 resolved, both had an SLA, 1 met → SLA adherence 50%.
-  // Bob: 2 resolved, NONE had an SLA → falls back to resolution rate (2/2 = 100%).
-  // Ann: ticket1 reopened once, ticket2 escalated → reopen 1/2, escalation 1/2.
-  const resolved: TicketRow[] = [
-    { assignedTo: "A", resolvedAt: d("2026-06-10T10:00Z"), slaDueAt: d("2026-06-10T12:00Z"), firstResponseAt: d("2026-06-10T09:30Z"), satisfactionRating: 4, handleTimeSeconds: 600, escalationLevel: 0, reopenCount: 1, createdAt: d("2026-06-10T09:00Z") },
-    { assignedTo: "A", resolvedAt: d("2026-06-11T15:00Z"), slaDueAt: d("2026-06-11T12:00Z"), firstResponseAt: null, satisfactionRating: 2, handleTimeSeconds: 0, escalationLevel: 1, reopenCount: 0, createdAt: d("2026-06-11T09:00Z") },
-    { assignedTo: "B", resolvedAt: d("2026-06-12T10:00Z"), slaDueAt: null, firstResponseAt: d("2026-06-12T09:10Z"), satisfactionRating: 5, handleTimeSeconds: 300, escalationLevel: 0, reopenCount: 0, createdAt: d("2026-06-12T09:00Z") },
-    { assignedTo: "B", resolvedAt: d("2026-06-12T11:00Z"), slaDueAt: null, firstResponseAt: null, satisfactionRating: null, handleTimeSeconds: 0, escalationLevel: 0, reopenCount: 0, createdAt: d("2026-06-12T10:00Z") },
-  ]
-  // Single cohort = created in-window: A had 4 created (2 resolved), B had 2 created (2 resolved).
-  const cohort = new Map([["A", 4], ["B", 2]])
-  const cohortResolved = new Map([["A", 2], ["B", 2]])
-  const out = buildTicketAgents(users, resolved, cohort, cohortResolved)
-
-  it("uses SLA adherence when SLA data exists, resolution-rate fallback otherwise", () => {
-    const ann = out.find((a) => a.id === "A")!
-    const bob = out.find((a) => a.id === "B")!
-    expect(ann.attainmentPct).toBe(50)
-    expect(bob.attainmentPct).toBe(100) // no SLA → cohort resolution rate 2/2
+describe("the days a board counts", () => {
+  it("follow the organization's calendar, and the period before is whole", () => {
+    expect(month.start!.toISOString()).toBe("2026-11-30T20:00:00.000Z")
+    expect(month.end).toEqual(NOW)
+    const before = scoreWindow("month", NOW, ZONE, 1)!
+    expect([before.start!.toISOString(), before.end.toISOString(), before.elapsed]).toEqual(["2026-10-31T20:00:00.000Z", "2026-11-30T20:00:00.000Z", 1])
+    expect(scoreWindow("quarter", NOW, ZONE)!.start!.toISOString()).toBe("2026-09-30T20:00:00.000Z")
+    expect(scoreWindow("quarter", new Date("2027-01-05T00:00:00Z"), ZONE, 1)!.start!.toISOString()).toBe("2026-09-30T20:00:00.000Z")
+    expect(scoreWindow("year", NOW, ZONE)!.start!.toISOString()).toBe("2025-12-31T20:00:00.000Z")
   })
-  it("reports reopen-rate and escalation-rate over resolved tickets", () => {
-    const ann = out.find((a) => a.id === "A")!
-    const bob = out.find((a) => a.id === "B")!
-    expect(metric(ann, "reopenRate")).toBe(50) // 1 of 2 reopened
-    expect(metric(ann, "escalationRate")).toBe(50) // 1 of 2 escalated
-    expect(metric(bob, "reopenRate")).toBe(0)
-    expect(metric(bob, "escalationRate")).toBe(0)
-  })
-  it("ranks higher attainment first and reports volume = resolved count", () => {
-    expect(out[0].id).toBe("B")
-    expect(out[0].rank).toBe(1)
-    expect(out.find((a) => a.id === "A")!.volume).toBe(2)
-  })
-  it("computes CSAT average and FRT median minutes", () => {
-    const ann = out.find((a) => a.id === "A")!
-    expect(metric(ann, "csat")).toBe(3) // (4+2)/2
-    expect(metric(ann, "frtMedianMin")).toBe(30) // single FRT row: 09:00→09:30
+  it("say how many days are left", () => {
+    expect(daysLeft(month)).toBe(2)
+    expect(daysLeft(scoreWindow("month", new Date("2026-12-31T18:00:00Z"), ZONE)!)).toBe(0)
+    expect(daysLeft(scoreWindow("week", NOW, ZONE)!)).toBeNull()
   })
 })
 
-describe("buildProjectAgents", () => {
-  const now = d("2026-06-19T00:00Z")
-  const managers = [
-    { id: "M1", name: "Mara", avatar: null },
-    { id: "M2", name: "Max", avatar: null },
-  ]
-  const projects: ProjectRow[] = [
-    // M1: one on-time completion, one late completion, one active (overdue), one cancelled
-    { managerId: "M1", status: "completed", endDate: d("2026-05-10"), actualEndDate: d("2026-05-08"), actualStartDate: d("2026-05-01") },
-    { managerId: "M1", status: "completed", endDate: d("2026-05-20"), actualEndDate: d("2026-05-25"), actualStartDate: d("2026-05-10") },
-    { managerId: "M1", status: "active", endDate: d("2026-06-01"), actualEndDate: null, actualStartDate: d("2026-05-15") },
-    { managerId: "M1", status: "cancelled", endDate: d("2026-05-01"), actualEndDate: null, actualStartDate: null },
-    // M2: one on-time completion only
-    { managerId: "M2", status: "completed", endDate: d("2026-06-10"), actualEndDate: d("2026-06-09"), actualStartDate: d("2026-06-01") },
-  ]
-  const out = buildProjectAgents(managers, projects, undefined, now)
+describe("tasks", () => {
+  const task = (assignedTo: string, due: string | null, done: string | null): TaskRow => ({ assignedTo, dueDate: due ? day(due, 0) : null, completedAt: done ? day(done, 15) : null })
+  const many = (count: number, make: () => TaskRow) => Array.from({ length: count }, make)
 
-  it("on-time delivery % among completed-with-plan; managed excludes cancelled", () => {
-    const m1 = out.find((a) => a.id === "M1")!
-    expect(m1.attainmentPct).toBe(50) // 1 of 2 completions on time
-    expect(m1.volume).toBe(3) // 4 projects minus the cancelled one
-    expect(metric(m1, "overdue")).toBe(1) // active, endDate < now
+  it("one task in time gives no place above forty-eight of fifty", () => {
+    const { agents, waiting } = buildTaskBoard([person("many"), person("one")], [...many(48, () => task("many", "12-20", "12-19")), ...many(2, () => task("many", "12-20", "12-22")), task("one", "12-20", "12-19")], month)
+    expect(agents.map((agent) => [agent.rank, agent.id, agent.attainmentPct])).toEqual([[1, "many", 96]])
+    expect(waiting).toEqual([{ ...person("one"), reason: "few", count: 1 }])
   })
-  it("ranks the perfect manager first", () => {
-    expect(out[0].id).toBe("M2")
-    expect(out[0].attainmentPct).toBe(100)
+  it("late work that is still open lowers the percent", () => {
+    const { agents } = buildTaskBoard([person("u")], [...many(3, () => task("u", "12-20", "12-19")), ...many(3, () => task("u", "12-20", null))], month)
+    expect(agents[0].attainmentPct).toBe(50)
+    expect(metric(agents[0], "overdue")).toBe(3)
   })
-  it("window filter drops completions before windowStart", () => {
-    const windowed = buildProjectAgents(managers, projects, d("2026-06-01"), now)
-    const m1 = windowed.find((a) => a.id === "M1")!
-    expect(metric(m1, "completed")).toBe(0) // both M1 completions are in May
+  it("a task finished on its own day is in time, one due today is not late yet", () => {
+    const { agents } = buildTaskBoard([person("u")], [...many(3, () => task("u", "12-20", "12-20")), task("u", "12-29", null)], month)
+    expect(agents[0].parts[0]).toMatchObject({ done: 3, total: 3, pct: 100 })
+  })
+  it("a person with nothing but tasks without a deadline waits, not zero", () => {
+    expect(buildTaskBoard([person("u"), person("idle")], many(4, () => task("u", null, "12-10")), month)).toEqual({ agents: [], waiting: [{ ...person("u"), reason: "no_work", count: 0 }] })
+  })
+  it("the month before is seen as it ended: what was finished later was still open then", () => {
+    const before = scoreWindow("month", NOW, ZONE, 1)!
+    const rows = [...many(2, () => task("u", "11-20", "11-19")), ...many(2, () => task("u", "11-20", "12-05"))]
+    expect(buildTaskBoard([person("u")], rows, before).agents[0].attainmentPct).toBe(50)
   })
 })
 
-describe("buildTaskAgents", () => {
-  const users = [
-    { id: "U1", name: "Una", avatar: null },
-    { id: "U2", name: "Uri", avatar: null },
-    { id: "U3", name: "Uma", avatar: null },
-  ]
-  const completed: CompletedTaskRow[] = [
-    { assignedTo: "U1", completedAt: d("2026-06-10"), dueDate: d("2026-06-12") }, // on time
-    { assignedTo: "U1", completedAt: d("2026-06-15"), dueDate: d("2026-06-12") }, // late
-    { assignedTo: "U2", completedAt: d("2026-06-10"), dueDate: d("2026-06-12") }, // on time
-    { assignedTo: "U3", completedAt: d("2026-06-10"), dueDate: null }, // no due → fallback 100
-  ]
-  const overdue = new Map([["U1", 2]])
-  const out = buildTaskAgents(users, completed, overdue)
-
-  it("on-time completion % with no-due-date fallback to 100", () => {
-    expect(out.find((a) => a.id === "U1")!.attainmentPct).toBe(50)
-    expect(out.find((a) => a.id === "U2")!.attainmentPct).toBe(100)
-    expect(out.find((a) => a.id === "U3")!.attainmentPct).toBe(100)
+describe("support", () => {
+  const ticket = (assignedTo: string, extra: Partial<TicketRow>): TicketRow => ({ assignedTo, resolvedAt: null, slaDueAt: null, firstResponseAt: null, satisfactionRating: null, handleTimeSeconds: 0, escalationLevel: 0, reopenCount: 0, createdAt: day("12-10"), ...extra })
+  it("nobody's work is nobody's failure", () => {
+    expect(buildTicketBoard([person("a"), person("b")], [], month)).toEqual({ agents: [], waiting: [{ ...person("a"), reason: "no_work", count: 0 }, { ...person("b"), reason: "no_work", count: 0 }] })
   })
-  it("reports volume = completed count and surfaces overdue", () => {
-    const u1 = out.find((a) => a.id === "U1")!
-    expect(u1.volume).toBe(2)
-    expect(metric(u1, "overdue")).toBe(2)
+  it("a promise is an hour; one that ran out and is still open is missed", () => {
+    const { agents } = buildTicketBoard([person("a")], [
+      ticket("a", { resolvedAt: day("12-10", 9), slaDueAt: day("12-10", 12) }), ticket("a", { resolvedAt: day("12-10", 13), slaDueAt: day("12-10", 12) }),
+      ticket("a", { resolvedAt: day("12-11", 9), slaDueAt: day("12-11", 12) }), ticket("a", { slaDueAt: day("12-12") }),
+    ], month)
+    expect(agents[0].parts[0]).toMatchObject({ key: "sla", done: 2, total: 4, pct: 50 })
+    expect(metric(agents[0], "csat")).toBeUndefined()
+  })
+  it("without promised times it is the share of what came and was solved", () => {
+    const { agents } = buildTicketBoard([person("a")], [ticket("a", { resolvedAt: day("12-11") }), ticket("a", { resolvedAt: day("12-12"), satisfactionRating: 4 }), ticket("a", {}), ticket("a", {})], month)
+    expect(agents[0].parts[0]).toMatchObject({ key: "solved", pct: 50 })
+    expect(metric(agents[0], "csat")).toBe(4)
   })
 })
 
-describe("mtm composite attainment", () => {
-  it("weights task 0.5 / photo 0.3 / route 0.2", () => {
-    expect(mtmAttainment({ taskCompletion: 80, photoApproval: 90, routeCompletion: 100 })).toBe(87)
-  })
-  it("ranks by composite attainment, ties broken by visits; volume = visits", () => {
-    const rankings: MtmRanking[] = [
-      { agentId: "L", name: "Low", avatar: null, score: 200, visits: 50, completedTasks: 0, approvedPhotos: 0, onTimeRoutes: 0, taskCompletion: 40, photoApproval: 40, routeCompletion: 40, achievements: [], rank: 0 },
-      { agentId: "H", name: "High", avatar: null, score: 500, visits: 10, completedTasks: 20, approvedPhotos: 0, onTimeRoutes: 0, taskCompletion: 100, photoApproval: 100, routeCompletion: 100, achievements: [], rank: 0 },
-    ]
-    const out = mtmToNormalized(rankings)
-    expect(out[0].id).toBe("H")
-    expect(out[0].attainmentPct).toBe(100)
-    expect(out[0].volume).toBe(10) // volume = visits (headline; radius now scales with attainment %)
+describe("projects", () => {
+  const project = (managerId: string, status: string, end: string | null, actual: string | null): ProjectRow => ({ managerId, status, endDate: end ? day(end) : null, actualEndDate: actual ? day(actual) : null, actualStartDate: null })
+  it("one finished project is enough; a running one is not a zero", () => {
+    const { agents, waiting } = buildProjectBoard([person("done"), person("late"), person("busy"), person("gone")], [
+      project("done", "completed", "12-20", "12-18"), project("late", "completed", "12-10", "12-09"), project("late", "in_progress", "12-15", null), project("busy", "in_progress", null, null), project("gone", "cancelled", "12-01", null),
+    ], month)
+    expect(agents.map((agent) => [agent.id, agent.attainmentPct])).toEqual([["done", 100], ["late", 50]])
+    expect(waiting.map((one) => [one.id, one.reason])).toEqual([["busy", "no_work"]])
   })
 })
 
-describe("C3 config-driven weights + thresholds", () => {
-  const ranking = (overrides: Partial<MtmRanking>): MtmRanking => ({
-    agentId: "X", name: "X", avatar: null, score: 0, visits: 0, completedTasks: 0,
-    approvedPhotos: 0, onTimeRoutes: 0, taskCompletion: 0, photoApproval: 0,
-    routeCompletion: 0, achievements: [], rank: 0, ...overrides,
+describe("sales", () => {
+  const quota = (userId: string, amount: number, currency = "AZN", quarter = 4): QuotaRow => ({ userId, year: 2026, quarter, amount, currency, user: person(userId) })
+  it("a month takes a third of the quarter's plan, a year its quarters together", () => {
+    expect(planFor([quota("a", 90_000)], month)).toBe(30_000)
+    expect(planFor([quota("a", 90_000), quota("a", 60_000, "AZN", 3)], scoreWindow("year", NOW, ZONE)!)).toBe(150_000)
+    expect(Math.round(planFor([quota("a", 92_000)], scoreWindow("week", NOW, ZONE)!))).toBe(7_000)
+    expect(planQuarters(scoreWindow("month", new Date("2027-01-10T00:00:00Z"), ZONE, 1)!)).toEqual({ year: 2026, quarter: 4 })
   })
+  it("a seller without a plan is named, not hidden; another currency is not added", () => {
+    const { agents, waiting } = buildSalesBoard([person("free"), person("a")], [quota("a", 90_000)], [{ assignedTo: "a", currency: "AZN", amount: 27_000 }, { assignedTo: "a", currency: "USD", amount: 50_000 }], month)
+    expect(agents).toMatchObject([{ id: "a", attainmentPct: 90, volume: 27_000, parts: [{ key: "plan", done: 27_000, total: 30_000 }] }])
+    expect(waiting).toEqual([{ ...person("free"), reason: "no_plan", count: 0 }])
+  })
+  it("on the third of the month ten percent is on schedule", () => {
+    const early = scoreWindow("month", new Date("2026-12-04T00:00:00Z"), ZONE)!
+    expect(buildSalesBoard([], [quota("a", 90_000)], [{ assignedTo: "a", currency: "AZN", amount: 3_000 }], early).agents[0].status).toBe("on_track")
+    expect(buildSalesBoard([], [quota("a", 90_000)], [{ assignedTo: "a", currency: "AZN", amount: 3_000 }], month).agents[0].status).toBe("critical")
+  })
+  it("a plan and nothing sold is an honest zero", () => {
+    expect(buildSalesBoard([], [quota("a", 90_000)], [], month).agents[0].attainmentPct).toBe(0)
+  })
+})
 
-  it("mtmAttainment honours custom weights (all weight on task → = taskCompletion)", () => {
-    expect(mtmAttainment({ taskCompletion: 80, photoApproval: 0, routeCompletion: 0 }, { task: 1, photo: 0, route: 0 })).toBe(80)
+describe("the field", () => {
+  const sums = (id: string, done: number, total: number) => new Map([[id, { done, total }]])
+  const none = new Map<string, { done: number; total: number }>()
+  it("what was not asked weighs nothing", () => {
+    const { agents } = buildFieldBoard([person("a")], { points: sums("a", 57, 60), tasks: none, photos: none, visits: new Map([["a", 61]]) }, 3)
+    expect(agents[0]).toMatchObject({ attainmentPct: 95, volume: 61, status: "on_track" })
+    expect(agents[0].parts.map((part) => [part.key, part.pct])).toEqual([["visits", 95], ["tasks", null], ["photos", null]])
   })
-  it("mtmAttainment normalises by the weight sum — a partial override can't exceed 100", () => {
-    // sum 1.1; every rate 100 → 110/1.1 = 100, NOT 110
-    expect(mtmAttainment({ taskCompletion: 100, photoApproval: 100, routeCompletion: 100 }, { task: 0.6, photo: 0.3, route: 0.2 })).toBe(100)
+  it("the organization's weights are among what was asked", () => {
+    const work = { points: sums("a", 5, 10), tasks: sums("a", 10, 10), photos: none, visits: new Map<string, number>() }
+    // 0.2 of visits and 0.5 of tasks: (50·0.2 + 100·0.5) / 0.7
+    expect(buildFieldBoard([person("a")], work, 3).agents[0].attainmentPct).toBe(85.7)
+    expect(buildFieldBoard([person("a")], work, 3, { task: 0, photo: 0, route: 1 }).agents[0].attainmentPct).toBe(50)
   })
-  it("mtmAttainment returns 0 when all weights are 0 (no div-by-zero)", () => {
-    expect(mtmAttainment({ taskCompletion: 100, photoApproval: 100, routeCompletion: 100 }, { task: 0, photo: 0, route: 0 })).toBe(0)
+  it("no route this month: waits", () => {
+    expect(buildFieldBoard([person("a")], { points: none, tasks: none, photos: none, visits: new Map() }, 3).waiting).toEqual([{ ...person("a"), reason: "no_work", count: 0 }])
   })
-  it("default weights still give the documented 0.5/0.3/0.2 result", () => {
-    expect(mtmAttainment({ taskCompletion: 80, photoApproval: 90, routeCompletion: 100 })).toBe(87)
-  })
+})
 
-  it("statusFromAttainment honours custom thresholds", () => {
-    const strict: StatusThresholds = { exceeding: 120, on_track: 100, behind: 80, at_risk: 60 }
-    expect(statusFromAttainment(95)).toBe("on_track") // default band (>=90)
-    expect(statusFromAttainment(95, strict)).toBe("behind") // strict band (<100, >=80)
-    expect(statusFromAttainment(125, strict)).toBe("exceeding")
-    expect(DEFAULT_STATUS_THRESHOLDS.on_track).toBe(90)
-  })
-
-  it("mtmToNormalized threads custom thresholds into the agent status", () => {
-    const r = ranking({ taskCompletion: 95, photoApproval: 95, routeCompletion: 95, visits: 5 })
-    expect(mtmToNormalized([r])[0].status).toBe("on_track") // 95 ≥ default on_track 90
-    const strict: StatusThresholds = { exceeding: 120, on_track: 100, behind: 80, at_risk: 60 }
-    expect(mtmToNormalized([r], undefined, strict)[0].status).toBe("behind") // 95 < strict on_track 100
+describe("the list behind a percent", () => {
+  it("late and still open first, then the newest", () => {
+    const items = buildDeadlineItems([
+      { id: "old", title: "old", doneAt: day("12-05"), due: day("12-04") }, { id: "new", title: "new", doneAt: day("12-20"), due: null, href: "/tasks/new" }, { id: "open", title: "open", doneAt: null, due: day("12-02") },
+    ], month)
+    expect(items.map((item) => [item.id, item.onTime, item.open ?? false])).toEqual([["open", false, true], ["new", null, false], ["old", false, false]])
+    expect(items[1].href).toBe("/tasks/new")
   })
 })

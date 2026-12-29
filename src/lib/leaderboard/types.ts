@@ -33,6 +33,32 @@ export interface MetricDetail {
   format: ValueFormat
 }
 
+/** What a percent is made of: `done` of `total`. `pct` null — it was not asked of this person and weighs nothing. */
+export interface ScorePart {
+  /** i18n: `leaderboard.parts.<key>`. */
+  key: string
+  done: number
+  total: number
+  pct: number | null
+  format: Extract<ValueFormat, "count" | "currency">
+}
+
+/** no_plan — no sales plan for these days; no_work — nothing with a deadline; few — too little to compare (`count`). */
+export type WaitingReason = "no_plan" | "no_work" | "few"
+/** Somebody of the department who has no place yet, and why. Not a zero. */
+export interface WaitingAgent {
+  id: string
+  name: string
+  avatar?: string | null
+  reason: WaitingReason
+  count: number
+}
+
+export interface LeaderboardBoard {
+  agents: NormalizedAgent[]
+  waiting: WaitingAgent[]
+}
+
 export interface NormalizedAgent {
   id: string
   name: string
@@ -47,22 +73,22 @@ export interface NormalizedAgent {
    *  Can exceed 100 (over-achievement). */
   attainmentPct: number
   status: AgentStatus
+  /** What the percent is made of; the first part is the one shown on the track. */
+  parts: ScorePart[]
+  /** The percent the person ended the period before with; null — had no place then. Only on the board itself. */
+  previousPct?: number | null
   metrics: MetricDetail[]
-}
-
-export interface LeaderboardMeta {
-  /** i18n keys the UI resolves for the legend / axis labels. */
-  volumeLabelKey: string
-  attainmentLabelKey: string
-  /** Optional caveat key (e.g. sales sub-quarter periods snap to the quarter). */
-  noteKey?: string
 }
 
 export interface LeaderboardResult {
   group: LeaderboardGroup
   period: LeaderboardPeriod
   agents: NormalizedAgent[]
-  meta: LeaderboardMeta
+  waiting: WaitingAgent[]
+  /** Days left in the running month, quarter or year; null for rolling periods. */
+  daysLeft: number | null
+  /** A number of people was left out: the smallest work that gives a place. */
+  rankFrom: number
 }
 
 export const ALL_GROUPS: LeaderboardGroup[] = ["sales", "mtm", "tickets", "projects", "tasks"]

@@ -75,7 +75,7 @@ jobs:
           if [ "$BROUGHT" = true ]; then
             [ -z "$RUN_ID" ] || { echo "::error::either run_id or brought, not both"; exit 1; }
           else
-            [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,4}$ ]] || { echo "::error::run_id must be a number, or up to five of them"; exit 1; }
+            [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,11}$ ]] || { echo "::error::run_id must be a number, or up to twelve of them"; exit 1; }
           fi
           [[ "$VERSION" =~ ^20[0-9]{6}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::version must look like 20261223-name"; exit 1; }
           ! grep -qF "\"$VERSION\"" src/content/help/video-assets.ts || { echo "::error::the site already uses this version"; exit 1; }

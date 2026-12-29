@@ -13,11 +13,7 @@ vi.mock("@/lib/api-auth", () => ({
 const AGENTS = vi.hoisted(() => [
   { id: "x", name: "X", rank: 1, volume: 1, volumeFormat: "count", attainmentPct: 100, status: "on_track", metrics: [] },
 ])
-vi.mock("@/lib/leaderboard/sales", () => ({ computeSalesLeaderboard: vi.fn().mockResolvedValue(AGENTS) }))
-vi.mock("@/lib/leaderboard/mtm", () => ({ computeMtmLeaderboard: vi.fn().mockResolvedValue(AGENTS) }))
-vi.mock("@/lib/leaderboard/tickets", () => ({ computeTicketsLeaderboard: vi.fn().mockResolvedValue(AGENTS) }))
-vi.mock("@/lib/leaderboard/projects", () => ({ computeProjectsLeaderboard: vi.fn().mockResolvedValue(AGENTS) }))
-vi.mock("@/lib/leaderboard/tasks", () => ({ computeTasksLeaderboard: vi.fn().mockResolvedValue(AGENTS) }))
+vi.mock("@/lib/leaderboard/board", () => ({ computeBoard: vi.fn(), arenaTimezone: vi.fn().mockResolvedValue("Asia/Baku") }))
 // C3: the route loads per-org config; mock it to frozen defaults so the test
 // exercises routing/RBAC, not the DB-backed loader.
 vi.mock("@/lib/leaderboard/config-loader", () => ({
@@ -28,6 +24,7 @@ vi.mock("@/lib/leaderboard/config-loader", () => ({
 }))
 
 import { GET } from "@/app/api/v1/leaderboard/arena/route"
+import { computeBoard } from "@/lib/leaderboard/board"
 import { getSession, getOrgId, orgHasModule } from "@/lib/api-auth"
 
 function req(qs: string): NextRequest {
@@ -41,6 +38,10 @@ function setSession(role: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(orgHasModule).mockResolvedValue(true)
+  // The running period, then the one before it: X stood at 80, and somebody new had no place.
+  vi.mocked(computeBoard).mockImplementation(async (_org, _group, window) => (window.closes && window.end.getTime() === window.closes.getTime()
+    ? { agents: [{ ...AGENTS[0], attainmentPct: 80 }], waiting: [] }
+    : { agents: [...AGENTS, { ...AGENTS[0], id: "y", rank: 2 }], waiting: [{ id: "z", name: "Z", reason: "no_work", count: 0 }] }) as never)
 })
 
 describe("GET /api/v1/leaderboard/arena", () => {
@@ -62,9 +63,17 @@ describe("GET /api/v1/leaderboard/arena", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.group).toBe("sales")
-    expect(body.period).toBe("quarter") // sales default snaps to quarter
-    expect(body.agents).toEqual(AGENTS)
-    expect(body.meta.attainmentLabelKey).toBe("leaderboard.att.quota")
+    expect(body.period).toBe("month")
+    expect(body.agents.map((agent: { id: string; previousPct: number | null }) => [agent.id, agent.previousPct])).toEqual([["x", 80], ["y", null]])
+    expect(body.waiting).toEqual([{ id: "z", name: "Z", reason: "no_work", count: 0 }])
+    expect(body.rankFrom).toBe(3)
+    expect(body.daysLeft).toBeGreaterThanOrEqual(0)
+  })
+
+  it("a list of leaders does not count the period before", async () => {
+    setSession("admin")
+    expect((await (await GET(req("?group=tasks&brief=1"))).json()).agents[0].previousPct).toBeNull()
+    expect(computeBoard).toHaveBeenCalledTimes(1)
   })
 
   it("403 when the group's module is disabled for the org", async () => {

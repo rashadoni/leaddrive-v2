@@ -29,6 +29,7 @@ import {
   type MtmVisitEvaluationQuestion,
 } from "@/lib/mtm/visit-evaluation-questions"
 import { coerceOrderRuleLevel } from "@/lib/mtm/agent-order-rules"
+import { coerceFieldMenuHidden, coerceFieldSetupAnswers } from "@/lib/mtm/field-setup"
 import { coerceMerchLevel } from "@/lib/mtm/merch/model"
 
 // F-11: replaces scattered magic numbers in locations/route.ts and mobile/location/route.ts.
@@ -259,6 +260,11 @@ export const MTM_SETTING_DEFAULTS = {
   agentOrderAtClient: "off",
   agentOrderRouteDay: "off",
   agentOrderShelfPhoto: "off",
+  // «Настройка модуля» (owner, 2026-12-29, src/lib/mtm/field-setup.ts): the
+  // pages a company took out of its menu — their addresses, data and phone
+  // screens stay — and what it answered, empty until it went through.
+  fieldMenuHidden: [] as string[],
+  fieldSetupAnswers: [] as string[],
 } as const
 
 type WidenSetting<T> = T extends boolean
@@ -315,6 +321,8 @@ function coerce<K extends keyof MtmSettingsShape>(
     if (key === "customerEtaAgentIds") {
       return coerceCustomerEtaAgentIds(raw) as MtmSettingsShape[K]
     }
+    if (key === "fieldMenuHidden") return coerceFieldMenuHidden(raw) as MtmSettingsShape[K]
+    if (key === "fieldSetupAnswers") return coerceFieldSetupAnswers(raw) as MtmSettingsShape[K]
     if (key === "agentRequestNotifyRoles") {
       return coerceAgentRequestNotifyRoles(raw) as MtmSettingsShape[K]
     }

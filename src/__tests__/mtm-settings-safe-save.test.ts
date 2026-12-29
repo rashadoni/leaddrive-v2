@@ -783,3 +783,28 @@ describe("protected attendance reminders", () => {
     expect(prisma.mtmAuditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "MTM_ATTENDANCE_REMINDER_POLICY_CHANGED" }) }))
   })
 })
+
+describe("PUT /api/v1/mtm/settings — «Настройка модуля»", () => {
+  it("stores known names once, in the order of the menu", async () => {
+    expect((await UpdateSettings(put({ fieldMenuHidden: ["activity", "photos"], fieldSetupAnswers: ["who:agent", "profile:distributor"] }))).status).toBe(200)
+    const calls = vi.mocked(prisma.mtmSetting.upsert).mock.calls.map((call) => (call[0] as { create: { key: string; value: unknown } }).create)
+    expect(calls).toEqual([
+      expect.objectContaining({ key: "fieldMenuHidden", value: ["photos", "activity"] }),
+      expect.objectContaining({ key: "fieldSetupAnswers", value: ["profile:distributor", "who:agent"] }),
+    ])
+  })
+
+  it.each([["fieldMenuHidden", ["routes"]], ["fieldMenuHidden", ["photos", "photos"]], ["fieldMenuHidden", "photos"], ["fieldSetupAnswers", ["profile:nobody"]]])("refuses %s = %j and writes nothing", async (key, value) => {
+    const response = await UpdateSettings(put({ [key]: value }))
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: "MTM_FIELD_SETUP_INVALID", key })
+    expect(upsertedKeys()).toEqual([])
+  })
+
+  it("is an administrator's: a manager's save leaves the menu as it is", async () => {
+    as("manager")
+    const response = await UpdateSettings(put({ fieldMenuHidden: ["photos"], geofenceRadius: 150 }))
+    expect((await response.json()).data.ignoredKeys).toEqual(["fieldMenuHidden"])
+    expect(upsertedKeys()).toEqual(["geofenceRadius"])
+  })
+})

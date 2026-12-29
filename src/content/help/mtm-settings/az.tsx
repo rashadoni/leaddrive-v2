@@ -20,6 +20,11 @@ import {
 export default function MtmSettingsHelpAz() {
   return (
     <div className="space-y-6">
+      <HelpSection title="Modulun suallarla qurulması">
+        <p>Səhifənin yuxarısındakı «Modulun qurulması» düyməsini administrator görür. O, beş qısa sual verir: şirkət nə edir, sahəyə kim çıxır, ünvanda nə iş görür, komanda nə boydadır və nəyə nəzarət edək. Menyunun necə olacağı yanında dərhal görünür.</p>
+        <p>Son addımda istənilən bölməni yandırmaq və ya söndürmək olar. Gizlədilən bölmə yalnız menyudan çıxır: məlumatlar qalır və onu istənilən gün qaytarmaq olar.</p>
+      </HelpSection>
+
       <HelpSection title="Bu səhifə nədir">
         <p>
           <strong>MTM Parametrləri</strong> — <strong>«Marşrut və Sahə»</strong> komandanızın işini

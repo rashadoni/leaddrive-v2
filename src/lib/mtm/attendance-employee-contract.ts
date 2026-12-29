@@ -130,6 +130,9 @@ export function officeAttendanceMobilePath(method: string, path: string) {
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/certificates") return true
   if (method === "DELETE" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9][a-z0-9-]{19,39}$/.test(path)) return true
   if (method === "GET" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9][a-z0-9-]{19,39}\/file$/.test(path)) return true
+  // «Şəxsi iş anketi» (2026-12-29): the questions about the person's own file, one answer, sending them, and the photograph.
+  if (["GET", "PUT", "POST"].includes(method) && path === "/api/v2/mtm/mobile/route-field/attendance/file-request") return true
+  if ((method === "GET" || method === "POST") && path === "/api/v2/mtm/mobile/route-field/attendance/file-request/photo") return true
   // «Elanlar və ad günləri» (step 6): the person hides their birthday from colleagues, or shows it again.
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/birthday") return true
   // A manager's decision on his person's request: the kabinet's `decideTeamRequest`, so the CRM's review rights decide.

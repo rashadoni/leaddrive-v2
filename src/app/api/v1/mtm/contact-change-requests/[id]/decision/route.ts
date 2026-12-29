@@ -79,7 +79,11 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
       })
       if (!current) throw new ContactChangeConflict("MTM_CONTACT_NOT_FOUND", "Contact no longer exists")
 
-      if (body.decision === "APPROVED" && current.updatedAt.getTime() !== changeRequest.expectedContactUpdatedAt.getTime()) {
+      // A workplace move writes no field of the doctor's card and checks its own workplace row below,
+      // so a later change to the card (the 2026-12-21 «Ad Soyad» rewrite of every doctor) must not
+      // lock it for ever (Zeytun 2026-12-29: «Təsdiq edə bilmirəm»).
+      const writesCard = changeRequest.kind !== "WORKPLACE_UPSERT" && changeRequest.kind !== "WORKPLACE_END"
+      if (body.decision === "APPROVED" && writesCard && current.updatedAt.getTime() !== changeRequest.expectedContactUpdatedAt.getTime()) {
         throw new ContactChangeConflict("MTM_CONTACT_CONFLICT", "Contact changed after the request was submitted")
       }
 

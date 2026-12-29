@@ -1,149 +1,54 @@
 /**
- * Tasks group aggregator — NEW. Ranks task assignees on delivery, merging the
- * CRM `Task` table and project-scoped `ProjectTask` table (same `assignedTo`
- * semantics). Both feed the same person's bubble.
- *
- * volume        = tasks completed in the window (→ bubble radius)
- * attainmentPct = on-time completion % among completed-with-dueDate
- *                 (completedAt ≤ dueDate). Fallback when none had a dueDate: 100
- *                 if anything was completed, else 0.
- *
- * "Completed" keys off `completedAt != null` (canonical signal — the Task.status
- * column still mixes legacy + Kanban values, see schema note). Soft-deleted
- * Tasks are excluded (`deletedAt: null`).
+ * The tasks board: of the work with a deadline that was finished in these days or whose deadline passed in them, how much was
+ * done in time. The CRM's tasks and the projects' tasks are one person's work. A finished task is its `completedAt`; a
+ * cancelled one is nobody's fault and is not counted.
  */
 import { prisma } from "@/lib/prisma"
-import {
-  DEFAULT_STATUS_THRESHOLDS,
-  type LeaderboardPeriod,
-  type NormalizedAgent,
-  periodStart,
-  round1,
-  statusFromAttainment,
-  type StatusThresholds,
-} from "./types"
+import { openTaskWhere } from "@/lib/crm-metrics"
+import { board, rankFrom, share, type BoardPerson, type Scored } from "./score"
+import { DEFAULT_STATUS_THRESHOLDS, type LeaderboardBoard, type StatusThresholds, type WaitingAgent } from "./types"
+import { inTime, lateOpen, within, type ScoreWindow } from "./window"
 
-export interface CompletedTaskRow {
-  assignedTo: string | null
-  completedAt: Date | null
-  dueDate: Date | null
-}
+export interface TaskRow { assignedTo: string | null; completedAt: Date | null; dueDate: Date | null }
 
-export function buildTaskAgents(
-  users: { id: string; name: string; avatar: string | null }[],
-  completed: CompletedTaskRow[],
-  overdueByUser: Map<string, number>,
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-): NormalizedAgent[] {
-  const byUser = new Map<string, CompletedTaskRow[]>()
-  for (const t of completed) {
-    if (!t.assignedTo) continue
-    const arr = byUser.get(t.assignedTo) ?? []
-    arr.push(t)
-    byUser.set(t.assignedTo, arr)
-  }
-
-  const agents = users.map((u) => {
-    const rows = byUser.get(u.id) ?? []
-    const completedCount = rows.length
-
-    const withDue = rows.filter((r) => r.dueDate != null && r.completedAt != null)
-    const onTime = withDue.filter((r) => (r.completedAt as Date) <= (r.dueDate as Date)).length
-    const onTimeCompletion =
-      withDue.length > 0 ? round1((onTime / withDue.length) * 100) : completedCount > 0 ? 100 : 0
-
-    const overdue = overdueByUser.get(u.id) ?? 0
-
-    return {
-      id: u.id,
-      name: u.name,
-      avatar: u.avatar,
-      rank: 0,
-      volume: completedCount,
-      volumeFormat: "count" as const,
-      attainmentPct: onTimeCompletion,
-      status: statusFromAttainment(onTimeCompletion, thresholds),
-      metrics: [
-        { key: "completed", value: completedCount, format: "count" as const },
-        { key: "onTimeCompletion", value: onTimeCompletion, format: "percent" as const },
-        { key: "overdue", value: overdue, format: "count" as const },
-      ],
+export function buildTaskBoard(users: BoardPerson[], rows: TaskRow[], window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): LeaderboardBoard {
+  const scored: Scored[] = [], waiting: WaitingAgent[] = []
+  for (const user of users) {
+    const mine = rows.filter((row) => row.assignedTo === user.id)
+    const completed = mine.filter((row) => row.completedAt !== null && row.completedAt < window.end)
+    const late = mine.filter((row) => row.dueDate !== null && lateOpen(row.completedAt, row.dueDate, window))
+    const due = completed.filter((row) => row.dueDate !== null), onTime = due.filter((row) => inTime(row.completedAt, row.dueDate!, window)).length
+    const part = share("onTime", onTime, due.length + late.length)
+    if (part.pct === null || part.total < rankFrom(window.period)) {
+      if (completed.length + late.length > 0) waiting.push({ ...user, reason: part.total > 0 ? "few" : "no_work", count: part.total })
+      continue
     }
-  })
-
-  agents.sort((a, b) => b.attainmentPct - a.attainmentPct || b.volume - a.volume)
-  return agents.map((a, i) => ({ ...a, rank: i + 1 }))
+    scored.push({
+      ...user, volume: completed.length, volumeFormat: "count", attainmentPct: part.pct, parts: [part],
+      metrics: [
+        { key: "completed", value: completed.length, format: "count" },
+        { key: "onTimeCompletion", value: part.pct, format: "percent" },
+        { key: "overdue", value: late.length, format: "count" },
+      ],
+    })
+  }
+  return board(scored, waiting, thresholds)
 }
 
-export async function computeTasksLeaderboard(
-  orgId: string,
-  period: LeaderboardPeriod,
-  now: Date = new Date(),
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-  timezone?: string,
-): Promise<NormalizedAgent[]> {
-  const start = periodStart(period, now, timezone)
+/** Finished in the window, or with a deadline in it and not finished when it closed. */
+export const taskWorkWhere = (window: ScoreWindow) => ({
+  OR: [
+    { completedAt: within(window), NOT: { status: "cancelled" } },
+    { completedAt: null, dueDate: within(window), ...openTaskWhere() },
+    { completedAt: { gte: window.end }, dueDate: within(window), NOT: { status: "cancelled" } },
+  ],
+})
 
-  const [taskRows, projectTaskRows, taskOverdue, projectTaskOverdue] = await Promise.all([
-    prisma.task.findMany({
-      where: {
-        organizationId: orgId,
-        assignedTo: { not: null },
-        deletedAt: null,
-        completedAt: start ? { gte: start } : { not: null },
-      },
-      select: { assignedTo: true, completedAt: true, dueDate: true },
-    }),
-    prisma.projectTask.findMany({
-      where: {
-        organizationId: orgId,
-        assignedTo: { not: null },
-        completedAt: start ? { gte: start } : { not: null },
-      },
-      select: { assignedTo: true, completedAt: true, dueDate: true },
-    }),
-    prisma.task.groupBy({
-      by: ["assignedTo"],
-      where: {
-        organizationId: orgId,
-        assignedTo: { not: null },
-        deletedAt: null,
-        completedAt: null,
-        dueDate: { lt: now },
-      },
-      _count: true,
-    }),
-    prisma.projectTask.groupBy({
-      by: ["assignedTo"],
-      where: {
-        organizationId: orgId,
-        assignedTo: { not: null },
-        completedAt: null,
-        dueDate: { lt: now },
-      },
-      _count: true,
-    }),
-  ])
-
-  const completed: CompletedTaskRow[] = [...(taskRows as CompletedTaskRow[]), ...(projectTaskRows as CompletedTaskRow[])]
-
-  const overdueByUser = new Map<string, number>()
-  for (const g of [...(taskOverdue as { assignedTo: string | null; _count: number }[]),
-    ...(projectTaskOverdue as { assignedTo: string | null; _count: number }[])]) {
-    if (g.assignedTo) overdueByUser.set(g.assignedTo, (overdueByUser.get(g.assignedTo) ?? 0) + g._count)
-  }
-
-  // Roster = anyone who completed work in-window OR has overdue work.
-  const userIds = new Set<string>()
-  for (const r of completed) if (r.assignedTo) userIds.add(r.assignedTo)
-  for (const id of overdueByUser.keys()) userIds.add(id)
-  if (userIds.size === 0) return []
-
-  const users = await prisma.user.findMany({
-    where: { organizationId: orgId, id: { in: [...userIds] }, isActive: true },
-    select: { id: true, name: true, avatar: true },
-  })
-  if (users.length === 0) return []
-
-  return buildTaskAgents(users, completed, overdueByUser, thresholds)
+export async function computeTasksLeaderboard(orgId: string, window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
+  const select = { assignedTo: true, completedAt: true, dueDate: true }, mine = { organizationId: orgId, assignedTo: { not: null }, ...taskWorkWhere(window) }
+  const [tasks, projectTasks] = await Promise.all([prisma.task.findMany({ where: { ...mine, deletedAt: null }, select }), prisma.projectTask.findMany({ where: mine, select })])
+  const rows: TaskRow[] = [...tasks, ...projectTasks], ids = [...new Set(rows.flatMap((row) => (row.assignedTo ? [row.assignedTo] : [])))]
+  if (ids.length === 0) return { agents: [], waiting: [] }
+  const users: BoardPerson[] = await prisma.user.findMany({ where: { organizationId: orgId, id: { in: ids }, isActive: true }, select: { id: true, name: true, avatar: true } })
+  return buildTaskBoard(users, rows, window, thresholds)
 }

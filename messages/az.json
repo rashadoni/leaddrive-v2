@@ -534,6 +534,7 @@
     "warehouseOpeningStock": "Başlanğıcda anbarda olan mal, Excel-dən də",
     "loyaltyCampaigns": "QR, qəbz və hədiyyələr",
     "setupHelper": "Bir neçə qısa addımla şirkət məlumatları, ƏDV, bank hesabı və kanallar",
+    "eqaimeSend": "Hesabdan e-qaimə: qaralama portala özü yazılır, imzanı siz qoyursunuz",
     "vatDeclaration": "Hər ay büdcəyə nə qədər ƏDV ödəniləcək və bəyannamənin sətirləri",
     "requests": "Məzuniyyət, xərc, satınalma və başqa sorğular",
     "salesFields": "Sövdələşmə və lidlərin öz sahələri",
@@ -1046,6 +1047,7 @@
     "warehouseOpeningStock": "Qalıqların daxil edilməsi",
     "loyaltyCampaigns": "Kampaniyalar",
     "setupHelper": "Quraşdırma köməkçisi",
+    "eqaimeSend": "E-qaimə göndərmək",
     "vatDeclaration": "ƏDV bəyannaməsi",
     "pharmacyPhoneOrdersFormer": "Telefon sifarişləri",
     "requestsBadge": "Sizin qərarınızı gözləyir: {count}",
@@ -20112,7 +20114,8 @@
     "sortedBy": "Sıralandı: {column}",
     "openBreakdown": "KPI təhlilini aç: {name}",
     "top3FromRanking": "Cədvəlin sıralamasından asılı olmayaraq reytinqə görə",
-    "breakdownUnavailable": "KPI təhlili hazırda əlçatan deyil."
+    "breakdownUnavailable": "KPI təhlili hazırda əlçatan deyil.",
+    "breakdownNothing": "Bu agentin bu dövrdə ölçməyə rəqəmi hələ azdır."
   },
   "mtmDashboardPage": {
     "welcomeBack": "Xoş gəldiniz, {name}!",
@@ -22571,6 +22574,155 @@
     "pageFailed": "Səhifəni göstərmək alınmadı. İnternet bağlantısını yoxlayın və «Yenilə» düyməsini basın.",
     "rateLimited": "Həddindən çox sorğu. Səhifə bir dəqiqədən sonra yenidən cəhd edəcək.",
     "connectionLost": "Məlumatı yeniləmək alınmadı. İnternet bağlantısını yoxlayın — səhifə yenidən cəhd edəcək."
+  },
+  "mtmSetup": {
+    "title": "Modulun qurulması",
+    "subtitle": "Bir neçə suala cavab verin, menyu sizin işinizə uyğun yığılsın.",
+    "adminOnly": "Modulu administrator qurur. Dəyişiklik lazımdırsa, ona yazın.",
+    "loadFailed": "Parametrlər açılmadı.",
+    "retry": "Yenidən cəhd et",
+    "saveFailed": "Yadda saxlanmadı. Seçdikləriniz yerindədir, düyməni bir də basın.",
+    "progress": "Addım {at} / {count}",
+    "back": "Geri",
+    "next": "Davam et",
+    "build": "Modulu qur",
+    "open": "Panelə keç",
+    "ruleName": "Bütün şirkət",
+    "invite": {
+      "title": "Modulu işinizə uyğun quraq",
+      "text": "Sahəyə kimin çıxdığını və nə etdiyini seçin. Lazım olmayan bölmələr menyudan yığışacaq.",
+      "start": "Başla",
+      "later": "Sonra"
+    },
+    "profile": {
+      "distributor": "Distribütor",
+      "distributorText": "Agentlər mağazaları gəzib sifariş yazır",
+      "pharma": "Əczaçılıq şirkəti",
+      "pharmaText": "Nümayəndələr həkimə və aptekə gedir",
+      "brand": "Brend və merçendayzinq",
+      "brandText": "Rəflərə baxır, foto çəkir",
+      "service": "Servis və quraşdırma",
+      "serviceText": "Usta ünvana gedib işi görür"
+    },
+    "who": {
+      "agent": "Satış agentləri",
+      "agentText": "Mağazaları gəzir",
+      "med": "Tibbi nümayəndələr",
+      "medText": "Həkim və apteklərə gedir",
+      "merch": "Merçendayzerlər",
+      "merchText": "Rəfi düzür və yoxlayır",
+      "fix": "Ustalar",
+      "fixText": "Ünvanda iş görür"
+    },
+    "work": {
+      "order": "Sifariş yazır",
+      "orderText": "Malı telefonda seçir. Hansı agentin yazacağını onun kartında seçirsiniz",
+      "orderAsk": "«Sifarişlər» bölməsini LeadDrive qoşur, bizə yazın",
+      "photo": "Foto çəkir",
+      "photoText": "Şəkil vizitə bağlanır",
+      "shelf": "Rəfi planla tutuşdurur",
+      "shelfText": "Planoqram",
+      "merch": "Qalığı və stendləri sayır",
+      "merchText": "Merçendayzinq",
+      "present": "Təqdimat göstərir",
+      "presentText": "Həkimə və ya mağazaya",
+      "promo": "Aptek promosu aparır",
+      "promoText": "Aptek promoları",
+      "task": "Tapşırıq yerinə yetirir",
+      "taskText": "Rəhbər verir, agent bağlayır"
+    },
+    "team": {
+      "small": "5 nəfərə qədər",
+      "mid": "6–30",
+      "big": "30-dan çox"
+    },
+    "watch": {
+      "title": "Nəyə nəzarət edək?",
+      "zone": "Vizit yerində başlasın",
+      "zoneText": "Uzaqda başlayan və çox uzanan vizitə xəbərdarlıq gəlir",
+      "eta": "Müştəri agentin yolda olduğunu görsün",
+      "etaText": "Müştəriyə SMS ilə link gedir. SMS xidməti qoşulu olmalıdır",
+      "close": "Unudulmuş gün özü bağlansın",
+      "closeText": "Saat {hour}:00-da gün bağlanır, GPS dayanır",
+      "rating": "Agentlərin reytinqi",
+      "ratingText": "Kim daha yaxşı işləyir"
+    },
+    "check": {
+      "changes": "Nə dəyişəcək",
+      "added": "Menyuya əlavə olunacaq: {list}",
+      "removed": "Menyudan gizlənəcək: {list}",
+      "kept": "Gizlətmək silmək deyil: məlumatlar qalır, bölməni istənilən vaxt qaytarmaq olar. Buraya «Parametrlər → Modulun qurulması» ilə qayıdırsınız."
+    },
+    "rule": {
+      "zoneOn": "Agent viziti yalnız müştərinin yanında başlayır. Uzaqda və ya çox uzanan vizitə xəbərdarlıq gəlir",
+      "zoneOff": "Agent viziti istənilən yerdən başlaya bilər, xəbərdarlıq gəlmir",
+      "etaOn": "Agent yola çıxanda müştəriyə link gedir",
+      "etaOff": "Müştərilərə link getmir, göndərilmiş linklər açılmayacaq",
+      "closeOn": "Unudulmuş gün saat {hour}:00-da özü bağlanır",
+      "closeOff": "Unudulmuş gün özü bağlanmır",
+      "tasksOn": "Agent özü də tapşırıq yarada bilər",
+      "tasksOff": "Agent özü tapşırıq yarada bilməz",
+      "photoOn": "Telefonda vizitdə foto düyməsi olacaq",
+      "photoOff": "Telefonda vizitdə foto düyməsi olmayacaq",
+      "presentOn": "Telefonda vizitdə təqdimat düyməsi olacaq",
+      "presentOff": "Telefonda vizitdə təqdimat düyməsi olmayacaq"
+    },
+    "section": {
+      "tasks": "Rəhbərin verdiyi işlər",
+      "planograms": "Rəfdə mal necə durmalıdır",
+      "merchandising": "Qalıq, stend və vinillər",
+      "promotions": "Apteklərdə aksiyalar",
+      "contacts": "Həkimlər və digər şəxslər",
+      "products": "Vizitdə göstərilən təqdimatlar",
+      "alerts": "Uzaq və uzun vizitlər",
+      "photos": "Vizitlərdə çəkilən şəkillər",
+      "operations": "Agentlərə elan və mesaj",
+      "analytics": "Rəqəmlər və qrafiklər",
+      "leaderboard": "Agentlərin yeri",
+      "activity": "Kim nə vaxt nə edib"
+    },
+    "first": {
+      "places": "Müəssisələri Excel ilə yükləyin",
+      "agents": "Agentləri əlavə edin",
+      "route": "Birinci marşrutu qurun",
+      "orders": "Sifariş yazan agentin kartında «Sifariş»i yandırın",
+      "ordersAsk": "«Sifarişlər» bölməsini qoşmaq üçün LeadDrive-a yazın",
+      "planogram": "Birinci planoqramı düzün",
+      "goods": "Sayılacaq malları seçin",
+      "products": "Təqdimatları yükləyin",
+      "sms": "Müştəriyə gedən linki yoxlayın"
+    },
+    "menu": {
+      "title": "Menyunuz belə olacaq",
+      "count": "{all} bölmədən {shown} görünür",
+      "empty": "Birinci sualdan sonra görünəcək"
+    },
+    "heads": {
+      "profile": {
+        "title": "Şirkətiniz sahədə nə edir?",
+        "text": "Ən yaxın olanı seçin. Sonra hər şeyi dəyişmək olar."
+      },
+      "who": {
+        "title": "Sahəyə kim çıxır?",
+        "text": "Bir neçəsini seçə bilərsiniz."
+      },
+      "work": {
+        "title": "Ünvanda nə iş görürlər?",
+        "text": "Lazım olanları seçin, qalanları menyuda yer tutmasın."
+      },
+      "team": {
+        "title": "Komanda böyükdür?",
+        "text": "Kiçik komandaya az bölmə göstəririk."
+      },
+      "check": {
+        "title": "Yoxlayın və qurun",
+        "text": "İstədiyiniz bölməni burada yandırın və ya söndürün."
+      },
+      "done": {
+        "title": "Modul hazırdır",
+        "text": "Menyunuz artıq belədir. Birinci işdən başlayın."
+      }
+    }
   },
   "mtmSettingsPage": {
     "optCustomerEtaAgentsSelectedWhat": "Əvvəl bir neçə agentdə yoxlamaq üçün.",
@@ -25397,7 +25549,7 @@
     "pExt_l2": "Qaimələri ona aid etmək üçün portala daxil olmuş şirkətin VÖEN-i və adı. Portala fərdi sahibkar daxil olubsa, ad olaraq onun adı götürülür.",
     "pExt_l3": "Portala giriş icazəsi yalnız istifadəçinin brauzerində, portalın özünə sorğular üçün istifadə olunur və heç vaxt LeadDrive-a və ya üçüncü şəxslərə ötürülmür. Genişlənmə şifrələri və ASAN İmza məlumatlarını almır.",
     "pExt_l4": "Məlumatlar yalnız LeadDrive-a (*.leaddrivecrm.org ünvanları) istifadəçinin LeadDrive sessiyası ilə ötürülür — reklam, analitika və ya digər xidmətlərə yox. Genişlənmə brauzer tarixçəsini və digər saytların məlumatlarını toplamır.",
-    "pExt_note": "LeadDrive-da qaimə-fakturalar müştərinin iş sahəsində saxlanılır, «Maliyyə» modulunun rollarına açıqdır və 7-ci bölmənin qaydaları ilə silinir. Genişlənməni istənilən vaxt chrome://extensions səhifəsində silmək olar; artıq ötürülmüş qaimələr müştəri onları silənə qədər LeadDrive-da qalır. Genişlənmənin məlumatlardan istifadəsi Chrome Web Store-un istifadəçi məlumatları siyasətinə, o cümlədən məhdud istifadə (Limited Use) tələblərinə uyğundur.",
+    "pExt_note": "LeadDrive-da qaimə-fakturalar müştərinin iş sahəsində saxlanılır, «Maliyyə» modulunun rollarına açıqdır və 7-ci bölmənin qaydaları ilə silinir. Genişlənməni istənilən vaxt chrome://extensions səhifəsində silmək olar; artıq ötürülmüş qaimələr müştəri onları silənə qədər LeadDrive-da qalır. Genişlənmənin məlumatlardan istifadəsi Chrome Web Store-un istifadəçi məlumatları siyasətinə, o cümlədən məhdud istifadə (Limited Use) tələblərinə uyğundur. Genişlənmə həmçinin istifadəçinin LeadDrive-da seçdiyi hesabları onun adından portala qaralama kimi yazır və «İmzala» basılanda portaldan ASAN İmza sorğusu istəyir; imzanı istifadəçi öz telefonunda qoyur.",
     "s10": "11. Əlaqə",
     "p10": "Məxfilik ilə bağlı suallarınız üçün bizimlə əlaqə saxlayın:",
     "p5_l1": "Contabo GmbH — Fransadakı qeydiyyatdan keçmiş serverdə production hostinqi: CRM qeydləri, Meta mesajları və əlavələr. Aktiv məlumatlar workspace-in həyat dövrünə uyğundur; təsdiqlənmiş silinmə sorğuları 30 gün ərzində tamamlanır",
@@ -35733,7 +35885,8 @@
       "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi",
       "erp_supply_order": "Mal sifariş olunmalıdır",
       "erp_reserve_ends": "Saxlanılan malın vaxtı bitir",
-      "erp_reserve_released": "Saxladığım malı həmkarım buraxdı"
+      "erp_reserve_released": "Saxladığım malı həmkarım buraxdı",
+      "mtm_attendanceFile_answered": "Kadr uçotu: əməkdaş məlumatlarını göndərib"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -37689,26 +37842,111 @@
   },
   "leaderboard": {
     "title": "KPI Arena",
-    "description": "Canlı qabarcıq reytinqi — qabarcığın ölçüsü iş həcmi, rəng və içindəki rəqəm agentin öz KPI hədəfinə nə qədər çatdığını göstərir.",
+    "description": "Kim hədəfə çatır, kimə kömək lazımdır",
     "loading": "Yüklənir…",
-    "empty": "Bu qrup və dövr üçün hələ məlumat yoxdur.",
     "loadError": "Reytinqi yükləmək alınmadı",
-    "sessionError": "Sessiyanız yüklənmədi, ona görə Arena başlaya bilmir. Bu adətən müvəqqətidir.",
     "retry": "Yenidən cəhd et",
-    "clickHint": "Agentin KPI təfərrüatını görmək üçün qabarcığa klikləyin.",
     "close": "Bağla",
-    "ofTarget": "KPI hədəfindən",
-    "items": {
-      "sales": "Bağlanmış sövdələr",
-      "mtm": "Keçilən marşrut nöqtələri",
-      "tickets": "Həll edilmiş müraciətlər",
-      "projects": "Tamamlanmış layihələr",
-      "tasks": "Tamamlanmış tapşırıqlar",
-      "empty": "Bu dövrdə element yoxdur",
-      "onTime": "Vaxtında",
-      "late": "Gecikmiş"
+    "period": "Dövr",
+    "department": "Şöbə",
+    "viewLabel": "Görünüş",
+    "noDepartments": "Sizə açıq olan şöbə yoxdur. Şöbələri administrator açır.",
+    "ahead": "öndə {name}, {percent}",
+    "noFigures": "hələ rəqəm yoxdur",
+    "place": "{n, select, 1 {1-ci yer} 2 {2-ci yer} 3 {3-cü yer} other {{n} yer}}",
+    "placeOf": "Yeri: {n}",
+    "hero": {
+      "leader": "{name} öndədir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "reached": "100%-ə çatan: {count} nəfər.",
+      "nobody": "Hələ heç kim 100%-ə çatmayıb.",
+      "daysLeft": "{days, plural, =0 {Dövrün son günüdür.} other {Dövrün bitməsinə # gün qalıb.}}",
+      "grown": "Ən çox irəliləyən"
     },
-    "trend30d": "son 30 gün",
+    "mood": {
+      "done": "Hədəfi keçib",
+      "near": "Qrafikdədir",
+      "behind": "Bir az geri qalır",
+      "help": "Kömək lazımdır"
+    },
+    "raceTitle": "Kim hədəfə nə qədər yaxındır?",
+    "raceHint": "Damalı xətt 100%-dir, qırıq xətt {period, select, week {keçən həftənin} month {keçən ayın} quarter {keçən rübün} year {keçən ilin} other {əvvəlki dövrün}} yeridir. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "bubblesHint": "Qabarcıq nə qədər böyükdürsə, hədəfə o qədər yaxındır. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "liveHint": "Qabarcıq nə qədər böyük və yuxarıdadırsa, hədəfə o qədər yaxındır. Onları siçanla çəkmək olar. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "goal": {
+      "sales": "Hədəf: bu günlərin satış planı.",
+      "mtm": "Hədəf: marşrut üzrə vizitlər, vaxtında bitən tapşırıqlar, qəbul edilən fotolar.",
+      "tickets": "Hədəf: müraciəti söz verilən vaxtda həll etmək.",
+      "projects": "Hədəf: layihəni vaxtında təhvil vermək.",
+      "tasks": "Hədəf: tapşırığı vaxtında bitirmək."
+    },
+    "amount": {
+      "visits": "{done} / {total} vizit",
+      "photos": "{done} / {total} foto",
+      "sales": "{done} / {total}",
+      "mtm": "{done} / {total} tapşırıq",
+      "tickets": "{done} / {total} müraciət",
+      "projects": "{done} / {total} layihə",
+      "tasks": "{done} / {total} tapşırıq"
+    },
+    "parts": {
+      "plan": "Satış planı",
+      "visits": "Plan üzrə vizitlər",
+      "tasks": "Vaxtında bitən tapşırıqlar",
+      "photos": "Qəbul edilən fotolar",
+      "sla": "Vaxtında həll olunan",
+      "solved": "Gələnlərdən həll olunan",
+      "onTime": "Vaxtında bitən"
+    },
+    "from": "Bu faiz haradan gəlir?",
+    "notAsked": "Bu dövrdə tələb olunmayıb, faizə təsir etmir",
+    "leftToPlan": "Plana qalıb",
+    "halfYear": "Altı ay",
+    "same": "əvvəlki dövrlə eyni",
+    "more": "{period, select, week {keçən həftədən} month {keçən aydan} quarter {keçən rübdən} year {keçən ildən} other {əvvəlki dövrdən}} {by} faiz çox",
+    "less_": "{period, select, week {keçən həftədən} month {keçən aydan} quarter {keçən rübdən} year {keçən ildən} other {əvvəlki dövrdən}} {by} faiz az",
+    "showAll": "Hamısını göstər ({count})",
+    "less": "Azını göstər",
+    "waiting": {
+      "title": "Yer vermək hələ tezdir",
+      "hint": "Ölçməyə rəqəm yoxdur. Bu, 0% demək deyil.",
+      "no_plan": "Bu günlər üçün satış planı qoyulmayıb",
+      "few": "Cəmi {count} iş olub. Yer üçün ən azı {from} iş lazımdır",
+      "noWork": {
+        "sales": "Satış yoxdur",
+        "mtm": "Bu dövrdə marşrutu və tapşırığı olmayıb",
+        "tickets": "Bu dövrdə müraciəti olmayıb",
+        "projects": "Vaxtı çatan layihəsi yoxdur",
+        "tasks": "Tapşırıqlarında son tarix yazılmayıb"
+      }
+    },
+    "empty": {
+      "title": "Yarış hələ başlamayıb",
+      "sales": "Bu günlər üçün heç kimə satış planı qoyulmayıb. Plan yazılan kimi satıcılar burada görünəcək.",
+      "mtm": "Bu dövrdə bitmiş marşrut və ya vaxtı çatan tapşırıq yoxdur. Agentlər işə başlayanda burada görünəcəklər.",
+      "tickets": "Bu dövrdə müqayisə etməyə kifayət qədər müraciət yoxdur.",
+      "projects": "Bu dövrdə heç bir layihə bitməyib, ona görə müqayisə etməyə rəqəm yoxdur. Layihə bağlananda rəhbəri burada görünəcək.",
+      "tasks": "Bu dövrdə son tarixi olan tapşırıq azdır. Tapşırığa tarix yazılanda adamlar burada görünəcək.",
+      "open": {
+        "sales": "Satış planını yaz",
+        "mtm": "Marşrutları aç",
+        "tickets": "Müraciətləri aç",
+        "projects": "Layihələri aç",
+        "tasks": "Lövhələri aç"
+      }
+    },
+    "items": {
+      "sales": "Bu satışlar sayılıb",
+      "mtm": "Gedilən nöqtələr",
+      "tickets": "Bu müraciətlər sayılıb",
+      "projects": "Bu layihələr sayılıb",
+      "tasks": "Bu tapşırıqlar sayılıb",
+      "empty": "Bu dövrdə qeyd yoxdur",
+      "failed": "Siyahını yükləmək alınmadı",
+      "onTime": "vaxtında",
+      "late": "gecikib",
+      "open": "gecikir",
+      "due": "vaxtı: {date}"
+    },
     "groups": {
       "sales": "Satış",
       "mtm": "Sahə agentləri",
@@ -37720,81 +37958,43 @@
       "week": "Həftə",
       "month": "Ay",
       "quarter": "Rüb",
-      "all": "Bütün vaxt",
-      "day": "Gün",
       "year": "İl"
     },
-    "status": {
-      "exceeding": "Üstələyir",
-      "on_track": "Qrafikdə",
-      "behind": "Geri qalır",
-      "at_risk": "Risk altında",
-      "critical": "Kritik"
-    },
-    "vol": {
-      "salesWon": "Bağlanmış sövdələr (məbləğ)",
-      "visits": "Ziyarətlər",
-      "resolved": "Həll olunan müraciətlər",
-      "managed": "İdarə olunan layihələr",
-      "completed": "Tamamlanan tapşırıqlar"
-    },
-    "att": {
-      "quota": "Kvota icrası",
-      "compliance": "Sahə uyğunluğu",
-      "sla": "SLA uyğunluğu",
-      "onTime": "Vaxtında çatdırılma"
-    },
-    "note": {
-      "salesQuarter": "Satış rüb üzrə hesablanır"
-    },
-    "legend": {
-      "colorSize": "Rəng + ölçü = KPI %",
-      "sizeHint": "daha böyük = 100%-ə yaxın"
+    "view": {
+      "race": "Yarış",
+      "bubbles": "Qabarcıqlar",
+      "live": "Canlı qabarcıqlar"
     },
     "units": {
-      "min": "dəq",
-      "days": "g"
+      "minutes": "{count} dəq",
+      "hours": "{count} saat",
+      "days": "{count} gün"
     },
     "metrics": {
-      "actualAmount": "Sövdə məbləği",
-      "quotaAmount": "Kvota",
-      "attainmentPct": "İcra",
-      "visits": "Ziyarətlər",
-      "completedTasks": "Tamamlanan tapşırıqlar",
-      "taskCompletion": "Tapşırıq icrası",
-      "photoApproval": "Təsdiqlənən foto",
-      "routeCompletion": "Marşrut icrası",
-      "score": "Bal",
+      "visits": "Bütün vizitlər",
       "resolved": "Həll olunub",
-      "slaAdherence": "SLA uyğunluğu",
-      "csat": "CSAT (orta)",
-      "frtMedianMin": "İlk cavab (median)",
-      "avgHandleMin": "Orta emal vaxtı",
-      "completed": "Tamamlanıb",
-      "totalManaged": "İdarə edir",
-      "onTimeDelivery": "Vaxtında çatdırılma",
-      "overdue": "Gecikmiş",
-      "avgDurationDays": "Orta müddət",
-      "onTimeCompletion": "Vaxtında tamamlanma",
-      "reopenRate": "Yenidən açılma",
-      "escalationRate": "Eskalasiya"
+      "csat": "Müştərinin qiyməti (5-dən)",
+      "frtMedianMin": "İlk cavab, adətən",
+      "avgHandleMin": "Bir müraciətə gedən vaxt",
+      "completed": "Bitirib",
+      "totalManaged": "Bütün layihələri",
+      "overdue": "Gecikir, hələ açıqdır",
+      "avgDurationDays": "Layihənin orta müddəti",
+      "reopenRate": "Yenidən açılan",
+      "escalationRate": "Rəhbərə ötürülən"
     },
-    "view": {
-      "bubbles": "Qabarcıqlar",
-      "list": "Siyahı"
-    },
-    "table": {
-      "agent": "Agent",
-      "kpi": "KPI",
-      "status": "Status",
-      "volume": "Həcm",
-      "search": "Agent axtar…"
+    "status": {
+      "exceeding": "Hədəfdən yuxarı",
+      "on_track": "Qrafikdədir",
+      "behind": "Bir az geri qalır",
+      "at_risk": "Kömək lazımdır",
+      "critical": "Təcili kömək lazımdır"
     },
     "config": {
       "title": "KPI Arena tənzimləməsi",
-      "description": "Lövhələrin agentləri necə qiymətləndirdiyini tənzimləyin — MTM çəkiləri və status həddləri. Defolt daxili məntiqə uyğundur; dəyişikliklər MTM, dəstək, layihə və tapşırıq lövhələrinə dərhal tətbiq olunur (satış öz kvota məntiqindən istifadə edir).",
-      "weightsTitle": "MTM çəkiləri",
-      "weightsHint": "Hər amilin sahə agentinin KPI%-nə nə qədər təsir etdiyi. Avtomatik normallaşır — nisbi balans vacibdir.",
+      "description": "Reytinqin necə hesablandığını tənzimləyin: sahə agentinin faizində hər işin payı və statusların həddləri. Dəyişiklik bütün şöbələrə dərhal tətbiq olunur. Satışda status ayın keçən günlərinə görə verilir.",
+      "weightsTitle": "Sahə agentinin faizi nədən yığılır",
+      "weightsHint": "Hər işin sahə agentinin faizində payı. Agentdən tələb olunmayan iş faizə təsir etmir.",
       "weight": {
         "task": "Tapşırıq icrası",
         "photo": "Foto təsdiqi",
@@ -37802,8 +38002,8 @@
       },
       "weightsSum": "Cari cəm: {sum} (100%-ə normallaşır)",
       "bandsTitle": "Status həddləri",
-      "bandsHint": "Hər status üçün minimum KPI%. Üstələyirdən Risk altındaya doğru azalmalıdır.",
-      "bandsOrderError": "Həddlər azalmalıdır: Üstələyir ≥ Qrafikdə ≥ Geri qalır ≥ Risk altında.",
+      "bandsHint": "Hər status üçün ən az neçə faiz lazımdır. Yuxarıdan aşağı azalmalıdır.",
+      "bandsOrderError": "Rəqəmlər yuxarıdan aşağı azalmalıdır: hər status özündən yuxarıdakından kiçik olsun.",
       "preview": "Canlı önizləmə",
       "save": "Yadda saxla",
       "resetBtn": "Defolta qaytar",
@@ -40210,7 +40410,8 @@
       "overtime": "Əlavə iş",
       "journal": "Qeyd jurnalı",
       "decisions": "Qərarların tarixçəsi",
-      "months": "Bağlanmış aylar"
+      "months": "Bağlanmış aylar",
+      "files": "Şəxsi işlər"
     },
     "timesheetTitle": "Tabel",
     "previousMonth": "Əvvəlki ay",
@@ -40856,7 +41057,8 @@
     "employeeCardWorkPhoneHint": "İş yoldaşları «Kabinetim»də görür. Daxil olmaq üçün olan nömrə göstərilmir.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, daxili 105",
     "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır.",
-    "explanationsOrder": "Töhmət əmri yaz"
+    "explanationsOrder": "Töhmət əmri yaz",
+    "peopleFilesHint": "Kimin nəyi çatmır, özündən soruşmaq və cavabları yoxlamaq."
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field — Android üçün",
@@ -57097,7 +57299,11 @@
       "MTM_ATTENDANCE_CERTIFICATE_ASKED": "Bu arayışı artıq istəmisiniz — hazırlanır.",
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Kadrlar artıq cavab verib. Səhifəni yeniləyin.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
-      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Xanaları yoxlayın."
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Xanaları yoxlayın.",
+      "MTM_ATTENDANCE_FILE_REQUEST_NOT_FOUND": "Bu suallar artıq bağlanıb. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_FILE_REQUEST_OPEN": "Sizdə açıq suallar var: əvvəlcə onları bitirin.",
+      "MTM_ATTENDANCE_FILE_REQUEST_ASKED": "Bunu kadrlar şöbəsi soruşub, geri götürmək olmur.",
+      "MTM_ATTENDANCE_FILE_BUSY": "Şəkillər çox tez-tez göndərilir. Bir dəqiqədən sonra yenidən cəhd edin."
     },
     "bar": {
       "signOut": "Çıxış"
@@ -57436,6 +57642,119 @@
         "declined": "verilməyib",
         "withdrawn": "geri götürülüb"
       }
+    },
+    "file": {
+      "title": "Şəxsi məlumatlarım",
+      "greeting": "Salam, {name}!",
+      "why": "Müqaviləniz və maaşınız üçün kadrlar şöbəsinə bir neçə məlumat lazımdır.",
+      "keep": "Əlinizin altında olsun",
+      "keepDocument": "Şəxsiyyət vəsiqəsi",
+      "keepBank": "Bankın tətbiqi",
+      "keepDiploma": "Diplom",
+      "seen": "Cavablarınızı yalnız kadrlar şöbəsi və administrator görür.",
+      "until": "{date} tarixinə qədər cavablandırın.",
+      "start": "Başla: {count, plural, one {# sual} other {# sual}}",
+      "next": "Davam et",
+      "finish": "Bitir",
+      "previous": "Əvvəlki sual",
+      "later": "Sonra davam edəcəyəm",
+      "saving": "Saxlanılır…",
+      "step": "{step} / {total}",
+      "returnedWhy": "Kadrlar şöbəsi yazır: {reason}",
+      "summary": "Bir dəfə baxın və göndərin",
+      "send": "Kadrlar şöbəsinə göndər",
+      "sending": "Göndərilir…",
+      "notAnswered": "Cavab yoxdur",
+      "photosDone": "{count, plural, one {# şəkil} other {# şəkil}}",
+      "children": "{count, plural, one {# uşaq} other {# uşaq}}",
+      "sentTitle": "Göndərildi, sağ olun!",
+      "sentText": "Kadrlar şöbəsi yoxlayana qədər dəyişə bilərsiniz.",
+      "change": "Dəyiş",
+      "withdraw": "Bildirişi geri götür",
+      "close": "Kabinetə qayıt",
+      "changedTitle": "Nəsə dəyişib?",
+      "changedText": "Köçmüsünüz, ailə qurmusunuz, vəsiqəni dəyişmisiniz: buradan bildirin, kadrlar şöbəsi təsdiq etsin.",
+      "nothingAsked": "Hazırda sizdən heç nə soruşulmur.",
+      "hotAsked": "Kadrlar şöbəsi məlumatlarınızı soruşur",
+      "hotAskedText": "{answered} / {total} cavab hazırdır",
+      "hotAskedUntil": "{answered} / {total} cavab hazırdır, son gün {date}",
+      "hotReturned": "{count, plural, one {Bir cavabı düzəltmək lazımdır} other {# cavabı düzəltmək lazımdır}}",
+      "hotReturnedText": "Səbəbi yanında yazılıb",
+      "hotSelf": "Dəyişikliyi göndərməmisiniz",
+      "answer": "Cavab ver",
+      "continue": "Davam et",
+      "checking": "yoxlanılır",
+      "waiting": "{count, plural, one {# sual} other {# sual}}",
+      "q": {
+        "photos": "Vəsiqənizin şəklini çəkin",
+        "name": "Vəsiqədə adınız necə yazılıb?",
+        "numbers": "FİN və vəsiqənin nömrəsi",
+        "numbersPassport": "Pasportun nömrəsi",
+        "address": "Harada qeydiyyatdasınız?",
+        "emergency": "Sizə nəsə olsa, kimə zəng edək?",
+        "family": "Ailə vəziyyətiniz necədir?",
+        "education": "Harada təhsil almısınız?",
+        "military": "Hərbi mükəlləfsiniz?",
+        "account": "Maaşınız hansı hesaba gəlsin?"
+      },
+      "h": {
+        "photos": "Yazılar aydın oxunsun. Şəkli yalnız kadrlar şöbəsi və administrator görür, süni intellektə göndərilmir.",
+        "name": "Soyad, ad, ata adı: hərf-hərf vəsiqədəki kimi.",
+        "numbers": "Vəsiqədə bu iki yerdə yazılıb.",
+        "numbersPassport": "Şəkilli səhifədə, yuxarıda yazılıb.",
+        "address": "Vəsiqədə və ya qeydiyyat arayışında yazıldığı kimi.",
+        "emergency": "Yalnız təcili halda zəng edəcəyik.",
+        "family": "Uşaqları da yazın: onlara görə əlavə məzuniyyət günləri ola bilər.",
+        "education": "Ən yüksək təhsiliniz kifayətdir.",
+        "military": "Hərbi biletiniz varsa, nömrəsini yazın.",
+        "account": "Bankın tətbiqində «Rekvizitlər» bölməsində yazılıb. Səhv rəqəmi proqram dərhal deyir."
+      },
+      "photoTake": "Şəkil çək və ya seç",
+      "photoAgain": "Yenidən çək",
+      "photoSending": "Göndərilir…",
+      "photoAlt": "{side}: çəkdiyiniz şəkil",
+      "photoProblem": "Şəkil açılmadı. Telefonun kamerası ilə yenidən çəkin.",
+      "photoLarge": "Şəkil çox böyükdür. Yenidən çəkin.",
+      "documentKind": "Hansı sənəddir?",
+      "legalName": "Soyad, ad, ata adı",
+      "birthDate": "Doğum tarixi",
+      "fin": "FİN",
+      "docNumber": "Seriya və nömrə",
+      "docNumberExample": "AA 1234567",
+      "docExpiresOn": "Etibarlıdır, son gün",
+      "optional": "varsa",
+      "keptSecret": "Yazılıb: {value}. Dəyişmək üçün üstündən yazın.",
+      "registered": "Qeydiyyat ünvanı",
+      "addressExample": "Şəhər, küçə, ev, mənzil",
+      "same": "Elə bu ünvanda yaşayıram",
+      "living": "Yaşadığınız ünvan",
+      "who": {
+        "spouse": "Həyat yoldaşı",
+        "mother": "Ana",
+        "father": "Ata",
+        "other": "Başqası"
+      },
+      "whoOther": "Kimdir?",
+      "emergencyName": "Adı",
+      "emergencyPhone": "Telefonu",
+      "childName": "Uşağın adı, soyadı",
+      "childBirth": "Doğum tarixi",
+      "addChild": "Uşaq əlavə et",
+      "removeChild": "Sil",
+      "institution": "Universitet, kollec və ya məktəb",
+      "speciality": "İxtisas",
+      "graduatedYear": "Bitirdiyiniz il",
+      "ticketNumber": "Hərbi biletin nömrəsi",
+      "rank": "Rütbə",
+      "iban": "IBAN",
+      "bank": "Bankın adı",
+      "sample": "NÜMUNƏ",
+      "sampleAlt": "Vəsiqədə FİN və nömrənin yeri: nümunə şəkil",
+      "sampleName": "SOYAD AD",
+      "sampleNameLabel": "Soyad, ad",
+      "day": "Gün",
+      "month": "Ay",
+      "year": "İl"
     }
   },
   "firstLook": {
@@ -64143,6 +64462,199 @@
       "NOTHING_READ": "Faylda hesab tapılmadı. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq."
     }
   },
+  "eqaimeSend": {
+    "off": "Bu səhifə sizin şirkətdə açıq deyil.",
+    "again": "Yenidən",
+    "loading": "Yüklənir",
+    "invoice": "Hesab {number}",
+    "title": "{count, plural, one {Hesabdan e-qaimə} other {# hesabdan e-qaimə}}",
+    "way": "E-qaimənin yolu",
+    "step": {
+      "check": "Yoxla",
+      "load": "Portala yüklə",
+      "sign": "İmzala",
+      "done": "Göndərildi"
+    },
+    "stepText": {
+      "check": "hamısı yerindədirmi",
+      "load": "özü gedir",
+      "sign": "telefonunuzda",
+      "done": "nömrə hesaba yazılır"
+    },
+    "check": {
+      "ready": "Hər şey yerindədir",
+      "missing": "{count, plural, one {Bir cavab çatmır} other {# cavab çatmır}}",
+      "portalSaid": "Portal {number} hesabını qəbul etmədi, heç nə göndərilməyib. Onun cavabı:",
+      "own": "Sizin ad və VÖEN",
+      "customer": "{count, plural, one {Müştərinin VÖEN-i} other {Müştərilərin VÖEN-i}}",
+      "customers": "{count} hesabın hamısında var",
+      "sum": "Məbləğ hesabla eynidir",
+      "sumText": "{sum}, ƏDV {vat}",
+      "load": "Portala yüklə",
+      "nothingYet": "Hələ heç nə göndərilmir: imzanı siz qoyacaqsınız."
+    },
+    "gap": {
+      "own": "Şirkətinizin VÖEN-i yazılmayıb",
+      "voen": "Müştərinin VÖEN-i yoxdur",
+      "self": "Müştəri sizin şirkətdir",
+      "currency": "Hesab manatla deyil",
+      "rate": "ƏDV dərəcəsi 18% deyil",
+      "sum": "Sətirlərin cəmi hesabla düz gəlmir",
+      "lines": "Hesabda satır natamamdır",
+      "status": "Hesab müştəriyə göndərilməyib"
+    },
+    "gapText": {
+      "own": "E-qaimə sizin adınızdan yazılır.",
+      "voen": "Onsuz portal qaiməni qəbul etmir. 10 rəqəmi şirkətin kartında yazın.",
+      "self": "Özünüzə e-qaimə göndərmək olmur.",
+      "currency": "E-qaimə yalnız manatla yazılır.",
+      "rate": "Buradan yalnız 18% ƏDV-li və ƏDV-siz satış göndərilir.",
+      "sum": "Hesabı açıb saxlayın, məbləğlər yenidən hesablanacaq.",
+      "lines": "Hər sətirdə ad, say və qiymət olmalıdır.",
+      "status": "Qaralama və ləğv edilmiş hesabdan e-qaimə yazılmır."
+    },
+    "gapShort": {
+      "own": "VÖEN-iniz yoxdur",
+      "voen": "Müştərinin VÖEN-i yoxdur",
+      "self": "Müştəri sizsiniz",
+      "currency": "Manatla deyil",
+      "rate": "ƏDV 18% deyil",
+      "sum": "Cəm düz gəlmir",
+      "lines": "Sətir natamamdır",
+      "status": "Göndərilməyib",
+      "code": "Vergi kodu lazımdır"
+    },
+    "gapAct": {
+      "own": "Rekvizitləri aç",
+      "voen": "Şirkətin kartını aç",
+      "invoice": "Hesabı düzəlt",
+      "books": "«Mühasibat»da aç"
+    },
+    "code": {
+      "ask": "«{name}» üçün vergi kodu",
+      "hints": "Əvvəlki e-qaimələrinizdə bunlar yazılıb. Seçdiyinizi yadda saxlayacağıq.",
+      "found": "Vergi təsnifatından. Seçdiyinizi yadda saxlayacağıq.",
+      "how": "Sözlə axtarın və ya 10 rəqəmi yazın. Bir dəfə soruşuruq.",
+      "search": "Məsələn: montaj",
+      "find": "Axtar",
+      "take": "Yadda saxla",
+      "short": "Ən azı 3 hərf və ya 10 rəqəm yazın.",
+      "closed": "Axtarış üçün e-Taxes-i yan vərəqdə açıb daxil olun. Kodu bilirsinizsə, 10 rəqəmi yazın.",
+      "noExtension": "Axtarış LeadDrive genişlənməsi ilə işləyir. Kodu bilirsinizsə, 10 rəqəmi yazın.",
+      "failed": "Portal cavab vermədi. Bir az sonra yenidən yoxlayın.",
+      "nothing": "Bu sözlə heç nə tapılmadı. Başqa söz yoxlayın."
+    },
+    "install": {
+      "none": "Portala LeadDrive genişlənməsi yazır, bu brauzerdə isə yoxdur.",
+      "old": "Genişlənmə köhnədir: qaralama yaza bilmir. Yenisini quraşdırın."
+    },
+    "portal": {
+      "enter": "e-Taxes-ə daxil olun",
+      "loading": "Portala yazılır",
+      "sign": "Portal qəbul etdi, imzanız qalıb",
+      "changed": "{number} hesabı qaralamadan sonra dəyişib. «Göndərmə» basın, portaldakı qaralamanı silin və yenidən yükləyin.",
+      "watching": "Bu səhifə özü yenilənir.",
+      "open": "e-Taxes-i aç",
+      "drop": "Göndərmə",
+      "dropped": "Göndərilməyəcək",
+      "droppedLeft": "Göndərilməyəcək. Portalda qaralama qalıb, onu orada silin."
+    },
+    "point": {
+      "enter": "«{name}» kimi daxil olun",
+      "self": "Qaralama özü yazılacaq",
+      "wait": "Portal onu yoxlayacaq",
+      "press": "Portalda «İmzala» basın",
+      "code": "Kodları tutuşdurun",
+      "pin": "PIN2-ni telefonda yazın"
+    },
+    "pointText": {
+      "enter": "VÖEN {voen}. Başqa şirkət açıqdırsa, heç nə yazılmır.",
+      "self": "Aşağı sağda LeadDrive pəncərəsi görünəcək. Bağlamayın.",
+      "wait": "Səhv varsa, səbəbi burada yazılacaq.",
+      "press": "Düymə LeadDrive pəncərəsindədir, aşağı sağda.",
+      "code": "Portaldakı dörd rəqəm telefondakı ilə eyni olmalıdır.",
+      "pin": "PIN yalnız telefonda yazılır, LeadDrive onu görmür."
+    },
+    "done": {
+      "title": "{count, plural, one {E-qaimə göndərildi} other {# e-qaimə göndərildi}}",
+      "number": "Nömrəsi hesaba yazıldı:",
+      "numbers": "Hər nömrə öz hesabına yazıldı.",
+      "turn": "İndi müştərinin növbəsidir",
+      "turnText": "Portalda təsdiq və ya imtina edəcək.",
+      "answer": "Cavabı «Yenilə» gətirir",
+      "answerText": "E-qaimə səhifəsində basın.",
+      "toInvoice": "Hesaba qayıt",
+      "toList": "Siyahıya qayıt"
+    },
+    "sheet": {
+      "name": "E-qaimədə nə yazılacaq",
+      "noNumber": "Nömrəni portal verəcək",
+      "from": "Kimdən",
+      "to": "Kimə",
+      "what": "Mal və ya xidmət",
+      "net": "ƏDV-siz",
+      "code": "kod {code}",
+      "noCode": "Kod seçilməyib",
+      "vat": "ƏDV",
+      "total": "Cəmi",
+      "day": "Tarixi imza günüdür."
+    },
+    "pile": "{count} qaimə birlikdə",
+    "list": {
+      "name": "Göndəriləcək",
+      "head": "{count, plural, =0 {Bütün hesabların e-qaiməsi var} other {# hesab e-qaiməsiz qalıb}}",
+      "none": "Son 60 günün hesablarına baxılıb.",
+      "picked": "Seçilib: {count}, cəmi {sum}. Bir imza ilə gedəcək.",
+      "pick": "Göndərmək üçün aşağıdan hesab seçin.",
+      "send": "Seçilmiş {count} hesabı göndər",
+      "group": {
+        "portal": "Portalda davam edir",
+        "ready": "Göndərməyə hazır",
+        "asks": "Bir cavab lazımdır"
+      },
+      "groupSum": "{count} hesab, {sum}",
+      "take": "Seç: {name}",
+      "noCustomer": "Müştəri yazılmayıb",
+      "loaded": "İmza gözləyir",
+      "loading": "Portala yazılır",
+      "refused": "Portal qəbul etmədi",
+      "returned": "Müştəri imtina edib",
+      "ready": "Hazırdır",
+      "fill": "Cavab ver",
+      "goOn": "Davam et",
+      "alone": "Tək göndər",
+      "more": "Hesablar çoxdur: burada son 300 hesab göstərilir."
+    },
+    "strip": {
+      "none": "E-qaiməsi hələ yoxdur",
+      "ready": "E-qaimə portala yazılmağı gözləyir",
+      "loading": "E-qaimə portala yazılır",
+      "loaded": "E-qaimə imzanızı gözləyir",
+      "refused": "Portal e-qaiməni qəbul etmədi",
+      "returned": "Müştəri e-qaimədən imtina edib",
+      "waits": "E-qaimə müştəridədir, təsdiq gözləyir",
+      "agreed": "Müştəri e-qaiməni təsdiqləyib",
+      "open": "E-qaiməni aç",
+      "send": "E-qaimə göndər",
+      "goOn": "Davam et"
+    },
+    "stripText": {
+      "none": "Mallar, məbləğ və ƏDV hesabdan özü keçəcək.",
+      "ready": "Portala daxil olub davam edin.",
+      "loading": "Bir az çəkir.",
+      "loaded": "Qaralama portaldadır, imzasız getmir.",
+      "refused": "Səbəbi açanda görəcəksiniz.",
+      "returned": "Hesabı düzəldin və yenisini göndərin."
+    },
+    "refused": {
+      "other": "Alınmadı. Yenidən yoxlayın.",
+      "SEND_OFF": "Bu imkan sizin şirkətdə açıq deyil.",
+      "INVOICE_NOT_FOUND": "Hesab tapılmadı.",
+      "NOT_READY": "Hesablardan birində nəsə çatmır. Səhifəni yeniləyin.",
+      "ALREADY_SENT": "Bu hesabın e-qaiməsi artıq göndərilib.",
+      "INVOICE_IN_BOOKS": "Bu satışın uçotu «Mühasibat»da aparılır, e-qaiməsi oradan göndərilir"
+    }
+  },
   "eqaimeBoard": {
     "back": "Maliyyə",
     "title": "E-qaimə",
@@ -64174,7 +64686,8 @@
     },
     "side": {
       "inbox": "Gələnlər",
-      "outbox": "Göndərilənlər"
+      "outbox": "Göndərilənlər",
+      "send": "Göndəriləcək"
     },
     "act": {
       "portal": "e-Taxes-də aç",
@@ -65357,6 +65870,7 @@
     "reject": "Rədd et",
     "approvedToast": "Təsdiq edildi",
     "rejectedToast": "Rədd edildi",
+    "decideFailed": "Qərar yadda saxlanmadı. Bir az sonra yenidən cəhd edin.",
     "sent": "Göndərilib",
     "decidedAt": "Qərar",
     "pick": "Soldan sorğu seçin.",
@@ -65367,7 +65881,15 @@
     "refusals": {
       "MTM_CONTACT_REQUEST_DECIDED": "Bu sorğuya artıq qərar verilib.",
       "MTM_ROUTE_SCOPE_DENIED": "Bu agentin sorğusuna qərar vermək sizə açıq deyil.",
-      "MTM_SELF_REVIEW_DENIED": "Öz sorğunuza qərar verə bilməzsiniz."
+      "MTM_SELF_REVIEW_DENIED": "Öz sorğunuza qərar verə bilməzsiniz.",
+      "MTM_CONTACT_CONFLICT": "Həkimin kartı agent sorğunu göndərəndən sonra dəyişib. Kartı açıb yoxlayın: sorğunu rədd edin və ya agentdən yenidən göndərməsini istəyin.",
+      "MTM_CONTACT_NOT_FOUND": "Bu həkimin kartı artıq yoxdur.",
+      "MTM_CONTACT_REQUEST_CONFLICT": "Bu arada sorğunu başqası dəyişib. Səhifəni yeniləyin.",
+      "MTM_CONTACT_REQUIRED_FIELDS": "Təsdiqdən sonra həkimin kartında vacib sahə boş qalır. «Düzəliş et» ilə doldurun.",
+      "MTM_CONTACT_DUPLICATE": "Belə məlumatla başqa həkim artıq var.",
+      "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "Agentin göstərdiyi həkim artıq yoxdur və ya sizə açıq deyil.",
+      "MTM_WORKPLACE_CONFLICT": "Həkimin iş yeri bu arada dəyişib. Kartı açıb yoxlayın.",
+      "MTM_WORKPLACE_REFERENCE_INVALID": "Sorğudakı iş yeri artıq yoxdur. Kartı açıb yoxlayın."
     }
   },
   "mtmContactAgents": {
@@ -65694,5 +66216,185 @@
     "stillWaiting": "DocuSign icazəni hələ görmür. Açılan səhifədə «Accept» düyməsini basdığınızı yoxlayın.",
     "disconnectTitle": "DocuSign ayrılsın?",
     "disconnectText": "Müqavilələr yalnız LeadDrive linki ilə göndəriləcək. İmzalanmış fayllar qalır."
+  },
+  "fileQuestions": {
+    "topics": {
+      "document": "Vəsiqə",
+      "address": "Ünvan",
+      "emergency": "Təcili halda kimə zəng edək",
+      "family": "Ailə",
+      "education": "Təhsil",
+      "account": "Bank hesabı",
+      "military": "Hərbi uçot"
+    },
+    "topicHints": {
+      "document": "Şəkil, FİN, nömrə",
+      "address": "Qeydiyyat və yaşadığı yer",
+      "emergency": "Ad və telefon",
+      "family": "Ailə vəziyyəti, uşaqlar",
+      "education": "Harada və nə vaxt bitirib",
+      "account": "Maaş bu hesaba gedəcək",
+      "military": "Mükəlləfiyyət, biletin nömrəsi"
+    },
+    "questions": {
+      "photos": "Vəsiqənin şəkli",
+      "name": "Ad və doğum tarixi",
+      "numbers": "FİN və nömrə",
+      "address": "Ünvan",
+      "emergency": "Təcili əlaqə",
+      "family": "Ailə",
+      "education": "Təhsil",
+      "military": "Hərbi uçot",
+      "account": "Bank hesabı"
+    },
+    "reasons": {
+      "blurred": "Şəkil aydın deyil",
+      "mismatch": "Vəsiqə ilə üst-üstə düşmür",
+      "incomplete": "Tam yazılmayıb",
+      "other": "Başqa səbəb"
+    },
+    "sides": {
+      "front": "Üz tərəfi",
+      "back": "Arxa tərəfi",
+      "passport": "Şəkilli səhifə"
+    },
+    "problems": {
+      "REQUIRED": "Bu xananı doldurun",
+      "LONG": "Çox uzundur, qısaldın",
+      "CHOOSE": "Birini seçin",
+      "FIN_INVALID": "FİN 7 işarədir: latın hərfləri və rəqəmlər",
+      "NOT_A_DAY": "Tarixi tam yazın",
+      "IN_FUTURE": "Bu tarix hələ gəlməyib",
+      "TOO_LONG_AGO": "İli yoxlayın",
+      "EXPIRED": "Bu tarix keçib: müddəti bitməmiş sənəd lazımdır",
+      "PHONE_INVALID": "Telefonu tam yazın",
+      "YEAR": "İli dörd rəqəmlə yazın, məsələn 2016",
+      "IBAN_INVALID": "IBAN düz deyil: rəqəmləri yoxlayın",
+      "PHOTO": "Bu tərəfin şəkli lazımdır"
+    }
+  },
+  "personnelFiles": {
+    "loading": "Şəxsi işlər açılır…",
+    "loadFailed": "Şəxsi işləri açmaq alınmadı.",
+    "retry": "Yenidən cəhd et",
+    "back": "Geri",
+    "backToList": "Şəxsi işlər",
+    "failed": "Alınmadı. Yenidən cəhd edin.",
+    "title": "{count, plural, one {# əməkdaşın şəxsi işində nəsə çatmır} other {# əməkdaşın şəxsi işində nəsə çatmır}}",
+    "titleFull": "Hamının şəxsi işi doludur",
+    "intro": "Onları siz yox, əməkdaşlar özləri doldurur. Siz yalnız yoxlayırsınız.",
+    "introFull": "Kimsə köçsə və ya vəsiqəsini dəyişsə, özü bildirəcək.",
+    "askAll": "{count, plural, one {# nəfərdən soruş} other {# nəfərdən soruş}}",
+    "toCheck": "{count, plural, one {Bir cavab yoxlama gözləyir} other {# cavab yoxlama gözləyir}}",
+    "toCheckText": "{name}: yoxlayın və təsdiq edin",
+    "noCheck": "Yoxlamağa heç nə yoxdur",
+    "noCheckText": "Cavab gələndə burada görünəcək",
+    "waitingTile": "{count, plural, one {# nəfər cavab yazır} other {# nəfər cavab yazır}}",
+    "waitingNone": "Heç kimdən cavab gözləmirik",
+    "waitingTileText": "Son gündən əvvəl proqram özü xatırladır",
+    "expiring": "{name}: vəsiqəsi {date} bitir",
+    "expired": "{name}: vəsiqəsinin müddəti bitib",
+    "expiringText": "Yenisini soruşun",
+    "expiringMore": "Yenisini soruşun, daha {count} nəfər var",
+    "notAsked": "Hələ soruşulmayıb",
+    "lacks": "Çatmır: {list}",
+    "askOne": "Soruş",
+    "showAll": "Hamısını göstər: {count}",
+    "noPhone": "Telefon nömrəsi yazılmayıb",
+    "waiting": "Cavab gözləyirik",
+    "checkTitle": "Yoxlamaq lazımdır",
+    "answered": "{answered} / {total} cavab",
+    "askedOn": "Göndərilib: {date}",
+    "dueOn": "son gün {date}",
+    "notOpened": "hələ açmayıb",
+    "returnedState": "düzəliş gözlənilir",
+    "selfState": "Dəyişiklik yazır, hələ göndərməyib",
+    "sentChange": "Dəyişiklik bildirib, {date}",
+    "sentAnswers": "Cavab göndərib, {date}",
+    "check": "Yoxla",
+    "remind": "Xatırlat",
+    "reminded": "Bu gün xatırladılıb",
+    "remindSaid": "{name}: xatırlatma göndərildi",
+    "link": "Linki göndər",
+    "stop": "Sorğunu dayandır",
+    "stopAsk": "{name} üçün sorğu dayandırılsın? Yazdığı cavablar silinəcək.",
+    "stopYes": "Dayandır",
+    "keep": "Qalsın",
+    "stopped": "{name}: sorğu dayandırıldı",
+    "askTitle": "Nəyi soruşaq?",
+    "askOneTitle": "{name}: nəyi soruşaq?",
+    "askText": "Çatmayanları proqram özü seçib. Şəxsi işdə olanı ikinci dəfə soruşmur.",
+    "askOneText": "Çatmayanları proqram özü seçib. Dəyişmiş ola biləcək başqa məlumatı da əlavə edə bilərsiniz.",
+    "whom": "Kimdən?",
+    "search": "Ad və ya şöbə",
+    "chosen": "Seçilib: {count}",
+    "chooseAll": "Hamısını seç",
+    "chooseNone": "Hamısını çıxar",
+    "unreachable": "Telefonu yazılmayıb, soruşmaq olmur: {names}",
+    "until": "Nə vaxta qədər?",
+    "days": {
+      "3": "3 gün",
+      "7": "1 həftə",
+      "14": "2 həftə",
+      "none": "Müddətsiz"
+    },
+    "howSent": "Time tətbiqi olanlara bildiriş gedir. Tətbiqi olmayanlara linki WhatsApp-da özünüz göndərirsiniz, mətn hazırdır.",
+    "send": "{count, plural, one {# nəfərə göndər} other {# nəfərə göndər}}",
+    "sendOne": "Göndər",
+    "sending": "Göndərilir…",
+    "chooseTopics": "Nəyi soruşacağınızı seçin",
+    "choosePeople": "Kimdən soruşacağınızı seçin",
+    "sentTitle": "Sorğu göndərildi",
+    "sentPush": "{count, plural, one {# nəfərin telefonuna bildiriş getdi} other {# nəfərin telefonuna bildiriş getdi}}",
+    "sentLinks": "{count, plural, one {# nəfərdə Time tətbiqi yoxdur: linki WhatsApp-da göndərin} other {# nəfərdə Time tətbiqi yoxdur: linki WhatsApp-da göndərin}}",
+    "whatsapp": "WhatsApp-da göndər",
+    "copy": "Mətni köçür",
+    "copied": "Köçürüldü",
+    "sentNobody": "Heç kimə göndərilmədi",
+    "skipped": {
+      "open": "artıq soruşulub",
+      "nothing": "çatmayan yoxdur",
+      "own": "öz kartınızı başqa kadr işçisi soruşur",
+      "unreachable": "telefonu yazılmayıb"
+    },
+    "done": "Siyahıya qayıt",
+    "letter": "Salam, {name}! Kadrlar şöbəsinə bir neçə məlumatınız lazımdır, bir neçə dəqiqə çəkir. Buradan cavablandırın: {url}\nGiriş bu telefon nömrəsi ilədir. Parolunuz yoxdursa, «İlk dəfədir və ya parolu unutmusunuz?» düyməsini basın: kod WhatsApp-a gələcək.",
+    "checkHead": "{name}: cavablar",
+    "changeHead": "{name} dəyişiklik bildirib",
+    "checkText": "Vəsiqə ilə tutuşdurun. Düz olmayanı qeyd edin, qalanını proqram şəxsi işə yazacaq.",
+    "changeText": "Köhnəsi üstündən xətt çəkilib. Düzdürsə, proqram şəxsi işə yazacaq.",
+    "photos": "Vəsiqənin şəkli",
+    "photoOpen": "Böyüdün",
+    "right": "Düzdür",
+    "wrong": "Geri qaytar",
+    "was": "Əvvəl",
+    "same": "Şəxsi işdəki ilə eynidir",
+    "sameAddress": "Həmin ünvanda",
+    "iban": "IBAN",
+    "bank": "Bank",
+    "why": "Səbəbi seçin, {name} onu telefonda görəcək",
+    "ownWords": "Öz sözünüzlə yazın",
+    "ownWordsExample": "Məsələn: nömrənin son rəqəmi görünmür",
+    "noteNeeded": "Səbəbi yazın",
+    "noteLong": "Çox uzundur, qısaldın",
+    "call": "Yeni hesaba pul getməzdən əvvəl {name} ilə danışın: hesabı özü yazıb?",
+    "acceptAll": "Hamısı düzdür, şəxsi işə yaz",
+    "acceptOne": "Düzdür, şəxsi işə yaz",
+    "acceptSome": "{count, plural, one {Düz olanları yaz, # sualı geri qaytar} other {Düz olanları yaz, # sualı geri qaytar}}",
+    "returnAll": "Hamısını geri qaytar",
+    "saving": "Yazılır…",
+    "accepted": "{name}: şəxsi işə yazıldı",
+    "acceptedSome": "{name}: düz olanlar yazıldı, qalanı geri qayıtdı",
+    "returned": "{name}: cavablar geri qayıtdı",
+    "stale": "{name} bu vaxt cavabını dəyişib. Yenidən baxın.",
+    "ownCard": "Öz cavablarınızı siz yox, başqa kadr işçisi və ya administrator təsdiq edir.",
+    "needsPay": "Bank hesabını maaşları görən adam yoxlayır. Bu cavabları o təsdiq edəcək.",
+    "notSent": "{name} hələ cavab göndərməyib.",
+    "missing": "Bu sorğu artıq bağlanıb.",
+    "looked": "FİN və nömrəyə kim baxdığı jurnala yazılır.",
+    "tooManyFiles": "Kartda fayl çoxdur: köhnələrini silin, sonra təsdiq edin.",
+    "cardAsk": "Özündən soruş",
+    "cardWaiting": "Özündən soruşulub: {answered} / {total}",
+    "cardCheck": "Cavabları yoxla"
   }
 }

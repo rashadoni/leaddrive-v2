@@ -534,6 +534,7 @@
     "warehouseOpeningStock": "What the warehouses hold at the start, from Excel as well",
     "loyaltyCampaigns": "QR, receipt and prizes",
     "setupHelper": "Company details, VAT, bank account and channels in a few short steps",
+    "eqaimeSend": "An e-qaimə from an invoice: the draft is written to the portal, you sign it",
     "vatDeclaration": "How much VAT to pay each month, by the lines of the declaration",
     "requests": "Leave, expenses, purchases and other requests",
     "salesFields": "Your own fields of deals and leads",
@@ -1046,6 +1047,7 @@
     "warehouseOpeningStock": "Opening stock",
     "loyaltyCampaigns": "Campaigns",
     "setupHelper": "Setup helper",
+    "eqaimeSend": "Sending e-qaimə",
     "vatDeclaration": "VAT declaration",
     "pharmacyPhoneOrdersFormer": "Phone orders",
     "requestsBadge": "Waiting for your decision: {count}",
@@ -20116,7 +20118,8 @@
     "sortedBy": "Sorted by {column}",
     "openBreakdown": "Open the KPI breakdown for {name}",
     "top3FromRanking": "By the ranking, regardless of how the table is sorted",
-    "breakdownUnavailable": "The KPI breakdown is unavailable right now."
+    "breakdownUnavailable": "The KPI breakdown is unavailable right now.",
+    "breakdownNothing": "This agent has too little to measure in this period yet."
   },
   "mtmDashboardPage": {
     "welcomeBack": "Welcome back, {name}!",
@@ -22575,6 +22578,155 @@
     "pageFailed": "The page could not be shown. Check your internet connection and press “Refresh”.",
     "rateLimited": "Too many requests. The page will try again in a minute.",
     "connectionLost": "Could not refresh. Check your internet connection — the page will try again."
+  },
+  "mtmSetup": {
+    "title": "Module setup",
+    "subtitle": "Answer a few questions and the menu is built around your work.",
+    "adminOnly": "An administrator sets the module up. Ask them if something should change.",
+    "loadFailed": "The settings did not open.",
+    "retry": "Try again",
+    "saveFailed": "Not saved. Your answers are still here, press the button again.",
+    "progress": "Step {at} of {count}",
+    "back": "Back",
+    "next": "Continue",
+    "build": "Build the module",
+    "open": "Go to the dashboard",
+    "ruleName": "Whole company",
+    "invite": {
+      "title": "Let's set the module up for your work",
+      "text": "Choose who goes out and what they do on site. Sections you do not need leave the menu.",
+      "start": "Start",
+      "later": "Later"
+    },
+    "profile": {
+      "distributor": "Distributor",
+      "distributorText": "Agents go round the shops and take orders",
+      "pharma": "Pharmaceutical company",
+      "pharmaText": "Representatives visit doctors and pharmacies",
+      "brand": "Brand and merchandising",
+      "brandText": "They check shelves and take photos",
+      "service": "Service and installation",
+      "serviceText": "A technician goes to an address and does the job"
+    },
+    "who": {
+      "agent": "Sales agents",
+      "agentText": "Go round the shops",
+      "med": "Medical representatives",
+      "medText": "Visit doctors and pharmacies",
+      "merch": "Merchandisers",
+      "merchText": "Arrange and check the shelf",
+      "fix": "Technicians",
+      "fixText": "Work at the address"
+    },
+    "work": {
+      "order": "Take an order",
+      "orderText": "Choose goods on the phone. Which agents take orders is set on their cards",
+      "orderAsk": "LeadDrive connects the Orders section, write to us",
+      "photo": "Take photos",
+      "photoText": "A photo belongs to its visit",
+      "shelf": "Compare the shelf with the plan",
+      "shelfText": "Planogram",
+      "merch": "Count stock and stands",
+      "merchText": "Merchandising",
+      "present": "Show a presentation",
+      "presentText": "To a doctor or a shop",
+      "promo": "Run a pharmacy promotion",
+      "promoText": "Pharmacy promotions",
+      "task": "Do tasks",
+      "taskText": "A manager gives them, an agent closes them"
+    },
+    "team": {
+      "small": "Up to 5 people",
+      "mid": "6–30",
+      "big": "More than 30"
+    },
+    "watch": {
+      "title": "What should we watch?",
+      "zone": "A visit starts on site",
+      "zoneText": "An alert comes about a visit far from the place or one that lasts too long",
+      "eta": "The client sees the agent is coming",
+      "etaText": "The client gets a link by SMS. An SMS service must be connected",
+      "close": "A forgotten day closes itself",
+      "closeText": "At {hour}:00 the day closes and GPS stops",
+      "rating": "Leaderboard of agents",
+      "ratingText": "Who works better"
+    },
+    "check": {
+      "changes": "What will change",
+      "added": "Added to the menu: {list}",
+      "removed": "Hidden from the menu: {list}",
+      "kept": "Hiding is not deleting: the data stays and a section can come back any day. To return here: Settings → Module setup."
+    },
+    "rule": {
+      "zoneOn": "An agent starts a visit only at the client. An alert comes about a visit far away or one that lasts too long",
+      "zoneOff": "An agent may start a visit anywhere, no alerts come",
+      "etaOn": "When an agent sets off, the client gets a link",
+      "etaOff": "Clients get no links, and links already sent stop opening",
+      "closeOn": "A forgotten day closes itself at {hour}:00",
+      "closeOff": "A forgotten day does not close itself",
+      "tasksOn": "Agents may create tasks themselves",
+      "tasksOff": "Agents do not create tasks themselves",
+      "photoOn": "A visit on the phone will have the photo button",
+      "photoOff": "A visit on the phone will not have the photo button",
+      "presentOn": "A visit on the phone will have the presentation button",
+      "presentOff": "A visit on the phone will not have the presentation button"
+    },
+    "section": {
+      "tasks": "What a manager asked for",
+      "planograms": "How goods should stand on a shelf",
+      "merchandising": "Stock, stands and vinyls",
+      "promotions": "Promotions in pharmacies",
+      "contacts": "Doctors and other people",
+      "products": "Presentations for a visit",
+      "alerts": "Visits far away and too long",
+      "photos": "Pictures from visits",
+      "operations": "Announcements and messages to agents",
+      "analytics": "Figures and charts",
+      "leaderboard": "Places of agents",
+      "activity": "Who did what and when"
+    },
+    "first": {
+      "places": "Load institutions from Excel",
+      "agents": "Add agents",
+      "route": "Build the first route",
+      "orders": "Switch orders on in the card of the agent who takes them",
+      "ordersAsk": "Write to LeadDrive to connect the Orders section",
+      "planogram": "Lay out the first planogram",
+      "goods": "Choose the goods to be counted",
+      "products": "Upload presentations",
+      "sms": "Check the link that goes to a client"
+    },
+    "menu": {
+      "title": "Your menu will look like this",
+      "count": "{shown} of {all} sections shown",
+      "empty": "Appears after the first question"
+    },
+    "heads": {
+      "profile": {
+        "title": "What does your company do in the field?",
+        "text": "Choose the closest one. Everything can be changed later."
+      },
+      "who": {
+        "title": "Who goes out?",
+        "text": "You can choose several."
+      },
+      "work": {
+        "title": "What do they do on site?",
+        "text": "Tick what you need; the rest takes no room in the menu."
+      },
+      "team": {
+        "title": "Is the team big?",
+        "text": "A small team is shown fewer sections."
+      },
+      "check": {
+        "title": "Check and build",
+        "text": "Any section can be switched on or off right here."
+      },
+      "done": {
+        "title": "The module is ready",
+        "text": "Your menu is already like this. Begin with the first task."
+      }
+    }
   },
   "mtmSettingsPage": {
     "optCustomerEtaAgentsSelectedWhat": "To try it on a few agents first.",
@@ -25401,7 +25553,7 @@
     "pExt_l2": "The VÖEN and name of the company signed in to the portal, to file the invoices under it. When a sole proprietor is signed in, their name is used as the name.",
     "pExt_l3": "The portal's sign-in pass is used only inside the user's browser, for requests to the portal itself, and is never sent to LeadDrive or to any third party. The extension never receives passwords or ASAN İmza credentials.",
     "pExt_l4": "Data is sent only to LeadDrive (*.leaddrivecrm.org), under the user's LeadDrive session — not to advertising, analytics or any other service. The extension does not collect browsing history or data from other websites.",
-    "pExt_note": "In LeadDrive the invoices are kept in the customer's workspace, are available to the roles of the Finance module and are deleted under section 7. The extension can be removed at any time at chrome://extensions; invoices already brought in stay in LeadDrive until the customer deletes them. The extension's use of information complies with the Chrome Web Store User Data Policy, including the Limited Use requirements.",
+    "pExt_note": "In LeadDrive the invoices are kept in the customer's workspace, are available to the roles of the Finance module and are deleted under section 7. The extension can be removed at any time at chrome://extensions; invoices already brought in stay in LeadDrive until the customer deletes them. The extension's use of information complies with the Chrome Web Store User Data Policy, including the Limited Use requirements. The extension also writes drafts to the portal for the invoices the user picked in LeadDrive and, when “Sign” is pressed, asks the portal for an ASAN İmza request; the user signs in their own phone.",
     "s10": "11. Contact",
     "p10": "For privacy-related questions, contact us:",
     "p5_l1": "Contabo GmbH — production hosting on the registered host in France: CRM records, Meta messages and attachments. Active data follows the workspace lifecycle; verified deletion requests are completed within 30 days",
@@ -35737,7 +35889,8 @@
       "erp_express_check_missed": "The night check of the books did not run",
       "erp_supply_order": "Goods have to be ordered",
       "erp_reserve_ends": "Goods kept for a customer end soon",
-      "erp_reserve_released": "The goods I kept were let go"
+      "erp_reserve_released": "The goods I kept were let go",
+      "mtm_attendanceFile_answered": "Personnel: an employee sent their details"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -37693,29 +37846,114 @@
   },
   "leaderboard": {
     "title": "KPI Arena",
-    "description": "Live bubble leaderboard — bubble size is work volume, colour and the number inside show how each agent is tracking against their KPI target.",
+    "description": "Who is reaching the target and who needs help",
     "loading": "Loading…",
-    "empty": "No data for this group and period yet.",
-    "loadError": "Failed to load the leaderboard",
-    "sessionError": "Couldn't load your session, so the Arena can't start. This is usually temporary.",
+    "loadError": "Could not load the board",
     "retry": "Try again",
-    "clickHint": "Click a bubble to see an agent's KPI breakdown.",
     "close": "Close",
-    "ofTarget": "of KPI target",
-    "items": {
-      "sales": "Closed deals",
-      "mtm": "Visited route points",
-      "tickets": "Resolved tickets",
-      "projects": "Completed projects",
-      "tasks": "Completed tasks",
-      "empty": "No items in this period",
-      "onTime": "On time",
-      "late": "Late"
+    "period": "Period",
+    "department": "Department",
+    "viewLabel": "View",
+    "noDepartments": "No department is open to you. An administrator opens them.",
+    "ahead": "{name} leads, {percent}",
+    "noFigures": "no figures yet",
+    "place": "{n, select, 1 {1st place} 2 {2nd place} 3 {3rd place} other {place {n}}}",
+    "placeOf": "Place: {n}",
+    "hero": {
+      "leader": "{name} is ahead: {percent} {group, select, sales {of plan} mtm {of plan} other {on time}}",
+      "reached": "Reached 100%: {count}.",
+      "nobody": "Nobody has reached 100% yet.",
+      "daysLeft": "{days, plural, =0 {Today is the last day.} one {# day left.} other {# days left.}}",
+      "grown": "Grew the most"
     },
-    "trend30d": "last 30 days",
+    "mood": {
+      "done": "Target reached",
+      "near": "On schedule",
+      "behind": "A little behind",
+      "help": "Needs help"
+    },
+    "raceTitle": "How close is everybody to the target?",
+    "raceHint": "The chequered line is 100%, the dashed one is where the person stood {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}. Press a person to see where the percent comes from.",
+    "bubblesHint": "The bigger the bubble, the closer the target. Press a person to see where the percent comes from.",
+    "liveHint": "The bigger and higher the bubble, the closer the target. You can drag them with the mouse. Press a person to see where the percent comes from.",
+    "goal": {
+      "sales": "Target: the sales plan for these days.",
+      "mtm": "Target: visits of the route, tasks on time, photos accepted.",
+      "tickets": "Target: solve a ticket in the promised time.",
+      "projects": "Target: deliver a project on time.",
+      "tasks": "Target: finish a task on time."
+    },
+    "amount": {
+      "visits": "{done} / {total} visits",
+      "photos": "{done} / {total} photos",
+      "sales": "{done} / {total}",
+      "mtm": "{done} / {total} tasks",
+      "tickets": "{done} / {total} tickets",
+      "projects": "{done} / {total} projects",
+      "tasks": "{done} / {total} tasks"
+    },
+    "parts": {
+      "plan": "Sales plan",
+      "visits": "Visits of the plan",
+      "tasks": "Tasks on time",
+      "photos": "Photos accepted",
+      "sla": "Solved in time",
+      "solved": "Solved of those that came",
+      "onTime": "Finished on time"
+    },
+    "from": "Where does this percent come from?",
+    "notAsked": "Not asked in this period, does not change the percent",
+    "leftToPlan": "Left to the plan",
+    "halfYear": "Half a year",
+    "same": "the same as the period before",
+    "more": "{by} points more than {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}",
+    "less_": "{by} points less than {period, select, week {a week ago} month {last month} quarter {last quarter} year {last year} other {before}}",
+    "showAll": "Show all ({count})",
+    "less": "Show less",
+    "waiting": {
+      "title": "No place yet",
+      "hint": "There is nothing to measure yet. It is not 0%.",
+      "no_plan": "No sales plan is set for these days",
+      "few": "Only {count} so far. A place needs at least {from}",
+      "noWork": {
+        "sales": "No sales",
+        "mtm": "No routes or tasks in this period",
+        "tickets": "No tickets in this period",
+        "projects": "No project has reached its deadline",
+        "tasks": "The tasks have no deadline"
+      }
+    },
+    "empty": {
+      "title": "The race has not started",
+      "sales": "Nobody has a sales plan for these days. Once a plan is set, the sellers appear here.",
+      "mtm": "No finished routes and no tasks due in this period. The agents appear here when they start working.",
+      "tickets": "Too few tickets in this period to compare.",
+      "projects": "No project was finished in this period, so there is nothing to compare. When one is closed, its manager appears here.",
+      "tasks": "Few tasks have a deadline in this period. Give the tasks a deadline and people appear here.",
+      "open": {
+        "sales": "Set a sales plan",
+        "mtm": "Open routes",
+        "tickets": "Open tickets",
+        "projects": "Open projects",
+        "tasks": "Open boards"
+      }
+    },
+    "items": {
+      "sales": "These sales are counted",
+      "mtm": "Visited points",
+      "tickets": "These tickets are counted",
+      "projects": "These projects are counted",
+      "tasks": "These tasks are counted",
+      "empty": "No records in this period",
+      "failed": "Could not load the list",
+      "onTime": "on time",
+      "late": "late",
+      "open": "overdue",
+      "due": "due {date}"
+    },
     "groups": {
       "sales": "Sales",
-      "mtm": "Route & Field",
+      "mtm": "Field agents",
       "tickets": "Support",
       "projects": "Projects",
       "tasks": "Tasks"
@@ -37724,81 +37962,43 @@
       "week": "Week",
       "month": "Month",
       "quarter": "Quarter",
-      "all": "All time",
-      "day": "Day",
       "year": "Year"
     },
-    "status": {
-      "exceeding": "Exceeding",
-      "on_track": "On track",
-      "behind": "Behind",
-      "at_risk": "At risk",
-      "critical": "Critical"
-    },
-    "vol": {
-      "salesWon": "Won deals (value)",
-      "visits": "Visits",
-      "resolved": "Tickets resolved",
-      "managed": "Projects managed",
-      "completed": "Tasks completed"
-    },
-    "att": {
-      "quota": "Quota attainment",
-      "compliance": "Field compliance",
-      "sla": "SLA adherence",
-      "onTime": "On-time delivery"
-    },
-    "note": {
-      "salesQuarter": "Sales is measured per quarter"
-    },
-    "legend": {
-      "colorSize": "Colour + size = KPI %",
-      "sizeHint": "bigger = closer to 100%"
+    "view": {
+      "race": "Race",
+      "bubbles": "Bubbles",
+      "live": "Live bubbles"
     },
     "units": {
-      "min": "min",
-      "days": "d"
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count} days"
     },
     "metrics": {
-      "actualAmount": "Won value",
-      "quotaAmount": "Quota",
-      "attainmentPct": "Attainment",
-      "visits": "Visits",
-      "completedTasks": "Tasks completed",
-      "taskCompletion": "Task completion",
-      "photoApproval": "Photo approval",
-      "routeCompletion": "Route completion",
-      "score": "Score",
-      "resolved": "Resolved",
-      "slaAdherence": "SLA adherence",
-      "csat": "CSAT (avg)",
-      "frtMedianMin": "First response (median)",
-      "avgHandleMin": "Avg handle time",
-      "completed": "Completed",
-      "totalManaged": "Managed",
-      "onTimeDelivery": "On-time delivery",
-      "overdue": "Overdue",
-      "avgDurationDays": "Avg duration",
-      "onTimeCompletion": "On-time completion",
-      "reopenRate": "Reopen rate",
-      "escalationRate": "Escalation rate"
+      "visits": "All visits",
+      "resolved": "Solved",
+      "csat": "Customers' rating (of 5)",
+      "frtMedianMin": "First reply, usually",
+      "avgHandleMin": "Time on one ticket",
+      "completed": "Finished",
+      "totalManaged": "All projects",
+      "overdue": "Overdue and still open",
+      "avgDurationDays": "Average length of a project",
+      "reopenRate": "Opened again",
+      "escalationRate": "Passed to a manager"
     },
-    "view": {
-      "bubbles": "Bubbles",
-      "list": "List"
-    },
-    "table": {
-      "agent": "Agent",
-      "kpi": "KPI",
-      "status": "Status",
-      "volume": "Volume",
-      "search": "Search agent…"
+    "status": {
+      "exceeding": "Above target",
+      "on_track": "On schedule",
+      "behind": "A little behind",
+      "at_risk": "Needs help",
+      "critical": "Needs help now"
     },
     "config": {
       "title": "KPI Arena Configuration",
-      "description": "Tune how the boards score agents — MTM composite weights and the status-band thresholds. Defaults match the built-in scoring; changes apply to the MTM, tickets, projects and tasks boards immediately (sales uses its own quota pacing).",
-      "weightsTitle": "MTM composite weights",
-      "weightsHint": "How much each factor counts toward a field agent's KPI %. Auto-normalized, so the relative balance is what matters.",
+      "description": "Set how the board counts: the weight of each kind of work in a field agent's percent, and the limits of the statuses. A change applies to every department at once. In sales the status allows for how many days have passed.",
+      "weightsTitle": "What a field agent's percent is made of",
+      "weightsHint": "The weight of each kind of work in a field agent's percent. What was not asked of an agent does not change it.",
       "weight": {
         "task": "Task completion",
         "photo": "Photo approval",
@@ -37806,8 +38006,8 @@
       },
       "weightsSum": "Current sum: {sum} (normalized to 100%)",
       "bandsTitle": "Status thresholds",
-      "bandsHint": "Minimum KPI % for each status band. Must descend from Exceeding to At risk.",
-      "bandsOrderError": "Thresholds must descend: Exceeding ≥ On track ≥ Behind ≥ At risk.",
+      "bandsHint": "The percent each status starts from. The numbers go down from top to bottom.",
+      "bandsOrderError": "The numbers must go down from top to bottom: no status above the one over it.",
       "preview": "Live preview",
       "save": "Save",
       "resetBtn": "Reset to defaults",
@@ -40214,7 +40414,8 @@
       "overtime": "Overtime",
       "journal": "Mark log",
       "decisions": "Decision history",
-      "months": "Closed months"
+      "months": "Closed months",
+      "files": "Personal files"
     },
     "timesheetTitle": "Timesheet",
     "previousMonth": "Previous month",
@@ -40860,7 +41061,8 @@
     "employeeCardWorkPhoneHint": "Colleagues see it in «Kabinetim». The sign-in number is not shown.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, ext. 105",
     "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters.",
-    "explanationsOrder": "Write a reprimand order"
+    "explanationsOrder": "Write a reprimand order",
+    "peopleFilesHint": "Who lacks what, asking them and checking the answers."
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field for Android",
@@ -57101,7 +57303,11 @@
       "MTM_ATTENDANCE_CERTIFICATE_ASKED": "You asked for this one already — it is being made.",
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "HR have answered already. Refresh the page.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
-      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields."
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields.",
+      "MTM_ATTENDANCE_FILE_REQUEST_NOT_FOUND": "These questions are closed already. Refresh the page.",
+      "MTM_ATTENDANCE_FILE_REQUEST_OPEN": "You have open questions: finish them first.",
+      "MTM_ATTENDANCE_FILE_REQUEST_ASKED": "HR asked for this: it cannot be taken back.",
+      "MTM_ATTENDANCE_FILE_BUSY": "Photos are being sent too often. Try again in a minute."
     },
     "bar": {
       "signOut": "Sign out"
@@ -57440,6 +57646,119 @@
         "declined": "declined",
         "withdrawn": "taken back"
       }
+    },
+    "file": {
+      "title": "My personal details",
+      "greeting": "Hello, {name}!",
+      "why": "HR need a few details for your contract and your salary.",
+      "keep": "Keep these at hand",
+      "keepDocument": "Your identity document",
+      "keepBank": "Your bank’s app",
+      "keepDiploma": "Your diploma",
+      "seen": "Only HR and the administrator see your answers.",
+      "until": "Please answer by {date}.",
+      "start": "Start: {count, plural, one {# question} other {# questions}}",
+      "next": "Continue",
+      "finish": "Done",
+      "previous": "Previous question",
+      "later": "I will continue later",
+      "saving": "Saving…",
+      "step": "{step} of {total}",
+      "returnedWhy": "HR write: {reason}",
+      "summary": "Look once more and send",
+      "send": "Send to HR",
+      "sending": "Sending…",
+      "notAnswered": "No answer",
+      "photosDone": "{count, plural, one {# photo} other {# photos}}",
+      "children": "{count, plural, one {# child} other {# children}}",
+      "sentTitle": "Sent, thank you!",
+      "sentText": "You can change the answers until HR check them.",
+      "change": "Change",
+      "withdraw": "Take the report back",
+      "close": "Back to the kabinet",
+      "changedTitle": "Has anything changed?",
+      "changedText": "Moved, got married, changed your document: say it here, HR will confirm it.",
+      "nothingAsked": "Nothing is asked of you now.",
+      "hotAsked": "HR ask for your details",
+      "hotAskedText": "{answered} of {total} answers ready",
+      "hotAskedUntil": "{answered} of {total} answers ready, the last day is {date}",
+      "hotReturned": "{count, plural, one {One answer needs correcting} other {# answers need correcting}}",
+      "hotReturnedText": "The reason is beside it",
+      "hotSelf": "The change is not sent yet",
+      "answer": "Answer",
+      "continue": "Continue",
+      "checking": "being checked",
+      "waiting": "{count, plural, one {# question} other {# questions}}",
+      "q": {
+        "photos": "Take a photo of your document",
+        "name": "How is your name written in the document?",
+        "numbers": "FİN and the document’s number",
+        "numbersPassport": "The passport’s number",
+        "address": "Where are you registered?",
+        "emergency": "Whom should we call if something happens to you?",
+        "family": "What is your marital status?",
+        "education": "Where did you study?",
+        "military": "Are you liable for military service?",
+        "account": "Which account should the salary go to?"
+      },
+      "h": {
+        "photos": "The writing must be readable. Only HR and the administrator see the photo; it goes to no AI.",
+        "name": "Surname, name, father’s name: letter by letter as in the document.",
+        "numbers": "They are in these two places on the card.",
+        "numbersPassport": "It is at the top of the page with the photo.",
+        "address": "As in the document or in the registration certificate.",
+        "emergency": "We will call only in an emergency.",
+        "family": "Write your children too: they may bring extra days of leave.",
+        "education": "Your highest level is enough.",
+        "military": "If you have a military ticket, write its number.",
+        "account": "It is in your bank’s app, under the account details. The program says at once if a digit is wrong."
+      },
+      "photoTake": "Take or choose a photo",
+      "photoAgain": "Take it again",
+      "photoSending": "Sending…",
+      "photoAlt": "{side}: your photo",
+      "photoProblem": "The photo did not open. Take it again with the phone’s camera.",
+      "photoLarge": "The photo is too large. Take it again.",
+      "documentKind": "Which document is it?",
+      "legalName": "Surname, name, father’s name",
+      "birthDate": "Date of birth",
+      "fin": "FİN",
+      "docNumber": "Series and number",
+      "docNumberExample": "AA 1234567",
+      "docExpiresOn": "Valid until",
+      "optional": "if any",
+      "keptSecret": "Kept: {value}. Type over it to change it.",
+      "registered": "Registered address",
+      "addressExample": "City, street, house, flat",
+      "same": "I live at this address",
+      "living": "Where you live",
+      "who": {
+        "spouse": "Spouse",
+        "mother": "Mother",
+        "father": "Father",
+        "other": "Somebody else"
+      },
+      "whoOther": "Who is it?",
+      "emergencyName": "Name",
+      "emergencyPhone": "Phone",
+      "childName": "The child’s name and surname",
+      "childBirth": "Date of birth",
+      "addChild": "Add a child",
+      "removeChild": "Remove",
+      "institution": "University, college or school",
+      "speciality": "Speciality",
+      "graduatedYear": "Year of graduation",
+      "ticketNumber": "Military ticket number",
+      "rank": "Rank",
+      "iban": "IBAN",
+      "bank": "The bank’s name",
+      "sample": "SAMPLE",
+      "sampleAlt": "Where the FİN and the number are on the card: a sample",
+      "sampleName": "SURNAME NAME",
+      "sampleNameLabel": "Surname, name",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
     }
   },
   "firstLook": {
@@ -64147,6 +64466,199 @@
       "NOTHING_READ": "No bill was found in the file. Fill in the fields yourself, the file is attached all the same."
     }
   },
+  "eqaimeSend": {
+    "off": "This page is not open for your company.",
+    "again": "Again",
+    "loading": "Loading",
+    "invoice": "Invoice {number}",
+    "title": "{count, plural, one {E-qaimə from the invoice} other {E-qaimə from # invoices}}",
+    "way": "The way of the e-qaimə",
+    "step": {
+      "check": "Check",
+      "load": "Upload",
+      "sign": "Sign",
+      "done": "Sent"
+    },
+    "stepText": {
+      "check": "is it all there",
+      "load": "goes by itself",
+      "sign": "in your phone",
+      "done": "the number goes to the invoice"
+    },
+    "check": {
+      "ready": "Everything is in place",
+      "missing": "{count, plural, one {One answer is missing} other {# answers are missing}}",
+      "portalSaid": "The portal did not take invoice {number}, nothing was sent. Its answer:",
+      "own": "Your name and VÖEN",
+      "customer": "{count, plural, one {The customer''s VÖEN} other {The customers'' VÖEN}}",
+      "customers": "Present in all {count} invoices",
+      "sum": "The sum is that of the invoice",
+      "sumText": "{sum}, VAT {vat}",
+      "load": "Upload to the portal",
+      "nothingYet": "Nothing is sent yet: the signature is yours to give."
+    },
+    "gap": {
+      "own": "Your company''s VÖEN is not written",
+      "voen": "The customer has no VÖEN",
+      "self": "The customer is your own company",
+      "currency": "The invoice is not in manats",
+      "rate": "The VAT rate is not 18%",
+      "sum": "The lines do not add up to the invoice",
+      "lines": "A line of the invoice is incomplete",
+      "status": "The invoice has not been sent to the customer"
+    },
+    "gapText": {
+      "own": "The e-qaimə is written in your name.",
+      "voen": "The portal takes no invoice without it. Write the 10 digits on the company''s card.",
+      "self": "An e-qaimə cannot be sent to yourself.",
+      "currency": "An e-qaimə is written in manats only.",
+      "rate": "Only sales with 18% VAT and without VAT are sent from here.",
+      "sum": "Open the invoice and save it: the sums will be counted again.",
+      "lines": "Every line needs a name, a quantity and a price.",
+      "status": "No e-qaimə is written from a draft or a cancelled invoice."
+    },
+    "gapShort": {
+      "own": "Your VÖEN is missing",
+      "voen": "No customer VÖEN",
+      "self": "The customer is you",
+      "currency": "Not in manats",
+      "rate": "VAT is not 18%",
+      "sum": "The sum is off",
+      "lines": "Incomplete line",
+      "status": "Not sent",
+      "code": "A tax code is needed"
+    },
+    "gapAct": {
+      "own": "Open the requisites",
+      "voen": "Open the company''s card",
+      "invoice": "Correct the invoice",
+      "books": "Open in Accounting"
+    },
+    "code": {
+      "ask": "The tax code for “{name}”",
+      "hints": "Your earlier e-qaimə had these. We will remember your choice.",
+      "found": "From the tax classifier. We will remember your choice.",
+      "how": "Search by a word or write the 10 digits. We ask once.",
+      "search": "For example: montaj",
+      "find": "Search",
+      "take": "Remember",
+      "short": "Write at least 3 letters or 10 digits.",
+      "closed": "To search, open e-Taxes in another tab and sign in. If you know the code, write its 10 digits.",
+      "noExtension": "The search needs the LeadDrive extension. If you know the code, write its 10 digits.",
+      "failed": "The portal did not answer. Try again in a moment.",
+      "nothing": "Nothing was found for this word. Try another."
+    },
+    "install": {
+      "none": "The LeadDrive extension writes to the portal, and this browser has none.",
+      "old": "The extension is old and cannot write drafts. Install the new one."
+    },
+    "portal": {
+      "enter": "Sign in to e-Taxes",
+      "loading": "Writing to the portal",
+      "sign": "The portal took it, your signature is left",
+      "changed": "Invoice {number} changed after its draft was written. Press “Do not send”, delete the draft on the portal and upload again.",
+      "watching": "This page renews itself.",
+      "open": "Open e-Taxes",
+      "drop": "Do not send",
+      "dropped": "It will not be sent",
+      "droppedLeft": "It will not be sent. A draft is left on the portal, delete it there."
+    },
+    "point": {
+      "enter": "Sign in as “{name}”",
+      "self": "The draft will write itself",
+      "wait": "The portal will check it",
+      "press": "On the portal press “Sign”",
+      "code": "Compare the codes",
+      "pin": "Type PIN2 in your phone"
+    },
+    "pointText": {
+      "enter": "VÖEN {voen}. If another company is open, nothing is written.",
+      "self": "The LeadDrive window will appear at the lower right. Keep it open.",
+      "wait": "If something is wrong, the reason will be here.",
+      "press": "The button is in the LeadDrive window, at the lower right.",
+      "code": "The four digits on the portal and in the phone must match.",
+      "pin": "The PIN is typed only in the phone, LeadDrive does not see it."
+    },
+    "done": {
+      "title": "{count, plural, one {The e-qaimə is sent} other {# e-qaimə are sent}}",
+      "number": "Its number is on the invoice:",
+      "numbers": "Each number is on its own invoice.",
+      "turn": "Now it is the customer''s turn",
+      "turnText": "They will approve or refuse it on the portal.",
+      "answer": "“Refresh” brings the answer",
+      "answerText": "Press it on the E-qaimə page.",
+      "toInvoice": "Back to the invoice",
+      "toList": "Back to the list"
+    },
+    "sheet": {
+      "name": "What the e-qaimə will say",
+      "noNumber": "The portal will give the number",
+      "from": "From",
+      "to": "To",
+      "what": "Good or service",
+      "net": "Without VAT",
+      "code": "code {code}",
+      "noCode": "No code yet",
+      "vat": "VAT",
+      "total": "Total",
+      "day": "Its date is the day of the signature."
+    },
+    "pile": "{count} invoices together",
+    "list": {
+      "name": "To send",
+      "head": "{count, plural, =0 {Every invoice has its e-qaimə} one {# invoice without an e-qaimə} other {# invoices without an e-qaimə}}",
+      "none": "The invoices of the last 60 days were looked through.",
+      "picked": "Picked: {count}, {sum} in all. They go with one signature.",
+      "pick": "Pick invoices below to send.",
+      "send": "Send the picked: {count}",
+      "group": {
+        "portal": "Going on at the portal",
+        "ready": "Ready to send",
+        "asks": "An answer is needed"
+      },
+      "groupSum": "{count, plural, one {# invoice} other {# invoices}}, {sum}",
+      "take": "Pick: {name}",
+      "noCustomer": "No customer",
+      "loaded": "Waits for the signature",
+      "loading": "Being written",
+      "refused": "The portal refused",
+      "returned": "The customer refused",
+      "ready": "Ready",
+      "fill": "Answer",
+      "goOn": "Go on",
+      "alone": "Alone",
+      "more": "There are many invoices: the last 300 are here."
+    },
+    "strip": {
+      "none": "No e-qaimə yet",
+      "ready": "The e-qaimə waits to be uploaded",
+      "loading": "The e-qaimə is being written",
+      "loaded": "The e-qaimə waits for your signature",
+      "refused": "The portal did not take the e-qaimə",
+      "returned": "The customer refused the e-qaimə",
+      "waits": "The customer has the e-qaimə, not approved yet",
+      "agreed": "The customer approved the e-qaimə",
+      "open": "Open the e-qaimə",
+      "send": "Send an e-qaimə",
+      "goOn": "Go on"
+    },
+    "stripText": {
+      "none": "Goods, sums and VAT come from the invoice.",
+      "ready": "Sign in to the portal and go on.",
+      "loading": "It takes a moment.",
+      "loaded": "The draft is on the portal and does not go unsigned.",
+      "refused": "The reason is inside.",
+      "returned": "Correct the invoice and send a new one."
+    },
+    "refused": {
+      "other": "It did not work. Try again.",
+      "SEND_OFF": "This is not open for your company.",
+      "INVOICE_NOT_FOUND": "The invoice was not found.",
+      "NOT_READY": "Something is missing in one of the invoices. Refresh the page.",
+      "ALREADY_SENT": "The e-qaimə of this invoice is already sent.",
+      "INVOICE_IN_BOOKS": "This sale is kept in Accounting, its e-qaimə goes from there"
+    }
+  },
   "eqaimeBoard": {
     "back": "Finance",
     "title": "E-qaimə",
@@ -64178,7 +64690,8 @@
     },
     "side": {
       "inbox": "Incoming",
-      "outbox": "Outgoing"
+      "outbox": "Outgoing",
+      "send": "To send"
     },
     "act": {
       "portal": "Open e-Taxes",
@@ -65361,6 +65874,7 @@
     "reject": "Reject",
     "approvedToast": "Approved",
     "rejectedToast": "Rejected",
+    "decideFailed": "The decision was not saved. Try again in a moment.",
     "sent": "Sent",
     "decidedAt": "Decided",
     "pick": "Pick a request on the left.",
@@ -65371,7 +65885,15 @@
     "refusals": {
       "MTM_CONTACT_REQUEST_DECIDED": "This request is already decided.",
       "MTM_ROUTE_SCOPE_DENIED": "You may not decide this agent's requests.",
-      "MTM_SELF_REVIEW_DENIED": "You cannot decide your own request."
+      "MTM_SELF_REVIEW_DENIED": "You cannot decide your own request.",
+      "MTM_CONTACT_CONFLICT": "The doctor's card changed after the agent sent the request. Open the card and check: reject the request or ask the agent to send it again.",
+      "MTM_CONTACT_NOT_FOUND": "This doctor's card no longer exists.",
+      "MTM_CONTACT_REQUEST_CONFLICT": "Someone else changed the request meanwhile. Reload the page.",
+      "MTM_CONTACT_REQUIRED_FIELDS": "Approving would leave a required field of the doctor's card empty. Fill it in with «Düzəliş et».",
+      "MTM_CONTACT_DUPLICATE": "A doctor with these details already exists.",
+      "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "The doctor the agent named no longer exists or is not open to you.",
+      "MTM_WORKPLACE_CONFLICT": "The doctor's workplace changed meanwhile. Open the card and check.",
+      "MTM_WORKPLACE_REFERENCE_INVALID": "The workplace in the request no longer exists. Open the card and check."
     }
   },
   "mtmContactAgents": {
@@ -65698,5 +66220,185 @@
     "stillWaiting": "DocuSign does not see the permission yet. Check that you pressed “Accept” on the page that opened.",
     "disconnectTitle": "Disconnect DocuSign?",
     "disconnectText": "Contracts will go only with a LeadDrive link. Signed files stay."
+  },
+  "fileQuestions": {
+    "topics": {
+      "document": "Identity document",
+      "address": "Address",
+      "emergency": "Whom to call in an emergency",
+      "family": "Family",
+      "education": "Education",
+      "account": "Bank account",
+      "military": "Military record"
+    },
+    "topicHints": {
+      "document": "Photo, FİN, number",
+      "address": "Registered and living address",
+      "emergency": "Name and phone",
+      "family": "Marital status, children",
+      "education": "Where and when they graduated",
+      "account": "The salary will go there",
+      "military": "Duty, ticket number"
+    },
+    "questions": {
+      "photos": "Photo of the document",
+      "name": "Name and date of birth",
+      "numbers": "FİN and number",
+      "address": "Address",
+      "emergency": "Emergency contact",
+      "family": "Family",
+      "education": "Education",
+      "military": "Military record",
+      "account": "Bank account"
+    },
+    "reasons": {
+      "blurred": "The photo is not clear",
+      "mismatch": "Does not match the document",
+      "incomplete": "Not written in full",
+      "other": "Another reason"
+    },
+    "sides": {
+      "front": "Front",
+      "back": "Back",
+      "passport": "The page with the photo"
+    },
+    "problems": {
+      "REQUIRED": "Fill in this field",
+      "LONG": "Too long, make it shorter",
+      "CHOOSE": "Choose one",
+      "FIN_INVALID": "A FİN is 7 characters: Latin letters and digits",
+      "NOT_A_DAY": "Write the date in full",
+      "IN_FUTURE": "This day has not come yet",
+      "TOO_LONG_AGO": "Check the year",
+      "EXPIRED": "This day has passed: a valid document is needed",
+      "PHONE_INVALID": "Write the phone in full",
+      "YEAR": "Write the year in four digits, for example 2016",
+      "IBAN_INVALID": "The IBAN is not right: check the digits",
+      "PHOTO": "A photo of this side is needed"
+    }
+  },
+  "personnelFiles": {
+    "loading": "Opening the personal files…",
+    "loadFailed": "The personal files could not be opened.",
+    "retry": "Try again",
+    "back": "Back",
+    "backToList": "Personal files",
+    "failed": "That did not work. Try again.",
+    "title": "{count, plural, one {Something is missing in # employee’s file} other {Something is missing in the files of # employees}}",
+    "titleFull": "Everybody’s personal file is full",
+    "intro": "The employees fill them in themselves. You only check.",
+    "introFull": "Whoever moves or changes a document will say so themselves.",
+    "askAll": "{count, plural, one {Ask # person} other {Ask # people}}",
+    "toCheck": "{count, plural, one {One answer waits for a check} other {# answers wait for a check}}",
+    "toCheckText": "{name}: check and confirm",
+    "noCheck": "Nothing to check",
+    "noCheckText": "Answers will appear here",
+    "waitingTile": "{count, plural, one {# person is answering} other {# people are answering}}",
+    "waitingNone": "No answers are awaited",
+    "waitingTileText": "The program reminds them before the last day",
+    "expiring": "{name}: the document runs out on {date}",
+    "expired": "{name}: the document has run out",
+    "expiringText": "Ask for the new one",
+    "expiringMore": "Ask for the new one, {count} more like this",
+    "notAsked": "Not asked yet",
+    "lacks": "Missing: {list}",
+    "askOne": "Ask",
+    "showAll": "Show all: {count}",
+    "noPhone": "No phone number",
+    "waiting": "Waiting for an answer",
+    "checkTitle": "To be checked",
+    "answered": "{answered} of {total} answers",
+    "askedOn": "Sent: {date}",
+    "dueOn": "last day {date}",
+    "notOpened": "not opened yet",
+    "returnedState": "a correction is awaited",
+    "selfState": "Writing about a change, not sent yet",
+    "sentChange": "Reports a change, {date}",
+    "sentAnswers": "Answers came on {date}",
+    "check": "Check",
+    "remind": "Remind",
+    "reminded": "Reminded today",
+    "remindSaid": "{name}: the reminder is sent",
+    "link": "Send the link",
+    "stop": "Stop asking",
+    "stopAsk": "{name}: stop asking? The answers written so far will be deleted.",
+    "stopYes": "Stop",
+    "keep": "Keep",
+    "stopped": "{name}: no longer asked",
+    "askTitle": "What shall we ask?",
+    "askOneTitle": "{name}: what shall we ask?",
+    "askText": "The program marked what is missing. What the file has already is not asked twice.",
+    "askOneText": "The program marked what is missing. You can add what may have changed.",
+    "whom": "Whom?",
+    "search": "Name or department",
+    "chosen": "Chosen: {count}",
+    "chooseAll": "Choose all",
+    "chooseNone": "Clear all",
+    "unreachable": "No phone number, cannot be asked: {names}",
+    "until": "By when?",
+    "days": {
+      "3": "3 days",
+      "7": "1 week",
+      "14": "2 weeks",
+      "none": "No last day"
+    },
+    "howSent": "Those who have the Time app get a notification. To the others you send the link in WhatsApp yourself, the text is ready.",
+    "send": "{count, plural, one {Send to # person} other {Send to # people}}",
+    "sendOne": "Send",
+    "sending": "Sending…",
+    "chooseTopics": "Choose what to ask",
+    "choosePeople": "Choose whom to ask",
+    "sentTitle": "The request is sent",
+    "sentPush": "{count, plural, one {A notification went to # person’s phone} other {Notifications went to # people’s phones}}",
+    "sentLinks": "{count, plural, one {# person has no Time app: send the link in WhatsApp} other {# people have no Time app: send the link in WhatsApp}}",
+    "whatsapp": "Send in WhatsApp",
+    "copy": "Copy the text",
+    "copied": "Copied",
+    "sentNobody": "Nobody was asked",
+    "skipped": {
+      "open": "asked already",
+      "nothing": "nothing is missing",
+      "own": "your own card is asked for by another HR person",
+      "unreachable": "no phone number"
+    },
+    "done": "Back to the list",
+    "letter": "Hello, {name}! HR need a few of your details, it takes a few minutes. Answer here: {url}\nSign in with this phone number. If you have no password, press “First time, or forgot your password?”: a code will come to WhatsApp.",
+    "checkHead": "{name}: answers",
+    "changeHead": "{name} reports a change",
+    "checkText": "Compare with the document. Mark what is wrong, the program writes the rest to the personal file.",
+    "changeText": "What was before is crossed out. If it is right, the program writes the new one to the file.",
+    "photos": "Photo of the document",
+    "photoOpen": "Enlarge",
+    "right": "Right",
+    "wrong": "Send back",
+    "was": "Before",
+    "same": "The same as in the file",
+    "sameAddress": "At the same address",
+    "iban": "IBAN",
+    "bank": "Bank",
+    "why": "Choose the reason, {name} will see it on the phone",
+    "ownWords": "Say it in your own words",
+    "ownWordsExample": "For example: the last digit of the number is not visible",
+    "noteNeeded": "Write the reason",
+    "noteLong": "Too long, make it shorter",
+    "call": "Before paying to a new account, talk to {name}: did they write it themselves?",
+    "acceptAll": "All right, write it to the file",
+    "acceptOne": "Right, write it to the file",
+    "acceptSome": "{count, plural, one {Write what is right, send # question back} other {Write what is right, send # questions back}}",
+    "returnAll": "Send all back",
+    "saving": "Writing…",
+    "accepted": "{name}: written to the personal file",
+    "acceptedSome": "{name}: what is right is written, the rest went back",
+    "returned": "{name}: the answers went back",
+    "stale": "{name} changed an answer meanwhile. Look once more.",
+    "ownCard": "Your own answers are confirmed by another HR person or an administrator.",
+    "needsPay": "A bank account is checked by somebody who sees the salaries. They will confirm these answers.",
+    "notSent": "{name} has not sent the answers yet.",
+    "missing": "This request is closed already.",
+    "looked": "Who looked at the FİN and the number is written in the journal.",
+    "tooManyFiles": "There are too many files on the card: delete old ones, then confirm.",
+    "cardAsk": "Ask the employee",
+    "cardWaiting": "The employee is asked: {answered} of {total}",
+    "cardCheck": "Check the answers"
   }
 }

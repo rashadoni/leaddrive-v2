@@ -14,6 +14,8 @@ import type { ModuleId } from "@/lib/modules"
 import { canViewGroup } from "@/lib/leaderboard/visibility"
 import { GROUP_TO_MODULE, isLeaderboardGroup, isLeaderboardPeriod, type LeaderboardPeriod } from "@/lib/leaderboard/types"
 import { computeAgentItems, isAgentOnRoster } from "@/lib/leaderboard/agent-items"
+import { arenaTimezone } from "@/lib/leaderboard/board"
+import { scoreWindow } from "@/lib/leaderboard/window"
 
 export const GET = withRls(async (req, { orgId, session }) => {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -44,19 +46,18 @@ export const GET = withRls(async (req, { orgId, session }) => {
   const periodParam = searchParams.get("period")
   const period: LeaderboardPeriod = isLeaderboardPeriod(periodParam)
     ? periodParam
-    : group === "sales"
-      ? "quarter"
-      : "month"
+    : "month"
 
   try {
+    const window = scoreWindow(period, new Date(), await arenaTimezone(orgId))!
     // Roster gate (Codex-flagged): only an agent ON this group's board may be
     // drilled into — blocks a same-org viewer from pulling a hidden/inactive
     // agent's items. Org-scoped, so a cross-tenant id also fails here.
-    if (!(await isAgentOnRoster(orgId, group, agentId))) {
+    if (!(await isAgentOnRoster(orgId, group, agentId, window))) {
       return NextResponse.json({ error: "Agent not on this leaderboard" }, { status: 404 })
     }
 
-    const result = await computeAgentItems(orgId, group, agentId, period)
+    const result = await computeAgentItems(orgId, group, agentId, window)
     return NextResponse.json(result)
   } catch (e) {
     console.error("[leaderboard/agent-items GET]", e)

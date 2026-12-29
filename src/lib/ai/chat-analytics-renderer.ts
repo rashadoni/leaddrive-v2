@@ -309,20 +309,23 @@ function renderKpi(evidence: Record<string, unknown>, locale: Locale): string {
         return `${index + 1}. ${name} — KPI ${kpi}%, ${volumeLabel} ${volume}${currency}`
       }).join("; ")
     : (locale === "az" ? "nəticə yoxdur" : locale === "en" ? "no results" : "нет результатов")
+  // Nothing to measure is not a zero: they are named apart.
+  const names = rows(evidence.withoutPlace).map((row) => String(row.name ?? "—")).join(", ")
+  const without = names ? (locale === "az" ? ` Yeri hələ yoxdur: ${names}.` : locale === "en" ? ` No place yet: ${names}.` : ` Пока без места: ${names}.`) : ""
   const semantics = groupKey === "sales"
     ? (locale === "az"
-        ? "Satış KPI-si kvotaya əsaslanır və həmişə cari rüb üzrə hesablanır."
+        ? "Satış KPI-si həmin günlərin satış planı ilə müqayisədir."
         : locale === "en"
-          ? "Sales KPI is quota-based and always uses the current quarter."
-          : "KPI продаж основан на квоте и всегда рассчитывается за текущий квартал.")
+          ? "Sales KPI is what was won against the plan for the same days."
+          : "KPI продаж — это выигранное в сравнении с планом за те же дни.")
     : (locale === "az"
         ? "KPI Arena-da gün və həftə sürüşən dövrlərdir; ay, rüb və il təqvim dövrünün əvvəlindən cari ana qədər hesablanır."
         : locale === "en"
           ? "In KPI Arena, day and week are rolling windows; month, quarter, and year are calendar-to-date."
           : "В KPI Arena день и неделя — скользящие периоды; месяц, квартал и год считаются от начала календарного периода до текущего момента.")
-  if (locale === "az") return `KPI Arena, ${group}, dövr ${applied}: ${list}. ${semantics}`.trim()
-  if (locale === "en") return `KPI Arena, ${group}, period ${applied}: ${list}. ${semantics}`.trim()
-  return `KPI Arena, группа ${group}, период ${applied}: ${list}. ${semantics}`.trim()
+  if (locale === "az") return `KPI Arena, ${group}, dövr ${applied}: ${list}.${without} ${semantics}`.trim()
+  if (locale === "en") return `KPI Arena, ${group}, period ${applied}: ${list}.${without} ${semantics}`.trim()
+  return `KPI Arena, группа ${group}, период ${applied}: ${list}.${without} ${semantics}`.trim()
 }
 
 export function localizedSectionTitle(section: string, locale: Locale): string {
