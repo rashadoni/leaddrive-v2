@@ -60,7 +60,7 @@ const STAGES: Array<[string, string, boolean, boolean]> = [
 ]
 
 async function company() {
-  const modules = { crm: true, sales: true, finance: true, support: true, boards: true, omnichannel: true, analytics: true, contracts: true, settings: true, booking: false }
+  const modules = { crm: true, sales: true, finance: true, support: true, boards: true, omnichannel: true, analytics: true, contracts: true, settings: true, booking: false, personnel: true }
   await prisma.organization.create({ data: {
     id: ORG, name: w("Nümunə Mebel", "Мебель «Пример»", "Example Furniture"), slug: SLUG, plan: "enterprise", modules, features: Object.keys(modules).filter((key) => modules[key as keyof typeof modules]),
     settings: { language: LANG, timezone: "Asia/Baku", invoice: { companyName: w("Nümunə Mebel", "Мебель «Пример»", "Example Furniture"), defaultCurrency: "AZN" } },
@@ -147,6 +147,43 @@ async function team() {
   for (const [index, back] of [0, 0, 1].entries()) await prisma.contract.create({ data: { ...own, contractNumber: `${baku.getUTCFullYear()}-0${index + 21}`, title: w("Mebel hazırlanması", "Изготовление мебели", "Furniture order"), status: "active", signedAt: at(back, 0.3), startDate: at(back, 0.3), endDate: ahead(200), companyId: `film-an-${CLIENTS[index][0]}`, valueAmount: 18000 - index * 3000, currency: "AZN" } })
 }
 
+/**
+ * The people of «Personnel», for the block «People»: three departments, two hired this month, one gone, and the days marked
+ * since the first of last month. Marks are rows: nobody can mark yesterday through the application.
+ */
+const STAFF: Array<[string, number, string, number[], number[]]> = [
+  // name, department, hired, late on the n-th working day back, absent on the n-th working day back
+  ["Ramiz Orucov", 0, "2022-03-14", [], []], ["Elşən Vəliyev", 0, "2023-06-05", [4], []], ["Tofiq Nağıyev", 0, "2024-10-21", [], [6]], ["Natiq Həsənov", 0, "this", [2], []],
+  ["Aysel Məmmədova", 1, "2021-09-01", [], []], ["Orxan Quliyev", 1, "2023-02-13", [3, 8, 27], []], ["Nigar Səfərova", 1, "2025-01-20", [], []],
+  ["Bəxtiyar İsmayılov", 2, "2022-11-07", [], []], ["Səid Rəcəbov", 2, "this", [], []], ["Kərim Muradov", 2, "2024-05-06", [24, 30, 35], [28, 33]],
+]
+async function staff() {
+  const units = [w("İstehsal", "Производство", "Production"), w("Satış", "Продажи", "Sales"), w("Quraşdırma", "Монтаж", "Installation")]
+  const start = new Date(Date.UTC(baku.getUTCFullYear(), baku.getUTCMonth() - 1, 1)), days: Date[] = []
+  for (let day = dayOnly(baku); day >= start; day = new Date(day.getTime() - 24 * HOUR)) if (![0, 6].includes(day.getUTCDay())) days.push(day)
+  for (const key of ["attendanceEnabled", "timezone"]) await prisma.mtmSetting.create({ data: { ...own, key, value: key === "timezone" ? "Asia/Baku" : true } })
+  await prisma.$executeRawUnsafe(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ('film-an-rule', $1, '2026-01-01', 'Asia/Baku', '09:00', '18:00', 60, '13:00', 10, '{0,6}', $2)`, ORG, LEADER)
+  for (const [index, name] of units.entries()) await prisma.mtmDepartment.create({ data: { id: `film-an-unit-${index}`, ...own, name } })
+  const month = (day: number) => new Date(Date.UTC(baku.getUTCFullYear(), baku.getUTCMonth(), day))
+  for (const [index, [name, unit, hired, late, absent]] of STAFF.entries()) {
+    const id = `film-an-staff-${index}`, first = hired === "this" ? month(Math.max(1, Math.floor(today / 3) - index % 3)) : new Date(`${hired}T00:00:00Z`)
+    // The last day of the one who left: the first third of this month.
+    const last = index === STAFF.length - 1 ? month(Math.max(1, Math.floor(today / 3))) : null
+    await prisma.mtmAgent.create({ data: { id, ...own, name, role: "EMPLOYEE", status: last ? "INACTIVE" : "ACTIVE", attendanceParticipant: true, attendanceIncludedFrom: first, departmentId: `film-an-unit-${unit}` } as never })
+    for (const [kind, day] of [["HIRE", first], ...(last ? [["TERMINATION", new Date(last.getTime() + 24 * HOUR)]] : [])] as Array<[string, Date]>)
+      await prisma.$executeRawUnsafe(`INSERT INTO workforce_employment_events (id, "organizationId", "agentId", kind, "effectiveAt", source, "recordedByUserId") VALUES ($1, $2, $3, $4::"WorkforceEmploymentEventKind", $5, 'film', $6)`, `${id}-${kind}`, ORG, id, kind, new Date(day.getTime() - 4 * HOUR), LEADER)
+    const worked = days.flatMap((day, back) => {
+      if (day < first || (last && day > last) || absent.includes(back)) return []
+      const startedAt = new Date(day.getTime() + 5 * HOUR + (late.includes(back) ? 24 + index : (index * 7 + back * 3) % 9) * 60_000 - (late.includes(back) ? 0 : 6) * 60_000), done = new Date(day.getTime() + 14 * HOUR + ((index + back) % 9) * 60_000)
+      return startedAt.getTime() > Date.now() ? [] : [{ id: `${id}-${back}`, ...own, agentId: id, workDate: day, status: done.getTime() < Date.now() ? "COMPLETED" as const : "STARTED" as const, startedAt, completedAt: done.getTime() < Date.now() ? done : null }]
+    })
+    await prisma.mtmAgentWorkday.createMany({ data: worked })
+    // Lateness is counted from the marks themselves.
+    const marks = worked.flatMap((day) => [{ day, type: "START", at: day.startedAt }, ...(day.completedAt ? [{ day, type: "FINISH", at: day.completedAt }] : [])])
+    await prisma.mtmAgentWorkdayEvent.createMany({ data: marks.map(({ day, type, at: moment }) => ({ id: `${day.id}-${type}`, ...own, agentId: id, workdayId: day.id, type: type as "START", occurredAt: moment, claimedAt: moment, appliedAt: moment, serverReceivedAt: moment })) })
+  }
+}
+
 runWithRlsBypass(async () => {
   await forgetEarlierRun()
   await sales(await company())
@@ -154,6 +191,7 @@ runWithRlsBypass(async () => {
   await customers()
   await leads()
   await team()
+  await staff()
   // Saved earlier: the list on the builder's first screen is not empty.
   await prisma.savedReport.create({ data: { ...own, name: w("Gecikən borclar", "Просроченные долги", "Overdue debts"), createdBy: LEADER, entityType: "invoices", columns: ["balanceDue"], filters: [{ id: "f", field: "status", operator: "eq", value: "overdue" }], groupBy: "company.name", sortBy: "balanceDue", sortOrder: "desc", chartType: "bar" } as never })
   console.log(JSON.stringify({ organization: SLUG, language: LANG, login: "rehber@numune-mebel.example", deals: await prisma.deal.count({ where: own }) }))
