@@ -21,8 +21,10 @@ export async function giveBarcode(orgId: string, productId: string, said: unknow
   if (!product) return { kind: "unknown_product" }
   const standing = await productOfBarcode(orgId, code)
   if (standing) return standing.id === productId ? { kind: "kept", code } : { kind: "taken", productName: standing.name }
-  // The product it named is gone: the code is free again.
-  await prisma.posBarcode.deleteMany({ where: { organizationId: orgId, code: { in: sameCodes(code) } } })
+  // The product it named is gone: the code is free again. Asked in the same breath as it is taken off: somebody may have given it to a product a moment ago.
+  await prisma.$executeRaw`
+    DELETE FROM "pos_barcodes" b WHERE b."organizationId" = ${orgId} AND b."code" IN (${Prisma.join(sameCodes(code))})
+       AND NOT EXISTS (SELECT 1 FROM "products" p WHERE p."organizationId" = b."organizationId" AND p."id" = b."productId")`
   try {
     await prisma.posBarcode.create({ data: { organizationId: orgId, code, productId } })
   } catch (error) {
