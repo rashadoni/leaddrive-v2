@@ -178,32 +178,6 @@ export function landedMoney(head: InvoiceHead & { sourceId: string; /** Its VAT 
   }
 }
 
-/**
- * Customs and carriage (card 047k): the sums lie on the batches of the invoice they were paid for. A carrier is a supplier like any other: his VAT is that of a service and waits to be paid.
- * What is paid at the border is owed on 538.01, where everything between us and the customs runs under one contract, and its VAT is off the budget the same moment: the register of invoices
- * hears of a sum without VAT.
- */
-export function landedMoney(head: InvoiceHead & { sourceId: string; /** Paid at the border: the accounts of the debt and of its VAT. */ border: { account: string; vatAccount: string } | null }, goods: readonly { itemId: string; amount: string }[], vat: string, advances: AdvancesTaken = NO_ADVANCES): MoneyLines {
-  const { legalEntityId, counterpartyId, date, border } = head
-  const cost = sumOf(goods.map((one) => one.amount)), tax = toUnits(vat, SCALE.money)
-  if (cost + tax === 0n) return NO_MONEY
-  const of = { legalEntityId, date }
-  const own = border ? { account: border.account } : {}
-  const facts: FactLine[] = goods.filter((one) => toUnits(one.amount, SCALE.money) !== 0n).map((one) => factOf({ ...of, ...own, kind: border ? "customs.cost" : "purchase.goods", itemId: one.itemId, layerId: head.sourceId, amount: one.amount }))
-  if (tax !== 0n && !border) facts.push(factOf({ ...of, kind: "purchase.vat", itemId: "", amount: vat }))
-  if (tax !== 0n && border) facts.push(factOf({ ...of, ...own, kind: "customs.vat", itemId: "", placeAccount: border.vatAccount, amount: vat }), factOf({ ...of, kind: "customs.vatTaken", itemId: "", account: BUDGET_VAT, placeAccount: border.vatAccount, amount: vat }))
-  const offset = offsetOf(head, "supplier", advances.taken)
-  const charged = border ? { net: cost + tax, vat: 0n } : { net: cost, vat: tax }
-  const moved = divideByAdvances(fromUnits(charged.net, SCALE.money), fromUnits(charged.vat, SCALE.money), advances.vat).onAdvances
-  const line = (settlementDocumentId: string, event: VatLine["event"], amount: bigint, part: bigint): VatLine => ({ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId, event, date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(part, SCALE.money) })
-  return {
-    ...NO_MONEY, facts: [...facts, ...offset.facts],
-    settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(cost + tax, SCALE.money) }],
-    vat: [line(head.id, "charged", charged.net, charged.vat), ...moved.map((one) => line(one.documentId, "settled", -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), line(head.id, "settled", sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
-      ...paidByAdvance(head, head.id, advances.taken)],
-  }
-}
-
 /** «Выделение НДС из дохода» of the policy of the sale's month (rules A-22, A-22b), `account` — where the VAT waits for the payment. */
 export interface SaleVatMode { split: boolean; account: string }
 /** «Əlavə dəyər vergisi»: where the VAT of a sale goes the same day when it is not split off (rule C-01a). */
