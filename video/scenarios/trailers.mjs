@@ -31,7 +31,7 @@ const scan = async (p, code) => { await p.evaluate(() => { if (document.activeEl
 /** Points at the places one after another: [[share of the voice, selector], …]. */
 const walk = async (p, h, stops) => { for (const [at, selector] of stops) { await h.holdUntil(at); await show(p, h, selector); } await h.holdUntil(0.95); };
 /** Words over the whole picture, on warm black. */
-const words = async (p, h, card) => { await h.card(card); await p.evaluate(() => { const el = document.getElementById("ld-reel-card"); if (el) el.style.background = "rgba(24,20,16,.88)"; }).catch(() => {}); };
+const words = async (p, h, card) => { await h.card(card); await p.evaluate(() => { const el = document.getElementById("ld-reel-card"); if (!el) return; el.style.background = "rgba(24,20,16,.88)"; const logo = el.querySelector("img"); if (logo) logo.style.filter = "brightness(0) invert(1)"; }).catch(() => {}); };
 /** The steps of a document up to its last one, where it is looked over and posted. */
 const toCheck = async (p, h) => { for (let i = 0; i < 2 && !(await visible(p, tid("document-facts"))); i += 1) { await press(p, h, tid("step-next")); await h.sleep(500); } await waitFor(p, tid("document-facts")); };
 const az = (text) => ({ az: text, ru: "", en: "" });
@@ -69,7 +69,7 @@ export default {
       scene("/invoices?view=customers", tid("customer-row"), "Borclara müştərilər üzrə də baxmaq olur: kim cəmi nə qədər borcludur, hansı hesablar üzrə. Zəng etməzdən əvvəl bütün mənzərə qarşınızdadır.",
         async (p, h) => { await h.holdUntil(0.24); await show(p, h, `${tid("customer-row")} >> nth=0`); await h.holdUntil(0.46); await press(p, h, `${tid("customer-open")} >> nth=0`); await h.holdUntil(0.7); await show(p, h, `${tid("customers")} a[href^='/invoices/'] >> nth=0`); await h.holdUntil(0.95); }),
       scene("/finance/pay/new", tid("read-file"), "İndi isə bizim ödənişlər. Təchizatçının hesabını əllə köçürmürsünüz: faylı və ya şəkli seçirsiniz, proqram adı, məbləği və son günü özü oxuyur.",
-        async (p, h) => { await h.holdUntil(0.4); await file(p, h, tid("choose-file"), tid("file-input"), `${FILES}/hesab-RC-0931.pdf`); await waitFor(p, tid("form-supplier"), 20000); await h.holdUntil(0.7); await h.moveTo([tid("pay-document")]); await h.holdUntil(0.82); await show(p, h, "#pay-amount"); await h.holdUntil(0.95); }),
+        async (p, h) => { await h.holdUntil(0.2); await file(p, h, tid("choose-file"), tid("file-input"), `${FILES}/hesab-RC-0931.pdf`); await waitFor(p, tid("form-supplier"), 20000); await h.holdUntil(0.7); await h.moveTo([tid("pay-document")]); await h.holdUntil(0.82); await show(p, h, "#pay-amount"); await h.holdUntil(0.95); }),
       scene("/finance/pay", tid("pay-rule"), "Böyük ödənişlər rəhbərin razılığını gözləyir. Hansı məbləğdən yuxarı, bunu özünüz təyin edirsiniz. Rəhbər siyahıda bir düyməyə basır, vəssalam.",
         async (p, h) => { await h.holdUntil(0.22); await show(p, h, tid("pay-rule")); await h.holdUntil(0.62); await show(p, h, PAYMENT("Texno Anbar")); await h.moveTo([`${PAYMENT("Texno Anbar")} ${tid("row-agree")}`]); await h.holdUntil(0.95); }),
       scene("/finance/bank", tid("bank-hero"), "Bank çıxarışı ilə saatlarla oturmağa ehtiyac yoxdur. Faylı yükləyirsiniz, proqram hər sətrin hansı hesaba aid olduğunu tapır, siz yoxlayıb birdəfəyə təsdiqləyirsiniz.",
@@ -81,7 +81,7 @@ export default {
       scene("/finance/funds", tid("funds-hero"), "Hesabdakı pulun içində vergi də var, maaş da. Proqram onları kənara ayırır ki, sabahkı vergini bu gün xərcləməyəsiniz.",
         async (p, h) => { await h.holdUntil(0.34); await h.moveTo([`${tid("funds-cut")} a >> nth=0`]); await h.holdUntil(0.72); await h.moveTo([tid("funds-free")]); await h.holdUntil(0.95); }),
       scene("/finance/e-qaime", tid("eqaime-hero"), "Elektron qaimələr də buradadır: Chrome genişlənməsi onları vergi portalından oxuyur. Hansı cavab gözləyir, hansının ödənişi hələ yazılmayıb, dərhal görünür.",
-        (p, h) => walk(p, h, [[0.5, tid("group-answer")], [0.76, `${tid("eqaime-rows")} >> nth=1`]])),
+        (p, h) => walk(p, h, [[0.5, tid("group-answer")], [0.76, `${tid("row-pay")} >> nth=0`]])),
       scene("/finance/e-qaime?view=sums", tid("eqaime-sums"), "Üstəlik, proqram təchizatçıların qiymətlərini izləyir. Mal bahalaşıbsa, bunu görürsünüz və danışığa əlinizdə rəqəmlə gedirsiniz.",
         (p, h) => walk(p, h, [[0.14, `${tid("sums-net")} >> nth=0`], [0.48, tid("sums-prices")]])),
       end("/finance", tid("money-today"), "Proqram pulu özü köçürmür: qərar həmişə sizindir. Amma rəhbər növbəti dəfə soruşanda cavabınız hazır olacaq. LeadDrive. Maliyyə.",
