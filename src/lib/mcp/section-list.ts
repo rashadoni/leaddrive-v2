@@ -379,6 +379,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
   ],
   accounting: [
     ["accounting/summary", "The books at a glance", () => import("@/app/api/v1/accounting/summary/route"), { filters: "organization" }],
+    ["accounting/settings", "How the rules of the books are set", () => import("@/app/api/v1/accounting/settings/route"), { filters: "organization" }],
     ["accounting/accounts", "Chart of accounts", () => import("@/app/api/v1/accounting/accounts/route")],
     ["accounting/entries", "Entries", () => import("@/app/api/v1/accounting/entries/route"), { filters: "to search" }],
     ["accounting/operations", "Operations written by hand", () => import("@/app/api/v1/accounting/operations/route"), { filters: "organization" }],

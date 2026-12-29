@@ -31,7 +31,8 @@ import { LegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { NEW_POLICY, type PolicyRecord } from "@/lib/erp/accounting-settings"
 import { parseSupply, type ChartAccount } from "@/lib/erp/chart"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
-import { FUNCTIONALITY } from "@/lib/erp/functionality"
+import { FUNCTIONALITY, workingParts } from "@/lib/erp/functionality"
+import type { SettingsState } from "@/lib/erp/settings-menu"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const Provider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps<typeof NextIntlClientProvider>, "children"> & { children?: ReactNode }>
@@ -132,14 +133,34 @@ describe("«Настройки» of the books", () => {
     ])
   })
 
+  it("each tile says how it is set now, and marks what asks to be looked at", async () => {
+    const state: SettingsState = {
+      today: "2026-12-29", organizations: { count: 1, name: "LD TEST MMC", withoutVoen: 0 }, policy: { vatSplit: false }, taxes: { vatPayer: true, profitRate: "20" }, chart: { accounts: 312 }, accountRules: { own: 0 },
+      money: { banks: 2, customerDays: 14, supplierDays: 0, invoiceDays: 0 }, parameters: { vatOnTop: true }, posting: { costFrom: "2026-10-01", negative: false }, access: { people: 3 }, ban: { until: "2026-11-30" },
+      opening: { on: "2026-09-30", entered: true, live: true }, directories: true,
+    }
+    respond = () => ({ body: { success: true, data: { state } } })
+    await show(createElement(SettingsPage), "ru")
+    const now = (id: string) => at(`[data-testid="now-${id}"]`).textContent
+    expect(["organizations", "policy", "taxes", "chart", "accountRules", "money", "parameters", "posting", "access", "ban", "opening"].map(now)).toEqual([
+      "LD TEST MMC", "НДС остаётся в доходе", "Платим НДС, налог на прибыль 20 %", "312 счетов", "Всё ставит программа", "2 счёта в банке, покупателю на оплату 14 дней", "НДС сверху цены",
+      "Себестоимость считается с октября 2026", "Работа есть у 3 человек", "Последний закрытый день: 30 ноября", "Введены на 30 сентября",
+    ])
+    // A VAT payer whose sales keep the VAT inside the income is the only thing to look at here.
+    expect([...container.querySelectorAll('[data-testid^="waits-"]')].map((el) => el.getAttribute("data-testid"))).toEqual(["waits-policy"])
+    expect(container.querySelectorAll('[data-testid="erp-setup-order"] [data-done]')).toHaveLength(5)
+  })
+
   it("u1-A-08: «Функциональность» says what works and what the first version lacks, and changes nothing", async () => {
     await show(createElement(FunctionalityPage), "ru")
     const of = (state: string) => [...container.querySelectorAll(`[data-state="${state}"]`)]
-    expect(of("on").map((li) => li.textContent)).toEqual([
-      "Расчёты с покупателями и поставщикамиВключено", "СкладВключено", "Банк и кассаВключено", "Статьи движения денежных средствВключено",
-    ])
+    expect(of("on").map((li) => li.textContent)).toEqual(expect.arrayContaining(["Расчёты с покупателями и поставщиками", "Склад", "Банк и касса", "Статьи движения денежных средств"]))
+    expect(of("on")).toHaveLength(workingParts().length)
+    // A part that works opens: its page is there.
+    for (const { id, href } of workingParts()) expect(statSync(path.join("src/app/(dashboard)", href, "page.tsx")).isFile(), id).toBe(true)
+    expect(of("on").map((li) => li.querySelector("a")?.getAttribute("href"))).toEqual(workingParts().map((part) => part.href))
     expect(of("later")).toHaveLength(FUNCTIONALITY.flatMap((area) => area.later).length)
-    for (const li of of("later")) expect(li.textContent).toMatch(/в первой версии нет$/)
+    for (const section of container.querySelectorAll("section")) expect(section.textContent).toMatch(/Включено: \d+.*В первой версии нет/)
     expect(container.querySelectorAll("input, button, select, [role=switch]")).toHaveLength(0)
     expect(calls).toEqual([])
   })
@@ -295,7 +316,9 @@ describe("«Учётная политика»", () => {
     records = [{ ...fields, id: `p-${validFrom}`, validFrom }, ...records.filter((record) => record.validFrom !== validFrom)].sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1))
     return data({ policy: { records, seen: SEEN }, repost })
   }
-  beforeEach(() => { records = [FIRST]; repost = null; nav.query = "organization=b" })
+  // The rules are kept by «Cədvəl», the form with every field; what «Sadə» asks stands at the end.
+  beforeEach(() => { records = [FIRST]; repost = null; nav.query = "organization=b"; window.localStorage.setItem("ld-erp-look", "sheet") })
+  afterEach(() => window.localStorage.removeItem("ld-erp-look"))
   const bar = () => container.querySelector('[data-testid="erp-apply-from"]')
   const months = (testId: string) => [...at(`[data-testid="${testId}"]`).querySelectorAll("select")].map((select) => select.value)
   const pick = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })) }) }
@@ -450,6 +473,35 @@ describe("«Учётная политика»", () => {
     await press(button("История изменений"))
     expect([...container.querySelectorAll('[data-testid="erp-settings-history"] button')].map((el) => el.textContent?.trim())).not.toContain("Создать")
   })
+
+  it("«Sadə» asks how much of a sale is income: taking the VAT apart sets both ticks and the account it waits on, from the month a person names", async () => {
+    window.localStorage.setItem("ld-erp-look", "simple")
+    respond = server()
+    await show(createElement(PolicyPage), "ru")
+    expect(at('[data-testid="policy-vat"] h2').textContent).toBe("Продали за 118. Сколько из них ваш доход?")
+    const chosen = () => ["vat-apart", "vat-inside"].map((id) => at(`[data-testid="${id}"]`).getAttribute("aria-checked"))
+    expect(chosen()).toEqual(["false", "true"])
+    // What is chosen already is not a change.
+    await press(at('[data-testid="vat-inside"]'))
+    expect(bar()).toBeNull()
+    await press(at('[data-testid="vat-apart"]'))
+    expect([chosen(), bar()!.textContent!.includes("С какого месяца?")]).toEqual([["true", "false"], true])
+    await setMonth("erp-apply-month", "2026-12")
+    await press(button("Записать"))
+    expect(calls.at(-1)).toMatchObject({ method: "POST", body: { ...NEW_POLICY, vatWholesale: true, vatRetail: true, vatAccount: "217.АВ", validFrom: "2026-12", isNew: false } })
+    expect(at('[data-testid="policy-before"]').textContent).toContain("С декабря 2026НДС отдельно, расходы на счёте 721")
+    await press(at('[data-testid="policy-history"]'))
+    expect([...container.querySelectorAll("tr[data-month]")].map((row) => row.getAttribute("data-month"))).toEqual(["2026-12", "2025-01"])
+  })
+
+  it("«Sadə» of a company that pays no VAT has nothing to take apart, and leads to the taxes", async () => {
+    window.localStorage.setItem("ld-erp-look", "simple")
+    const usual = server()
+    respond = (call) => (call.url.endsWith("/taxes") ? { body: { success: true, data: { vat: { records: [{ id: "v", validFrom: "2025-01", vatExempt: true, advanceInvoices: "always" }] } } } } : usual(call))
+    await show(createElement(PolicyPage))
+    expect(container.querySelector('[data-testid="vat-apart"]')).toBeNull()
+    expect(at('[data-testid="policy-vat"] a').getAttribute("href")).toBe("/accounting/settings/taxes?organization=b")
+  })
 })
 
 describe("«Налоги и отчёты»", () => {
@@ -464,7 +516,9 @@ describe("«Налоги и отчёты»", () => {
   beforeEach(() => {
     vat = [{ id: "v2", validFrom: "2024-01", vatExempt: false, advanceInvoices: "always" }, { id: "v1", validFrom: "2023-01", vatExempt: false, advanceInvoices: "always" }]
     respond = server
+    window.localStorage.setItem("ld-erp-look", "sheet")
   })
+  afterEach(() => window.localStorage.removeItem("ld-erp-look"))
 
   it("u1-A-09: one organization over it, two pages in the first version", async () => {
     await show(createElement(TaxesPage))
@@ -524,6 +578,20 @@ describe("«Налоги и отчёты»", () => {
     const year = new Date().getUTCFullYear()
     expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/v1/accounting/legal-entities/a/taxes", body: { page: "vat", vatExempt: false, advanceInvoices: "always", validFrom: `${year}-01`, seen: SEEN.vat, isNew: true } })
     expect(rows()[0][0]).toBe(`Yanvar ${year}`)
+  })
+
+  it("«Sadə» is one page: the VAT asked in two answers, the profit tax as it is counted, and how it was before", async () => {
+    window.localStorage.setItem("ld-erp-look", "simple")
+    respond = (call) => (call.url.includes("/accounting/settings?") ? { body: { success: true, data: { state: { taxes: { vatPayer: true, profitRate: "20" } } } } } : server(call))
+    await show(createElement(TaxesPage), "ru")
+    expect(container.querySelector('[data-testid^="erp-tax-page-"]')).toBeNull()
+    expect(at('[data-testid="erp-vat-payer"]').getAttribute("aria-checked")).toBe("true")
+    expect(at('[data-testid="tax-profit-now"]').textContent).toBe("20 %, программа считает его сама")
+    expect(at('[data-testid="tax-before"] ul').children).toHaveLength(2)
+    await press(at('[data-testid="erp-vat-exempt"]'))
+    await press(at('[data-testid="erp-vat-ok"]'))
+    expect(calls.at(-1)).toMatchObject({ method: "POST", body: { page: "vat", vatExempt: true, advanceInvoices: "always", seen: SEEN.vat, isNew: false } })
+    expect(at('[data-testid="erp-vat-exempt"]').getAttribute("aria-checked")).toBe("true")
   })
 })
 

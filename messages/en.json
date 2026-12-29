@@ -53433,6 +53433,100 @@
         "text": "Post your first sale and the figures appear by themselves. For now, an example of a furniture shop.",
         "example": "Example: wardrobes bought for 5,000, sold for 8,000, rent 1,000"
       }
+    },
+    "settings": {
+      "means": "The program keeps the books by these rules. Each tile says how it is set now.",
+      "done": "Ready",
+      "look": "Take a look",
+      "now": {
+        "organizations": {
+          "none": "Not added yet",
+          "noVoen": "{name}: no VÖEN written",
+          "several": "{count, plural, one {# organization} other {# organizations}}"
+        },
+        "policy": {
+          "exempt": "The company pays no VAT",
+          "split": "VAT is taken out of the income",
+          "inside": "VAT stays inside the income"
+        },
+        "taxes": {
+          "payer": "We pay VAT",
+          "free": "We pay no VAT",
+          "profit": "profit tax {rate}%"
+        },
+        "chart": "{count, plural, one {# account} other {# accounts}}",
+        "accountRules": "{count, plural, =0 {The program sets them all} other {Your own rules: #}}",
+        "money": {
+          "banks": "{count, plural, =0 {No bank accounts} one {# bank account} other {# bank accounts}}",
+          "days": "a customer has {days, plural, one {# day} other {# days}} to pay"
+        },
+        "functionality": "{count, plural, one {# part works} other {# parts work}}",
+        "parameters": {
+          "onTop": "VAT on top of the price",
+          "inSum": "VAT inside the price"
+        },
+        "posting": {
+          "from": "Cost is counted from {month}",
+          "none": "Cost is not counted yet",
+          "negative": "selling below zero is allowed"
+        },
+        "access": "{count, plural, =0 {Nobody has a job yet} one {# person has a job} other {# people have a job}}",
+        "ban": {
+          "until": "Last closed day: {day}",
+          "none": "Any day can be changed"
+        },
+        "opening": {
+          "on": "Entered as of {day}",
+          "live": "The books have begun",
+          "none": "Not entered yet"
+        }
+      },
+      "parameters": {
+        "onTop": "On top of the price",
+        "inSum": "Inside the price",
+        "chart": "{count, plural, one {# account} other {# accounts}}",
+        "days": "{days, plural, =0 {The same day} one {# day} other {# days}}"
+      },
+      "policy": {
+        "vatAsk": "You sold for 118. How much of it is your income?",
+        "vatExample": "The goods cost 100, VAT is 18. The customer pays 118.",
+        "exempt": "The company pays no VAT: all the income is yours, there is nothing to take out.",
+        "toTaxes": "Open the taxes",
+        "usual": "the usual way",
+        "apart": {
+          "name": "100, VAT apart",
+          "text": "18 goes to the tax account at once. The income and the debt to the budget are seen apart."
+        },
+        "inside": {
+          "name": "118, with the VAT",
+          "text": "18 stays inside the income while the tax is still charged. Reports show more income than there is."
+        },
+        "income": "income {sum}",
+        "tax": "VAT {sum}",
+        "costAsk": "The same goods were bought at different prices. Which go first?",
+        "costText": "Bought at 12, then at 14 and at 16. You sell one.",
+        "expensesAsk": "Where do the office expenses go?",
+        "expenses": {
+          "office": "Office",
+          "transport": "Travel",
+          "repair": "Repairs"
+        },
+        "expensesText": "A new document takes this account by itself. It can be changed in the document.",
+        "before": "How it was before",
+        "since": "From {month}",
+        "saysApart": "VAT apart, expenses on account {account}",
+        "saysInside": "VAT inside the income, expenses on account {account}"
+      },
+      "taxes": {
+        "now": "as it is now",
+        "advance": "Did a customer pay ahead? VAT on that money is charged at once and set off when the invoice is issued.",
+        "profit": "Profit tax",
+        "profitOn": "{rate}%, the program counts it",
+        "profitOff": "Not counted here yet",
+        "toProfit": "Open profit and tax",
+        "before": "How it was before",
+        "since": "From {month}"
+      }
     }
   },
   "erpSettings": {
@@ -53705,9 +53799,9 @@
     },
     "functionality": {
       "title": "Program functionality",
-      "text": "This page only shows what works. The first version does not let you change it.",
+      "text": "What the program can do now. Press a part to open it.",
       "isOn": "On",
-      "notYet": "not in the first version",
+      "notYet": "Not in the first version",
       "areas": {
         "settlements": "Settlements and VAT",
         "warehouse": "Warehouse",
@@ -53716,45 +53810,54 @@
       },
       "on": {
         "settlements": "Settlements with customers and suppliers",
+        "vat": "VAT of the month",
+        "currency": "Currency: dollars, euros, liras",
+        "import": "Customs and delivery in the price of goods",
+        "accountable": "Money held by employees",
+        "wages": "Wages from “Personnel”",
+        "debtCorrection": "Debt correction",
+        "reconciliation": "Reconciliation acts",
         "warehouse": "Warehouse",
+        "returns": "Returns and price changes",
+        "barcodes": "Barcodes and labels",
+        "reserve": "Kept for a customer",
+        "priceTypes": "Prices: wholesale and retail",
+        "supply": "What runs out soon",
+        "production": "Output of the workshop",
         "bankAndCash": "Bank and cash",
-        "cashFlowItems": "Cash flow items"
+        "statement": "Bank statement from a file",
+        "cashFlowItems": "Cash flow items",
+        "monthClose": "Closing the month",
+        "profit": "Profit and tax",
+        "assets": "Equipment and wear",
+        "operations": "Manual entries",
+        "reports": "Accountant's reports"
       },
       "later": {
-        "currency": "Foreign currency",
-        "import": "Import and customs declarations",
-        "accountable": "Accountable persons and expense reports",
-        "payouts": "Payroll, loans, credits and dividends",
+        "loans": "Loans, credits and dividends",
         "withholding": "Withholding tax and tax agent",
-        "debtCorrection": "Debt correction",
-        "supplierBills": "Supplier invoices and payment calendar",
         "debtExtras": "Factoring, penalties, settlement stocktaking",
-        "corrections": "Corrections of sales and receipts",
-        "variants": "Variants, serial numbers, batches, packaging and barcodes",
-        "extraCosts": "Additional costs of a receipt",
+        "saleCorrection": "Correction of a sale",
+        "variants": "Variants, serial numbers, batches and packaging",
         "regrading": "Regrading, spoilage, kitting, free transfer",
         "orderWarehouse": "Order warehouse, bins, transfer orders",
-        "priceTypes": "Price types and price list",
-        "reserve": "Stock reservation",
         "retail": "Retail, consignment, containers and workwear",
         "shortage": "Shortage with a responsible person and write-down reserve",
         "secondValuation": "Second stock valuation method",
         "valuationByWarehouse": "Stock valuation by warehouse",
-        "stockReports": "Cost, gross profit and turnover reports",
         "paymentOrders": "Payment orders and requests",
         "cards": "Card payments",
         "severalCashDesks": "Several cash desks per organization",
         "cashControl": "Cash stocktaking, cash limit and shifts",
         "results": "Balance sheet and income statement in the official form",
-        "simplifiedTax": "Simplified tax and VAT-exempt organizations",
+        "simplifiedTax": "Simplified tax",
         "chartVariants": "Other charts of accounts and tax accounting",
         "policyExtras": "Additional accounting policy fields",
         "accountEditing": "Changing accounts inside a document",
-        "openingExtras": "Balances of fixed assets, payroll and capital",
+        "openingExtras": "Balances of wages and capital",
         "typicalOperations": "Template entries and manual correction of postings",
-        "groupPosting": "Group reposting and scheduled month closing",
         "extraReports": "General ledger, chessboard sheet, universal report",
-        "exchange": "Data exchange with 1C"
+        "exchange": "Data exchange with the former program"
       }
     },
     "parameters": {
