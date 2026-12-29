@@ -142,11 +142,11 @@ export default {
           "После разговора нажмите «Поговорили», выберите итог, можно и несколько сразу. Если нужно, допишите пару слов.",
           "After the call, press «We talked», choose the result, or several at once, and add a short note if you like."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.15);
+          await h.holdUntil(0.05);
           await press(p, h, T("card-talked"));
           await press(p, h, T("card-out-sorry"));
           await press(p, h, T("card-out-willFix"));
-          await write(p, h, `${T("card-call")} textarea`, v("Dərsləri şənbə günü əvəz edirik.", "Уроки возместим в субботу.", "We make the lessons up on Saturday.")[l], 0.9);
+          await write(p, h, `${T("card-call")} textarea`, v("Dərslər şənbəyə keçir.", "Уроки возместим в субботу.", "We make the lessons up on Saturday.")[l], 0.9);
         },
       },
       {
@@ -169,9 +169,9 @@ export default {
           "Клиентка задала вопрос в WhatsApp. Нажмите «Ответить» и отправьте ответ прямо из карточки.",
           "The client has asked a question in WhatsApp. Press «Answer» and send the reply right from the card."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.2);
+          await h.holdUntil(0.05);
           await press(p, h, T("card-step-go"));
-          await write(p, h, "#card-answer", v("Salam! Dərslər şənbə günü saat 11-də əvəz olunacaq.", "Здравствуйте! Уроки возместим в субботу в 11:00.", "Hello! The lessons will be made up on Saturday at 11.")[l], 0.75);
+          await write(p, h, "#card-answer", v("Salam! Dərslər şənbə, saat 11-də.", "Здравствуйте! Уроки возместим в субботу в 11:00.", "Hello! The lessons will be made up on Saturday at 11.")[l], 0.75);
           await press(p, h, T("card-answer-send"));
         },
       },

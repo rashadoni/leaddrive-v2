@@ -43,12 +43,12 @@ export function ContactChangeRequestCard({ row, onDecided, onEdited }: { row: Ag
       const body = await response.json().catch(() => null)
       if (!response.ok || body?.success === false) {
         const code = typeof body?.code === "string" ? body.code : ""
-        throw new Error(t.has(`refusals.${code}`) ? t(`refusals.${code}`) : t("failed"))
+        throw new Error(t.has(`refusals.${code}`) ? t(`refusals.${code}`) : t("decideFailed"))
       }
       toast.success(decision === "APPROVED" ? t("approvedToast") : t("rejectedToast"))
       onDecided()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("failed"))
+      toast.error(error instanceof Error ? error.message : t("decideFailed"))
     } finally {
       setBusy(false)
     }
