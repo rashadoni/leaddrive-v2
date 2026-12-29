@@ -23,10 +23,15 @@ export default function ProcurementSuppliersHelpEn() {
       <HelpSection title="Step by step: add a supplier">
         <HelpStep n={1}>
           <p>Press <HelpKey>Add supplier</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you'll see">A window: name, VÖEN, director, phone, e-mail, website, city, address and notes.</HelpCallout>
+          <HelpCallout kind="see" label="What you'll see">The VÖEN comes first in the window, and the cursor is already in it.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Fill in at least the name, put the payment terms in the notes and press <HelpKey>Save</HelpKey>.</p>
+          <p>Type the 10 digits of the VÖEN. There is nothing to press: the program takes the name, director, city and address from the tax registry.</p>
+          <HelpCallout kind="see" label="What you'll see">Whether the company is active and pays VAT. Fields that came from the registry say “from the registry”; what you typed yourself is left alone.</HelpCallout>
+          <HelpCallout kind="tip">If you already have a supplier with this VÖEN, the window says so and shows <HelpKey>Open the card</HelpKey>. A foreign company has no VÖEN: leave the field empty and type the name yourself.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Add the phone and e-mail, put the payment terms in the notes and press <HelpKey>Save</HelpKey>.</p>
           <HelpCallout kind="see" label="What you'll see">The supplier appears in the list; its e-mail is later used to send the order PDF.</HelpCallout>
         </HelpStep>
       </HelpSection>

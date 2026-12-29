@@ -4064,13 +4064,20 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Тендер** (этап 4, `procurement/tender`, `/procurement/tenders`): до последней минуты цен не видит никто — ответ лежит в `procurement_tender_bids.sealed` запечатанным, а `supplier_inquiry_invites` хранит только «ответил».
   Вскрыть раньше срока не даёт триггер `procurement_tender_kept`; он же держит ответы на вопросы и события. Баллы считает одна `rankLot` (экран, сервер, протокол). Кто вошёл в CRM, цену за поставщика не впишет. **Новое чтение
   ответов поставщика спрашивает `inquiry.kind`**: у `sealed` до вскрытия нет ни цен, ни файлов. Пока тендер идёт, заказ по его заявке — 409 `TENDER_RUNS`; крупнее суммы компании без тендера — `TENDER_NEEDED`, дальше с причиной.
-- Стерегут `procurement-tenders-postgres.test.ts`, `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
+- **Карточка поставщика** (этап 5, `procurement/supplier-card`, `/procurement/suppliers/<id>`): документы поставщик шлёт сам на `/supplier/papers/<токен>`, решение «одобрен / закрыт» принимает человек. Закрытому не уходит ни заказ,
+  ни запрос цен, ни победа в тендере; неодобренному — только если компания так решила (`onlyApprovedSuppliers`). **Новый путь, который отдаёт заказ поставщику, спрашивает `supplierBlocks`.** Звёзды считает `ratingOf` из заказов, цен рядом с
+  другими и ответа «как товар?»; меньше трёх фактов — звёзд нет. Согласованные цены читает сервер (`orderByPrices`), экран их не присылает.
+- Стерегут `procurement-supplier-card-postgres.test.ts`, `procurement-tenders-postgres.test.ts`, `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
   (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.
 - **Карточка заказа поставщику** (`/procurement/orders/[id]`, `components/procurement/order-card`, 2026-12-28): то же, кнопки — `allowedActs` и `bandActs`
   в `model.ts`. **Опаздывает заказ, когда ожидаемый день кончился** (`lateBefore` в `orders.ts`: и карточка, и часовая проверка). Стережёт
   `supplier-order-card-ui.test.tsx`.
+- **Поставщика добавляют по VÖEN** (2026-12-29, владелец: «почему тут не сделали»; `supplier-create-dialog.tsx`, `…/procurement/suppliers/by-voen`): на
+  десятой цифре реестр налоговой пишет название, руководителя, город и адрес — только в пустые поля, и своё забирает, когда VÖEN поменяли
+  (`supplier-by-voen.ts`). Свой поставщик с этим VÖEN назван сразу, без вопроса реестру; вторая карточка — только по нажатию. Стережёт
+  `supplier-by-voen-ui.test.ts`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 
@@ -5133,7 +5140,7 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
 - Пуш — только тем, у кого Time; остальным ссылку отправляют кадры сами (`wa.me`, готовый текст). Напоминание одно, на тике `commitment-escalation`.
 - **Time — с версии 1074** (`KabinetFileBody.tsx` в leaddrive-mtm); старая показывает «Mənim məlumatlarım» только для чтения, отвечать в ней — по ссылке.
   Новый вид данных в вопросах — сначала политика на сайте и форма «Безопасность данных» в Play, потом версия (`docs/google-play/time/README.md` там же).
-- Не сделано: урок.
+- Урок — `personnel-files` (az, ru, en; 2026-12-29). Изменился экран проверки или вопросы в телефоне — он переснимается.
 - Стерегут `mtm-file-requests-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое), `lib-mtm-file-questions.test.ts`,
   `mtm-attendance-files-ui.test.ts`, `kabinet-file-ui.test.ts`, случай «Şəxsi məlumatlarım» в `mtm-kabinet-postgres.test.ts`.
 

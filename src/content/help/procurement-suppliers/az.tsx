@@ -23,10 +23,15 @@ export default function ProcurementSuppliersHelpAz() {
       <HelpSection title="Addım-addım: təchizatçı əlavə etmək">
         <HelpStep n={1}>
           <p><HelpKey>Təchizatçı əlavə et</HelpKey> basın.</p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Pəncərə: ad, VÖEN, rəhbər, telefon, e-poçt, sayt, şəhər, ünvan və qeydlər.</HelpCallout>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Pəncərədə birinci xana VÖEN-dir, kursor artıq orada durur.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Ən azı adı yazın, qeyddə ödəniş şərtlərini qeyd edin və <HelpKey>Yadda saxla</HelpKey> basın.</p>
+          <p>VÖEN-in 10 rəqəmini yazın. Heç nə basmaq lazım deyil: proqram vergi reyestrindən adı, rəhbəri, şəhəri və ünvanı özü yazır.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Şirkət aktivdirmi, ƏDV ödəyicisidirmi. Reyestrdən gələn xanaların üstündə «reyestrdən» yazılır; əl ilə yazdığınıza toxunulmur.</HelpCallout>
+          <HelpCallout kind="tip">Bu VÖEN ilə təchizatçınız artıq varsa, pəncərə onu deyir və <HelpKey>Kartını aç</HelpKey> düyməsini göstərir. Xarici şirkətin VÖEN-i yoxdur: xananı boş buraxın və adı özünüz yazın.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Telefonu və e-poçtu əlavə edin, qeyddə ödəniş şərtlərini yazın və <HelpKey>Yadda saxla</HelpKey> basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Təchizatçı siyahıda görünür; e-poçtu sonra sifarişin PDF-ini göndərmək üçün istifadə olunur.</HelpCallout>
         </HelpStep>
       </HelpSection>
