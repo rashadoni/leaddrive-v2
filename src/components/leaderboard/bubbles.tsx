@@ -2,11 +2,11 @@
 
 /**
  * The same percents as living bubbles (owner, 2026-12-29: «для интерактивности… с таким же спокойным фоном и такими же
- * цветами», «трёхмерно и в движении»): balls lit by one lamp above the field, they float nearer and farther, make room for one another and can be dragged; the closer to the target, the bigger and the higher.
+ * цветами», «трёхмерно и в движении»): balls lit by one lamp above the field, they hang in still air, make room for one another and can be dragged; the closer to the target, the bigger and the higher.
  * Whoever asked the computer for less motion gets them standing still.
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
-import { forceCollide, forceSimulation, forceX, forceY, type Simulation, type SimulationNodeDatum } from "d3-force"
+import { forceCollide, forceSimulation, type Simulation, type SimulationNodeDatum } from "d3-force"
 import type { NormalizedAgent } from "@/lib/leaderboard/types"
 import { firstName, moodOf, percent, type Mood } from "./look"
 
@@ -15,7 +15,7 @@ interface Bubble extends SimulationNodeDatum { id: string; r: number; level: num
 const BALL: Record<Mood, [string, string, string]> = {
   done: ["#f1fff8", "#9aecc6", "#3dae80"], near: ["#f1fff8", "#9aecc6", "#3dae80"], behind: ["#fffbe6", "#fddf7d", "#d99c25"], help: ["#fff3f2", "#fcbcba", "#d66a6a"],
 }
-const GAP = 9, EDGE = 14, DRAG_FROM = 6
+const GAP = 9, EDGE = 14, STEP = 1000 / 60, DRAG_FROM = 6
 const radius = (pct: number, small: boolean) => (small ? 34 : 41) + Math.min(pct, 120) * (small ? 0.2 : 0.36)
 
 export function ArenaLiveBubbles({ agents, onOpen }: { agents: NormalizedAgent[]; onOpen: (agent: NormalizedAgent) => void }) {
@@ -45,11 +45,17 @@ export function ArenaLiveBubbles({ agents, onOpen }: { agents: NormalizedAgent[]
       return old ? Object.assign(old, { r, level, home }) : { id: agent.id, r, level, home, phase: index * 2.4, x: home, y: height * (0.15 + 0.7 * level) }
     })
     nodes.current = new Map(list.map((one) => [one.id, one]))
-    const simulation = forceSimulation(list).stop().alphaDecay(0).alpha(0.3).velocityDecay(0.35)
-      .force("room", forceCollide<Bubble>((one) => one.r + GAP).strength(0.6).iterations(3))
-      .force("x", forceX<Bubble>((one) => one.home).strength(0.03)).force("y", forceY<Bubble>((one) => height * (0.2 + 0.6 * one.level)).strength(0.045))
+    const simulation = forceSimulation(list).stop().alphaDecay(0).alpha(0.3).velocityDecay(0.11)
+      .force("room", forceCollide<Bubble>((one) => one.r + GAP).strength(0.22).iterations(2))
     physics.current = simulation
-    const step = () => {
+    // Still air: everybody keeps a place of their own and bobs about it, each in their own slow time and mostly up and down.
+    // One rhythm for all looked like a gust of wind (owner, 2026-12-29).
+    const step = (at: number, pull = 0.0022) => {
+      for (const one of list) {
+        const own = 1 + 0.32 * Math.sin(one.phase * 5.3), beat = (seconds: number, shift: number) => Math.sin((at / 1000) * ((2 * Math.PI) / (seconds * own)) + one.phase * shift)
+        const x = one.home + 5 * beat(17, 1.9) + 3 * beat(10.7, 4.1), y = height * (0.2 + 0.6 * one.level) + 16 * beat(8.6, 1) + 5 * beat(5.3, 2.7)
+        one.vx = (one.vx ?? 0) + (x - one.x!) * pull; one.vy = (one.vy ?? 0) + (y - one.y!) * pull
+      }
       simulation.tick()
       for (const one of list) { one.x = Math.max(one.r + EDGE, Math.min(width - one.r - EDGE, one.x!)); one.y = Math.max(one.r + EDGE, Math.min(height - one.r - EDGE, one.y!)) }
     }
@@ -58,18 +64,22 @@ export function ArenaLiveBubbles({ agents, onOpen }: { agents: NormalizedAgent[]
       for (const one of list) {
         const item = items.current.get(one.id)
         if (!item) continue
-        const near = Math.sin(at / 2100 + one.phase * 1.3), lampX = (width / 2 - one.x!) / width, lampY = one.y! / height
-        item.style.transform = `translate3d(${(one.x! - one.r).toFixed(1)}px, ${(one.y! - one.r).toFixed(1)}px, 0) scale(${(1 + near * 0.05).toFixed(3)})`
+        const near = Math.sin(at / (2300 + 500 * Math.sin(one.phase * 3.1)) + one.phase * 1.3), lampX = (width / 2 - one.x!) / width, lampY = one.y! / height
+        item.style.transform = `translate3d(${(one.x! - one.r).toFixed(1)}px, ${(one.y! - one.r).toFixed(1)}px, 0) scale(${(1 + near * 0.025).toFixed(3)})`
         item.style.setProperty("--lx", `${(38 + lampX * 30).toFixed(1)}%`); item.style.setProperty("--ly", `${(30 - lampY * 12).toFixed(1)}%`)
-        item.style.setProperty("--drop", `${(15 + near * 7).toFixed(1)}px`); item.style.setProperty("--side", `${(-lampX * 22).toFixed(1)}px`)
+        item.style.setProperty("--drop", `${(15 + near * 4).toFixed(1)}px`); item.style.setProperty("--side", `${(-lampX * 22).toFixed(1)}px`)
       }
     }
-    for (let turn = 0; turn < 160; turn++) step()
+    for (let turn = 0; turn < 900; turn++) step(0, turn < 300 ? 0.01 : undefined)
     draw(0)
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+    // Sixty steps a second on any screen; a tab that was away does not catch up.
+    let clock = 0, last = 0, owed = 0
     let frame = requestAnimationFrame(function float(at) {
-      for (const one of list) { one.vx! += Math.cos(at / 1500 + one.phase) * 0.36; one.vy! += Math.sin(at / 1800 + one.phase * 1.7) * 0.4 }
-      step(); draw(at)
+      owed += Math.min(last ? at - last : STEP, 60)
+      last = at
+      for (; owed >= STEP; owed -= STEP) { clock += STEP; step(clock) }
+      draw(clock)
       frame = requestAnimationFrame(float)
     })
     return () => cancelAnimationFrame(frame)
