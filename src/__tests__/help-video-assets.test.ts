@@ -192,8 +192,9 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
       expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)
       for (const film of path) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(25)
     }
-    expect(getHelpVideoForPath("/invoices/recurring", "az")?.slug).toBe("finance-recurring")
-    for (const [at, slugs] of Object.entries({ "/invoices": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/whatsapp": ["finance-whatsapp"], "/invoices/reconcile/act-1": ["finance-reconcile"], "/finance/funds": ["finance-funds"], "/finance/funds/new": ["finance-funds"], "/finance/e-qaime": ["finance-e-qaime"], "/finance/e-qaime/cmxqaime0001": ["finance-e-qaime"], "/finance/settings": ["finance-settings"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank", "finance-bank-many", "finance-expenses"] })) {
+    // Each of these opens with its own film, and the rest of the invoices' films stand beside it.
+    for (const [at, slug] of Object.entries({ "/invoices/recurring": "finance-recurring", "/invoices/recurring/c-1": "finance-recurring", "/invoices/reconcile/act-1": "finance-reconcile", "/invoices/whatsapp": "finance-whatsapp" })) expect(getHelpVideoForPath(at, "az")?.slug, at).toBe(slug)
+    for (const [at, slugs] of Object.entries({ "/invoices": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/whatsapp": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/reconcile/act-1": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/finance/funds": ["finance-funds"], "/finance/funds/new": ["finance-funds"], "/finance/e-qaime": ["finance-e-qaime"], "/finance/e-qaime/cmxqaime0001": ["finance-e-qaime"], "/finance/settings": ["finance-settings"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank", "finance-bank-many", "finance-expenses"] })) {
       expect(getHelpVideoPlaylist(getHelpVideoForPath(at, "az")!, "az").map((film) => film.slug), at).toEqual(slugs)
     }
     expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri: hesabdan pula qədər")
@@ -487,10 +488,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-merchandising",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-finance-screens",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261229-merchandising",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261229-finance-screens",
     )
   })
 
