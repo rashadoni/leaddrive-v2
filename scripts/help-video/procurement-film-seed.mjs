@@ -31,7 +31,10 @@ function person() {
     return response;
   };
   const api = async (method, path, body) => {
-    const response = await send(path, { method, body }), answer = await response.json().catch(() => null);
+    let response = await send(path, { method, body });
+    // Suppliers answer from one address here, and the public door counts a minute's requests.
+    for (let turn = 0; response.status === 429 && turn < 12; turn++) { await new Promise((done) => setTimeout(done, 10_000)); response = await send(path, { method, body }); }
+    const answer = await response.json().catch(() => null);
     if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${JSON.stringify(answer).slice(0, 400)}`);
     return answer?.data ?? answer;
   };
