@@ -1132,6 +1132,11 @@ pgDescribe("joint visit on a real Postgres", () => {
       })
       expect(card?.workplace?.requesterToNewMeters).toBeLessThan(50)
 
+      // The doctor's card changed after the agent asked — Zeytun's 2026-12-21 rewrite of every name to
+      // «Ad Soyad» did exactly that — and the move still goes through: it writes no field of the card
+      // (2026-12-29, «Təsdiq edə bilmirəm» — 409 for ever).
+      await bypass(() => prisma.mtmContact.update({ where: { id: MOVER }, data: { displayName: "Vüsalə Kərimova" } }))
+
       const decided = await call(decide, `${BASE}/contact-change-requests/${requestId}/decision`, "POST", {
         decision: "APPROVED",
         comment: "Təsdiqləndi",

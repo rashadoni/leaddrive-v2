@@ -65361,6 +65361,7 @@
     "reject": "Reject",
     "approvedToast": "Approved",
     "rejectedToast": "Rejected",
+    "decideFailed": "The decision was not saved. Try again in a moment.",
     "sent": "Sent",
     "decidedAt": "Decided",
     "pick": "Pick a request on the left.",
@@ -65371,7 +65372,15 @@
     "refusals": {
       "MTM_CONTACT_REQUEST_DECIDED": "This request is already decided.",
       "MTM_ROUTE_SCOPE_DENIED": "You may not decide this agent's requests.",
-      "MTM_SELF_REVIEW_DENIED": "You cannot decide your own request."
+      "MTM_SELF_REVIEW_DENIED": "You cannot decide your own request.",
+      "MTM_CONTACT_CONFLICT": "The doctor's card changed after the agent sent the request. Open the card and check: reject the request or ask the agent to send it again.",
+      "MTM_CONTACT_NOT_FOUND": "This doctor's card no longer exists.",
+      "MTM_CONTACT_REQUEST_CONFLICT": "Someone else changed the request meanwhile. Reload the page.",
+      "MTM_CONTACT_REQUIRED_FIELDS": "Approving would leave a required field of the doctor's card empty. Fill it in with «Düzəliş et».",
+      "MTM_CONTACT_DUPLICATE": "A doctor with these details already exists.",
+      "MTM_CONTACT_DUPLICATE_TARGET_INVALID": "The doctor the agent named no longer exists or is not open to you.",
+      "MTM_WORKPLACE_CONFLICT": "The doctor's workplace changed meanwhile. Open the card and check.",
+      "MTM_WORKPLACE_REFERENCE_INVALID": "The workplace in the request no longer exists. Open the card and check."
     }
   },
   "mtmContactAgents": {
