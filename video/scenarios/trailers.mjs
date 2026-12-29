@@ -41,9 +41,11 @@ const monthBack = (back) => { const at = new Date(Date.now() + 4 * 3600_000); at
 const hook = (ready, text, title, sub) => ({ ready, voice: az(text), do: async (p, l, h) => { await words(p, h, { title, sub }); await h.holdUntil(0.97); } });
 const end = (route, ready, text, title, chips) => ({
   route, ready, voice: az(text),
-  do: async (p, l, h) => { await h.holdUntil(0.4); await words(p, h, { logo: true, title, chips, url: "leaddrivecrm.org" }); await h.holdUntil(0.98); await h.sleep(1600); },
+  do: async (p, l, h) => { await back(p, route, ready); await h.holdUntil(0.4); await words(p, h, { logo: true, title, chips, url: "leaddrivecrm.org" }); await h.holdUntil(0.98); await h.sleep(1600); },
 });
-const scene = (route, ready, text, act) => ({ ...(route ? { route } : {}), ...(ready ? { ready } : {}), voice: az(text), do: async (p, l, h) => { if (!route) await h.clearOverlays(); await act(p, h, l); } });
+/** The recorder does not load a page it believes it is on: a film that left it by a button is brought back here. */
+const back = async (p, route, ready) => { const to = new URL(route, p.url()), at = new URL(p.url()); if (at.pathname === to.pathname) return; await open(p, route); if (ready) await waitFor(p, ready); };
+const scene = (route, ready, text, act) => ({ ...(route ? { route } : {}), ...(ready ? { ready } : {}), voice: az(text), do: async (p, l, h) => { if (route) await back(p, route, ready); else await h.clearOverlays(); await act(p, h, l); } });
 
 const HR = "/mtm/attendance", phones = {};
 const PAYMENT = (name) => `${tid("pay-row")}:has-text('${name}')`;
@@ -153,7 +155,7 @@ export default {
       scene(`${HR}/property`, tid("property-person"), "Noutbuk kimdədir, ofisin açarı kimdədir? Verilən hər əşya adın yanında yazılır və işdən çıxanda heç nə unudulmur.",
         (p, h) => walk(p, h, [[0.16, `${tid("property-person")} >> nth=0`], [0.6, tid("property-count")]])),
       scene(`${HR}/announcements`, tid("announcements-page"), "Elanı bir dəfə yazırsınız, hamının telefonuna çatır. Yaxınlaşan ad günləri də yanındadır ki, kimsə yaddan çıxmasın.",
-        (p, h) => walk(p, h, [[0.16, tid("announcements-list")], [0.56, tid("birthdays-card")]])),
+        async (p, h) => { await h.holdUntil(0.06); await press(p, h, tid("announcement-new")); await waitFor(p, tid("announcement-form")); await type(p, h, tid("announcement-title"), "Bayram tədbiri: 30 dekabr, saat 17:00", 0.5); await h.holdUntil(0.62); await show(p, h, tid("birthdays-card")); await h.holdUntil(0.95); }),
       scene(`${HR}/analytics`, tid("people-headline"), "Rəhbər hesabat istəyəndə isə bu səhifəni açırsınız: neçə nəfər gəlib, neçə nəfər gedib, gecikmələr azalıb, yoxsa artıb.",
         async (p, h) => { await h.holdUntil(0.4); await show(p, h, "[data-tile='moves']"); await h.holdUntil(0.7); await h.moveTo(["[data-tile='late']"]); await h.holdUntil(0.95); }),
       end(HR, tid("attendance-today-arrived"), "Kağız azalır, zəng azalır, insanlara vaxt qalır. Kadr işi də elə bunun üçündür. LeadDrive. Kadr uçotu.",
@@ -237,7 +239,7 @@ export default {
     route: `${HR}/timesheet`, title: az("Bir şirkət, bir proqram: ay bitdi"), posterAfterScene: 1,
     scenes: [
       scene(null, tid("attendance-month-grid"), "Üçüncü hadisə. Ay bitdi. Əməkdaşlar telefonda gəliş-gedişi qeyd edib, tabel də özü yığılıb. Əmək haqqı məhz ondan hesablanır.",
-        async (p, h) => { await words(p, h, { title: "3. Ay bitdi, maaş vaxtıdır", chips: ["Kadrlar", "Mühasibat", "Bank"] }); await h.holdUntil(0.3); await h.clearOverlays(); await show(p, h, `${tid("attendance-month-person")} >> nth=1`); await h.holdUntil(0.95); }),
+        async (p, h) => { await words(p, h, { title: "3. Ay bitdi, maaş vaxtıdır", chips: ["Kadrlar", "Mühasibat", "Bank"] }); await h.holdUntil(0.38); await h.clearOverlays(); await show(p, h, `${tid("attendance-month-person")} >> nth=1`); await h.holdUntil(0.95); }),
       scene(`${HR}/payroll?month=${monthBack(1)}`, tid("payroll-books"), "Kadrlarda ay təsdiqlənib. Mühasibə cədvəl göndərmək lazım deyil: son plitəni açırıq və «Mühasibata yaz» basırıq.",
         async (p, h) => { await h.holdUntil(0.24); await show(p, h, tid("payroll-books")); await h.holdUntil(0.52); await press(p, h, tid("payroll-books")); await waitFor(p, tid("own-books")); await h.holdUntil(0.84); await press(p, h, tid("own-books-send")); await waitFor(p, tid("own-books-open")); await h.holdUntil(0.97); }),
       scene("/accounting/wages", tid("wages-expense"), "Ay artıq mühasibatdadır: maaş şirkətə neçəyə başa gəlib, işçilərə nə çatır, dövlətə nə ödənilməlidir. Kimin nə aldığı isə kadrlarda gizli qalır.",
