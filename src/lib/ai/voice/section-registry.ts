@@ -413,6 +413,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_accountable: "surface",
   accounting_currency: "surface",
   accounting_assets: "surface",
+  accounting_profit: "surface",
+  accounting_landed: "surface",
   accounting_operations: "surface",
   accounting_reports: "surface",
   accounting_reports_balance: "surface",

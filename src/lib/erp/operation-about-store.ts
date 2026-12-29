@@ -19,7 +19,7 @@ export interface AboutChoice { id?: string; text: string; document?: AboutDocume
 
 /** Which documents a kind of analytics is about. */
 const DOCUMENTS: Partial<Record<ListedAbout, readonly BookKind[]>> = {
-  batches: ["receipt", "surplus", "opening", "production", "asset_out", "expense_report"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", "settlement", "expense_report", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+  batches: ["receipt", "surplus", "opening", "production", "asset_out", "expense_report"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", "settlement", "expense_report", "landed_cost", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
 }
 /**
  * «Банковские счета» and «Статьи движения денежных средств» have a list since card 031, and the payments name them by it. A

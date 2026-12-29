@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { eQaimeInvoiceSchema, eQaimeTotals } from "@/lib/finance/e-qaime"
+import { E_QAIME_EXTENSION_VERSION, E_QAIME_EXTENSION_ZIP, isOlderExtension } from "@/lib/finance/e-qaime-extension"
 
 const ROOT = process.cwd()
 const EXT = path.join(ROOT, "extensions/e-qaime")
@@ -31,6 +32,14 @@ describe("the downloadable extension", () => {
       shipped.equals(fresh),
       "The zip is stale: run node scripts/e-qaime-extension/pack.mjs and commit public/downloads/leaddrive-e-qaime.zip",
     ).toBe(true)
+  })
+
+  it("the screen offers the very version that is in the file, and knows an older one", async () => {
+    const zip = await (await import("jszip")).default.loadAsync(readFileSync(path.join(ROOT, "public", E_QAIME_EXTENSION_ZIP)))
+    expect(JSON.parse(await zip.file("leaddrive-e-qaime/manifest.json")!.async("string")).version).toBe(E_QAIME_EXTENSION_VERSION)
+    expect(isOlderExtension(E_QAIME_EXTENSION_VERSION)).toBe(false)
+    expect([["1.0.0", "1.0.1"], ["1.0.9", "1.0.10"], ["1.9", "2"], ["1", "1.0.1"]].map(([found, offered]) => isOlderExtension(found, offered))).toEqual([true, true, true, true])
+    expect([["1.0.10", "1.0.9"], ["1.0", "1.0.0"], ["2", "1.9.9"], ["", "1.0.1"], ["yeni", "1.0.1"], [null, "1.0.1"]].map(([found, offered]) => isOlderExtension(found, offered!))).toEqual([false, false, false, false, false, false])
   })
 
   it("asks only for the tax portal and LeadDrive", () => {

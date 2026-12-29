@@ -126,9 +126,9 @@ export default {
       },
       {
         voice: v(
-          "Narıncı blok indi nə etmək lazım olduğunu və səbəbini deyir. Şəbnəm sorğuda ondan üç bal verib. «Zəng et» basın.",
-          "Оранжевый блок говорит, что сделать сейчас и почему. Шабнам поставила в опросе три из десяти. Нажмите «Позвонить».",
-          "The orange block says what to do now, and why. This client gave you three out of ten in a survey. Press «Call»."),
+          "Tünd zolaqda iri hərflərlə ən vacib xəbər, yanında isə görüləcək iş durur. Şəbnəm sorğuda on baldan üç verib. Açıq rəngli «Zəng et» düyməsini basın.",
+          "В тёмной полосе крупно написано самое важное, а светлая кнопка подсказывает, что сделать. Шабнам поставила в опросе три из десяти. Нажмите «Позвонить».",
+          "The dark band says the most important thing in large letters, and the light button tells you what to do. This client gave you three out of ten in a survey. Press «Call»."),
         do: async (p, l, h) => {
           await h.holdUntil(0.2);
           await h.moveTo([`${T("card-step")} h2`]);
@@ -138,9 +138,9 @@ export default {
       },
       {
         voice: v(
-          "Söhbətdən sonra «Danışdıq» basın, nəticəni seçin və istəsəniz qeyd yazın.",
-          "После разговора нажмите «Поговорили», выберите итог и, если нужно, допишите пару слов.",
-          "After the call, press «We talked», choose the result and add a short note if you like."),
+          "Söhbətdən sonra «Danışdıq» basın, nəticəni seçin, bir neçəsi də ola bilər. İstəsəniz qeyd yazın.",
+          "После разговора нажмите «Поговорили», выберите итог, можно и несколько сразу. Если нужно, допишите пару слов.",
+          "After the call, press «We talked», choose the result, or several at once, and add a short note if you like."),
         do: async (p, l, h) => {
           await h.holdUntil(0.15);
           await press(p, h, T("card-talked"));
@@ -202,9 +202,9 @@ export default {
       },
       {
         voice: v(
-          "Özünüzə tapşırıq yazın və günü seçin. Edəndə dairəyə basın.",
-          "Запишите себе задачу и выберите день. Когда сделаете, нажмите на кружок.",
-          "Write yourself a task and choose the day. When it is done, press the circle."),
+          "Özünüzə tapşırıq yazın və günü seçin. Tapşırıq ümumi siyahınızda da görünəcək. Edəndə dairəyə basın.",
+          "Запишите себе задачу и выберите день. Она появится и в вашем общем списке задач. Когда сделаете, нажмите на кружок.",
+          "Write yourself a task and choose the day. It will also appear in your list of tasks. When it is done, press the circle."),
         do: async (p, l, h) => {
           await show(p, h, T("card-tasks"));
           await write(p, h, "#card-new-task", v("Şənbə dərsindən sonra zəng et", "Позвонить после субботнего урока", "Call after Saturday's lesson")[l], 0.5);

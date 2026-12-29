@@ -13,13 +13,14 @@ import { HelpButton } from "@/components/help/help-button"
 import { fieldClass, PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { periodDays } from "@/lib/finance/e-qaime-analysis"
+import { isOlderExtension } from "@/lib/finance/e-qaime-extension"
 import { eQaimeQuery, useEQaimeBoard, useFinanceAccess } from "@/lib/finance/hooks"
 import { cn } from "@/lib/utils"
 import { ChecksView } from "./checks-view"
-import { FirstDay, InstallSteps } from "./first-day"
+import { FirstDay, InstallSteps, OldExtension } from "./first-day"
 import { EQaimeHero } from "./hero"
 import { InvoicesView } from "./invoices-view"
-import { E_QAIME_PATH, readPortal, useEQaimeWords, useExtensionInstalled } from "./kit"
+import { E_QAIME_PATH, readPortal, useEQaimeWords, useExtensionVersion } from "./kit"
 import { SumsView } from "./sums-view"
 
 const VIEWS = ["invoices", "checks", "sums"] as const
@@ -30,7 +31,8 @@ export function EQaimeBoardPage() {
   const { t } = useEQaimeWords()
   const params = useSearchParams()
   const { canWrite } = useFinanceAccess()
-  const installed = useExtensionInstalled()
+  const version = useExtensionVersion()
+  const installed = version !== null
   const [guide, setGuide] = useState(false)
   const [install, setInstall] = useState(false)
   const [typed, setTyped] = useState("")
@@ -77,6 +79,7 @@ export function EQaimeBoardPage() {
       {isError && !data && <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{t("failed")}<Button variant="outline" size="sm" onClick={() => void refetch()}>{t("again")}</Button></p>}
       {!data && !isError && <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-64 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>}
 
+      {data && canWrite && version && isOlderExtension(version) && <OldExtension version={version} />}
       {first && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
       {data && !first && <>
         <EQaimeHero data={data} canWrite={canWrite} onSide={(id) => { forget(); go({ view: null, period: null, side: id === "outbox" ? id : null }) }} onChecks={() => go({ view: "checks" })} onRefresh={refresh} />

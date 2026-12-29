@@ -12,7 +12,7 @@ export default function FinanceEQaimeHelpEn() {
 
       <HelpSection title="How to bring the invoices in">
         <HelpStep n={1}>
-          <p>The first time press <HelpKey>Install the extension</HelpKey> and follow the four steps. It is done on a computer, in Google Chrome.</p>
+          <p>The first time press <HelpKey>Install the extension</HelpKey> and follow the four steps. It is done on a computer, in Google Chrome. Do not delete the unpacked folder later: the extension runs from it.</p>
           <HelpCallout kind="see" label="What you will see">The button “LeadDrive · e-qaimə” shows at the bottom right of the portal.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -22,6 +22,10 @@ export default function FinanceEQaimeHelpEn() {
         <HelpStep n={3}>
           <p>Later press <HelpKey>Refresh</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">At the top it says when the invoices were last read and by whom.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>If it says <HelpKey>A new version of the extension is out</HelpKey> over the page, press <HelpKey>How to update</HelpKey> and follow the four steps.</p>
+          <HelpCallout kind="see" label="What you will see">You remove the old extension and install the new one from the file. After you reload the page the message is gone. The extension does not update itself.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

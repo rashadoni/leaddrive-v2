@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261229-finance-screens"
+const HELP_VIDEO_ASSET_VERSION = "20261229-personnel-hiring"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -466,12 +466,14 @@ const HELP_VIDEO_ENTRIES_RAW = [
     slug: "personnel-start",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-today", "personnel-time", "personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-analytics", "personnel-reports", "personnel-settings", "personnel-shifts", "personnel-door", "personnel-company", "personnel-kabinet"],
+    more: ["personnel-today", "personnel-time", "personnel-timesheet", "personnel-leave", "personnel-people", "personnel-hiring", "personnel-positions", "personnel-payroll", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-analytics", "personnel-reports", "personnel-settings", "personnel-shifts", "personnel-door", "personnel-company", "personnel-kabinet"],
   },
   { slug: "personnel-today", routes: [] },
   { slug: "personnel-time", routes: [] },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
   { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-time", "personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
+  // Hiring (filmed 2026-12-28): the search, a candidate at every step, the meeting, and the day the person starts.
+  { slug: "personnel-hiring", routes: ["/mtm/attendance/hiring"] },
   { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
   { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
   { slug: "personnel-analytics", routes: ["/mtm/attendance/analytics"] },
@@ -696,6 +698,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-today": "Personnel · Today",
   "personnel-timesheet": "Personnel · Timesheet",
   "personnel-people": "Personnel · Employees",
+  "personnel-hiring": "Personnel · Vacancies",
   "personnel-positions": "Personnel · Positions and Pay",
   "personnel-explanations": "Personnel · Explanations",
   "personnel-analytics": "Personnel · Analytics",
@@ -878,7 +881,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring"]
+const PATHS_AWAITING_A_FILM: readonly string[] = []
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1003,6 +1006,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-today": { az: "Bu gün", ru: "Сегодня" },
   "personnel-timesheet": { az: "Tabel", ru: "Табель" },
   "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
+  "personnel-hiring": { az: "Vakansiyalar", ru: "Вакансии" },
   "personnel-positions": { az: "Vəzifələr və maaş", ru: "Должности и оклад" },
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
   "personnel-analytics": { az: "Analitika: şirkətin insanları", ru: "Аналитика: люди компании" },

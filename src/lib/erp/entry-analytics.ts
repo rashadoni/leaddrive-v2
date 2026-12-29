@@ -35,7 +35,7 @@ export interface EntryFacts {
  */
 const SECOND: Readonly<Record<string, string>> = { "adjust.advance": "customer", "adjust.advanceOut": "supplier", "adjust.debts": "customer", "return.vat": "returnVat", "return.owed": "customer", "return.advance": "supplier" }
 /** What brings a batch of its own: the document itself is «партия». */
-export const OWN_BATCH: readonly string[] = ["purchase.goods"]
+export const OWN_BATCH: readonly string[] = ["purchase.goods", "customs.cost"]
 
 /** `debit` — which side of the entry it is: the two sides of a transfer are two places of ours. */
 export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFacts, role: string, debit = false): AboutValue[] {
@@ -75,6 +75,7 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
 export function contentWord(kind: string, document: string): string {
   const cash = document === "cash_in" || document === "cash_out"
   if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
+  if (kind.startsWith("result.")) return kind.replace(".", "_")
   if (document === "month_operation" && !kind.startsWith("rate.")) return kind === "asset.wear" ? "asset_wear" : kind === "production.output" ? "output_adjust" : "cost_adjust"
   if (document === "customer_return" && (kind === "sale.cost" || kind === "sale.revenue")) return "return_goods"
   return kind.replace(".", "_")

@@ -11,7 +11,7 @@ import { readChart } from "@/lib/erp/chart-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
-import { ADJUSTMENT_KIND, EXPENSE_REPORT_KIND, OPERATION_KIND, PRODUCTION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, EXPENSE_REPORT_KIND, LANDED_KIND, OPERATION_KIND, PRODUCTION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { MONEY_KINDS } from "@/lib/erp/money-documents"
 import { hasMoney, moneyInForce, NO_MONEY, reversedMoney, type MoneyLines } from "@/lib/erp/money-books"
@@ -219,7 +219,7 @@ export async function readBalances(orgId: string, asked: { legalEntityId: string
 // «Сторнируемый документ» (rules D-4.4, D-4.5)
 
 /** The kinds a storno takes back: everything that writes to the books. */
-const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND, "receipt_correction", PRODUCTION_KIND, EXPENSE_REPORT_KIND]
+const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND, "receipt_correction", PRODUCTION_KIND, EXPENSE_REPORT_KIND, LANDED_KIND]
 const FOUND = 20
 /** The posted documents to choose from, the newest first; by the number, the counterparty or «Содержание». */
 export async function findReversible(orgId: string, asked: { legalEntityId?: string; search?: string; id?: string }): Promise<{ documents: (ReversedGlance & { content: string; reversals: { id: string; number: string; date: string }[] })[]; more: boolean }> {
@@ -284,8 +284,8 @@ function toReverse(reversed: Locked | undefined, legalEntityId: string): Locked 
 async function saidBy(tx: Tx, orgId: string, own: { id: string; legalEntityId: string; date: string; reversedId: string | null }, reversed: Locked | undefined): Promise<{ stock: StockLine[]; money: MoneyLines }> {
   if (!own.reversedId) {
     const rows = await lineRows(tx, orgId, own.id)
-    const entries = rows.map((row) => ({
-      legalEntityId: own.legalEntityId, date: own.date, rowNo: String(row.lineNo), debit: row.debit ?? "", credit: row.credit ?? "", debitAbout: aboutKey(row.debitAbout), creditAbout: aboutKey(row.creditAbout),
+    const entries = rows.map((row): MoneyLines["entries"][number] => ({
+      legalEntityId: own.legalEntityId, date: own.date, rowNo: String(row.lineNo), manual: "true", debit: row.debit ?? "", credit: row.credit ?? "", debitAbout: aboutKey(row.debitAbout), creditAbout: aboutKey(row.creditAbout),
       content: row.content, debitQuantity: quantityOf(row.debitQuantity), creditQuantity: quantityOf(row.creditQuantity), amount: moneyOf(row.amount),
     }))
     return { stock: [], money: { ...NO_MONEY, entries } }

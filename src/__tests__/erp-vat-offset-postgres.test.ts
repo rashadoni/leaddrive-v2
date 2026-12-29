@@ -448,7 +448,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await paid("bank_out", supplier, "2026-04-20", {}, { operation: "tax", counterpartyId: null, lines: [], amount: "1000", costAccount: "521.02" })
     const card = await offset(entity, "2026-04", await fill(entity, "2026-04-30"))
     const told = await month(entity, "2026-04")
-    expect(told.figures).toEqual({ opening: "1800.00", charged: "1980.00", returned: "180.00", taken: "900.00", paid: "1000.00", closing: "1700.00" })
+    expect(told.figures).toEqual({ opening: "1800.00", charged: "1980.00", returned: "180.00", taken: "900.00", border: "0.00", paid: "1000.00", closing: "1700.00" })
     // 10 000,00 of the sale are not paid yet, and 1 000,00 of a purchase.
     expect([told.buyers, told.waits.total, told.waits.invoices.map((one) => [one.vat, one.debt])]).toEqual(["1800.00", "180.00", [["180.00", "1180.00"]]])
     // The accountant's reports have the same: the balance of 521.02 and its turnovers by the other account.

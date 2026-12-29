@@ -16,7 +16,7 @@ const text = (sum: bigint) => fromUnits(sum, SCALE.money)
 const abs = (sum: bigint) => (sum < 0n ? -sum : sum)
 
 const WORDS: Partial<Record<BookKind, readonly [ours: string, theirs: string]>> = {
-  sale: ["Продажа", "Приход"], receipt: ["Приход", "Продажа"], bank_in: ["Оплата", "Оплата"], bank_out: ["Оплата", "Оплата"], cash_in: ["Оплата", "Оплата"], cash_out: ["Оплата", "Оплата"],
+  sale: ["Продажа", "Приход"], receipt: ["Приход", "Продажа"], landed_cost: ["Приход услуг", "Продажа услуг"], bank_in: ["Оплата", "Оплата"], bank_out: ["Оплата", "Оплата"], cash_in: ["Оплата", "Оплата"], cash_out: ["Оплата", "Оплата"],
   opening_balance: ["Ввод остатков", "Ввод остатков"], debt_adjustment: ["Корректировка долга", "Корректировка долга"], customer_return: ["Возврат от покупателя", "Возврат поставщику"], supplier_return: ["Возврат поставщику", "Возврат от покупателя"], receipt_correction: ["Корректировка прихода", "Корректировка продажи"],
 }
 export const actDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`

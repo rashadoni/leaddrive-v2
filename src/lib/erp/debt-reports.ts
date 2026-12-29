@@ -46,7 +46,7 @@ const closed = (sums: Sums): Sums => ({ ...sums, closingDebt: sums.openingDebt +
 const isNothing = (sums: Sums) => DEBT_COLUMNS.every((key) => sums[key] === 0n)
 
 /** An invoice says two things at once — what was sold and which advance it took; any other document is told by which way it moved the debt. */
-const INVOICES: readonly string[] = ["receipt", "sale"]
+const INVOICES: readonly string[] = ["receipt", "sale", "landed_cost"]
 
 /** Counterparty → contract → document of settlements, each with what stood, what came and what is left. */
 export function debtTurnover(moves: readonly DebtMove[]): DebtTurnover {

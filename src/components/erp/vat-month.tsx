@@ -146,6 +146,7 @@ function Equation({ month, equation, now, posted }: { month: VatMonth; equation:
     { key: "charged", sign: "+", name: t("charged"), sum: equation.charged, report: ["analysis", "521.02"] },
     ...(isZero(equation.returned) ? [] : [{ key: "returned", sign: "−" as const, name: t("returned"), sum: equation.returned, report: ["analysis", "521.02"] as [AccountReport, string] }]),
     { key: "taken", sign: "−", name: t(posted ? "taken" : "takes"), sum: equation.taken, good: true, report: ["analysis", "521.02"] },
+    ...(isZero(equation.border) ? [] : [{ key: "border", sign: "−" as const, name: t("border"), sum: equation.border, good: true, report: ["card", "241.05"] as [AccountReport, string] }]),
     { key: "paid", sign: "−", name: t("paid"), sum: equation.paid, report: ["analysis", "521.02"] },
     ...(isZero(equation.other) ? [] : [{ key: "other", sign: negative(equation.other) ? "−" as const : "+" as const, name: t("other"), sum: plain(equation.other), report: ["card", "521.02"] as [AccountReport, string] }]),
   ]

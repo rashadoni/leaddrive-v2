@@ -7,6 +7,7 @@
  * and «Инвентаризация», which only records the count (018). Each document adds its own fields to this frame.
  */
 import { prisma, logAudit } from "@/lib/prisma"
+import { refuseUnderPapers } from "@/lib/erp/landed-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { accountNames, costPlaces, documentAccounts, kindsOfItems, placesOf, readPolicyChoice, stockByAccount, type CostPlace } from "@/lib/erp/account-rules-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
@@ -716,6 +717,8 @@ export async function moveOpeningStock(tx: Tx, orgId: string, userId: string, id
 
 /** The storno of what the locked document has in force; it is left not posted (rule D-1.4). */
 async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, locked: Locked, to: "draft" | "marked", now: string): Promise<number> {
+  // Customs and carriage stand on the goods of the invoice: they are taken off first (card 047k).
+  await refuseUnderPapers(tx, orgId, id)
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { date: true } })) as { date: Date }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: locked.postingNo, date: wallClock(head.date) }, [], now)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: to, postingNo, updatedAt: new Date() } })

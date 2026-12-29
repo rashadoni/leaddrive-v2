@@ -62,6 +62,7 @@ import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
+import recordCards from "./record-cards.mjs";
 import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
@@ -622,52 +623,6 @@ const LR_ASSIGNEES = [
   "main input[type=text] >> nth=-1", "main",
 ];
 
-// ── quotes (customer-facing proposals) ──────────────────────────────────────
-// Verified LIVE against prod-demo 2026-07-29 (probe + i18n read):
-//  - NO data-tour-id anchors on either page, so everything hangs off the
-//    localized labels below plus the table structure.
-//  - List: status chips (All · Draft · Sent · Viewed · Accepted · Rejected ·
-//    Expired), a search box (number / deal / notes) and the table
-//    (number · deal · status · lines · total · valid-until · created).
-//  - Detail: header (number + status) → "All quotes" back link → actions
-//    (mark sent · mark expired · Save · PDF · Delete) → customer/deal binding →
-//    "Advisor risk" card → the line-item table (product · type · SKU ·
-//    description · qty · unit price · discount · line total) with "Add line" →
-//    quote-level discount (None / Amount / %) → Summary (subtotal, discount,
-//    total).
-//  - MUTATION SAFETY: Save, Delete and both "mark as …" buttons are only
-//    hovered, never clicked. "Add line" appends an empty row in local state
-//    only — nothing reaches the server unless Save is pressed, and it isn't.
-//  - Demo data: ADV-DEMO-Q-001 (18,800 AZN, Viewed) and q-2026-v333
-//    (2 lines, 16,060 AZN) — the guide opens the latter because it has lines.
-const qLabel = (az, en, ru) => [
-  `main button:has-text('${az}')`, `main button:has-text('${en}')`, `main button:has-text('${ru}')`,
-];
-const Q_TITLE = ["main h1", "main"];
-const Q_CHIPS = ["main button:has-text('Qaralama')", "main button:has-text('Draft')", "main button:has-text('Черновик')", "main"];
-const Q_CHIP_VIEWED = qLabel("Baxıldı", "Viewed", "Просмотрено");
-const Q_CHIP_ALL = qLabel("Hamısı", "All", "Все");
-const Q_NEW = qLabel("Yeni təklif", "New Quote", "Новое предложение");
-const Q_SEARCH = [
-  "main input[placeholder*='axtarış']", "main input[placeholder*='Search quote']",
-  "main input[placeholder*='Поиск по номеру']", "main input >> nth=1",
-];
-const Q_TABLE = ["main table", "main"];
-const Q_ROW = (n) => [`main table tbody tr:nth-child(${n})`, "main table", "main"];
-// Detail page.
-const QD_HEAD = ["main h1", "main"];
-const QD_BACK = qLabel("Bütün təkliflər", "All quotes", "Все предложения");
-const QD_MARK_SENT = qLabel("Göndərilmiş kimi", "Mark as sent", "Отметить отправленным");
-const QD_PDF = qLabel("PDF", "PDF", "PDF");
-const QD_SAVE = qLabel("Yadda saxla", "Save", "Сохранить");
-const QD_CUSTOMER = ["main input[placeholder*='Sövdələşmə']", "main input[placeholder*='Link a deal']", "main input[placeholder*='Привязать сделку']", "main"];
-const QD_RISK = ["main :text('Advisor riski')", "main :text('Advisor risk')", "main :text('Риск Advisor')", "main"];
-const QD_LINES = ["main table", "main"];
-const QD_ADD_LINE = qLabel("Sətir əlavə et", "Add line", "Добавить позицию");
-const QD_TYPE_SELECT = ["main table select >> nth=0", "main select >> nth=0", "main"];
-const QD_SUMMARY = ["main :text('Yekun')", "main :text('Summary')", "main :text('Итого')", "main"];
-const QD_DISCOUNT = ["main :text('Bütün təklif üzrə endirim')", "main :text('Quote-level discount')", "main :text('Скидка на всё предложение')", "main"];
-
 // ── sequences (the manager's touch cadence) ─────────────────────────────────
 // Verified LIVE against prod-demo 2026-07-29 (probe + i18n read):
 //  - No data-tour-id anchors; everything hangs off localized labels.
@@ -955,6 +910,7 @@ const DC_STATS = ["[data-tour-id='campaigns-stats']", "main"];
 const DC_LIST = ["[data-tour-id='campaigns-list']", "main"];
 const DC_HERO = ["[data-tour-id='campaigns-list'] h3:has-text('Payız kolleksiyası')"];
 const DC_KPIS = ["[data-testid='campaign-results']", "[data-testid='campaign-hero']", "main"];
+const DC_STATE = ["main [data-testid='campaign-state']", "main [data-testid='campaign-hero']", "main"];
 const DC_RATES = ["main [data-testid='campaign-delivery-rates']", "main"];
 const DC_MONEY = ["main [data-testid='campaign-money']", "main"];
 
@@ -1090,6 +1046,7 @@ export default {
   ...personCards,
   ...inboxMaterials,
   ...analytics,
+  ...recordCards,
   ...serviceDesk,
   ...socialMonitoring,
   boards: {
@@ -2100,159 +2057,6 @@ export default {
           await h.moveTo(SQ_NEW);
           await h.holdUntil(0.72);
           await h.hover(SQ_QUEUE);
-        },
-      },
-    ],
-  },
-
-  // The help film «quotes» was re-filmed on 2026-12-06 from frames of the new quote screen (lines in blocks, price by
-  // quantity, «Müştəri razılaşdı» → contract with annex No. 1), not by this scenario: the scenes below describe the
-  // screen before #1928/#1931/#1935 («Mark as sent», one line table) and are kept only as the old film's record.
-  quotes: {
-    route: "/quotes",
-    title: { az: "Kommersiya təklifləri", en: "Quotes", ru: "Коммерческие предложения" },
-    scenes: [
-      // 1 — What the section is.
-      {
-        voice: {
-          az: "Bu, «Kommersiya təklifləri» bölməsidir — müştəriyə göndərdiyiniz rəsmi təklifin CRM-dəki yeri. Sövdələşmə danışıq mərhələsinə çatanda söz artıq kifayət etmir: müştəriyə nəyi, hansı qiymətə və hansı şərtlərlə təklif etdiyinizi sənəd şəklində göndərmək lazımdır. Bu bölmə həmin sənədi sövdələşmənin özündən qurur və hər təklifin taleyini izləyir.",
-          en: "This is the Quotes section — where the formal proposal you send to a customer lives inside the CRM. Once a deal reaches negotiation, words are no longer enough: the customer needs a document stating what you offer, at what price and on what terms. This section builds that document out of the deal itself and then tracks what happens to it.",
-          ru: "Это раздел «Коммерческие предложения» — место, где внутри CRM живёт официальное предложение, которое вы отправляете клиенту. Когда сделка доходит до переговоров, слов уже мало: клиенту нужен документ с тем, что вы предлагаете, по какой цене и на каких условиях. Этот раздел собирает такой документ из самой сделки и отслеживает его дальнейшую судьбу.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(Q_TITLE);
-          await h.holdUntil(0.42);
-          await h.moveTo(Q_TABLE);
-          await h.holdUntil(0.78);
-          await h.hover(Q_TABLE);
-        },
-      },
-      // 2 — The table columns = the answer to "where does this quote stand".
-      {
-        voice: {
-          az: "Siyahı hər təklif haqqında əsas sualları bir sətirdə cavablandırır: təklifin nömrəsi, hansı sövdələşməyə bağlıdır, statusu, neçə sətirdən ibarətdir, ümumi məbləği, etibarlılıq tarixi və nə vaxt yaradılıb. Etibarlılıq tarixinə xüsusi diqqət: təklifin müddəti bitibsə, qiymətlər artıq sizin öhdəliyiniz deyil — bunu vaxtında görmək lazımdır.",
-          en: "The list answers the key questions about every quote in a single row: its number, which deal it belongs to, its status, how many lines it holds, the total, the valid-until date and when it was created. Watch the validity date in particular: once a quote expires, those prices are no longer your commitment — and you want to see that in time.",
-          ru: "Список отвечает на главные вопросы о каждом предложении одной строкой: номер, к какой сделке привязано, статус, сколько в нём позиций, общая сумма, срок действия и когда создано. Особое внимание — сроку действия: когда предложение истекло, эти цены больше не ваше обязательство, и увидеть это нужно вовремя.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(Q_ROW(3));
-          await h.holdUntil(0.5);
-          await h.moveTo(Q_ROW(4));
-          await h.holdUntil(0.82);
-          await h.hover(Q_ROW(5));
-        },
-      },
-      // 3 — The lifecycle, driven by the status chips.
-      {
-        voice: {
-          az: "Yuxarıdakı filtrlər təklifin həyat yolunu göstərir: qaralama, göndərildi, baxıldı, qəbul edildi, rədd edildi, müddəti bitib. «Baxıldı» filtrinə klik edirik — və ekranda müştərinin açıb oxuduğu təkliflər qalır. Bu, satışçı üçün ən dəyərli siqnaldır: adam təklifi görüb, amma hələ cavab verməyib — deməli, indi zəng etmək lazımdır.",
-          en: "The filters at the top lay out a quote's life: draft, sent, viewed, accepted, rejected, expired. We click “Viewed” — and only the quotes the customer actually opened stay on screen. For a salesperson that's the most valuable signal of all: the person has seen the offer but hasn't replied yet — which means now is the moment to call.",
-          ru: "Фильтры сверху показывают жизненный путь предложения: черновик, отправлено, просмотрено, принято, отклонено, истекло. Кликаем «Просмотрено» — и на экране остаются предложения, которые клиент действительно открыл. Для продавца это самый ценный сигнал: человек увидел предложение, но ещё не ответил — значит, звонить нужно сейчас.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(Q_CHIPS);
-          await h.holdUntil(0.4);
-          await h.click(Q_CHIP_VIEWED);
-          await h.holdUntil(0.75);
-          await h.hover(Q_TABLE);
-        },
-      },
-      // 4 — Search, then open a quote that actually has line items.
-      {
-        voice: {
-          az: "Filtri geri qaytarıb konkret sənədi tapaq. Axtarış nömrəyə, sövdələşməyə və qeydlərə görə işləyir — yüzlərlə təklif arasında lazım olanı saniyələrlə tapırsınız. İndi bu təklifi açırıq və içəridə nə olduğuna baxırıq.",
-          en: "Let's put the filter back and find one specific document. Search works by number, by deal and by notes — among hundreds of quotes you find the one you need in seconds. Now we open this quote and look at what's inside.",
-          ru: "Вернём фильтр и найдём конкретный документ. Поиск работает по номеру, по сделке и по заметкам — среди сотен предложений нужное находится за секунды. Теперь откроем это предложение и посмотрим, что внутри.",
-        },
-        do: async (p, l, h) => {
-          await h.click(Q_CHIP_ALL);
-          await h.sleep(700);
-          await h.holdUntil(0.35);
-          await h.fill(Q_SEARCH, "q-2026");
-          await h.holdUntil(0.72);
-          await h.click(Q_ROW(1));
-          await h.sleep(1500);
-        },
-      },
-      // 5 — The quote header: number, status, and what the actions mean.
-      {
-        voice: {
-          az: "Təklifin özü açıldı. Yuxarıda nömrəsi və statusu, yanında isə bütün idarəetmə düymələri var: təklifi göndərilmiş kimi işarələmək, müddəti bitmiş kimi işarələmək, yadda saxlamaq, müştəri üçün PDF açmaq və silmək. Status əl ilə idarə olunur, çünki təklifi necə göndərdiyinizi — poçtla, mesajla və ya şəxsən — məhz siz bilirsiniz.",
-          en: "The quote itself is open. At the top sit its number and status, and next to them every control: mark it as sent, mark it as expired, save, open the customer-facing PDF, or delete it. The status is driven by hand, because only you know how the quote actually went out — by email, by message or in person.",
-          ru: "Само предложение открыто. Сверху его номер и статус, рядом — все элементы управления: отметить отправленным, отметить истёкшим, сохранить, открыть PDF для клиента и удалить. Статусом управляете вы вручную, потому что только вы знаете, как предложение ушло — почтой, сообщением или лично.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(QD_HEAD);
-          await h.holdUntil(0.4);
-          await h.moveTo(QD_MARK_SENT);
-          await h.holdUntil(0.68);
-          await h.moveTo(QD_PDF);
-          await h.holdUntil(0.9);
-          await h.moveTo(QD_SAVE);
-        },
-      },
-      // 6 — The binding to the deal + the Advisor risk card.
-      {
-        voice: {
-          az: "Aşağıda təklifin sövdələşmə ilə bağlantısı var — buna görə sənəd havadan asılı qalmır, konkret sövdələşmənin və müştərinin tarixçəsinə yazılır. Ayrıca «Advisor riski» kartı: süni intellekt bu sənəd üzrə risk görürsə — məsələn, təklif göndərilib, amma cavab yoxdursa — bunu elə burada deyir.",
-          en: "Below is the quote's binding to a deal — that's why the document doesn't hang in mid-air but is written into the history of a specific deal and customer. And there's the “Advisor risk” card: if the AI sees a risk on this document — the quote was sent but there's no answer, say — it tells you right here.",
-          ru: "Ниже — привязка предложения к сделке: именно поэтому документ не висит в воздухе, а записывается в историю конкретной сделки и клиента. И отдельная карточка «Риск Advisor»: если ИИ видит риск по этому документу — например, предложение отправлено, а ответа нет — он скажет об этом прямо здесь.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(QD_CUSTOMER);
-          await h.holdUntil(0.5);
-          await h.moveTo(QD_RISK);
-          await h.holdUntil(0.85);
-          await h.hover(QD_RISK);
-        },
-      },
-      // 7 — Line items: the substance of the offer.
-      {
-        voice: {
-          az: "Ən vacib hissə — sətirlər. Hər sətir bir mövqedir: məhsul və ya xidmət, növü — avadanlıq, lisenziya, abunəlik, xidmət, digər — SKU nömrəsi, təsvir, miqdar, vahid qiymət, endirim və sətir cəmi. Düstur sadədir: miqdar vurulsun vahid qiymətə, çıxılsın endirim. «Sətir əlavə et» ilə yeni mövqe əlavə edirik — beləcə təklifi tam şəkildə yığırsınız.",
-          en: "The most important part — the lines. Each line is one position: the product or service, its type — equipment, licence, subscription, service, other — the SKU, a description, the quantity, the unit price, the discount and the line total. The formula is simple: quantity times unit price, minus the discount. With “Add line” we append a new position — that's how the offer is assembled in full.",
-          ru: "Самая важная часть — позиции. Каждая строка — это одна позиция: товар или услуга, её тип — оборудование, лицензия, подписка, услуга, другое — артикул, описание, количество, цена за единицу, скидка и сумма строки. Формула простая: количество умножить на цену, минус скидка. Кнопкой «Добавить позицию» добавляем новую строку — так предложение собирается целиком.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(QD_LINES);
-          await h.holdUntil(0.4);
-          await h.moveTo(QD_TYPE_SELECT);
-          await h.holdUntil(0.7);
-          await h.click(QD_ADD_LINE);
-          await h.holdUntil(0.9);
-          await h.hover(QD_LINES);
-        },
-      },
-      // 8 — Quote-level discount and the summary block.
-      {
-        voice: {
-          az: "Sətir endirimlərindən başqa bütün təklif üzrə ümumi endirim də var — onu ya məbləğlə, ya da faizlə verirsiniz. Aşağıdakı «Yekun» bloku hesabı özü aparır: aralıq cəm, endirim və yekun məbləğ. Yəni müzakirədə «beş faiz endirim etsək nə olar?» sualına dərhal dəqiq rəqəmlə cavab verirsiniz.",
-          en: "Besides per-line discounts there's a discount on the whole quote — you set it either as an amount or as a percentage. The “Summary” block below does the arithmetic for you: subtotal, discount and the final total. So when someone asks “what if we give five percent?”, you answer with an exact number on the spot.",
-          ru: "Кроме скидок по строкам есть скидка на всё предложение — её задают либо суммой, либо процентом. Блок «Итого» ниже считает сам: подытог, скидка и финальная сумма. То есть на вопрос «а если дадим пять процентов?» вы отвечаете точной цифрой сразу.",
-        },
-        do: async (p, l, h) => {
-          await p.evaluate(() => window.scrollBy(0, 600)).catch(() => {});
-          await h.hover(QD_DISCOUNT);
-          await h.holdUntil(0.5);
-          await h.moveTo(QD_SUMMARY);
-          await h.holdUntil(0.85);
-          await h.hover(QD_SUMMARY);
-        },
-      },
-      // 9 — Closing: the loop deal → document → decision.
-      {
-        voice: {
-          az: "Beləliklə, dövrə tamamlanır: sövdələşmə təklifə çevrilir, təklif PDF şəklində müştəriyə gedir, statusu isə cavabı göstərir — baxıldı, qəbul edildi və ya müddəti bitdi. Hər rəqəm sənəddə yazılıdır, hər sənəd sövdələşməyə bağlıdır. Nəticədə «biz ona nə təklif etmişdik?» sualı bir daha yaddaşdan yox, sistemdən cavablanır.",
-          en: "So the loop closes: the deal becomes a quote, the quote goes to the customer as a PDF, and its status reflects the answer — viewed, accepted, or expired. Every number is written into the document, every document is tied to its deal. And the question “what exactly did we offer them?” is answered by the system instead of somebody's memory.",
-          ru: "Так круг замыкается: сделка превращается в предложение, предложение уходит клиенту в PDF, а его статус отражает ответ — просмотрено, принято или истекло. Каждая цифра записана в документе, каждый документ привязан к своей сделке. И на вопрос «что именно мы им предлагали?» отвечает система, а не чья-то память.",
-        },
-        do: async (p, l, h) => {
-          await h.moveTo(QD_BACK);
-          await h.holdUntil(0.4);
-          await h.click(QD_BACK);
-          await h.sleep(1400);
-          await h.holdUntil(0.75);
-          await h.hover(Q_TABLE);
         },
       },
     ],
@@ -3625,12 +3429,14 @@ export default {
         },
       },
       {
-        voice: { az: "Kampaniyanı açırıq. Yuxarıda nəticə var: neçə nəfərə çatdı, neçəsi açdı, neçəsi linkə keçdi — say və faizlə. Bu məktubu hər on nəfərdən dördü açıb." },
+        voice: { az: "Kampaniyanı açırıq. Yuxarıdakı tünd zolaq onun harada olduğunu deyir, nəticə isə aşağıdadır: neçə nəfərə çatdı, neçəsi açdı, neçəsi linkə keçdi — say və faizlə. Bu məktubu hər on nəfərdən dördü açıb." },
         do: async (p, l, h) => {
           await clickIf(p, h, DC_HERO);
           await waitFor(p, DC_KPIS);
-          await h.holdUntil(0.35);
-          await h.hover(DC_KPIS);
+          await h.moveTo(DC_STATE);
+          await h.holdUntil(0.4);
+          await centre(p, DC_KPIS);
+          await h.hover(DC_RATES);
         },
       },
       {
@@ -3650,7 +3456,8 @@ export default {
       {
         voice: { az: "Beləliklə, hansı kanalın işlədiyi təxminlə yox, rəqəmlə görünür — və növbəti kampaniyanın büdcəsi də buna görə qurulur." },
         do: async (p, l, h) => {
-          await h.hover(DC_KPIS);
+          await centre(p, DC_STATE);
+          await h.moveTo(DC_STATE);
         },
       },
     ],

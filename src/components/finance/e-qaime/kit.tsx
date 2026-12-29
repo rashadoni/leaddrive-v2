@@ -19,10 +19,7 @@ import { monthName } from "../bank/money-feed"
 import { payState, usePayWords } from "../pay/kit"
 
 export const PORTAL_URL = "https://new.e-taxes.gov.az/"
-export const E_QAIME_EXTENSION_ZIP = "/downloads/leaddrive-e-qaime.zip"
-/** The extension's page in the Chrome Web Store, once it is there (docs/e-qaime-chrome-web-store.md); until then — the file and four steps. */
-export const E_QAIME_STORE_URL: string | null = null
-/** The attribute the extension's content script puts on <html> of LeadDrive pages. */
+/** The attribute the extension's content script puts on <html> of LeadDrive pages; its value is the extension's version. */
 const EXTENSION_MARK = "data-leaddrive-eqaime"
 
 function subscribeToMark(onChange: () => void): () => void {
@@ -31,7 +28,8 @@ function subscribeToMark(onChange: () => void): () => void {
   observer.observe(document.documentElement, { attributes: true, attributeFilter: [EXTENSION_MARK] })
   return () => observer.disconnect()
 }
-export const useExtensionInstalled = (): boolean => useSyncExternalStore(subscribeToMark, () => document.documentElement.hasAttribute(EXTENSION_MARK), () => false)
+/** The version of the extension in this browser; `null` where it is not installed. */
+export const useExtensionVersion = (): string | null => useSyncExternalStore(subscribeToMark, () => document.documentElement.getAttribute(EXTENSION_MARK), () => null)
 
 /** The extension opens e-Taxes and starts reading as soon as the accountant has signed in there. */
 export const readPortal = (): void => window.postMessage({ source: "leaddrive-crm", type: "eqaime-open-portal" }, window.location.origin)

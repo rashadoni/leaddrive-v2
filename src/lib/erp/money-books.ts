@@ -37,6 +37,7 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   | "asset.taken" | "asset.back" | "asset.opening" | "asset.openingWear" | "asset.wear" | "asset.wearOff" | "asset.rest"
   // Money given to an employee (card 047i): what he got and brought back, and what his report says — the goods, their VAT and the costs it goes to at once, what he
   // spent, the debt of ours he paid. `otherDocumentId` — the person, his account — `account`, or `placeAccount` where the other side is the document's own too.
+  | "customs.cost" | "customs.vat" | "customs.vatTaken"
   | "payment.accountable" | "receipt.accountable" | "accountable.goods" | "accountable.vat" | "accountable.vatLost" | "accountable.expense" | "accountable.supplier" | "accountable.supplierAdvance"
   // Foreign currency (card 047j): what a new rate makes of our money, of a debt and of an advance — in manats alone —, and currency bought or sold: out of one
   // place, into the other, and what the bank's own rate gave or took. `placeAccount` — the account of the income or of the expense, where the other side is a debt.
@@ -79,10 +80,10 @@ export interface CashLine extends InCurrency { legalEntityId: string; bankAccoun
 /** What came to a batch or left it: the batch is the document that brought the goods, "" — there was none to take from. */
 export interface ValueLine { legalEntityId: string; itemId: string; layerId: string; date: string; direction: "in" | "out"; quantity: string; amount: string }
 /**
- * An entry of «Операция» (card 027): `rowNo` — its line in the document, "" — a side left empty against an off-balance
+ * An entry of «Операция» (card 027) or of the result of a month (card 047l): `rowNo` — its line in the document, "" — a side left empty against an off-balance
  * account; the analytics as `aboutKey` writes them (operations.ts).
  */
-export interface EntryLine { legalEntityId: string; date: string; rowNo: string; debit: string; credit: string; debitAbout: string; creditAbout: string; content: string; debitQuantity: string; creditQuantity: string; amount: string }
+export interface EntryLine { legalEntityId: string; date: string; rowNo: string; /** Written by hand, or by the closing of a month (card 047l). */ manual: "true" | "false"; debit: string; credit: string; debitAbout: string; creditAbout: string; content: string; debitQuantity: string; creditQuantity: string; amount: string }
 export interface MoneyLines { facts: FactLine[]; settlements: SettlementLine[]; vat: VatLine[]; value: ValueLine[]; entries: EntryLine[]; cash: CashLine[] }
 export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value: [], entries: [], cash: [] }
 /** One posting's money from two hands: what the document says and what its goods cost. */
@@ -143,6 +144,32 @@ export function purchaseMoney(
     settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(goods + vat, SCALE.money) }],
     vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(goods, SCALE.money), vat: fromUnits(vat, SCALE.money) },
       ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
+      ...paidByAdvance(head, head.id, advances.taken)],
+  }
+}
+
+/**
+ * Customs and carriage (card 047k): the sums lie on the batches of the invoice they were paid for. A carrier is a supplier like any other: his VAT is that of a service and waits to be paid.
+ * What is paid at the border is owed on 538.01, where everything between us and the customs runs under one contract, and its VAT is off the budget the same moment: the register of invoices
+ * hears of a sum without VAT.
+ */
+export function landedMoney(head: InvoiceHead & { sourceId: string; /** Paid at the border: the accounts of the debt and of its VAT. */ border: { account: string; vatAccount: string } | null }, goods: readonly { itemId: string; amount: string }[], vat: string, advances: AdvancesTaken = NO_ADVANCES): MoneyLines {
+  const { legalEntityId, counterpartyId, date, border } = head
+  const cost = sumOf(goods.map((one) => one.amount)), tax = toUnits(vat, SCALE.money)
+  if (cost + tax === 0n) return NO_MONEY
+  const of = { legalEntityId, date }
+  const own = border ? { account: border.account } : {}
+  const facts: FactLine[] = goods.filter((one) => toUnits(one.amount, SCALE.money) !== 0n).map((one) => factOf({ ...of, ...own, kind: border ? "customs.cost" : "purchase.goods", itemId: one.itemId, layerId: head.sourceId, amount: one.amount }))
+  if (tax !== 0n && !border) facts.push(factOf({ ...of, kind: "purchase.vat", itemId: "", amount: vat }))
+  if (tax !== 0n && border) facts.push(factOf({ ...of, ...own, kind: "customs.vat", itemId: "", placeAccount: border.vatAccount, amount: vat }), factOf({ ...of, kind: "customs.vatTaken", itemId: "", account: BUDGET_VAT, placeAccount: border.vatAccount, amount: vat }))
+  const offset = offsetOf(head, "supplier", advances.taken)
+  const charged = border ? { net: cost + tax, vat: 0n } : { net: cost, vat: tax }
+  const moved = divideByAdvances(fromUnits(charged.net, SCALE.money), fromUnits(charged.vat, SCALE.money), advances.vat).onAdvances
+  const line = (settlementDocumentId: string, event: VatLine["event"], amount: bigint, part: bigint): VatLine => ({ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId, event, date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(part, SCALE.money) })
+  return {
+    ...NO_MONEY, facts: [...facts, ...offset.facts],
+    settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(cost + tax, SCALE.money) }],
+    vat: [line(head.id, "charged", charged.net, charged.vat), ...moved.map((one) => line(one.documentId, "settled", -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), line(head.id, "settled", sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
       ...paidByAdvance(head, head.id, advances.taken)],
   }
 }
@@ -213,12 +240,12 @@ const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["le
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }
 const ENTRIES: Book<EntryLine> = {
-  table: "acc_entries", keys: ["rowNo", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
+  table: "acc_entries", keys: ["rowNo", "manual", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
   sums: [AMOUNT, { name: "debitQuantity", scale: SCALE.quantity }, { name: "creditQuantity", scale: SCALE.quantity }],
 }
 const CASH: Book<CashLine> = { table: "erp_cash_entries", keys: ["legalEntityId", "bankAccountId", "date", "direction", "currency"], sums: [AMOUNT, IN_CURRENCY] }
 /** What a column holds when it is not a text, and the accounts, whose empty side is no account at all. */
-const HELD: Record<string, "timestamp" | "integer" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
+const HELD: Record<string, "timestamp" | "integer" | "boolean" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", manual: "boolean", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
 const ROWS_A_STATEMENT = 1000
 
 /** What a line leaves unsaid: a line of manats has no currency and none of it. */

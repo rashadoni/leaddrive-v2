@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client"
 import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND, LANDED_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 import { RETURN_DIFFERENCE_ACCOUNT } from "@/lib/erp/returns"
 
@@ -95,7 +95,7 @@ export interface CostedLine { itemId: string; quantity: string; amount: string; 
 /** Which table of the report the line stands in, the group its costs are gathered by, the product a material went into — "" is all of the group. */
 export interface MadeLine { part: "product" | "material" | "waste"; itemGroupId: string; madeItemId: string }
 /** What takes goods or brings them: the documents of the warehouse, and a thing taken into the books or brought back to be sold (card 047h), what an employee bought (card 047i). */
-export type CostedKind = StockKind | typeof ASSET_IN_KIND | typeof ASSET_OUT_KIND | typeof EXPENSE_REPORT_KIND
+export type CostedKind = StockKind | typeof ASSET_IN_KIND | typeof ASSET_OUT_KIND | typeof EXPENSE_REPORT_KIND | typeof LANDED_KIND
 export interface CostedDocument { id: string; kind: CostedKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string }; /** The employee whose report it is (card 047i). */ personId?: string }
 /** Which fact the cost is (rules B-414, B-423, B-453, B-463), and what brings goods of its own accord (B-443, A-86). */
 const COST_FACT: Partial<Record<CostedKind, FactKind>> = { asset_in: "asset.taken", sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
@@ -118,7 +118,7 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
   if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) {
     // Until the cost is kept, goods go back to a supplier at the price they were bought for: «Претензии» are to close all the same.
     if (document.kind === "supplier_return") return { ...NO_COST, facts: [...goods].map(([itemId, one]) => factOf({ legalEntityId, kind: "return.cost", date, itemId, ...named, quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) })) }
-    if (document.kind === "customer_return" || document.kind === "receipt_correction" || document.kind === PRODUCTION_KIND) return NO_COST
+    if (document.kind === "customer_return" || document.kind === "receipt_correction" || document.kind === LANDED_KIND || document.kind === PRODUCTION_KIND) return NO_COST
     return { ...NO_COST, facts: [...goods].flatMap(([itemId, one]) => (one.amount > 0n ? brought(itemId, one.quantity, one.amount) : [])) }
   }
   const line = (itemId: string, layerId: string, direction: ValueLine["direction"], quantity: bigint, amount: bigint): ValueLine =>
@@ -126,8 +126,8 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
 
   if (document.kind === "customer_return") return broughtBack(tx, orgId, document, goods)
   if (document.kind === PRODUCTION_KIND) return madeOf(tx, orgId, document, lines)
-  if (document.kind === "receipt_correction") {
-    // The same batch is cheaper or dearer from this day on; what was sold of it is not counted again (rule B-475).
+  if (document.kind === "receipt_correction" || document.kind === LANDED_KIND) {
+    // The same batch is cheaper or dearer from this day on; what was sold of it is not counted again (rule B-475) — of customs and carriage it is, at the end of the month (rule D-14.6).
     const batch = document.source?.id ?? ""
     const kept: { itemId: string } | null = await tx.whValueEntry.findFirst({ where: { organizationId: orgId, documentId: batch, layerId: batch }, select: { itemId: true } })
     return kept ? { ...NO_COST, value: [...goods].flatMap(([itemId, one]) => (one.amount === 0n ? [] : [line(itemId, batch, "in", 0n, one.amount)])) } : NO_COST
