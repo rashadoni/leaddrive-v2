@@ -54189,7 +54189,7 @@
     },
     "assets": {
       "name": "Fixed assets",
-      "title": "Your equipment is worth {sum}",
+      "title": "Your fixed assets are worth {sum}",
       "means": "It wears out a little every month, the program counts it by itself.",
       "take": "Take into the books",
       "takeText": "from an invoice, or what was there before",
