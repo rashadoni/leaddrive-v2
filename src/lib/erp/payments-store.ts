@@ -116,7 +116,7 @@ export async function readOwedParties(orgId: string, side: "supplier" | "custome
     SELECT o."counterpartyId" AS "id", COALESCE(c."name", '') AS "name", SUM(o."debt")::text AS "debt", SUM(o."advance")::text AS "advance",
            to_char(MIN(CASE WHEN o."debt" > 0 THEN COALESCE(d."dueDate", d."date"::date) END), 'YYYY-MM-DD') AS "due"
       FROM (SELECT "counterpartyId", "settlementDocumentId", SUM("amount") FILTER (WHERE "debtKind" = 'debt') AS "debt", SUM("amount") FILTER (WHERE "debtKind" = 'advance') AS "advance"
-              FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "side" = ${side} AND (${asked.legalEntityId ?? ""} = '' OR "legalEntityId" = ${asked.legalEntityId ?? ""})
+              FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "currency" = '' AND (${asked.legalEntityId ?? ""} = '' OR "legalEntityId" = ${asked.legalEntityId ?? ""})
              GROUP BY 1, 2) o
       JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = o."settlementDocumentId"
       LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = o."counterpartyId"
@@ -234,11 +234,13 @@ export interface PaymentBasis {
   lines: { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; advanceAccount?: string }[]
 }
 export async function readPaymentBasis(orgId: string, documentId: string): Promise<PaymentBasis> {
-  const head: { id: string; kind: string; state: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null } | null = await prisma.erpDocument.findFirst({
-    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale", "customer_return", "supplier_return"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true },
+  const head: { id: string; kind: string; state: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null; currency: string } | null = await prisma.erpDocument.findFirst({
+    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale", "customer_return", "supplier_return"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, currency: true },
   })
   if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   if (head.state !== "posted" || !head.counterpartyId) throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
+  // What is owed in euros is paid in euros, on the page of currency (card 047j).
+  if (isForeign(head.currency)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { currency: head.currency })
   const [party, rows] = await Promise.all([
     prisma.company.findFirst({ where: { organizationId: orgId, id: head.counterpartyId }, select: { name: true } }) as Promise<{ name: string } | null>,
     prisma.$queryRaw`
@@ -310,7 +312,7 @@ async function lineOf(tx: Tx, orgId: string, asked: string | undefined, stood: s
 
 /** Everything a payment names is ours and of its own organization; what was left out the program puts itself. */
 async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?: string) {
-  if (!hasOperation(kind, input.operation) || input.operation === "currency_buy" || input.operation === "currency_sell") throw new ErpRefusal("INVALID", 400, { field: "operation" })
+  if (!hasOperation(kind, input.operation)) throw new ErpRefusal("INVALID", 400, { field: "operation" })
   const operation = input.operation
   const form = OPERATION_FORMS[operation]
   const { legalEntityId } = input

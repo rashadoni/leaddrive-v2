@@ -117,10 +117,12 @@ async function contractUsed(orgId: string, contractId: string): Promise<boolean>
  * The contract that stands in a document (rule A-59): the one that was named, if it is of this organization, counterparty
  * and kind; not named — the one the document has while they are the same, otherwise the only open one, otherwise nothing.
  */
-export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null): Promise<string | null> {
-  const contracts = await readContracts(orgId, place)
+export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null, /** A document that knows manats alone (card 047j). */ only?: "manats"): Promise<string | null> {
+  const all = await readContracts(orgId, place), contracts = only ? all.filter((one) => one.currency === BOOKS_CURRENCY) : all
   if (asked) {
-    if (!contracts.some((one) => one.id === asked)) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId" })
+    const named = all.find((one) => one.id === asked)
+    if (!named) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId" })
+    if (!contracts.includes(named)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "contractId", currency: named.currency })
     return asked
   }
   if (stood && contracts.some((one) => one.id === stood)) return stood

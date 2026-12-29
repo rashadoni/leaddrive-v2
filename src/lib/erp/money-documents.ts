@@ -65,6 +65,9 @@ export interface MoneyRow {
   otherBankAccountId: string | null
   legalEntityId: string
   legalEntityName: string
+  /** Of a payment in another currency (card 047j): which, and how much of it left; `amount` stays in manats. */
+  currency?: string
+  currencyAmount?: string
 }
 export interface MoneyJournal {
   journal: MoneyJournalName

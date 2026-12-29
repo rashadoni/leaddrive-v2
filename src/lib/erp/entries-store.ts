@@ -47,6 +47,8 @@ export interface BookEntry {
   credit: BookSide
   amount: string
   content: string
+  /** Of an entry in another currency (card 047j): which, and how much of it; a difference of rates has none. */
+  currency?: { code: string; amount: string }
 }
 /** Which entries are asked: of some days, of one document, of one organization, on some accounts. */
 export interface EntriesAsked {
@@ -67,6 +69,8 @@ const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
 const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver", "writeoff.cost", "requisition.cost", "production.output", "production.waste", "production.material",
+  // A new rate comes before what is paid by it (card 047j).
+  "rate.moneyUp", "rate.moneyDown", "rate.debtUp", "rate.debtDown", "rate.advanceUp", "rate.advanceDown", "exchange.out", "exchange.in", "exchange.gain", "exchange.loss",
   "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual", "asset.taken", "asset.opening", "asset.openingWear", "asset.wear", "asset.wearOff", "asset.back", "asset.rest", "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.vat", "accountable.vatLost", "accountable.supplier", "accountable.supplierAdvance"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
@@ -87,7 +91,7 @@ const withDocument = (orgId: string) => Prisma.sql`
   JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = x."documentId"
   LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
   LEFT JOIN "erp_documents" i ON (x."kind" IN ('vat.offset', 'vat.restore') OR x."kind" LIKE 'opening.%' AND x."kind" <> 'opening.goods') AND i."organizationId" = d."organizationId" AND i."id" = x."settlementDocumentId"
-  LEFT JOIN "erp_contracts" k ON x."kind" LIKE 'accountable.supplier%' AND k."organizationId" = d."organizationId" AND k."id" = x."contractId"
+  LEFT JOIN "erp_contracts" k ON (x."kind" LIKE 'accountable.supplier%' OR x."kind" LIKE 'rate.%') AND k."organizationId" = d."organizationId" AND k."id" = x."contractId"
   LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = x."itemId"`
 const KNOWN = Prisma.sql`x."kind", x."itemId", CASE WHEN x."kind" LIKE 'production.%' OR x."kind" = 'asset.wear' OR x."kind" IN ('accountable.expense', 'requisition.cost', 'writeoff.cost', 'purchase.service') AND x."debit" LIKE '202%' THEN NULLIF(x."itemGroupId", '') ELSE p."nomenclatureGroupId" END AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(NULLIF(x."layerId", ''), o."id", d."id") ELSE x."layerId" END AS "batchId",
   x."costItemId", x."vatRate", COALESCE(i."counterpartyId", k."counterpartyId", d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",
@@ -132,6 +136,17 @@ async function nameSides(orgId: string, sides: readonly BookSide[]): Promise<voi
 
 const faceOf = ({ code, role, about }: BookSide) => [code, role, about.map((one) => `${one.kind}:${one.id ?? one.text}`)]
 
+const factKey = (row: { documentId: string; kind: string; date: string; itemId: string | null; placeId?: string; contractId: string | null; baseId: string }) => [row.documentId, row.kind, row.date, row.itemId ?? "", row.placeId ?? "", row.kind.startsWith("purchase.") ? "" : row.baseId].join("|")
+/** How much of its currency each entry is: asked only where an account of currency stands. */
+async function currencyOf(orgId: string, rows: readonly EntryRow[]): Promise<Map<string, { code: string; amount: string }>> {
+  const documents = [...new Set(rows.filter((row) => [row.debit, row.credit].some((code) => code && /^(211|222|223|243|531|543)\.2/.test(code))).map((row) => row.documentId))]
+  if (!documents.length) return new Map()
+  const facts = (await prisma.$queryRaw`
+    SELECT f."documentId", f."kind", to_char(f."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", f."itemId", f."placeId", f."contractId", f."settlementDocumentId" AS "baseId", MAX(f."currency") AS "code", SUM(f."currencyAmount")::text AS "amount"
+      FROM "erp_facts" f WHERE f."organizationId" = ${orgId} AND f."documentId" = ANY(${documents}::text[]) AND f."currency" <> '' GROUP BY 1, 2, 3, 4, 5, 6, 7 HAVING SUM(f."currencyAmount") <> 0`) as { documentId: string; kind: string; date: string; itemId: string; placeId: string; contractId: string; baseId: string; code: string; amount: string }[]
+  return new Map(facts.map((one) => [factKey(one), { code: one.code, amount: one.amount }]))
+}
+
 /** The entries one by one, by the day and the document. Rows that say the same of both sides are one entry: the VAT of ten goods stands on its account once. */
 export async function readEntries(orgId: string, asked: EntriesAsked): Promise<BookEntry[]> {
   await ensureAccountRules(orgId)
@@ -150,7 +165,8 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
   ]
   if (rows.length > ENTRIES_LIMIT) throw new ErpRefusal("REPORT_TOO_LONG", 409, { max: ENTRIES_LIMIT })
   const accounts = new Map(chart.map((account) => [account.code, account]))
-  const merged = new Map<string, { entry: BookEntry; amount: bigint; debit: bigint; credit: bigint }>()
+  const foreign = await currencyOf(orgId, rows)
+  const merged = new Map<string, { entry: BookEntry; amount: bigint; debit: bigint; credit: bigint; own: bigint; code: string }>()
   for (const row of rows) {
     const { debit, credit } = sidesOf(row, accounts)
     const entry: BookEntry = {
@@ -159,14 +175,16 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
     }
     // A payment divided by the rates of an invoice has an entry for each of them (rule D-26b).
     const key = JSON.stringify([row.documentId, row.date, row.kind, row.rowNo, row.placeId ? row.vatRate : "", faceOf(debit), faceOf(credit)])
-    const one = merged.get(key) ?? { entry, amount: 0n, debit: 0n, credit: 0n }
+    const one = merged.get(key) ?? { entry, amount: 0n, debit: 0n, credit: 0n, own: 0n, code: "" }
     one.amount += units(row.amount)
+    const own = foreign.get(factKey(row))
+    if (own) { one.own += units(own.amount); one.code = own.code }
     one.debit += pieces(debit.quantity ?? "0")
     one.credit += pieces(credit.quantity ?? "0")
     merged.set(key, one)
   }
-  const entries = [...merged.values()].map(({ entry, amount, debit, credit }): BookEntry => ({
-    ...entry, amount: fromUnits(amount, SCALE.money),
+  const entries = [...merged.values()].map(({ entry, amount, debit, credit, own, code }): BookEntry => ({
+    ...entry, amount: fromUnits(amount, SCALE.money), ...(own === 0n ? {} : { currency: { code, amount: fromUnits(own, SCALE.money) } }),
     debit: { ...entry.debit, quantity: entry.debit.quantity === null ? null : fromUnits(debit, SCALE.quantity) }, credit: { ...entry.credit, quantity: entry.credit.quantity === null ? null : fromUnits(credit, SCALE.quantity) },
   }))
   await nameSides(orgId, entries.flatMap((entry) => [entry.debit, entry.credit]))

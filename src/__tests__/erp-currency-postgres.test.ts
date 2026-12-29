@@ -290,6 +290,17 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await wrote(card.id)).toEqual(["223.21 611.08 500.00", "531.21 223.21 2904.54", "731.08 531.21 145.23"])
     expect(card).toMatchObject({ state: "posted", rate: "2.000000", currency: "EUR", currencyAmount: "1452.27", amount: "2904.54", difference: { gain: "500.00", loss: "145.23" }, repaid: [{ debtKind: "debt", currencyAmount: "1452.27", amount: "2904.54", own: false }] })
     expect(await held(x)).toEqual({ money: ["3547.73", "7095.46"], debt: ["0.00", "0.00"] })
+    // «ДтКт» says the euros beside the manats; a difference of rates has none, and stands on the same supplier and invoice.
+    const said = await rls.runWithTenant(ORG, async () => (await import("@/lib/erp/movements-store")).readMovements(ORG, card.id))
+    expect(said.entries.map((one) => [one.kind, one.currency ?? null])).toEqual([["rate.moneyUp", null], ["rate.debtUp", null], ["payment.supplier", { code: "EUR", amount: "1452.27" }]])
+    expect(said.entries[1].credit.about.map((one) => one.text)).toEqual(said.entries[2].debit.about.map((one) => one.text))
+    expect(said.entries[1].credit.about[0].text).toContain("Kaffee GmbH")
+    const journal = await rls.runWithTenant(ORG, async () => (await import("@/lib/erp/money-journal-store")).readMoneyJournal(ORG, "bank", { legalEntityId: x.entity, bankAccountId: x.euros }))
+    expect(journal.rows.map((row) => [row.operation, row.currency, row.currencyAmount, row.amount])).toEqual([["supplier_payment", "EUR", "1452.27", "2904.54"], ["currency_buy", "EUR", "5000.00", "9500.00"]])
+    // The books of money beside the entries: nothing differs, and nothing waits to be written anew.
+    const books = await rls.runWithTenant(ORG, async () => (await import("@/lib/erp/month-checks-store")).readBookCheck(ORG, { id: x.entity, name: "" }, { from: "2026-11-01", to: "2026-11-30" }))
+    expect(books.filter((row) => row.differsAtEnd)).toEqual([])
+    expect((await rls.runWithTenant(ORG, async () => (await import("@/lib/erp/debts-store")).readDebts(ORG, "supplier", x.entity))).uncounted).toBe(0)
     expect([await balance(x, "531.21", "2026-11-20"), await balance(x, "223.21", "2026-11-20")]).toEqual(["0.00", "7095.46"])
   })
 
