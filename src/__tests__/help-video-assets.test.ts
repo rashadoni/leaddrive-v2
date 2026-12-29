@@ -282,7 +282,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         "accounting", "accounting-start", "accounting-receive", "accounting-landed", "accounting-bank", "accounting-statement",
         "accounting-accountable", "accounting-currency", "accounting-debts", "accounting-returns", "accounting-entries", "accounting-assets",
         "personnel-wages", "accounting-reports", "accounting-eqaime", "accounting-vat", "accounting-vat-deposit", "accounting-month",
-        "warehouse-output-cost", "accounting-month-open", "accounting-compare", "accounting-profit", "accounting-express", "accounting-people",
+        "warehouse-output-cost", "accounting-month-open", "accounting-compare", "accounting-profit", "accounting-forms", "accounting-express", "accounting-people",
         "accounting-policy", "accounting-no-vat", "accounting-chart",
       ])
       for (const film of films("/accounting", locale)) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(25)
@@ -326,6 +326,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         ["/accounting/currency", "accounting-currency"],
         ["/accounting/landed/new", "accounting-landed"],
         ["/accounting/profit", "accounting-profit"],
+        ["/accounting/reports/forms", "accounting-forms"],
         ["/invoices", "invoices"],
       ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
     }
