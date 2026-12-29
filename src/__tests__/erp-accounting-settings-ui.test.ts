@@ -701,6 +701,7 @@ describe("the «Organization» filter", () => {
       "accounting/month/output": "the month looked at is of one organization: it is chosen over the products",
       "accounting/month/money": "the month being closed is of one organization: it is chosen over the accounts",
       "accounting/reports/express": "«Təşkilat» is a field of the check's own head, as in the program: a month of one organization is asked about",
+      "accounting/reports/forms": "«Təşkilat» is a field of the report's own head: a balance sheet is of one organization",
       "accounting/reports/books": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
       "accounting/vat": "«Təşkilat» is a field of the form itself, as in the program: a month has one document of an organization",
       "accounting/vat/[id]": "one of them, in its month and organization",

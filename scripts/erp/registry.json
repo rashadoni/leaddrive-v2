@@ -13298,7 +13298,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "08a2e1435690a05911abf492afcda7d239be3cb90287c93ca55dd7d94ff5a0f8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "08a2e1435690a05911abf492afcda7d239be3cb90287c93ca55dd7d94ff5a0f8",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.6 u4-D-16.7: every balance finds its line, both sides are equal before the closin",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.7 u4-D-16.8: the example of the accountant, line by line for both years, from ent",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1: one buyer's advance does not pay another's debt, nor one contract another; what nobody is named for goes aga",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2: the VAT is not set off by the report, a sale without its VAT is counted once, and VAT that is not ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2: the last second of a year and the first of the next, two companies on one account, a document take"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.2",
@@ -13309,7 +13325,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7ea3a2dda28c4c5f378028333774ca4fb0e0d6ef148839480cb2bb6e77574093",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7ea3a2dda28c4c5f378028333774ca4fb0e0d6ef148839480cb2bb6e77574093",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.6 u4-D-16.7: every balance finds its line, both sides are equal before the closin",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.2 u4-D-16.4: the year before is taken from the books when they have it, and what a closing carries of it is no ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.7 u4-D-16.8: the example of the accountant, line by line for both years, from ent",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2: the VAT is not set off by the report, a sale without its VAT is counted once, and VAT that is not ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.2: an expense that does not lower the tax stays in the report; rates and a bank's fee are not among the interes"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.3",
@@ -13320,7 +13352,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bfb342f4e1795175a610d5324c905b9d0894c61c9ba17a7f4c467614aba0ec1b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bfb342f4e1795175a610d5324c905b9d0894c61c9ba17a7f4c467614aba0ec1b",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.6 u4-D-16.7: every balance finds its line, both sides are equal before the closin",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.7 u4-D-16.8: the example of the accountant, line by line for both years, from ent",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.3: line 34 is the same whether none, a part or the whole of the profit is on 341; a loss and a dividend lower i",
+     "«Balans və mənfəət» u4-D-16.1 u4-D-16.3: says in one line what the company has, and a pressed line tells its accounts with the way to each"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.4",
@@ -13331,7 +13378,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3c1d897cc31de69c63f06d5edcea56e86321499af7e264f4bca43e4f4b43cb5e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3c1d897cc31de69c63f06d5edcea56e86321499af7e264f4bca43e4f4b43cb5e",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.2 u4-D-16.4: the year before is taken from the books when they have it, and what a closing carries of it is no ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.4 u4-D-16.5 u4-D-16.6: the years before the books are typed, a balance that does not agree is refused, and the ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.4: the half of a year before the books is added once, and until it is told it is unknown, not nothing",
+     "«Balans və mənfəət» u4-D-16.4: last year is not taken while its sides differ, and says by how much"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.5",
@@ -13342,7 +13404,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7d0e7ca41777d7bf64bbd34dfaedfa82c271849a5e2b68d57b5b95c6a089c58b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7d0e7ca41777d7bf64bbd34dfaedfa82c271849a5e2b68d57b5b95c6a089c58b",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.4 u4-D-16.5 u4-D-16.6: the years before the books are typed, a balance that does not agree is refused, and the ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.5 u4-D-16.6: a manat left on 000 after the capital is named as a mistake, with its account, and 343 is not touc",
+     "«Balans və mənfəət» u4-D-16.5: the capital: what the founders put in, and the rest is said before it is written"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.6",
@@ -13353,7 +13429,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dfc7525faba60874e42f0e24816993cfe7a66533b56c370a94b056aeab613ae0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dfc7525faba60874e42f0e24816993cfe7a66533b56c370a94b056aeab613ae0",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.6 u4-D-16.7: every balance finds its line, both sides are equal before the closin",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.4 u4-D-16.5 u4-D-16.6: the years before the books are typed, a balance that does not agree is refused, and the ",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.5 u4-D-16.6: a manat left on 000 after the capital is named as a mistake, with its account, and 343 is not touc",
+     "«Balans və mənfəət» u4-D-16.6: what is missing stands at the top, and each step leads where it is done",
+     "«Balans və mənfəət» u4-D-16.6: a sheet that is not ready says so, what nobody has told is left empty, and a difference on 000 is no capital"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.7",
@@ -13364,7 +13456,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d0f311c61a2acb0eb60a02fcabebd9fbf53612838cf3bee1e598357c1319c045",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d0f311c61a2acb0eb60a02fcabebd9fbf53612838cf3bee1e598357c1319c045",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.6 u4-D-16.7: every balance finds its line, both sides are equal before the closin",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.7 u4-D-16.8: the example of the accountant, line by line for both years, from ent",
+     "«Balans və mənfəət» u4-D-16.7 u4-D-16.8: the form leaves out its empty lines until asked, and has the expenses by nature under the profit",
+     "«Balans və mənfəət» u4-D-16.7: the form by nature is the other way to show the same profit, on the screen, on the sheet and in the PDF",
+     "the lines of the official reports u4-D-16.7: in a workshop nothing is counted twice, and the two forms have one profit"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   },
   {
    "id": "D-16.8",
@@ -13375,7 +13483,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f2551aa4e4b5471e5abc564165ea15e5b96ae0cba1cac3ce7e68837cf848bedb",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f2551aa4e4b5471e5abc564165ea15e5b96ae0cba1cac3ce7e68837cf848bedb",
+    "date": "2026-12-29",
+    "card": "047o",
+    "branch": "erp/047o-balance-sheet-and-profit-report",
+    "kind": "tests",
+    "tests": [
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.8: the sheet is a PDF, the file has both reports, and neither is for a person who does not see what things cost",
+     "the balance sheet and the profit report in the official form, on a real Postgres u4-D-16.1 u4-D-16.2 u4-D-16.3 u4-D-16.7 u4-D-16.8: the example of the accountant, line by line for both years, from ent",
+     "«Balans və mənfəət» u4-D-16.7 u4-D-16.8: the form leaves out its empty lines until asked, and has the expenses by nature under the profit",
+     "«Balans və mənfəət» u4-D-16.8: the printed sheet is in Azerbaijani with every line, whatever the language of the screen"
+    ],
+    "run_id": "52594840682",
+    "sha": "fad8780ff01acdb18f6a5c955c34aca1b075cef2"
+   }
   }
  ]
 }

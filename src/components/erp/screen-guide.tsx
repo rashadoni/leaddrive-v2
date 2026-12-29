@@ -68,6 +68,8 @@ export const GUIDES = {
   landed: ["receive", "accounting/customs", "sale"],
   // Card 047l: what was earned, and its tax.
   profit: ["sale", "accounting/profit", "count"],
+  // Card 047o: the balance sheet and the profit report in the official form.
+  forms: ["count", "cost", "documents/pdf"],
   accountable: ["accounting/accountable", "accounting/spent-other", "accounting/cash"],
   // Card 047h: a thing taken into the books, its wear, its end.
   assets: ["accounting/asset-vehicle", "count", "writeoff"],

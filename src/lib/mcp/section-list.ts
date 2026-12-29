@@ -427,6 +427,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["accounting/ban", "Up to which day the documents of an organization are closed for changes, for whom, and who moved it", () => import("@/app/api/v1/accounting/ban/route"), { filters: "organization" }],
     ["accounting/reports/books", "The books of goods, money and debts beside the entries of a period; from and to, YYYY-MM-DD", () => import("@/app/api/v1/accounting/reports/books/route"), { filters: "from to organization" }],
     ["accounting/reports/express", "The express check of the books of a month: what the last run found and what is in order; month is YYYY-MM", () => import("@/app/api/v1/accounting/reports/express/route"), { filters: "month organization" }],
+    ["accounting/reports/forms", "The balance sheet and the profit report of a company in the official form: every line now and a year before, expenses by nature, what is still to be done before they are ready; month (YYYY-MM) is the last one taken in", () => import("@/app/api/v1/accounting/reports/forms/route"), { filters: "month organization" }],
     ["accounting/vat/[id]", "One VAT offset", () => import("@/app/api/v1/accounting/vat/[id]/route")],
     ["accounting/vat/writeoff", "The write-off a receipt's VAT would make; nothing is written", () => import("@/app/api/v1/accounting/vat/writeoff/route"), { filters: "source" }],
     ["accounting/vat/writeoff/[id]", "One VAT write-off", () => import("@/app/api/v1/accounting/vat/writeoff/[id]/route")],
