@@ -129,6 +129,24 @@ describe("the checks before a month is closed", () => {
     expect([places.every((one) => one > 0), [...places].sort((a, b) => a - b)]).toEqual([true, places])
   })
 
+  it("u4-D-15.2: where the profit is counted here, it is one of the operations of the month, and no other program is spoken of", async () => {
+    const done = month("done")
+    await closing(done, { locale: "ru" })
+    await press("step-check")
+    expect(hrefOf("month-count-profit")).toBe(`/accounting/profit?month=2026-11&organization=${done.month!.legalEntityId}`)
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    const counted: MonthAnswer = { ...done, month: { ...done.month!, countsProfit: true, operations: [...done.month!.operations, { ...done.month!.operations[0], operation: "profit", document: { id: "closing", number: "NT00-000009" } }] } }
+    await closing(counted, { locale: "ru" })
+    await press("step-check")
+    expect([at("month-elsewhere"), hrefOf("operation-see-profit")]).toEqual([null, `/accounting/profit?month=2026-11&organization=${done.month!.legalEntityId}`])
+    expect(at("operation-profit")!.textContent).toContain("Прибыль и налог записаны в учёт")
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await closing(counted, { locale: "ru", look: "sheet" })
+    expect([at("sheet-elsewhere"), text("sheet-operations").includes("Расчет налога на прибыль")]).toEqual([null, true])
+  })
+
   it("u3-E-09#045: returns nobody confirmed say till what day they have to be, and one of them is opened at once", async () => {
     const warned = month("warns"), one = { id: "back", kind: "customer_return" as const, number: "NT00-000002", date: "2026-11-26T12:00:00", counterpartyName: "Otel Mərmər MMC" }
     const having = (...documents: (typeof one)[]): MonthAnswer => ({ ...warned, month: { ...warned.month!, checks: [...warned.month!.checks!, { key: "returns", state: documents.length ? "look" : "fine", count: documents.length, sum: null, day: documents.length ? "2026-11-30" : null, documents, names: [] }] } })

@@ -243,6 +243,8 @@ BEGIN
     'erp_price_kinds',
     'erp_price_looks',
     'erp_prices',
+    'erp_profit_notes',
+    'erp_profit_settings',
     'erp_reconciliations',
     'erp_report_lines',
     'erp_report_settings',

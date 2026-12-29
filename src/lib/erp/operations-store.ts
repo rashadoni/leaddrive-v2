@@ -284,8 +284,8 @@ function toReverse(reversed: Locked | undefined, legalEntityId: string): Locked 
 async function saidBy(tx: Tx, orgId: string, own: { id: string; legalEntityId: string; date: string; reversedId: string | null }, reversed: Locked | undefined): Promise<{ stock: StockLine[]; money: MoneyLines }> {
   if (!own.reversedId) {
     const rows = await lineRows(tx, orgId, own.id)
-    const entries = rows.map((row) => ({
-      legalEntityId: own.legalEntityId, date: own.date, rowNo: String(row.lineNo), debit: row.debit ?? "", credit: row.credit ?? "", debitAbout: aboutKey(row.debitAbout), creditAbout: aboutKey(row.creditAbout),
+    const entries = rows.map((row): MoneyLines["entries"][number] => ({
+      legalEntityId: own.legalEntityId, date: own.date, rowNo: String(row.lineNo), manual: "true", debit: row.debit ?? "", credit: row.credit ?? "", debitAbout: aboutKey(row.debitAbout), creditAbout: aboutKey(row.creditAbout),
       content: row.content, debitQuantity: quantityOf(row.debitQuantity), creditQuantity: quantityOf(row.creditQuantity), amount: moneyOf(row.amount),
     }))
     return { stock: [], money: { ...NO_MONEY, entries } }

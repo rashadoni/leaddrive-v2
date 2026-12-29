@@ -15,6 +15,7 @@ import { analyticsOf, OWN_BATCH, type EntryFacts } from "@/lib/erp/entry-analyti
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { FactKind } from "@/lib/erp/money-books"
 import { nameAbouts, type AboutDocument } from "@/lib/erp/operation-about-store"
+import type { ResultStep } from "@/lib/erp/profit"
 import type { AboutValue } from "@/lib/erp/operations"
 import type { EntryRole } from "@/lib/erp/reflection-store"
 
@@ -31,7 +32,7 @@ export interface BookSide {
   unit: string
 }
 /** «manual» — an entry of «Операция», with its own «Содержание» and a side that may be empty beside an off-balance account. */
-export type EntryKind = FactKind | "manual"
+export type EntryKind = FactKind | "manual" | `result.${ResultStep}`
 export interface BookEntry {
   /** «N» — the number of the entry in its document. */
   n: number
@@ -71,7 +72,8 @@ const pieces = (text: string) => toUnits(text, SCALE.quantity)
 const ORDER: readonly EntryKind[] = ["sale.cost", "advance.customer", "sale.revenue", "sale.vat", "advance.vat", "advance.supplier", "return.advance", "return.restore", "purchase.goods", "purchase.service", "purchase.vat", "customs.cost", "customs.vat", "customs.vatTaken", "transfer.goods", "surplus.goods", "opening.goods", "opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver", "writeoff.cost", "requisition.cost", "production.output", "production.waste", "production.material",
   // A new rate comes before what is paid by it (card 047j).
   "rate.moneyUp", "rate.moneyDown", "rate.debtUp", "rate.debtDown", "rate.advanceUp", "rate.advanceDown", "exchange.out", "exchange.in", "exchange.gain", "exchange.loss",
-  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual", "asset.taken", "asset.opening", "asset.openingWear", "asset.wear", "asset.wearOff", "asset.back", "asset.rest", "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.vat", "accountable.vatLost", "accountable.supplier", "accountable.supplierAdvance"]
+  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset", "vat.restore", "vat.writeoff", "return.cost", "return.debt", "return.difference", "return.supplierVat", "return.owed", "return.vat", "return.vatExpense", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "manual", "asset.taken", "asset.opening", "asset.openingWear", "asset.wear", "asset.wearOff", "asset.back", "asset.rest", "payment.accountable", "receipt.accountable", "accountable.goods", "accountable.expense", "accountable.vat", "accountable.vatLost", "accountable.supplier", "accountable.supplierAdvance",
+  "result.close", "result.before", "result.tax", "result.year"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
 const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
@@ -81,11 +83,11 @@ const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
     FROM acc_reflection(${orgId}, ${asked.from ?? FIRST_DAY}::date, ${asked.to ?? LAST_DAY}::date, ${asked.documentId ?? null}::text) r
    WHERE ${asked.waiting ?? false}::boolean OR r."debit" IS NOT NULL AND r."credit" IS NOT NULL
   UNION ALL
-  SELECT e."documentId", e."legalEntityId", e."date"::timestamp, 'manual', e."rowNo", NULL, '', '', '', 'manual', 'manual', COALESCE(e."debit", ''), COALESCE(e."credit", ''),
+  SELECT e."documentId", e."legalEntityId", e."date"::timestamp, CASE WHEN e."manual" THEN 'manual' ELSE 'result.' || e."content" END, e."rowNo", NULL, '', '', '', 'manual', 'manual', COALESCE(e."debit", ''), COALESCE(e."credit", ''),
          e."debitAbout", e."creditAbout", e."content", SUM(e."amount"), SUM(e."debitQuantity"), SUM(e."creditQuantity"), '', '', '', '', '', '', '', ''
     FROM "acc_entries" e
    WHERE e."organizationId" = ${orgId} AND e."date" >= ${asked.from ?? FIRST_DAY}::date AND e."date" < ${asked.to ?? LAST_DAY}::date + 1 AND (${asked.documentId ?? null}::text IS NULL OR e."documentId" = ${asked.documentId ?? null}::text)
-   GROUP BY e."documentId", e."legalEntityId", e."date", e."rowNo", e."debit", e."credit", e."debitAbout", e."creditAbout", e."content" HAVING SUM(e."amount") <> 0`
+   GROUP BY e."documentId", e."legalEntityId", e."date", e."manual", e."rowNo", e."debit", e."credit", e."debitAbout", e."creditAbout", e."content" HAVING SUM(e."amount") <> 0`
 /** The document of an entry and the one a storno takes back: the counterparty, the contract and the batch are of that one. «Взаимозачет НДС» has many suppliers: each entry is with its invoice's. */
 const withDocument = (orgId: string) => Prisma.sql`
   JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = x."documentId"

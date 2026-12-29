@@ -98,7 +98,7 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   // Customs and carriage of an invoice are written by whoever keeps the books (card 047k).
   [/^\/api\/v1\/accounting\/landed(\/|$)/, "operations"],
   // «Закрытие месяца» is the chief accountant's (card 044, rule D-5.6).
-  [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month|ban)(\/|$)/, "settings"],
+  [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost|month|ban|profit)(\/|$)/, "settings"],
 ]
 export const switchOfPath = (pathname: string): ErpSwitch | null => NEEDS.find(([address]) => address.test(pathname))?.[1] ?? null
 

@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { bringWear, takeBackWear } from "@/lib/erp/assets-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { bringRates, currenciesHeld, takeBackRates } from "@/lib/erp/currency-books"
@@ -22,6 +23,7 @@ import { isMonthSigned } from "@/lib/erp/month-compare-store"
 import { booksDiffer, monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { bringOutputCost, takeBackOutputCost } from "@/lib/erp/output-cost-store"
+import { bringProfit, profitToRepeat, takeBackProfit } from "@/lib/erp/profit-store"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
 import { lastDayOf, monthBy, monthsAround } from "@/lib/erp/vat-offset"
 
@@ -55,6 +57,8 @@ export interface MonthClose {
   ban: { choice: BanChoice; until: string; setByName: string; setAt: string } | null
   /** «Месяц сверен» with the previous program stands (card 048, rule D-8.7); asked of a closed month. */
   compared: boolean | null
+  /** The profit and its tax are counted here (card 047l), and no other program is asked for them. */
+  countsProfit: boolean
   /** What is looked at before the month is closed (card 045); null — of a month that has not begun, or before the books. */
   checks: MonthCheck[] | null
 }
@@ -100,9 +104,9 @@ const linesInCurrency = Prisma.sql`(
     JOIN "erp_documents" w ON w."organizationId" = q."organizationId" AND w."id" = q."documentId")`
 async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<KeptRow[]> {
   const later = after(Prisma.sql`o."seen"`, Prisma.sql`o."executedAt"`)
-  return db.$queryRaw`
+  const rows = (await db.$queryRaw`
     SELECT to_char(o."month", 'YYYY-MM') AS "month", o."operation", o."state", o."executedAt", o."authorName", o."problems", o."documentId", d."number",
-           CASE WHEN o."state" = 'cancelled' THEN NULL ELSE to_char(LEAST(
+           CASE WHEN o."state" = 'cancelled' OR o."operation" = 'profit' THEN NULL ELSE to_char(LEAST(
              (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${linesOfGoods} l
                WHERE p."organizationId" = o."organizationId" AND ${later} AND l."legalEntityId" = o."legalEntityId" AND l."date" < o."month" + interval '1 month'),
              CASE WHEN o."operation" = 'output_cost' THEN (SELECT MIN(l."date") FROM "erp_postings" p CROSS JOIN LATERAL ${costsOfWorkshop} l
@@ -124,12 +128,16 @@ async function keptOf(db: Tx, orgId: string, legalEntityId: string): Promise<Kep
                WHERE u."organizationId" = o."organizationId" AND u."legalEntityId" = o."legalEntityId" AND u."month" = o."month" AND u."updatedAt" > o."executedAt" - interval '10 minutes' AND NOT pg_visible_in_snapshot(u."txid", o."seen")) END
            ), 'YYYY-MM-DD') END AS "changedFrom"
       FROM "erp_month_operations" o LEFT JOIN "erp_documents" d ON d."organizationId" = o."organizationId" AND d."id" = o."documentId"
-     WHERE o."organizationId" = ${orgId} AND o."legalEntityId" = ${legalEntityId} ORDER BY o."month"`
+     WHERE o."organizationId" = ${orgId} AND o."legalEntityId" = ${legalEntityId} ORDER BY o."month"`) as KeptRow[]
+  // Whether the result of a month still stands is counted, not told by times: an account under another rule or another word of a person changes it too (card 047l, rule D-15.7).
+  const repeat = await profitToRepeat(db, orgId, legalEntityId, rows.filter((one) => one.operation === "profit" && one.state !== "cancelled").map((one) => one.month))
+  return rows.map((one) => (one.operation === "profit" && one.state !== "cancelled" && repeat.has(one.month) ? { ...one, changedFrom: first(one.month) } : one))
 }
 
 /** The first month of the books, the first one goods stand in with a cost — before it there is nothing to adjust (rule D-5.3) — and the first one something was made in. */
-interface Beginnings { books: string | null; goods: string | null; output: string | null; /** The first month a thing wears out in. */ wear: string | null; /** The first month with something in currency. */ rates: string | null; /** The first month customs or carriage made goods dearer in. */ landed: string | null }
+interface Beginnings { books: string | null; goods: string | null; output: string | null; /** The first month a thing wears out in. */ wear: string | null; /** The first month with something in currency. */ rates: string | null; /** The first month customs or carriage made goods dearer in. */ landed: string | null; /** The first month whose result is carried to 801 (card 047l). */ profit: string | null }
 async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promise<Beginnings> {
+  const profit: { from: Date } | null = await db.erpProfitSetting.findFirst({ where: { organizationId: orgId, legalEntityId }, select: { from: true } })
   const [[row], costFrom] = (await Promise.all([
     db.$queryRaw`
       SELECT (SELECT to_char(MIN(CASE WHEN d."kind" IN ('opening', 'opening_balance', 'settlement') OR d."kind" = ${ASSET_IN_KIND} AND d."operation" = 'owned' THEN d."date" + interval '1 day' ELSE d."date" END), 'YYYY-MM') FROM "erp_documents" d
@@ -144,12 +152,12 @@ async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promi
   ])) as [Beginnings[], string | null]
   const cost = costFrom?.slice(0, 7) ?? null
   const costed = (month: string | null) => (month && cost ? (month > cost ? month : cost) : null)
-  return { books: row.books, goods: costed(row.goods), output: costed(row.output), wear: row.wear, rates: row.rates, landed: costed(row.landed) }
+  return { books: row.books, goods: costed(row.goods), output: costed(row.output), wear: row.wear, rates: row.rates, landed: costed(row.landed), profit: profit?.from.toISOString().slice(0, 7) ?? null }
 }
 
 const makes = (month: string, begins: Pick<Beginnings, "output">) => begins.output !== null && begins.output <= month
 /** What the list of a month is made of: there is no adjustment of goods where no goods are (rule D-5.3), and nothing to count where nothing is made (rule D-5.16). */
-const listOf = (month: string, begins: Beginnings): MonthOperation[] => MONTH_OPERATIONS.filter((one) => (one === "repost" ? true : one === "output_cost" ? makes(month, begins) : one === "wear" ? begins.wear !== null && begins.wear <= month : one === "rates" ? begins.rates !== null && begins.rates <= month : begins.goods !== null && begins.goods <= month))
+const listOf = (month: string, begins: Beginnings): MonthOperation[] => MONTH_OPERATIONS.filter((one) => (one === "repost" ? true : one === "output_cost" ? makes(month, begins) : one === "wear" ? begins.wear !== null && begins.wear <= month : one === "rates" ? begins.rates !== null && begins.rates <= month : one === "profit" ? begins.profit !== null && begins.profit <= month : begins.goods !== null && begins.goods <= month))
 
 function operationsOf(month: string, begins: Beginnings, kept: readonly KeptRow[], clock: (at: Date) => string): MonthOperationRow[] {
   return listOf(month, begins).map((operation) => {
@@ -193,7 +201,7 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
     months: around.map((one) => ({ month: one, state: one === month ? state : stateIn(one) })),
-    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, compared: state === "done" ? await isMonthSigned(orgId, entity, month) : null, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
+    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, compared: state === "done" ? await isMonthSigned(orgId, entity, month) : null, operations, countsProfit: listOf(month, begins).includes("profit"), checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
   }
@@ -278,6 +286,7 @@ export async function closeMonth(orgId: string, by: Closer, asked: { legalEntity
   const want = { legalEntityId: asked.legalEntityId, month: asked.month, operation: asked.operation ?? null }
   await checkPlace(orgId, want)
   if (!want.operation || want.operation === "rates") await askRates(orgId, want)
+  await ensureAccountRules(orgId)
   const run = await inTransaction((tx: Tx) => openRun(tx, orgId, by, want))
   let { after: cursor, problems, written, done } = run
   let left = 0
@@ -325,7 +334,7 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
     const [kept, begins] = [await keptOf(tx, orgId, asked.legalEntityId), await beginningsOf(tx, orgId, asked.legalEntityId)]
     const months = monthsBetween(begins.books && begins.books < through ? begins.books : through, through)
     const names: string[] = [], documents: { id: string; number: string; month: string }[] = []
-    let failures = 0
+    let failures = 0, wrote = false
     for (const month of months) {
       // What an earlier part of this very closing has carried out stays as it came out: refused documents of it are not «done» because this part met none.
       if (kept.some((one) => one.month === month && one.executedAt >= stands.startedAt)) continue
@@ -333,6 +342,9 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
       const todo = list.map((one) => one.operation)
       // What wore out in the workshop is a cost of what it made: the wear written anew asks for the output cost anew, in the same press.
       if (!asked.operation && todo.includes("wear") && makes(month, begins) && !todo.includes("output_cost")) todo.push("output_cost")
+      // The result stands on every operation before it, and the tax of a month on the months before: what this press has written anew asks for it in the same press.
+      if (!asked.operation && !todo.includes("profit") && listOf(month, begins).includes("profit") && (todo.length > 0 || (wrote && (await profitToRepeat(tx, orgId, asked.legalEntityId, [month])).size > 0))) todo.push("profit")
+      wrote ||= todo.length > 0
       for (const operation of todo) {
         const document = operation === "repost" ? null : await documentOf(tx, orgId, by.id, asked.legalEntityId, month, operation)
         if (document) documents.push({ ...document, month })
@@ -340,6 +352,7 @@ async function finish(orgId: string, by: Closer, asked: { legalEntityId: string;
           ? (await bringOutputCost(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((one) => ({ id: one.id, kind: PRODUCTION_KIND, number: "", name: one.name, date: lastDayOf(month), code: one.code })) : []
         if (operation === "rates" && document) failed.push(...(await bringRates(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))).map((currency): MonthProblem => ({ id: document.id, kind: MONTH_OPERATION_KIND, number: "", name: currency, date: lastDayOf(month), code: "RATE_NEEDED" })))
         if (operation === "cost_adjustment" && document) await bringLateShares(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))
+        if (operation === "profit" && document) await bringProfit(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))
         if (operation === "wear" && document) await bringWear(tx, orgId, by.id, document.id, { legalEntityId: asked.legalEntityId, month }, clock(new Date()))
         failures += failed.length
         await tx.$executeRaw`
@@ -390,9 +403,12 @@ async function checkPlace(orgId: string, asked: { legalEntityId: string; month: 
   const before = asked.operation === "repost" ? undefined : list.slice(0, list.findIndex((one) => one.operation === asked.operation)).find((one) => one.state !== "done")
   if (before) throw new ErpRefusal("MONTH_ORDER", 409, { operation: before.operation })
   // What a month made costs what its materials cost, and those come from the months before it: they are closed first (rules D-5.6, D-5.16).
-  if (asked.operation !== "output_cost") return
-  const open = statesThrough(monthBy(asked.month, -1), begins, kept, clock).find((one) => one.month < asked.month && waits(one.state) && makes(one.month, begins))
-  if (open) throw new ErpRefusal("MONTH_ORDER", 409, { operation: "output_cost", month: open.month })
+  // So is the tax: it is the one of the year less what the months before have counted (rule D-15.3).
+  if (asked.operation !== "output_cost" && asked.operation !== "profit") return
+  const { operation } = asked
+  const open = operation === "profit" ? monthsBetween(begins.profit ?? asked.month, monthBy(asked.month, -1)).find((month) => operationsOf(month, begins, kept, clock).some((one) => one.operation === "profit" && waits(one.state)))
+    : statesThrough(monthBy(asked.month, -1), begins, kept, clock).find((one) => one.month < asked.month && waits(one.state) && makes(one.month, begins))?.month
+  if (open) throw new ErpRefusal("MONTH_ORDER", 409, { operation, month: open })
 }
 
 // «Отменить операцию»
@@ -423,6 +439,8 @@ export async function cancelIn(tx: Tx, orgId: string, by: Closer, asked: { legal
   if (adjusted) await takeBackLateShares(tx, orgId, by.id, adjusted, { month: asked.month }, (await organizationClock(orgId))(new Date()))
   const worn = rows.find((row) => row.operation === "wear")?.documentId
   if (worn) await takeBackWear(tx, orgId, by.id, worn, { month: asked.month }, (await organizationClock(orgId))(new Date()))
+  const carried = rows.find((row) => row.operation === "profit")?.documentId
+  if (carried) await takeBackProfit(tx, orgId, by.id, carried, { month: asked.month }, (await organizationClock(orgId))(new Date()))
   const brought = rows.find((row) => row.operation === "rates")?.documentId
   if (brought) await takeBackRates(tx, orgId, by.id, brought, { month: asked.month }, (await organizationClock(orgId))(new Date()))
   if (ids.length) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: { in: ids } }, data: { state: "draft", updatedAt: new Date() } })

@@ -28084,7 +28084,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment | wear | output_cost
+  /// repost | cost_adjustment | wear | rates | output_cost | profit
   operation      String
   /// done | failed | cancelled
   state          String
@@ -28098,6 +28098,42 @@ model ErpMonthOperation {
 
   @@id([organizationId, legalEntityId, month, operation])
   @@map("erp_month_operations")
+}
+
+/// «Считать прибыль и налог» of an organization of the books (ERP card 047l, src/lib/erp/profit-store.ts).
+model ErpProfitSetting {
+  organizationId String
+  legalEntityId  String
+  /// The first month whose result goes to 801.
+  from           DateTime @db.Date
+  /// Year → per cent.
+  rates          Json     @default("{}")
+  /// Where December carries the profit: 342 | 343 | 341.
+  retained       String   @default("342")
+  /// Of the year the books began in, before them.
+  earlierProfit  Decimal  @default(0) @db.Decimal(18, 2)
+  earlierTax     Decimal  @default(0) @db.Decimal(18, 2)
+  setById        String   @default("")
+  setByName      String   @default("")
+  updatedAt      DateTime @default(now())
+
+  @@id([organizationId, legalEntityId])
+  @@map("erp_profit_settings")
+}
+
+/// What does not lower the profit tax, and the losses of earlier years, of a month (ERP card 047l).
+model ErpProfitNote {
+  organizationId String
+  legalEntityId  String
+  month          DateTime @db.Date
+  notDeducted    Decimal  @default(0) @db.Decimal(18, 2)
+  losses         Decimal  @default(0) @db.Decimal(18, 2)
+  setById        String   @default("")
+  setByName      String   @default("")
+  updatedAt      DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, month])
+  @@map("erp_profit_notes")
 }
 
 /// The closing that is going on: one of an organization at a time (ERP card 044).
