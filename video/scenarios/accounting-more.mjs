@@ -180,9 +180,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.28); await type(p, h, tid("sum-of-fee"), "100", 0.42); await h.holdUntil(0.5); await type(p, h, tid("duty-percent"), "15", 0.6); await waitFor(p, tid("take-duty")); await h.holdUntil(0.7); await press(p, h, tid("take-duty")); await h.holdUntil(0.95); },
       },
       {
-        voice: v("Sərhəddə ödədiyiniz ƏDV qiymətə girmir: proqram onu elə bu ayın ƏDV-sindən çıxacaq. Sağda isə kiloqramın yeni qiyməti görünür. Təsdiqləyirik.",
-          "НДС, уплаченный на границе, в цену не входит: программа вычтет его из НДС этого же месяца. А справа видно, сколько теперь стоит килограмм. Подтверждаем.",
-          "The VAT you paid at the border does not go into the price: the program takes it off this month's VAT. On the right you see what a kilo costs now. We confirm."),
+        voice: v("Sərhəddə ödədiyiniz ƏDV qiymətə girmir: proqram onu elə bu ayın ƏDV-sindən çıxacaq. Sağda isə kiloqramın yeni qiyməti görünür. «Qiymətə əlavə et» basırıq.",
+          "НДС, уплаченный на границе, в цену не входит: программа вычтет его из НДС этого же месяца. А справа видно, сколько теперь стоит килограмм. Нажимаем «Добавить в цену».",
+          "The VAT you paid at the border does not go into the price: the program takes it off this month's VAT. On the right you see what a kilo costs now. Press “Add to the price”."),
         do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, tid("take-vat")); await h.holdUntil(0.5); await show(p, h, tid("paper-goods")); await h.holdUntil(0.92); await press(p, h, tid("paper-post")); await waitFor(p, tid("paper-state")); },
       },
       {
@@ -305,9 +305,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, tid("erp-vat-apply")); await h.holdUntil(0.84); await press(p, h, tid("erp-vat-ok")); await h.holdUntil(0.97); },
       },
       {
-        voice: v("Yoxlayaq. Mal qəbul edirik: qəhvə, qaimədə ƏDV ayrıca yazılıb. Son addımda baxın: ƏDV malın qiymətinə daxildir. Yüz manatlıq mal anbara yüz on səkkiz manatla girir. Təsdiqləyirik.",
-          "Проверим. Принимаем товар: кофе, в накладной НДС стоит отдельно. Посмотрите на последнем шаге: НДС входит в цену товара. То, что стоит сто манатов, приходит на склад по сто восемнадцать. Подтверждаем.",
-          "Let us check. We receive goods: coffee, and the invoice shows VAT apart. Look at the last step: the VAT goes into the price of the goods. What costs a hundred manats comes into stock at one hundred and eighteen. We confirm."),
+        voice: v("Yoxlayaq. Mal qəbul edirik: qəhvə, qaimədə ƏDV ayrıca yazılıb. Son addımda baxın: ƏDV malın qiymətinə daxildir. Yüz manatlıq mal anbara yüz on səkkiz manatla girir. «Keçir» basırıq.",
+          "Проверим. Принимаем товар: кофе, в накладной НДС стоит отдельно. Посмотрите на последнем шаге: НДС входит в цену товара. То, что стоит сто манатов, приходит на склад по сто восемнадцать. Нажимаем «Провести».",
+          "Let us check. We receive goods: coffee, and the invoice shows VAT apart. Look at the last step: the VAT goes into the price of the goods. What costs a hundred manats comes into stock at one hundred and eighteen. Press “Post”."),
         do: async (p, l, h) => { await go(p, "/warehouse/receipts/new", `${tid("usual-parties")} button`); await press(p, h, `${tid("usual-parties")} button:has-text('Kofe')`); await press(p, h, tid("step-next")); await waitFor(p, `${tid("goods-cards")} button`); await h.holdUntil(0.3); await press(p, h, `${tid("goods-cards")} button:has-text('Qəhvə dənəli')`); await h.holdUntil(0.44); await press(p, h, tid("step-next")); await waitFor(p, tid("vat-in-cost")); await show(p, h, tid("vat-in-cost")); await h.holdUntil(0.94); await press(p, h, tid("step-post")); await waitFor(p, tid("document-done")); },
       },
       {
