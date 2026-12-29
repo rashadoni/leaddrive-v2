@@ -48,7 +48,7 @@ export default function LeaderboardHelpEn() {
         </dl>
       </HelpSection>
 
-      <HelpCallout kind="tip">{"One task done on time is not first place yet: a place is given from three pieces of work."}</HelpCallout>
+      <HelpCallout kind="tip">{"One task done on time is not first place yet: a place is given from three pieces of work. People with the same percent share a place."}</HelpCallout>
       <HelpCallout kind="warning">{"An administrator changes the weights and the limits of the statuses in Settings → KPI Arena Config."}</HelpCallout>
     </div>
   )

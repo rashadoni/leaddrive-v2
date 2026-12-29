@@ -69,9 +69,22 @@ describe("KPI Arena", () => {
     await show()
     const lane = find("[data-person='Aysel Quliyeva']")
     expect(text(lane)).toContain("35 400 / 30 000 ₼")
-    expect(text(lane)).toContain("Hədəfi keçib")
+    expect(text(lane)).toContain("Hədəfə çatıb")
     expect(lane.querySelector("[data-testid='stood']")).not.toBeNull()
     expect(find("[data-person='Rauf Məmmədov']").querySelector("[data-testid='stood']")).toBeNull()
+  })
+  it("the same percent is one place, and at nought nobody is ahead", async () => {
+    answers = { sales: { ...SALES, agents: [seller(1, "Anar", 100, 100), seller(1, "Günel", 100, 100), seller(3, "Kamran", 60, 50)] }, tickets: board("tickets", { agents: [seller(1, "Aysu", 0, null, "critical"), seller(1, "Elnur", 0, null, "critical")] }) }
+    await show()
+    const hero = text(find("[data-testid='arena-hero']"))
+    expect(hero).toContain("Birinci yerdə 2 nəfərdir: planın 100%-i")
+    expect(hero.match(/1-ci yer/g)).toHaveLength(2)
+    expect(hero).toContain("3-cü yer")
+    expect(text(find("[data-group='sales']"))).toContain("öndə 2 nəfər, 100%")
+    expect(text(find("[data-group='tickets']"))).toContain("hələ hamı 0%-dədir")
+    await press(find("[data-group='tickets']"))
+    expect(text(find("[data-testid='arena-hero']"))).toContain("Bu dövrdə hələ heç kim irəliləməyib")
+    expect(find("[data-testid='arena-hero'] ol")).toBeNull()
   })
   it("nothing to measure is a reason, never a zero", async () => {
     await show()

@@ -11,7 +11,7 @@ import { CheckSquare, FolderKanban, Headphones, MapPin, RotateCw, TrendingUp, ty
 import { HelpButton } from "@/components/help/help-button"
 import { ArenaLiveBubbles } from "@/components/leaderboard/bubbles"
 import { ArenaHero } from "@/components/leaderboard/hero"
-import { firstName, percent } from "@/components/leaderboard/look"
+import { firstName, leadersOf, percent } from "@/components/leaderboard/look"
 import { PersonSheet } from "@/components/leaderboard/person-sheet"
 import { ArenaBubbles, ArenaRace } from "@/components/leaderboard/race"
 import { ArenaEmpty, ArenaWaiting } from "@/components/leaderboard/waiting"
@@ -30,8 +30,8 @@ const PICTURE: Record<LeaderboardGroup, { icon: LucideIcon; tone: string }> = {
   tasks: { icon: CheckSquare, tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
 }
 /** By «department:period»: an answer about other days never stands under these. */
-type Leaders = Record<string, { name: string; pct: number } | null>
-const leaderOf = ({ agents }: LeaderboardResult) => (agents[0] ? { name: agents[0].name, pct: agents[0].attainmentPct } : null)
+type Leaders = Record<string, { name: string; pct: number; count: number } | null>
+const leaderOf = ({ agents }: LeaderboardResult) => (agents[0] ? { name: agents[0].name, pct: agents[0].attainmentPct, count: leadersOf(agents).length } : null)
 
 const readJson = async <T,>(url: string): Promise<T> => {
   const response = await fetch(url)
@@ -97,7 +97,7 @@ export default function LeaderboardPage() {
   const again = () => { setFailed(null); if (groups) load(false); else loadGroups() }
   const open = (id: string) => setPicked({ board: asked, id })
   const agents = data?.agents ?? [], openId = picked?.board === asked ? picked.id : undefined, opened = agents.find((agent) => agent.id === openId) ?? null
-  const caption = (one: LeaderboardGroup) => { const leader = leaders[`${one}:${period}`]; return leader === undefined ? "\u00a0" : leader ? t("ahead", { name: firstName(leader.name), percent: percent(leader.pct) }) : t("noFigures") }
+  const caption = (one: LeaderboardGroup) => { const leader = leaders[`${one}:${period}`]; return leader === undefined ? "\u00a0" : !leader ? t("noFigures") : leader.count === 0 ? t("allAtStart") : leader.count > 1 ? t("aheadTogether", { count: leader.count, percent: percent(leader.pct) }) : t("ahead", { name: firstName(leader.name), percent: percent(leader.pct) }) }
   return (
     <div className="mx-auto max-w-[1280px]">
       <header className="mb-4 flex flex-wrap items-center gap-3">

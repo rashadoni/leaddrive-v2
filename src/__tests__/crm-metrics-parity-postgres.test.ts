@@ -248,6 +248,8 @@ function schemaWithoutVectors(): string {
       const task = (id: string, rest: object) => prisma.task.create({ data: { id, organizationId: ORG, title: id, assignedTo: ADMIN, createdBy: ADMIN, ...rest } as never })
       for (const id of ["a-1", "a-2", "a-3"]) await task(id, { status: "completed", dueDate: today, completedAt: today })
       await task("b-1", { status: "completed", dueDate: today, completedAt: today, assignedTo: BARE })
+      await prisma.user.create({ data: { id: "user-metrics-desk", organizationId: ORG, email: "desk@example.test", name: "Desk", passwordHash: "x", role: "support" } })
+      for (const [id, days] of [["c-1", 1], ["c-2", 1], ["c-3", -1]] as const) await prisma.ticket.create({ data: { id, organizationId: ORG, ticketNumber: id, subject: id, status: "closed", assignedTo: "user-metrics-desk", closedAt: today, slaDueAt: new Date(now.getTime() + days * DAY) } })
       await prisma.mtmAgent.createMany({ data: [{ id: "agent-a", organizationId: ORG, name: "Agent", role: "AGENT", status: "ACTIVE" }, { id: "agent-far", organizationId: OTHER, name: "Far agent", role: "AGENT", status: "ACTIVE" }] as never })
     })
 
@@ -268,7 +270,9 @@ function schemaWithoutVectors(): string {
       expect(tasks.agents).toMatchObject([{ id: ADMIN, attainmentPct: 100, parts: [{ done: 3, total: 3 }] }])
       expect(tasks.waiting).toMatchObject([{ id: BARE, reason: "few", count: 1 }])
       expect((await read("mtm")).waiting).toMatchObject([{ id: "agent-a", reason: "no_work" }])
-      for (const group of ["tickets", "projects"] as const) expect((await read(group)).agents).toEqual([])
+      expect((await read("projects")).agents).toEqual([])
+      // Closed without «solved» ever pressed: finished all the same, in the promised time.
+      expect((await read("tickets")).agents).toMatchObject([{ id: "user-metrics-desk", attainmentPct: 66.7, parts: [{ key: "sla", done: 2, total: 3 }] }])
     })
   })
 })

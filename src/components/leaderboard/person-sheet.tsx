@@ -55,7 +55,7 @@ function Person({ agent, group, period }: { agent: NormalizedAgent; group: Leade
         <div className="min-w-0"><SheetTitle className="break-words text-xl font-bold leading-tight">{agent.name}</SheetTitle><MoodTag agent={agent} className="mt-1" /></div>
       </div>
       <p className="mt-5 text-5xl font-extrabold leading-none tracking-tight tabular-nums">{percent(agent.attainmentPct)}</p>
-      <SheetDescription className="mt-1.5 text-sm">{t("placeOf", { n: agent.rank })}{by === null ? "" : ` · ${by === 0 ? t("same") : t(by > 0 ? "more" : "less_", { by: Math.abs(by), period })}`}</SheetDescription>
+      <SheetDescription className="mt-1.5 text-sm">{[Math.round(agent.attainmentPct) > 0 ? t("placeOf", { n: agent.rank }) : null, by === null ? null : by === 0 ? t("same") : t(by > 0 ? "more" : "less_", { by: Math.abs(by), period })].filter(Boolean).join(" · ")}</SheetDescription>
 
       <h3 className="mb-2 mt-6 font-bold">{t("from")}</h3>
       {agent.parts.map((part) => (

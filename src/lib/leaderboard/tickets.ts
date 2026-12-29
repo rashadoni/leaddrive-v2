@@ -2,6 +2,8 @@
  * The support board: of the requests with a promised time that were solved in these days or whose time ran out in them, how
  * many were solved in time. A company that promises no time is judged by how many of the requests that came were solved.
  *
+ * A request may be closed without «solved» ever being pressed: it is finished on the day it was closed.
+ *
  * Reopened and escalated requests are shown on the card and are not part of the percent.
  */
 import { prisma } from "@/lib/prisma"
@@ -20,6 +22,17 @@ export interface TicketRow {
   reopenCount: number
   createdAt: Date
 }
+
+export const finishedAt = (row: { resolvedAt: Date | null; closedAt: Date | null }) => row.resolvedAt ?? row.closedAt
+
+/** Finished in the window, or promised for it and not finished when it closed. */
+export const ticketWorkWhere = (window: ScoreWindow) => ({
+  OR: [
+    { resolvedAt: within(window) },
+    { resolvedAt: null, closedAt: within(window) },
+    { slaDueAt: within(window), OR: [{ resolvedAt: null, closedAt: null }, { resolvedAt: { gte: window.end } }, { resolvedAt: null, closedAt: { gte: window.end } }] },
+  ],
+})
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b), mid = Math.floor(sorted.length / 2)
@@ -68,9 +81,9 @@ export function buildTicketBoard(users: BoardPerson[], rows: TicketRow[], window
 export async function computeTicketsLeaderboard(orgId: string, window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
   const users: BoardPerson[] = await prisma.user.findMany({ where: { organizationId: orgId, role: "support", isActive: true }, select: { id: true, name: true, avatar: true } })
   if (users.length === 0) return { agents: [], waiting: [] }
-  const rows: TicketRow[] = await prisma.ticket.findMany({
-    where: { organizationId: orgId, assignedTo: { in: users.map((user) => user.id) }, OR: [{ resolvedAt: within(window) }, { createdAt: within(window) }, { slaDueAt: within(window), OR: [{ resolvedAt: null }, { resolvedAt: { gte: window.end } }] }] },
-    select: { assignedTo: true, resolvedAt: true, slaDueAt: true, firstResponseAt: true, satisfactionRating: true, handleTimeSeconds: true, escalationLevel: true, reopenCount: true, createdAt: true },
+  const rows: Array<TicketRow & { closedAt: Date | null }> = await prisma.ticket.findMany({
+    where: { organizationId: orgId, assignedTo: { in: users.map((user) => user.id) }, OR: [...ticketWorkWhere(window).OR, { createdAt: within(window) }] },
+    select: { assignedTo: true, resolvedAt: true, closedAt: true, slaDueAt: true, firstResponseAt: true, satisfactionRating: true, handleTimeSeconds: true, escalationLevel: true, reopenCount: true, createdAt: true },
   })
-  return buildTicketBoard(users, rows, window, thresholds)
+  return buildTicketBoard(users, rows.map((row) => ({ ...row, resolvedAt: finishedAt(row) })), window, thresholds)
 }
