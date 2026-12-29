@@ -46,6 +46,7 @@
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
 import personnelPapers from "./personnel-papers.mjs";
+import personnelWages from "./personnel-wages.mjs";
 import personnelHiring from "./personnel-hiring.mjs";
 import personnelStart from "./personnel-start.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
@@ -53,7 +54,10 @@ import inboxSections from "./inbox-sections.mjs";
 import finance from "./finance.mjs";
 import ownerMoney from "./owner-money.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
+import workshop from "./workshop.mjs";
+import shelf from "./shelf.mjs";
 import accounting from "./accounting.mjs";
+import accountingMore from "./accounting-more.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
@@ -1071,7 +1075,7 @@ export default {
   ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
-  ...personnelPapers, ...personnelHiring,
+  ...personnelPapers, ...personnelHiring, ...personnelWages,
   ...personnelStart,
   ...mcpConnect,
   ...merchandising,
@@ -1079,7 +1083,9 @@ export default {
   ...finance,
   ...ownerMoney,
   ...warehouseAccounting,
-  ...accounting,
+  ...workshop,
+  ...shelf,
+  ...accounting, ...accountingMore,
   ...eventsSurveys,
   ...personCards,
   ...inboxMaterials,

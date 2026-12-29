@@ -82,6 +82,9 @@ async function month() {
   const legalEntityId = (entity.legalEntity ?? entity.organization ?? entity).id;
   for (const [role, fullName, position] of [["director", "Məmmədova Aysel Rəşad qızı", "Direktor"], ["chief_accountant", "İbrahimov Vüsal Elçin oğlu", "Baş mühasib"]])
     await api("POST", `/api/v1/accounting/legal-entities/${legalEntityId}/signers`, { role, validFrom: "2026-12-01", fullName, position });
+  // The VAT of a sale is taken out of the income, as a trading company sets it: otherwise it stands on the customer's account twice, and a month closes with a mistake.
+  const { policy } = await api("GET", `/api/v1/accounting/legal-entities/${legalEntityId}/policy`);
+  await api("POST", `/api/v1/accounting/legal-entities/${legalEntityId}/policy`, { validFrom: policy.records[0].validFrom, seen: policy.seen, isNew: false, stockValuation: "fifo", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" });
 
   const folders = {};
   const items = {};
