@@ -1,0 +1,1413 @@
+{
+ "home": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   }
+  ],
+  "legalEntityId": "kofe",
+  "assets": [
+   {
+    "id": "van",
+    "number": "B100-000001",
+    "name": "Çatdırılma maşını",
+    "kind": "vehicle",
+    "place": "sales",
+    "percent": "30.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "Elçin Məmmədov",
+    "takenOn": "2025-01-15",
+    "cost": "75000.00",
+    "worn": "31640.63",
+    "left": "43359.37",
+    "next": "1445.31",
+    "gone": null
+   },
+   {
+    "id": "oven",
+    "number": "B100-000002",
+    "name": "Qəhvə qovurma sobası",
+    "kind": "machine",
+    "place": "making",
+    "percent": "20.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "",
+    "takenOn": "2025-01-15",
+    "cost": "18000.00",
+    "worn": "5995.00",
+    "left": "12005.00",
+    "next": "245.00",
+    "gone": null
+   },
+   {
+    "id": "mill",
+    "number": "B100-000001",
+    "name": "Üyüdən dəzgah",
+    "kind": "machine",
+    "place": "making",
+    "percent": "20.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "",
+    "takenOn": "2024-12-31",
+    "cost": "6000.00",
+    "worn": "2864.00",
+    "left": "3136.00",
+    "next": "64.00",
+    "gone": null
+   },
+   {
+    "id": "laptops",
+    "number": "B100-000001",
+    "name": "Noutbuk",
+    "kind": "computer",
+    "place": "office",
+    "percent": "20.00",
+    "method": "balance",
+    "quantity": "3.000",
+    "responsible": "",
+    "takenOn": "2026-03-05",
+    "cost": "5400.00",
+    "worn": "720.00",
+    "left": "4680.00",
+    "next": "90.00",
+    "gone": null
+   },
+   {
+    "id": "racks",
+    "number": "B100-000002",
+    "name": "Anbar rəfləri",
+    "kind": "other",
+    "place": "sales",
+    "percent": "20.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "",
+    "takenOn": "2024-12-31",
+    "cost": "4200.00",
+    "worn": "2004.80",
+    "left": "2195.20",
+    "next": "44.80",
+    "gone": null
+   }
+  ],
+  "gone": [
+   {
+    "id": "old",
+    "number": "B100-000003",
+    "name": "Köhnə furqon",
+    "kind": "vehicle",
+    "place": "sales",
+    "percent": "25.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "",
+    "takenOn": "2024-12-31",
+    "cost": "20000.00",
+    "worn": "13468.80",
+    "left": "6531.20",
+    "next": "0.00",
+    "gone": {
+     "reason": "sold",
+     "on": "2026-10-15"
+    }
+   },
+   {
+    "id": "printer",
+    "number": "B100-000004",
+    "name": "Ofis printeri",
+    "kind": "computer",
+    "place": "office",
+    "percent": "20.00",
+    "method": "balance",
+    "quantity": "1.000",
+    "responsible": "",
+    "takenOn": "2024-12-31",
+    "cost": "900.00",
+    "worn": "460.00",
+    "left": "440.00",
+    "next": "0.00",
+    "gone": {
+     "reason": "broken",
+     "on": "2026-05-20"
+    }
+   }
+  ],
+  "totals": {
+   "cost": "108600.00",
+   "worn": "43224.43",
+   "left": "65375.57"
+  },
+  "next": {
+   "month": "2026-12",
+   "amount": "1889.11"
+  },
+  "waiting": 2,
+  "mayWrite": true,
+  "today": "2026-12-29"
+ },
+ "choice": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   }
+  ],
+  "legalEntityId": "kofe",
+  "today": "2026-12-29",
+  "groups": [],
+  "openingOn": "2024-12-31",
+  "costFrom": "2024-01-01",
+  "offers": [
+   {
+    "itemId": "item-label",
+    "name": "Etiket printeri",
+    "equipment": true,
+    "warehouseId": "main",
+    "warehouseName": "Əsas anbar",
+    "quantity": "2.000",
+    "batches": [
+     {
+      "quantity": "2.000",
+      "amount": "900.00"
+     }
+    ]
+   },
+   {
+    "itemId": "item-pack",
+    "name": "Qablaşdırma dəzgahı",
+    "equipment": true,
+    "warehouseId": "main",
+    "warehouseName": "Əsas anbar",
+    "quantity": "1.000",
+    "batches": [
+     {
+      "quantity": "1.000",
+      "amount": "3200.00"
+     }
+    ]
+   }
+  ],
+  "accounts": [
+   {
+    "code": "202.03.1",
+    "name": "Əsas istehsalat"
+   },
+   {
+    "code": "711.04",
+    "name": "Kommersiya xərcləri kimi tanınan aktivlər üzrə amortizasiya xərcləri"
+   },
+   {
+    "code": "721.05",
+    "name": "İnzibati məqsədlərlə bağlı digər xərclər"
+   },
+   {
+    "code": "731.04",
+    "name": "Cərimələr və digər oxşar ödənişlər"
+   }
+  ],
+  "mayWrite": true
+ },
+ "van": {
+  "asset": {
+   "id": "van",
+   "number": "B100-000001",
+   "name": "Çatdırılma maşını",
+   "kind": "vehicle",
+   "place": "sales",
+   "percent": "30.00",
+   "method": "balance",
+   "quantity": "1.000",
+   "responsible": "Elçin Məmmədov",
+   "takenOn": "2025-01-15",
+   "cost": "75000.00",
+   "worn": "31640.63",
+   "left": "43359.37",
+   "next": "1445.31",
+   "gone": null,
+   "legalEntityId": "kofe",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "itemId": "item-van",
+   "itemGroupId": "",
+   "itemGroupName": "",
+   "accounts": {
+    "cost": "111.04",
+    "wear": "112.01.4",
+    "expense": "711.04"
+   },
+   "opened": "0.00",
+   "owned": false,
+   "years": [
+    {
+     "year": "2025",
+     "left": "57812.50",
+     "worn": "17187.50"
+    },
+    {
+     "year": "2026",
+     "left": "41914.06",
+     "worn": "15898.44"
+    },
+    {
+     "year": "2027",
+     "left": "29339.84",
+     "worn": "12574.22"
+    },
+    {
+     "year": "2028",
+     "left": "20537.89",
+     "worn": "8801.95"
+    },
+    {
+     "year": "2029",
+     "left": "14376.52",
+     "worn": "6161.37"
+    },
+    {
+     "year": "2030",
+     "left": "10063.56",
+     "worn": "4312.96"
+    }
+   ],
+   "starts": "2025-02",
+   "events": [
+    {
+     "what": "taken",
+     "on": "2025-01-15",
+     "amount": "75000.00",
+     "supplier": "Nümunə Texnika MMC",
+     "document": {
+      "id": "cmy7v5or80006flw6hectfcsl",
+      "kind": "receipt",
+      "number": "B100-000001"
+     }
+    },
+    {
+     "what": "terms",
+     "on": "2025-02-01",
+     "amount": "",
+     "percent": "25.00",
+     "method": "balance",
+     "place": "sales"
+    },
+    {
+     "what": "wear",
+     "on": "2025-12-31",
+     "amount": "17187.50",
+     "months": 11
+    },
+    {
+     "what": "terms",
+     "on": "2026-07-01",
+     "amount": "",
+     "percent": "30.00",
+     "method": "balance",
+     "place": "sales"
+    },
+    {
+     "what": "wear",
+     "on": "2026-11-30",
+     "amount": "14453.13",
+     "months": 11
+    }
+   ],
+   "terms": [
+    {
+     "from": "2025-02",
+     "method": "balance",
+     "percent": "25.00",
+     "place": "sales",
+     "costAccount": "711.04",
+     "itemGroupId": ""
+    },
+    {
+     "from": "2026-07",
+     "method": "balance",
+     "percent": "30.00",
+     "place": "sales",
+     "costAccount": "711.04",
+     "itemGroupId": ""
+    }
+   ],
+   "groups": [],
+   "warehouses": [
+    {
+     "id": "main",
+     "name": "Əsas anbar"
+    }
+   ],
+   "today": "2026-12-29",
+   "nextMonth": "2026-12",
+   "leftId": null,
+   "saleId": null,
+   "saleDone": false,
+   "mayTakeBack": false
+  },
+  "mayWrite": true
+ },
+ "oven": {
+  "asset": {
+   "id": "oven",
+   "number": "B100-000002",
+   "name": "Qəhvə qovurma sobası",
+   "kind": "machine",
+   "place": "making",
+   "percent": "20.00",
+   "method": "balance",
+   "quantity": "1.000",
+   "responsible": "",
+   "takenOn": "2025-01-15",
+   "cost": "18000.00",
+   "worn": "5995.00",
+   "left": "12005.00",
+   "next": "245.00",
+   "gone": null,
+   "legalEntityId": "kofe",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "itemId": "item-oven",
+   "itemGroupId": "",
+   "itemGroupName": "",
+   "accounts": {
+    "cost": "111.03",
+    "wear": "112.01.3",
+    "expense": "202.03.1"
+   },
+   "opened": "0.00",
+   "owned": false,
+   "years": [
+    {
+     "year": "2025",
+     "left": "14700.00",
+     "worn": "3300.00"
+    },
+    {
+     "year": "2026",
+     "left": "11760.00",
+     "worn": "2940.00"
+    },
+    {
+     "year": "2027",
+     "left": "9408.00",
+     "worn": "2352.00"
+    },
+    {
+     "year": "2028",
+     "left": "7526.40",
+     "worn": "1881.60"
+    },
+    {
+     "year": "2029",
+     "left": "6021.12",
+     "worn": "1505.28"
+    },
+    {
+     "year": "2030",
+     "left": "4816.90",
+     "worn": "1204.22"
+    }
+   ],
+   "starts": "2025-02",
+   "events": [
+    {
+     "what": "taken",
+     "on": "2025-01-15",
+     "amount": "18000.00",
+     "supplier": "Nümunə Texnika MMC",
+     "document": {
+      "id": "cmy7v5ov80007flw6f2ojgvwu",
+      "kind": "receipt",
+      "number": "B100-000002"
+     }
+    },
+    {
+     "what": "terms",
+     "on": "2025-02-01",
+     "amount": "",
+     "percent": "20.00",
+     "method": "balance",
+     "place": "making"
+    },
+    {
+     "what": "wear",
+     "on": "2025-12-31",
+     "amount": "3300.00",
+     "months": 11
+    },
+    {
+     "what": "wear",
+     "on": "2026-11-30",
+     "amount": "2695.00",
+     "months": 11
+    }
+   ],
+   "terms": [
+    {
+     "from": "2025-02",
+     "method": "balance",
+     "percent": "20.00",
+     "place": "making",
+     "costAccount": "202.03.1",
+     "itemGroupId": ""
+    }
+   ],
+   "groups": [],
+   "warehouses": [
+    {
+     "id": "main",
+     "name": "Əsas anbar"
+    }
+   ],
+   "today": "2026-12-29",
+   "nextMonth": "2026-12",
+   "leftId": null,
+   "saleId": null,
+   "saleDone": false,
+   "mayTakeBack": false
+  },
+  "mayWrite": true
+ },
+ "mill": {
+  "asset": {
+   "id": "mill",
+   "number": "B100-000001",
+   "name": "Üyüdən dəzgah",
+   "kind": "machine",
+   "place": "making",
+   "percent": "20.00",
+   "method": "balance",
+   "quantity": "1.000",
+   "responsible": "",
+   "takenOn": "2024-12-31",
+   "cost": "6000.00",
+   "worn": "2864.00",
+   "left": "3136.00",
+   "next": "64.00",
+   "gone": null,
+   "legalEntityId": "kofe",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "itemId": null,
+   "itemGroupId": "",
+   "itemGroupName": "",
+   "accounts": {
+    "cost": "111.03",
+    "wear": "112.01.3",
+    "expense": "202.03.1"
+   },
+   "opened": "1200.00",
+   "owned": true,
+   "years": [
+    {
+     "year": "2025",
+     "left": "3840.00",
+     "worn": "960.00"
+    },
+    {
+     "year": "2026",
+     "left": "3072.00",
+     "worn": "768.00"
+    },
+    {
+     "year": "2027",
+     "left": "2457.60",
+     "worn": "614.40"
+    },
+    {
+     "year": "2028",
+     "left": "1966.08",
+     "worn": "491.52"
+    },
+    {
+     "year": "2029",
+     "left": "1572.86",
+     "worn": "393.22"
+    },
+    {
+     "year": "2030",
+     "left": "1258.29",
+     "worn": "314.57"
+    }
+   ],
+   "starts": "2025-01",
+   "events": [
+    {
+     "what": "owned",
+     "on": "2024-12-31",
+     "amount": "6000.00",
+     "supplier": ""
+    },
+    {
+     "what": "terms",
+     "on": "2025-01-01",
+     "amount": "",
+     "percent": "20.00",
+     "method": "balance",
+     "place": "making"
+    },
+    {
+     "what": "wear",
+     "on": "2025-12-31",
+     "amount": "960.00",
+     "months": 12
+    },
+    {
+     "what": "wear",
+     "on": "2026-11-30",
+     "amount": "704.00",
+     "months": 11
+    }
+   ],
+   "terms": [
+    {
+     "from": "2025-01",
+     "method": "balance",
+     "percent": "20.00",
+     "place": "making",
+     "costAccount": "202.03.1",
+     "itemGroupId": ""
+    }
+   ],
+   "groups": [],
+   "warehouses": [
+    {
+     "id": "main",
+     "name": "Əsas anbar"
+    }
+   ],
+   "today": "2026-12-29",
+   "nextMonth": "2026-12",
+   "leftId": null,
+   "saleId": null,
+   "saleDone": false,
+   "mayTakeBack": false
+  },
+  "mayWrite": true
+ },
+ "old": {
+  "asset": {
+   "id": "old",
+   "number": "B100-000003",
+   "name": "Köhnə furqon",
+   "kind": "vehicle",
+   "place": "sales",
+   "percent": "25.00",
+   "method": "balance",
+   "quantity": "1.000",
+   "responsible": "",
+   "takenOn": "2024-12-31",
+   "cost": "20000.00",
+   "worn": "13468.80",
+   "left": "6531.20",
+   "next": "0.00",
+   "gone": {
+    "reason": "sold",
+    "on": "2026-10-15"
+   },
+   "legalEntityId": "kofe",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "itemId": "bb1a8584-5b38-4a1c-a311-ad99900d6b16",
+   "itemGroupId": "",
+   "itemGroupName": "",
+   "accounts": {
+    "cost": "111.04",
+    "wear": "112.01.4",
+    "expense": "711.04"
+   },
+   "opened": "9000.00",
+   "owned": true,
+   "years": [
+    {
+     "year": "2025",
+     "left": "8250.00",
+     "worn": "2750.00"
+    },
+    {
+     "year": "2026",
+     "left": "6531.20",
+     "worn": "1718.80"
+    }
+   ],
+   "starts": "2025-01",
+   "events": [
+    {
+     "what": "owned",
+     "on": "2024-12-31",
+     "amount": "20000.00",
+     "supplier": ""
+    },
+    {
+     "what": "terms",
+     "on": "2025-01-01",
+     "amount": "",
+     "percent": "25.00",
+     "method": "balance",
+     "place": "sales"
+    },
+    {
+     "what": "wear",
+     "on": "2025-12-31",
+     "amount": "2750.00",
+     "months": 12
+    },
+    {
+     "what": "wear",
+     "on": "2026-10-15",
+     "amount": "1718.80",
+     "months": 10
+    },
+    {
+     "what": "left",
+     "on": "2026-10-15",
+     "amount": "6531.20",
+     "reason": "sold",
+     "document": {
+      "id": "cmy7v5pgv000gflw6f4n1ja9j",
+      "kind": "asset_out",
+      "number": "B100-000002"
+     }
+    }
+   ],
+   "terms": [
+    {
+     "from": "2025-01",
+     "method": "balance",
+     "percent": "25.00",
+     "place": "sales",
+     "costAccount": "711.04",
+     "itemGroupId": ""
+    }
+   ],
+   "groups": [],
+   "warehouses": [
+    {
+     "id": "main",
+     "name": "Əsas anbar"
+    }
+   ],
+   "today": "2026-12-29",
+   "nextMonth": "2026-12",
+   "leftId": "cmy7v5pgv000gflw6f4n1ja9j",
+   "saleId": "cmy7v5piw000hflw6zykx8b85",
+   "saleDone": false,
+   "mayTakeBack": false
+  },
+  "mayWrite": true
+ },
+ "printer": {
+  "asset": {
+   "id": "printer",
+   "number": "B100-000004",
+   "name": "Ofis printeri",
+   "kind": "computer",
+   "place": "office",
+   "percent": "20.00",
+   "method": "balance",
+   "quantity": "1.000",
+   "responsible": "",
+   "takenOn": "2024-12-31",
+   "cost": "900.00",
+   "worn": "460.00",
+   "left": "440.00",
+   "next": "0.00",
+   "gone": {
+    "reason": "broken",
+    "on": "2026-05-20"
+   },
+   "legalEntityId": "kofe",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "itemId": null,
+   "itemGroupId": "",
+   "itemGroupName": "",
+   "accounts": {
+    "cost": "111.03",
+    "wear": "112.01.3",
+    "expense": "721.05"
+   },
+   "opened": "300.00",
+   "owned": true,
+   "years": [
+    {
+     "year": "2025",
+     "left": "480.00",
+     "worn": "120.00"
+    },
+    {
+     "year": "2026",
+     "left": "440.00",
+     "worn": "40.00"
+    }
+   ],
+   "starts": "2025-01",
+   "events": [
+    {
+     "what": "owned",
+     "on": "2024-12-31",
+     "amount": "900.00",
+     "supplier": ""
+    },
+    {
+     "what": "terms",
+     "on": "2025-01-01",
+     "amount": "",
+     "percent": "20.00",
+     "method": "balance",
+     "place": "office"
+    },
+    {
+     "what": "wear",
+     "on": "2025-12-31",
+     "amount": "120.00",
+     "months": 12
+    },
+    {
+     "what": "wear",
+     "on": "2026-05-20",
+     "amount": "40.00",
+     "months": 5
+    },
+    {
+     "what": "left",
+     "on": "2026-05-20",
+     "amount": "440.00",
+     "reason": "broken",
+     "document": {
+      "id": "cmy7v5pec000eflw6fg839950",
+      "kind": "asset_out",
+      "number": "B100-000001"
+     }
+    }
+   ],
+   "terms": [
+    {
+     "from": "2025-01",
+     "method": "balance",
+     "percent": "20.00",
+     "place": "office",
+     "costAccount": "721.05",
+     "itemGroupId": ""
+    }
+   ],
+   "groups": [],
+   "warehouses": [
+    {
+     "id": "main",
+     "name": "Əsas anbar"
+    }
+   ],
+   "today": "2026-12-29",
+   "nextMonth": "2026-12",
+   "leftId": "cmy7v5pec000eflw6fg839950",
+   "saleId": null,
+   "saleDone": false,
+   "mayTakeBack": false
+  },
+  "mayWrite": true
+ },
+ "december": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   }
+  ],
+  "legalEntityId": "kofe",
+  "month": "2026-12",
+  "months": {
+   "from": "2025-01",
+   "to": "2026-12"
+  },
+  "rows": [
+   {
+    "id": "van",
+    "name": "Çatdırılma maşını",
+    "kind": "vehicle",
+    "place": "sales",
+    "amount": "1445.31",
+    "itemGroupName": ""
+   },
+   {
+    "id": "oven",
+    "name": "Qəhvə qovurma sobası",
+    "kind": "machine",
+    "place": "making",
+    "amount": "245.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "laptops",
+    "name": "Noutbuk",
+    "kind": "computer",
+    "place": "office",
+    "amount": "90.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "mill",
+    "name": "Üyüdən dəzgah",
+    "kind": "machine",
+    "place": "making",
+    "amount": "64.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "racks",
+    "name": "Anbar rəfləri",
+    "kind": "other",
+    "place": "sales",
+    "amount": "44.80",
+    "itemGroupName": ""
+   }
+  ],
+  "total": "1889.11",
+  "places": [
+   {
+    "place": "making",
+    "amount": "309.00",
+    "names": [
+     "Qəhvə qovurma sobası",
+     "Üyüdən dəzgah"
+    ]
+   },
+   {
+    "place": "sales",
+    "amount": "1490.11",
+    "names": [
+     "Çatdırılma maşını",
+     "Anbar rəfləri"
+    ]
+   },
+   {
+    "place": "office",
+    "amount": "90.00",
+    "names": [
+     "Noutbuk"
+    ]
+   }
+  ],
+  "state": "waits",
+  "documentId": null,
+  "mayClose": true
+ },
+ "november": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   }
+  ],
+  "legalEntityId": "kofe",
+  "month": "2026-11",
+  "months": {
+   "from": "2025-01",
+   "to": "2026-12"
+  },
+  "rows": [
+   {
+    "id": "van",
+    "name": "Çatdırılma maşını",
+    "kind": "vehicle",
+    "place": "sales",
+    "amount": "1445.31",
+    "itemGroupName": ""
+   },
+   {
+    "id": "oven",
+    "name": "Qəhvə qovurma sobası",
+    "kind": "machine",
+    "place": "making",
+    "amount": "245.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "laptops",
+    "name": "Noutbuk",
+    "kind": "computer",
+    "place": "office",
+    "amount": "90.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "mill",
+    "name": "Üyüdən dəzgah",
+    "kind": "machine",
+    "place": "making",
+    "amount": "64.00",
+    "itemGroupName": ""
+   },
+   {
+    "id": "racks",
+    "name": "Anbar rəfləri",
+    "kind": "other",
+    "place": "sales",
+    "amount": "44.80",
+    "itemGroupName": ""
+   }
+  ],
+  "total": "1889.11",
+  "places": [
+   {
+    "place": "making",
+    "amount": "309.00",
+    "names": [
+     "Qəhvə qovurma sobası",
+     "Üyüdən dəzgah"
+    ]
+   },
+   {
+    "place": "sales",
+    "amount": "1490.11",
+    "names": [
+     "Çatdırılma maşını",
+     "Anbar rəfləri"
+    ]
+   },
+   {
+    "place": "office",
+    "amount": "90.00",
+    "names": [
+     "Noutbuk"
+    ]
+   }
+  ],
+  "state": "written",
+  "documentId": "cmy7v5qg9001rflw6c6dchojj",
+  "mayClose": true
+ },
+ "sheet": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   }
+  ],
+  "legalEntityId": "kofe",
+  "from": "2026-01",
+  "to": "2026-12",
+  "rows": [
+   {
+    "id": "mill",
+    "number": "B100-000001",
+    "name": "Üyüdən dəzgah",
+    "before": {
+     "cost": "6000.00",
+     "worn": "2160.00",
+     "left": "3840.00"
+    },
+    "came": "0.00",
+    "worn": "704.00",
+    "went": "0.00",
+    "wornOff": "0.00",
+    "after": {
+     "cost": "6000.00",
+     "worn": "2864.00",
+     "left": "3136.00"
+    }
+   },
+   {
+    "id": "van",
+    "number": "B100-000001",
+    "name": "Çatdırılma maşını",
+    "before": {
+     "cost": "75000.00",
+     "worn": "17187.50",
+     "left": "57812.50"
+    },
+    "came": "0.00",
+    "worn": "14453.13",
+    "went": "0.00",
+    "wornOff": "0.00",
+    "after": {
+     "cost": "75000.00",
+     "worn": "31640.63",
+     "left": "43359.37"
+    }
+   },
+   {
+    "id": "laptops",
+    "number": "B100-000001",
+    "name": "Noutbuk",
+    "before": {
+     "cost": "0.00",
+     "worn": "0.00",
+     "left": "0.00"
+    },
+    "came": "5400.00",
+    "worn": "720.00",
+    "went": "0.00",
+    "wornOff": "0.00",
+    "after": {
+     "cost": "5400.00",
+     "worn": "720.00",
+     "left": "4680.00"
+    }
+   },
+   {
+    "id": "racks",
+    "number": "B100-000002",
+    "name": "Anbar rəfləri",
+    "before": {
+     "cost": "4200.00",
+     "worn": "1512.00",
+     "left": "2688.00"
+    },
+    "came": "0.00",
+    "worn": "492.80",
+    "went": "0.00",
+    "wornOff": "0.00",
+    "after": {
+     "cost": "4200.00",
+     "worn": "2004.80",
+     "left": "2195.20"
+    }
+   },
+   {
+    "id": "oven",
+    "number": "B100-000002",
+    "name": "Qəhvə qovurma sobası",
+    "before": {
+     "cost": "18000.00",
+     "worn": "3300.00",
+     "left": "14700.00"
+    },
+    "came": "0.00",
+    "worn": "2695.00",
+    "went": "0.00",
+    "wornOff": "0.00",
+    "after": {
+     "cost": "18000.00",
+     "worn": "5995.00",
+     "left": "12005.00"
+    }
+   },
+   {
+    "id": "old",
+    "number": "B100-000003",
+    "name": "Köhnə furqon",
+    "before": {
+     "cost": "20000.00",
+     "worn": "11750.00",
+     "left": "8250.00"
+    },
+    "came": "0.00",
+    "worn": "1718.80",
+    "went": "20000.00",
+    "wornOff": "13468.80",
+    "after": {
+     "cost": "0.00",
+     "worn": "0.00",
+     "left": "0.00"
+    }
+   },
+   {
+    "id": "printer",
+    "number": "B100-000004",
+    "name": "Ofis printeri",
+    "before": {
+     "cost": "900.00",
+     "worn": "420.00",
+     "left": "480.00"
+    },
+    "came": "0.00",
+    "worn": "40.00",
+    "went": "900.00",
+    "wornOff": "460.00",
+    "after": {
+     "cost": "0.00",
+     "worn": "0.00",
+     "left": "0.00"
+    }
+   }
+  ],
+  "total": {
+   "before": {
+    "cost": "124100.00",
+    "worn": "36329.50",
+    "left": "87770.50"
+   },
+   "came": "5400.00",
+   "worn": "20823.73",
+   "went": "20900.00",
+   "wornOff": "13928.80",
+   "after": {
+    "cost": "108600.00",
+    "worn": "43224.43",
+    "left": "65375.57"
+   }
+  }
+ },
+ "empty": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   },
+   {
+    "id": "firm-7",
+    "name": "Firma 7"
+   }
+  ],
+  "legalEntityId": "firm-7",
+  "assets": [],
+  "gone": [],
+  "totals": {
+   "cost": "0.00",
+   "worn": "0.00",
+   "left": "0.00"
+  },
+  "next": {
+   "month": "2026-12",
+   "amount": "0.00"
+  },
+  "waiting": 0,
+  "mayWrite": true,
+  "today": "2026-12-29"
+ },
+ "emptyChoice": {
+  "legalEntities": [
+   {
+    "id": "kofe",
+    "name": "Nümunə Kofe MMC"
+   },
+   {
+    "id": "firm-7",
+    "name": "Firma 7"
+   }
+  ],
+  "legalEntityId": "firm-7",
+  "today": "2026-12-29",
+  "groups": [],
+  "openingOn": null,
+  "costFrom": "2024-01-01",
+  "offers": [],
+  "accounts": [
+   {
+    "code": "202.03.1",
+    "name": "Əsas istehsalat"
+   },
+   {
+    "code": "711.04",
+    "name": "Kommersiya xərcləri kimi tanınan aktivlər üzrə amortizasiya xərcləri"
+   },
+   {
+    "code": "721.05",
+    "name": "İnzibati məqsədlərlə bağlı digər xərclər"
+   },
+   {
+    "code": "731.04",
+    "name": "Cərimələr və digər oxşar ödənişlər"
+   }
+  ],
+  "mayWrite": true
+ },
+ "wear": {
+  "document": {
+   "id": "cmy7v5qg9001rflw6c6dchojj",
+   "kind": "month_operation",
+   "number": "B100-000022",
+   "date": "2026-11-30T23:59:59",
+   "legalEntityName": "Nümunə Kofe MMC",
+   "counterpartyName": "",
+   "reversed": null
+  },
+  "entries": [
+   {
+    "kind": "asset.wear",
+    "date": "2026-11-30T23:59:59",
+    "debit": {
+     "code": "202.03.1",
+     "name": "Əsas istehsalat",
+     "role": "counter",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "costItems",
+       "text": "Amortizasiya"
+      }
+     ]
+    },
+    "credit": {
+     "code": "112.01.3",
+     "name": "Maşın və avadanlıqlar üzrə yığılmış amortizasiya",
+     "role": "ownVat",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "fixedAssets",
+       "text": "Üyüdən dəzgah"
+      }
+     ]
+    },
+    "amount": "64.00"
+   },
+   {
+    "kind": "asset.wear",
+    "date": "2026-11-30T23:59:59",
+    "debit": {
+     "code": "711.04",
+     "name": "Kommersiya xərcləri kimi tanınan aktivlər üzrə amortizasiya xərcləri",
+     "role": "counter",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "costItems",
+       "text": "Amortizasiya"
+      }
+     ]
+    },
+    "credit": {
+     "code": "112.01.5",
+     "name": "Digər torpaq, tikili və avadanlıqlar üzrə yığılmış amortizasiya",
+     "role": "ownVat",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "fixedAssets",
+       "text": "Anbar rəfləri"
+      }
+     ]
+    },
+    "amount": "44.80"
+   },
+   {
+    "kind": "asset.wear",
+    "date": "2026-11-30T23:59:59",
+    "debit": {
+     "code": "711.04",
+     "name": "Kommersiya xərcləri kimi tanınan aktivlər üzrə amortizasiya xərcləri",
+     "role": "counter",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "costItems",
+       "text": "Amortizasiya"
+      }
+     ]
+    },
+    "credit": {
+     "code": "112.01.4",
+     "name": "Nəqliyyat vasitələri üzrə yığılmış amortizasiya",
+     "role": "ownVat",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "fixedAssets",
+       "text": "Çatdırılma maşını"
+      }
+     ]
+    },
+    "amount": "1445.31"
+   },
+   {
+    "kind": "asset.wear",
+    "date": "2026-11-30T23:59:59",
+    "debit": {
+     "code": "202.03.1",
+     "name": "Əsas istehsalat",
+     "role": "counter",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "costItems",
+       "text": "Amortizasiya"
+      }
+     ]
+    },
+    "credit": {
+     "code": "112.01.3",
+     "name": "Maşın və avadanlıqlar üzrə yığılmış amortizasiya",
+     "role": "ownVat",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "fixedAssets",
+       "text": "Qəhvə qovurma sobası"
+      }
+     ]
+    },
+    "amount": "245.00"
+   },
+   {
+    "kind": "asset.wear",
+    "date": "2026-11-30T23:59:59",
+    "debit": {
+     "code": "721.05",
+     "name": "İnzibati məqsədlərlə bağlı digər xərclər",
+     "role": "counter",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "costItems",
+       "text": "Amortizasiya"
+      }
+     ]
+    },
+    "credit": {
+     "code": "112.01.3",
+     "name": "Maşın və avadanlıqlar üzrə yığılmış amortizasiya",
+     "role": "ownVat",
+     "quantity": null,
+     "unit": "",
+     "about": [
+      {
+       "kind": "fixedAssets",
+       "text": "Noutbuk"
+      }
+     ]
+    },
+    "amount": "90.00"
+   }
+  ],
+  "owed": [],
+  "due": [],
+  "vatOffsets": [],
+  "saleVat": [],
+  "saleSettlements": [],
+  "vatPresented": []
+ },
+ "closing": [
+  {
+   "operation": "repost",
+   "state": "done",
+   "changedFrom": null,
+   "executedAt": "2026-12-29T02:43:27",
+   "authorName": "admin",
+   "document": null,
+   "problems": []
+  },
+  {
+   "operation": "cost_adjustment",
+   "state": "done",
+   "changedFrom": null,
+   "executedAt": "2026-12-29T02:43:27",
+   "authorName": "admin",
+   "document": {
+    "id": "cmy7v5qg1001qflw64j9gt0rg",
+    "number": "B100-000021"
+   },
+   "problems": []
+  },
+  {
+   "operation": "wear",
+   "state": "done",
+   "changedFrom": null,
+   "executedAt": "2026-12-29T02:43:27",
+   "authorName": "admin",
+   "document": {
+    "id": "cmy7v5qg9001rflw6c6dchojj",
+    "number": "B100-000022"
+   },
+   "problems": []
+  }
+ ]
+}

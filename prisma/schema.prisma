@@ -27682,6 +27682,9 @@ model ErpCashEntry {
   date           DateTime            @db.Timestamp(0)
   direction      String
   amount         Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])
@@ -27713,6 +27716,8 @@ model ErpPostingSettings {
   reserveDays        Int      @default(14)
   /// «Счёт оплачен — отложить самому» since this moment; null — off.
   reservePaidSince   DateTime?
+  /// «Не продавать дешевле закупки» (card 047g, rule B-637).
+  guardLoss          Boolean   @default(false)
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 
@@ -27813,6 +27818,11 @@ model ErpDocument {
   /// The second place of our own money (card 032): «Счёт получателя» of a transfer, the bank of a cash order. «Счёт дебета» of a
   /// payment without a debt stands in `costAccount`.
   otherBankAccountId String?
+  /// Card 047j: the currency of the document, the rate it stands at, whether a person wrote it, and its sum in currency; `amount` stays in manats.
+  currency       String    @default("AZN")
+  rate           Decimal   @default(1) @db.Decimal(18, 6)
+  rateByHand     Boolean   @default(false)
+  currencyAmount Decimal   @default(0) @db.Decimal(18, 2)
   /// The line of the bank's statement this payment is (card 034a); one line has one payment that is not marked (partial index of the migration).
   statementLineId String?
   /// Card 040a: the line of the deposit account's own statement — the VAT of this payment.
@@ -27836,6 +27846,8 @@ model ErpDocument {
   restoreVat     Boolean   @default(false)
   /// The order of the workshop a «Отчёт производства за смену» (card 047a) hands over; the key is in the migration.
   productionOrderId String?
+  /// The employee money is given to, or whose report it is (card 047i); the key is in the migration.
+  personId       String?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27877,6 +27889,9 @@ model ErpDocumentLine {
   amountBefore   Decimal? @db.Decimal(15, 2)
   vatBefore      Decimal? @db.Decimal(17, 4)
   totalBefore    Decimal? @db.Decimal(15, 2)
+  /// Of a receipt in currency (card 047j): the price and the sum as they were typed; `price` and `amount` are them in manats.
+  currencyPrice  Decimal? @db.Decimal(20, 6)
+  currencyAmount Decimal? @db.Decimal(18, 2)
   /// Of a production report (card 047a): "product" | "material" | "waste", the group its costs are gathered by, the product a material went into,
   /// how much of it the composition asks for, and the composition of a product.
   part           String?
@@ -27885,6 +27900,8 @@ model ErpDocumentLine {
   normQuantity   Decimal? @db.Decimal(15, 3)
   specId         String?
   specVersion    Int?
+  /// «Çek» of a line of «Avans hesabatı» (card 047i): the number of the receipt.
+  paper          String   @default("")
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
@@ -27901,6 +27918,8 @@ model ErpPaymentLine {
   /// «Вид оплаты»: "" until a person says it.
   vatKind        String  @default("")
   vatAmount      Decimal @default(0) @db.Decimal(18, 2)
+  /// Of a payment in currency (card 047j): what was typed; `amount` is it in manats.
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   /// "auto" | "document" | "none"
   repay          String  @default("auto")
   settlementDocumentId String?
@@ -28065,7 +28084,7 @@ model ErpMonthOperation {
   organizationId String
   legalEntityId  String
   month          DateTime @db.Date
-  /// repost | cost_adjustment | output_cost
+  /// repost | cost_adjustment | wear | output_cost
   operation      String
   /// done | failed | cancelled
   state          String
@@ -28075,6 +28094,7 @@ model ErpMonthOperation {
   authorId       String   @default("")
   authorName     String   @default("")
   executedAt     DateTime @default(now())
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, legalEntityId, month, operation])
   @@map("erp_month_operations")
@@ -28136,6 +28156,99 @@ model ErpUnfinishedWork {
 
   @@id([organizationId, legalEntityId, month, account, itemGroupId])
   @@map("erp_unfinished_work")
+}
+
+/// «Оборудование» (ERP card 047h): a thing the company works with. The id is of the document that took it into the books; what it costs is what that document wrote.
+model ErpAsset {
+  organizationId String
+  id             String
+  legalEntityId  String
+  name           String
+  /// machine | vehicle | computer | building | other
+  kind           String
+  responsible    String   @default("")
+  itemId         String?
+  quantity       Decimal  @default(1) @db.Decimal(15, 3)
+  cost           Decimal  @default(0) @db.Decimal(18, 2)
+  openedWear     Decimal  @default(0) @db.Decimal(18, 2)
+  costAccount    String
+  wearAccount    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId], map: "erp_assets_legal_entity_idx")
+  @@map("erp_assets")
+}
+
+/// The rate of a day for one unit in manats (ERP card 047j): "bank" — of the Central Bank, "hand" — a person wrote it.
+model ErpCurrencyRate {
+  organizationId String
+  currency       String
+  day            DateTime @db.Date
+  rate           Decimal  @db.Decimal(18, 6)
+  source         String   @default("bank")
+  authorId       String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, currency, day])
+  @@map("erp_currency_rates")
+}
+
+/// «Физические лица» (card 047i): who may be given money of the company. One name once (index of the migration).
+model ErpPerson {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  userId         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@map("erp_people")
+}
+
+/// What an employee spent beside the goods (card 047i): "expense" — and what for; "supplier" — a debt of ours he paid. The goods stand in erp_document_lines.
+model ErpReportLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  part           String
+  /// fuel | transport | hotel | food | office | repair | other
+  spentOn        String  @default("")
+  name           String  @default("")
+  paper          String  @default("")
+  amount         Decimal @db.Decimal(18, 2)
+  vatRate        String  @default("none")
+  vat            Decimal @default(0) @db.Decimal(18, 2)
+  costAccount    String?
+  costItemId     String?
+  counterpartyId String?
+  contractId     String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_report_lines")
+}
+
+/// How the thing wears out and whose expense that is, from a month on (ERP card 047h).
+model ErpAssetTerm {
+  organizationId String
+  assetId        String
+  fromMonth      DateTime @db.Date
+  /// balance | linear
+  method         String
+  percent        Decimal  @db.Decimal(5, 2)
+  /// making | office | sales
+  place          String
+  costAccount    String
+  itemGroupId    String   @default("")
+  authorId       String   @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, assetId, fromMonth])
+  @@map("erp_asset_terms")
 }
 
 /// «Сдано» of the VAT return of a month (ERP cards 047, 048): the first day of the month, the day it was sent, its sum.
@@ -28592,6 +28705,80 @@ model ErpReservationTake {
   @@map("erp_reservation_takes")
 }
 
+/// «Цены: опт и розница» (ERP card 047g, src/lib/erp/prices.ts). A kind of a sale price; "retail" is the CRM product's own price.
+model ErpPriceKind {
+  organizationId String
+  id             String    @default(cuid())
+  name           String    @default("")
+  /// "retail" — below the retail price, "purchase" — above the last purchase, "hand".
+  basis          String
+  percent        Decimal   @default(0) @db.Decimal(5, 2)
+  step           Decimal   @default(0.01) @db.Decimal(5, 2)
+  position       Int       @default(0)
+  closedAt       DateTime?
+  createdById    String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@map("erp_price_kinds")
+}
+
+/// «Новые цены»: one press, from one day.
+model ErpPriceChange {
+  organizationId String
+  id             String    @default(cuid())
+  kindId         String
+  fromOn         DateTime  @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+  /// The retail prices were written into the products.
+  appliedAt      DateTime?
+  canceledAt     DateTime?
+  canceledById   String?
+
+  @@id([organizationId, id])
+  @@map("erp_price_changes")
+}
+
+model ErpPrice {
+  organizationId String
+  changeId       String
+  itemId         String
+  /// Empty — the rule of the kind counts again.
+  price          Decimal? @db.Decimal(15, 2)
+  was            Decimal? @db.Decimal(15, 2)
+
+  @@id([organizationId, changeId, itemId])
+  @@index([organizationId, itemId], map: "erp_prices_item_idx")
+  @@map("erp_prices")
+}
+
+/// What the goods were bought for when their price was last looked at.
+model ErpPriceLook {
+  organizationId String
+  itemId         String
+  purchase       Decimal  @db.Decimal(15, 2)
+  lookedAt       DateTime @default(now())
+  lookedById     String   @default("")
+
+  @@id([organizationId, itemId])
+  @@map("erp_price_looks")
+}
+
+/// At which kind of price a customer buys; no row — at the retail one.
+model ErpCustomerPrice {
+  organizationId String
+  counterpartyId String
+  kindId         String
+  sinceAt        DateTime @default(now())
+  authorId       String   @default("")
+
+  @@id([organizationId, counterpartyId])
+  @@index([organizationId, kindId], map: "erp_customer_prices_kind_idx")
+  @@map("erp_customer_prices")
+}
+
 /// «Настройка поддержания запасов» of an item (ERP card 047c, rules B-601, B-608): what a person said instead of the count. No row — the program counts by
 /// itself. How long the goods travel is `product_costs.leadTimeDays`: one word for the warehouse and for purchasing.
 model ErpItemSupply {
@@ -28654,6 +28841,8 @@ model ErpContract {
   signed         Boolean  @default(false)
   /// «Без договора».
   without        Boolean  @default(false)
+  /// Of a supplier abroad (card 047j): its documents, debts and payments are in it.
+  currency       String   @default("AZN")
   /// «Ödəniş müddəti təyin edilib» and its days (card 031, rule A-28a).
   dueSet         Boolean  @default(false)
   dueDays        Int      @default(0)
@@ -28678,6 +28867,9 @@ model ErpFact {
   kind           String
   date           DateTime            @db.Timestamp(0)
   amount         Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   itemId         String?
   /// The account the document or the policy of its month names, "" — the rules of accounts say it (card 026).
   account        String              @default("")
@@ -28790,6 +28982,9 @@ model ErpSettlement {
   debtKind             String
   date                 DateTime            @db.Timestamp(0)
   amount               Decimal             @db.Decimal(18, 2)
+  /// "" — manats; a difference of rates has a currency and none of it (card 047j).
+  currency       String  @default("")
+  currencyAmount Decimal @default(0) @db.Decimal(18, 2)
   txid                 Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

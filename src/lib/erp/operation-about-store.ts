@@ -19,18 +19,22 @@ export interface AboutChoice { id?: string; text: string; document?: AboutDocume
 
 /** Which documents a kind of analytics is about. */
 const DOCUMENTS: Partial<Record<ListedAbout, readonly BookKind[]>> = {
-  batches: ["receipt", "surplus", "opening", "production"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", "settlement", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+  batches: ["receipt", "surplus", "opening", "production", "asset_out", "expense_report"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", "settlement", "expense_report", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
 }
 /**
  * «Банковские счета» and «Статьи движения денежных средств» have a list since card 031, and the payments name them by it. A
  * person may still write a word of their own, as before: a value without an id stays the word it is.
  */
-const OWN_LISTS = ["bankAccounts", "cashFlowItems"] as const
+const OWN_LISTS = ["bankAccounts", "cashFlowItems", "fixedAssets", "employees"] as const
 type OwnList = (typeof OWN_LISTS)[number]
 const isOwnList = (kind: string): kind is OwnList => (OWN_LISTS as readonly string[]).includes(kind)
 async function ownListOf(orgId: string, kind: OwnList, ids?: readonly string[], legalEntityId?: string): Promise<AboutChoice[]> {
   const where = { organizationId: orgId, ...(ids ? { id: { in: [...ids] } } : {}) }
   if (kind === "cashFlowItems") return ((await prisma.erpCashFlowItem.findMany({ where, ...byName })) as Named[]).map(({ id, name }) => ({ id, text: name }))
+  // The things the company works with (card 047h).
+  if (kind === "fixedAssets") return ((await prisma.erpAsset.findMany({ where: { ...where, ...(legalEntityId && !ids ? { legalEntityId } : {}) }, ...byName })) as Named[]).map(({ id, name }) => ({ id, text: name }))
+  // Who may be given money of the company (card 047i).
+  if (kind === "employees") return ((await prisma.erpPerson.findMany({ where, ...byName })) as Named[]).map(({ id, name }) => ({ id, text: name }))
   return bankAccountNames(orgId, { ids, legalEntityId, most: MOST })
 }
 const SHOWN = 30

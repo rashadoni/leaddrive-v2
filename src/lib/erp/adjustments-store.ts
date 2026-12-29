@@ -10,6 +10,7 @@ import {
   type Adjustment, type AdjustmentCommand, type AdjustmentInput, type AdjustmentLine, type AdjustmentPart, type Side,
 } from "@/lib/erp/adjustments"
 import { readContracts } from "@/lib/erp/contracts-store"
+import { isForeign } from "@/lib/erp/currency"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { ADJUSTMENT_KIND, type DocumentState } from "@/lib/erp/documents"
@@ -215,6 +216,8 @@ async function checked(orgId: string, input: AdjustmentInput): Promise<{ costAcc
   ])
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   if (counterpartyId && !party) throw new ErpRefusal("COUNTERPARTY_NOT_FOUND", 404, { field: "counterpartyId" })
+  const foreign = contracts.find((one) => isForeign(one.currency))
+  if (foreign) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "lines", currency: foreign.currency })
   const ours = new Set(contracts.filter((one) => one.legalEntityId === legalEntityId && one.counterpartyId === counterpartyId).map((one) => one.id))
   const wrong = lines.findIndex((line) => !ours.has(line.contractId) || !documents.has(line.settlementDocumentId) || documents.get(line.settlementDocumentId)?.kind === "supplier_return")
   if (wrong >= 0) throw new ErpRefusal("SETTLEMENT_DOCUMENT_NOT_FOUND", 404, { line: wrong + 1 })

@@ -18,14 +18,14 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10)
 const dbDay = (day: string) => new Date(`${day}T00:00:00.000Z`)
 
 export interface ActQuery { legalEntityId: string; counterpartyId: string; contractId: string | null; side: ActSide | null; dateFrom: string; dateTo: string }
-/** «Заполнить»: what stood before the period, and the documents that moved it, in the order of their days. */
+/** The act is in manats: what is owed in another currency is not in it (card 047j). «Заполнить»: what stood before the period, and the documents that moved it, in the order of their days. */
 export async function fillAct(orgId: string, asked: ActQuery): Promise<{ opening: string; lines: ActLine[] }> {
   const rows = (await prisma.$queryRaw`
     SELECT s."documentId", d."kind", to_char(s."date", 'YYYY-MM-DD') AS "day", s."date"::date < ${asked.dateFrom}::date AS "before", r."kind" AS "reversedKind", to_char(r."date", 'YYYY-MM-DD') AS "reversedDay",
            SUM(CASE WHEN (s."side" = 'customer') = (s."debtKind" = 'debt') THEN s."amount" ELSE -s."amount" END)::text AS "amount"
       FROM "erp_settlements" s JOIN "erp_documents" d ON d."organizationId" = s."organizationId" AND d."id" = s."documentId"
       LEFT JOIN "erp_documents" r ON d."kind" = 'operation' AND r."organizationId" = d."organizationId" AND r."id" = d."basedOnId"
-     WHERE s."organizationId" = ${orgId} AND s."legalEntityId" = ${asked.legalEntityId} AND s."counterpartyId" = ${asked.counterpartyId} AND s."date"::date <= ${asked.dateTo}::date
+     WHERE s."organizationId" = ${orgId} AND s."legalEntityId" = ${asked.legalEntityId} AND s."counterpartyId" = ${asked.counterpartyId} AND s."date"::date <= ${asked.dateTo}::date AND s."currency" = ''
        AND (${asked.contractId}::text IS NULL OR s."contractId" = ${asked.contractId}) AND (${asked.side}::text IS NULL OR s."side" = ${asked.side})
      GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 3, MIN(s."date"), 1`) as { documentId: string; kind: BookKind; day: string; before: boolean; reversedKind: BookKind | null; reversedDay: string | null; amount: string }[]
   const opening = rows.filter((row) => row.before).reduce((sum, row) => sum + toUnits(row.amount, SCALE.money), 0n)

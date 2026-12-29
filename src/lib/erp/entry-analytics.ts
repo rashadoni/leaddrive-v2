@@ -57,6 +57,10 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       case "bankAccounts": return role === "money" && place && place !== CASH_DESK ? place : null
       // «Вид платежа в бюджет» of an opening balance (rule A-81): the document keeps it where an article stands.
       case "budgetPaymentKinds": return facts.kind.startsWith("opening.budget") ? facts.costItemId : null
+      // «Əsas vəsaitlər»: the thing itself (card 047h).
+      case "fixedAssets": return facts.kind.startsWith("asset.") ? facts.otherDocumentId ?? null : null
+      // «Təhtəlhesab şəxs» (card 047i).
+      case "employees": return facts.kind.includes("accountable") ? facts.otherDocumentId ?? null : null
       case "cashFlowItems": return role === "money" ? facts.cashFlowItemId ?? null : null
       default: return null
     }
@@ -71,7 +75,7 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
 export function contentWord(kind: string, document: string): string {
   const cash = document === "cash_in" || document === "cash_out"
   if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
-  if (document === "month_operation") return kind === "production.output" ? "output_adjust" : "cost_adjust"
+  if (document === "month_operation" && !kind.startsWith("rate.")) return kind === "asset.wear" ? "asset_wear" : kind === "production.output" ? "output_adjust" : "cost_adjust"
   if (document === "customer_return" && (kind === "sale.cost" || kind === "sale.revenue")) return "return_goods"
   return kind.replace(".", "_")
 }

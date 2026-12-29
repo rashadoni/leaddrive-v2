@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client"
 import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { MONTH_OPERATION_KIND, PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type DocumentKind, type StockKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 import { RETURN_DIFFERENCE_ACCOUNT } from "@/lib/erp/returns"
 
@@ -94,11 +94,13 @@ export async function unitCosts(db: Tx, orgId: string, at: { legalEntityId: stri
 export interface CostedLine { itemId: string; quantity: string; amount: string; account: string; costItemId: string; /** Of a production report (card 047a). */ made?: MadeLine }
 /** Which table of the report the line stands in, the group its costs are gathered by, the product a material went into — "" is all of the group. */
 export interface MadeLine { part: "product" | "material" | "waste"; itemGroupId: string; madeItemId: string }
-export interface CostedDocument { id: string; kind: StockKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string } }
+/** What takes goods or brings them: the documents of the warehouse, and a thing taken into the books or brought back to be sold (card 047h), what an employee bought (card 047i). */
+export type CostedKind = StockKind | typeof ASSET_IN_KIND | typeof ASSET_OUT_KIND | typeof EXPENSE_REPORT_KIND
+export interface CostedDocument { id: string; kind: CostedKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string }; /** The employee whose report it is (card 047i). */ personId?: string }
 /** Which fact the cost is (rules B-414, B-423, B-453, B-463), and what brings goods of its own accord (B-443, A-86). */
-const COST_FACT: Partial<Record<StockKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
-const BROUGHT_FACT: Partial<Record<StockKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
-const BRINGS: readonly StockKind[] = ["receipt", "surplus", "opening"]
+const COST_FACT: Partial<Record<CostedKind, FactKind>> = { asset_in: "asset.taken", sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
+const BROUGHT_FACT: Partial<Record<CostedKind, FactKind>> = { asset_out: "asset.back", expense_report: "accountable.goods", surplus: "surplus.goods", opening: "opening.goods" }
+const BRINGS: readonly CostedKind[] = ["receipt", "surplus", "opening", "asset_out", EXPENSE_REPORT_KIND]
 
 /** What the document writes to the book of value and to the facts. The caller holds the goods' locks (posting-store.ts). */
 export async function costOf(tx: Tx, orgId: string, document: CostedDocument, lines: readonly CostedLine[]): Promise<Cost> {
@@ -112,7 +114,7 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
   // What is found and what stood at the start have the sum written in them, whether the cost is kept yet or not.
   const named = lines[0] ? { account: lines[0].account, costItemId: lines[0].costItemId } : {}
   const brought = (itemId: string, quantity: bigint, amount: bigint) =>
-    (broughtFact ? [factOf({ legalEntityId, kind: broughtFact, date, itemId, ...named, layerId: document.id, quantity: quantityOf(quantity), amount: moneyOf(amount) })] : [])
+    (broughtFact ? [factOf({ legalEntityId, kind: broughtFact, date, itemId, ...named, layerId: document.id, otherDocumentId: document.personId ?? "", quantity: quantityOf(quantity), amount: moneyOf(amount) })] : [])
   if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) {
     // Until the cost is kept, goods go back to a supplier at the price they were bought for: «Претензии» are to close all the same.
     if (document.kind === "supplier_return") return { ...NO_COST, facts: [...goods].map(([itemId, one]) => factOf({ legalEntityId, kind: "return.cost", date, itemId, ...named, quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) })) }

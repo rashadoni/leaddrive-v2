@@ -604,6 +604,11 @@ describe("the «Organization» filter", () => {
       "accounting/cost": "the month the cost is kept from is one for the whole company",
       "accounting/advance-invoices": "«Təşkilat» is a field of the form itself, as in the program: the documents are made for one",
       "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
+      "accounting/currency/new": "the organization is one of the questions: whose money is paid or changed",
+      "accounting/currency/[id]": "one payment of one organization, as every document",
+      "accounting/accountable/give": "the organization is one of the questions: whose money is given",
+      "accounting/accountable/report/new": "the report is made for the organization it was opened in",
+      "accounting/accountable/report/[id]": "one report of one organization, as every document",
       "accounting/month": "«Təşkilat» is a field of the form itself, as in the program: a month is closed for one",
       "accounting/month/operation/[id]": "one operation, in its month and organization",
       "accounting/month/compare": "the month compared is of one organization: it is chosen over the accounts",
@@ -631,6 +636,8 @@ describe("the «Organization» filter", () => {
       "accounting/operations/new": "one new entry: its organization is a field of it",
       "accounting/operations/reversal": "one storno: its organization is the one of the document taken back",
       "accounting/operations/[id]": "one written operation",
+      "accounting/assets/[id]": "one thing, in the organization it stands in",
+      "accounting/assets/[id]/leave": "the same thing, on its way off the books",
       "accounting/bank/[way]/[id]": "one payment: its organization is a field of its head",
       "accounting/cash/[way]/[id]": "one payment: its organization is a field of its head",
       "accounting/settings/functionality": "one for the whole company",
@@ -680,6 +687,11 @@ describe("the «Organization» filter", () => {
       "warehouse/requisitions/[id]": "a document: its organization is a field of its head",
       "warehouse/opening-stock/[id]": "a document: its organization is a field of its head",
       "warehouse/stocktakings/[id]": "a document: its organization is a field of its head",
+      "warehouse/prices": "one list of prices serves every organization, as «Номенклатура» does",
+      "warehouse/prices/rise": "the same list: what was bought dearer",
+      "warehouse/prices/change": "the same list, many at once",
+      "warehouse/prices/kinds/[id]": "a kind of price of the whole company",
+      "warehouse/prices/items/[id]": "the prices of one item of «Номенклатура»",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>

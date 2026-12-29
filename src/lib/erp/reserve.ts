@@ -19,7 +19,7 @@ export type ReserveSource = (typeof RESERVE_SOURCES)[number]
 export const isReserveSource = (text: unknown): text is ReserveSource => (RESERVE_SOURCES as readonly unknown[]).includes(text)
 
 /** The documents that take goods away by somebody's will. A write-off says what is gone already, a correction of the books — what was: they are not asked. */
-export const ASKED_KINDS: readonly string[] = ["sale", "transfer", "requisition", "production", "supplier_return"]
+export const ASKED_KINDS: readonly string[] = ["sale", "transfer", "requisition", "production", "supplier_return", "asset_in"]
 
 export interface Want { id: string; units: bigint }
 /** How much of the stock stands behind each promise; the promises come in the order they were given. */

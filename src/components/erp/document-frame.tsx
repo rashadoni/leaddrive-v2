@@ -17,6 +17,8 @@ import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Netw
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { KeptForOthers } from "@/components/erp/kept-refusal"
 import { DocumentRefusal } from "@/components/erp/document-refusal"
+import { sumIn } from "@/components/erp/currency-parts"
+import { RateField } from "@/components/erp/document-currency"
 import { ScanStrip, useDocumentScan } from "@/components/erp/document-scan"
 import { HeadFields } from "@/components/erp/document-head"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
@@ -93,9 +95,9 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const mayPay = useMayPay()
   const mayWriteOff = useMayWriteOff()
   const writesOff = kind === "receipt" && posted && mayWriteOff && Boolean(card?.lines.some((line) => /[1-9]/.test(line.vat ?? "")))
-  const payments = mayPay && card && posted ? paymentsOf(kind, card.id) : []
+  const payments = mayPay && card && posted ? paymentsOf(kind, card.id, card.currency) : []
   const mayWrite = useMayWriteKind()
-  const returns = card && posted && !work.services && commands.includes("write") ? returnsOf(kind, card.id).filter((one) => mayWrite(one.kind)) : []
+  const returns = card && posted && !work.services && commands.includes("write") ? returnsOf(kind, card.id, card.currency).filter((one) => mayWrite(one.kind)) : []
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)
@@ -224,7 +226,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
             )}
           </div>
 
-          {lineForm === "vat" && (
+          {work.currency && <div className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-3 md:p-5" data-testid="sheet-currency"><div><span className="text-sm font-medium">{t("head.currency")}</span><p className="mt-1.5 text-lg font-bold">{work.currency.code}</p></div><div><span className="text-sm font-medium">{t("head.rate")}</span><RateField work={work} /></div><div><span className="text-sm font-medium">{t("head.sumInManats")}</span><p className="mt-1.5 text-lg font-bold tabular-nums">{work.currency.manats === null ? "—" : `${shown(work.currency.manats, SCALE.money)} ₼`}</p></div></div>}
+          {lineForm === "vat" && !work.currency && (
             <fieldset className="rounded-xl border bg-card p-4 md:p-5" data-testid="document-prices">
               <legend className="px-1 text-sm font-semibold">{t("prices.title")}</legend>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("prices.mode")}>
@@ -304,7 +307,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
-                          <ItemPicker kind={kind} organization={form.legalEntityId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                          <ItemPicker kind={kind} organization={form.legalEntityId} counterpartyId={form.counterpartyId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>
@@ -345,7 +348,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         {lineForm === "vat" && (
                           <>
                             <td className="px-3 py-1.5">
-                              <select value={line.vatRate} disabled={!editable} onChange={(event) => changeLine(line.key, { vatRate: event.target.value as VatRate })}
+                              <select value={work.currency ? "none" : line.vatRate} disabled={!editable || Boolean(work.currency)} onChange={(event) => changeLine(line.key, { vatRate: event.target.value as VatRate })}
                                 aria-label={t("lines.vatRate")} className="h-8 rounded-lg border border-input bg-background px-2 text-sm" data-testid={`line-rate-${no}`}>
                                 {VAT_RATES.map((rate) => <option key={rate} value={rate}>{t(`rates.${rate}`)}</option>)}
                               </select>
@@ -405,7 +408,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
               {hasSums(kind) && (
                 <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" data-testid="document-totals">
                   {lineForm === "vat" && <><dt className="text-muted-foreground">{t("totals.vat")}</dt><dd className="text-right tabular-nums" data-testid="total-vat">{shown(totals.vat, SCALE.money)}</dd></>}
-                  <dt className="font-semibold">{t("totals.total")}</dt><dd className="text-right font-semibold tabular-nums" data-testid="total-total">{shown(totals.total, SCALE.money)}</dd>
+                  <dt className="font-semibold">{t("totals.total")}</dt><dd className="text-right font-semibold tabular-nums" data-testid="total-total">{work.currency ? sumIn(totals.total, work.currency.code) : shown(totals.total, SCALE.money)}</dd>
                 </dl>
               )}
             </div>

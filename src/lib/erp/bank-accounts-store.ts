@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { sameAccount } from "@/lib/clm/our-bank-accounts"
 import { bankAccountLabel, bankAccountProblem, BOOKS_CURRENCY, tidyBankAccount, type BankAccountInput, type BankAccountKind, type BankAccountRow } from "@/lib/erp/bank-accounts"
+import { CURRENCIES } from "@/lib/erp/currency"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 
@@ -75,7 +76,7 @@ const dataOf = (input: BankAccountInput) => ({
   legalEntityId: input.legalEntityId, accountKind: input.kind, bankName: input.bankName, bankCode: input.bankCode || null, swiftCode: input.swiftCode || null,
   accountNumber: input.accountNumber, openedOn: asDay(input.openedOn), closedOn: asDay(input.closedOn),
 })
-const facts = (one: BankAccountRow) => ({ legalEntityId: one.legalEntityId, kind: one.kind, bankName: one.bankName, bankCode: one.bankCode, swiftCode: one.swiftCode, accountNumber: one.accountNumber, openedOn: one.openedOn, closedOn: one.closedOn })
+const facts = (one: BankAccountRow) => ({ legalEntityId: one.legalEntityId, kind: one.kind, bankName: one.bankName, bankCode: one.bankCode, swiftCode: one.swiftCode, accountNumber: one.accountNumber, openedOn: one.openedOn, closedOn: one.closedOn, currency: one.currency })
 
 /** Under the organization's row: one number is one account, whichever of the three modules adds it (as src/app/api/v1/contracts/requisites/banks). */
 async function refuseTwin(tx: Prisma.TransactionClient, orgId: string, accountNumber: string, but?: string) {
@@ -88,6 +89,8 @@ async function checked(orgId: string, raw: BankAccountInput): Promise<BankAccoun
   const input = tidyBankAccount(raw)
   const problem = bankAccountProblem(input)
   if (problem) throw new ErpRefusal("BANK_ACCOUNT_FIELD", 400, problem)
+  // The VAT is paid in manats: its deposit account is never in another currency.
+  if (input.currency !== BOOKS_CURRENCY && (input.kind === "vat_deposit" || !(CURRENCIES as readonly string[]).includes(input.currency))) throw new ErpRefusal("BANK_ACCOUNT_FIELD", 400, { field: "currency", problem: "unknown" })
   if (!(await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } }))) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   return input
 }
@@ -101,7 +104,7 @@ export async function createBankAccount(orgId: string, userId: string, raw: Bank
   const input = await checked(orgId, raw)
   const id: string = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await refuseTwin(tx, orgId, input.accountNumber)
-    const row = await tx.bankAccount.create({ data: { organizationId: orgId, currency: BOOKS_CURRENCY, accountName: bankAccountLabel(input), ...dataOf(input) }, select: { id: true } })
+    const row = await tx.bankAccount.create({ data: { organizationId: orgId, currency: input.currency, accountName: bankAccountLabel(input), ...dataOf(input) }, select: { id: true } })
     await logAudit(orgId, "create", "bank_account", row.id, bankAccountLabel(input), { userId, newValue: { ...input } }, tx)
     return row.id
   })
@@ -113,9 +116,10 @@ export async function updateBankAccount(orgId: string, userId: string, id: strin
   const before = await readOne(orgId, id)
   const input = await checked(orgId, rest)
   if (before.used && before.legalEntityId !== input.legalEntityId) throw new ErpRefusal("BANK_ACCOUNT_USED", 409, { field: "legalEntityId" })
+  if (before.used && before.currency !== input.currency) throw new ErpRefusal("BANK_ACCOUNT_USED", 409, { field: "currency" })
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await refuseTwin(tx, orgId, input.accountNumber, id)
-    const { count } = await tx.bankAccount.updateMany({ where: { organizationId: orgId, id, updatedAt: new Date(updatedAt) }, data: dataOf(input) })
+    const { count } = await tx.bankAccount.updateMany({ where: { organizationId: orgId, id, updatedAt: new Date(updatedAt) }, data: { currency: input.currency, ...dataOf(input) } })
     if (!count) throw new ErpRefusal("BANK_ACCOUNT_STALE", 409)
     await logAudit(orgId, "update", "bank_account", id, bankAccountLabel(input), { userId, oldValue: facts(before), newValue: { ...input } }, tx)
   })
@@ -128,7 +132,7 @@ export interface LoadedAccount { bankName: string; bankCode: string; swiftCode: 
 /** The good rows of a table, in the transaction of the load. */
 export async function createBankAccountsIn(tx: Prisma.TransactionClient, orgId: string, rows: readonly LoadedAccount[]): Promise<void> {
   for (const row of rows) await refuseTwin(tx, orgId, row.accountNumber)
-  await tx.bankAccount.createMany({ data: rows.map((row) => ({ organizationId: orgId, currency: BOOKS_CURRENCY, accountName: bankAccountLabel(row), ...dataOf({ ...row, closedOn: null }) })) })
+  await tx.bankAccount.createMany({ data: rows.map((row) => ({ organizationId: orgId, currency: BOOKS_CURRENCY, accountName: bankAccountLabel(row), ...dataOf({ ...row, closedOn: null, currency: BOOKS_CURRENCY }) })) })
 }
 
 /** The number and the bank of accounts by their ids, put away in the CRM or not: a paper and a report still name them (ERP card 037). */

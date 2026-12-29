@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PROGRAM_SETTLEMENT_ACCOUNTS } from "@/lib/erp/account-rules"
+import { accountInCurrency } from "@/lib/erp/currency"
 
 const dayText = (iso: string) => iso.split("-").reverse().join(".")
 
@@ -63,7 +64,7 @@ export function SettlementLine({ work }: { work: DocumentWork }) {
   const { due, kind, taken } = work
   if (!due) return null
   const [debt, advance] = kind === "sale" ? (["customer", "advanceIn"] as const) : (["supplier", "advanceOut"] as const)
-  const code = (role: typeof debt | typeof advance) => taken.settlement?.[role] ?? PROGRAM_SETTLEMENT_ACCOUNTS[role] ?? ""
+  const code = (role: typeof debt | typeof advance) => accountInCurrency(taken.settlement?.[role] ?? PROGRAM_SETTLEMENT_ACCOUNTS[role] ?? "", work.currency?.code ?? "")
   return (
     <div className="md:col-span-2">
       <span className="text-sm font-medium">{head("settlement")}</span>

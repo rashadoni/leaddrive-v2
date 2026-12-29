@@ -7,6 +7,7 @@ import { shown, type DocumentWork } from "@/components/erp/document-state"
 import { Block } from "@/components/erp/work-parts"
 import { SCALE } from "@/lib/erp/document-math"
 import { documentDateText, STOCK_DIRECTION } from "@/lib/erp/documents"
+import { sumIn } from "@/components/erp/currency-parts"
 import { afterLine, plainQuantity } from "@/lib/erp/warehouse-work"
 import { fromUnits } from "@/lib/erp/document-math"
 import { cn } from "@/lib/utils"
@@ -24,9 +25,9 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
   const toWarehouse = named(form.toWarehouseId, card?.toWarehouseName)
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
   const lines = form.lines.filter((line) => line.itemId)
-  const vat = lineForm === "vat"
+  const priced = lineForm === "vat", vat = priced && !work.currency
   /** A surplus is priced only when its price is written (rule B-442). */
-  const sums = vat || (lineForm === "price" && /[1-9]/.test(totals.total))
+  const sums = priced || (lineForm === "price" && /[1-9]/.test(totals.total))
   const onTop = form.priceMode === "on_top"
   return (
     <div className="rounded-lg bg-white px-5 py-5 text-[0.82rem] leading-relaxed text-[#26221e] shadow-md ring-1 ring-black/5" data-testid="document-paper">
@@ -60,7 +61,8 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
         <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1 tabular-nums" data-testid="paper-totals">
           {vat && onTop && <><dt>{t("net")}</dt><dd className="text-right">{shown(totals.amount, SCALE.money)}</dd></>}
           {vat && <><dt>{t(onTop ? "vat" : "vatInside")}</dt><dd className="text-right">{shown(totals.vat, SCALE.money)}</dd></>}
-          <dt className="pt-1 text-[0.95rem] font-bold">{t("total")}</dt><dd className="pt-1 text-right text-[0.95rem] font-bold">{shown(totals.total, SCALE.money)} ₼</dd>
+          <dt className="pt-1 text-[0.95rem] font-bold">{t("total")}</dt><dd className="pt-1 text-right text-[0.95rem] font-bold">{work.currency ? sumIn(totals.total, work.currency.code) : `${shown(totals.total, SCALE.money)} ₼`}</dd>
+          {work.currency?.manats && <><dt>{t("inManats")}</dt><dd className="text-right" data-testid="paper-manats">{shown(work.currency.manats, SCALE.money)} ₼</dd></>}
         </dl>
       )}
     </div>

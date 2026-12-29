@@ -88,21 +88,35 @@ export const SETTLEMENT_KIND = "settlement"
 /** «Регламентная операция» (rule D-5.4): the document of an operation of «Закрытие месяца», dated the last second of the month; it opens in the month. */
 export const MONTH_OPERATION_KIND = "month_operation"
 export const MONTH_CLOSE_PAGE = "/accounting/month"
+/**
+ * «Принятие к учёту ОС» and what takes the thing off the books (card 047h): the id of the first is the id of the thing itself, so both open its card.
+ */
+export const ASSET_IN_KIND = "asset_in"
+export const ASSET_OUT_KIND = "asset_out"
+export const ASSETS_PAGE = "/accounting/assets"
+/** «Avans hesabatı» (card 047i): what an employee did with the money he was given. */
+export const EXPENSE_REPORT_KIND = "expense_report"
+export const ACCOUNTABLE_PAGE = "/accounting/accountable"
+/** «Валюта» (ERP card 047j). */
+export const CURRENCY_PAGE = "/accounting/currency"
+const inForeign = (currency: string | null | undefined) => Boolean(currency) && currency !== "AZN"
 /** «Себестоимость выпущенной продукции» of a month (card 047b). */
 export const OUTPUT_COST_PAGE = "/accounting/month/output"
 export const OPENING_PAGE = "/accounting/settings/opening"
 export const RETURNS_PAGE = "/warehouse/returns"
 /** «Создать на основании» → what follows this invoice (rules B-405, B-415): opened to be looked at, not written at once. */
-export const returnsOf = (kind: DocumentKind, id: string): { kind: ReturnKind; href: string }[] => {
+/** A receipt in another currency has none yet (card 047j): they are counted in manats. */
+export const returnsOf = (kind: DocumentKind, id: string, currency: string | null = null): { kind: ReturnKind; href: string }[] => {
+  if (inForeign(currency)) return []
   const open = (one: ReturnKind) => ({ kind: one, href: `${BOOK_PAGES[one]}/new?source=${encodeURIComponent(id)}` })
   return kind === "receipt" ? [open("supplier_return"), open("receipt_correction")] : kind === "sale" ? [open("customer_return")] : []
 }
-const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, OPENING_BALANCE_KIND, SETTLEMENT_KIND, MONTH_OPERATION_KIND] as const
+const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, OPENING_BALANCE_KIND, SETTLEMENT_KIND, MONTH_OPERATION_KIND, ASSET_IN_KIND, ASSET_OUT_KIND, EXPENSE_REPORT_KIND] as const
 type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
 export type BookKind = StockKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
   ...DOCUMENT_PAGES, production: PRODUCTION_PAGE, customer_return: `${RETURNS_PAGE}/customer_return`, supplier_return: `${RETURNS_PAGE}/supplier_return`, receipt_correction: `${RETURNS_PAGE}/receipt_correction`,
-  operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", vat_writeoff: "/accounting/vat/writeoff", opening_balance: `${OPENING_PAGE}/document`, settlement: `${OPENING_PAGE}/document`, month_operation: `${MONTH_CLOSE_PAGE}/operation`, bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", vat_writeoff: "/accounting/vat/writeoff", asset_in: ASSETS_PAGE, asset_out: ASSETS_PAGE, expense_report: `${ACCOUNTABLE_PAGE}/report`, opening_balance: `${OPENING_PAGE}/document`, settlement: `${OPENING_PAGE}/document`, month_operation: `${MONTH_CLOSE_PAGE}/operation`, bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
 export const ofAccounting = (kind: BookKind): kind is AccountingKind => (OF_ACCOUNTING as readonly string[]).includes(kind) || isMoneyKind(kind)
@@ -115,7 +129,8 @@ export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
   stocktaking: ["surplus", "writeoff"],
 }
 /** «Создать на основании» → the payments of an invoice (rules B-405, B-415, D-28b): by the bank, and money for a sale by the cash desk too. */
-export const paymentsOf = (kind: StockKind, id: string): { kind: MoneyKind; href: string }[] => {
+export const paymentsOf = (kind: StockKind, id: string, /** A receipt in currency is paid on its own page (card 047j). */ currency: string | null = null): { kind: MoneyKind; href: string }[] => {
+  if (kind === "receipt" && inForeign(currency)) return [{ kind: "bank_out", href: `${CURRENCY_PAGE}/new?operation=supplier_payment&invoice=${encodeURIComponent(id)}` }]
   const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
   switch (kind) {
     case "receipt": return [open("bank_out", "supplier_payment")]
@@ -256,6 +271,8 @@ export const documentSchema = z.object({
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   /** «Расчёты» of a receipt and a sale (card 035, rule R-02): how the advance is taken, and — «По документу» — which ones; left out — as it stands. */
   advanceMode: z.enum(ADVANCE_MODES).optional(),
+  /** Of a receipt in currency (card 047j): the rate a person wrote; null — the one of the Central Bank; left out — as it stands. Its prices are in currency. */
+  rate: z.string().regex(/^(?!0+(\.0+)?$)\d{1,6}(\.\d{1,6})?$/).nullable().optional(),
   advances: z.array(z.object({ documentId: id, amount: z.string().regex(/^(?!0+(\.0+)?$)\d{1,15}(\.\d{1,2})?$/) }).strict()).max(100).optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),

@@ -4,6 +4,7 @@ import {
   MTM_STATUS_GROUPS,
   isMtmStatusValue,
   mtmStatusKey,
+  mtmRouteStatusLabel,
   mtmStatusLabel,
   type MtmStatusGroup,
 } from "@/lib/mtm/status-labels"
@@ -127,5 +128,16 @@ describe("MTM status dictionary", () => {
     const route = readFileSync("src/app/api/v1/mtm/mobile/week/route.ts", "utf8")
     expect(route).not.toContain("calendarDay.name ?? calendarDay.kind")
     expect(route).toContain("calendarKind: calendarDay.kind")
+  })
+})
+
+// Audit 2026-12-28: a route at 9/9 still said «Davam edir», while the Panel said «plan bitib».
+describe("mtmRouteStatusLabel", () => {
+  const t = (key: string) => key
+  it("says the plan is done once every stop is visited, and nothing else changes", () => {
+    expect(mtmRouteStatusLabel(t, { status: "IN_PROGRESS", visitedPoints: 9, totalPoints: 9 })).toBe("route.PLAN_DONE")
+    expect(mtmRouteStatusLabel(t, { status: "IN_PROGRESS", visitedPoints: 8, totalPoints: 9 })).toBe("route.IN_PROGRESS")
+    expect(mtmRouteStatusLabel(t, { status: "IN_PROGRESS", visitedPoints: 0, totalPoints: 0 })).toBe("route.IN_PROGRESS")
+    expect(mtmRouteStatusLabel(t, { status: "COMPLETED", visitedPoints: 9, totalPoints: 9 })).toBe("route.COMPLETED")
   })
 })

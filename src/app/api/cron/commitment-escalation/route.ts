@@ -29,6 +29,7 @@ import { moneyLetterTick } from "@/lib/finance/forecast/letter-run"
 import { expressNightTick } from "@/lib/erp/express-check-night"
 import { supplyNoticeTick } from "@/lib/erp/supply-notice"
 import { reserveTick } from "@/lib/erp/reserve-notice"
+import { pricesTick } from "@/lib/erp/prices-tick"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isReportMailingMinute, reportMailingTick } from "@/lib/reports/mailing"
@@ -191,6 +192,8 @@ async function quietHourTick(now: Date) {
   await supplyNoticeTick(now)
   // Goods kept for customers: what ends tomorrow, and an invoice paid a moment ago (lib/erp/reserve-notice).
   await reserveTick(now)
+  // Prices written for today become the products' own (lib/erp/prices-tick).
+  await pricesTick(now)
 }
 
 /**

@@ -12,6 +12,11 @@ import { accountNames, costPlaces, documentAccounts, kindsOfItems, placesOf, rea
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { added, isForeign, partsInManats, RATE_SCALE } from "@/lib/erp/currency"
+import { heldDebts, invoiceInCurrency, type CurrencyInvoiceLine } from "@/lib/erp/currency-books"
+import { rateFor } from "@/lib/erp/currency-rates-store"
+import { standingInCurrency } from "@/lib/erp/currency-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
 import { lastPrices, readCostFrom, readDocumentCost, unitCosts, type DocumentCost } from "@/lib/erp/cost-store"
 import { takeAdvances, type AdvanceMode, type TakenAdvance } from "@/lib/erp/advance-offset"
@@ -19,8 +24,9 @@ import { advancesAt, NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney, type A
 import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
-import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
-import { linePrices } from "@/lib/erp/nomenclature-store"
+import { fold, type VatRate } from "@/lib/erp/nomenclature"
+import { pricesFor, salePrices } from "@/lib/erp/prices-store"
+import { ratesOn } from "@/lib/erp/vat-rates-on"
 import { readSaleOf } from "@/lib/erp/reserve-store"
 import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
 import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
@@ -63,6 +69,9 @@ export interface DocumentLine extends Omit<LineFigures, "vatEntry"> {
   costAccount: string
   costItemId: string
   costItemName: string
+  /** Of a receipt in currency (card 047j): the price and the sum as they were typed; the others are them in manats. */
+  currencyPrice?: string
+  currencyAmount?: string
 }
 export interface DocumentHead {
   id: string
@@ -110,11 +119,16 @@ export interface DocumentHead {
   /** «Подписан» of a sale, «Оригинал получен» of a receipt (rule E-08). */
   signed: boolean
   originalReceived: boolean
+  /** The currency of its contract, the rate it stands at, and its sum in currency (rule D-13.3); of manats — "AZN", "1.000000" and nothing. */
+  currency: string
+  rate: string
+  rateByHand: boolean
+  currencyTotal: string | null
 }
 /** Who last changed «Накладная №» or «от», and when by the organization's clock (rule E-06). */
 export interface EqaimeEntry { authorName: string; at: string }
 /** The contract as a document shows it. */
-export type ContractGlance = Pick<Contract, "id" | "name" | "number" | "date" | "validTo" | "without" | "closed" | "dueSet" | "dueDays">
+export type ContractGlance = Pick<Contract, "id" | "name" | "number" | "date" | "validTo" | "without" | "closed" | "dueSet" | "dueDays" | "currency">
 /** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
 export interface StocktakingGlance { id: string; number: string; date: string }
 /** A payment that came or went ahead, as a person knows it. */
@@ -182,21 +196,7 @@ async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<strin
   return new Map(rows.map((row) => [row.id, { name: row.name, unit: row.unit ?? "", kind: row.erpKind }]))
 }
 
-/** «% НДС» of each item on the document's day, from the item's history; an item without one has 18 %. */
-export async function ratesOn(orgId: string, ids: readonly string[], day: string): Promise<Map<string, VatRate>> {
-  const rows: { productId: string; validFrom: Date | null; rate: string }[] = ids.length
-    ? await prisma.erpItemVatRate.findMany({ where: { organizationId: orgId, productId: { in: [...new Set(ids)] } }, select: { productId: true, validFrom: true, rate: true } })
-    : []
-  const history = new Map<string, { validFrom: string | null; rate: VatRate }[]>()
-  for (const row of rows) {
-    const list = history.get(row.productId) ?? []
-    list.push({ validFrom: row.validFrom ? row.validFrom.toISOString().slice(0, 10) : null, rate: row.rate as VatRate })
-    history.set(row.productId, list)
-  }
-  return new Map(ids.map((id) => [id, rateOn(history.get(id) ?? [], day) ?? "18"]))
-}
-
-interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null }
+interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null; currencyPrice?: string; currencyAmount?: string }
 
 const priced = (price: string | number | undefined) => price !== undefined && String(price).trim() !== ""
 /** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
@@ -306,6 +306,32 @@ async function dueOf(orgId: string, kind: DocumentKind, input: DocumentInput, da
   return own && own !== usual ? { dueDate: new Date(`${own}T00:00:00.000Z`), dueByHand: true } : { dueDate: new Date(`${usual}T00:00:00.000Z`), dueByHand: false }
 }
 
+/**
+ * The currency of a receipt is the one of its contract, and its rate — the one a person wrote, or of the Central Bank on its day (rules D-13.2, D-13.3); null — manats.
+ * A rate written by hand stays while nothing is said of it.
+ */
+async function currencyTerms(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, contractId: string | null, id?: string): Promise<{ currency: string; rate: string; byHand: boolean } | null> {
+  if (kind !== "receipt" || !contractId) return null
+  const contract: { currency: string } | null = await prisma.erpContract.findFirst({ where: { organizationId: orgId, id: contractId }, select: { currency: true } })
+  if (!contract || !isForeign(contract.currency)) return null
+  const { currency } = contract
+  // An e-qaimə is of a payer of taxes here, and it is in manats.
+  if (input.eqaimeId) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "contractId", currency })
+  const stood: { currency: string; rate: unknown; rateByHand: boolean } | null = id && input.rate === undefined ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { currency: true, rate: true, rateByHand: true } }) : null
+  if (input.rate) return { currency, rate: decimal(input.rate, RATE_SCALE), byHand: true }
+  if (stood?.rateByHand && stood.currency === currency) return { currency, rate: decimal(stood.rate, RATE_SCALE), byHand: true }
+  return { currency, rate: (await rateFor(orgId, currency, date.slice(0, 10))).rate, byHand: false }
+}
+/** Lines typed in currency, in manats: together they make the sum of the document by its rate, to the kopeck. */
+function linesInManats(kind: DocumentKind, lines: readonly CountedLine[], rate: string): CountedLine[] {
+  const parts = partsInManats(lines.map((line) => line.amount), rate)
+  return lines.map((line, index) => {
+    const figures = figuresOf(kind, { quantity: line.quantity, amount: parts[index], price: "0", vatRate: "none" }, "on_top")
+    if ("problem" in figures) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "price", problem: figures.problem })
+    return { ...line, ...figures, currencyPrice: line.priceKept ?? line.price, currencyAmount: line.amount }
+  })
+}
+
 async function warehouseNames(orgId: string, warehouseIds: readonly string[]): Promise<Map<string, string>> {
   const rows: { id: string; name: string }[] = warehouseIds.length
     ? await prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: [...warehouseIds] } }, select: { id: true, name: true } })
@@ -316,7 +342,7 @@ async function warehouseNames(orgId: string, warehouseIds: readonly string[]): P
 const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[], costs: readonly CostPlace[]) => lines.map((line, index) => ({
   organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
   quantity: line.quantity, price: line.priceKept ?? line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
-  warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}),
+  warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}), ...(line.currencyPrice === undefined ? {} : { currencyPrice: line.currencyPrice, currencyAmount: line.currencyAmount }),
 }))
 
 // Reading
@@ -327,12 +353,12 @@ interface HeadRow {
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
   toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown; billId: string | null
-  dueDate: Date | null; dueByHand: boolean; advanceMode: AdvanceMode
+  dueDate: Date | null; dueByHand: boolean; advanceMode: AdvanceMode; currency: string; rate: unknown; rateByHand: boolean; currencyAmount: unknown
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
   quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown; accountedQuantity: unknown
-  stockAccount: string | null; costAccount: string | null; costItemId: string | null
+  stockAccount: string | null; costAccount: string | null; costItemId: string | null; currencyPrice: unknown; currencyAmount: unknown
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
 /** A line without its VAT, both to the kopeck: what its goods cost. */
@@ -348,6 +374,7 @@ function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; un
       warehouseId: row.warehouseId, warehouseName: row.warehouseId ? warehouses.get(row.warehouseId) ?? "" : "",
       accounted: row.accountedQuantity === null || row.accountedQuantity === undefined ? null : decimal(row.accountedQuantity, SCALE.quantity),
       account: row.stockAccount ?? "", costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? "", costItemName: row.costItemId ? costItems.get(row.costItemId) ?? "" : "",
+      ...(row.currencyPrice === null || row.currencyPrice === undefined ? {} : { currencyPrice: decimal(row.currencyPrice, SCALE.price), currencyAmount: decimal(row.currencyAmount, SCALE.money) }),
     }
   })
 }
@@ -382,6 +409,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? row.otherIncomeId ?? "",
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
     signed: row.signed, originalReceived: row.originalReceived,
+    currency: row.currency, rate: decimal(row.rate, RATE_SCALE), rateByHand: row.rateByHand, currencyTotal: isForeign(row.currency) ? decimal(row.currencyAmount, SCALE.money) : null,
   }
 }
 
@@ -461,19 +489,26 @@ const withPapers = async (orgId: string, rows: readonly TakenAdvance[]) => {
 async function shownAdvances(orgId: string, row: HeadRow): Promise<DocumentCard["advances"]> {
   if (row.state !== "posted") return withPapers(orgId, (await namedAdvances(prisma, orgId, row.id)).map((one) => ({ ...one, vat: "0.00" })))
   const facts = (await prisma.$queryRaw`
-    SELECT "settlementDocumentId" AS "documentId", COALESCE(SUM("amount") FILTER (WHERE "kind" <> 'advance.vat'), 0)::text AS "amount", COALESCE(SUM("amount") FILTER (WHERE "kind" = 'advance.vat'), 0)::text AS "vat"
+    SELECT "settlementDocumentId" AS "documentId", COALESCE(SUM(CASE "currency" WHEN '' THEN "amount" ELSE "currencyAmount" END) FILTER (WHERE "kind" <> 'advance.vat'), 0)::text AS "amount", COALESCE(SUM("amount") FILTER (WHERE "kind" = 'advance.vat'), 0)::text AS "vat"
       FROM "erp_facts" WHERE "organizationId" = ${orgId} AND "documentId" = ${row.id} AND "kind" LIKE 'advance.%' GROUP BY 1 HAVING SUM("amount") <> 0`) as TakenAdvance[]
   return withPapers(orgId, facts.map((one) => ({ documentId: one.documentId, amount: decimal(one.amount, SCALE.money), vat: decimal(one.vat, SCALE.money) })))
 }
 /** The advances an invoice of this counterparty may take on its day, the earliest first — for the screen, before it is posted. */
 export async function readAdvances(orgId: string, kind: "receipt" | "sale", asked: { legalEntityId: string; counterpartyId: string; contractId: string; date?: string; documentId?: string }): Promise<{ advances: { left: string; document: AdvancePaper }[] }> {
   const own: { number: string } | null = asked.documentId ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id: asked.documentId }, select: { number: true } }) : null
+  const contract: { currency: string } | null = await prisma.erpContract.findFirst({ where: { organizationId: orgId, id: asked.contractId }, select: { currency: true } })
+  if (isForeign(contract?.currency)) {
+    // In dollars a person sees and names dollars (rule D-13.3).
+    const debts = await heldDebts(prisma, orgId, asked.legalEntityId, { id: asked.documentId ?? "\uffff", date: asked.date ?? (await organizationNow(orgId)) }, { counterpartyId: asked.counterpartyId, contractId: asked.contractId })
+    const open = standingInCurrency(debts, contract.currency).advances
+    return { advances: (await withPapers(orgId, open.map((one) => ({ documentId: one.documentId, amount: one.left, vat: "0.00" })))).map((one) => ({ left: one.amount, document: one.document })) }
+  }
   // A new document has no number yet: of one second it is the last.
   const { advances } = await advancesAt(prisma, orgId, kind === "receipt" ? "supplier" : "customer", { ...asked, id: asked.documentId ?? "", date: asked.date ?? (await organizationNow(orgId)), number: own?.number ?? "\uffff" })
   return { advances: (await withPapers(orgId, advances.map((one) => ({ documentId: one.documentId, amount: decimal(one.left, SCALE.money), vat: "0.00" })))).map((one) => ({ left: one.amount, document: one.document })) }
 }
 
-const glanceOf = ({ id, name, number, date, validTo, without, closed, dueSet, dueDays }: Contract): ContractGlance => ({ id, name, number, date, validTo, without, closed, dueSet, dueDays })
+const glanceOf = ({ id, name, number, date, validTo, without, closed, dueSet, dueDays, currency }: Contract): ContractGlance => ({ id, name, number, date, validTo, without, closed, dueSet, dueDays, currency })
 
 async function readEqaimeEntry(orgId: string, documentId: string): Promise<EqaimeEntry | null> {
   const entry: { authorId: string; createdAt: Date } | null = await prisma.erpEqaimeEntry.findFirst({
@@ -531,7 +566,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     services && asked.billId ? fillFromBill(orgId, asked.billId) : null,
     kind === "sale" && asked.reservationId ? readSaleOf(orgId, asked.reservationId) : null,
   ])
-  const kept = promised ? await saleLines(orgId, promised.lines, date) : null
+  const kept = promised ? await saleLines(orgId, promised.lines, date, promised.counterpartyId) : null
   const warehouseId = services ? null : promised?.place.warehouseId ?? warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
     legalEntityId: promised?.place.legalEntityId ?? received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: promised ? "on_top" : received?.priceMode ?? filled?.priceMode ?? priceMode,
@@ -545,9 +580,9 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
 }
 
 /** The goods kept for a customer as the lines of a sale: at the price the deal or the quote named, else at the one of the item's card (card 047f). */
-async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string): Promise<FilledLine[]> {
+async function saleLines(orgId: string, lines: readonly { itemId: string; name: string; unit: string; quantity: string; price: string | null }[], date: string, counterpartyId: string): Promise<FilledLine[]> {
   const ids = lines.map((line) => line.itemId)
-  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), linePrices(orgId, "sale", ids, true)])
+  const [rates, prices] = await Promise.all([ratesOn(orgId, ids, date.slice(0, 10)), salePrices(orgId, ids, { counterpartyId, day: date.slice(0, 10) })])
   return lines.map((line) => ({ itemId: line.itemId, itemName: line.name, unit: line.unit, quantity: line.quantity, price: line.price ?? prices.get(line.itemId) ?? "", vatRate: rates.get(line.itemId) ?? "18" }))
 }
 
@@ -593,9 +628,9 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
   // What was paid for it in the CRM before is an advance of the buyer first (rule CH-08).
   if (kind === "sale" && head.invoiceId) await refuseUntakenPayments(tx, orgId, head.invoiceId)
-  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vatRate: string; vat: unknown; total: unknown; costAccount: string | null; costItemId: string | null }[] = await tx.erpDocumentLine.findMany({
+  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vatRate: string; vat: unknown; total: unknown; costAccount: string | null; costItemId: string | null; currencyAmount: unknown }[] = await tx.erpDocumentLine.findMany({
     where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" },
-    select: { itemId: true, quantity: true, warehouseId: true, vatRate: true, vat: true, total: true, costAccount: true, costItemId: true },
+    select: { itemId: true, quantity: true, warehouseId: true, vatRate: true, vat: true, total: true, costAccount: true, costItemId: true, currencyAmount: true },
   })
   const date = wallClock(head.date)
   // «Цена» of what was found (rule B-112): without one the goods would be sold as if they cost nothing.
@@ -620,8 +655,10 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
     ...(services ? { cost: { account: line.costAccount ?? "", costItemId: line.costItemId ?? "" } } : {}),
   }))
   const side = kind === "receipt" ? "supplier" : "customer"
-  const advances = party && hasTerm(kind) ? await advancesOf(tx, orgId, side, { ...party, number: head.number }, head.advanceMode, fromUnits(summed.reduce((sum, line) => sum + toUnits(line.total, SCALE.money), 0n), SCALE.money)) : undefined
-  const money = party && kind === "receipt" ? purchaseMoney(party, summed, advances)
+  const foreign = kind === "receipt" && isForeign(head.currency)
+  const advances = party && hasTerm(kind) && !foreign ? await advancesOf(tx, orgId, side, { ...party, number: head.number }, head.advanceMode, fromUnits(summed.reduce((sum, line) => sum + toUnits(line.total, SCALE.money), 0n), SCALE.money)) : undefined
+  const money = party && foreign ? await receiptInCurrency(tx, orgId, head, party, summed.map((line, index) => ({ itemId: line.itemId, amount: line.total, currencyAmount: decimal(lines[index].currencyAmount, SCALE.money), cost: line.cost })))
+    : party && kind === "receipt" ? purchaseMoney(party, summed, advances)
     : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)), advances)
       : NO_MONEY
   /** The account the document names for the other side: its own, a line's with the tick, 000 for an opening stock. */
@@ -637,6 +674,17 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
+}
+
+/** A receipt in currency: the advances it takes are the ones paid in it, and each of them comes to the rate of the receipt first (rules D-13.3, D-13.4). */
+async function receiptInCurrency(tx: Tx, orgId: string, head: HeadRow, party: { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string }, lines: readonly CurrencyInvoiceLine[]) {
+  await lockDebts(tx, orgId, [{ legalEntityId: party.legalEntityId, side: "supplier", counterpartyId: party.counterpartyId }])
+  const held = head.advanceMode === "none" ? [] : await heldDebts(tx, orgId, party.legalEntityId, { id: party.id, date: party.date }, { counterpartyId: party.counterpartyId, contractId: party.contractId })
+  const standing = standingInCurrency(held, head.currency).advances, named = head.advanceMode === "document" ? await namedAdvances(tx, orgId, party.id) : []
+  const over = named.find((row) => toUnits(row.amount, SCALE.money) > toUnits(standing.find((one) => one.documentId === row.documentId)?.left ?? "0", SCALE.money))
+  if (over) throw new ErpRefusal("ADVANCE_TOO_MUCH", 409, { field: "advances", documentId: over.documentId })
+  const taken = takeAdvances(added(lines.map((line) => line.currencyAmount)), standing.map((one) => ({ documentId: one.documentId, left: one.left, vat: "0.00" })), head.advanceMode, named)
+  return invoiceInCurrency({ ...party, currency: head.currency, rate: decimal(head.rate, RATE_SCALE) }, lines, taken, held)
 }
 
 /**
@@ -682,11 +730,11 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
   const form = LINE_FORM[kind]
   if (!hasSums(kind) && form !== "count") return input
   // A new receipt of an e-qaimə has the invoice's own sums: who sees none does not lose them (card 024a).
-  const from: { lines: readonly { itemId: string; quantity: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
+  const from: { lines: readonly { itemId: string; quantity: string; price: string; amount: string; vatRate?: VatRate; currencyPrice?: string }[]; priceMode?: PriceMode } =
     id ? await readDocument(orgId, kind, id) : { lines: invoiced.map((line) => ({ ...line, price: "0" })) }
   const items = [...new Set(input.lines.map((line) => line.itemId))]
   // What is found has no paper: whoever sees no prices finds the last purchase written for them (rule B-112).
-  const card = kind === "surplus" ? await lastPrices(prisma, orgId, input.legalEntityId, items) : await linePrices(orgId, kind, items, true)
+  const card = kind === "surplus" ? await lastPrices(prisma, orgId, input.legalEntityId, items) : await pricesFor(orgId, kind, items, true, { counterpartyId: input.counterpartyId, day: input.date?.slice(0, 10) })
   const taken = new Set<number>()
   const lines = input.lines.map(({ price: _price, amount: _amount, cost: _cost, vatRate: _rate, ...line }) => {
     const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
@@ -697,6 +745,8 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
     if (form === "cost") return stood && /[1-9]/.test(stood.amount) ? { ...line, cost: stood.amount } : line
     // A sum that came before its price (an e-qaimə's) goes with the quantity: 46 of 48 pieces cost 46 of its 48 parts.
     const typed = readNumber(line.quantity)
+    // Typed in currency, it stays in currency: the manats follow from the rate (card 047j).
+    if (stood?.currencyPrice !== undefined) return { ...line, price: stood.currencyPrice }
     if (form === "vat" && stood && typed && (!id || sumCameFirst(stood))) {
       return { ...line, price: stood.price, amount: partOf(stood.amount, stood.quantity, typed), ...(stood.vatRate ? { vatRate: stood.vatRate } : {}) }
     }
@@ -746,10 +796,14 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const date = input.date ?? now
   const year = Number(date.slice(0, 4))
   const mode = input.priceMode ?? (await readVatCalculation(orgId))
-  const [lines, costs, contractId] = await Promise.all([countLines(orgId, kind, input, date, mode), costsOf(orgId, kind, input, date, id), contractOf(orgId, kind, input, id)])
+  const [costs, contractId] = await Promise.all([costsOf(orgId, kind, input, date, id), contractOf(orgId, kind, input, id)])
+  const terms = await currencyTerms(orgId, kind, input, date, contractId, id)
+  const counted = await countLines(orgId, kind, terms ? { ...input, lines: input.lines.map((line) => ({ ...line, vatRate: "none" as const })) } : input, date, mode)
+  const lines = terms ? linesInManats(kind, counted, terms.rate) : counted
   const due = await dueOf(orgId, kind, input, date, contractId, id)
   const fields = {
     ...due, date: asWallClock(date), priceMode: mode, comment: input.comment,
+    ...(kind !== "receipt" ? {} : terms ? { currency: terms.currency, rate: terms.rate, rateByHand: terms.byHand, currencyAmount: added(lines.map((line) => line.currencyAmount ?? "0")) } : { currency: BOOKS_CURRENCY, rate: "1", rateByHand: false, currencyAmount: "0" }),
     operation: operation ?? null,
     counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, contractId, warehouseId: LINE_FORM[kind] === "cost" || services ? null : input.warehouseId ?? null, invoiceId,
     basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
@@ -938,12 +992,11 @@ export async function createBasedOn(orgId: string, userId: string, kind: Documen
   }
   // A sale takes the item's own price; a transfer the price the goods came at.
   const prices = target === "sale"
-    ? new Map(((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: source.lines.map((line) => line.itemId) } }, select: { id: true, price: true } })) as { id: string; price: number | null }[])
-      .map((row) => [row.id, decimal(row.price ?? 0, SCALE.price)]))
+    ? await salePrices(orgId, [...new Set(source.lines.map((line) => line.itemId))], {})
     : new Map<string, string>()
   return writeDocument(orgId, userId, target, {
     legalEntityId: source.legalEntityId, priceMode: source.priceMode, comment: "", warehouseId: source.warehouseId,
-    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: prices.get(line.itemId) ?? line.price, vatRate: line.vatRate })),
+    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: target === "sale" ? prices.get(line.itemId) ?? "0" : line.price, vatRate: line.vatRate })),
   }, undefined, source.id)
 }
 
@@ -961,7 +1014,7 @@ export async function pickItems(orgId: string, kind: DocumentKind, place: { lega
   const [stock, rates, prices] = await Promise.all([
     stockOn(prisma, orgId, place, ids),
     ratesOn(orgId, ids, place.at.slice(0, 10)),
-    linePrices(orgId, kind, ids, seesCost, place.legalEntityId),
+    pricesFor(orgId, kind, ids, seesCost, { day: place.at.slice(0, 10), legalEntityId: place.legalEntityId }),
   ])
   return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))
 }

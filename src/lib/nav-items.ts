@@ -36,7 +36,7 @@ import {
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, PiggyBank, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
-  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
+  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, HandCoins, BadgeDollarSign, Layers3, FileSignature, FileInput,
   MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, ShoppingBasket, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
@@ -489,6 +489,8 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", group: "Warehouse", permissionScope: "warehouse" },
   // «Кому отложено?» (ERP card 047f): goods promised to customers.
   { module: "warehouse", href: "/warehouse/reserved", icon: PackageCheck, tKey: "warehouseReserved", group: "Warehouse", permissionScope: "warehouse" },
+  // «Цены» (ERP card 047g): retail, wholesale, and what to do when a purchase is dearer.
+  { module: "warehouse", href: "/warehouse/prices", icon: Tags, tKey: "warehousePrices", group: "Warehouse", permissionScope: "warehouse" },
   // «Этикетки» with barcodes (ERP card 047e): from a receipt or by name.
   { module: "warehouse", href: "/warehouse/labels", icon: ScanBarcode, tKey: "warehouseLabels", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
@@ -537,6 +539,11 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
   // ERP card 047d: the months of pay «Кадры» have written into the books.
   { module: "accounting", href: "/accounting/wages", icon: Banknote, tKey: "accountingWages", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 047h: what the company works with, and how it wears out.
+  { module: "accounting", href: "/accounting/assets", icon: Hammer, tKey: "accountingAssets", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 047i: money given to employees, and what they did with it.
+  { module: "accounting", href: "/accounting/currency", icon: BadgeDollarSign, tKey: "accountingCurrency", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/accountable", icon: HandCoins, tKey: "accountingAccountable", group: "Accounting", permissionScope: "accounting" },
   // ERP card 044: «Закрытие месяца».
   { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/month/compare", icon: Scale, tKey: "accountingMonthCompare", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/month" },

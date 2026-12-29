@@ -56,6 +56,8 @@ export function useErpProblem() {
       const { item, unit, free, kept } = error.more as unknown as { item: string; unit: string; free: string; kept: { counterparty: string }[] }
       return store("KEPT_OF", { item, free: `${plainQuantity(free)}${unit ? ` ${unit}` : ""}`, customers: [...new Set(kept.map((one) => one.counterparty))].join(", ") })
     }
+    // A sale cheaper than the purchase names its lines, never the purchase itself (card 047g, rule B-637).
+    if (error instanceof ErpError && code === "SALE_AT_LOSS" && Array.isArray(error.more.lines) && error.more.lines.length) return store("SALE_AT_LOSS_LINES", { lines: (error.more.lines as number[]).slice(0, 10).join(", ") })
     // A closed day is named, and who may move the date (card 046, rule D-1.6).
     if (error instanceof ErpError && code === "PERIOD_CLOSED" && typeof error.more.until === "string") return t("PERIOD_CLOSED_UNTIL", { day: error.more.until.split("-").reverse().join(".") })
     if (store.has(code as never)) return store(code as never)

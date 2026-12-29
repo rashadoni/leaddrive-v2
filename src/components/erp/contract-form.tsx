@@ -6,12 +6,14 @@ import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { CurrencyChoice } from "@/components/erp/currency-parts"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Badge, BLOCK, Picture, Pill } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { CONTRACT_KINDS, CONTRACT_LIMITS, contractName, contractProblem, type Contract, type ContractKind } from "@/lib/erp/contracts"
 import { TERM_DAYS_MAX } from "@/lib/erp/payment-terms"
 import { cn } from "@/lib/utils"
@@ -41,6 +43,7 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
     number: contract?.number ?? "", date: contract?.date ?? "", validTo: contract?.validTo ?? "", name: contract && contract.name !== usual ? contract.name : "", signed: contract?.signed ?? false, closed: contract?.closed ?? false,
     dueSet: contract?.dueSet ?? false, dueDays: String(contract?.dueDays ?? 0),
   })
+  const [currency, setCurrency] = useState(contract?.currency ?? BOOKS_CURRENCY)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
@@ -48,6 +51,8 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
   const written = { number: fields.number.trim(), date: fields.date || null, validTo: fields.validTo || null, name: fields.name.trim(), signed: fields.signed, closed: fields.closed, dueSet: fields.dueSet, dueDays: fields.dueSet ? Number(fields.dueDays) || 0 : 0 }
   const badDays = fields.dueSet && !(/^\d{1,4}$/.test(fields.dueDays.trim()) && Number(fields.dueDays) <= TERM_DAYS_MAX)
   const wrong = tried ? contractProblem({ ...written, without: contract?.without }) : null
+  /** What is bought abroad is owed in its currency (card 047j); a sale is in manats alone. */
+  const inCurrency = kind === "supplier" && !contract?.without
   const save = async (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
@@ -55,8 +60,8 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
     setBusy(true)
     try {
       const answer = contract
-        ? await warehouseRequest<{ contract: Contract }>(`/contracts/${encodeURIComponent(contract.id)}`, { method: "PATCH", body: { ...written, updatedAt: contract.updatedAt } })
-        : await warehouseRequest<{ contract: Contract }>("/contracts", { method: "POST", body: { ...written, kind, legalEntityId: entity, counterpartyId: party.id } })
+        ? await warehouseRequest<{ contract: Contract }>(`/contracts/${encodeURIComponent(contract.id)}`, { method: "PATCH", body: { ...written, ...(inCurrency ? { currency } : {}), updatedAt: contract.updatedAt } })
+        : await warehouseRequest<{ contract: Contract }>("/contracts", { method: "POST", body: { ...written, ...(inCurrency ? { currency } : {}), kind, legalEntityId: entity, counterpartyId: party.id } })
       toast.success(t("saved"))
       onSaved(answer.contract)
     } catch (error) {
@@ -129,6 +134,7 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
           </div>
         </div>
       )}
+      {inCurrency && <div data-testid="contract-in-currency"><h3 className="mb-2 font-bold">{t("currency.name")}</h3><CurrencyChoice value={currency} onPick={setCurrency} testId="contract-currency" />{currency !== BOOKS_CURRENCY && <p className="mt-2 text-sm leading-snug text-muted-foreground">{t("currency.text")}</p>}</div>}
       {/* «Ödəniş müddəti təyin edilib» (rule A-28a): the days of this contract stand over the general ones. */}
       <div className="rounded-xl bg-muted/60 px-3.5 py-2.5" data-testid="contract-term">
         <label className="flex min-h-6 items-start gap-3">

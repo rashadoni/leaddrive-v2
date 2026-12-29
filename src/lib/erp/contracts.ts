@@ -4,6 +4,7 @@
  */
 import { z } from "zod"
 import type { DocumentKind } from "@/lib/erp/documents"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { TERM_DAYS_MAX } from "@/lib/erp/payment-terms"
 
 /** «Вид договора»: «С поставщиком», «С покупателем», and «Прочее» — of «Прочие расчеты с контрагентами» alone (rule D-25). */
@@ -30,6 +31,8 @@ const fields = {
   /** «Ödəniş müddəti təyin edilib» and its days (rule A-28a); not ticked — the general days. */
   dueSet: z.boolean().optional(),
   dueDays: z.number().int().min(0).max(TERM_DAYS_MAX).optional(),
+  /** «Müqavilənin valyutası» (card 047j, rule D-13.3): of a supplier; left out — as it stands, a new one is in manats. */
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
 }
 export const contractSchema = z.object({
   kind: z.enum(CONTRACT_KINDS), legalEntityId: id, counterpartyId: id,
@@ -56,6 +59,8 @@ export interface Contract {
   without: boolean
   dueSet: boolean
   dueDays: number
+  /** Its documents, debts and payments are in it. */
+  currency: string
   updatedAt: string
 }
 /** Without the tick there are no days. */
@@ -66,7 +71,9 @@ const dayText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.s
 export const contractName = (number: string, date: string | null) => (date ? `${number}, ${dayText(date)}` : number).trim()
 
 /** What is wrong with a contract as it is written, by its field; null — nothing. */
-export function contractProblem(input: { without?: boolean; number: string; date: string | null; name: string; validTo: string | null }): { field: "number" | "validTo"; problem: "required" | "beforeStart" } | null {
+export function contractProblem(input: { without?: boolean; kind?: ContractKind; currency?: string; number: string; date: string | null; name: string; validTo: string | null }): { field: "number" | "validTo" | "currency"; problem: "required" | "beforeStart" | "supplierOnly" } | null {
+  // What is bought abroad is owed in its currency; a sale and «Без договора» are in manats alone.
+  if (input.currency && input.currency !== BOOKS_CURRENCY && (input.without || input.kind && input.kind !== "supplier")) return { field: "currency", problem: "supplierOnly" }
   if (input.without) return null
   if (!input.number.trim() && !input.name.trim()) return { field: "number", problem: "required" }
   if (input.validTo && input.date && input.validTo < input.date) return { field: "validTo", problem: "beforeStart" }

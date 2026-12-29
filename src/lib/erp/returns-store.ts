@@ -11,6 +11,7 @@ import { groupCodes } from "@/lib/erp/account-rules"
 import { accountNames } from "@/lib/erp/account-rules-store"
 import { readChart } from "@/lib/erp/chart-store"
 import { readContracts } from "@/lib/erp/contracts-store"
+import { isForeign } from "@/lib/erp/currency"
 import { layersAt, readCostFrom } from "@/lib/erp/cost-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
 import { fromUnits, SCALE, toUnits, type PriceMode, type VatRate } from "@/lib/erp/document-math"
@@ -38,14 +39,16 @@ const isoDay = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : 
 
 interface SourceHead {
   id: string; kind: "sale" | "receipt"; operation: string | null; number: string; date: Date; state: DocumentState; legalEntityId: string; counterpartyId: string | null; contractId: string | null; warehouseId: string | null
-  priceMode: PriceMode; incomingNumber: string; incomingDate: Date | null
+  priceMode: PriceMode; incomingNumber: string; incomingDate: Date | null; currency: string
 }
-const SOURCE = { id: true, kind: true, operation: true, number: true, date: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, warehouseId: true, priceMode: true, incomingNumber: true, incomingDate: true } as const
+const SOURCE = { currency: true, id: true, kind: true, operation: true, number: true, date: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, warehouseId: true, priceMode: true, incomingNumber: true, incomingDate: true } as const
 async function sourceOf(db: Tx, orgId: string, kind: ReturnKind, id: string): Promise<SourceHead> {
   const row: SourceHead | null = await db.erpDocument.findFirst({ where: { organizationId: orgId, id, kind: RETURN_FORMS[kind].source }, select: SOURCE })
   // An act of services brought no goods: there is nothing to return of it.
   if (!row || row.operation === "services") throw new ErpRefusal("RETURN_SOURCE_NOT_FOUND", 404, { field: "sourceId" })
   if (row.state !== "posted") throw new ErpRefusal("RETURN_SOURCE_NOT_POSTED", 409, { field: "sourceId" })
+  // A return in currency has not been seen in the program (card 047j): it is refused, not guessed.
+  if (isForeign(row.currency)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { field: "sourceId", currency: row.currency })
   return row
 }
 
@@ -96,7 +99,7 @@ export async function readReturnSources(orgId: string, kind: ReturnKind, asked: 
       LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
       LEFT JOIN LATERAL (SELECT COUNT(DISTINCT x."itemId") AS "goods", SUM(x."total") AS "total" FROM "erp_document_lines" x WHERE x."organizationId" = d."organizationId" AND x."documentId" = d."id") l ON true
       LEFT JOIN LATERAL (SELECT SUM(x."amount") AS "left" FROM "erp_settlements" x WHERE x."organizationId" = d."organizationId" AND x."settlementDocumentId" = d."id" AND x."side" = ${side} AND x."debtKind" = 'debt') s ON true
-     WHERE d."organizationId" = ${orgId} AND d."kind" = ${source} AND d."state" = 'posted' AND d."operation" IS DISTINCT FROM 'services' AND (${asked.legalEntityId ?? ""} = '' OR d."legalEntityId" = ${asked.legalEntityId ?? ""})
+     WHERE d."organizationId" = ${orgId} AND d."kind" = ${source} AND d."state" = 'posted' AND d."operation" IS DISTINCT FROM 'services' AND d."currency" = 'AZN' AND (${asked.legalEntityId ?? ""} = '' OR d."legalEntityId" = ${asked.legalEntityId ?? ""})
        AND (${like} = '%%' OR c."name" ILIKE ${like} OR d."number" ILIKE ${like} OR d."incomingNumber" ILIKE ${like})
      ORDER BY d."date" DESC, d."number" DESC LIMIT ${SOURCES}`) as ReturnSourceRow[]
   return rows.map((row) => ({ ...row, total: money(row.total), left: money(row.left) }))

@@ -128,6 +128,11 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // A correction of debts and an act of the settlements (ERP card 036).
   "accounting/adjustments/[id]": "pending",
   "accounting/reconciliations/[id]": "pending",
+  // A car, a machine, a laptop the company works with (ERP card 047h).
+  "accounting/accountable/person/[id]": "pending",
+  "accounting/currency/[id]": "pending",
+  "accounting/accountable/report/[id]": "pending",
+  "accounting/assets/[id]": "pending",
   // A document of the bank or of the cash desk (ERP card 032).
   "accounting/bank/[way]": "pending",
   "accounting/cash/[way]": "pending",
@@ -148,6 +153,9 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "warehouse/opening-stock/[id]": "pending",
   "warehouse/stocktakings/[id]": "pending",
   "warehouse/transfers/[id]": "pending",
+  // The prices of one item through the year, and a kind of prices with its customers (ERP card 047g).
+  "warehouse/prices/items/[id]": "nested",
+  "warehouse/prices/kinds/[id]": "config",
   "settings/channels/connect/[channel]": "config",
   // Reached from the contracts and the personnel section: requisites, a person's own data.
   "contracts/counterparties/company/[id]": "pending",

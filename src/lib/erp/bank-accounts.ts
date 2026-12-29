@@ -14,7 +14,7 @@ export { compactAccount, foldText } from "@/lib/finance/bank-statement/model"
 /** «Вид счёта», in the program's order. */
 export const BANK_ACCOUNT_KINDS = ["settlement", "deposit", "loan", "other", "vat_deposit"] as const
 export type BankAccountKind = (typeof BANK_ACCOUNT_KINDS)[number]
-/** The first version keeps manats alone; an account in another currency stays in the list and waits. */
+/** The books are kept in manats; what is in another currency stands in both (card 047j). */
 export const BOOKS_CURRENCY = "AZN"
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((text) => { const at = new Date(`${text}T00:00:00Z`); return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === text })
@@ -27,6 +27,8 @@ const fields = {
   accountNumber: z.string().max(80),
   openedOn: day.nullable().default(null),
   closedOn: day.nullable().default(null),
+  /** «Valyuta» (card 047j); a written account keeps its own while a document stands on it. */
+  currency: z.string().regex(/^[A-Z]{3}$/).default(BOOKS_CURRENCY),
 }
 export const bankAccountSchema = z.object(fields).strict()
 export const bankAccountPatchSchema = z.object({ ...fields, updatedAt: z.string().min(1) }).strict()
@@ -51,7 +53,7 @@ export interface BankAccountRow {
   updatedAt: string
 }
 
-export type BankAccountField = "legalEntityId" | "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "closedOn"
+export type BankAccountField = "legalEntityId" | "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "closedOn" | "currency"
 /** The first thing wrong with an account, by its field; null — nothing. */
 export function bankAccountProblem(input: Pick<BankAccountInput, "bankName" | "bankCode" | "swiftCode" | "accountNumber" | "openedOn" | "closedOn">): { field: BankAccountField; problem: string } | null {
   const problem = ourBankAccountProblem({ ...emptyOurBankAccount(BOOKS_CURRENCY), bankName: input.bankName, bankCode: input.bankCode, swiftCode: input.swiftCode, accountNumber: input.accountNumber })

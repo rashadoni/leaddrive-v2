@@ -32,12 +32,23 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   | "opening.supplier" | "opening.supplierAdvance" | "opening.customer" | "opening.customerAdvance" | "opening.inputVat" | "opening.splitVat" | "opening.money" | "opening.budget" | "opening.budgetOver"
   // «Отчёт производства за смену» (card 047a, rule B-496): what was made — at the planned sum, the materials that went into it, and what came back, with a minus.
   | "production.output" | "production.material" | "production.waste"
+  // «Оборудование» (card 047h): a thing off the warehouse and into the books, or back when it is to be sold; one that was there before the books, with its
+  // wear; the wear of a month; what was worn and what was not when it leaves. `otherDocumentId` — the thing, `placeAccount` — the account on the credit.
+  | "asset.taken" | "asset.back" | "asset.opening" | "asset.openingWear" | "asset.wear" | "asset.wearOff" | "asset.rest"
+  // Money given to an employee (card 047i): what he got and brought back, and what his report says — the goods, their VAT and the costs it goes to at once, what he
+  // spent, the debt of ours he paid. `otherDocumentId` — the person, his account — `account`, or `placeAccount` where the other side is the document's own too.
+  | "payment.accountable" | "receipt.accountable" | "accountable.goods" | "accountable.vat" | "accountable.vatLost" | "accountable.expense" | "accountable.supplier" | "accountable.supplierAdvance"
+  // Foreign currency (card 047j): what a new rate makes of our money, of a debt and of an advance — in manats alone —, and currency bought or sold: out of one
+  // place, into the other, and what the bank's own rate gave or took. `placeAccount` — the account of the income or of the expense, where the other side is a debt.
+  | "rate.moneyUp" | "rate.moneyDown" | "rate.debtUp" | "rate.debtDown" | "rate.advanceUp" | "rate.advanceDown" | "exchange.out" | "exchange.in" | "exchange.gain" | "exchange.loss"
+/** Of a line in foreign currency: which, and how much of it; left out — manats. `amount` is always in manats. */
+export interface InCurrency { currency?: string; currencyAmount?: string }
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
  * `rulesDay` — the day whose rules those are, of the storno of a document; "" — the day of the fact.
  */
-export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string
+export interface FactLine extends InCurrency { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string
   /** Of money: our place it left or came to and the account named for it, the other place of a transfer, what it was paid under and for, the article. */
   placeId: string; placeAccount: string; otherPlaceId: string; contractId: string; settlementDocumentId: string; cashFlowItemId: string
   /** Of a correction of debts and of a return: the settlement of its second side. */
@@ -46,7 +57,7 @@ export interface FactLine { legalEntityId: string; kind: FactKind; date: string;
   itemGroupId: string; madeItemId: string
 }
 export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", otherContractId: "", otherDocumentId: "", itemGroupId: "", madeItemId: "", ...fact })
-export interface SettlementLine {
+export interface SettlementLine extends InCurrency {
   legalEntityId: string; side: "supplier" | "customer"; counterpartyId: string; contractId: string
   /** The document the debt stands on: the invoice itself. */
   settlementDocumentId: string
@@ -64,7 +75,7 @@ export interface VatLine {
   amount: string; vat: string
 }
 /** What came to our bank account or left it (card 032); "" — the cash desk. */
-export interface CashLine { legalEntityId: string; bankAccountId: string; date: string; direction: "in" | "out"; amount: string }
+export interface CashLine extends InCurrency { legalEntityId: string; bankAccountId: string; date: string; direction: "in" | "out"; amount: string }
 /** What came to a batch or left it: the batch is the document that brought the goods, "" — there was none to take from. */
 export interface ValueLine { legalEntityId: string; itemId: string; layerId: string; date: string; direction: "in" | "out"; quantity: string; amount: string }
 /**
@@ -196,20 +207,24 @@ interface Sum<L> { name: keyof L & string; scale: number }
 interface Book<L> { table: string; keys: readonly (keyof L & string)[]; sums: readonly Sum<L>[] }
 const AMOUNT = { name: "amount", scale: SCALE.money } as const
 const QUANTITY = { name: "quantity", scale: SCALE.quantity } as const
-const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId", "otherContractId", "otherDocumentId", "itemGroupId", "madeItemId"], sums: [AMOUNT, QUANTITY] }
-const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date"], sums: [AMOUNT] }
+const IN_CURRENCY = { name: "currencyAmount", scale: SCALE.money } as const
+const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId", "otherContractId", "otherDocumentId", "itemGroupId", "madeItemId", "currency"], sums: [AMOUNT, QUANTITY, IN_CURRENCY] }
+const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date", "currency"], sums: [AMOUNT, IN_CURRENCY] }
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }
 const ENTRIES: Book<EntryLine> = {
   table: "acc_entries", keys: ["rowNo", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
   sums: [AMOUNT, { name: "debitQuantity", scale: SCALE.quantity }, { name: "creditQuantity", scale: SCALE.quantity }],
 }
-const CASH: Book<CashLine> = { table: "erp_cash_entries", keys: ["legalEntityId", "bankAccountId", "date", "direction"], sums: [AMOUNT] }
+const CASH: Book<CashLine> = { table: "erp_cash_entries", keys: ["legalEntityId", "bankAccountId", "date", "direction", "currency"], sums: [AMOUNT, IN_CURRENCY] }
 /** What a column holds when it is not a text, and the accounts, whose empty side is no account at all. */
 const HELD: Record<string, "timestamp" | "integer" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
 const ROWS_A_STATEMENT = 1000
 
-const keyOf = <L>(book: Book<L>, line: L) => book.keys.map((key) => String(line[key])).join("|")
+/** What a line leaves unsaid: a line of manats has no currency and none of it. */
+const textOf = <L>(line: L, key: keyof L & string) => String(line[key] ?? "")
+const sumIn = <L>(line: L, key: keyof L & string) => String(line[key] ?? "0")
+const keyOf = <L>(book: Book<L>, line: L) => book.keys.map((key) => textOf(line, key)).join("|")
 
 /** The lines summed by what names them, in the order of the names; a line of nothing drops out. */
 function summed<L>(book: Book<L>, lines: readonly L[]): L[] {
@@ -217,7 +232,7 @@ function summed<L>(book: Book<L>, lines: readonly L[]): L[] {
   for (const line of lines) {
     const key = keyOf(book, line)
     const before = sums.get(key)
-    sums.set(key, { line, units: book.sums.map((sum, index) => (before?.units[index] ?? 0n) + toUnits(String(line[sum.name]), sum.scale)) })
+    sums.set(key, { line, units: book.sums.map((sum, index) => (before?.units[index] ?? 0n) + toUnits(sumIn(line, sum.name), sum.scale)) })
   }
   return [...sums.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .filter(([, { units }]) => units.some((one) => one !== 0n))
@@ -233,7 +248,7 @@ const sameBook = <L>(book: Book<L>, a: readonly L[], b: readonly L[]) =>
 export const sameMoney = (a: MoneyLines, b: MoneyLines) => sameBook(FACTS, a.facts, b.facts) && sameBook(SETTLEMENTS, a.settlements, b.settlements) && sameBook(VAT, a.vat, b.vat) && sameBook(VALUE, a.value, b.value) && sameBook(ENTRIES, a.entries, b.entries) && sameBook(CASH, a.cash, b.cash)
 export const hasMoney = (money: MoneyLines) => money.facts.length + money.settlements.length + money.vat.length + money.value.length + money.entries.length + money.cash.length > 0
 
-const negated = <L>(book: Book<L>, lines: readonly L[]): L[] => lines.map((line) => ({ ...line, ...Object.fromEntries(book.sums.map((sum) => [sum.name, fromUnits(-toUnits(String(line[sum.name]), sum.scale), sum.scale)])) }))
+const negated = <L>(book: Book<L>, lines: readonly L[]): L[] => lines.map((line) => ({ ...line, ...Object.fromEntries(book.sums.map((sum) => [sum.name, fromUnits(-toUnits(sumIn(line, sum.name), sum.scale), sum.scale)])) }))
 export const negateMoney = (money: MoneyLines): MoneyLines => ({
   facts: negated(FACTS, money.facts), settlements: negated(SETTLEMENTS, money.settlements), vat: negated(VAT, money.vat), value: negated(VALUE, money.value), entries: negated(ENTRIES, money.entries), cash: negated(CASH, money.cash),
 })
@@ -267,11 +282,11 @@ export async function moneyInForce(tx: Tx, orgId: string, documentId: string): P
 
 async function writeBook<L>(tx: Tx, orgId: string, postingId: string, documentId: string, book: Book<L>, lines: readonly L[]) {
   const value = (line: L, key: keyof L & string) => {
-    const said = line[key] as string
+    const said = textOf(line, key)
     if (HELD[key] === "account") return Prisma.sql`NULLIF(${said}, '')`
     return HELD[key] ? Prisma.sql`${said}::${Prisma.raw(HELD[key])}` : Prisma.sql`${said}`
   }
-  const rows = lines.map((line, index) => Prisma.sql`(${orgId}, ${postingId}, ${index + 1}, ${documentId}, ${Prisma.join(book.keys.map((key) => value(line, key)))}, ${Prisma.join(book.sums.map((sum) => Prisma.sql`${line[sum.name] as string}::numeric`))})`)
+  const rows = lines.map((line, index) => Prisma.sql`(${orgId}, ${postingId}, ${index + 1}, ${documentId}, ${Prisma.join(book.keys.map((key) => value(line, key)))}, ${Prisma.join(book.sums.map((sum) => Prisma.sql`${sumIn(line, sum.name)}::numeric`))})`)
   for (let from = 0; from < rows.length; from += ROWS_A_STATEMENT) {
     await tx.$executeRaw`
       INSERT INTO ${Prisma.raw(`"${book.table}"`)} ("organizationId", "postingId", "lineNo", "documentId", ${Prisma.join([...book.keys, ...book.sums.map((sum) => sum.name)].map(column))})

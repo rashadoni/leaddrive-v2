@@ -112,7 +112,7 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
   const month = `${today.slice(0, 7)}-01T00:00:00`
   const monthAgo = new Date(new Date(`${today}T00:00:00.000Z`).getTime() - 30 * 86_400_000)
   const ofOne = legalEntityId ? { legalEntityId } : {}
-  const withEqaime = { organizationId: orgId, ...ofOne, kind: { in: ["receipt", "sale"] }, state: "posted" }
+  const withEqaime = { organizationId: orgId, ...ofOne, kind: { in: ["receipt", "sale"] }, state: "posted", /** A supplier abroad writes none (card 047j). */ currency: "AZN" }
   // First and alone: the first reading puts the supplied chart and rules in, and the chart is counted below.
   const waiting = await countNotReflected(orgId)
   const [missing, late, withNumber, sums, entities, policies, taxes, accounts, opening, debt, cancelled, costFrom, places] = await Promise.all([

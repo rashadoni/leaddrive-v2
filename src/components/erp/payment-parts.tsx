@@ -31,7 +31,8 @@ export const figure = (sum: string) => formatFigure(sum, SCALE.money).replace("-
 export const OPERATION_DRAWING: Record<MoneyOperation, readonly [PictureFolder, string]> = {
   customer_payment: ["accounting", "in"], supplier_refund: ["accounting", "refund"], other_settlement: ["warehouse", "party"], from_own_account: ["accounting", "swap"], cash_deposit: ["accounting", "cash"], other_in: ["accounting", "in"],
   supplier_payment: ["warehouse", "receive"], customer_refund: ["accounting", "refund"], tax: ["accounting", "tax"], own_transfer: ["accounting", "swap"], cash_withdrawal: ["accounting", "cash"], bank_fee: ["accounting", "fee"],
-  other_out: ["accounting", "other"], from_bank: ["accounting", "bank"], to_bank: ["accounting", "bank"],
+  other_out: ["accounting", "other"], from_bank: ["accounting", "bank"], to_bank: ["accounting", "bank"], accountable_given: ["accounting", "accountable"], accountable_back: ["accounting", "accountable"],
+  currency_buy: ["accounting", "currency"], currency_sell: ["accounting", "currency"],
 }
 
 /** «Вид операции» as the program calls it: two of them the cash desk names its own way (rule D-12). */
@@ -78,7 +79,7 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
       <p className="text-[#7a726a]">{[organization, documentDateText(form.date).slice(0, 16)].filter(Boolean).join(" · ")}</p>
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{documents(kind)}{saved ? ` ${saved.number}` : ""}</p>
       <p>{operationName(kind, operation)}</p>
-      {form.counterpartyName && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName}</Said></p>}
+      {(form.counterpartyName || form.personName) && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName || form.personName}</Said></p>}
       <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && !divided && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
       {divided && <p data-testid="paper-deposit">{t("vatFrom")} <Said>{placeName(form.otherBankAccountId ?? "-") || "—"}</Said></p>}
       {form.paperNumber && <p>{t("bankPaper")} <Said>{[form.paperNumber, form.paperDate && form.paperDate.split("-").reverse().join(".")].filter(Boolean).join(", ")}</Said></p>}

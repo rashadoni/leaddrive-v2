@@ -825,7 +825,11 @@
     "warehouseSupply": "What has to be ordered and how much, a request to purchasing",
     "accountingWages": "What is owed to people and the State by month",
     "warehouseLabels": "Price labels with barcodes, from a receipt or by name",
-    "warehouseReserved": "Goods promised to customers: whom, how much, until which day"
+    "warehouseReserved": "Goods promised to customers: whom, how much, until which day",
+    "warehousePrices": "Retail and wholesale prices, and what to do when a purchase is dearer",
+    "accountingAssets": "What cars and machines are worth, and their wear",
+    "accountingAccountable": "Who holds how much, and what it went for",
+    "accountingCurrency": "Dollars and euro: money, debts, the rate"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1507,7 +1511,11 @@
     "warehouseSupply": "What is running out?",
     "accountingWages": "Wages",
     "warehouseLabels": "Labels",
-    "warehouseReserved": "Kept for whom?"
+    "warehouseReserved": "Kept for whom?",
+    "warehousePrices": "Prices",
+    "accountingAssets": "Equipment",
+    "accountingAccountable": "Money with employees",
+    "accountingCurrency": "Foreign currency"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -15135,6 +15143,7 @@
     "planNone": "No planned route",
     "appActive": "App active",
     "appQuiet": "No app signal",
+    "appQuietSince": "Last signal {ago}",
     "appNever": "Not signed in to the app",
     "appLastSignal": "Last app signal: {time}",
     "notificationsOff": "Notifications not connected",
@@ -15635,6 +15644,7 @@
         "setHours": "Give all selected places the same visiting hours.",
         "rowMore": "Open, edit or delete the institution.",
         "assignOne": "Assign the institution to an employee. We show what changes before applying it.",
+        "throughDoctors": "Nobody is assigned to the institution itself, but the doctors working here have an agent. You can assign the institution too: select it and press «Assign».",
         "colContacts": "How many contacts (doctors, pharmacists) work at the institution now.",
         "quickCategory": "Only institutions of category {category}. Click again to clear.",
         "quickUnassigned": "Institutions no employee is assigned to today. You can assign one right in the row.",
@@ -15762,6 +15772,8 @@
       "selectAllFiltered": "Select all filtered ({count})",
       "clearSelection": "Clear selection",
       "assign": "Assign",
+      "throughDoctors": "through doctors",
+      "throughDoctorsShort": "by doctors",
       "unassign": "Remove assignment",
       "bulkLimit": "Bulk actions are limited to {count} institutions. Narrow the filters.",
       "selectAllError": "Could not select all filtered institutions.",
@@ -17786,6 +17798,10 @@
     "conversation": "Conversation",
     "attachmentOnly": "Message with attachment",
     "recipientCount": "Recipients: {count}",
+    "recipientsNamed": "To: {names}",
+    "readByOne": "Read",
+    "notReadYet": "Not read yet",
+    "notReadBy": "not read: {names}",
     "ackProgress": "Acknowledged {acknowledged} of {total}",
     "readProgress": "Read {read} of {total}",
     "noMessages": "No messages yet. Send the first announcement from the form.",
@@ -20037,8 +20053,8 @@
     "ach_photo_champion_desc": "100+ quality photos uploaded",
     "ach_consistent_success_label": "Consistent Success",
     "ach_consistent_success_desc": "10+ days with full reports",
-    "ach_customer_friend_label": "Customer Friend",
-    "ach_customer_friend_desc": "95%+ customer satisfaction",
+    "ach_customer_friend_label": "Clean photos",
+    "ach_customer_friend_desc": "95%+ of photos approved",
     "ach_perfect_week_label": "Perfect Week",
     "ach_perfect_week_desc": "0 delays in a week",
     "tooltipVisits": "Visits",
@@ -20101,7 +20117,7 @@
         "stateNoActivity": "No route and no visits today.",
         "weekTotal": "Plan stops visited from the start of the week to today, out of all planned.",
         "recentDuration": "The visit's length. Yellow means suspicious: too long or too short; the limits are in the «{quality}» card.",
-        "footGps": "The share of this week's visits whose place is confirmed by the phone's positions.",
+        "footGps": "The share of this week's visits whose check-in and check-out both carry the phone's position. Whether the agent was at the client is told by «Visit quality».",
         "openResults": "The team's detailed results for this week.",
         "baseVisited": "How many clients of the base were visited at least once this month, out of all. Green from 75%, yellow from 30%.",
         "baseOpenList": "The list of the base's clients.",
@@ -20203,7 +20219,7 @@
       "legendNone": "no plan",
       "legendOff": "day off",
       "footVisits": "{count, plural, one {Week: # visit} other {Week: # visits}}",
-      "footGps": "GPS-confirmed {percent}%",
+      "footGps": "with positions {percent}%",
       "openResults": "Open results",
       "showMore": "{count, plural, one {# more agent} other {# more agents}}",
       "showLess": "Show less",
@@ -39063,7 +39079,8 @@
       "IN_PROGRESS": "In progress",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled",
-      "INCOMPLETE": "Incomplete"
+      "INCOMPLETE": "Incomplete",
+      "PLAN_DONE": "Plan done"
     },
     "task": {
       "PENDING": "To do",
@@ -44992,6 +45009,66 @@
           "text": "The day before, whoever kept the goods is told. Keep them longer, sell or let go. Do nothing, and they are free by themselves."
         },
         "trouble": "You need goods kept for somebody else? Press “Let go”: whoever kept them will know."
+      },
+      "prices": {
+        "one": {
+          "name": "It says when a purchase is dearer",
+          "text": "You receive goods, the program compares them with the last purchase. Press “Check the prices”: a new price is offered."
+        },
+        "two": {
+          "name": "A wholesale customer has their own",
+          "text": "Make “A new kind of price” and add the customer. A sale takes their price by itself."
+        },
+        "three": {
+          "name": "A new price waits for its day",
+          "text": "Choose the day in “Change prices”: the old price stays until 1 January. Then print the labels."
+        },
+        "trouble": "A wrong price? Set a new one: past sales stay as they were."
+      },
+      "assets": {
+        "one": {
+          "name": "Take it into the books once",
+          "text": "Received a van by an invoice? Press “Take into the books”: what it is, where it works, how many per cent a year."
+        },
+        "two": {
+          "name": "The program counts the wear",
+          "text": "When a month is closed, a part of the price goes to expenses by itself. A machine of the workshop goes into the cost of products."
+        },
+        "three": {
+          "name": "It broke, or you sell it?",
+          "text": "Press “Write off or sell” on its card. What will change is said beforehand."
+        },
+        "trouble": "A mistake? Until the month is closed, the card has “It was a mistake, remove it” at the bottom. The per cent can be changed from any month."
+      },
+      "accountable": {
+        "one": {
+          "name": "Give the money",
+          "text": "Who, how much and from where: the cash desk or the account. It is no expense yet."
+        },
+        "two": {
+          "name": "Write the receipts",
+          "text": "When they are back, press “Take the report”. Goods come to the warehouse, fuel and the hotel go to expenses."
+        },
+        "three": {
+          "name": "What about the rest?",
+          "text": "It goes back or stays for the next time. If they spent their own, you see how much you owe."
+        },
+        "trouble": "A mistake? Open the report and press “Correct”: the warehouse, the expenses and the rest are counted again."
+      },
+      "currency": {
+        "one": {
+          "name": "Buy the currency",
+          "text": "How many manats you gave and how many dollars you got. What the bank took goes to expenses by itself."
+        },
+        "two": {
+          "name": "Take the goods in dollars",
+          "text": "If the contract is in dollars, write the prices in dollars. The goods come to the warehouse in manats by the rate of the day."
+        },
+        "three": {
+          "name": "Pay the debt in currency",
+          "text": "Press “Pay”. If the rate has changed, the program writes how much less or more the debt became."
+        },
+        "trouble": "Is the rate wrong? Press “Write my own”. A mistake in a payment? Open it and press “Correct”."
       }
     },
     "start": {
@@ -45344,7 +45421,10 @@
       "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”.",
       "isService": "Is it a service, not goods?",
       "toService": "Record a service",
-      "whoServed": "Who provided the service?"
+      "whoServed": "Who provided the service?",
+      "postIn": "Post · {sum}",
+      "rate": "Rate",
+      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -45359,7 +45439,8 @@
       "change": "What changes in stock",
       "contract": "Contract:",
       "due": "Payment due:",
-      "emptyService": "Choose a service: its line will appear here."
+      "emptyService": "Choose a service: its line will appear here.",
+      "inManats": "In manats"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -45399,7 +45480,8 @@
       "howMuchBack": "You say how much came back",
       "newPrice": "You write the new price",
       "vatOff": "The VAT goes to expenses, the debt stays",
-      "labelsText": "As many as came"
+      "labelsText": "As many as came",
+      "atRate": "By the rate {rate}"
     },
     "feed": {
       "title": "Documents",
@@ -45476,7 +45558,9 @@
         "receive": "Receive",
         "supply": "{count, plural, one {# item has to be ordered} other {# items have to be ordered}}",
         "supplyText": "Or it runs out before the new one comes",
-        "supplyLook": "Look"
+        "supplyLook": "Look",
+        "prices": "{count, plural, one {# item was bought dearer} other {# items were bought dearer}}",
+        "pricesText": "The sale price is still the old one"
       },
       "week": {
         "title": "The week's movement",
@@ -45568,6 +45652,10 @@
         "low": {
           "name": "What is running out?",
           "text": "A request to purchasing in time"
+        },
+        "price": {
+          "name": "Prices",
+          "text": "Retail, wholesale, what is left"
         },
         "label": {
           "name": "Print labels",
@@ -46233,7 +46321,11 @@
       },
       "others": "Other settlements",
       "toAdjust": "Adjust a debt",
-      "toAct": "Reconciliation act"
+      "toAct": "Reconciliation act",
+      "currency": {
+        "name": "In which currency do we settle?",
+        "text": "The prices and the debt will be in it. After the first document it does not change."
+      }
     },
     "change": {
       "none": "no account",
@@ -46316,7 +46408,10 @@
         "opening_balance": "opening balances",
         "settlement": "an old debt",
         "month_operation": "closing operation",
-        "production": "output of the workshop"
+        "production": "output of the workshop",
+        "asset_in": "equipment taken into the books",
+        "asset_out": "equipment written off",
+        "expense_report": "advance report"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46580,7 +46675,10 @@
         "customer_return": "{count, plural, one {# return from a buyer} other {# returns from buyers}}",
         "supplier_return": "{count, plural, one {# return to a supplier} other {# returns to suppliers}}",
         "receipt_correction": "{count, plural, one {# price change} other {# price changes}}",
-        "production": "{count, plural, one {# output} other {# outputs}}"
+        "production": "{count, plural, one {# output} other {# outputs}}",
+        "asset_in": "{count, plural, one {# thing taken into the books} other {# things taken into the books}}",
+        "asset_out": "{count, plural, one {# thing taken off the books} other {# things taken off the books}}",
+        "expense_report": "{count, plural, one {# advance report} other {# advance reports}}"
       }
     },
     "openingSums": {
@@ -46639,7 +46737,10 @@
         "opening_balance": "What did the opening balances write into the books?",
         "settlement": "What did this invoice write into the books?",
         "month_operation": "What did this operation write to the books?",
-        "production": "What did this output write into the books?"
+        "production": "What did this output write into the books?",
+        "asset_in": "How is this thing written in the books?",
+        "asset_out": "What was written when the thing left the books?",
+        "expense_report": "How is this report written in the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46666,7 +46767,10 @@
         "opening_balance": "Opening balances",
         "settlement": "An invoice before the books began",
         "month_operation": "Closing operation",
-        "production": "Output"
+        "production": "Output",
+        "asset_in": "Taken into the books",
+        "asset_out": "Off the books",
+        "expense_report": "Advance report"
       },
       "groups": {
         "sale_revenue": {
@@ -46948,6 +47052,131 @@
           "name": "Offcuts came back",
           "short": "offcuts",
           "means": "the cost of production is lower by this much"
+        },
+        "asset_taken": {
+          "name": "Taken into the books",
+          "short": "equipment",
+          "means": "it left the warehouse, now it is equipment"
+        },
+        "asset_opening": {
+          "name": "The equipment was there before",
+          "short": "equipment",
+          "means": "the books start from this price"
+        },
+        "asset_openingWear": {
+          "name": "The wear so far",
+          "short": "wear",
+          "means": "worn out before the books began"
+        },
+        "asset_wear": {
+          "name": "Wear of the month",
+          "short": "wear",
+          "means": "a part of the price went to expenses"
+        },
+        "asset_wearOff": {
+          "name": "The worn part written off",
+          "short": "wear written off",
+          "means": "this part was in the expenses already"
+        },
+        "asset_rest": {
+          "name": "What was not worn out",
+          "short": "expense",
+          "means": "the thing is gone, the rest is an expense"
+        },
+        "asset_back": {
+          "name": "Back on the warehouse",
+          "short": "goods",
+          "means": "to be sold, at what it is still worth"
+        },
+        "payment_accountable": {
+          "name": "Money given to an employee",
+          "short": "given",
+          "means": "the employee holds the money now"
+        },
+        "receipt_accountable": {
+          "name": "Money brought back",
+          "short": "brought back",
+          "means": "less is on hand now"
+        },
+        "accountable_goods": {
+          "name": "An employee bought goods",
+          "short": "goods",
+          "means": "the goods are here, less money is on hand"
+        },
+        "accountable_expense": {
+          "name": "An employee spent it",
+          "short": "expense",
+          "means": "the money went to expenses"
+        },
+        "accountable_vat": {
+          "name": "VAT of the receipt",
+          "short": "VAT",
+          "means": "the VAT inside the purchase"
+        },
+        "accountable_vatLost": {
+          "name": "The VAT went to expenses",
+          "short": "VAT expensed",
+          "means": "VAT on an employee's purchase is not taken back"
+        },
+        "accountable_supplier": {
+          "name": "An employee paid our debt",
+          "short": "debt paid",
+          "means": "we owe the supplier less"
+        },
+        "accountable_supplierAdvance": {
+          "name": "An employee paid ahead",
+          "short": "advance",
+          "means": "the supplier owes us now"
+        },
+        "rate_moneyUp": {
+          "name": "Our currency got dearer",
+          "short": "income",
+          "means": "the rate went up, the money is worth more manats"
+        },
+        "rate_moneyDown": {
+          "name": "Our currency got cheaper",
+          "short": "loss",
+          "means": "the rate went down, the money is worth fewer manats"
+        },
+        "rate_debtUp": {
+          "name": "Our debt got dearer",
+          "short": "loss",
+          "means": "the rate went up, the debt is more manats"
+        },
+        "rate_debtDown": {
+          "name": "Our debt got cheaper",
+          "short": "income",
+          "means": "the rate went down, the debt is fewer manats"
+        },
+        "rate_advanceUp": {
+          "name": "Our advance got dearer",
+          "short": "income",
+          "means": "the rate went up, the advance is worth more manats"
+        },
+        "rate_advanceDown": {
+          "name": "Our advance got cheaper",
+          "short": "loss",
+          "means": "the rate went down, the advance is worth fewer manats"
+        },
+        "exchange_out": {
+          "name": "Given for exchange",
+          "short": "given",
+          "means": "the money left the account and is being changed"
+        },
+        "exchange_in": {
+          "name": "Came from exchange",
+          "short": "came",
+          "means": "the changed money is on the account"
+        },
+        "exchange_gain": {
+          "name": "The bank's rate was good",
+          "short": "income",
+          "means": "the difference from the Central Bank went to income"
+        },
+        "exchange_loss": {
+          "name": "The bank took its share",
+          "short": "expense",
+          "means": "the difference from the Central Bank went to expenses"
         }
       },
       "budget": {
@@ -46985,7 +47214,15 @@
         "claims": "Claim on a supplier",
         "vatCost": "VAT in the cost",
         "product": "Finished goods on the warehouse",
-        "making": "Costs of the workshop"
+        "making": "Costs of the workshop",
+        "equipment": "Equipment",
+        "equipmentWorn": "Wear of the equipment",
+        "equipmentStock": "Equipment on the warehouse",
+        "sellingWear": "Expenses of selling",
+        "equipmentGone": "Equipment written off",
+        "exchanging": "Money being changed",
+        "rateGain": "Income from the rate",
+        "rateLoss": "Loss from the rate"
       },
       "roles": {
         "stock": "account of the goods",
@@ -47069,7 +47306,32 @@
         "production_material": "Materials written off to production",
         "production_waste": "Returned offcuts taken in",
         "output_adjust": "Adjustment of the output of products (services)",
-        "cost_adjust": "Adjustment of the cost written off"
+        "cost_adjust": "Adjustment of the cost written off",
+        "asset_taken": "Fixed asset taken into the books",
+        "asset_opening": "Balances of the section: Fixed assets",
+        "asset_openingWear": "Balances of the section: Fixed assets",
+        "asset_wear": "Depreciation",
+        "asset_wearOff": "Depreciation written off",
+        "asset_rest": "Residual value written off",
+        "asset_back": "Fixed asset given for sale",
+        "payment_accountable": "Money given on account",
+        "receipt_accountable": "Unspent money returned",
+        "accountable_goods": "Goods bought by an employee",
+        "accountable_expense": "Expenses of the advance report",
+        "accountable_vat": "VAT of the advance report",
+        "accountable_vatLost": "VAT charged to other expenses",
+        "accountable_supplier": "Supplier paid by an employee",
+        "accountable_supplierAdvance": "Advance to a supplier by an employee",
+        "rate_moneyUp": "Exchange gain: money",
+        "rate_moneyDown": "Exchange loss: money",
+        "rate_debtUp": "Exchange loss: debt to a supplier",
+        "rate_debtDown": "Exchange gain: debt to a supplier",
+        "rate_advanceUp": "Exchange gain: advance given",
+        "rate_advanceDown": "Exchange loss: advance given",
+        "exchange_out": "Sent for exchange",
+        "exchange_in": "Received from exchange",
+        "exchange_gain": "Income from exchange",
+        "exchange_loss": "Loss on exchange"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -47432,7 +47694,10 @@
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back",
         "month_operation": "Closing operation taken back",
-        "production": "Output reversed"
+        "production": "Output reversed",
+        "asset_in": "Taking into the books reversed",
+        "asset_out": "Writing off reversed",
+        "expense_report": "Advance report reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -47456,7 +47721,10 @@
         "opening_balance": "Opening balances taken back",
         "settlement": "An old debt taken back: {party}",
         "month_operation": "Closing operation taken back",
-        "production": "Output reversed"
+        "production": "Output reversed",
+        "asset_in": "Taking into the books reversed",
+        "asset_out": "Writing off reversed",
+        "expense_report": "Advance report reversed"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47764,7 +48032,10 @@
         "opening_balance": "opening balances entered",
         "settlement": "an invoice before the books began",
         "month_operation": "The month was closed",
-        "production": "finished goods came from the workshop"
+        "production": "finished goods came from the workshop",
+        "asset_in": "a thing was taken into the books",
+        "asset_out": "a thing left the books",
+        "expense_report": "an employee accounted for the money"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -47912,7 +48183,6 @@
         "onlyVat": "VAT only",
         "whose": "choose the organization",
         "closed": "closed {day}",
-        "otherCurrency": "{currency}: manats only for now",
         "closedHint": "Empty — the account is open",
         "saved": "The account is saved",
         "save": "Save",
@@ -47963,8 +48233,13 @@
           },
           "closedOn": {
             "beforeStart": "An account cannot close before it opened"
+          },
+          "currency": {
+            "used": "There are payments on this account, so its currency stays."
           }
-        }
+        },
+        "whichCurrency": "In which currency?",
+        "inCurrency": "{currency} account"
       },
       "terms": {
         "title": "Payment terms",
@@ -48024,7 +48299,11 @@
         "bank_fee": "Bank fee",
         "other_out": "Other payment",
         "from_bank": "Cash taken from the bank",
-        "to_bank": "Cash paid into the bank"
+        "to_bank": "Cash paid into the bank",
+        "accountable_given": "Transfer to an accountable person",
+        "accountable_back": "Return from an accountable person",
+        "currency_buy": "Foreign currency bought",
+        "currency_sell": "Foreign currency sold"
       },
       "journal": {
         "back": "Accounting",
@@ -48131,7 +48410,8 @@
       },
       "operationsOfCash": {
         "customer_refund": "Refund to a buyer",
-        "other_out": "Other expense"
+        "other_out": "Other expense",
+        "accountable_given": "Given to an accountable person"
       }
     },
     "payment": {
@@ -48195,6 +48475,10 @@
           "other_out": {
             "name": "Another expense",
             "text": "You choose the account yourself"
+          },
+          "accountable_given": {
+            "name": "To an employee",
+            "text": "For a trip, for goods, for the office"
           }
         },
         "bank_in": {
@@ -48221,6 +48505,10 @@
           "other_in": {
             "name": "Other income",
             "text": "You choose the account yourself"
+          },
+          "accountable_back": {
+            "name": "An employee brought back",
+            "text": "What was not spent"
           }
         },
         "cash_in": {
@@ -48231,6 +48519,10 @@
           "from_bank": {
             "name": "Withdrawn from the bank",
             "text": "The money goes from the account to the cash desk"
+          },
+          "accountable_back": {
+            "name": "An employee brought back",
+            "text": "What was not spent"
           }
         },
         "cash_out": {
@@ -48249,6 +48541,10 @@
           "other_out": {
             "name": "Another expense",
             "text": "You choose the account yourself"
+          },
+          "accountable_given": {
+            "name": "To an employee",
+            "text": "For a trip, for goods, for the office"
           }
         }
       },
@@ -48261,7 +48557,8 @@
           "bank_fee": "Bank fee",
           "customer_refund": "Refund to a buyer",
           "other_settlement": "Other settlement",
-          "other_out": "Other payment"
+          "other_out": "Other payment",
+          "accountable_given": "Money to an employee"
         },
         "bank_in": {
           "customer_payment": "A buyer paid",
@@ -48269,17 +48566,20 @@
           "from_own_account": "Transfer from another account",
           "cash_deposit": "Cash paid in from the cash desk",
           "other_settlement": "Other settlement",
-          "other_in": "Other receipt"
+          "other_in": "Other receipt",
+          "accountable_back": "Money back from an employee"
         },
         "cash_in": {
           "customer_payment": "A buyer paid in cash",
-          "from_bank": "Cash taken from the bank"
+          "from_bank": "Cash taken from the bank",
+          "accountable_back": "Money back from an employee"
         },
         "cash_out": {
           "supplier_payment": "Cash payment to a supplier",
           "to_bank": "Cash taken to the bank",
           "customer_refund": "Refund to a buyer",
-          "other_out": "Other expense"
+          "other_out": "Other expense",
+          "accountable_given": "Money to an employee"
         }
       },
       "twins": {
@@ -48442,7 +48742,8 @@
         "otherBankAccountId": "Choose the second account",
         "sameAccount": "This is the same account: choose another",
         "costAccount": "Choose the account",
-        "depositAccount": "Choose the VAT deposit account"
+        "depositAccount": "Choose the VAT deposit account",
+        "personId": "Choose the employee"
       },
       "sheet": {
         "creating": "{document} (new)",
@@ -48503,7 +48804,9 @@
         },
         "document": "Document",
         "chooseDocument": "Choose the document",
-        "depositAccount": "VAT deposit account"
+        "depositAccount": "VAT deposit account",
+        "employee": "Accountable person",
+        "chooseEmployee": "Choose"
       },
       "contractNamed": "Contract {name}",
       "ratesRight": "Yes, the rates are right",
@@ -48549,7 +48852,9 @@
       "written": "What was written to the books?",
       "inBooks": "For the accountant",
       "noDeposit": "The VAT deposit account is not entered yet.",
-      "fromDepositAccount": "{sum} will leave account {account}"
+      "fromDepositAccount": "{sum} will leave account {account}",
+      "whichEmployee": "To whom?",
+      "whichEmployeeBack": "Who brought it back?"
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -50335,11 +50640,21 @@
           "name": "Cost of the workshop’s products",
           "text": "The planned price becomes the real one, with wages and light",
           "done": "The products stand at what they came to"
+        },
+        "wear": {
+          "name": "Wear of the equipment",
+          "text": "The month's part of each thing goes to expenses",
+          "done": "The wear of the month is in the expenses"
+        },
+        "rates": {
+          "name": "The rate of currency",
+          "text": "Money and debts in currency will stand by the rate of the last day",
+          "done": "Currency stands by the last rate of the month"
         }
       },
       "late": "A document of {day} was entered later",
       "refused": "{count, plural, one {# document was not posted} other {# documents were not posted}}",
-      "elsewhere": "Salaries, depreciation and the profit tax are still counted by the old program.",
+      "elsewhere": "The profit tax is still counted by the old program.",
       "problem": "{kind} No. {number}, {day}",
       "open": "Open",
       "closing": "Closing {whom}",
@@ -50386,13 +50701,15 @@
         "operations": {
           "repost": "Documents of the month posted again",
           "cost_adjustment": "Adjustment of the cost of goods",
-          "output_cost": "Closing of accounts 202"
+          "output_cost": "Closing of accounts 202",
+          "wear": "Depreciation of fixed assets",
+          "rates": "Revaluation of foreign currency"
         },
         "entries": "Show entries",
         "run": "Carry out the operation",
         "cancel": "Cancel the operation",
         "nothing": "The operation is not carried out yet",
-        "elsewhere": "Depreciation, wages, currency revaluation, the closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
+        "elsewhere": "The closing of accounts 711, 712 and 721, of the accounts of groups 6 and 7 and the profit tax are done by the previous program. So the turnovers of 601 and 701 are not closed here.",
         "ban": "Change ban dates",
         "cancelMonth": "Cancel the month close",
         "outputCalculations": "Cost of the products released and its calculation"
@@ -50771,7 +51088,7 @@
         "nothing": "The accounts are empty this month",
         "unsaid": "{count, plural, one {# account has no figure of the previous program} other {# accounts have no figures of the previous program}}",
         "unsaidText": "Enter the closing balances in the fields or load the trial balance.",
-        "outside": "Bought services, a fixed asset or imports? If they are not kept here, enter the sum apart.",
+        "outside": "Bought imports or licences? If they are not kept here, enter the sum apart.",
         "outsideSum": "The sum of what is not kept here",
         "write": "Enter the sum",
         "manual": "The difference comes from entries made by hand. It is not a mistake.",
@@ -51357,7 +51674,7 @@
           },
           "wear": {
             "name": "Wear of equipment",
-            "text": "depreciation for the month",
+            "text": "if the machine is not in the books: the wear of what is there comes by itself",
             "said": "Wear of equipment"
           },
           "other": {
@@ -51802,6 +52119,857 @@
         "free": "Free: {free}"
       },
       "freeOf": "{free} free of {stock}"
+    },
+    "prices": {
+      "panel": "Warehouse",
+      "name": "Prices",
+      "title": "{count, plural, one {# item was} other {# items were}} bought dearer, the price is still the old one",
+      "titleMeans": "Less is left of every sale than before.",
+      "means": "Who pays how much, and what is left of every sale.",
+      "look": "Check the prices",
+      "kinds": "Kinds of price",
+      "retail": "Retail",
+      "retailFor": "till, labels, deals",
+      "customers": "{count, plural, =0 {nobody buys at it yet} one {# customer} other {# customers}}",
+      "newKind": "A new kind of price",
+      "newKindFor": "wholesale, VIP, staff",
+      "rules": {
+        "own": "each item has its own",
+        "retail": "{percent}% below retail",
+        "purchase": "purchase + {percent}%",
+        "hand": "set by hand"
+      },
+      "listOf": "{kind} price",
+      "change": "Change prices",
+      "changeOne": "Change the price",
+      "setUp": "Set up",
+      "pdf": "Price list, PDF",
+      "find": "Item or its code",
+      "groups": {
+        "all": "All",
+        "rose": "Dearer now",
+        "loss": "At a loss",
+        "none": "No price"
+      },
+      "nothingHere": "Nothing here.",
+      "noGoods": "There are no goods yet. Receive some first.",
+      "more": "Show more",
+      "bar": {
+        "bought": "bought {sum}",
+        "stays": "left {sum}",
+        "plus": "+{sum}"
+      },
+      "neverBought": "never bought yet",
+      "noPrice": "no price",
+      "rose": "bought {before} → {now}",
+      "next": "{day}: {price}",
+      "ownPrice": "its own price",
+      "byOffer": "the catalog counts it",
+      "atLoss": "below the purchase",
+      "vatInside": "The sale price has VAT inside. “Left” is what remains without it.",
+      "round": "Round to",
+      "toList": "All prices",
+      "goods": "{count, plural, one {# item} other {# items}}",
+      "put": "{count, plural, one {Set # price} other {Set # prices}} {since}",
+      "from": {
+        "name": "From which day?",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "month": "Next month",
+        "other": "Another day",
+        "calendar": "from the calendar",
+        "sinceToday": "from today",
+        "sinceTomorrow": "from tomorrow",
+        "since": "from {day}"
+      },
+      "ahead": {
+        "name": "{count, plural, one {# item has} other {# items have}} a new price {since}",
+        "cancel": "Cancel",
+        "ask": "Drop these prices?",
+        "yes": "Yes, drop them",
+        "no": "Back",
+        "canceled": "The new prices are dropped, the old ones stay"
+      },
+      "written": {
+        "now": "{count, plural, one {The new price of # item counts} other {The new prices of # items count}}",
+        "later": "{count, plural, one {The new price of # item will count} other {The new prices of # items will count}} {since}",
+        "labels": "The labels on the shelf are old now.",
+        "sales": "New sales take this price by themselves.",
+        "waits": "Until that day the old price stays.",
+        "print": "Print the labels",
+        "close": "Close"
+      },
+      "guard": {
+        "name": "Do not sell below the purchase",
+        "on": "A seller who does not see the purchase cannot sell at a loss. Whoever sees it is warned.",
+        "off": "A sale at a loss is possible now. Whoever sees the purchase is warned.",
+        "saved": "Saved"
+      },
+      "sheet": {
+        "item": "Item",
+        "unit": "Unit",
+        "bought": "Purchase, no VAT",
+        "price": "Price",
+        "stays": "Left",
+        "priceOf": "Price: {name}",
+        "wrong": "A price is a figure, 12.50 for example. Wrong ones: {count}"
+      },
+      "rise": {
+        "title": "The purchase is dearer. What should the price be?",
+        "means": "The price we offer keeps your share as it was.",
+        "none": "Nothing is dearer",
+        "noneMeans": "When a purchase gets dearer, the item appears here by itself.",
+        "bought": "bought <s>{before}</s> → <b>{now}</b>",
+        "was": "before",
+        "is": "now",
+        "will": "will be",
+        "stands": "The price stays {price}",
+        "change": "Change it",
+        "keep": "Leave it",
+        "keepAll": "Leave everything as it is",
+        "newOf": "New price: {name}"
+      },
+      "changing": {
+        "kind": "Which price?",
+        "own": "This price is counted by itself: {rule}. The items you change get a price of their own.",
+        "what": "Which goods?",
+        "all": "All",
+        "folder": "From a folder",
+        "receipt": "Came by a receipt",
+        "items": "I will choose",
+        "find": "Find an item",
+        "leave": "Leave out: {name}",
+        "back": "Put back: {name}",
+        "much": "By how many per cent?",
+        "out": "What comes out",
+        "choose": "Choose the goods, the result appears here.",
+        "zero": "Write the per cent.",
+        "nothing": "No price changes.",
+        "rest": "{count, plural, one {# more item} other {# more items}}",
+        "loss": "{count, plural, one {# item goes} other {# items go}} below the purchase: every sale is a loss."
+      },
+      "kind": {
+        "retail": "Every item has its own retail price. Only the rounding is chosen here.",
+        "name": "Name",
+        "nameFor": "Wholesale",
+        "how": "How is it counted?",
+        "basis": {
+          "retail": {
+            "name": "Below retail",
+            "text": "follows the retail price"
+          },
+          "purchase": {
+            "name": "Purchase plus",
+            "text": "follows the last purchase"
+          },
+          "hand": {
+            "name": "By hand",
+            "text": "each item has its own"
+          }
+        },
+        "much": {
+          "retail": "How many per cent below?",
+          "purchase": "How many per cent above?"
+        },
+        "byHand": "You will write the prices in “Table” later. An item without one is sold at the retail price.",
+        "then": "Once it is made, you will add the customers who buy at it.",
+        "make": "Create",
+        "save": "Save",
+        "made": "The kind is made",
+        "saved": "Saved",
+        "close": "Close this kind",
+        "ask": "{count, plural, =0 {Close this price?} one {# customer will buy at retail. Close it?} other {# customers will buy at retail. Close it?}}",
+        "yes": "Close",
+        "closed": "The kind is closed",
+        "missing": "There is no such kind, or it was closed.",
+        "write": "Write the prices",
+        "problems": {
+          "NAME_EMPTY": "Write the name.",
+          "NAME_LONG": "The name is 40 letters at most."
+        }
+      },
+      "who": {
+        "name": "Who buys at this price?",
+        "find": "Add a customer: name or VÖEN",
+        "nobody": "No such customer.",
+        "bought": "last bought {day}",
+        "never": "has not bought yet",
+        "remove": "Remove",
+        "left": "{name} buys at the retail price",
+        "back": "Put back",
+        "empty": "Nobody yet. Find a customer above.",
+        "others": "Everybody else buys at the retail price. A sale takes the right price by itself."
+      },
+      "item": {
+        "stays": "{sum} ₼ is left to you of every {unit} sold.",
+        "loss": "A loss: {sum} ₼ on every {unit} sold.",
+        "price": "The retail price is {price} ₼.",
+        "noPrice": "There is no price yet.",
+        "unit": "piece",
+        "byOffer": "The catalog counts the price of this item. Change it on the item's own page.",
+        "new": "New price: {kind}",
+        "put": "Set {since}",
+        "byRule": "Count it by the rule again",
+        "change": "Change",
+        "how": "How did the price go?",
+        "whom": "Who pays how much?",
+        "noStory": "Neither bought nor priced yet.",
+        "drawn": "Sale price: {sold}. Purchase: {paid}.",
+        "today": "today",
+        "sold": "sold for",
+        "bought": "bought for",
+        "left": "left to you",
+        "vat": "The sale is with VAT, the purchase without it."
+      },
+      "sale": {
+        "buys": "This customer's price: {kind}",
+        "other": "Another price",
+        "differs": "{count, plural, one {# line has another price.} other {# lines have another price.}}",
+        "put": "Set {kind}",
+        "loss": "Below the purchase: bought at {bought} ₼, no VAT.",
+        "putPrice": "Set {price}"
+      },
+      "receipt": {
+        "name": "{count, plural, one {# item is dearer} other {# items are dearer}}",
+        "text": "The purchase is up, the price is the old one"
+      }
+    },
+    "assets": {
+      "name": "Equipment",
+      "title": "Your equipment is worth {sum}",
+      "means": "It wears out a little every month, the program counts it by itself.",
+      "take": "Take into the books",
+      "takeText": "from an invoice, or what was there before",
+      "bought": "Bought for",
+      "wornOut": "Worn out",
+      "nextMonth": "Goes to expenses for {of}",
+      "whereTo": "Where does it go?",
+      "leftOf": "left",
+      "wornOf": "worn {sum}",
+      "aYear": "{percent}% a year",
+      "pieces": "{count} pcs",
+      "waiting": "{count, plural, one {# thing on the warehouse waits} other {# things on the warehouse wait}} to be taken into the books",
+      "waitingText": "Until then a thing does not wear out and is no expense.",
+      "which": "Which ones?",
+      "none": "There is no equipment yet",
+      "noneLeft": "Nothing stands in the books now",
+      "noneText": "A car, a machine, a laptop, furniture: the purchase is not one expense, a part of it goes to expenses every month. Take it into the books once, the program counts the rest.",
+      "example": {
+        "name": "Delivery van"
+      },
+      "gone": "Off the books: {count}",
+      "atYearEnd": "worth at the end of the year",
+      "yearTook": "went to expenses in the year",
+      "kinds": {
+        "ask": "What is it?",
+        "machine": "Machine",
+        "vehicle": "Vehicle",
+        "computer": "Electronics",
+        "building": "Building",
+        "other": "Other"
+      },
+      "places": {
+        "ask": "Where does it work?",
+        "making": {
+          "name": "In the workshop",
+          "text": "goes into the cost of products",
+          "short": "Workshop",
+          "into": "into the cost of products",
+          "goes": "Into the cost of products"
+        },
+        "office": {
+          "name": "In the office",
+          "text": "an expense of the office",
+          "short": "Office",
+          "into": "into the office's expenses",
+          "goes": "Into the office's expenses"
+        },
+        "sales": {
+          "name": "In sales",
+          "text": "an expense of selling",
+          "short": "Sales",
+          "into": "into the expenses of selling",
+          "goes": "Into the expenses of selling"
+        }
+      },
+      "percentAsk": "How many per cent wear out in a year?",
+      "percentHint": "Your accountant knows the per cent.",
+      "forAccountant": "For the accountant",
+      "methods": {
+        "ask": "How is it counted?",
+        "balance": {
+          "name": "From what is left",
+          "text": "per cent of what is left at the start of the year"
+        },
+        "linear": {
+          "name": "In equal parts",
+          "text": "the same part of the price every year"
+        }
+      },
+      "expenseAccount": "Account of the expense",
+      "group": "Into the cost of which products?",
+      "groupAll": "All the products",
+      "newTitle": "What do we take into the books?",
+      "sources": {
+        "warehouse": {
+          "name": "Came by an invoice",
+          "text": "is on the warehouse now"
+        },
+        "owned": {
+          "name": "We had it before",
+          "text": "write its price and its wear"
+        }
+      },
+      "search": "What are we looking for?",
+      "inStock": "{count} in stock",
+      "other": "Another one",
+      "notFound": "There is no such thing on the warehouse.",
+      "nothingCame": "The warehouse is empty. Receive the invoice first, or choose “We had it before”.",
+      "howMany": "How many?",
+      "apart": "a card for each",
+      "costAsk": "What did it cost?",
+      "wornAsk": "How much is worn out already?",
+      "wornHint": "Leave empty if it is new",
+      "openingDay": "The books begin on {day}: write the price and the wear as of that day.",
+      "nameAsk": "Name",
+      "responsibleAsk": "Who answers for it?",
+      "since": "The day it is taken",
+      "problems": {
+        "name": "Write its name.",
+        "cost": {
+          "number": "Write the sum as a figure, 18 000 for example.",
+          "zero": "Write what it cost."
+        },
+        "worn": {
+          "number": "Write the sum as a figure, 6 000 for example.",
+          "more": "The wear cannot be more than the price."
+        }
+      },
+      "planTitle": "This is how it will wear out",
+      "planMonth": "{sum} a month, from {from}",
+      "planOwned": "Write what it cost, and the chart appears here.",
+      "planPick": "Choose the thing on the left, and the chart appears here.",
+      "takeFor": "Take into the books: {sum}",
+      "taken": "{name} is in the books",
+      "readOnly": "Taking things into the books is not open to you.",
+      "costFrom": "The cost of goods is counted from {day}. A thing cannot be taken from the warehouse before that: change the day or choose “We had it before”.",
+      "costNever": "The program does not count the cost of goods yet. Choose the month in “Accounting → Cost” first.",
+      "answers": "{name} answers for it",
+      "changeTerms": "Change the place or per cent",
+      "rename": "Rename",
+      "leave": "Write off or sell",
+      "byYears": "What it is worth by years",
+      "story": "What happened to it?",
+      "nextOf": "For {of}, {sum} goes {place}.",
+      "wholeMonth": "The whole month",
+      "events": {
+        "taken": "Taken into the books from the warehouse",
+        "takenFrom": "Bought from {name}, taken into the books",
+        "owned": "Taken into the books: we had it before",
+        "terms": "Now: {place}, {percent}% a year",
+        "since": "from {from}",
+        "first": "{place}, {percent}% a year",
+        "wears": "wears out from {from}",
+        "wear": "Wear of {year}",
+        "months": "{count, plural, one {# month} other {# months}}"
+      },
+      "accounts": "Accounts: {cost}, wear {wear}, expense {expense}",
+      "entries": "What is in the books?",
+      "fixSums": "Correct the sums",
+      "fixSumsText": "The price and the opening wear will change. The closed months will have to be closed again.",
+      "takeBack": "It was a mistake, remove it",
+      "takeBackAsk": "Remove it altogether? If it came from the warehouse, it goes back there.",
+      "takeBackYes": "Remove",
+      "tookBack": "Removed",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Saved",
+      "termsTitle": "What has changed?",
+      "termsText": "From the chosen month it is counted anew, the earlier months stay as they were.",
+      "fromMonth": "From which month?",
+      "fromOf": "from {from}",
+      "otherMonth": "Another month",
+      "aboutTitle": "The name and who answers",
+      "monthTitle": "Wear for {of}",
+      "monthStates": {
+        "written": "It is in the books.",
+        "waits": "The closing of the month writes it by itself.",
+        "changed": "Something has changed: close the month again."
+      },
+      "monthNone": "Nothing wears out this month",
+      "monthNoneText": "A thing wears out from the month after it was taken into the books.",
+      "written": "In the books",
+      "closeMonth": "Close {month}",
+      "eachThing": "Each thing",
+      "leaveTitle": "What happened?",
+      "reasons": {
+        "broken": {
+          "name": "It broke",
+          "text": "it does not work any more",
+          "was": "Broken",
+          "did": "What was not worn went to expenses: {sum}",
+          "done": "Written off"
+        },
+        "lost": {
+          "name": "It is lost",
+          "text": "not found when counted",
+          "was": "Lost",
+          "did": "What was not worn went to expenses: {sum}",
+          "done": "Written off"
+        },
+        "sold": {
+          "name": "We sell it",
+          "text": "the customer and the price come next",
+          "was": "Given for sale",
+          "did": "It went back to the warehouse at {sum}; write the sale",
+          "done": "The sale is ready: write the customer and the price"
+        }
+      },
+      "soldDone": "Sold, the sale is posted",
+      "comeBack": "Bring it back",
+      "cameBack": "It is back in the books",
+      "openSale": "Open the sale",
+      "whenLeft": "On what day?",
+      "whichWarehouse": "From which warehouse is it sold?",
+      "comment": "Note",
+      "commentHint": "for example: the engine burnt out",
+      "whatChanges": "What will change?",
+      "lastWear": "The wear of this month",
+      "lastWearText": "counted for the last time",
+      "goesOff": "Leaves the books",
+      "goesOffText": "what it cost",
+      "toLoss": "Goes to expenses",
+      "toLossText": "what had not worn out",
+      "toWarehouse": "Goes back to the warehouse",
+      "toWarehouseText": "the sale is written from there",
+      "saleNext": "An ordinary sale opens next. Sold for more than {sum}, it is a profit.",
+      "takeOff": "Write off",
+      "toSale": "On to the sale"
+    },
+    "accountable": {
+      "name": "Money with employees",
+      "title": "Employees hold {sum} of our money",
+      "titleOwed": "We owe employees {sum}",
+      "means": "You give money, the employee brings the receipts and gives the rest back.",
+      "give": "Give money",
+      "since": "{days, plural, =0 {given today} =1 {given yesterday} other {given # days ago}}",
+      "ownMoney": "own money was spent",
+      "holds": "on hand",
+      "weOwe": "we owe",
+      "takeReport": "Take the report",
+      "payHim": "Pay it back",
+      "finishReport": "Finish the report",
+      "clear": "All settled:",
+      "none": "No money has been given yet",
+      "allClear": "Nobody holds our money now",
+      "noneText": "When you give money for a trip, for goods or for the office, write it here. You will always see who has it, what it went for and how much is left.",
+      "example": {
+        "name": "An example",
+        "given": "Given to Elchin for a trip",
+        "givenSum": "500 ₼",
+        "spent": "Fuel and a hotel, by receipts",
+        "spentSum": "423.50 ₼",
+        "back": "Gave the rest back",
+        "backSum": "76.50 ₼"
+      },
+      "someoneElse": "Someone else",
+      "newPerson": "The other person's name",
+      "firstPerson": "To whom? Write the name",
+      "personHint": "First and last name",
+      "addPerson": "Add",
+      "fromProgram": "Already in the program:",
+      "giveTitle": "Who gets the money?",
+      "backTitle": "Who brings money back?",
+      "ofWhom": "From which company?",
+      "howMuch": "How much?",
+      "howMuchBack": "How much came back?",
+      "allOfIt": "All of it: {sum}",
+      "whereFrom": "From where?",
+      "whereTo": "Where to?",
+      "fromCash": "From the cash desk",
+      "toCash": "To the cash desk",
+      "cashDesk": "Cash desk",
+      "nowThere": "now {sum}",
+      "whatFor": "What for?",
+      "purposes": {
+        "trip": "Trip and hotel",
+        "goods": "To buy goods",
+        "office": "For the office"
+      },
+      "purposeHint": "in your own words, not required",
+      "day": "Day",
+      "whatChanges": "What will change?",
+      "willHold": "will be on hand",
+      "willOwe": "we will still owe",
+      "willLeft": "will be left",
+      "willGrow": "will be there",
+      "pickPerson": "Choose who gets it.",
+      "giveMeans": "It is no expense yet: the money simply stands under {name}. It becomes one when the receipts come.",
+      "owedMeans": "This pays back their own money: the receipts are taken already.",
+      "backMeans": "Money brought back is no expense.",
+      "he": "the employee",
+      "giveSum": "Give {sum}",
+      "backSum": "Take {sum}",
+      "backIt": "Money comes back",
+      "giveMore": "Give more",
+      "given": "{name}: {sum} given",
+      "cameBack": "{name}: {sum} came back",
+      "readOnly": "You may not give money.",
+      "holdsNothing": "no money on hand",
+      "holdsSum": "{sum} on hand",
+      "weOweSum": "we owe {sum}",
+      "totals": {
+        "given": "Given",
+        "spent": "Spent",
+        "back": "Brought back"
+      },
+      "story": "What happened?",
+      "nothingYet": "Nothing has happened yet.",
+      "did": {
+        "given": "Given from the cash desk",
+        "givenBank": "Sent from the account",
+        "back": "Back to the cash desk",
+        "backBank": "Back to the account",
+        "report": "Report",
+        "entry": "An accountant's entry"
+      },
+      "thenHeld": "then {sum}",
+      "thenOwed": "then we owed {sum}",
+      "states": {
+        "draft": "not finished",
+        "posted": "taken",
+        "marked": "deleted"
+      },
+      "whoseReport": "Whose report is it?",
+      "whoseReportText": "Choose who got the money.",
+      "reportTitle": "What did {name} spend the money on?",
+      "reportOf": "Report No. {number}, {day}",
+      "wasGiven": "{sum} given {day}",
+      "neverGiven": "No money was given: if it was their own, we will owe it.",
+      "closed": "The period is closed up to {day}, the report does not change.",
+      "adds": {
+        "goods": {
+          "name": "Bought goods",
+          "text": "comes to the warehouse"
+        },
+        "expenses": {
+          "name": "Spent it",
+          "text": "trip, hotel, food"
+        },
+        "debts": {
+          "name": "Paid a supplier",
+          "text": "our debt gets smaller"
+        }
+      },
+      "noRows": "Write the receipts one by one: goods, an expense or a supplier paid.",
+      "rows": {
+        "goods": "Goods",
+        "debts": "Supplier"
+      },
+      "spent": {
+        "fuel": "Fuel",
+        "transport": "Transport",
+        "hotel": "Hotel",
+        "food": "Food",
+        "office": "Office",
+        "repair": "Repair",
+        "other": "Other"
+      },
+      "paperNo": "receipt No. {number}",
+      "toStock": "comes to the warehouse",
+      "onStock": "on the warehouse",
+      "debtFalls": "our debt gets smaller",
+      "paidInvoice": "{sum} for invoice No. {number}",
+      "paidAdvance": "advance {sum}",
+      "vatLost": "VAT {sum} goes to expenses",
+      "findGoods": "Which goods?",
+      "other": "Another",
+      "onWhat": "What was it spent on?",
+      "quantity": "How many? ({unit})",
+      "paidSum": "For how much? (₼)",
+      "paperAsk": "Receipt number",
+      "nameAsk": "What does the receipt say?",
+      "hasVat": "The receipt has VAT",
+      "vatGoes": "VAT {sum} is not taken back, it goes to expenses.",
+      "vatWhy": "VAT on what an employee bought is not taken back.",
+      "whose": "Whose expense is it?",
+      "places": {
+        "office": "The office",
+        "sales": "Sales",
+        "making": "The workshop"
+      },
+      "accounts": "Accounts",
+      "account": "Account of the expense",
+      "article": "Cost item",
+      "articleUsual": "the usual one",
+      "remove": "Remove",
+      "done": "Done",
+      "whichWarehouse": "To which warehouse?",
+      "reportDay": "Day of the report",
+      "comment": "Note",
+      "cameTo": "The goods are on “{warehouse}”",
+      "spentSum": "spent {sum}",
+      "hadSum": "had {sum}",
+      "leftSum": "Left",
+      "overspent": "Own money",
+      "vatAll": "VAT of {sum} in it goes to expenses.",
+      "whatOfRest": "What about the rest?",
+      "whatOfOver": "Do we pay it back?",
+      "rest": {
+        "left": {
+          "cash": {
+            "name": "Back to the cash desk",
+            "text": "the cash desk grows"
+          },
+          "stays": {
+            "name": "Stays on hand",
+            "text": "for the next time"
+          }
+        },
+        "over": {
+          "cash": {
+            "name": "Paid from the cash desk",
+            "text": "all settled"
+          },
+          "stays": {
+            "name": "Later",
+            "text": "we owe it"
+          }
+        }
+      },
+      "toAccount": "Sent to the account:",
+      "fromAccount": "Sent from the account:",
+      "accept": "Take the report",
+      "keep": "Keep for now",
+      "saveChange": "Save the changes",
+      "dontChange": "Leave as it was",
+      "correct": "Correct",
+      "accepted": "The report is taken",
+      "kept": "Saved",
+      "undo": "Take it back",
+      "delete": "Delete the report",
+      "bringBack": "Bring back",
+      "entries": "What is in the books?",
+      "problems": {
+        "personId": "Choose who it is",
+        "amount": "Write the sum, for example 120.50",
+        "quantity": "Write how many",
+        "itemId": "Choose the goods",
+        "counterpartyId": "Choose who was paid",
+        "contractId": "This supplier has several contracts: write the payment in Bank or Cash",
+        "warehouseId": "Choose the warehouse",
+        "lines": "Write at least one receipt"
+      }
+    },
+    "currency": {
+      "name": "Foreign currency",
+      "title": "We have {have} and owe {owe}",
+      "titleOwe": "We owe {owe}",
+      "titleHave": "We have {have}",
+      "means": "Everything is shown in manats too, by today's rate.",
+      "paySupplier": "Pay a supplier",
+      "buy": "Buy currency",
+      "sell": "Sell currency",
+      "transfer": "Between our accounts",
+      "fee": "Bank fee",
+      "ourMoney": "Our money",
+      "noAccount": "There is no account in currency yet.",
+      "openAccount": "Add an account",
+      "noAccountOf": "There is no {sign} account to pay from.",
+      "whomWeOwe": "Whom do we owe?",
+      "oweNobody": "We owe nobody in currency.",
+      "paidAhead": "Paid ahead",
+      "aheadText": "Advance",
+      "invoiceOf": "Invoice {number}, {day}",
+      "until": "due {day}",
+      "was": "was due {day}",
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "pay": "Pay",
+      "rateToday": "Today's rate",
+      "writeOwn": "Write my own",
+      "noRates": "The rate has not come yet. You can write your own.",
+      "ofBank": "Central Bank, {day}",
+      "handOf": "written by hand, {day}",
+      "byHand": "by hand",
+      "bankAgain": "Use the Central Bank's rate",
+      "oneIs": "How many manats is 1 {currency}?",
+      "onDay": "For which day?",
+      "saveRate": "Save the rate",
+      "dearer": "up by {by}",
+      "cheaper": "down by {by}",
+      "whatRateDid": "What did the rate do this month?",
+      "gain": "Gave",
+      "loss": "Took",
+      "rateMeans": "When a currency gets dearer, both our money and our debt grow. The program writes the difference to income or expenses itself.",
+      "whatWas": "Latest operations",
+      "draft": "not finished",
+      "did": {
+        "supplier_payment": "Supplier paid",
+        "currency_buy": "Currency bought",
+        "currency_sell": "Currency sold",
+        "own_transfer": "Moved between accounts",
+        "bank_fee": "Bank fee"
+      },
+      "nothing": "You do not work in currency yet",
+      "nothingText": "If you buy goods abroad, begin with two things: an account in currency and a contract in currency. The program takes the rate itself every day.",
+      "first": {
+        "account": {
+          "name": "Add your currency account",
+          "text": "Which account at the bank is in dollars or euro?",
+          "go": "Add an account"
+        },
+        "contract": {
+          "name": "Write the contract in currency",
+          "text": "Choose the currency in the contract: prices and the debt will be in it.",
+          "go": "Open the contracts"
+        },
+        "example": {
+          "title": "For example",
+          "bought": "We bought coffee for 10 000 $",
+          "rate": "rate {rate}",
+          "grew": "The rate went up",
+          "more": "In dollars the debt is the same, in manats it is 100,00 ₼ more. The program writes this difference itself."
+        }
+      },
+      "names": {
+        "AZN": "Manat",
+        "USD": "US dollar",
+        "EUR": "Euro",
+        "TRY": "Turkish lira",
+        "RUB": "Russian rouble",
+        "GBP": "Pound sterling",
+        "CNY": "Chinese yuan",
+        "AED": "UAE dirham",
+        "GEL": "Georgian lari",
+        "KZT": "Kazakh tenge",
+        "JPY": "Japanese yen"
+      },
+      "titles": {
+        "supplier_payment": "Whom do we pay?",
+        "currency_buy": "How much currency do we buy?",
+        "currency_sell": "How much currency do we sell?",
+        "own_transfer": "Moving money between our accounts",
+        "bank_fee": "How much did the bank take?"
+      },
+      "ofWhom": "Which company?",
+      "whom": "To whom?",
+      "weOwe": "we owe {sum}",
+      "weOweNothing": "nothing owed",
+      "noSuppliers": "There are no contracts in currency yet.",
+      "openContract": "Add a contract",
+      "whichContract": "Under which contract?",
+      "whichInvoice": "Which invoice do we pay?",
+      "howMuch": "How much?",
+      "inCurrency": "Sum",
+      "overIsAhead": "{sum} is over the invoices and becomes an advance.",
+      "oldestFirst": "The oldest debt is paid first, the rest becomes an advance.",
+      "allAhead": "Nothing is owed, so all of it becomes an advance.",
+      "which": {
+        "from": "From which account?",
+        "to": "To which account?",
+        "buyTo": "Where does the currency come?",
+        "manatsFrom": "Where do the manats leave from?",
+        "manatsTo": "Where do the manats come?",
+        "currency": "Currency"
+      },
+      "give": "We give",
+      "get": "We get",
+      "bankRate": "The bank's rate: 1 {currency} = {rate} ₼",
+      "nowThere": "now {sum}",
+      "noSecond": "There is no second {sign} account.",
+      "whichDay": "On which day?",
+      "today": "Today",
+      "otherDay": "Another day",
+      "whatChanges": "What will change?",
+      "noRate": "No rate",
+      "change": "Change",
+      "fillFirst": "Write the sum: what changes will be shown here.",
+      "debtTo": "{name}: our debt",
+      "aheadTo": "{name}: our advance",
+      "closed": "will be paid in full",
+      "willOwe": "will be left",
+      "willBeAhead": "will be ahead",
+      "willBe": "will be there",
+      "willLeft": "will be left",
+      "inManats": "In manats",
+      "notEnough": "There is not so much on the account. It can be written, but the balance goes below zero.",
+      "buyDear": "The bank sells it for {sum} more than the Central Bank. The difference goes to expenses.",
+      "buyCheap": "The bank sells it for {sum} less than the Central Bank. The difference goes to income.",
+      "sellDear": "The bank gives {sum} more than the Central Bank. The difference goes to income.",
+      "sellCheap": "The bank gives {sum} less than the Central Bank. The difference goes to expenses.",
+      "signDearer": "{sign} is dearer",
+      "signCheaper": "{sign} is cheaper",
+      "debtLess": "Our debt in manats is {sum} less: this is income.",
+      "debtMore": "Our debt in manats is {sum} more: this is an expense.",
+      "moneyLess": "The money on the account is {sum} less in manats: this is an expense.",
+      "moneyMore": "The money on the account is {sum} more in manats: this is income.",
+      "go": {
+        "supplier_payment": "Pay {sum}",
+        "currency_buy": "Buy {sum}",
+        "currency_sell": "Sell {sum}",
+        "own_transfer": "Move {sum}",
+        "bank_fee": "Write {sum}"
+      },
+      "goEmpty": {
+        "supplier_payment": "Pay",
+        "currency_buy": "Buy",
+        "currency_sell": "Sell",
+        "own_transfer": "Move",
+        "bank_fee": "Write"
+      },
+      "keep": "Keep for now",
+      "saveChange": "Save the changes",
+      "dontChange": "Leave as it was",
+      "readOnly": "You may not write payments.",
+      "problems": {
+        "counterpartyId": "Choose whom you pay",
+        "contractId": "Choose the contract",
+        "bankAccountId": "Choose the account",
+        "otherBankAccountId": "Choose this account too",
+        "amount": "Write the sum, for example 1000.50",
+        "manats": "Write the sum in manats",
+        "rate": "Write the rate, for example 1.7000"
+      },
+      "done": {
+        "supplier_payment": "The payment is written",
+        "currency_buy": "The currency is on the account",
+        "currency_sell": "The manats are on the account",
+        "own_transfer": "The money is moved",
+        "bank_fee": "The fee is written"
+      },
+      "toCurrency": "Back to currency",
+      "states": {
+        "draft": "not finished",
+        "posted": "in the books",
+        "marked": "deleted"
+      },
+      "paidFor": "paid {sum}",
+      "gotFor": "got {sum}",
+      "equals": "{sum} in manats",
+      "about": {
+        "from": "From the account",
+        "to": "To the account",
+        "rate": "Rate",
+        "purpose": "Purpose",
+        "paper": "Number of the bank's paper",
+        "comment": "Note"
+      },
+      "correct": "Correct",
+      "finish": "Finish",
+      "more": "More",
+      "press": {
+        "post": "Write to the books",
+        "unpost": "Take out of the books",
+        "mark": "Delete",
+        "unmark": "Bring back"
+      },
+      "whatItPaid": "What was paid?",
+      "whatBankDid": "What did the bank's rate do?",
+      "whatRateDidHere": "What did the rate do?",
+      "draftMeans": "This is not in the books yet: the money and the debt have not changed.",
+      "weWillOwe": "Our debt to the supplier",
+      "goodsFor": "The goods in manats",
+      "otherCurrency": "Another"
     }
   },
   "erpSettings": {
@@ -52107,7 +53275,7 @@
         "cards": "Card payments",
         "severalCashDesks": "Several cash desks per organization",
         "cashControl": "Cash stocktaking, cash limit and shifts",
-        "results": "Depreciation, profit tax, balance sheet and income statement",
+        "results": "Profit tax, balance sheet and income statement",
         "simplifiedTax": "Simplified tax and VAT-exempt organizations",
         "chartVariants": "Other charts of accounts and tax accounting",
         "policyExtras": "Additional accounting policy fields",
@@ -52269,7 +53437,7 @@
       "CASH_ITEM_USED": "This article stands in payments, so it is not deleted.",
       "PAYMENT_FIELD": "Check the marked fields.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "This invoice was not found. Refresh the page.",
-      "BANK_ACCOUNT_CURRENCY": "The books are kept in manats: this account is in another currency.",
+      "BANK_ACCOUNT_CURRENCY": "This account is in another currency. Choose a fitting one.",
       "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page.",
       "ADVANCE_TOO_MUCH": "This payment has no such advance. Make the sum smaller.",
       "ADVANCE_NOT_FOUND": "The payment you chose was not found. Choose it from the list again.",
@@ -52330,7 +53498,10 @@
       "COMPARISON_CHANGED": "The figures have changed. Refresh the page and check again.",
       "MONTH_ORDER_OF": "Close {month} first: its products are not counted yet.",
       "UNFINISHED_OVER": "This is more than the workshop spent on this group: {spent} ₼.",
-      "GROUP_NOT_FOUND": "This group is no longer in the list."
+      "GROUP_NOT_FOUND": "This group is no longer in the list.",
+      "RATE_NEEDED": "There is no rate for this day. Press “Write my own” on the page “Foreign currency”.",
+      "CONTRACT_CURRENCY": "This contract is in another currency: it cannot be settled here.",
+      "CONTRACT_CURRENCY_USED": "This contract has documents, so its currency stays. Add a new contract."
     }
   },
   "dealFiles": {
@@ -55712,7 +56883,8 @@
       "goods": "Goods",
       "materials": "Materials",
       "services": "Services",
-      "product": "Products"
+      "product": "Products",
+      "equipment": "Equipment"
     },
     "kindUsed": "Used",
     "kindNotUsed": "not used in the first version",
@@ -55912,7 +57084,7 @@
       "ITEM_NOT_FOUND": "The item was not found.",
       "ITEM_STALE": "Someone changed the item while you were editing. Open it again.",
       "ITEM_INVALID": "Check the marked fields.",
-      "PRICE_BY_OFFER": "This price is changed in the CRM catalog.",
+      "PRICE_BY_OFFER": "The catalog counts the price of this item, it is not changed here.",
       "COSTS_HIDDEN": "You do not see purchase prices.",
       "FOLDER_NOT_FOUND": "The group was not found.",
       "FOLDER_NOT_EMPTY": "The group is not empty: move or remove what is inside first.",
@@ -55992,7 +57164,32 @@
       "SOURCE_NOT_FOUND": "Not found.",
       "UNTIL_WRONG": "Choose the day.",
       "UNTIL_PAST": "That day is over.",
-      "UNTIL_FAR": "The company does not keep goods that long."
+      "UNTIL_FAR": "The company does not keep goods that long.",
+      "PRICE_KIND_NOT_FOUND": "There is no such kind of price, or it was closed.",
+      "PRICE_KINDS_FULL": "There can be no more kinds of price. Close one you do not need.",
+      "PERCENT_WRONG": "Write the per cent as a figure, 12 for example.",
+      "PERCENT_FAR": "The per cent is too big.",
+      "FROM_WRONG": "Choose the day.",
+      "FROM_PAST": "A price is not set for a past day: its sales are over.",
+      "FROM_FAR": "A price is not set further than a year ahead.",
+      "PRICES_SAME": "These prices are so already.",
+      "PRICE_CHANGE_BEGUN": "These prices count already. Set new ones.",
+      "PRICES_CLOSED": "The sale prices are not open to you.",
+      "PRICES_NONE": "No item has a price.",
+      "SALE_AT_LOSS": "The price is below the purchase. Raise it or ask the manager.",
+      "SALE_AT_LOSS_LINES": "The price is below the purchase, line: {lines}. Raise it or ask the manager.",
+      "ASSET_NOT_FOUND": "This thing is not in the books.",
+      "ASSET_WITHOUT_COST": "What this thing cost is not known. Post its invoice with a price first.",
+      "ASSET_COST_NOT_KEPT": "The cost of goods was not counted on that day. Choose another day.",
+      "ASSET_SUMS": "The sums are wrong: the wear cannot be more than the price.",
+      "ASSET_TERMS_EARLY": "The thing did not wear out in that month yet. Choose a later one.",
+      "ASSET_KIND_STANDS": "A month is closed with it, its kind stands. Open the month first.",
+      "ASSET_LEFT": "This thing is off the books already. Bring it back first.",
+      "ASSET_LEFT_EARLIER": "Its wear is written in closed months after that day. Choose a later day or open the month.",
+      "ASSET_WORN_ALREADY": "Its wear is written already, it cannot just be removed. Open that month or choose “Write off or sell”.",
+      "ASSET_SOLD": "The sale is posted already. Cancel it first.",
+      "PERSON_NOT_FOUND": "This person is not here. Reload the page.",
+      "REPORT_FIELD": "Something is missing in the report: it is marked in red."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -56143,7 +57340,10 @@
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
       "month_operation": "Closing operation",
-      "production": "Shift production report"
+      "production": "Shift production report",
+      "asset_in": "Fixed asset taken into the books",
+      "asset_out": "Fixed asset taken off the books",
+      "expense_report": "Advance report"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -56234,7 +57434,32 @@
       "production_material": "Materials written off to production",
       "production_waste": "Returned offcuts taken in",
       "output_adjust": "Adjustment of the output of products (services)",
-      "cost_adjust": "Adjustment of the cost written off"
+      "cost_adjust": "Adjustment of the cost written off",
+      "asset_taken": "Fixed asset taken into the books",
+      "asset_opening": "Balances of the section: Fixed assets",
+      "asset_openingWear": "Balances of the section: Fixed assets",
+      "asset_wear": "Depreciation",
+      "asset_wearOff": "Depreciation written off",
+      "asset_rest": "Residual value written off",
+      "asset_back": "Fixed asset given for sale",
+      "payment_accountable": "Money given on account",
+      "receipt_accountable": "Unspent money returned",
+      "accountable_goods": "Goods bought by an employee",
+      "accountable_expense": "Expenses of the advance report",
+      "accountable_vat": "VAT of the advance report",
+      "accountable_vatLost": "VAT charged to other expenses",
+      "accountable_supplier": "Supplier paid by an employee",
+      "accountable_supplierAdvance": "Advance to a supplier by an employee",
+      "rate_moneyUp": "Exchange gain: money",
+      "rate_moneyDown": "Exchange loss: money",
+      "rate_debtUp": "Exchange loss: debt to a supplier",
+      "rate_debtDown": "Exchange gain: debt to a supplier",
+      "rate_advanceUp": "Exchange gain: advance given",
+      "rate_advanceDown": "Exchange loss: advance given",
+      "exchange_out": "Sent for exchange",
+      "exchange_in": "Received from exchange",
+      "exchange_gain": "Income from exchange",
+      "exchange_loss": "Loss on exchange"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -56444,6 +57669,27 @@
       "outside": "Not kept here, by the previous program",
       "said": "In the previous program",
       "difference": "Difference"
+    },
+    "assets": {
+      "title": "Depreciation of fixed assets",
+      "total": "Total",
+      "from": "Period from:",
+      "to": "to:",
+      "over": {
+        "before": "At the start",
+        "during": "In the period",
+        "after": "At the end"
+      },
+      "columns": {
+        "name": "Fixed asset",
+        "cost": "Cost",
+        "worn": "Wear",
+        "left": "Left",
+        "came": "Came",
+        "wear": "Wear of the period",
+        "went": "Went",
+        "wornOff": "Wear written off"
+      }
     }
   },
   "erpDocuments": {
@@ -56557,7 +57803,10 @@
       "opening_balance": "Opening balances",
       "settlement": "Settlement document",
       "month_operation": "Closing operation",
-      "production": "Shift production report"
+      "production": "Shift production report",
+      "asset_in": "Fixed asset taken into the books",
+      "asset_out": "Fixed asset taken off the books",
+      "expense_report": "Advance report"
     },
     "operations": {
       "goods": "Goods (invoice)",
@@ -56606,7 +57855,10 @@
       "chooseOrganization": "Choose an organization",
       "comment": "Comment",
       "chooseContract": "Choose the contract",
-      "contractLater": "Choose the counterparty first"
+      "contractLater": "Choose the counterparty first",
+      "currency": "Currency",
+      "rate": "Rate",
+      "sumInManats": "Sum in manats"
     },
     "prices": {
       "title": "Prices and currency (Qiymətlər və valyuta)",
@@ -56679,7 +57931,8 @@
       "contractId": "Choose the contract: write its number or press “No contract”",
       "contractNumber": "Write the number of the contract",
       "contractTo": "The last day cannot be before the date of the contract",
-      "priceNeeded": "A price is needed"
+      "priceNeeded": "A price is needed",
+      "rate": "Write the rate, for example 1.7000"
     },
     "list": {
       "sender": "From",

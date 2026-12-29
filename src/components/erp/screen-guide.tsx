@@ -62,6 +62,11 @@ export const GUIDES = {
   vatMonth: ["receive", "vat", "accounting/tax"],
   // Card 047d: the wages «Кадры» have written.
   wages: ["kabinet/team", "kabinet/pay", "production"],
+  // Card 047i: money given, the receipts, the rest.
+  currency: ["accounting/currency", "receive", "accounting/pay"],
+  accountable: ["accounting/accountable", "accounting/spent-other", "accounting/cash"],
+  // Card 047h: a thing taken into the books, its wear, its end.
+  assets: ["accounting/asset-vehicle", "count", "writeoff"],
   // Card 040: goods that came back, goods that went back, another price.
   returns: ["reversal", "count", "accounting/refund"],
   // Card 047a: what the workshop made, what went into it.
@@ -72,6 +77,8 @@ export const GUIDES = {
   labels: ["receive", "label", "scan"],
   // Card 047f: goods kept for customers.
   reserve: ["reserve", "sale", "count"],
+  // Card 047g: the prices of sale.
+  prices: ["price", "party", "label"],
   // Card 040a: the VAT of a receipt that will not be taken.
   vatWriteoff: ["receive", "writeoff", "accounting/tax"],
   opening: ["opening", "documents", "count"],

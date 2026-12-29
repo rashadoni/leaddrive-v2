@@ -31,7 +31,7 @@ export const WAREHOUSE_WALL = [
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
-  ["low", "/warehouse/supply"], ["label", "/warehouse/labels"], ["reserve", "/warehouse/reserved"], ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
+  ["low", "/warehouse/supply"], ["price", "/warehouse/prices"], ["label", "/warehouse/labels"], ["reserve", "/warehouse/reserved"], ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
   ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
 /** A company that produces receives from its workshop every day (card 047a): the job takes the place of the write-off, which goes to the rarer ones. */
@@ -157,9 +157,21 @@ function useToOrder() {
   return count
 }
 
+/** Goods bought dearer whose price stands still (card 047g): asked by itself, and only of whoever sets prices — anybody else is refused and sees nothing. */
+function useDearer() {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<{ rows: unknown[] }>("/prices/dearer").then((answer) => { if (live) setCount(answer.rows?.length ?? 0) }).catch(() => { /* the panel is whole without it */ })
+    return () => { live = false }
+  }, [])
+  return count
+}
+
 function Waiting({ data }: { data: WarehouseSummary }) {
   const t = useTranslations("erpWork.panel.waiting")
   const toOrder = useToOrder()
+  const dearer = useDearer()
   const say = useDocumentSaying()
   const { day } = useDays(data.today)
   const { missing, late, lateNames } = data.eqaime
@@ -178,13 +190,14 @@ function Waiting({ data }: { data: WarehouseSummary }) {
   )
   const mayReceive = useMayWriteKind()("receipt")
   const incoming = mayReceive ? data.incoming ?? 0 : 0
-  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0) + (toOrder ? 1 : 0)
+  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0) + (toOrder ? 1 : 0) + (dearer ? 1 : 0)
   const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
   return (
     <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
       <ul className="grid gap-2">
         {incoming > 0 && row("incoming", "receive", t("incoming", { count: incoming }), t("incomingText"), "/warehouse/eqaime", t("receive"), true)}
         {toOrder > 0 && row("supply", "low", t("supply", { count: toOrder }), t("supplyText"), "/warehouse/supply", t("supplyLook"))}
+        {dearer > 0 && row("prices", "price", t("prices", { count: dearer }), t("pricesText"), "/warehouse/prices/rise", t("supplyLook"))}
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
         {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}

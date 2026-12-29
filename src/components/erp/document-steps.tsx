@@ -12,8 +12,10 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { sumIn } from "@/components/erp/currency-parts"
 import { OwnAccount } from "@/components/erp/document-accounts"
 import { AdvanceFact } from "@/components/erp/document-advances"
+import { InManats, RateField } from "@/components/erp/document-currency"
 import { DueFact } from "@/components/erp/document-due"
 import { HeadFields } from "@/components/erp/document-head"
 import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
@@ -25,12 +27,15 @@ import { KeepInstead, KeptForOthers } from "@/components/erp/kept-refusal"
 import { withUnit } from "@/components/erp/production-parts"
 import { ScanSaid, ScanStrip, useDocumentScan, type DocumentScan } from "@/components/erp/document-scan"
 import { warehouseRequest } from "@/components/erp/request"
+import { useKindWords } from "@/components/erp/price-parts"
+import { LineAtLoss, priceIn, SaleKind, useSalePrices, type SalePrices } from "@/components/erp/sale-prices"
 import { InvoiceDifference, InvoiceField } from "@/components/erp/sale-invoice-field"
 import { Badge, BLOCK, KIND_PICTURE, Picture, Pill, StepsBar, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { signOf } from "@/lib/erp/currency"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
 import { DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
@@ -60,7 +65,7 @@ const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 const stepOf = (problem: { field: string; line: number }): Step => (problem.line > 0 ? "goods" : problem.field === "incomingNumber" ? "check" : "who")
 
 /** The stock of the document's warehouse, with what this posted document itself has already moved put back. */
-export function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
+export function useStepItems(work: DocumentWork, search: string, all: boolean, first: string, /** «Başqa qiymət» of a sale (card 047g). */ priceKind = "") {
   const { base, kind, card, form, posted } = work
   const [data, setData] = useState<StepItems | null>(null)
   const [failed, setFailed] = useState(false)
@@ -81,17 +86,17 @@ export function useStepItems(work: DocumentWork, search: string, all: boolean, f
   const { legalEntityId = "", warehouseId = "", date = "", counterpartyId = "" } = form ?? {}
   useEffect(() => {
     if (!legalEntityId || !warehouseId || !date) return
-    const place = [legalEntityId, warehouseId, date, counterpartyId, search, all, again].join("|")
+    const place = [legalEntityId, warehouseId, date, counterpartyId, search, all, again, priceKind].join("|")
     if (answered.current === place && !unknown) return
     let live = true
     const timer = setTimeout(() => {
-      const query = new URLSearchParams({ organization: legalEntityId, warehouse: warehouseId, at: date, ...(counterpartyId ? { counterparty: counterpartyId } : {}), ...(search ? { search } : {}), ...(all ? { all: "1" } : {}), ...(first ? { first } : {}), ...(latest.current.length ? { own: latest.current.join(",") } : {}) })
+      const query = new URLSearchParams({ organization: legalEntityId, warehouse: warehouseId, at: date, ...(counterpartyId ? { counterparty: counterpartyId } : {}), ...(priceKind ? { priceKind } : {}), ...(search ? { search } : {}), ...(all ? { all: "1" } : {}), ...(first ? { first } : {}), ...(latest.current.length ? { own: latest.current.join(",") } : {}) })
       warehouseRequest<StepItems>(`${base}/goods?${query.toString()}`)
         .then((answer) => { if (live) { answered.current = place; setData(answer); setFailed(false) } })
         .catch(() => { if (live) setFailed(true) })
     }, search ? 250 : 0)
     return () => { live = false; clearTimeout(timer) }
-  }, [again, all, base, counterpartyId, date, first, legalEntityId, search, unknown, warehouseId])
+  }, [again, all, base, counterpartyId, date, first, legalEntityId, priceKind, search, unknown, warehouseId])
   const held = useCallback((itemId: string): string | undefined => {
     const stock = data?.items.find((one) => one.id === itemId)?.stock ?? data?.held[itemId]
     if (stock === undefined || !posted || !card || card.warehouseId !== warehouseId || card.legalEntityId !== legalEntityId) return stock
@@ -123,7 +128,8 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
   const [all, setAll] = useState(false)
   // «Sat» beside an item found on the panel: the new document opens with it.
   const wanted = useSearchParams().get("item") ?? ""
-  const goods = useStepItems(work, search.trim(), all, card ? "" : wanted)
+  const sale = useSalePrices(work)
+  const goods = useStepItems(work, search.trim(), all, card ? "" : wanted, sale?.asked)
   const brought = useRef(false)
   const { addItem } = work
   useEffect(() => {
@@ -200,7 +206,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           )}
           {step === "goods" && (
             <>
-              <GoodsStep work={work} scan={scan} inDocument={inDocument} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
+              <GoodsStep work={work} sale={sale} scan={scan} inDocument={inDocument} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
               {buttons(<Button className={MAIN} onClick={() => void forward()} data-testid="step-next">{t("toCheck")}</Button>)}
               {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t("noGoods")} testId="problem-goods" />}
@@ -214,7 +220,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
               <p className="-mb-2 mt-5 text-sm leading-snug text-muted-foreground" data-testid="post-means">{t(posted ? "postAgainMeans" : "postMeans")}</p>
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
-                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {/[1-9]/.test(totals.total) ? t("post", { total: shown(totals.total, SCALE.money) }) : t("postPlain")}
+                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {!/[1-9]/.test(totals.total) ? t("postPlain") : work.currency ? t("postIn", { sum: sumIn(totals.total, work.currency.code) }) : t("post", { total: shown(totals.total, SCALE.money) })}
                 </Button>,
                 // A posted document has no draft: its correction is posted (rule D-1.3).
                 !posted && <Button variant="outline" className={SIDE} onClick={() => void write("write", "/warehouse")} disabled={busy} data-testid="step-draft">{t("draft")}</Button>,
@@ -413,13 +419,14 @@ function Reason({ work, kind }: { work: DocumentWork; kind: ReasonKind }) {
 }
 
 /** The goods: cards to press, and under them what is already in the document. */
-function GoodsStep({ work, scan, inDocument, goods, search, onSearch, all, onAll, asked, missingOf }: {
-  work: DocumentWork; scan: DocumentScan; inDocument: (itemId: string) => string; goods: ReturnType<typeof useStepItems>; search: string; onSearch: (text: string) => void; all: boolean; onAll: () => void; asked: boolean; missingOf: (line: FormLine) => bigint
+function GoodsStep({ work, sale, scan, inDocument, goods, search, onSearch, all, onAll, asked, missingOf }: {
+  work: DocumentWork; sale: SalePrices | null; scan: DocumentScan; inDocument: (itemId: string) => string; goods: ReturnType<typeof useStepItems>; search: string; onSearch: (text: string) => void; all: boolean; onAll: () => void; asked: boolean; missingOf: (line: FormLine) => bigint
 }) {
   const reserve = useTranslations("erpWork.reserve")
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const { kind, form, invoicesOpen, invoice, setInvoice, setLeft, change, addItem, fillings, busy } = work
+  const prices = useKindWords()
   const list = useRef<HTMLDivElement>(null)
   if (!form) return null
   const selling = STOCK_DIRECTION[kind] === "out"
@@ -443,6 +450,7 @@ function GoodsStep({ work, scan, inDocument, goods, search, onSearch, all, onAll
           {!form.invoiceId && <p className="-mt-1 text-sm text-muted-foreground" data-testid="invoice-optional">{t("invoiceOptional")}</p>}
         </div>
       )}
+      {sale && <SaleKind work={work} sale={sale} data={goods.data} />}
       <Question>{kindWords("what")}</Question>
       <ScanStrip work={work} scan={scan} held={inDocument} />
       <div className="relative mb-3">
@@ -480,7 +488,7 @@ function GoodsStep({ work, scan, inDocument, goods, search, onSearch, all, onAll
         <div ref={list} className="mt-6" data-testid="goods-lines">
           <h3 className="mb-1 font-bold">{t("inDocument", { count: form.lines.length })}</h3>
           {work.needsPrice && <p className="mb-2 text-sm leading-snug text-muted-foreground" data-testid="why-price">{t("whyPrice")}</p>}
-          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} />)}
+          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} bought={goods.data?.bought?.[line.itemId]} price={kind === "sale" ? priceIn(goods.data, line.itemId) : undefined} kindName={sale?.kind ? prices.name(sale.kind) : ""} />)}
         </div>
       )}
     </>
@@ -518,7 +526,7 @@ export function Quantity({ value, label, invalid, onChange, testId, from = "0", 
   )
 }
 
-function GoodsLine({ work, line, no, asked, held, missing, last }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint; /** The price of the last purchase of what was found. */ last?: string }) {
+function GoodsLine({ work, line, no, asked, held, missing, last, bought, price, kindName }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint; /** The price of the last purchase of what was found. */ last?: string; /** Of a sale: what the goods were bought for, for whoever sees it, and what they cost this customer. */ bought?: string; price?: string; kindName: string }) {
   const t = useTranslations("erpWork.steps")
   const words = useTranslations("erpDocuments")
   const { lineForm, figures, changeLine, removeLine, shownProblem } = work
@@ -534,7 +542,7 @@ function GoodsLine({ work, line, no, asked, held, missing, last }: { work: Docum
       <Badge name={line.itemName || "?"} size="sm" />
       <div className="min-w-0">
         <p className="break-words font-bold leading-snug">{line.itemName}</p>
-        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, !vat ? "" : line.vatRate === "none" ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, !vat || work.currency ? "" : line.vatRate === "none" ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="col-start-2 @[40rem]:col-start-3">
         <Quantity value={line.quantity} label={`${words("lines.quantity")}: ${line.itemName}`} invalid={say && problem === "quantity"} onChange={(quantity) => changeLine(line.key, { quantity })} testId={`line-quantity-${no}`} />
@@ -546,9 +554,9 @@ function GoodsLine({ work, line, no, asked, held, missing, last }: { work: Docum
             <span className="text-foreground/60 @max-[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
               aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && (problem === "price" || needsPrice) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
-            <span>₼</span>
+            <span>{work.currency ? signOf(work.currency.code) : "₼"}</span>
           </label>
-          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
+          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? work.currency ? sumIn(ok.amount, work.currency.code) : `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
         </>
       )}
       <Button size="icon" variant="ghost" className={cn("col-start-3 row-start-1 size-10 text-muted-foreground", priced ? "@[40rem]:col-start-6" : "@[40rem]:col-start-4")} onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>
@@ -558,6 +566,7 @@ function GoodsLine({ work, line, no, asked, held, missing, last }: { work: Docum
           {/[1-9]/.test(held) && !held.startsWith("-") && <Button size="sm" variant="outline" onClick={() => changeLine(line.key, { quantity: plainQuantity(held) })} data-testid={`line-take-there-${no}`}>{t("takeThere", { there: plainQuantity(held) })}</Button>}
         </p>
       )}
+      <LineAtLoss work={work} line={line} no={no} bought={bought} price={price} kindName={kindName} />
       {lineForm === "price" && (last || (needsPrice && say)) && (
         <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm @[40rem]:col-start-2" data-testid={`line-last-price-${no}`}>
           {needsPrice && say && <FieldProblem text={words("problems.priceNeeded")} testId={`problem-priceNeeded-${no}`} />}
@@ -604,12 +613,16 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
         {entities.length > 1 && fact(words("head.organization"), organization, () => onGo("who"))}
         {fact(t(work.services ? "services" : "goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
           .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
-        {has("incoming") && (numberOpen || problem ? (
+        {has("incoming") && !work.currency && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
         ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}
         <DueFact work={work} />
         <AdvanceFact work={work} />
-        {lineForm === "vat" && (
+        {work.currency && (
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3" data-testid="fact-rate"><dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{t("rate")}</dt><dd className="m-0 min-w-0 flex-1"><RateField work={work} /></dd>
+            <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="no-vat-here">{t("vatAtCustoms")}</p></div>
+        )}
+        {lineForm === "vat" && !work.currency && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
@@ -617,6 +630,7 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
           </div>
         )}
       </dl>
+      {work.currency && <InManats sum={work.totals.total} code={work.currency.code} manats={work.currency.manats} testId="receipt-in-manats" />}
       <OwnAccount work={work} />
       <div className="mt-5 rounded-2xl border">
         <button type="button" aria-expanded={more} onClick={() => setMore((open) => !open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="for-accountant">

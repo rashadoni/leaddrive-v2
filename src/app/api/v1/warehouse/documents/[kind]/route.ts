@@ -6,7 +6,8 @@ import { legalEntityFilter } from "@/lib/erp/legal-entity"
 import { invoicesOpen, seenBy } from "@/lib/erp/sale-invoice-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { headWithoutSums } from "@/lib/erp/hidden-sums"
-import { mayWriteKind, rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
+import { guardsLoss, linesAtLoss } from "@/lib/erp/prices-store"
+import { mayWriteKind, rights, rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 
 type Ctx = { params: Promise<{ kind: string }> }
 
@@ -34,5 +35,10 @@ export const POST = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params 
   const parsed = documentSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return refuse("INVALID", 400)
   if (kind === "sale" && parsed.data.invoiceId && !(await invoicesOpen(auth))) return refuse("INVOICES_CLOSED", 403)
+  if (kind === "sale" && rightsOf(auth).salePrices && !rights(auth).seesCost && (await guardsLoss(orgId))) {
+    // Whoever does not see the purchase is told the line and not the sum (card 047g, rule B-637).
+    const lines = await linesAtLoss(orgId, parsed.data.lines, parsed.data.priceMode ?? "on_top")
+    if (lines.length) return refuse("SALE_AT_LOSS", 409, { line: lines[0], lines })
+  }
   return ok({ document: await seenBy(auth, await writeDocument(orgId, userId, kind, parsed.data, undefined, undefined, seesSums(rightsOf(auth), kind))) }, 201)
 }))
