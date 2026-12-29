@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 export const MONTH_MONEY_PAGE = `${MONTH_CLOSE_PAGE}/money`
 export const BOOK_CHECK_PAGE = "/accounting/reports/books"
 const PICTURE: Record<MonthCheckKey, string> = { drafts: "draft", negative: "negative", eqaime: "eqaime", money: "accounting/bank", accounts: "manual", books: "chart", vat: "vat", returns: "accounting/refund", output: "production" }
-type Of = Pick<MonthClose, "legalEntityId" | "month">
+type Of = Pick<MonthClose, "legalEntityId" | "month" | "countsProfit">
 const address = (page: string, words: Record<string, string>) => `${page}?${new URLSearchParams(words)}`
 /** Where a check is put right; null — the documents themselves are opened under it. */
 function pageOf(key: MonthCheckKey, of: Of): string | null {
