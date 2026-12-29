@@ -5104,7 +5104,9 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
 - **Один открытый запрос на человека**; решение называет момент отправки (`sentAt`): ответ изменился — 409, показать заново. Своё HR не подтверждает;
   счёт спрашивает и подтверждает только тот, кто видит зарплаты.
 - Пуш — только тем, у кого Time; остальным ссылку отправляют кадры сами (`wa.me`, готовый текст). Напоминание одно, на тике `commitment-escalation`.
-- Не сделано: экраны в приложении Time (старые версии показывают «Mənim məlumatlarım» только для чтения — отвечать по ссылке), урок.
+- **Time — с версии 1074** (`KabinetFileBody.tsx` в leaddrive-mtm); старая показывает «Mənim məlumatlarım» только для чтения, отвечать в ней — по ссылке.
+  Новый вид данных в вопросах — сначала политика на сайте и форма «Безопасность данных» в Play, потом версия (`docs/google-play/time/README.md` там же).
+- Не сделано: урок.
 - Стерегут `mtm-file-requests-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое), `lib-mtm-file-questions.test.ts`,
   `mtm-attendance-files-ui.test.ts`, `kabinet-file-ui.test.ts`, случай «Şəxsi məlumatlarım» в `mtm-kabinet-postgres.test.ts`.
 
