@@ -26839,6 +26839,8 @@ model SupplierQuote {
   terms          String?
   note           String?
   createdById    String?
+  /// Written by the supplier at their own link (`supplier_inquiry_invites`); one answer per invitation.
+  inviteId       String?         @unique
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -26848,6 +26850,84 @@ model SupplierQuote {
   @@index([organizationId, requestId])
   @@index([organizationId, supplierId])
   @@map("supplier_quotes")
+}
+
+/// «Kimdən qiymət istəyək?» (docs/module-plans/procurement-merge.md, stage 1): one asking of prices for a purchase request.
+/// Suppliers answer at their own link, without an account.
+model SupplierInquiry {
+  id             String    @id @default(cuid())
+  organizationId String
+  requestId      String
+  /// open — prices are seen as they come.
+  kind           String    @default("open")
+  /// open | closed | cancelled
+  status         String    @default("open")
+  /// The moment answers are taken until.
+  dueAt          DateTime
+  message        String?
+  /// The language of the letter and of the page until the supplier picks another.
+  lang           String    @default("az")
+  createdById    String?
+  closedAt       DateTime?
+  /// «Everybody answered» is said once.
+  allAnsweredAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  invites SupplierInquiryInvite[]
+
+  @@index([organizationId, requestId])
+  @@index([status, dueAt])
+  @@map("supplier_inquiries")
+}
+
+model SupplierInquiryInvite {
+  id             String          @id @default(cuid())
+  organizationId String
+  inquiryId      String
+  inquiry        SupplierInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  supplierId     String
+  /// The right to read this one asking and to answer it: 64 hex.
+  token          String          @unique
+  email          String?
+  phone          String?
+  /// A letter was taken by the mailer; without one the link is sent by a person.
+  emailedAt      DateTime?
+  emailFailedAt  DateTime?
+  openedAt       DateTime?
+  answeredAt     DateTime?
+  declinedAt     DateTime?
+  declineReason  String?
+  contactName    String?
+  remindedAt     DateTime?
+  reminders      Int             @default(0)
+  createdAt      DateTime        @default(now())
+
+  @@unique([inquiryId, supplierId])
+  @@index([organizationId, supplierId])
+  @@map("supplier_inquiry_invites")
+}
+
+/// A file of purchasing: a drawing sent with an asking, a price list the supplier attached. Sealed with the organization's
+/// key under uploads/procurement-files.
+model ProcurementFile {
+  id             String   @id @default(cuid())
+  organizationId String
+  requestId      String?
+  inviteId       String?
+  quoteId        String?
+  fileName       String   @unique
+  originalName   String
+  fileSize       Int
+  mimeType       String
+  /// Empty — the supplier sent it.
+  uploadedById   String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, requestId])
+  @@index([organizationId, inviteId])
+  @@index([organizationId, quoteId])
+  @@map("procurement_files")
 }
 
 model SupplierQuoteItem {

@@ -43,7 +43,7 @@ export default function ProcurementSettingsHelpEn() {
 
       <HelpCallout kind="warning">A new rule is for new orders: an order already waiting for approval goes by the rule it began with.</HelpCallout>
 
-      <HelpCallout kind="security">Whoever wrote the order cannot approve it. An administrator may approve any step. Finance can approve but does not run purchasing.</HelpCallout>
+      <HelpCallout kind="security">Whoever wrote the order cannot approve it. One person does not approve two steps when somebody else can take the second. An administrator may approve any step. Finance can approve but does not run purchasing.</HelpCallout>
     </div>
   )
 }

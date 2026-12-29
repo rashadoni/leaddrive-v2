@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { approversFor, approvalRulesSchema, type ApprovalRule } from "@/lib/procurement/approval"
-import { inLimitCurrency } from "@/lib/procurement/approval-sum"
 import { holeOf, ladderOf, READY_LADDERS, rulerOf, rulesOf, samplesOf, stepOf, withApprover, withBorder, withOrder, withoutStep, withStep, type LadderPerson, type LadderStep } from "@/lib/procurement/approval-ladder"
 
 /**
@@ -34,9 +33,6 @@ describe("the steps of the approval limits", () => {
     expect(approversFor(null, rules)).toEqual([M, A])
     expect(TWO[stepOf(TWO, null)].who).toEqual([M, A])
     expect(approversFor(null, [])).toEqual([M])
-    // 900 $ at 1.70 is 1 530 manats, not «900».
-    expect(inLimitCurrency(900, 1.7)).toBe(1530)
-    expect(inLimitCurrency(900, null)).toBeNull()
   })
 
   it("a border stays between its neighbours, so steps neither overlap nor leave a gap", () => {

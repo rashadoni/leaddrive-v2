@@ -43,7 +43,7 @@ export default function ProcurementSettingsHelpAz() {
 
       <HelpCallout kind="warning">Yeni qayda yeni sifarişlər üçündür: artıq təsdiqdə olan sifariş köhnə qayda ilə gedir.</HelpCallout>
 
-      <HelpCallout kind="security">Sifarişi yazan adam onu özü təsdiqləyə bilməz. Administrator istənilən addımı təsdiqləyə bilər. Maliyyə təsdiqləyə bilər, amma satınalmanı aparmır.</HelpCallout>
+      <HelpCallout kind="security">Sifarişi yazan adam onu özü təsdiqləyə bilməz. Bir adam iki addımı təsdiqləmir, əgər ikincisinə başqası baxa bilirsə. Administrator istənilən addımı təsdiqləyə bilər. Maliyyə təsdiqləyə bilər, amma satınalmanı aparmır.</HelpCallout>
     </div>
   )
 }

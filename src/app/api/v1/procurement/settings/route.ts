@@ -6,7 +6,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission, isAdmin, type Role } from "@/lib/permissions"
 import { approvalRulesSchema, readApprovalRules, type ApprovalRule } from "@/lib/procurement/approval"
 import type { LadderMissing, LadderPerson } from "@/lib/procurement/approval-ladder"
-import { inLimitCurrency, limitCurrency } from "@/lib/procurement/approval-sum"
+import { hundredths, limitCurrency } from "@/lib/procurement/approval-amount"
 import { badRequest, canSeeProcurementCosts, money, readJsonBody } from "@/lib/procurement/access"
 import { keptRate } from "@/lib/erp/currency-rates-store"
 import { userOpensModule } from "@/lib/user-module-access"
@@ -39,8 +39,8 @@ async function recentSums(orgId: string, currency: string): Promise<Array<number
   for (const one of new Set([currency, ...orders.map((order) => order.currency)])) if (!manats.has(one)) manats.set(one, Number((await keptRate(prisma, orgId, one, today))?.rate) || null)
   const own = manats.get(currency) ?? null
   return orders.map((order) => {
-    const theirs = manats.get(order.currency) ?? null
-    return inLimitCurrency(money(order.totalAmount), order.currency === currency ? 1 : theirs && own ? theirs / own : null)
+    const theirs = manats.get(order.currency) ?? null, total = money(order.totalAmount)
+    return order.currency === currency ? total : theirs && own ? hundredths((total * theirs) / own) : null
   })
 }
 
