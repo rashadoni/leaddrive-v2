@@ -4089,7 +4089,7 @@ has expired», и об этом не сказал никто: нашли слу�
   «Давай, строй»). Ступень, её границы и «кто может решить» — чистые функции `approval-ladder.ts`; хранится прежнее `approvalRules`, и тест сверяет каждую сумму
   с `approversFor`. **В какой валюте лимиты, говорит одна `limitCurrency` (`approval-amount.ts`)**: компания, не назвавшая
   свою, покупает в манатах; по ней же переводится заказ в другой валюте. Роль без людей экран называет заранее: такой заказ пропустит только администратор. Стерегут
-  `lib-approval-ladder.test.ts`, `approval-limits-ui.test.ts`, два случая в `procurement-orders-postgres.test.ts`.
+  `lib-approval-ladder.test.ts`, `lib-approval-amount.test.ts`, `approval-limits-ui.test.ts`, два случая в `procurement-orders-postgres.test.ts`.
 
 ## Уведомления CRM — на языке того, кто их читает: `src/lib/notifications/notify-in-language.ts` (2026-12-13)
 

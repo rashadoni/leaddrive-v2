@@ -11,6 +11,7 @@ import { onlyApprovedOf } from "@/lib/procurement/supplier-card/rules"
 import { tenderFrom } from "@/lib/procurement/tender/store"
 import { badRequest, canSeeProcurementCosts, money, readJsonBody } from "@/lib/procurement/access"
 import { keptRate } from "@/lib/erp/currency-rates-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import { userOpensModule } from "@/lib/user-module-access"
 
 /**
@@ -37,7 +38,7 @@ async function recentSums(orgId: string, currency: string): Promise<Array<number
     select: { totalAmount: true, currency: true }, orderBy: { submittedAt: "desc" }, take: RECENT_MAX,
   })
   // By the rates already kept: a page of settings does not wait for a bank.
-  const today = new Date().toISOString().slice(0, 10), manats = new Map<string, number | null>([["AZN", 1]])
+  const today = (await organizationNow(orgId)).slice(0, 10), manats = new Map<string, number | null>([["AZN", 1]])
   for (const one of new Set([currency, ...orders.map((order) => order.currency)])) if (!manats.has(one)) manats.set(one, Number((await keptRate(prisma, orgId, one, today))?.rate) || null)
   const own = manats.get(currency) ?? null
   return orders.map((order) => {
