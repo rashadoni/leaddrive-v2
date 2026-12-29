@@ -7,11 +7,11 @@
  * out, a month of pay. Each case needs an example of its own, so they are three takes joined afterwards: warehouse-trailer-order,
  * warehouse-trailer-supply, personnel-trailerwages.
  *
- * A sixth is about the analytics («это сильная сторона»), in two takes: analytics-trailer and analytics-trailer-arena (another company).
+ * A sixth is about the analytics of the money alone («аналитика только по финансам… это будут смотреть финансисты, бухгалтера»), in three takes
+ * joined in this order: finance-trailer-analytics, warehouse-trailer-analytics, accounting-trailer-analytics.
  *
  * Each is filmed on the example of its section, with real buttons pressed. The words name no sums: a figure on the screen may move.
  */
-import { button, lift, quoted, say } from "./events-surveys.mjs";
 import { phoneOf } from "./personnel-kit.mjs";
 
 const tid = (id) => `[data-testid='${id}']`;
@@ -49,10 +49,7 @@ const HR = "/mtm/attendance", phones = {};
 const PAYMENT = (name) => `${tid("pay-row")}:has-text('${name}')`;
 const SHORT = (name) => `${tid("supply-list")} li:has-text('${name}')`;
 const COUNTED = (name) => `${tid("count-cards")} article:has-text('${name}')`;
-const MAIN = (id) => `main [data-testid='${id}']`, RECORDS = tid("home-records");
-const ASKED = (l, key) => `main button[data-tile]:has-text(${quoted(say(l, `reportSteps.${key}`))})`;
-const STEP = (l, key, inside) => `${MAIN(inside)} button:text-is(${quoted(say(l, key))})`;
-const LANE = (id) => `main [data-person='film-ka-${id}']`;
+const FINDING = (kind) => `${tid("expense")}[data-kind='${kind}']`;
 const LEAVE = "[data-testid^='leave-request-']:has-text('Aynur Məmmədova')";
 
 export default {
@@ -253,44 +250,55 @@ export default {
         "Bir dəfə yazılır, hər yerdə görünür", ["Maliyyə", "Mühasibat", "Anbar", "Təchizat", "Kadrlar"]),
     ],
   },
-  "analytics-trailer": {
-    route: "/reports", title: az("Rəhbər üçün LeadDrive: analitika"), posterAfterScene: 2,
+  "finance-trailer-analytics": {
+    route: "/finance", title: az("Maliyyə analitikası: pul"), posterAfterScene: 2,
     scenes: [
-      hook(MAIN("home-main"), "İclasda sual verilir: işlər necə gedir? Hər şöbə öz cədvəlini göstərir, rəqəmlər isə bir-birini tutmur. Qərarı nəyə əsasən verəsiniz?",
-        "İşlər həqiqətən necə gedir?", "Hiss ilə yox, rəqəmlə"),
-      scene(null, null, "LeadDrive-da bütün şirkət bir səhifədədir. Yuxarıdakı cümlə əsas şeyi deyir: bu ay nə qədər pul gəlib və keçən ayın eyni günləri ilə fərq nə qədərdir.",
-        async (p, h) => { await h.holdUntil(0.34); await h.moveTo([`${MAIN("home-main")} h2`]); await h.holdUntil(0.74); await h.moveTo([`${MAIN("home-main")} [data-figure] >> nth=0`]); await h.holdUntil(0.95); }),
-      scene(null, null, "Rəqəmə şübhəniz var? Üstünə basın. Arxasındakı qeydlər açılır: hansı sövdələşmə, kimin, nə vaxt. Hər rəqəmin sübutu var.",
-        async (p, h) => { await h.holdUntil(0.18); await press(p, h, `${MAIN("home-main")} [data-figure='wonSum']`); await waitFor(p, `${RECORDS} li`); await h.holdUntil(0.6); await h.moveTo([`${RECORDS} li >> nth=1`]); await h.holdUntil(0.95); }),
-      scene(null, null, "«Nə dəyişib» bölməsi isə özü deyir: nə artıb, nə azalıb və bu dəyişiklik ən çox kimdə olub. Hesabatları vərəqləyib axtarmırsınız.",
-        async (p, h, l) => { await press(p, h, `${RECORDS} button:has-text(${quoted(say(l, "analyticsHome.close"))})`); await lift(p, h, MAIN("home-changed")); await h.holdUntil(0.36); await h.moveTo([`${MAIN("home-changed")} li >> nth=0`]); await h.holdUntil(0.66); await h.moveTo([`${MAIN("home-changed")} li >> nth=1`]); await h.holdUntil(0.95); }),
-      scene(null, null, "Pul, satış, müştərilər, komanda. Gecikən borc da buradadır, yeni müştərilər də. Beş hesabat əvəzinə bir səhifə.",
-        async (p, h) => { await lift(p, h, "main [data-block='money']"); await h.holdUntil(0.4); await h.moveTo(["main [data-row='overdueDebt']"]); await h.holdUntil(0.62); await h.moveTo(["main [data-row='newCustomers']"]); await h.holdUntil(0.95); }),
-      scene(null, null, "Kadrlar da kənarda qalmır: neçə nəfər işləyir, kim gəlib, kim gedib, neçə gecikmə olub. Rəqəmə basın, adlar açılsın.",
-        async (p, h, l) => { await lift(p, h, "main [data-block='people']"); await h.holdUntil(0.3); await h.moveTo(["main [data-row='staffWorking']"]); await h.holdUntil(0.6); await press(p, h, "main [data-row='staffLate']"); await waitFor(p, `${RECORDS} li`); await h.holdUntil(0.92); await press(p, h, `${RECORDS} button:has-text(${quoted(say(l, "analyticsHome.close"))})`); }),
-      scene(null, null, "Sual da vermək olar. Menecerlərlə bağlı hazır suala basırıq, cavab elə buradaca hesablanır.",
-        async (p, h, l) => { await lift(p, h, "main section[aria-labelledby='home-ask']"); await h.holdUntil(0.36); await press(p, h, `main section[aria-labelledby='home-ask'] button:has-text(${quoted(say(l, "analyticsHome.ask.managers"))})`); await waitFor(p, `${MAIN("home-answer")} li`); await h.holdUntil(0.95); }),
-      scene("/reports/sales", "main [data-tour-id='reports-pipeline-funnel']", "Bəs qarşıdakı aylar? Proqnoz açıq sövdələşmələrə və onların ehtimalına baxır. Satış hansı mərhələdə ilişib, o da görünür.",
-        async (p, h) => { await h.holdUntil(0.1); await lift(p, h, "main [data-tour-id='reports-forecast']"); await h.moveTo(["main [data-tour-id='reports-forecast']"]); await h.holdUntil(0.6); await lift(p, h, "main [data-tour-id='reports-pipeline-funnel']"); await h.holdUntil(0.95); }),
-      scene("/reports/builder", "main [data-tile='deals'] >> nth=-1", "Lazım olan hesabat yoxdur? Özünüz qurursunuz, proqramçı gözləmədən. Hazır sualdan başlayaq: bu ay ən çox kim satıb?",
-        async (p, h, l) => { await h.holdUntil(0.62); await press(p, h, ASKED(l, "bestSeller")); await waitFor(p, MAIN("report-total")); await h.holdUntil(0.95); }),
-      scene(null, null, "İndi öz hesabatımız: sövdələşmələrin məbləği, məhsul üzrə. Və görürük ki, şirkətə ən çox pulu hansı məhsul gətirir.",
-        async (p, h, l) => { await press(p, h, button(l, "reportBuilder.allReports")); await waitFor(p, "main [data-tile='deals'] >> nth=-1"); await press(p, h, "main [data-tile='deals'] >> nth=-1"); await waitFor(p, MAIN("report-step")); await h.holdUntil(0.46); await press(p, h, `${MAIN("report-step")} button:has-text("Məhsul")`); await h.holdUntil(0.7); await show(p, h, `${MAIN("report-result")} li >> nth=0`); await h.holdUntil(0.95); }),
-      scene(null, null, "Zolaq, sütun və ya cədvəl, görünüşü bir basışla dəyişir. Hesabatı saxlayırsınız və o, hər həftə səhər e-poçtunuza özü gəlir.",
-        async (p, h, l) => { await h.holdUntil(0.12); await press(p, h, STEP(l, "reportSteps.columns", "report-result")); await h.holdUntil(0.3); await press(p, h, STEP(l, "reportSteps.table", "report-result")); await h.holdUntil(0.56); await show(p, h, button(l, "reportSteps.save", MAIN("report-result"))); await h.holdUntil(0.95); }),
+      hook(tid("money-today"), "Satış var, hərəkət var, pul isə yenə çatmır. Hara gedir? Hesabatı hazırlayana qədər ay bitir və o artıq heç kimə lazım olmur.",
+        "Satış var. Bəs pul haradadır?", "Maliyyə analitikası, Excelsiz"),
+      scene(null, null, "LeadDrive-da pulun mənzərəsi hər gün hazırdır. Nə qədər var, nə qədəri sərbəstdir və hamı hamıya ödəsə, əlinizdə nə qalacaq.",
+        (p, h) => walk(p, h, [[0.3, tid("today-cash")], [0.48, tid("today-free")], [0.72, tid("today-left")]])),
+      scene(null, null, "Aylar yanaşı durur: yaşıl gələn puldur, narıncı gedən. Hansı ayda çox xərcləmisiniz, bir baxışda görünür.",
+        async (p, h) => { await show(p, h, tid("money-months")); await h.holdUntil(0.5); await show(p, h, tid(`month-${Number(monthBack(1).slice(5))}`)); await h.holdUntil(0.95); }),
+      scene("/finance/forecast", tid("forecast-hero"), "Bu, keçmiş idi. İndi gələcək: on üç həftəlik proqnoz. Yaşıl sütun, pul çatır. Qırmızı sütun, çatmayacaq, həm də məbləği yazılıb.",
+        async (p, h) => { await h.holdUntil(0.32); await show(p, h, tid("forecast-chart")); await h.holdUntil(0.66); await h.moveTo([`${tid("forecast-chart")} [data-state='short'] >> nth=0`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Həftəyə basın: kimdən pul gəlməlidir, kimə getməlidir, hansı sənədlə. Proqnoz təxmin deyil, sizin hesablarınızdan yığılıb.",
+        async (p, h) => { await h.holdUntil(0.06); await press(p, h, tid("week-1")); await show(p, h, tid("week-card")); await h.holdUntil(0.44); await h.moveTo([`${tid("week-item")} >> nth=0`]); await h.holdUntil(0.7); await h.moveTo([`${tid("week-item")} >> nth=1`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Bəs nə edək? Gecikən bir borcu yığsaq, nə dəyişər? «Hesabla» basırıq və bütün həftələr dərhal yenidən hesablanır.",
+        async (p, h) => { await show(p, h, tid("step-collect")); await h.holdUntil(0.5); await press(p, h, `${tid("step-collect")} button`); await h.holdUntil(0.64); await top(p); await h.sleep(500); await h.moveTo([tid("forecast-headline")]); await h.holdUntil(0.95); }),
+      scene("/finance/bank?view=expenses", tid("expenses-headline"), "Pul bəzən səssizcə gedir. Proqram bir illik çıxarışa baxıb və tapıb: eyni gün, eyni alana, eyni məbləğ iki dəfə ödənilib.",
+        async (p, h) => { await h.holdUntil(0.36); await show(p, h, FINDING("double")); await h.holdUntil(0.7); await h.moveTo([`${FINDING("double")} li >> nth=1`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Burada isə xidmət sakitcə bahalaşıb. Çıxarışda bunu sezmək çətindir, proqram isə ildə sizə neçəyə başa gələcəyini də yazıb.",
+        async (p, h) => { await show(p, h, FINDING("dearer")); await h.holdUntil(0.6); await h.moveTo([`${FINDING("dearer")} p >> nth=1`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Bu məbləğ də hər ay çıxır, sənədi isə yoxdur. Lazımdır, ya artıq unudulub? Cavabı siz verirsiniz, proqram yadda saxlayır.",
+        async (p, h) => { await show(p, h, FINDING("monthly")); await h.holdUntil(0.7); await h.moveTo([`${FINDING("monthly")} ${tid("expense-fine")}`]); await h.holdUntil(0.95); }),
     ],
   },
-  "analytics-trailer-arena": {
-    route: "/leaderboard", title: az("Rəhbər üçün LeadDrive: komanda"), posterAfterScene: 1,
+  "warehouse-trailer-analytics": {
+    route: "/reports/products", title: az("Maliyyə analitikası: məhsul üzrə qazanc"), posterAfterScene: 1,
     scenes: [
-      scene(null, MAIN("arena-hero"), "İndi isə komanda. KPI Arena hər əməkdaşın hədəfə nə qədər yaxın olduğunu göstərir: kim öndədir, kim irəliləyib, kimə kömək lazımdır.",
-        async (p, h) => { await h.holdUntil(0.34); await h.moveTo([`${MAIN("arena-hero")} ol li:first-child button`]); await h.holdUntil(0.62); await lift(p, h, "main section:has([data-person])"); await h.moveTo([LANE("gunel")]); await h.holdUntil(0.95); }),
-      scene(null, null, "Adın üstünə basırıq. Faizin nədən yığıldığı və son yarım ilin gedişi açılır. Qiymət hiss ilə verilmir, əməkdaş özü də onu yoxlaya bilir.",
-        async (p, h) => { await h.holdUntil(0.04); await press(p, h, LANE("gunel")); await waitFor(p, `${tid("arena-person")} [data-part='plan']`); await h.holdUntil(0.3); await h.moveTo([`${tid("arena-person")} [data-part='plan']`]); await h.holdUntil(0.5); await h.moveTo([`${tid("arena-person")} [data-testid='half-year']`]); await h.holdUntil(0.95); await p.keyboard.press("Escape"); }),
-      scene(null, null, "Yalnız satış deyil. Müraciətlərə cavab verənlərin və tapşırıqları vaxtında bitirənlərin də öz siyahısı var.",
-        async (p, h) => { await top(p); await h.holdUntil(0.3); await press(p, h, "main [data-group='tickets']"); await waitFor(p, MAIN("arena-hero")); await h.holdUntil(0.64); await press(p, h, "main [data-group='tasks']"); await waitFor(p, MAIN("arena-hero")); await h.holdUntil(0.95); }),
-      end("/leaderboard", MAIN("arena-hero"), "Proqram sizin yerinizə qərar vermir. O, faktları göstərir, uydurma səbəb yazmır. Növbəti iclasa isə bir rəqəmlə gedirsiniz. LeadDrive. Analitika.",
-        "Bir şirkət, bir rəqəm", ["Şirkətin göstəriciləri", "Proqnoz", "Öz hesabatınız", "KPI Arena"]),
+      scene(null, tid("profit-list"), "Növbəti sual: nə qazandırır? Çox satılan mal həmişə qazanc gətirmir. Burada hər malın satışından maya dəyəri çıxılıb və əsl nəticə qalıb.",
+        async (p, h) => { await h.holdUntil(0.46); await h.moveTo([tid("profit-headline")]); await h.holdUntil(0.74); await h.moveTo([tid("profit-total")]); await h.holdUntil(0.95); }),
+      scene(null, null, "Bu mal zərər gətirir. Niyə? Basırıq və səbəb görünür: neçəyə almışıq, neçəyə satmışıq. Zərərsiz qiymət də yazılıb.",
+        async (p, h) => { await h.holdUntil(0.2); await press(p, h, `${tid("profit-row")}:has-text('Zeytun yağı') button`); await waitFor(p, tid("profit-why")); await h.holdUntil(0.46); await show(p, h, `${tid("profit-why")} dl`); await h.holdUntil(0.74); await h.moveTo([`${tid("profit-why")} > p`]); await h.holdUntil(0.95); }),
+    ],
+  },
+  "accounting-trailer-analytics": {
+    route: "/accounting/profit", title: az("Maliyyə analitikası: mənfəət və uçot"), posterAfterScene: 1,
+    scenes: [
+      scene(null, tid("profit-ladder"), "Bəs bütün şirkət? Mənfəət pilləkən kimi oxunur: satdıq, malın dəyərini çıxdıq, xərcləri çıxdıq. Qalan bizim qazancımızdır.",
+        (p, h) => walk(p, h, [[0.36, tid("step-sold")], [0.5, tid("step-cost")], [0.64, tid("step-office")], [0.78, tid("step-profit")]])),
+      scene(null, null, "Hansı ay qazanclı keçib, hansı zərərli? Aya basırsınız, bütün hesablama həmin ayı göstərir.",
+        async (p, h) => { await top(p); await h.holdUntil(0.1); await show(p, h, tid("profit-year")); await h.holdUntil(0.56); await press(p, h, `${tid("profit-year")} [data-testid^='profit-month-'] >> nth=-2`); await h.holdUntil(0.95); }),
+      scene("/accounting/reports/money", tid("money-line"), "Mənfəət var, pul yoxdur, tanış vəziyyətdir. «Pul hara getdi» hesabatı onu izah edir: nə qədər idi, haradan gəldi, nəyə xərcləndi.",
+        async (p, h) => { await h.holdUntil(0.3); await press(p, h, tid("period-before")); await h.holdUntil(0.56); await show(p, h, tid("money-line")); await h.holdUntil(0.95); }),
+      scene("/accounting/reports/debts", tid("debts-figures"), "Pul çox vaxt borclarda ilişib. Borclar yaşına görə bölünür: təzə olanlar, bir ay keçənlər, köhnələr. Kimdən başlamaq lazımdır, aydındır.",
+        (p, h) => walk(p, h, [[0.1, tid("debts-whole")], [0.4, tid("debts-age-0")], [0.54, tid("debts-age-1")], [0.68, tid("debts-age-2")]])),
+      scene("/accounting/reports", tid("home-asks"), "Mühasib üçün isə dövriyyə balansı. İstənilən hesabın adına basıb nədən ibarət olduğunu, sonra da sənədin özünü açmaq olur.",
+        async (p, h) => { await h.holdUntil(0.14); await press(p, h, tid("ask-balance")); await waitFor(p, tid("ledger-widgets")); await h.holdUntil(0.4); await show(p, h, tid("account-211.01")); await h.holdUntil(0.6); await press(p, h, tid("account-211.01-open")); await waitFor(p, tid("report-drill")); await h.holdUntil(0.95); }),
+      scene("/accounting/reports", tid("home-agrees"), "Rəqəmlərə inanmaq olar? Proqram özünü yoxlayır: debet kreditlə, anbar uçotla düz gəlirmi. Fərq varsa, gizlətmir.",
+        (p, h) => walk(p, h, [[0.2, tid("home-agrees")], [0.46, tid("agrees-sides")], [0.66, tid("agrees-stock")]])),
+      end("/accounting/profit", tid("profit-ladder"), "Pul hara gedir, nə qazandırır, sabah nə olacaq. Üç suala cavab, hər gün, sizin öz sənədlərinizdən. LeadDrive. Maliyyə analitikası.",
+        "Pulun hara getdiyini bilin", ["Proqnoz", "Xərclər", "Məhsul üzrə qazanc", "Mənfəət", "Borclar"]),
     ],
   },
 };

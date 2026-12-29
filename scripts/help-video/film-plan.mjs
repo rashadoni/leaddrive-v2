@@ -17,13 +17,13 @@ import { pathToFileURL } from "node:url"
 export const OWNER_MONEY = ["finance-forecast", "finance-what-if", "finance-letter", "finance-expenses", "finance-discount", "warehouse-profit"]
 
 /** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books; «Merçendayzinq» — merch-film-seed.mjs. */
-export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : ["mtm-merchandising", "mtm-setup"].includes(lesson) ? "merch" : lesson.startsWith("analytics-") ? "analytics" : "personnel")
+export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : ["mtm-merchandising", "mtm-setup"].includes(lesson) ? "merch" : "personnel")
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
  * finance-more-film-seed.mjs, the two of the workshop — workshop-film-seed.mjs, the four of the shelves — shelf-film-seed.mjs. Films that need different things are filmed on different machines of one run.
  */
-export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-e-qaime-send": "eqsend", "finance-presentation": "eqsend", "finance-trailer": "eqsend", "warehouse-trailer": "shelf", "warehouse-trailer-supply": "shelf", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile", "warehouse-production": "workshop", "warehouse-output-cost": "made", "warehouse-supply": "shelf", "warehouse-labels": "shelf", "warehouse-reserved": "kept", "warehouse-prices": "dearer", "accounting-assets": "assets", "accounting-no-vat": "novat", "accounting-accountable": "accountable", "accounting-currency": "abroad", "accounting-landed": "abroad" }
+export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson, sectionOf(lesson)])), "finance-e-qaime": "eqaime", "finance-e-qaime-send": "eqsend", "finance-presentation": "eqsend", "finance-trailer": "eqsend", "finance-trailer-analytics": "finance", "warehouse-trailer-analytics": "warehouse", "warehouse-trailer": "shelf", "warehouse-trailer-supply": "shelf", "finance-whatsapp": "whatsapp", "finance-funds": "funds", "finance-recurring": "monthly", "finance-reconcile": "reconcile", "warehouse-production": "workshop", "warehouse-output-cost": "made", "warehouse-supply": "shelf", "warehouse-labels": "shelf", "warehouse-reserved": "kept", "warehouse-prices": "dearer", "accounting-assets": "assets", "accounting-no-vat": "novat", "accounting-accountable": "accountable", "accounting-currency": "abroad", "accounting-landed": "abroad" }
 
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
@@ -41,7 +41,6 @@ export function filmPlan(lessons, languages) {
   if (all.some((one) => sectionOf(one) !== section)) throw new Error("lessons of two sections: they are filmed in two runs")
   if (new Set(all.map((one) => OWNER_MONEY.includes(one))).size > 1) throw new Error("the films about the owner's money are filmed in a run of their own")
   if (section === "warehouse") for (const more of new Set(all.map((one) => MORE[one]))) parts.push({ name: parts.length ? `warehouse-${parts.length + 1}` : "warehouse", clock: "", lessons: all.filter((one) => MORE[one] === more) })
-  else if (section === "analytics") for (const one of all) parts.push({ name: `analytics-${parts.length + 1}`, clock: MIDDAY, lessons: [one] })
   else if (section === "finance" || section === "accounting") {
     for (const more of new Set(all.map((one) => MORE[one]))) {
       const same = all.filter((one) => MORE[one] === more)
