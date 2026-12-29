@@ -47570,6 +47570,26 @@
           "name": "Avansın ƏDV-si",
           "short": "avansın ƏDV-si",
           "means": "depozit hesabından"
+        },
+        "goodsIn": {
+          "name": "Malın pulu gəldi",
+          "short": "mal",
+          "means": "hesablaşma hesabına"
+        },
+        "vatIn": {
+          "name": "ƏDV gəldi",
+          "short": "ƏDV",
+          "means": "depozit hesabına"
+        },
+        "goodsInAhead": {
+          "name": "Alıcının mal üçün avansı",
+          "short": "avans",
+          "means": "hesablaşma hesabına"
+        },
+        "vatInAhead": {
+          "name": "Avansın ƏDV-si",
+          "short": "avansın ƏDV-si",
+          "means": "depozit hesabına"
         }
       },
       "emptyMonth": "Yazılış yoxdur və belə də olmalıdır: FİFO ilə malın maya dəyəri sənəd keçiriləndə birdəfəlik hesablanır.",
@@ -48910,7 +48930,8 @@
         "chooseDocument": "Sənədi seçin",
         "depositAccount": "ƏDV depozit hesabı",
         "employee": "Təhtəlhesab şəxs",
-        "chooseEmployee": "Seçin"
+        "chooseEmployee": "Seçin",
+        "vatToDeposit": "ƏDV-nin depozit hesaba daxil olması"
       },
       "contractNamed": "Müqavilə {name}",
       "ratesRight": "Bəli, dərəcələr düzdür",
@@ -48949,7 +48970,20 @@
         "short": "Depozitdə {sum} çatmır",
         "shortText": "Əvvəl hesabı artırın və ya ödənişi olduğu kimi keçirin. Artırsanız, bu ödəniş qaralamada gözləyəcək.",
         "fill": "Depoziti artır: {sum}",
-        "hint": "Depozitdən həmişə ödənişin 18/118 hissəsi gedir. Siz məbləği dəyişəndə bölgü də dəyişir."
+        "hint": "Depozitdən həmişə ödənişin 18/118 hissəsi gedir. Siz məbləği dəyişəndə bölgü də dəyişir.",
+        "in": {
+          "title": "Pul hansı hesaba gəldi?",
+          "two": {
+            "name": "Mal hesaba, ƏDV depozitə",
+            "text": "Məbləği proqram özü bölür"
+          },
+          "one": {
+            "name": "Hamısı bir hesaba",
+            "text": "ƏDV də hesablaşma hesabına gəlib"
+          },
+          "noVat": "Bu məbləğdə ƏDV yoxdur, depozit hesabına heç nə gəlməyəcək. ƏDV varsa, yuxarıda dərəcəni seçin.",
+          "hint": "Depozitə bu ödənişin ƏDV-si gəlir, qalanı hesablaşma hesabına. Məbləği və ya ƏDV-ni dəyişəndə bölgü də dəyişir."
+        }
       },
       "vatFrom": "ƏDV bu hesabdan:",
       "vatToTake": "Əvəzləşdirilə bilən ƏDV",
@@ -48958,7 +48992,9 @@
       "noDeposit": "ƏDV depozit hesabı hələ yazılmayıb.",
       "fromDepositAccount": "{account} hesabından {sum} gedəcək",
       "whichEmployee": "Kimə?",
-      "whichEmployeeBack": "Kim qaytardı?"
+      "whichEmployeeBack": "Kim qaytardı?",
+      "vatTo": "ƏDV bu hesaba:",
+      "toDepositAccount": "{account} hesabına {sum} gələcək"
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",

@@ -161,7 +161,7 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
         LEFT JOIN "erp_documents" s ON s."organizationId" = ${orgId} AND s."id" = NULLIF(x."settlementDocumentId", '')
         LEFT JOIN "erp_documents" w ON w."organizationId" = ${orgId} AND w."id" = NULLIF(x."otherDocumentId", '')
        WHERE true ${chosen(asked)}
-       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", CASE WHEN COALESCE(o."kind", d."kind") = 'customer_return' THEN b."date" END DESC NULLS LAST, b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number", CASE WHEN x."kind" IN ('vat.offset', 'vat.writeoff') OR x."kind" LIKE 'payment.%' THEN x."credit" END, w."date" NULLS LAST, w."number"
+       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", CASE WHEN COALESCE(o."kind", d."kind") = 'customer_return' THEN b."date" END DESC NULLS LAST, b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number", CASE WHEN x."kind" IN ('vat.offset', 'vat.writeoff') OR x."kind" LIKE 'payment.%' THEN x."credit" WHEN x."kind" LIKE 'receipt.%' THEN x."debit" END, w."date" NULLS LAST, w."number"
        LIMIT ${ENTRIES_LIMIT + 1}`) as EntryRow[],
     await readChart(orgId),
   ]

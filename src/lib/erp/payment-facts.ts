@@ -7,7 +7,7 @@ import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math
 import { BUDGET_VAT, factOf, type FactLine, type OpenVat, type VatLine } from "@/lib/erp/money-books"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
-import { ACCOUNTABLE_ACCOUNT, DEPOSIT_VAT_ACCOUNT, depositShare, OPERATION_FORMS, settlementSide, takesFromDeposit, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
+import { ACCOUNTABLE_ACCOUNT, DEPOSIT_VAT_ACCOUNT, depositShare, OPERATION_FORMS, settlementSide, throughDeposit, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
 
 const toMoney = (text: string) => toUnits(text, SCALE.money)
 const positive = (text: string) => text.replace("-", "")
@@ -17,7 +17,7 @@ export interface PaymentFactsAsked {
   bankAccountId: string | null; otherBankAccountId: string | null; moneyAccount: string | null; costAccount: string | null; costItemId: string | null; cashFlowItemId: string | null; vatDue: boolean
   /** The employee it is given to or comes back from (card 047i). */
   personId?: string | null
-  /** «Списать НДС с депозитного счета», «Это оплата НДС» (rule D-31). */
+  /** «Списать НДС с депозитного счета», or its coming there from a buyer; «Это оплата НДС» (rules D-31, D-31a). */
   vatFromDeposit?: boolean; vatPayment?: boolean
   lines: readonly { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null; settlementDocumentId?: string | null }[]
 }
@@ -70,11 +70,11 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
   if (form.counter) return [factOf({ ...of, ...at, kind: into ? "receipt.income" : "payment.expense", amount: asked.amount, account: asked.costAccount ?? "", costItemId: asked.costItemId ?? "", cashFlowItemId: asked.cashFlowItemId ?? "" })]
   const side = settlementSide(form.settles!)
   const plain = operation === "customer_payment" && asked.vatDue && !mode.split
-  // The VAT of what each invoice takes leaves the deposit account, the rest the payment's own: one payment, two entries (rules D-31, D-31b).
+  // The VAT of what each invoice takes goes through the deposit account, the rest through the payment's own: one payment, two entries (rules D-31, D-31a, D-31b).
   const shares = new Map<RepaidByLine, string>()
-  if (takesFromDeposit(asked)) for (const [index, line] of asked.lines.entries()) {
+  if (throughDeposit(asked)) for (const [index, line] of asked.lines.entries()) {
     const parts = repaid.filter((one) => one.line === index)
-    vatOfParts(depositShare([line]), "18", parts.map((one) => positive(one.amount))).forEach((share, nth) => shares.set(parts[nth], share))
+    vatOfParts(depositShare(operation, [line]), into ? line.vatRate : "18", parts.map((one) => positive(one.amount))).forEach((share, nth) => shares.set(parts[nth], share))
   }
   const facts = repaid.flatMap((one) => {
     const line = asked.lines[one.line]
