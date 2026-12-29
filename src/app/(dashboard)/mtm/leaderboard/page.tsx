@@ -107,6 +107,10 @@ export default function MtmLeaderboardPage() {
 
   const rankings = data?.rankings || []
   const maxScore = Math.max(...rankings.map((r: any) => r.score), 1)
+  // A column that is 0 for everybody says nothing and looks like a fault (audit 2026-12-28: «Tapşırıqlar» and
+  // «Fotolar təsdiqlənib» were 0 for all). It comes back the moment anyone earns one.
+  const shows = (key: "completedTasks" | "approvedPhotos") => rankings.some((r: any) => Number(r[key]) > 0)
+  const columns = SORTABLE.filter(({ key }) => (key !== "completedTasks" && key !== "approvedPhotos") || shows(key))
   const breakdownById = useMemo(() => {
     const map = new Map<string, NormalizedAgent>()
     for (const agent of arenaAgents ?? []) map.set(agent.id, agent)
@@ -174,7 +178,7 @@ export default function MtmLeaderboardPage() {
                 <table className="w-full min-w-[560px] text-sm">
                   <thead>
                     <tr className="border-b border-border text-xs text-muted-foreground">
-                      {SORTABLE.map(({ key, label, numeric }) => (
+                      {columns.map(({ key, label, numeric }) => (
                         <th key={key} scope="col" className={numeric ? "px-2 py-2 text-right" : "px-2 py-2 text-left"}
                           aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
                           <Hint text={COLUMN_HINT[key] ? t(COLUMN_HINT[key]) : null}><button type="button" onClick={() => toggleSort(key)}
@@ -208,8 +212,8 @@ export default function MtmLeaderboardPage() {
                           </div>
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{agent.visits}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{agent.completedTasks}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{agent.approvedPhotos}</td>
+                        {shows("completedTasks") ? <td className="px-2 py-2 text-right tabular-nums">{agent.completedTasks}</td> : null}
+                        {shows("approvedPhotos") ? <td className="px-2 py-2 text-right tabular-nums">{agent.approvedPhotos}</td> : null}
                         <td className="px-2 py-2 text-right"><span className="font-bold text-primary tabular-nums">{agent.score}</span><span className="ml-1 text-xs text-muted-foreground">{t("pointsSuffix")}</span></td>
                       </tr>
                     ))}

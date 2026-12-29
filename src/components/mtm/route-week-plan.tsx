@@ -10,7 +10,7 @@ import type { MtmRouteRecord } from "@/components/mtm/route-types"
 import { fetchMtmRoutesInRange } from "@/lib/mtm/route-range-client"
 import { formatDate, formatTime } from "@/lib/format-date"
 import { summarizeMtmRouteExecution } from "@/lib/mtm/route-point-execution"
-import { mtmStatusLabel } from "@/lib/mtm/status-labels"
+import { mtmRouteStatusLabel } from "@/lib/mtm/status-labels"
 import { visibleWeekPlanAgents } from "@/lib/mtm/week-plan-agents"
 import { MtmWord } from "@/components/mtm/button-word"
 
@@ -393,7 +393,7 @@ export function MtmRouteWeekPlan({
                           <MapPin className="h-3 w-3 shrink-0" /> <span className="truncate">{route.name ? `${route.name} · ` : ""}{(route.status === "COMPLETED" || route.status === "INCOMPLETE") && route.visitedPoints < route.totalPoints
                             // «Tamamlanıb» at 3 of 5 stops read as a job done (audit 2026-09-26).
                             ? <span className="text-amber-700 dark:text-amber-300">{t("weekStopsMissed", { count: route.totalPoints - route.visitedPoints })}</span>
-                            : mtmStatusLabel(statusT, "route", route.status)}</span>
+                            : mtmRouteStatusLabel(statusT, route)}</span>
                         </span>
                       </button>
                       )

@@ -172,6 +172,14 @@ export default function MtmAgentsPage() {
     if (h < 24) return `${h} ${t("agoHour")}`
     return `${Math.floor(h / 24)} ${t("agoDay")}`
   }
+  // «Tətbiqdən siqnal yoxdur» on an agent who worked all day read as a phone that never reported (audit
+  // 2026-12-28): a quiet app says when it was last heard from.
+  const quietText = (lastSignalAt: string | null) => {
+    if (!lastSignalAt) return t("appQuiet")
+    const min = Math.max(0, Math.floor((now - new Date(lastSignalAt).getTime()) / 60000))
+    const ago = min < 60 ? `${min} ${t("agoMin")}` : min < 24 * 60 ? `${Math.floor(min / 60)} ${t("agoHour")}` : `${Math.floor(min / 1440)} ${t("agoDay")}`
+    return t("appQuietSince", { ago })
+  }
   const setFocusAgent = (id: string) => {
     const params = new URLSearchParams(searchParams.toString())
     if (id) params.set("agentId", id)
@@ -325,7 +333,7 @@ export default function MtmAgentsPage() {
       tabIndex={0}
       data-testid="mtm-agent-app-state"
     >
-      <Smartphone className="h-2.5 w-2.5 shrink-0" />{app.state === "active" ? t("appActive") : app.state === "quiet" ? t("appQuiet") : t("appNever")}
+      <Smartphone className="h-2.5 w-2.5 shrink-0" />{app.state === "active" ? t("appActive") : app.state === "quiet" ? quietText(app.lastSignalAt) : t("appNever")}
     </span></Hint>
   ) : null
 

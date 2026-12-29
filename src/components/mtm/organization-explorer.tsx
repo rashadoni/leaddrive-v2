@@ -160,6 +160,8 @@ type Organization = {
   contactPerson: string | null
   managingManager: Agent | null
   agentAssignments: Assignment[]
+  /** The agents of the doctors working here, when the company assigns doctors rather than institutions. */
+  doctorAgents?: Array<{ id: string; name: string; doctors: number }>
   attributeFacts: OrganizationAttributeFact[]
   visits: Array<{
     id: string
@@ -880,7 +882,8 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
           : null
       }
       case "location": return [organization.locality || organization.city, organization.region].filter(Boolean).join(", ")
-      case "owner": return organization.agentAssignments.map((item) => item.agent.name).join("; ") || tx("explorer.free")
+      case "owner": return organization.agentAssignments.map((item) => item.agent.name).join("; ")
+        || (organization.doctorAgents?.length ? `${organization.doctorAgents.map((agent) => agent.name).join("; ")} (${tx("explorer.throughDoctorsShort")})` : tx("explorer.free"))
       case "lastVisit": return organization.visits[0]?.checkInAt ?? null
       case "nextVisit": return organization.routePoints[0]?.plannedTime
         ?? organization.routePoints[0]?.route.date
@@ -1642,6 +1645,12 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
                                 <div className="grid gap-0.5">
                                   {organization.agentAssignments.map((assignment) => <span key={assignment.id} className="truncate">{assignment.agent.name}</span>)}
                                 </div>
+                              ) : organization.doctorAgents?.length ? (
+                                // Covered through its doctors — not «Təyin et» over a clinic Elnur visits weekly (audit 2026-12-28).
+                                <Hint text={tx("explorer.hint.throughDoctors")}><div tabIndex={0} className="grid gap-0.5" data-testid={`mtm-organization-doctor-agents-${organization.id}`}>
+                                  {organization.doctorAgents.slice(0, 3).map((agent) => <span key={agent.id} className="truncate">{agent.name}</span>)}
+                                  <span className="text-xs text-muted-foreground">{organization.doctorAgents.length > 3 ? `+${organization.doctorAgents.length - 3} · ` : ""}{tx("explorer.throughDoctors")}</span>
+                                </div></Hint>
                               ) : data?.capabilities.canManage ? (
                                 // Nobody responsible: one click to name somebody.
                                 <Hint text={tx("explorer.hint.assignOne")}>
@@ -1840,7 +1849,7 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
                     </div>
                     <div className="flex gap-2">
                       <dt className="w-28 flex-none break-words text-muted-foreground">{tx("explorer.owner")}</dt>
-                      <dd>{owners.join(", ") || tx("explorer.free")}</dd>
+                      <dd>{owners.join(", ") || (organization.doctorAgents?.length ? `${organization.doctorAgents.map((agent) => agent.name).join(", ")} · ${tx("explorer.throughDoctors")}` : tx("explorer.free"))}</dd>
                     </div>
                     <div className="flex gap-2">
                       <dt className="w-28 flex-none break-words text-muted-foreground">{tx("explorer.columns.lastVisit")}</dt>

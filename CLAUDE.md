@@ -5247,7 +5247,8 @@ keçirilmə» в карточке сотрудника. Расчёта зарп�
 - `alsoSetting` у пункта меню — второй выключатель поверх `orgSetting`. `PATHS_AWAITING_A_FILM` в `video-assets.ts` держит чужой ролик подальше от
   страницы без своего: записали урок — убрать.
 - В «MCP Connect» вакансий и кандидатов нет намеренно: согласие дано компании, а не чужому помощнику.
-- Не сделано: видеоурок; «сделать кандидатом» из переписки; ИИ-разбор резюме; своих этапов у компании нет.
+- Урок «Vakansiyalar» снят 28.12 без страницы кандидата: открыли её — урок переснять.
+- Не сделано: «сделать кандидатом» из переписки; ИИ-разбор резюме; своих этапов у компании нет.
 - Стерегут `mtm-hiring-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое), `lib-mtm-hiring.test.ts`,
   `mtm-hiring-ui.test.ts`, `api-public-vacancy.test.ts`, `browser-vacancy-and-candidate` в `mtm-attendance-e2e.yml`.
 

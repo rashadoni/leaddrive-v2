@@ -372,6 +372,9 @@ jobs:
               for stage in $(for lesson in "${lessons[@]}"; do node scripts/help-video/film-plan.mjs --stage "$lesson"; done | sort -u); do
                 copy film_start film; wake
                 node scripts/help-video/accounting-film-seed.mjs "$SITE" "$stage"
+                # One machine films lessons that need the same: equipment, money at the staff, purchases abroad.
+                more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
+                [ -z "$more" ] || node scripts/help-video/accounting-more-film-seed.mjs "$SITE" "$more"
                 copy film "film_$stage"
               done
             else
@@ -379,6 +382,8 @@ jobs:
               more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
               case "$more" in
                 "") ;;
+                workshop|made) node scripts/help-video/workshop-film-seed.mjs "$SITE" "$more" ;;
+                shelf|kept|dearer) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more" ;;
                 eqaime|whatsapp|funds|monthly|reconcile) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
                 *) node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more" ;;
               esac

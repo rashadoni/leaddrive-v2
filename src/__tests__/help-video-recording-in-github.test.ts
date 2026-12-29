@@ -321,7 +321,7 @@ describe("who films what", () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "accounting")
     expect(lessons).toEqual(expect.arrayContaining(["accounting", "accounting-start", "accounting-bank", "accounting-vat"]))
-    expect(lessons.filter((name) => stageOf(name) === "begin")).toEqual(["accounting-start"])
+    expect(lessons.filter((name) => stageOf(name) === "begin").sort()).toEqual(["accounting-assets", "accounting-no-vat", "accounting-start"])
     expect([stageOf("accounting-bank"), stageOf("warehouse-sales"), stageOf("finance")]).toEqual(["books", "ready", "ready"])
     const { include } = filmPlan(lessons.join(" "), "az")
     expect(include.every((one) => one.clock === "14:20" && one.lessons.split(" ").length <= 5)).toBe(true)
@@ -343,6 +343,34 @@ describe("who films what", () => {
     expect(() => filmPlan("finance finance-forecast", "az")).toThrow("run of their own")
     const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
     expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale", "finance-e-qaime", "finance-whatsapp"].map(more)).toEqual(["finance", "warehouse", "", "", "eqaime", "whatsapp"])
+  })
+
+  // The orders of the workshop, and its boxes already received (ERP cards 047a, 047b): each film has a state of its own.
+  it("films the workshop on machines of its own, with its orders added to the warehouse's example", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    expect(all).toEqual(expect.arrayContaining(["warehouse-production", "warehouse-output-cost"]))
+    expect(filmPlan("warehouse-sales warehouse-production warehouse-output-cost", "az").include.map((one) => one.lessons)).toEqual(["warehouse-sales", "warehouse-production", "warehouse-output-cost"])
+    const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
+    expect(["warehouse-production", "warehouse-output-cost"].map(more)).toEqual(["workshop", "made"])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('workshop|made) node scripts/help-video/workshop-film-seed.mjs "$SITE" "$more"')
+  })
+
+  // What runs out, barcodes and goods kept for a customer (ERP cards 047c, 047e, 047f), and an approved month of pay in the books (047d).
+  // Equipment, money at the staff, currency, customs, profit, a company without VAT, the deposit account (ERP cards 047h–047n).
+  it("films the later parts of the books, each with what it needs beyond them", async () => {
+    const lessons = Object.keys((await import("../../video/scenarios/accounting-more.mjs")).default)
+    expect(lessons).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency", "accounting-landed", "accounting-profit", "accounting-vat-deposit", "accounting-no-vat"])
+    expect(filmPlan(lessons.join(" "), "az").include.map((one) => one.lessons)).toEqual(["accounting-assets", "accounting-accountable", "accounting-currency accounting-landed", "accounting-profit accounting-vat-deposit", "accounting-no-vat"])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('node scripts/help-video/accounting-more-film-seed.mjs "$SITE" "$more"')
+  })
+
+  it("films the shelves with a busy week of their own, and the wages of a company that keeps its books here", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    expect(all).toEqual(expect.arrayContaining(["warehouse-supply", "warehouse-labels", "warehouse-reserved", "warehouse-prices", "personnel-wages"]))
+    expect(filmPlan("warehouse-supply warehouse-labels warehouse-reserved", "az").include.map((one) => one.lessons)).toEqual(["warehouse-supply warehouse-labels", "warehouse-reserved"])
+    const said = (flag: string, lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", flag, lesson], { encoding: "utf8" }).trim()
+    expect([said("--more", "warehouse-supply"), said("--more", "warehouse-labels"), said("--more", "warehouse-reserved"), said("--more", "warehouse-prices"), said("--seed", "personnel-wages")]).toEqual(["shelf", "shelf", "kept", "dearer", "books"])
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')
   })
 
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {

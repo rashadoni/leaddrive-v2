@@ -169,12 +169,19 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
           ],
         }
       : { id: "__no_route_scope__" }
+  // Zeytun assigns its agents to doctors, not to the institutions they work in: «Məsul əməkdaşı yoxdur 396» stood
+  // over clinics Elnur visits every week (audit 2026-12-28). An institution where a doctor with an agent works is
+  // covered through that doctor; «nobody» is an institution covered neither way.
+  const throughDoctors: Prisma.MtmCustomerWhereInput = {
+    contactWorkplaces: { some: { deletedAt: null, endedOn: null, contact: { deletedAt: null, agentAssignments: { some: activeFieldAssignmentWindow(asOf) } } } },
+  }
+  const coveredByNobody: Prisma.MtmCustomerWhereInput = { agentAssignments: { none: activeFieldAssignmentWindow(asOf) }, NOT: throughDoctors }
   // The quick views (chips over the list): one at a time, on top of the fields.
   const visitMonth = mtmClientVisitMonth(asOf)
   const quickWhere: Record<MtmClientQuickFilter, Prisma.MtmCustomerWhereInput> = {
     NOT_VISITED: { visits: { none: mtmClientVisitInMonth(auth.orgId, visitMonth) } },
     NOT_PLANNED: { routePoints: { none: mtmClientPendingRoutePoint(auth.orgId, asOf, routeScope) } },
-    UNASSIGNED: { agentAssignments: { none: activeFieldAssignmentWindow(asOf) } },
+    UNASSIGNED: coveredByNobody,
   }
   const organizationWhere = (extra: Prisma.MtmCustomerWhereInput[], withCategory = true): Prisma.MtmCustomerWhereInput => ({
     organizationId: auth.orgId,
@@ -205,12 +212,13 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     ...(managingManagerId ? { managingManagerId } : {}),
     ...(assignedAgentId ? {
       agentAssignments: { some: { agentId: assignedAgentId, ...activeFieldAssignmentWindow(asOf) } },
-    } : assignmentState === "UNASSIGNED" ? {
-      agentAssignments: { none: activeFieldAssignmentWindow(asOf) },
-    } : assignmentState === "ASSIGNED" ? {
-      agentAssignments: { some: activeFieldAssignmentWindow(asOf) },
     } : {}),
-    ...(and.length + extra.length > 0 ? { AND: [...and, ...extra] } : {}),
+    ...(and.length + extra.length + (assignmentState === "UNASSIGNED" || assignmentState === "ASSIGNED" ? 1 : 0) > 0 ? { AND: [
+      ...and,
+      ...(assignmentState === "UNASSIGNED" && !assignedAgentId ? [coveredByNobody] : []),
+      ...(assignmentState === "ASSIGNED" && !assignedAgentId ? [{ OR: [{ agentAssignments: { some: activeFieldAssignmentWindow(asOf) } }, throughDoctors] }] : []),
+      ...extra,
+    ] } : {}),
   })
   const noHoursWhere: Prisma.MtmCustomerWhereInput = { workingHours: { equals: Prisma.AnyNull } }
   const quickExtra = [...(quick ? [quickWhere[quick]] : []), ...(hoursMissing ? [noHoursWhere] : [])]
@@ -319,6 +327,12 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
             },
           },
         },
+        // The agents of the doctors working here — shown when nobody is assigned to the institution itself.
+        contactWorkplaces: {
+          where: { deletedAt: null, endedOn: null, contact: { deletedAt: null } },
+          take: 40,
+          select: { contact: { select: { agentAssignments: { where: activeFieldAssignmentWindow(asOf), select: { agent: { select: { id: true, name: true } } } } } } },
+        },
         _count: {
           select: {
             contactWorkplaces: { where: { deletedAt: null, endedOn: null } },
@@ -335,7 +349,17 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   return NextResponse.json({
     success: true,
     data: {
-      organizations,
+      organizations: (organizations as Array<Record<string, unknown> & { contactWorkplaces?: Array<{ contact: { agentAssignments: Array<{ agent: { id: string; name: string } }> } }> }>).map(({ contactWorkplaces, ...organization }) => {
+        const byAgent = new Map<string, { id: string; name: string; doctors: number }>()
+        for (const workplace of contactWorkplaces ?? []) {
+          for (const { agent } of workplace.contact.agentAssignments) {
+            const entry = byAgent.get(agent.id) ?? { id: agent.id, name: agent.name, doctors: 0 }
+            entry.doctors += 1
+            byAgent.set(agent.id, entry)
+          }
+        }
+        return { ...organization, doctorAgents: [...byAgent.values()].sort((a, b) => b.doctors - a.doctors || a.name.localeCompare(b.name)) }
+      }),
       total,
       page,
       limit,

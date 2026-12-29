@@ -162,7 +162,7 @@ describe("the alerts page", () => {
     expect(byTestId("mtm-alerts-open-summary").textContent).toContain("1 оповещение не решено")
   })
 
-  it("shows one day on «Выбрать день», and comes back on «Все нерешённые»", async () => {
+  it("shows one day on «Только сегодня», and comes back on «Все нерешённые»", async () => {
     await mount()
 
     await click(byTestId("mtm-alerts-pick-day"))
