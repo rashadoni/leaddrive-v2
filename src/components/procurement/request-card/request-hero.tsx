@@ -4,7 +4,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowDown, Check, Hand, Loader2, PackageCheck, Plus, Send, ShoppingCart, Truck } from "lucide-react"
+import { ArrowDown, Check, Hand, Loader2, Mail, PackageCheck, Plus, Send, ShoppingCart, Truck } from "lucide-react"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { RecordWay } from "@/components/record-card/way"
 import { cn } from "@/lib/utils"
@@ -12,7 +12,7 @@ import { bandActs, daysTo, isLate, isOpen, liveOrders, orderToOpen, quoteTotal, 
 
 export type RequestAsk = { kind: "order"; quote: RequestQuote } | { kind: "close" } | { kind: "cancel" }
 
-export function RequestHero({ request, group, best, may, seesPrices, busy, asking, onAsk, onYes, onAct }: {
+export function RequestHero({ request, group, best, may, seesPrices, busy, asking, asked, onAsk, onYes, onAct }: {
   request: RequestDetail
   group: RequestGroup
   best: RequestQuote | null
@@ -22,7 +22,9 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
   asking: RequestAsk | null
   onAsk: (ask: RequestAsk | null) => void
   onYes: (ask: RequestAsk) => void
-  onAct: (act: "send" | "take" | "seen" | "quote" | "compare") => void
+  /** «2 of 4 answered, until 30 December» — while suppliers are being asked. */
+  asked?: string
+  onAct: (act: "send" | "take" | "seen" | "ask" | "watch" | "quote" | "compare") => void
 }) {
   const t = useTranslations("procurement.requestCard")
   const td = useTranslations("procurement.requestDetail")
@@ -41,6 +43,7 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
   const orderLine = order ? [`${order.number}, ${order.supplier.name}: ${status(order.status)}.`, order.expectedDeliveryAt && order.status !== "received" ? t(isLate(order) ? "wasExpected" : "expected", { day: day(order.expectedDeliveryAt) }) : ""].filter(Boolean).join(" ") : ""
   const sub = group === "submitted" ? t(may.purchase ? "text.submitted" : "text.waiting")
     : group === "quotes" ? (request.quotes.length > 0 ? t("text.noLive") : t("text.quotes"))
+    : group === "asked" ? asked ?? ""
     : group === "choose" ? (best && seesPrices ? t("text.best", { name: best.supplier.name, sum: sumText(quoteTotal(best), best.currency, locale) }) : t("text.choose"))
     : group === "ordered" || group === "late" ? orderLine
     : t(`text.${group}`)
@@ -50,6 +53,8 @@ export function RequestHero({ request, group, best, may, seesPrices, busy, askin
     send: { icon: <Send aria-hidden />, label: td("send") },
     take: { icon: <Hand aria-hidden />, label: td("take") },
     seen: { icon: <Check aria-hidden />, label: tc("acknowledge") },
+    ask: { icon: <Mail aria-hidden />, label: t("askPrices") },
+    watch: { icon: <ArrowDown aria-hidden />, label: t("whoAnswered") },
     quote: { icon: <Plus aria-hidden />, label: td("addQuote") },
     order: { icon: <ShoppingCart aria-hidden />, label: best ? t("orderFrom", { name: best.supplier.name }) : td("makeOrder") },
     compare: { icon: <ArrowDown aria-hidden />, label: t("compare") },

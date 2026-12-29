@@ -52,7 +52,8 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
   const total = order.totalAmount === null ? null : sumText(Number(order.totalAmount), order.currency, locale)
   const got = linesIn(order)
 
-  const sub = group === "waiting" && step ? [t("text.waiting", { who: approver(step), n: step.stepNo, all: order.approvals.length }), may.purchase && order.createdById === me ? t("ownOrder") : ""].filter(Boolean).join(" ")
+  const sub = group === "waiting" && order.anotherPerson ? t("samePerson")
+    : group === "waiting" && step ? [t("text.waiting", { who: approver(step), n: step.stepNo, all: order.approvals.length }), may.purchase && order.createdById === me ? t("ownOrder") : ""].filter(Boolean).join(" ")
     : group === "decide" ? (total ? t("text.decide", { sum: total }) : t("text.decidePlain"))
     : group === "rejected" && refused?.comment ? t("text.rejectedBy", { who: (refused.actedById && order.people?.[refused.actedById]) || approver(refused), reason: refused.comment })
     : group === "cancelled" && order.cancelReason ? order.cancelReason

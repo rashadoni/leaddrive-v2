@@ -50,9 +50,9 @@ export function readApprovalRules(settings: unknown): ApprovalRule[] {
   return parsed.success ? parsed.data : []
 }
 
-/** The approvers, in order, for an order of this total. */
-export function approversFor(total: number, rules: readonly ApprovalRule[]): Approver[] {
-  const band = rules.find((rule) => total >= rule.minAmount && (rule.maxAmount === null || total < rule.maxAmount))
+/** The approvers, in order, for an order of this total; a total nobody can tell in the company's currency (`null`) takes the highest band. */
+export function approversFor(total: number | null, rules: readonly ApprovalRule[]): Approver[] {
+  const band = total === null ? [...rules].sort((a, b) => b.minAmount - a.minAmount)[0] : rules.find((rule) => total >= rule.minAmount && (rule.maxAmount === null || total < rule.maxAmount))
   return band ? band.approvers.map((approver) => ({ ...approver })) : DEFAULT_APPROVERS.map((approver) => ({ ...approver }))
 }
 
@@ -72,4 +72,18 @@ export function mayActOnStep(
   if (admin) return true
   if (step.approverUserId) return step.approverUserId === actor.userId
   return step.approverRole === actor.role
+}
+
+/**
+ * One person does not clear two steps of a chain while somebody else could take the second: a chain of two signatures of one
+ * hand is one signature. Alone in the company, they may — a rule nobody can meet would stop every order.
+ */
+export function needsAnotherPerson(
+  step: { approverRole: string | null; approverUserId: string | null },
+  order: { createdById: string | null },
+  actor: { userId: string },
+  approvedBy: readonly (string | null)[],
+  people: readonly { id: string; role: string }[],
+): boolean {
+  return approvedBy.includes(actor.userId) && people.some((person) => !approvedBy.includes(person.id) && mayActOnStep(step, order, { userId: person.id, role: person.role }))
 }
