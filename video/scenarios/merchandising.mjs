@@ -56,12 +56,12 @@ export default {
       { voice: v(
         "Aptekə stend verəndə onu burada yazın: adını, tarixini və hansı apteklərə verdiyinizi. Agent növbəti ziyarətdə onu yoxlayacaq.",
         "Когда выдаёте аптеке стенд, запишите его здесь: название, дату и в какие аптеки он пошёл. На следующем визите агент его проверит.",
-        "When you give a pharmacy a stand, write it down here: its name, the date and which pharmacies got it. The agent will check it on the next visit."),
+        "When you give a pharmacy a stand, write it down here: its name, the date and which pharmacies got it. The agent will check on the next visit whether it is still there."),
         do: async (p, l, h) => { await top(p); await press(p, h, TILE(1)); await waitFor(p, button(W.give, l)); await press(p, h, button(W.give, l)); await waitFor(p, "#stand-name"); await type(p, h, "#stand-name", W.till[l]); for (const store of ["Aptek Bahar", "Aptek Lalə"]) await press(p, h, `${DIALOG} label:has-text('${store}')`); await h.holdUntil(0.82); await press(p, h, LAST); await waitFor(p, `main li:has-text('${W.till[l]}')`); } },
       { voice: v(
         "İndi agentin telefonuna baxaq. Elvin «Aptek Günəş»dədir. Ziyarəti açır, «Merçendayzinq» basır və bu aptekdə yoxlanacaq hər şeyi bir yerdə görür.",
         "Теперь посмотрим на телефон агента. Эльвин в аптеке «Günəş». Он открывает визит, нажимает «Мерчендайзинг» и видит всё, что нужно проверить в этой аптеке, в одном месте.",
-        "Now let us look at the agent's phone. Elvin is in the pharmacy «Günəş». He opens the visit, presses «Merchandising» and sees everything to check in this pharmacy in one place."),
+        "Now let us look at the agent's phone. Elvin is in the pharmacy «Günəş». He opens the visit, presses «Merchandising» and sees everything to check in this pharmacy in one place, with what is still left to do."),
         do: async (p, l, h) => { phone = await phoneOf(p, h, l, "elvin"); await phone.waitFor(`text="${W.route[l]}" >> nth=-1`); await phone.come(); await h.holdUntil(0.28); await phone.press(`text="${W.route[l]}" >> nth=-1`); await h.holdUntil(0.42); await phone.press(`text="${W.openVisit[l]}"`); await h.holdUntil(0.56); await phone.press(`text="${W.merch[l]}"`); await phone.waitFor("merch-open-stock"); await h.holdUntil(0.8); await phone.see("merch-open-stands"); } },
       { voice: v(
         "«Stok»da hər məhsulun sayını yazır. Məhsul bitibsə, «Yoxdur» basır. Yanında keçən dəfəki say görünür. Sayı yazılmayan məhsul ofisdə sıfır kimi yox, yoxlanmamış kimi görünür.",
@@ -80,7 +80,7 @@ export default {
       { voice: v(
         "«Vinillər»də şəkil çəkir, sayı və vəziyyəti yazır, lazım olsa, şərh əlavə edir. İnternet yoxdursa, hər şey telefonda qalır və sonra özü göndərilir.",
         "В «Винилах» он делает фото, пишет количество и состояние, если нужно — добавляет комментарий. Нет интернета — всё остаётся в телефоне и потом уйдёт само.",
-        "In «Vinyls» he takes a photo, writes the number and the condition and, if needed, adds a comment. With no internet everything stays on the phone and goes by itself later."),
+        "In «Vinyls» he takes a photo, writes the number and the condition and, if needed, adds a comment. If there is no internet, everything stays on the phone and goes to the office by itself as soon as the connection is back."),
         do: async (p, l, h) => { await phone.press("merch-open-vinyl"); await shoot(l, "window", `text="${W.take[l]}"`); await phone.type("merch-count-vinyl", "2"); await h.holdUntil(0.45); await phone.press(`text="${W.replace[l]}"`); await phone.type("merch-comment", W.comment[l]); await h.holdUntil(0.88); await phone.press("merch-save"); await phone.waitFor("merch-next"); } },
       { voice: v(
         "Hər şey ofisə çatdı. «Stok»da bitmiş məhsul qırmızı ilə seçilir, hər sayın altında isə əvvəlki ziyarətdən fərqi yazılıb. «Bitənlər» basın və yalnız məhsulu bitmiş aptekləri görün.",

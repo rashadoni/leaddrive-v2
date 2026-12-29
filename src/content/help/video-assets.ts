@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-accounting-lessons"
+const HELP_VIDEO_ASSET_VERSION = "20261229-finance-screens"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -236,12 +236,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
   },
   { slug: "portal-users", routes: ["/settings/portal-users"] },
   { slug: "settings-voip", routes: ["/settings/voip"] },
-  // The invoices have three films of one address: a new invoice, who owes us, and what repeats every month.
-  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring"] },
+  // The invoices have five films of one address: a new invoice, who owes us, what repeats every month, whether the customer agrees, WhatsApp.
+  { slug: "invoices", routes: ["/invoices", "/invoices/create"], helpSlugs: ["invoices", "invoice-create"], more: ["finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
   // Finance (filmed anew 2026-12-28 on its new screens and a made-up advertising firm). The panel — the module's first
-  // item — plays the whole path: a customer's way and a supplier's way first, then each screen. «Biz ödəyirik» and «Bank»
-  // have addresses of their own; the funds are still a tab of /finance, so their film is found from this list.
+  // item — plays the whole path: a customer's way and a supplier's way first, then each screen, the settings last.
   {
     slug: "finance",
     routes: ["/finance"],
@@ -253,15 +252,19 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "invoices",
       "finance-receivables",
       "finance-recurring",
+      "finance-reconcile",
+      "finance-whatsapp",
       "finance-bills",
       "finance-payment-orders",
       "finance-bank",
       "finance-bank-many",
       "finance-expenses",
+      "finance-funds",
+      "finance-e-qaime",
       "finance-forecast",
       "finance-what-if",
       "finance-letter",
-      // «finance-funds» showed «Fondlar», which became «Ayrılmış pul» (2026-12-28): it returns with the film of the new screen.
+      "finance-settings",
     ],
   },
   { slug: "finance-cycle-client", routes: [] },
@@ -271,8 +274,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-payment-orders", routes: [] },
   { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-bank-many", "finance-expenses"] },
   { slug: "finance-bank-many", routes: [] },
-  { slug: "finance-funds", routes: [] },
-  { slug: "finance-recurring", routes: ["/invoices/recurring"] },
+  { slug: "finance-funds", routes: ["/finance/funds", "/finance/funds/*"], helpSlugs: ["finance-funds"] },
+  { slug: "finance-e-qaime", routes: ["/finance/e-qaime", "/finance/e-qaime/*"], helpSlugs: ["finance-e-qaime"] },
+  { slug: "finance-recurring", routes: ["/invoices/recurring", "/invoices/recurring/*"] },
+  { slug: "finance-reconcile", routes: ["/invoices/reconcile/*"], helpSlugs: ["invoices-reconcile"] },
+  { slug: "finance-whatsapp", routes: ["/invoices/whatsapp"], helpSlugs: ["invoice-whatsapp"] },
   // The owner's money (filmed 2026-12-28 on the same made-up companies): the forecast with its two companions on one screen,
   // the expense check inside «Bank», the price of a discount inside a quote, profit by product.
   { slug: "finance-forecast", routes: ["/finance/forecast"], more: ["finance-what-if", "finance-letter"] },
@@ -407,6 +413,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Filmed 2026-12-14 for real: the shelf is laid out in the office, checked on the phone (the published app on an
   // emulator, scripts/e2e/planogram_visit.py in leaddrive-mtm) and the photo it sent is accepted in the office.
   { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
+  // Filmed with the agent's phone in the picture: Route Field itself (scripts/help-video/field-phone).
+  { slug: "mtm-merchandising", routes: ["/mtm/merchandising"], helpSlugs: ["mtm-merchandising"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -545,8 +553,11 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-payment-orders": "The Director's Consent",
   "finance-bank": "The Bank Statement",
   "finance-bank-many": "One Transfer, Several Invoices",
-  "finance-funds": "Funds",
+  "finance-funds": "Money Set Aside",
+  "finance-e-qaime": "E-qaimə: Answer, Pay, Check",
+  "finance-whatsapp": "Payment Reminders in WhatsApp",
   "finance-recurring": "The Same Invoice Every Month",
+  "finance-reconcile": "Checking the Accounts With Customers",
   "finance-forecast": "Cash Forecast",
   "finance-what-if": "What If…",
   "finance-letter": "Monday's Letter",
@@ -610,6 +621,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-overview": "MTM Overview",
   "mtm-photos": "MTM Photos",
   "mtm-planograms": "MTM Planograms",
+  "mtm-merchandising": "MTM Merchandising",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
@@ -821,7 +833,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring", "/invoices/reconcile"]
+const PATHS_AWAITING_A_FILM = ["/mtm/attendance/hiring"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -847,6 +859,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "mtm-overview": { az: "Panel", ru: "Панель" },
   "mtm-photos": { az: "Fotolar", ru: "Фотографии" },
   "mtm-planograms": { az: "Planoqram", ru: "Планограмма" },
+  "mtm-merchandising": { az: "Merçendayzinq", ru: "Мерчендайзинг" },
   "mtm-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "mtm-routes": { az: "Marşrutlar", ru: "Маршруты" },
   "mtm-settings": { az: "Parametrlər", ru: "Настройки" },
@@ -999,8 +1012,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-payment-orders": { az: "Rəhbərin razılığı", ru: "Согласие руководителя" },
   "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
   "finance-bank-many": { az: "Bir köçürmə, bir neçə hesab", ru: "Один перевод за несколько счетов" },
-  "finance-funds": { az: "Fondlar", ru: "Фонды" },
+  "finance-funds": { az: "Ayrılmış pul", ru: "Отложенные деньги" },
+  "finance-e-qaime": { az: "E-qaimə: cavab, ödəniş, yoxlama", ru: "E-qaimə: ответ, оплата, проверка" },
+  "finance-whatsapp": { az: "WhatsApp ilə ödəniş xatırlatmaları", ru: "Напоминания об оплате в WhatsApp" },
+  "finance-settings": { az: "Maliyyə parametrləri", ru: "Настройки финансов" },
   "finance-recurring": { az: "Hər ay eyni hesab", ru: "Один и тот же счёт каждый месяц" },
+  "finance-reconcile": { az: "Müştərilərlə üzləşmə", ru: "Сверка с клиентами" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {

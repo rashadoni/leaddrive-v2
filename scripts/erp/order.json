@@ -1262,6 +1262,119 @@
    "steps": 9
   },
   {
+   "number": "047g",
+   "slice": 5,
+   "slug": "wholesale-and-retail-prices",
+   "title": "Цены: опт и розница",
+   "kind": "work",
+   "after": [
+    "047f"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-631",
+    "u2-B-632",
+    "u2-B-633",
+    "u2-B-634",
+    "u2-B-635",
+    "u2-B-636",
+    "u2-B-637",
+    "u2-B-638"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047h",
+   "slice": 5,
+   "slug": "equipment-and-its-wear",
+   "title": "Оборудование и износ",
+   "kind": "work",
+   "after": [
+    "047g"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-641",
+    "u2-B-642",
+    "u2-B-643",
+    "u2-B-644",
+    "u2-B-645",
+    "u2-B-646",
+    "u2-B-647",
+    "u2-B-648",
+    "u2-B-649",
+    "u2-B-650"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047i",
+   "slice": 5,
+   "slug": "money-given-to-employees",
+   "title": "Деньги у сотрудников",
+   "kind": "work",
+   "after": [
+    "047h"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-12.1",
+    "u4-D-12.2",
+    "u4-D-12.3",
+    "u4-D-12.4",
+    "u4-D-12.5",
+    "u4-D-12.6",
+    "u4-D-12.7",
+    "u4-D-12.8"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047j",
+   "slice": 5,
+   "slug": "money-and-debts-in-currency",
+   "title": "Валюта: деньги, долги, курс",
+   "kind": "work",
+   "after": [
+    "047i"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-13.1",
+    "u4-D-13.2",
+    "u4-D-13.3",
+    "u4-D-13.4",
+    "u4-D-13.5",
+    "u4-D-13.6",
+    "u4-D-13.7",
+    "u4-D-13.8",
+    "u4-D-13.9"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "047k",
+   "slice": 5,
+   "slug": "customs-and-delivery-in-the-price",
+   "title": "Таможня и доставка в цене товара",
+   "kind": "work",
+   "after": [
+    "047j"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-14.1",
+    "u4-D-14.2",
+    "u4-D-14.3",
+    "u4-D-14.4",
+    "u4-D-14.5",
+    "u4-D-14.6",
+    "u4-D-14.7",
+    "u4-D-14.8"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1298,7 +1411,12 @@
     "047c",
     "047d",
     "047e",
-    "047f"
+    "047f",
+    "047g",
+    "047h",
+    "047i",
+    "047j",
+    "047k"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1320,7 +1438,12 @@
     "047c",
     "047d",
     "047e",
-    "047f"
+    "047f",
+    "047g",
+    "047h",
+    "047i",
+    "047j",
+    "047k"
    ],
    "parallel_ok": false,
    "rules": [],
