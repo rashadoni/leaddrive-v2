@@ -464,6 +464,7 @@ export const navItems: NavItem[] = [
   // ── Procurement ──────────────────────────────────────────────────────────
   // Purchasing for a customer order (docs/sales-procurement/README.md): its own
   // module, off unless a tenant is given it.
+  { module: "procurement", href: "/procurement", icon: LayoutDashboard, tKey: "procurementPanel", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/requests", icon: ClipboardList, tKey: "procurementRequests", group: "Procurement", permissionScope: "purchase-requests" },
   { module: "procurement", href: "/procurement/tenders", icon: Gavel, tKey: "procurementTenders", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/orders", icon: PackageCheck, tKey: "procurementOrders", group: "Procurement", permissionScope: "procurement" },

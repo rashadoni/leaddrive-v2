@@ -17,7 +17,6 @@ export function useAuctionRefusal() {
   return useCallback((error: unknown): string => { const code = error instanceof TenderRefusal ? error.code : "OTHER"; return t.has(code) ? t(code) : tt.has(`refused.${code}`) ? tt(`refused.${code}`) : t("OTHER") }, [t, tt])
 }
 const TONE: Record<AuctionStage, "plain" | "good" | "hot" | "bad"> = { before: "plain", running: "good", ended: "hot", empty: "bad", decided: "plain", cancelled: "plain" }
-export const auctionShelf = (row: Pick<AuctionRow, "stage">): "me" | "runs" | "over" => (row.stage === "ended" || row.stage === "empty" ? "me" : row.stage === "before" || row.stage === "running" ? "runs" : "over")
 
 export function AuctionTile({ row, hot }: { row: AuctionRow; hot: boolean }) {
   const t = useTranslations("procurement.auctions"), locale = useLocale(), { moment } = useCardDays()

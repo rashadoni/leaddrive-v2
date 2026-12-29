@@ -834,7 +834,8 @@
     "accountingLanded": "Duty and delivery in the goods’ price",
     "accountingProfit": "How much was earned and the tax on it",
     "procurementBudgets": "What departments may spend on purchases: given, promised, left",
-    "procurementTenders": "Prices in sealed envelopes: one rule for everybody"
+    "procurementTenders": "Prices in sealed envelopes: one rule for everybody",
+    "procurementPanel": "Purchasing: what waits for you, deliveries, spending and savings"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1525,7 +1526,8 @@
     "accountingLanded": "Customs and delivery",
     "accountingProfit": "Profit and tax",
     "procurementBudgets": "Budgets",
-    "procurementTenders": "Tenders"
+    "procurementTenders": "Tenders",
+    "procurementPanel": "Panel"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -45167,6 +45169,99 @@
           "60": "1 hour",
           "120": "2 hours",
           "1440": "1 day"
+        }
+      }
+    },
+    "panel": {
+      "title": "Panel",
+      "failed": "The panel did not open.",
+      "again": "Try again",
+      "hello": "Hello, {name}!",
+      "waiting": "{count, plural, one {# thing waits for you} other {# things wait for you}}",
+      "calm": "Everything is in order",
+      "calmText": "Nothing waits for you.",
+      "newRequest": "New request",
+      "alsoWaits": "These wait too",
+      "more": "and {count} more",
+      "coming": "Coming deliveries",
+      "wasDue": "was due {day}",
+      "wait": {
+        "approve": "{count, plural, one {Approve # order} other {Approve # orders}}",
+        "late": "{count, plural, one {# order is late} other {# orders are late}}",
+        "answer": "{count, plural, one {A supplier disagrees on # order} other {Suppliers disagree on # orders}}",
+        "sale": "{count, plural, one {# tender or auction waits for a decision} other {# tenders or auctions wait for a decision}}",
+        "changed": "{count, plural, one {The deal behind # request has changed} other {The deals behind # requests have changed}}",
+        "take": "{count, plural, one {# new request} other {# new requests}}",
+        "choose": "{count, plural, one {Choose a price for # request} other {Choose prices for # requests}}",
+        "rejected": "{count, plural, one {# order was sent back} other {# orders were sent back}}",
+        "send": "{count, plural, one {Send # order to its supplier} other {Send # orders to their suppliers}}",
+        "papers": "{count, plural, one {Check the papers of # supplier} other {Check the papers of # suppliers}}",
+        "draft": "{count, plural, one {# request of yours is not sent} other {# requests of yours are not sent}}"
+      },
+      "act": {
+        "approve": "Look and approve",
+        "late": "See what is late",
+        "answer": "See the answer",
+        "sale": "Decide",
+        "changed": "See the change",
+        "take": "Take it on",
+        "choose": "Compare the prices",
+        "rejected": "See why",
+        "send": "Send",
+        "papers": "Check the papers",
+        "draft": "Open the request"
+      },
+      "doing": {
+        "requests": "Open requests",
+        "asked": "Waiting for prices",
+        "sales": "Tenders and auctions",
+        "onWay": "On the way"
+      },
+      "first": {
+        "title": "Where to begin?",
+        "text": "Three steps and the first purchase is made.",
+        "done": "Done",
+        "supplier": {
+          "name": "Supplier",
+          "text": "Write the VÖEN; the name and the address come by themselves.",
+          "act": "Add a supplier"
+        },
+        "request": {
+          "name": "What is needed",
+          "text": "Write the goods and the quantity in a request.",
+          "act": "Make a request"
+        },
+        "order": {
+          "name": "Price and order",
+          "text": "The supplier writes the price, you choose.",
+          "act": "Open the request"
+        }
+      },
+      "money": {
+        "title": "What the buying costs",
+        "spent": "{count, plural, one {Spent on # order} other {Spent on # orders}}",
+        "same": "The same as the period before",
+        "moreThan": "{pct}% more than the period before ({sum})",
+        "lessThan": "{pct}% less than the period before ({sum})",
+        "other": "In other currencies: {sums}",
+        "saved": "Saved",
+        "overpaid": "Above the average price",
+        "savedHow": "Against the average offer for the same goods. {count} of {all} orders were compared.",
+        "noCompare": "Nothing to compare with yet",
+        "noCompareText": "Ask at least two suppliers for a price of the same goods.",
+        "months": "By month",
+        "suppliers": "Whom we buy from most",
+        "categories": "What we buy most",
+        "noCategory": "No kind given",
+        "budgets": "Budgets",
+        "allBudgets": "All",
+        "free": "{sum} left",
+        "over": "Over by {sum}",
+        "report": "The full report, Excel and PDF",
+        "days": {
+          "30": "30 days",
+          "90": "90 days",
+          "365": "1 year"
         }
       }
     }

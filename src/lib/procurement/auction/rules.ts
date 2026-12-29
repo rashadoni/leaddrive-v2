@@ -69,3 +69,5 @@ export interface AuctionCard extends AuctionRow {
   suppliers: { inviteId: string; supplierId: string; name: string; email: string | null; phone: string | null; opened: boolean; declined: boolean; link: string | null; total: number | null; first: number | null; bids: number; place: number | null; won: boolean; block: SupplierBlock | null }[]
   history: { at: string; total: number; name: string }[]
 }
+/** What waits for a person, what runs by itself, what is over. */
+export const auctionShelf = (row: Pick<AuctionRow, "stage">): "me" | "runs" | "over" => (row.stage === "ended" || row.stage === "empty" ? "me" : row.stage === "before" || row.stage === "running" ? "runs" : "over")

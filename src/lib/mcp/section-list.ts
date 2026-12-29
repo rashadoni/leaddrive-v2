@@ -314,6 +314,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["procurement/orders", "Purchase orders", () => import("@/app/api/v1/procurement/orders/route"), { filters: "status dealId supplierId requestId late" }],
     ["procurement/orders/[id]", "One purchase order", () => import("@/app/api/v1/procurement/orders/[id]/route")],
     ["procurement/orders/[id]/receipt", "What of an order is still due and its warehouse documents", () => import("@/app/api/v1/procurement/orders/[id]/receipt/route")],
+    ["procurement/panel", "Purchasing at a glance: what waits, deliveries, spending, savings, budgets", () => import("@/app/api/v1/procurement/panel/route"), { filters: "days" }],
     ["procurement/requests", "Purchase requests", () => import("@/app/api/v1/procurement/requests/route"), { filters: "status dealId" }],
     ["procurement/requests/[id]", "One purchase request", () => import("@/app/api/v1/procurement/requests/[id]/route")],
     ["procurement/requests/[id]/inquiries", "Suppliers asked for prices for one request", () => import("@/app/api/v1/procurement/requests/[id]/inquiries/route")],

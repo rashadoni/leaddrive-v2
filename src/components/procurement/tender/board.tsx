@@ -10,14 +10,11 @@ import { BLOCK, Picture } from "@/components/erp/work-parts"
 import { useCardDays } from "@/components/record-card/look"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { AuctionTile, auctionRequest, auctionShelf } from "@/components/procurement/auction/parts"
-import type { AuctionRow } from "@/lib/procurement/auction/rules"
+import { AuctionTile, auctionRequest } from "@/components/procurement/auction/parts"
+import { auctionShelf, type AuctionRow } from "@/lib/procurement/auction/rules"
+import { shelfOf } from "@/lib/procurement/tender/shelf"
 import type { TenderRow } from "@/lib/procurement/tender/store"
 import { StageTag, TENDERS_ADDRESS, tenderRequest } from "./parts"
-
-export type Shelf = "me" | "runs" | "over"
-/** A tender waits for a person when its envelopes, its judging, its order or a question do. */
-export const shelfOf = (row: TenderRow, now = Date.now()): Shelf => ["done", "cancelled"].includes(row.stage) ? "over" : row.stage === "collecting" ? (row.questions ? "me" : "runs") : row.stage === "decided" ? (row.pauseUntil && Date.parse(row.pauseUntil) > now ? "runs" : "me") : "me"
 
 export function TenderBoard() {
   const t = useTranslations("procurement.tenders"), { day, moment } = useCardDays()

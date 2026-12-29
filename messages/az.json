@@ -834,7 +834,8 @@
     "accountingLanded": "Rüsum və daşınma malın qiymətində",
     "accountingProfit": "Nə qədər qazandıq, vergisi nə qədərdir",
     "procurementBudgets": "Şöbələrin satınalma pulu: verilən, söz verilən, qalan",
-    "procurementTenders": "Qapalı zərflərlə qiymət: hamı üçün eyni şərt"
+    "procurementTenders": "Qapalı zərflərlə qiymət: hamı üçün eyni şərt",
+    "procurementPanel": "Təchizat: sizi gözləyən işlər, çatdırılmalar, xərc və qənaət"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1525,7 +1526,8 @@
     "accountingLanded": "Gömrük və daşınma",
     "accountingProfit": "Mənfəət və vergi",
     "procurementBudgets": "Büdcələr",
-    "procurementTenders": "Tenderlər"
+    "procurementTenders": "Tenderlər",
+    "procurementPanel": "Panel"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -45163,6 +45165,99 @@
           "60": "1 saat",
           "120": "2 saat",
           "1440": "1 gün"
+        }
+      }
+    },
+    "panel": {
+      "title": "Panel",
+      "failed": "Panel açılmadı.",
+      "again": "Yenidən",
+      "hello": "Salam, {name}!",
+      "waiting": "Sizi {count} iş gözləyir",
+      "calm": "Hər şey qaydasındadır",
+      "calmText": "Sizdən heç nə gözlənilmir.",
+      "newRequest": "Yeni sorğu",
+      "alsoWaits": "Bunlar da gözləyir",
+      "more": "və daha {count}",
+      "coming": "Yaxın çatdırılmalar",
+      "wasDue": "{day} gəlməli idi",
+      "wait": {
+        "approve": "{count} sifarişi təsdiqləyin",
+        "late": "{count} sifariş gecikir",
+        "answer": "Təchizatçı {count} sifarişdə razı deyil",
+        "sale": "{count} tender və ya auksion qərar gözləyir",
+        "changed": "{count} sorğunun sövdələşməsi dəyişib",
+        "take": "{count} yeni sorğu",
+        "choose": "{count} sorğuda qiymət seçin",
+        "rejected": "{count} sifariş geri qaytarılıb",
+        "send": "{count} sifarişi təchizatçıya göndərin",
+        "papers": "{count} təchizatçının sənədlərini yoxlayın",
+        "draft": "{count} sorğunuz göndərilməyib"
+      },
+      "act": {
+        "approve": "Bax və təsdiqlə",
+        "late": "Gecikənlərə bax",
+        "answer": "Cavaba bax",
+        "sale": "Qərar ver",
+        "changed": "Dəyişikliyə bax",
+        "take": "İşə götür",
+        "choose": "Qiymətləri müqayisə et",
+        "rejected": "Səbəbə bax",
+        "send": "Göndər",
+        "papers": "Sənədləri yoxla",
+        "draft": "Sorğunu aç"
+      },
+      "doing": {
+        "requests": "Açıq sorğular",
+        "asked": "Qiymət gözləyirik",
+        "sales": "Tender və auksion",
+        "onWay": "Yoldadır"
+      },
+      "first": {
+        "title": "Haradan başlayaq?",
+        "text": "Üç addım, və ilk alışınız hazırdır.",
+        "done": "Hazırdır",
+        "supplier": {
+          "name": "Təchizatçı",
+          "text": "VÖEN yazın, ad və ünvan özü gəlir.",
+          "act": "Təchizatçı əlavə et"
+        },
+        "request": {
+          "name": "Nə lazımdır",
+          "text": "Sorğuda malı və sayını yazın.",
+          "act": "Sorğu yarat"
+        },
+        "order": {
+          "name": "Qiymət və sifariş",
+          "text": "Qiyməti təchizatçı özü yazır, siz seçirsiniz.",
+          "act": "Sorğunu aç"
+        }
+      },
+      "money": {
+        "title": "Alışa nə qədər gedir",
+        "spent": "{count} sifarişə xərc",
+        "same": "Əvvəlki dövrlə eynidir",
+        "moreThan": "Əvvəlki dövrdən {pct}% çox ({sum})",
+        "lessThan": "Əvvəlki dövrdən {pct}% az ({sum})",
+        "other": "Başqa valyutada: {sums}",
+        "saved": "Qənaət",
+        "overpaid": "Orta qiymətdən artıq",
+        "savedHow": "Eyni mal üçün gələn təkliflərin ortası ilə müqayisə. {all} sifarişdən {count} müqayisə olunub.",
+        "noCompare": "Müqayisə üçün təklif azdır",
+        "noCompareText": "Bir mala ən azı iki təchizatçıdan qiymət istəyin.",
+        "months": "Aylar üzrə",
+        "suppliers": "Ən çox kimdən alırıq",
+        "categories": "Ən çox nə alırıq",
+        "noCategory": "Növü yazılmayıb",
+        "budgets": "Büdcələr",
+        "allBudgets": "Hamısı",
+        "free": "{sum} qalıb",
+        "over": "{sum} artıqdır",
+        "report": "Ətraflı hesabat, Excel və PDF",
+        "days": {
+          "30": "30 gün",
+          "90": "90 gün",
+          "365": "1 il"
         }
       }
     }

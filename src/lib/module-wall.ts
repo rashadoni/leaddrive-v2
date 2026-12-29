@@ -132,7 +132,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Təchizat»: what is bought and from whom, then out of what money.
   procurement: [
-    { id: "buy", work: ["procurementRequests", "procurementTenders", "procurementOrders", "procurementSuppliers"], setup: ["procurementSettings"] },
+    { id: "buy", work: ["procurementPanel", "procurementRequests", "procurementTenders", "procurementOrders", "procurementSuppliers"], setup: ["procurementSettings"] },
     { id: "money", work: ["procurementBudgets", "procurementReports"] },
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
