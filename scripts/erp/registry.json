@@ -12644,7 +12644,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.2",
@@ -12655,7 +12655,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.3",
@@ -12666,7 +12666,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.4",
@@ -12677,7 +12677,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.5",
@@ -12688,7 +12688,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.6",
@@ -12699,7 +12699,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.7",
@@ -12710,7 +12710,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.8",
@@ -12721,7 +12721,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.9",
@@ -12732,7 +12732,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.1",
