@@ -49,6 +49,7 @@
 | `accounting-accountable` (`accountable`) | «Əməkdaşlarda pul» | у кого сколько, отчёт по чекам, остаток в кассу |
 | `accounting-currency`, `accounting-landed` (`abroad`) | «Valyuta», «Gömrük və daşınma» | долг и оплата в евро; пошлина и доставка в цене товара |
 | `accounting-profit` | «Mənfəət və vergi» | сколько заработали, налог с начала года |
+| `accounting-forms` | «Balans və mənfəət» | баланс и прибыль по официальной форме, капитал, прошлый год, печатный лист |
 | `accounting-vat-deposit` | «Bankdakı pul» | один платёж на два счёта: от покупателя и поставщику |
 | `accounting-no-vat` (`novat`, до учёта) | «Vergilər» | компания, которая НДС не платит |
 

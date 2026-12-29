@@ -247,6 +247,50 @@ export default {
     ],
   },
 
+  // ── Balans və mənfəət (card 047o): the two official reports ──
+  "accounting-forms": {
+    route: "/accounting/reports/forms", title: v("Balans və mənfəət: rəsmi hesabat", "Баланс и прибыль: официальный отчёт", "Balance Sheet and Profit: the Official Report"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("bar-have"),
+        voice: v("Şirkətin nəyi var və bunun nə qədəri onun özünündür? Balans məhz bunu göstərir. Əvvəllər onu köhnə proqramdan və ya mühasibdən gözləyirdiniz. İndi balans sənədlərdən özü yığılır.",
+          "Что есть у компании и сколько из этого её собственное? Именно это показывает баланс. Раньше его ждали от бухгалтера или из старой программы. Теперь баланс собирается из документов сам.",
+          "What does the company have, and how much of it is its own? That is what a balance sheet shows. You used to wait for it from the accountant or from the old program. Now it is put together from your documents by itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await show(p, h, tid("forms-title")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Birinci zolaq nəyimiz olduğunu göstərir: pul, mal, avadanlıq, müştərilərin borcu. İkinci zolaq bunun kimin pulu olduğunu göstərir. Aşağıda hər sətrin məbləği var. Sətrə basın: hansı hesablardan yığıldığı açılır.",
+          "Первая полоса показывает, что у нас есть: деньги, товар, оборудование, долги клиентов. Вторая показывает, чьи это деньги. Ниже сумма каждой строки. Нажмите на строку, и откроется, из каких счетов она собрана.",
+          "The first bar shows what we have: money, goods, equipment, what customers owe. The second one shows whose money it is. Below is the sum of every line. Press a line to see which accounts it is made of."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await show(p, h, tid("bar-have")); await h.holdUntil(0.38); await show(p, h, tid("bar-whose")); await h.holdUntil(0.6); await show(p, h, tid("side-have")); await h.holdUntil(0.74); await press(p, h, `${tid("line-53")} button`); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("«Mənfəət» bölməsinə keçirik. Burada yol satışdan başlayır: malın bizə neçəyə başa gəldiyi, satış və ofis xərcləri, vergi. Sonda şirkətə nə qaldığı yazılır.",
+          "Переходим в раздел «Прибыль». Путь начинается с продаж: во что обошёлся товар, расходы на продажи и офис, налог. В конце написано, что осталось компании.",
+          "We go to Profit. The way begins with what was sold: then what the goods cost, the selling and office costs, the tax. At the end you see what is left to the company."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.05); await press(p, h, `${tid("forms-report")} button >> nth=1`); await waitFor(p, tid("profit-ladder")); await h.holdUntil(0.28); await show(p, h, tid("profit-60")); await h.holdUntil(0.46); await show(p, h, tid("profit-72")); await h.holdUntil(0.76); await show(p, h, tid("profit-net")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Yuxarıdakı addımlar hesabata nə çatmadığını deyir. Məsələn, nizamnamə kapitalı. Təsisçilərin qoyduğu məbləği yazırıq, qalanını proqram uçotdan əvvəl qazanılmış mənfəət kimi göstərir. Yazmazdan əvvəl köhnə balansla tutuşdurun.",
+          "Шаги наверху говорят, чего не хватает для отчёта. Например, уставный капитал. Вписываем, сколько вложили учредители, а остальное программа показывает как прибыль, заработанную до начала учёта. Перед записью сверьте с прежним балансом.",
+          "The steps at the top say what the report still needs. For example, the share capital. We write how much the founders put in, and the program shows the rest as profit earned before the books. Compare it with the old balance sheet before you write it in."),
+        do: async (p, l, h) => { await h.holdUntil(0.04); await show(p, h, tid("forms-steps")); await h.holdUntil(0.26); await press(p, h, tid("go-capital")); await waitFor(p, tid("capital-nominal")); await h.holdUntil(0.4); await type(p, h, tid("capital-nominal"), "10000", 0.52); await h.holdUntil(0.58); await show(p, h, tid("capital-rest")); await h.holdUntil(0.94); await press(p, h, tid("forms-save")); },
+      },
+      {
+        voice: v("Formada keçən il də olmalıdır. Uçotu burada bu il başlamısınızsa, keçən ilin rəqəmlərini köhnə hesabatdan yazın. Balansın iki tərəfi bərabər deyilsə, proqram fərqi göstərir və yadda saxlamır.",
+          "В форме нужен и прошлый год. Если учёт здесь начат в этом году, впишите прошлогодние цифры из старого отчёта. Если стороны баланса не равны, программа покажет разницу и не сохранит.",
+          "The form needs last year too. If your books began here this year, write last year's figures from the old report. If the two sides of the balance sheet are not equal, the program shows the difference and does not save it."),
+        do: async (p, l, h) => { await h.holdUntil(0.18); await press(p, h, tid("go-before")); await waitFor(p, tid("balance-20")); await h.holdUntil(0.4); await show(p, h, tid("balance-20")); await h.holdUntil(0.62); await type(p, h, tid("balance-20"), "3000", 0.74); await h.holdUntil(0.8); await show(p, h, tid("years-uneven")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("«Çap vərəqi» rəsmi formanı göstərir. O, həmişə Azərbaycan dilindədir, sonda imza yerləri var. Addımlar bitməyibsə, vərəqdə «ilkin variant» yazılır. «PDF aç» və «Excel yüklə» düymələri yuxarıdadır. Təqdim etməzdən əvvəl hesabatı mühasibiniz yoxlasın.",
+          "«Печатный лист» показывает официальную форму. Она всегда на азербайджанском, в конце места для подписей. Пока шаги не закончены, на листе написано, что это предварительный вариант. Кнопки «Открыть PDF» и «Скачать Excel» наверху. Перед сдачей пусть отчёт проверит ваш бухгалтер.",
+          "Printed sheet shows the official form. It is always in Azerbaijani, with places for the signatures at the end. Until the steps are done, the sheet says it is a draft. Open PDF and Download Excel are at the top. Let your accountant check the report before you hand it in."),
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.04); await press(p, h, `${tid("forms-report")} button >> nth=2`); await waitFor(p, tid("forms-paper")); await h.holdUntil(0.16); await show(p, h, tid("forms-paper")); await h.holdUntil(0.4); await show(p, h, tid("paper-draft")); await h.holdUntil(0.6); await top(p); await show(p, h, tid("forms-pdf")); await h.holdUntil(0.74); await show(p, h, tid("forms-excel")); await h.holdUntil(0.95); },
+      },
+    ],
+  },
   // ── ƏDV-nin depozit hesabı (cards 040a and 047n; the example — the books as they are) ──
   "accounting-vat-deposit": {
     route: "/accounting/bank", title: v("ƏDV-nin depozit hesabı: bir ödəniş, iki hesab", "Депозитный счёт НДС: один платёж, два счёта", "The VAT Deposit Account: One Payment, Two Accounts"),
