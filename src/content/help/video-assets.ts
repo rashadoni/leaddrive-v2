@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261228-accounting-lessons"
+const HELP_VIDEO_ASSET_VERSION = "20261229-merchandising"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -407,6 +407,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Filmed 2026-12-14 for real: the shelf is laid out in the office, checked on the phone (the published app on an
   // emulator, scripts/e2e/planogram_visit.py in leaddrive-mtm) and the photo it sent is accepted in the office.
   { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
+  // Filmed with the agent's phone in the picture: Route Field itself (scripts/help-video/field-phone).
+  { slug: "mtm-merchandising", routes: ["/mtm/merchandising"], helpSlugs: ["mtm-merchandising"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -610,6 +612,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-overview": "MTM Overview",
   "mtm-photos": "MTM Photos",
   "mtm-planograms": "MTM Planograms",
+  "mtm-merchandising": "MTM Merchandising",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
@@ -847,6 +850,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "mtm-overview": { az: "Panel", ru: "Панель" },
   "mtm-photos": { az: "Fotolar", ru: "Фотографии" },
   "mtm-planograms": { az: "Planoqram", ru: "Планограмма" },
+  "mtm-merchandising": { az: "Merçendayzinq", ru: "Мерчендайзинг" },
   "mtm-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "mtm-routes": { az: "Marşrutlar", ru: "Маршруты" },
   "mtm-settings": { az: "Parametrlər", ru: "Настройки" },
