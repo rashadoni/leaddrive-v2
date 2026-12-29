@@ -1,4 +1,4 @@
-import { handOverToStartingAddress, programOrigin } from "@/lib/oauth-starting-address"
+import { programOrigin } from "@/lib/oauth-starting-address"
 import type { Prisma } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -8,8 +8,6 @@ import { readCalendarState } from "@/lib/calendar/oauth-state"
 import { exchangeMicrosoftCode, microsoftCalendarConfigured, microsoftIdentity } from "@/lib/calendar/microsoft"
 
 export async function GET(req: NextRequest) {
-  const home = handOverToStartingAddress(req)
-  if (home) return home
   const { searchParams } = new URL(req.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")
