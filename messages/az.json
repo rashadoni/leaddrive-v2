@@ -65724,8 +65724,6 @@
       "later": "Sonra"
     },
     "profile": {
-      "title": "Şirkətiniz sahədə nə edir?",
-      "text": "Ən yaxın olanı seçin. Sonra hər şeyi dəyişmək olar.",
       "distributor": "Distribütor",
       "distributorText": "Agentlər mağazaları gəzib sifariş yazır",
       "pharma": "Əczaçılıq şirkəti",
@@ -65736,8 +65734,6 @@
       "serviceText": "Usta ünvana gedib işi görür"
     },
     "who": {
-      "title": "Sahəyə kim çıxır?",
-      "text": "Bir neçəsini seçə bilərsiniz.",
       "agent": "Satış agentləri",
       "agentText": "Mağazaları gəzir",
       "med": "Tibbi nümayəndələr",
@@ -65748,8 +65744,6 @@
       "fixText": "Ünvanda iş görür"
     },
     "work": {
-      "title": "Ünvanda nə iş görürlər?",
-      "text": "Lazım olanları seçin, qalanları menyuda yer tutmasın.",
       "order": "Sifariş yazır",
       "orderText": "Malı telefonda seçir. Hansı agentin yazacağını onun kartında seçirsiniz",
       "orderAsk": "«Sifarişlər» bölməsini LeadDrive qoşur, bizə yazın",
@@ -65767,8 +65761,6 @@
       "taskText": "Rəhbər verir, agent bağlayır"
     },
     "team": {
-      "title": "Komanda böyükdür?",
-      "text": "Kiçik komandaya az bölmə göstəririk.",
       "small": "5 nəfərə qədər",
       "mid": "6–30",
       "big": "30-dan çox"
@@ -65785,16 +65777,10 @@
       "ratingText": "Kim daha yaxşı işləyir"
     },
     "check": {
-      "title": "Yoxlayın və qurun",
-      "text": "İstədiyiniz bölməni burada yandırın və ya söndürün.",
       "changes": "Nə dəyişəcək",
       "added": "Menyuya əlavə olunacaq: {list}",
       "removed": "Menyudan gizlənəcək: {list}",
       "kept": "Gizlətmək silmək deyil: məlumatlar qalır, bölməni istənilən vaxt qaytarmaq olar. Buraya «Parametrlər → Modulun qurulması» ilə qayıdırsınız."
-    },
-    "done": {
-      "title": "Modul hazırdır",
-      "text": "Menyunuz artıq belədir. Birinci işdən başlayın."
     },
     "rule": {
       "zoneOn": "Agent viziti yalnız müştərinin yanında başlayır. Uzaqda və ya çox uzanan vizitə xəbərdarlıq gəlir",
@@ -65839,6 +65825,32 @@
       "title": "Menyunuz belə olacaq",
       "count": "{all} bölmədən {shown} görünür",
       "empty": "Birinci sualdan sonra görünəcək"
+    },
+    "heads": {
+      "profile": {
+        "title": "Şirkətiniz sahədə nə edir?",
+        "text": "Ən yaxın olanı seçin. Sonra hər şeyi dəyişmək olar."
+      },
+      "who": {
+        "title": "Sahəyə kim çıxır?",
+        "text": "Bir neçəsini seçə bilərsiniz."
+      },
+      "work": {
+        "title": "Ünvanda nə iş görürlər?",
+        "text": "Lazım olanları seçin, qalanları menyuda yer tutmasın."
+      },
+      "team": {
+        "title": "Komanda böyükdür?",
+        "text": "Kiçik komandaya az bölmə göstəririk."
+      },
+      "check": {
+        "title": "Yoxlayın və qurun",
+        "text": "İstədiyiniz bölməni burada yandırın və ya söndürün."
+      },
+      "done": {
+        "title": "Modul hazırdır",
+        "text": "Menyunuz artıq belədir. Birinci işdən başlayın."
+      }
     }
   }
 }

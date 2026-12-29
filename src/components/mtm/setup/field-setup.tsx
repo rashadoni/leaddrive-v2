@@ -166,7 +166,7 @@ export function FieldSetup() {
     </button>
   )
   const grid = "grid gap-3 @[480px]:grid-cols-2"
-  const head = (id: string) => <div><h2 className="text-2xl font-extrabold leading-tight">{t(`${id}.title`)}</h2><p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">{t(`${id}.text`)}</p></div>
+  const head = (id: string) => <div><h2 className="text-2xl font-extrabold leading-tight">{t(`heads.${id}.title`)}</h2><p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">{t(`heads.${id}.text`)}</p></div>
   const first: Array<[string, string | null]> = [
     ["places", "/mtm/customers"], ["agents", "/mtm/agents"], ["route", "/mtm/routes"],
     ...(state.work.includes("order") ? [orders ? ["orders", "/mtm/agents"] : ["ordersAsk", null]] as Array<[string, string | null]> : []),
@@ -185,14 +185,14 @@ export function FieldSetup() {
             <ol className="mb-5 flex gap-1.5" aria-label={t("progress", { at: at + 1, count: STEPS.length })}>
               {STEPS.map((id, index) => (
                 <li key={id} className="flex-1">
-                  <button type="button" data-crm-color-role="toggle" disabled={index > at && !(state.profile && state.who.length)} aria-current={index === at ? "step" : undefined} aria-label={t(`${id}.title`)} onClick={() => go(id)} className="block w-full py-4">
+                  <button type="button" data-crm-color-role="toggle" disabled={index > at && !(state.profile && state.who.length)} aria-current={index === at ? "step" : undefined} aria-label={t(`heads.${id}.title`)} onClick={() => go(id)} className="block w-full py-4">
                     <span className={cn("block h-1.5 rounded-full", index <= at ? "bg-primary" : "bg-muted")} />
                   </button>
                 </li>
               ))}
             </ol>
 
-            {step === "profile" ? <div className="space-y-5">{head("profile")}<div role="radiogroup" aria-label={t("profile.title")} className={grid}>
+            {step === "profile" ? <div className="space-y-5">{head("profile")}<div role="radiogroup" aria-label={t("heads.profile.title")} className={grid}>
               {FIELD_PROFILE_IDS.map((id) => tile(id, FIELD_PROFILES[id][0], t(`profile.${id}`), t(`profile.${id}Text`), state.profile === id, () => { if (state.profile !== id) answer(pickProfile(state, id)) }, true))}
             </div></div> : null}
 
@@ -205,7 +205,7 @@ export function FieldSetup() {
             </div></div> : null}
 
             {step === "team" ? <div className="space-y-5">{head("team")}
-              <div role="radiogroup" aria-label={t("team.title")} className="grid gap-3 @[480px]:grid-cols-3">{FIELD_SIZES.map((id) => chip(id, t(`team.${id}`), "", state.size === id, () => answer({ ...state, size: id }), true))}</div>
+              <div role="radiogroup" aria-label={t("heads.team.title")} className="grid gap-3 @[480px]:grid-cols-3">{FIELD_SIZES.map((id) => chip(id, t(`team.${id}`), "", state.size === id, () => answer({ ...state, size: id }), true))}</div>
               <h3 className="text-lg font-extrabold">{t("watch.title")}</h3>
               <div className={grid}>{FIELD_WATCH.map((id) => chip(id, t(`watch.${id}`), t(`watch.${id}Text`, { hour: now.workdayAutoCloseHour }), state.watch.includes(id), () => answer({ ...state, watch: flip(FIELD_WATCH, state.watch, id) })))}</div>
             </div> : null}

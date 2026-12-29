@@ -65728,8 +65728,6 @@
       "later": "Later"
     },
     "profile": {
-      "title": "What does your company do in the field?",
-      "text": "Choose the closest one. Everything can be changed later.",
       "distributor": "Distributor",
       "distributorText": "Agents go round the shops and take orders",
       "pharma": "Pharmaceutical company",
@@ -65740,8 +65738,6 @@
       "serviceText": "A technician goes to an address and does the job"
     },
     "who": {
-      "title": "Who goes out?",
-      "text": "You can choose several.",
       "agent": "Sales agents",
       "agentText": "Go round the shops",
       "med": "Medical representatives",
@@ -65752,8 +65748,6 @@
       "fixText": "Work at the address"
     },
     "work": {
-      "title": "What do they do on site?",
-      "text": "Tick what you need; the rest takes no room in the menu.",
       "order": "Take an order",
       "orderText": "Choose goods on the phone. Which agents take orders is set on their cards",
       "orderAsk": "LeadDrive connects the Orders section, write to us",
@@ -65771,8 +65765,6 @@
       "taskText": "A manager gives them, an agent closes them"
     },
     "team": {
-      "title": "Is the team big?",
-      "text": "A small team is shown fewer sections.",
       "small": "Up to 5 people",
       "mid": "6–30",
       "big": "More than 30"
@@ -65789,16 +65781,10 @@
       "ratingText": "Who works better"
     },
     "check": {
-      "title": "Check and build",
-      "text": "Any section can be switched on or off right here.",
       "changes": "What will change",
       "added": "Added to the menu: {list}",
       "removed": "Hidden from the menu: {list}",
       "kept": "Hiding is not deleting: the data stays and a section can come back any day. To return here: Settings → Module setup."
-    },
-    "done": {
-      "title": "The module is ready",
-      "text": "Your menu is already like this. Begin with the first task."
     },
     "rule": {
       "zoneOn": "An agent starts a visit only at the client. An alert comes about a visit far away or one that lasts too long",
@@ -65843,6 +65829,32 @@
       "title": "Your menu will look like this",
       "count": "{shown} of {all} sections shown",
       "empty": "Appears after the first question"
+    },
+    "heads": {
+      "profile": {
+        "title": "What does your company do in the field?",
+        "text": "Choose the closest one. Everything can be changed later."
+      },
+      "who": {
+        "title": "Who goes out?",
+        "text": "You can choose several."
+      },
+      "work": {
+        "title": "What do they do on site?",
+        "text": "Tick what you need; the rest takes no room in the menu."
+      },
+      "team": {
+        "title": "Is the team big?",
+        "text": "A small team is shown fewer sections."
+      },
+      "check": {
+        "title": "Check and build",
+        "text": "Any section can be switched on or off right here."
+      },
+      "done": {
+        "title": "The module is ready",
+        "text": "Your menu is already like this. Begin with the first task."
+      }
     }
   }
 }
