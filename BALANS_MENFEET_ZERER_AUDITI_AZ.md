@@ -78,7 +78,7 @@ Excel yenidən açılıb və dörd vərəqin bütün məbləğləri ekranla tutu
 
 ## İcra olunmayıb
 
-- Layihənin tam yığımı, tam tip yoxlaması və brauzerdə tam sınaq. Bu serverdə qadağandır, onları GitHub edir. Bu düzəlişlər ora göndərilməyib.
+- Layihənin tam yığımı, tam tip yoxlaması və brauzerdə tam sınaq. Bu serverdə qadağandır, onları GitHub edir.
 - `frameworks.e-qanun.az` açılmadı. Qaydaların mətni Maliyyə Nazirliyinin saytındakı PDF-dən yoxlanıldı: 1 və 2 nömrəli əlavələr, 545 → 521 yazılışı, 341, 342, 343 hesablarının adları. 97 nömrəli qərar, Mühasibat uçotu haqqında Qanun və Vergi Məcəlləsinin 166-cı maddəsi yoxlanılmayıb.
 - Real şirkətin doldurulmuş hesabatı ilə tutuşdurma.
 
@@ -91,4 +91,3 @@ Excel yenidən açılıb və dörd vərəqin bütün məbləğləri ekranla tutu
 5. İlin ortasında keçiddə 000-dan 343-ə yazılan məbləğə cari ilin keçidədək mənfəəti də düşür. Sətir 34 düzdür, lakin keçmiş və cari ilin payı hesablarda ayrılmır.
 6. Müəssisənin kateqoriyası və standartı. Formalar kiçik və orta sahibkarlıq subyektləri üçündür.
 
-Daxili qaydalar reyestrində D-16.7 qaydasının mətni yenilənməlidir: xərclərin növlər üzrə cəminə 73-cü bölmə daxil deyil.
