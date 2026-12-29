@@ -83,7 +83,8 @@ export function ReturnEffects({ work }: { work: ReturnWork }) {
   })()
 
   const invoiceVat = money(source.lines.reduce((sum, line) => sum + units(line.vat), 0n))
-  const vat = seesSums && (isSum(totals.vat) || kind === "receipt_correction") && (() => {
+  // Bought with the VAT in the cost, it goes back in one sum: there is no VAT to speak of (card 047m).
+  const vat = seesSums && !source.vatInCost && (isSum(totals.vat) || kind === "receipt_correction") && (() => {
     if (kind === "customer_return") return <Effect key="vat" testId="effect-vat" picture="tax" from="accounting" name={t("vat")} big={manat(totals.vat)} text={t(source.split ? "vatBuyer" : "vatBuyerCost", { account: form.vatAccount ?? RETURN_VAT_ACCOUNT })} />
     const after = money(units(invoiceVat) - units(totals.vat)), taken = source.vatTaken
     if (kind === "supplier_return") return <Effect key="vat" testId="effect-vat" picture="vat" name={t("vatOffset")} big={<FromTo from={invoiceVat} to={after} />} text={t(units(taken) > units(after) ? "vatTaken" : "vatLess")} />
@@ -93,7 +94,7 @@ export function ReturnEffects({ work }: { work: ReturnWork }) {
       more={isSum(back) && <label className="mt-auto flex min-h-9 items-center gap-2.5 text-sm font-semibold"><input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={form.restoreVat} onChange={(event) => work.change({ restoreVat: event.target.checked })} data-testid="restore-vat" />{t("restore")}</label>} />
   })()
 
-  const cost = !goods && <Effect key="cost" testId="effect-cost" picture="stock" name={t("cost")} big={plus(totals.net)} text={t(less ? "cheaper" : "costMore")} />
+  const cost = !goods && <Effect key="cost" testId="effect-cost" picture="stock" name={t("cost")} big={plus(source.vatInCost ? totals.total : totals.net)} text={t(less ? "cheaper" : "costMore")} />
   const tiles = (goods ? [stock, debt, vat] : [debt, cost, vat]).filter(Boolean)
   return (
     <div className="space-y-3 pt-1" data-testid="return-effects">

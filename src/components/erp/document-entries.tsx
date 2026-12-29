@@ -272,8 +272,8 @@ function SheetEntries({ data }: { data: Movements }) {
       { key: "payNumber", value: () => "" }, { key: "payDate", value: () => "" }, { key: "operationCode", value: () => "" },
     ]),
     tabOf("vatPresented", data.vatPresented, [
-      no, { key: "supplier", value: (row) => row.party }, { key: "invoice", value: (row) => paper(row.document) }, { key: "valueKind", value: () => t("returnedGoods") }, { key: "rate", value: (row) => rate(row.rate) }, { key: "vatAccount", value: (row) => row.account },
-      { key: "event", value: () => t("presented") }, { key: "eventDay", value: (row) => documentDateText(row.date) }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
+      no, ...(data.vatPresented.some((row) => row.out) ? [move] : []), { key: "supplier", value: (row) => row.party }, { key: "invoice", value: (row) => paper(row.document) }, { key: "valueKind", value: (row) => (row.itemKind ? kinds(`${row.itemKind}.name`) : t("returnedGoods")) }, { key: "rate", value: (row) => rate(row.rate) }, { key: "vatAccount", value: (row) => row.account },
+      { key: "event", value: (row) => t(row.out ? "vatIntoCost" : "presented") }, { key: "eventDay", value: (row) => documentDateText(row.date) }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
       { key: "net", right: true, value: (row) => figure(row.net) }, { key: "vat", right: true, value: (row) => figure(row.vat) },
     ]),
     tabOf("saleSettlements", data.saleSettlements, [

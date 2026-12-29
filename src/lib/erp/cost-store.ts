@@ -59,7 +59,7 @@ export async function layersAt(tx: Tx, orgId: string, at: { legalEntityId: strin
 async function lastPurchases(tx: Tx, orgId: string, legalEntityId: string, itemIds: readonly string[]): Promise<Map<string, { quantity: bigint; amount: bigint }>> {
   if (!itemIds.length) return new Map()
   const rows = (await tx.$queryRaw`
-    SELECT DISTINCT ON (l."itemId") l."itemId", l."quantity"::text AS "quantity", (l."total" - round(l."vat", 2))::text AS "amount"
+    SELECT DISTINCT ON (l."itemId") l."itemId", l."quantity"::text AS "quantity", (l."total" - CASE WHEN d."vatInCost" THEN 0 ELSE round(l."vat", 2) END)::text AS "amount"
       FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
      WHERE l."organizationId" = ${orgId} AND l."itemId" IN (${Prisma.join([...itemIds])}) AND l."quantity" > 0 AND l."total" > 0
        AND d."kind" = 'receipt' AND d."state" = 'posted' AND (${legalEntityId} = '' OR d."legalEntityId" = ${legalEntityId})

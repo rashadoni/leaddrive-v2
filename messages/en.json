@@ -45486,7 +45486,18 @@
       "whoServed": "Who provided the service?",
       "postIn": "Post · {sum}",
       "rate": "Rate",
-      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs."
+      "vatAtCustoms": "A foreign invoice has no VAT: it is paid at the customs.",
+      "noVat": {
+        "title": "The supplier’s VAT",
+        "inCost": "Into the price of the goods",
+        "apart": "Apart from the goods",
+        "inCostMeans": "Your company pays no VAT, so the supplier’s VAT stays in the price of the goods.",
+        "apartMeans": "The supplier’s VAT will stand on an account of its own. A company that pays no VAT does not get it back from the budget.",
+        "left": "The day of the document has changed, and the VAT stands apart from the goods again. Check whether that is right.",
+        "back": "Put it back into the price",
+        "sale": "Your company pays no VAT: there is none on the customer’s invoice.",
+        "tick": "Include VAT in the cost"
+      }
     },
     "paper": {
       "buyer": "Buyer:",
@@ -47602,7 +47613,8 @@
           "means": "from the deposit account"
         }
       },
-      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted."
+      "emptyMonth": "There are no entries, and that is right: by FIFO the cost of goods is final as soon as a document is posted.",
+      "vatIntoCost": "VAT included in the cost"
     },
     "own": {
       "ask": {
@@ -49825,6 +49837,11 @@
         "title": "VAT written off this month",
         "text": "This VAT went to expenses: no month will take it.",
         "document": "write-off No. {number}, {day} · receipt No. {receipt}"
+      },
+      "free": {
+        "title": "Your company pays no VAT",
+        "text": "The VAT of suppliers is already in the price of your goods, and you charge none to customers. There is nothing to count or file here.",
+        "change": "Change"
       }
     },
     "returns": {
@@ -53264,7 +53281,8 @@
         "counterpartyId": "Choose who carried it",
         "sourceId": "This invoice has no prices: there is nothing to divide by"
       },
-      "otherCompany": "Another company"
+      "otherCompany": "Another company",
+      "vatIntoPrice": "goes into the price of the goods: your company pays no VAT"
     },
     "profit": {
       "name": "Profit and tax",
@@ -53476,7 +53494,14 @@
         "heading": "Value added tax (VAT)",
         "exempt": "The organization is exempt from VAT",
         "advance": "How invoices for an advance are registered",
-        "always": "Always register invoices when an advance is received"
+        "always": "Always register invoices when an advance is received",
+        "question": "Does the company pay VAT?",
+        "payer": "We pay VAT",
+        "payerText": "Customers’ invoices have VAT, and the VAT of suppliers is taken off it.",
+        "free": "We pay no VAT",
+        "freeText": "The organization is exempt from VAT. We write none to customers, and the supplier’s VAT stays in the price of the goods.",
+        "from": "From which month?",
+        "fromText": "Only a month with no posted documents yet can be chosen."
       }
     }
   },

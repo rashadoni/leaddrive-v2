@@ -23,6 +23,7 @@ import { Badge, BLOCK, Picture, Tag, useDays } from "@/components/erp/work-parts
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { isForeign } from "@/lib/erp/currency"
+import { exemptOn } from "@/lib/erp/accounting-settings"
 import { CUSTOMS_PARTS, customsHint, dearer, isLandedWay, landedProblems, landedSums, SPREADS, typedSum, type LandedCard, type LandedLine, type LandedPart, type LandedPlace, type LandedProblem, type LandedSource, type LandedWay, type Spread } from "@/lib/erp/landed"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
@@ -127,7 +128,9 @@ function Paper({ data, source, way, organization, onAgain }: { data: Loaded; sou
   const change = (row: string, next: Partial<Row>) => { touch(); setWrong((before) => before.filter((one) => one.row !== row)); setRows((before) => before.map((one) => (one.key === row ? { ...one, ...next } : one))) }
   const add = (part: LandedPart) => { touch(); setRows((before) => (way === "customs" ? sorted([...before, freshRow(part)]) : [...before, freshRow(part)])) }
   const filled = rows.filter((row) => !isBlank(row)), counted = filled.filter((row) => typedSum(row.amount)).map((row) => asLine(row, spread))
-  const sums = landedSums(counted), goods = dearer(source.goods, counted) ?? []
+  /** A company that pays no VAT has nowhere to put it but the price (card 047m). */
+  const whole = exemptOn(source.vat, date)
+  const sums = landedSums(counted, whole), goods = dearer(source.goods, counted, whole) ?? []
   const hint = customsHint(source.amount, rows.map((row) => ({ ...asLine(row, spread), amount: typedSum(row.amount) ?? "0" })))
   const wrongOf = (row: Row) => wrong.some((one) => one.row === row.key)
   const said = (field: LandedProblem["field"]) => wrong.find((one) => one.field === field && !one.row)
@@ -199,7 +202,7 @@ function Paper({ data, source, way, organization, onAgain }: { data: Loaded; sou
                 <h2 className="text-xl font-extrabold leading-snug">{t(way === "customs" ? "paidAtBorder" : "paidForWhat")}</h2>
                 {way === "customs" && <p className="text-muted-foreground">{t("copyIt")}</p>}
                 <ul className="mt-3 space-y-2.5">{rows.map((row) => (
-                  <Asks key={row.key} row={row} wrong={wrongOf(row)} hint={row.part === "duty" ? hint.duty : row.part === "vat" ? hint.vat : null} removable={way === "carriage" ? rows.length > 1 : !USUAL.includes(row.part)}
+                  <Asks key={row.key} row={row} wrong={wrongOf(row)} hint={row.part === "duty" ? hint.duty : row.part === "vat" ? hint.vat : null} whole={whole} removable={way === "carriage" ? rows.length > 1 : !USUAL.includes(row.part)}
                     onChange={(next) => change(row.key, next)} onRemove={() => { touch(); setWrong([]); setRows(rows.filter((one) => one.key !== row.key)) }} />
                 ))}</ul>
                 {said("lines") && <FieldProblem text={t("problems.lines")} testId="problem-lines" />}
@@ -257,14 +260,14 @@ function Paper({ data, source, way, organization, onAgain }: { data: Loaded; sou
 }
 
 /** One payment: what it is, how much, and what the customs would ask by the rule — a press puts it. */
-function Asks({ row, wrong, hint, removable, onChange, onRemove }: { row: Row; wrong: boolean; hint: string | null; removable: boolean; onChange: (next: Partial<Row>) => void; onRemove: () => void }) {
+function Asks({ row, wrong, hint, whole, removable, onChange, onRemove }: { row: Row; wrong: boolean; hint: string | null; /** The company pays no VAT: all of it is the price. */ whole: boolean; removable: boolean; onChange: (next: Partial<Row>) => void; onRemove: () => void }) {
   const t = useTranslations("erpWork.landed")
   const service = row.part === "service", offered = hint && Number(hint) > 0 && typedSum(row.amount) !== hint ? hint : null
   return (
     <li className="space-y-2.5 rounded-2xl bg-muted/60 p-3.5" data-testid={`pays-${row.part}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         {service ? <label className="min-w-0 grow basis-44"><span className="mb-1.5 block font-semibold">{t("serviceName")}</span><Input value={row.name} maxLength={200} placeholder={t("parts.service.name")} onChange={(event) => onChange({ name: event.target.value })} className={FIELD} autoComplete="off" data-testid="service-name" /></label>
-          : <span className="min-w-0 grow basis-40"><b className="block font-bold leading-snug">{t(`parts.${row.part as Exclude<LandedPart, "service">}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`parts.${row.part as Exclude<LandedPart, "service">}.text`)}</span></span>}
+          : <span className="min-w-0 grow basis-40"><b className="block font-bold leading-snug">{t(`parts.${row.part as Exclude<LandedPart, "service">}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{t(whole && row.part === "vat" ? "vatIntoPrice" : `parts.${row.part as Exclude<LandedPart, "service">}.text`)}</span></span>}
         {row.part === "duty" && <span className="flex items-center gap-1.5"><Input value={row.percent} inputMode="decimal" placeholder="15" maxLength={8} aria-label={t("percent")} onChange={(event) => onChange({ percent: event.target.value })} className={cn(FIELD, "w-20 text-right tabular-nums")} autoComplete="off" data-testid="duty-percent" /><b>%</b></span>}
         <label className={cn("block w-40 max-sm:grow", service && "@[32rem]:self-end")}>{service && <span className="mb-1.5 block font-semibold">{t("howMuch")}</span>}
           <span className="flex items-center gap-1.5"><Input value={row.amount} inputMode="decimal" placeholder="0,00" aria-label={service ? undefined : t("sumOf", { name: t(`parts.${row.part}.name` as never) })} onChange={(event) => onChange({ amount: event.target.value })} className={cn(FIELD, "text-right font-bold tabular-nums", wrong && PROBLEM_FIELD)} autoComplete="off" data-testid={`sum-of-${row.part}`} /><b>₼</b></span></label>
@@ -272,7 +275,7 @@ function Asks({ row, wrong, hint, removable, onChange, onRemove }: { row: Row; w
       </div>
       {wrong && <FieldProblem text={t("problems.amount")} testId="problem-amount" />}
       {offered && <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm leading-snug text-muted-foreground" data-testid={`hint-${row.part}`}>{t(row.part === "vat" ? "hintVat" : "hintDuty", { sum: manat(offered) })}<button type="button" onClick={() => onChange({ amount: typed(offered) })} className={cn("min-h-9 font-semibold hover:underline", GO)} data-testid={`take-${row.part}`}>{t("takeIt")}</button></p>}
-      {service && <label className="flex min-h-10 items-center gap-2.5"><input type="checkbox" className="size-5 shrink-0 accent-[#ea580c]" checked={row.vat} onChange={(event) => onChange({ vat: event.target.checked })} data-testid="service-vat" /><span className="font-semibold leading-snug">{t("vatInside")}</span></label>}
+      {service && <label className="flex min-h-10 items-center gap-2.5"><input type="checkbox" className="size-5 shrink-0 accent-[#ea580c]" checked={row.vat} onChange={(event) => onChange({ vat: event.target.checked })} data-testid="service-vat" /><span className="font-semibold leading-snug">{t("vatInside")}{whole && row.vat && <span className="block text-sm font-normal text-muted-foreground" data-testid="service-vat-into-price">{t("vatIntoPrice")}</span>}</span></label>}
     </li>
   )
 }
@@ -287,7 +290,7 @@ function Written({ paper }: { paper: LandedCard }) {
       <h2 className="text-xl font-extrabold leading-snug">{t(paper.way === "customs" ? "paidAtBorder" : "paidForWhat")}</h2>
       <ul className="mt-1 divide-y">{paper.lines.map((line, index) => (
         <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-3" data-testid={`line-${line.part}`}>
-          <span className="min-w-0"><b className="block break-words font-bold leading-snug">{nameOf(line)}{line.percent !== null && ` ${shortPercent(line.percent)} %`}</b>{(line.part === "vat" || line.vatRate === "18") && <span className="block text-sm leading-snug text-muted-foreground">{t(line.part === "vat" ? "parts.vat.text" : "vatInside")}</span>}</span>
+          <span className="min-w-0"><b className="block break-words font-bold leading-snug">{nameOf(line)}{line.percent !== null && ` ${shortPercent(line.percent)} %`}</b>{(line.part === "vat" || line.vatRate === "18") && <span className="block text-sm leading-snug text-muted-foreground">{t(paper.vatInCost ? "vatIntoPrice" : line.part === "vat" ? "parts.vat.text" : "vatInside")}</span>}</span>
           <strong className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{manat(line.amount)}</strong>
         </li>
       ))}</ul>

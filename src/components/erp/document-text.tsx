@@ -63,7 +63,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   // What follows an invoice: the goods of an act of services do not come back.
   const returns = work.services || !commands.includes("write") ? [] : returnsOf(kind, card.id, card.currency).filter((one) => mayWrite(one.kind))
   /** «Списание НДС»: the VAT of this receipt the accountant decides not to take (card 040a, rule P-13). */
-  const writesOff = kind === "receipt" && mayWriteOff && card.lines.some((line) => /[1-9]/.test(line.vat ?? ""))
+  const writesOff = kind === "receipt" && mayWriteOff && !card.vatInCost && card.lines.some((line) => /[1-9]/.test(line.vat ?? ""))
   /** Duty and carriage make its goods dearer (card 047k). */
   const landed = kind === "receipt" && !work.services && mayWriteOff && card.lines.length > 0 ? LANDED_WAYS : []
   /** What has come needs labels (card 047e, rule B-616). */

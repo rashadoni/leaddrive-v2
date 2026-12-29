@@ -98,7 +98,7 @@ export function useReturn({ kind, start, onSaved }: { kind: ReturnKind; start: R
     if (how === "write" && !posted) return found
     if (nothing && !found.length) found.push({ field: "lines" })
     if (goods && !form.warehouseId) found.push({ field: "warehouseId" })
-    if (goods && !form.vatAccount) found.push({ field: "vatAccount" })
+    if (goods && !form.vatAccount && !source.vatInCost) found.push({ field: "vatAccount" })
     if (form.date < source.document.date) found.push({ field: "date" })
     return found
   }

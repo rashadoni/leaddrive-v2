@@ -174,7 +174,7 @@ describe("the form of a document", () => {
     respond = () => ok({ document: { ...CARD, lines: [{ ...LINE, quantity: "1.000", price: "118.00", amount: "118.00", vat: "21.2400", total: "139.24" }] }, legalEntities: ENTITIES })
     await show(form("d1"))
     expect(at('[data-testid="document-prices"] legend').textContent).toBe("Qiymətlər və valyuta")
-    expect([...container.querySelectorAll('[data-testid="document-prices"] label')].map((label) => label.textContent)).toEqual(["Əlavə ƏDV", "ƏDV cəmi"])
+    expect([...container.querySelectorAll('[data-testid="document-prices"] label')].map((label) => label.textContent)).toEqual(["Əlavə ƏDV", "ƏDV cəmi", "ƏDV qiymətə daxil et"])
     await press(at('[data-testid="price-mode-in_sum"]'))
     expect([text('[data-testid="line-vat-1"]'), text('[data-testid="line-total-1"]')]).toEqual(["18,0000", "118,00"])
     await press(at('[data-testid="command-write"]'))

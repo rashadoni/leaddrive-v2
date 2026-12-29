@@ -131,7 +131,7 @@ async function bought(db: Tx, orgId: string, itemIds: readonly string[]): Promis
   const [rows, costs] = (await Promise.all([
     db.$queryRaw`
       WITH paid AS (
-        SELECT l."itemId", round((l."total" - round(l."vat", 2)) / l."quantity", 2) AS "price", row_number() OVER (PARTITION BY l."itemId" ORDER BY d."date" DESC, d."number" DESC, l."lineNo" DESC) AS "turn"
+        SELECT l."itemId", round((l."total" - CASE WHEN d."vatInCost" THEN 0 ELSE round(l."vat", 2) END) / l."quantity", 2) AS "price", row_number() OVER (PARTITION BY l."itemId" ORDER BY d."date" DESC, d."number" DESC, l."lineNo" DESC) AS "turn"
           FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
          WHERE l."organizationId" = ${orgId} AND l."itemId" IN (${ids}) AND l."quantity" > 0 AND l."total" > 0 AND d."kind" = 'receipt' AND d."state" = 'posted'
       )
@@ -394,7 +394,7 @@ export async function readPriceStory(orgId: string, itemId: string, seesCost: bo
       SELECT to_char(c."fromOn", 'YYYY-MM-DD') AS "from", p."price"::text AS "price", p."was"::text AS "was" FROM "erp_prices" p JOIN "erp_price_changes" c ON c."organizationId" = p."organizationId" AND c."id" = p."changeId"
        WHERE p."organizationId" = ${orgId} AND p."itemId" = ${itemId} AND c."kindId" = ${RETAIL} AND c."canceledAt" IS NULL AND c."fromOn" <= ${today}::date ORDER BY c."fromOn", c."createdAt"` as Promise<{ from: string; price: string; was: string | null }[]>,
     seesCost ? prisma.$queryRaw`
-      SELECT to_char(d."date", 'YYYY-MM-DD') AS "from", round((l."total" - round(l."vat", 2)) / l."quantity", 2)::text AS "price" FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
+      SELECT to_char(d."date", 'YYYY-MM-DD') AS "from", round((l."total" - CASE WHEN d."vatInCost" THEN 0 ELSE round(l."vat", 2) END) / l."quantity", 2)::text AS "price" FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
        WHERE l."organizationId" = ${orgId} AND l."itemId" = ${itemId} AND l."quantity" > 0 AND l."total" > 0 AND d."kind" = 'receipt' AND d."state" = 'posted' ORDER BY d."date", d."number", l."lineNo"` as Promise<{ from: string; price: string }[]> : [],
   ])
   const purchase = seesCost ? bases.paid.get(itemId)?.last ?? null : null, rate = bases.rates.get(itemId) ?? null
