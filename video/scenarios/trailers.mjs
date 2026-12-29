@@ -7,8 +7,11 @@
  * out, a month of pay. Each case needs an example of its own, so they are three takes joined afterwards: warehouse-trailer-order,
  * warehouse-trailer-supply, personnel-trailerwages.
  *
+ * A sixth is about the analytics («это сильная сторона»), in two takes: analytics-trailer and analytics-trailer-arena (another company).
+ *
  * Each is filmed on the example of its section, with real buttons pressed. The words name no sums: a figure on the screen may move.
  */
+import { button, lift, quoted, say } from "./events-surveys.mjs";
 import { phoneOf } from "./personnel-kit.mjs";
 
 const tid = (id) => `[data-testid='${id}']`;
@@ -46,6 +49,10 @@ const HR = "/mtm/attendance", phones = {};
 const PAYMENT = (name) => `${tid("pay-row")}:has-text('${name}')`;
 const SHORT = (name) => `${tid("supply-list")} li:has-text('${name}')`;
 const COUNTED = (name) => `${tid("count-cards")} article:has-text('${name}')`;
+const MAIN = (id) => `main [data-testid='${id}']`, RECORDS = tid("home-records");
+const ASKED = (l, key) => `main button[data-tile]:has-text(${quoted(say(l, `reportSteps.${key}`))})`;
+const STEP = (l, key, inside) => `${MAIN(inside)} button:text-is(${quoted(say(l, key))})`;
+const LANE = (id) => `main [data-person='film-ka-${id}']`;
 const LEAVE = "[data-testid^='leave-request-']:has-text('Aynur Məmmədova')";
 
 export default {
@@ -244,6 +251,46 @@ export default {
         async (p, h) => { await h.holdUntil(0.2); await show(p, h, tid("wages-units")); await h.holdUntil(0.95); }),
       end("/accounting/wages", tid("wages-title"), "Satış, anbar, təchizat, mühasibat, kadrlar. Ayrı-ayrı şöbələr, amma bir şirkət. Proqram da bir olmalıdır. LeadDrive.",
         "Bir dəfə yazılır, hər yerdə görünür", ["Maliyyə", "Mühasibat", "Anbar", "Təchizat", "Kadrlar"]),
+    ],
+  },
+  "analytics-trailer": {
+    route: "/reports", title: az("Rəhbər üçün LeadDrive: analitika"), posterAfterScene: 2,
+    scenes: [
+      hook(MAIN("home-main"), "İclasda sual verilir: işlər necə gedir? Hər şöbə öz cədvəlini göstərir, rəqəmlər isə bir-birini tutmur. Qərarı nəyə əsasən verəsiniz?",
+        "İşlər həqiqətən necə gedir?", "Hiss ilə yox, rəqəmlə"),
+      scene(null, null, "LeadDrive-da bütün şirkət bir səhifədədir. Yuxarıdakı cümlə əsas şeyi deyir: bu ay nə qədər pul gəlib və keçən ayın eyni günləri ilə fərq nə qədərdir.",
+        async (p, h) => { await h.holdUntil(0.34); await h.moveTo([`${MAIN("home-main")} h2`]); await h.holdUntil(0.74); await h.moveTo([`${MAIN("home-main")} [data-figure] >> nth=0`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Rəqəmə şübhəniz var? Üstünə basın. Arxasındakı qeydlər açılır: hansı sövdələşmə, kimin, nə vaxt. Hər rəqəmin sübutu var.",
+        async (p, h) => { await h.holdUntil(0.18); await press(p, h, `${MAIN("home-main")} [data-figure='wonSum']`); await waitFor(p, `${RECORDS} li`); await h.holdUntil(0.6); await h.moveTo([`${RECORDS} li >> nth=1`]); await h.holdUntil(0.95); }),
+      scene(null, null, "«Nə dəyişib» bölməsi isə özü deyir: nə artıb, nə azalıb və bu dəyişiklik ən çox kimdə olub. Hesabatları vərəqləyib axtarmırsınız.",
+        async (p, h, l) => { await press(p, h, `${RECORDS} button:has-text(${quoted(say(l, "analyticsHome.close"))})`); await lift(p, h, MAIN("home-changed")); await h.holdUntil(0.36); await h.moveTo([`${MAIN("home-changed")} li >> nth=0`]); await h.holdUntil(0.66); await h.moveTo([`${MAIN("home-changed")} li >> nth=1`]); await h.holdUntil(0.95); }),
+      scene(null, null, "Pul, satış, müştərilər, komanda. Gecikən borc da buradadır, yeni müştərilər də. Beş hesabat əvəzinə bir səhifə.",
+        async (p, h) => { await lift(p, h, "main [data-block='money']"); await h.holdUntil(0.4); await h.moveTo(["main [data-row='overdueDebt']"]); await h.holdUntil(0.62); await h.moveTo(["main [data-row='newCustomers']"]); await h.holdUntil(0.95); }),
+      scene(null, null, "Kadrlar da kənarda qalmır: neçə nəfər işləyir, kim gəlib, kim gedib, neçə gecikmə olub. Rəqəmə basın, adlar açılsın.",
+        async (p, h, l) => { await lift(p, h, "main [data-block='people']"); await h.holdUntil(0.3); await h.moveTo(["main [data-row='staffWorking']"]); await h.holdUntil(0.6); await press(p, h, "main [data-row='staffLate']"); await waitFor(p, `${RECORDS} li`); await h.holdUntil(0.92); await press(p, h, `${RECORDS} button:has-text(${quoted(say(l, "analyticsHome.close"))})`); }),
+      scene(null, null, "Sual da vermək olar. Menecerlərlə bağlı hazır suala basırıq, cavab elə buradaca hesablanır.",
+        async (p, h, l) => { await lift(p, h, "main section[aria-labelledby='home-ask']"); await h.holdUntil(0.36); await press(p, h, `main section[aria-labelledby='home-ask'] button:has-text(${quoted(say(l, "analyticsHome.ask.managers"))})`); await waitFor(p, `${MAIN("home-answer")} li`); await h.holdUntil(0.95); }),
+      scene("/reports/sales", "main [data-tour-id='reports-pipeline-funnel']", "Bəs qarşıdakı aylar? Proqnoz açıq sövdələşmələrə və onların ehtimalına baxır. Satış hansı mərhələdə ilişib, o da görünür.",
+        async (p, h) => { await h.holdUntil(0.1); await lift(p, h, "main [data-tour-id='reports-forecast']"); await h.moveTo(["main [data-tour-id='reports-forecast']"]); await h.holdUntil(0.6); await lift(p, h, "main [data-tour-id='reports-pipeline-funnel']"); await h.holdUntil(0.95); }),
+      scene("/reports/builder", "main [data-tile='deals'] >> nth=-1", "Lazım olan hesabat yoxdur? Özünüz qurursunuz, proqramçı gözləmədən. Hazır sualdan başlayaq: bu ay ən çox kim satıb?",
+        async (p, h, l) => { await h.holdUntil(0.62); await press(p, h, ASKED(l, "bestSeller")); await waitFor(p, MAIN("report-total")); await h.holdUntil(0.95); }),
+      scene(null, null, "İndi öz hesabatımız: sövdələşmələrin məbləği, məhsul üzrə. Və görürük ki, şirkətə ən çox pulu hansı məhsul gətirir.",
+        async (p, h, l) => { await press(p, h, button(l, "reportBuilder.allReports")); await waitFor(p, "main [data-tile='deals'] >> nth=-1"); await press(p, h, "main [data-tile='deals'] >> nth=-1"); await waitFor(p, MAIN("report-step")); await h.holdUntil(0.46); await press(p, h, `${MAIN("report-step")} button:has-text("Məhsul")`); await h.holdUntil(0.7); await show(p, h, `${MAIN("report-result")} li >> nth=0`); await h.holdUntil(0.95); }),
+      scene(null, null, "Zolaq, sütun və ya cədvəl, görünüşü bir basışla dəyişir. Hesabatı saxlayırsınız və o, hər həftə səhər e-poçtunuza özü gəlir.",
+        async (p, h, l) => { await h.holdUntil(0.12); await press(p, h, STEP(l, "reportSteps.columns", "report-result")); await h.holdUntil(0.3); await press(p, h, STEP(l, "reportSteps.table", "report-result")); await h.holdUntil(0.56); await show(p, h, button(l, "reportSteps.save", MAIN("report-result"))); await h.holdUntil(0.95); }),
+    ],
+  },
+  "analytics-trailer-arena": {
+    route: "/leaderboard", title: az("Rəhbər üçün LeadDrive: komanda"), posterAfterScene: 1,
+    scenes: [
+      scene(null, MAIN("arena-hero"), "İndi isə komanda. KPI Arena hər əməkdaşın hədəfə nə qədər yaxın olduğunu göstərir: kim öndədir, kim irəliləyib, kimə kömək lazımdır.",
+        async (p, h) => { await h.holdUntil(0.34); await h.moveTo([`${MAIN("arena-hero")} ol li:first-child button`]); await h.holdUntil(0.62); await lift(p, h, "main section:has([data-person])"); await h.moveTo([LANE("gunel")]); await h.holdUntil(0.95); }),
+      scene(null, null, "Adın üstünə basırıq. Faizin nədən yığıldığı və son yarım ilin gedişi açılır. Qiymət hiss ilə verilmir, əməkdaş özü də onu yoxlaya bilir.",
+        async (p, h) => { await h.holdUntil(0.04); await press(p, h, LANE("gunel")); await waitFor(p, `${tid("arena-person")} [data-part='plan']`); await h.holdUntil(0.3); await h.moveTo([`${tid("arena-person")} [data-part='plan']`]); await h.holdUntil(0.5); await h.moveTo([`${tid("arena-person")} [data-testid='half-year']`]); await h.holdUntil(0.95); await p.keyboard.press("Escape"); }),
+      scene(null, null, "Yalnız satış deyil. Müraciətlərə cavab verənlərin və tapşırıqları vaxtında bitirənlərin də öz siyahısı var.",
+        async (p, h) => { await top(p); await h.holdUntil(0.3); await press(p, h, "main [data-group='tickets']"); await waitFor(p, MAIN("arena-hero")); await h.holdUntil(0.64); await press(p, h, "main [data-group='tasks']"); await waitFor(p, MAIN("arena-hero")); await h.holdUntil(0.95); }),
+      end("/leaderboard", MAIN("arena-hero"), "Proqram sizin yerinizə qərar vermir. O, faktları göstərir, uydurma səbəb yazmır. Növbəti iclasa isə bir rəqəmlə gedirsiniz. LeadDrive. Analitika.",
+        "Bir şirkət, bir rəqəm", ["Şirkətin göstəriciləri", "Proqnoz", "Öz hesabatınız", "KPI Arena"]),
     ],
   },
 };
