@@ -4,7 +4,7 @@
  * person is made up; phone numbers are nobody's (+994 50 000 03 xx).
  *
  *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
- *     node scripts/help-video/merch-film-seed.mjs
+ *     node scripts/help-video/merch-film-seed.mjs [new]
  *
  * On the day of the film the section already works: Aysel's pharmacies were counted yesterday, Elvin's a week ago. Elvin
  * has begun his day and stands in «Aptek Günəş», his visit open: what he writes there on the phone is the film. The
@@ -41,6 +41,12 @@ await db.user.updateMany({ where: { email: LOGIN }, data: { email: `old-${Date.n
 await db.organization.create({ data: { id: ORG, name: "Nümunə Təchizat MMC", slug: SLUG, plan: "enterprise", maxUsers: 50, features: ["crm", "mtm"], modules: { crm: true, mtm: true, "route-field": true }, settings: { language: "az", timezone: "Asia/Baku", invoice: { companyName: "Nümunə Təchizat MMC", defaultCurrency: "AZN" } } } })
 const hash = await bcrypt.hash(PASSWORD, 8)
 await db.user.create({ data: { organizationId: ORG, name: "Nərgiz Məmmədova", email: LOGIN, role: "admin", passwordHash: hash, preferredLanguage: LANG } })
+// `new` — the company on its first day, for the film about setting the module up: nobody, no place and no answer yet.
+if (process.argv[2] === "new") {
+  console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, new: true }))
+  await db.$disconnect()
+  process.exit(0)
+}
 await db.mtmSetting.createMany({ data: [["timezone", "Asia/Baku"], ["merchandisingEnabled", true], ["merchStock", "required"], ["merchStands", "ask"], ["merchVinyl", "ask"]].map(([key, value]) => ({ organizationId: ORG, key, value })) })
 
 const PEOPLE = { elvin: ["Elvin Quliyev", "+994500000301"], aysel: ["Aysel Həsənova", "+994500000302"] }

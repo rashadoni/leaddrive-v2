@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url"
 export const OWNER_MONEY = ["finance-forecast", "finance-what-if", "finance-letter", "finance-expenses", "finance-discount", "warehouse-profit"]
 
 /** One run films one section: each has a company of its own; «Mühasibat uçotu» — the warehouse's company with three months of books; «Merçendayzinq» — merch-film-seed.mjs. */
-export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : lesson === "mtm-merchandising" ? "merch" : "personnel")
+export const sectionOf = (lesson) => (/^(warehouse-.+|invoice-shipment)$/.test(lesson) ? "warehouse" : /^accounting(-.+)?$/.test(lesson) ? "accounting" : /^(finance(-.+)?|invoices)$/.test(lesson) ? "finance" : ["mtm-merchandising", "mtm-setup"].includes(lesson) ? "merch" : "personnel")
 
 /**
  * What a film needs beyond the example of its section: «finance» and «warehouse» — owner-money-film-seed.mjs, the rest —
@@ -28,8 +28,8 @@ export const MORE = { ...Object.fromEntries(OWNER_MONEY.map((lesson) => [lesson,
 /** Lessons that begin before anybody has come: `start` — a company on its first day, `morning` — an ordinary one. */
 export const MORNING = { "personnel-start": "start", "personnel-time": "morning", "personnel-door": "morning" }
 export const EVENING = ["personnel-reports"]
-/** The word the seed takes: a morning, a year with somebody gone and its months of pay approved, or such a year of a company that keeps its books here. */
-export const SEEDS = { ...MORNING, "personnel-analytics": "year", "personnel-wages": "books" }
+/** The word the seed takes: a morning, a year with somebody gone and its months of pay approved, such a year of a company that keeps its books here, or merch-film-seed.mjs's company on its first day. */
+export const SEEDS = { ...MORNING, "personnel-analytics": "year", "personnel-wages": "books", "mtm-setup": "new" }
 /** The state of the example a film begins from (accounting-film-seed.mjs): the first balances are entered on books that have nothing yet. */
 export const stageOf = (lesson) => (sectionOf(lesson) !== "accounting" ? "ready" : ["accounting-start", "accounting-assets", "accounting-no-vat"].includes(lesson) ? "begin" : "books")
 export const BEFORE_NINE = "08:52", MIDDAY = "14:20", AFTER_SIX = "18:20", PER_MACHINE = 5

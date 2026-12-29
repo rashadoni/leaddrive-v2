@@ -316,6 +316,23 @@ describe("who films what", () => {
     }
   })
 
+  // «Modulun qurulması» (2026-12-29): the same company on its first day, made again before the lesson.
+  it("films the setting up of Route & Field on a company that has nothing yet, by the names the screen gives its answers", async () => {
+    const { default: all } = await import("../../video/scenarios/field-setup.mjs")
+    expect(Object.keys(all)).toEqual(["mtm-setup"])
+    expect([sectionOf("mtm-setup"), SEEDS["mtm-setup"], SEEDS["mtm-merchandising" as keyof typeof SEEDS]]).toEqual(["merch", "new", undefined])
+    expect(filmPlan("mtm-merchandising mtm-setup", "az").include.map((one) => one.lessons)).toEqual(["mtm-merchandising mtm-setup"])
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    for (const words of ["startsWith(inputs.lessons, 'mtm-') && 'merch'", "|mtm-merchandising|mtm-setup)$", 'merch-film-seed.mjs ${seed:+"$seed"}']) expect(workflow).toContain(words)
+    // Every button the voice names is one the screen has.
+    const spoken = all["mtm-setup"].scenes.map((scene) => scene.voice)
+    for (const lang of ["az", "ru", "en"] as const) {
+      const { mtmSetup: t, nav } = JSON.parse(readFileSync(`messages/${lang}.json`, "utf8"))
+      const said = spoken.map((one) => one[lang]).join(" ")
+      for (const words of [t.invite.start, t.profile.distributor, t.who.merch, t.watch.close, t.build, t.title, nav.mtmPlanograms, nav.mtmMerch, nav.mtmLeaderboard, nav.mtmSettings]) expect(said, `${lang}: ${words}`).toContain(`«${words}»`)
+    }
+  })
+
   // «Mühasibat uçotu» (2026-12-28): the first balances are entered on books that have nothing, every other film finds three months of them.
   it("films the lessons of the books with the warehouse's company, each from the state it begins from", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
@@ -386,7 +403,7 @@ describe("who films what", () => {
     }
     // Only a morning sets the machine's clock back to a day of its own: the other companies are made at the hour it is.
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"), turned = /if \[\[ (.+?) \]\]; then sudo date/.exec(workflow)![1]
-    for (const [slug, seed] of Object.entries(SEEDS)) { expect(lessons).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
+    for (const [slug, seed] of Object.entries(SEEDS)) { expect([...lessons, "mtm-setup"]).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
   })
 })
 
