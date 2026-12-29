@@ -59,7 +59,9 @@ for (let after = null, turn = 0; turn < 50; turn += 1) {
 }
 
 const group = await api("POST", "/api/v1/warehouse/nomenclature-groups", { name: "Hədiyyə qutuları" });
-const goods = Object.fromEntries(listOf(await api("GET", "/api/v1/warehouse/nomenclature"), "items").map((one) => [one.name, one.id]));
+/** Every item of the company: the list answers one folder at a time. */
+const shelfOf = async () => { const root = await api("GET", "/api/v1/warehouse/nomenclature"), rows = [...root.items]; for (const one of root.folders) rows.push(...(await api("GET", `/api/v1/warehouse/nomenclature?folder=${one.id}`)).items); return rows; };
+const goods = Object.fromEntries((await shelfOf()).map((one) => [one.name, one.id]));
 const item = async (name, erpKind, unit, more = {}) => {
   const made = await api("POST", "/api/v1/warehouse/nomenclature", { erpKind, name, fullName: "", sku: "", folderId: "", unit, vatCode: "", nomenclatureGroupId: "", comment: "", vatRate: "18", ...more });
   goods[name] = (made.item ?? made).id;

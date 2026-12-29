@@ -8,12 +8,15 @@
  * the stand's own routes, as an administrator or as the employee in Time, so the screens show what the product made.
  *
  *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
- *     node scripts/help-video/personnel-film-seed.mjs [start | morning | year]
+ *     node scripts/help-video/personnel-film-seed.mjs [start | morning | year | books]
  *
  * start: the same company on its first day — nobody in it, nothing set. «Haradan başlamalı» goes through its first steps.
  * morning: everybody is there and nobody has come to work yet today — the films where somebody marks the day on the phone.
  * year: the ordinary day, and what «Analitika» compares: somebody left in the autumn, two of one department are away
  *   together in the coming weeks, and the months of pay before this one are approved. Not in the ordinary company: other films count people.
+ *
+ * books: the year of a company that keeps its books here too: «Mühasibat» is on, with an organization and an account, the departments have
+ *   said what they do, and no month of pay is in the books yet («personnel-wages»).
  *
  * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
  * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
@@ -54,8 +57,8 @@ if (OFF.includes(weekday(TODAY))) throw new Error(`${TODAY} is a day off: every 
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
 const MODE = process.argv[2] ?? "day"
-if (!["day", "start", "morning", "year"].includes(MODE)) throw new Error("start, morning, year, or nothing")
-if (["day", "year"].includes(MODE) && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
+if (!["day", "start", "morning", "year", "books"].includes(MODE)) throw new Error("start, morning, year, books, or nothing")
+if (["day", "year", "books"].includes(MODE) && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
 // ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
@@ -94,8 +97,9 @@ const hr = async (path, options) => { const r = await call(`/api/v1/mtm/attendan
 // An earlier run's company steps aside: its history tables refuse to be deleted.
 await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHERE slug = $1`, SLUG)
 const hash = await bcrypt.hash(PASSWORD, 10)
-await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
-  JSON.stringify({ language: "az", timezone: TZ, invoice: MODE === "start" ? { defaultCurrency: "AZN" } : { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
+await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', $4::jsonb, $5::jsonb, $3::jsonb, 100, 1000, now())`, ORG, SLUG,
+  JSON.stringify({ language: "az", timezone: TZ, invoice: MODE === "start" ? { defaultCurrency: "AZN" } : { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }),
+  JSON.stringify(MODE === "books" ? ["crm", "mtm", "accounting"] : ["crm", "mtm"]), JSON.stringify({ crm: true, mtm: true, "route-field": true, ...(MODE === "books" ? { accounting: true } : {}) }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, $5, true, now())`, admin, ORG, LOGIN, hash, LANG)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
@@ -334,7 +338,7 @@ await hr("/leave/orders", { method: "POST", body: { leaveRequestId: rest.id, num
 // A certificate given last week, so the next number is not the first.
 await hr("/certificates", { method: "POST", body: { agentId: id["Orxan Quliyev"], kind: "work", addressee: "səfirlik", number: "4-A", issuedOn: back(5), delivery: "file" } })
 step("papers")
-if (MODE === "year") {
+if (MODE === "year" || MODE === "books") {
   const gone = (await hr("/employees/new", { method: "POST", body: { name: "Samir Quluzadə", phone: "+994500000290", position: "Satış meneceri", hireDate: "2025-03-03", departmentId: departments[DEPARTMENT["Satış"]], teamId: sections["Satış"] } })).agentId
   const [hired] = await rows(`SELECT id FROM workforce_employment_events WHERE "organizationId" = $1 AND "agentId" = $2 ORDER BY "effectiveAt" DESC LIMIT 1`, ORG, gone)
   await hr("/employees/history", { method: "POST", body: { clientRequestId: randomUUID(), agentId: gone, kind: "TERMINATION", date: `${TODAY.slice(0, 4)}-09-17`, previousEventId: hired.id, reason: "Öz istəyi ilə" } })
@@ -349,6 +353,14 @@ if (MODE === "year") {
     await hr("/payroll/approve", { method: "POST", body: { month, seal: (await page()).seal } })
   }
   step("the year")
+}
+if (MODE === "books") {
+  const units = (await hr(`/payroll/books?month=${add(`${TODAY.slice(0, 7)}-01`, -1).slice(0, 7)}`)).units
+  await hr("/payroll/books", { method: "PUT", body: { units: Object.fromEntries(units.map(({ unit }) => [unit, unit === "Kommersiya" ? "sales" : "office"])) } })
+  const made = await call("/api/v1/accounting/legal-entities", { method: "POST", body: { shortName: "Nümunə MMC", fullName: "«Nümunə» Məhdud Məsuliyyətli Cəmiyyəti", name: "Nümunə MMC", prefix: "NM", voen: "1700123461", bankName: "Nümunə Bank ASC", bankAccount: "", address: "Bakı, Nizami küç. 45", phone: "+994 12 555 01 01" } })
+  const entity = made.data?.legalEntity ?? made.data?.organization ?? made.data
+  await call("/api/v1/accounting/bank-accounts", { method: "POST", body: { legalEntityId: entity.id, kind: "settlement", bankName: "Nümunə Bank ASC", accountNumber: "AZ21NABZ00000000137010001944" } })
+  step("the books")
 }
 console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))
 await db.$disconnect()
