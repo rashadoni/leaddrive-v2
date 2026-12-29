@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import type { MtmRouteRecord } from "@/components/mtm/route-types"
 import { resolveWorkCalendarDay, type WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import { formatDate } from "@/lib/format-date"
-import { mtmStatusLabel } from "@/lib/mtm/status-labels"
+import { mtmRouteStatusLabel, mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { isPastMtmCalendarDay } from "@/lib/mtm/calendar-day-tone"
 import { isMtmRouteShortOfPlan, summarizeMtmCalendarDay } from "@/lib/mtm/calendar-day-summary"
 import { MtmWord } from "@/components/mtm/button-word"
@@ -371,7 +371,7 @@ export function MtmRouteCalendar({
                     {route.points?.[0]?.customer?.name ? <span className="mt-0.5 block truncate text-xs opacity-75">{route.points[0].customer.name}</span> : null}
                   </span>
                   <span className="shrink-0 text-right text-xs">
-                    <span className="block font-medium">{mtmStatusLabel(statusT, "route", route.status)}</span>
+                    <span className="block font-medium">{mtmRouteStatusLabel(statusT, route)}</span>
                     {isMtmRouteShortOfPlan(route, selectedDayIsPast) ? (
                       <span data-testid="mtm-route-calendar-route-missed" className="mt-0.5 block font-medium text-amber-700 dark:text-amber-300">{t("weekStopsMissed", { count: route.totalPoints - route.visitedPoints })}</span>
                     ) : (

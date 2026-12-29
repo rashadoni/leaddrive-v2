@@ -56,6 +56,7 @@ type MessageThread = {
   subject?: string | null
   lastMessageAt: string
   participants: Array<{ role: string; agent: Agent }>
+  reading?: { total: number; read: number; unread: string[] } | null
   lastMessage: {
     id: string
     senderName: string
@@ -395,6 +396,9 @@ export default function MtmOperationsPage() {
   }, [activeSection, data])
   const roleLabel = useCallback((role: string) => t(`roles.${operationsRoleKey(role)}`), [t])
   const dateTime = (value: string) => createDateFormatter(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+  /** «Alıcılar: Elnur, Aysel +3» — who it went to, not just how many. */
+  const recipientsLine = (names: string[]) => names.length === 0 ? t("recipientCount", { count: 0 })
+    : t("recipientsNamed", { names: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") })
   const dateOnly = (value: string) => createDateFormatter(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value))
 
   const attention: Array<{ key: string; count: number; label: string; hint: string; icon: typeof BellRing; section: "messages" | "documents" | "hrm" }> = [
@@ -534,7 +538,7 @@ export default function MtmOperationsPage() {
                     <article key={thread.id} className="space-y-3 p-4 first:pt-2 sm:p-5">
                       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Badge variant={thread.type === "BROADCAST" ? "brand" : "outline"}>{thread.type === "BROADCAST" ? t("broadcast") : t("direct")}</Badge><span className="text-xs text-muted-foreground">{dateTime(thread.lastMessageAt)}</span></div><h3 className="mt-2 truncate text-sm font-semibold">{thread.subject || thread.participants.map((participant) => participant.agent.name).join(", ") || t("conversation")}</h3></div></div>
                       <p className="line-clamp-3 text-sm leading-relaxed">{thread.lastMessage?.body || t("attachmentOnly")}</p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{t("recipientCount", { count: thread.participants.length })}</span>{thread.acknowledgement ? <><span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />{t("ackProgress", { acknowledged: thread.acknowledgement.acknowledged, total: thread.acknowledgement.required })}</span><span>{t("readProgress", { read: thread.acknowledgement.read, total: thread.acknowledgement.required })}</span></> : null}</div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="flex min-w-0 items-center gap-1"><Users className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{recipientsLine(thread.participants.map((participant) => participant.agent.name))}</span></span>{thread.acknowledgement ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />{t("ackProgress", { acknowledged: thread.acknowledgement.acknowledged, total: thread.acknowledgement.required })}</span> : null}{thread.reading ? <span className={thread.reading.read < thread.reading.total ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}>{thread.reading.total === 1 ? (thread.reading.read === 1 ? t("readByOne") : t("notReadYet")) : t("readProgress", { read: thread.reading.read, total: thread.reading.total })}{thread.reading.total > 1 && thread.reading.unread.length > 0 && thread.reading.unread.length <= 3 ? ` · ${t("notReadBy", { names: thread.reading.unread.join(", ") })}` : ""}</span> : null}</div>
                     </article>
                   ))}
                   {(data?.threads.length ?? 0) === 0 ? <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground"><MessageSquare className="h-5 w-5" />{t("noMessages")}</div> : null}
