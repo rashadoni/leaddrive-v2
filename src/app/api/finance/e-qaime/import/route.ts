@@ -7,6 +7,7 @@ import {
   eQaimeTotals,
   storedLines,
 } from "@/lib/finance/e-qaime"
+import { signedOnPortal } from "@/lib/finance/e-qaime-send/store"
 
 /**
  * POST — invoices the LeadDrive Chrome extension read from e-Taxes, a batch at
@@ -102,5 +103,7 @@ export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId 
     results.push({ portalId: invoice.portalId, priorSystem: invoice.priorSystem, id: row.id, hasPdf: Boolean(row.pdfFile) })
   }
 
+  // One of these may be ours: written there from an invoice of the CRM and signed.
+  await signedOnPortal(orgId, invoices.filter((invoice) => invoice.direction === "outbox").map((invoice) => invoice.serialNumber))
   return NextResponse.json({ data: results })
 })

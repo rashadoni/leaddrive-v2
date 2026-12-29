@@ -30,13 +30,15 @@ export function Periods({ periods, value, today, onPick }: { periods: readonly s
   return <div role="group" aria-label={t("periods")} className="flex flex-[1_1_300px] flex-wrap gap-2">{periods.map((id) => <Chip key={id} pressed={value === id} testId={`period-${id}`} onClick={() => onPick(id)}>{period(id, today)}</Chip>)}</div>
 }
 
-export function InvoicesView({ data, typed, canWrite, busy, onType, onSide, onPeriod, onMore }: {
+export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, onType, onSide, onPeriod, onMore }: {
   data: EQaimeBoard
   typed: string
   canWrite: boolean
   busy: boolean
+  /** «Göndəriləcək» stands beside the two where the company sends from here. */
+  sendOn?: boolean
   onType: (text: string) => void
-  onSide: (side: "inbox" | "outbox") => void
+  onSide: (side: "inbox" | "outbox" | "send") => void
   onPeriod: (id: string) => void
   onMore: () => void
 }) {
@@ -51,7 +53,7 @@ export function InvoicesView({ data, typed, canWrite, busy, onType, onSide, onPe
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5" aria-busy={busy}>
       <div className="flex flex-wrap items-center gap-2.5">
-        <Side label={t("view.invoices")} value={data.direction} onPick={onSide} options={(["inbox", "outbox"] as const).map((id) => ({ id, label: t(`side.${id}`), count: data.counts[id] }))} />
+        <Side<"inbox" | "outbox" | "send"> label={t("view.invoices")} value={data.direction} onPick={onSide} options={[...(["inbox", "outbox"] as const).map((id) => ({ id, label: t(`side.${id}`), count: data.counts[id] })), ...(sendOn ? [{ id: "send" as const, label: t("side.send") }] : [])]} />
         <Periods periods={data.periods} value={data.period} today={data.today} onPick={onPeriod} />
         <label className={cn(FIELD, "flex items-center gap-2 py-0 focus-within:ring-2 focus-within:ring-ring @[760px]:max-w-[270px]")}>
           <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />

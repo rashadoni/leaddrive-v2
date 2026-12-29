@@ -48,13 +48,14 @@ function base64ToBytes(base64) {
   return bytes
 }
 
-async function openPortal() {
-  await chrome.storage.local.set({ autoSyncUntil: Date.now() + AUTO_SYNC_TTL_MS })
+/** `what`: "auto-sync" reads the invoices once the person has signed in, "auto-send" writes the drafts LeadDrive asked for. */
+async function openPortal(what = "auto-sync") {
+  await chrome.storage.local.set({ [what === "auto-send" ? "autoSendUntil" : "autoSyncUntil"]: Date.now() + AUTO_SYNC_TTL_MS })
   const tabs = await chrome.tabs.query({ url: "https://new.e-taxes.gov.az/*" })
   if (tabs.length) {
     await chrome.tabs.update(tabs[0].id, { active: true })
     await chrome.windows.update(tabs[0].windowId, { focused: true })
-    chrome.tabs.sendMessage(tabs[0].id, { type: "auto-sync" }).catch(() => {})
+    chrome.tabs.sendMessage(tabs[0].id, { type: what }).catch(() => {})
   } else {
     await chrome.tabs.create({ url: PORTAL_HOME })
   }
@@ -73,6 +74,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     openPortal().then(() => reply({ ok: true }), (error) => reply({ ok: false, error: String(error) }))
     return true
   }
+  if (fromLeadDrive && message && message.type === "open-portal-send") {
+    chrome.storage.local.set({ leaddriveOrigin: sender.origin })
+    openPortal("auto-send").then(() => reply({ ok: true }), (error) => reply({ ok: false, error: String(error) }))
+    return true
+  }
+  if (fromLeadDrive && message && message.type === "find-code") {
+    // The classifier answers only a signed-in person, so an open portal tab is asked.
+    chrome.tabs.query({ url: "https://new.e-taxes.gov.az/*" })
+      .then((tabs) => (tabs.length ? chrome.tabs.sendMessage(tabs[0].id, { type: "find-code", text: String(message.text || "").slice(0, 60) }) : { ok: false, reason: "closed" }))
+      .then((answer) => reply(answer || { ok: false, reason: "closed" }), () => reply({ ok: false, reason: "closed" }))
+    return true
+  }
   if (!fromPortal || !message) return false
 
   const json = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
@@ -81,6 +94,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     case "ld-session": pending = leaddrive("/session"); break
     case "ld-known": pending = leaddrive("/known", json(message.body)); break
     case "ld-import": pending = leaddrive("/import", json(message.body)); break
+    case "ld-queue": pending = leaddrive("/send/queue"); break
+    case "ld-said": pending = leaddrive("/send/queue/" + encodeURIComponent(message.id), json(message.body)); break
     case "ld-pdf":
       pending = leaddrive("/" + encodeURIComponent(message.id) + "/pdf", {
         method: "PUT",
@@ -89,12 +104,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       })
       break
     case "ld-open-tab":
-      pending = leaddriveOrigin().then((origin) => chrome.tabs.create({ url: origin + "/finance?tab=e-qaime" })).then(() => ({ ok: true }))
+      pending = leaddriveOrigin().then((origin) => chrome.tabs.create({ url: origin + "/finance/e-qaime" + (message.sent ? "?side=outbox" : "") })).then(() => ({ ok: true }))
       break
     case "take-auto-sync":
-      pending = chrome.storage.local.get("autoSyncUntil").then(({ autoSyncUntil }) => {
-        chrome.storage.local.remove("autoSyncUntil")
-        return { ok: true, json: { autoSync: Number(autoSyncUntil) > Date.now() } }
+      pending = chrome.storage.local.get(["autoSyncUntil", "autoSendUntil"]).then(({ autoSyncUntil, autoSendUntil }) => {
+        chrome.storage.local.remove(["autoSyncUntil", "autoSendUntil"])
+        return { ok: true, json: { autoSync: Number(autoSyncUntil) > Date.now(), autoSend: Number(autoSendUntil) > Date.now() } }
       })
       break
     default:

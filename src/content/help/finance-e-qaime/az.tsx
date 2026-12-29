@@ -40,6 +40,21 @@ export default function FinanceEQaimeHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Hesabdan e-qaimə göndərin">
+        <HelpStep n={1}>
+          <p>Şirkətinizdə bu imkan açıqdırsa, hesabın kartında <HelpKey>E-qaimə göndər</HelpKey> düyməsi var. Bir neçə hesab üçün «E-qaimə» səhifəsində <HelpKey>Göndəriləcək</HelpKey> bölməsini açın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Mallar, məbləğ və ƏDV hesabdan özü keçir. Çatışmayan vergi kodu bir dəfə soruşulur və yadda saxlanır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Portala yüklə</HelpKey> basın və e-Taxes-ə öz şirkətiniz kimi daxil olun.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Genişlənmə portalda qaralama yazır. İmzasız heç nə göndərilmir. Portal qəbul etməsə, səbəbini LeadDrive-da görəcəksiniz.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Portalda, LeadDrive pəncərəsində <HelpKey>İmzala</HelpKey> basın. Dörd rəqəmli kod telefonunuzdakı ilə eynidirsə, PIN2-ni telefonda yazın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">E-qaimənin nömrəsi hesaba yazılır. PIN LeadDrive-a gəlmir. Müştərinin cavabını <HelpKey>Yenilə</HelpKey> gətirir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Qaiməni ödənişə yazın">
         <HelpStep n={1}>
           <p><HelpKey>Ödənişə yaz</HelpKey> basın və nə vaxta qədər ödəyəcəyinizi seçin: <HelpKey>Bu gün</HelpKey>, 15 və ya 30 gün, <HelpKey>Başqa gün</HelpKey>.</p>

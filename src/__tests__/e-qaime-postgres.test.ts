@@ -21,6 +21,8 @@
  *    asked about, and nothing is written meanwhile.
  *  - The list stands by what there is to do; «Ödənişə yaz» with a day makes a payment that can be taken back, a tied bill
  *    is only untied, and the invoice's page knows the price of the last time.
+ *  - An e-qaimə from an invoice: one living draft however many press, the portal's number kept before the draft is written,
+ *    «sent» only once the portal shows it, and closed to a company it is not switched on for.
  *
  * The real handlers run with the real `requireAuth` (role matrix, Finance
  * module gate), the real RLS wrappers and the real Prisma client. Only the
@@ -195,6 +197,7 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     sql(scratch!.adminScratch, migrationGuards())
     // The bill's link exactly as its migration writes it, over what `db push` made of the schema.
     sql(scratch!.adminScratch, `ALTER TABLE "e_qaime_invoices" DROP COLUMN "billId";\n${readFileSync(path.join(ROOT, "prisma/migrations/20270320090000_e_qaime_bill/migration.sql"), "utf8")}`)
+    sql(scratch!.adminScratch, `DROP TABLE "e_qaime_sends", "e_qaime_codes" CASCADE;\n${readFileSync(path.join(ROOT, "prisma/migrations/20270505090000_e_qaime_sends/migration.sql"), "utf8")}`)
     sql(control, `DROP ROLE IF EXISTS "${scratch!.role}"`)
     sql(control, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD '${scratch!.password}' NOSUPERUSER NOBYPASSRLS`)
     sql(scratch!.adminScratch, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"`)
@@ -552,5 +555,138 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     expect(card.prices).toMatchObject([{ product: "Taxta", unit: "m³", before: 90, now: 99, change: 10 }])
     expect(card).toMatchObject({ goods: true, tied: false, sheet: { buyer: "Nümunə MMC", net: 198, total: 233.64, lines: [{ name: "Taxta", price: 99, amount: 198 }] } })
     expect((await page("8014")).prices).toEqual([])
+  })
+
+  describe("an e-qaimə from an invoice", () => {
+    const CLIENT = "1701100021"
+    let send!: typeof import("@/app/api/finance/e-qaime/send/route")
+    let code!: typeof import("@/app/api/finance/e-qaime/send/code/route")
+    let queue!: typeof import("@/app/api/finance/e-qaime/send/queue/route")
+    let said!: typeof import("@/app/api/finance/e-qaime/send/queue/[id]/route")
+    const url = "/api/finance/e-qaime/send"
+    const answer = async (res: Response) => { const body = await res.json(); return { status: res.status, code: body.code, data: body.data } }
+    const cards = async (...ids: string[]) => answer(await send.GET(json("GET", `${url}?ids=${ids.join(",")}`)))
+    const load = async (...invoiceIds: string[]) => answer(await send.POST(json("POST", url, { invoiceIds })))
+    const drop = async (invoiceId: string) => answer(await send.PUT(json("PUT", url, { invoiceId })))
+    const jobs = async () => (await answer(await queue.GET(json("GET", `${url}/queue`)))).data
+    const tell = async (id: string, body: unknown) => answer(await said.POST(json("POST", `${url}/queue/${id}`, body), params(id)))
+    const sends = (invoiceId: string) => bypass(() => app.eQaimeSend.findMany({ where: { invoiceId }, orderBy: { createdAt: "asc" } }))
+    const sale = (id: string, net: number, over: Record<string, unknown> = {}, items: Record<string, unknown>[] = [{ name: "Bannerlərin quraşdırılması", quantity: 1, unitPrice: net, total: net }]) => bypass(() => app.invoice.create({ data: {
+      id, organizationId: ORG, invoiceNumber: `INV-${id}`, title: id, status: "sent", companyId: "co-client", currency: "AZN", includeVat: true, taxRate: 0.18, subtotal: net, taxAmount: Math.round(net * 18) / 100, totalAmount: Math.round(net * 118) / 100, balanceDue: Math.round(net * 118) / 100,
+      items: { create: items as never }, ...over,
+    } as never }))
+    const signed = (serial: string, net: number, over: Record<string, unknown> = {}) => importPost(json("POST", "/api/finance/e-qaime/import", { own, invoices: [outgoing({ portalId: `p-${serial}`, serialNumber: serial, status: "onApproval", issuedAt: new Date().toISOString(), receiver: { voen: CLIENT, name: "Bərəkət Market" }, items: [{ name: "Xidmət", code: "9959121100", quantity: 1, price: net, cost: net, vat18: net }], ...over })] }))
+
+    beforeAll(async () => {
+      send = await import("@/app/api/finance/e-qaime/send/route")
+      code = await import("@/app/api/finance/e-qaime/send/code/route")
+      queue = await import("@/app/api/finance/e-qaime/send/queue/route")
+      said = await import("@/app/api/finance/e-qaime/send/queue/[id]/route")
+      await bypass(async () => {
+        await app.company.create({ data: { id: "co-client", organizationId: ORG, name: "«Bərəkət Market» MMC", voen: CLIENT } })
+        await app.company.create({ data: { id: "co-bare", organizationId: ORG, name: "VÖEN-siz" } })
+        await app.product.create({ data: { id: "pr-banner", organizationId: ORG, name: "Banner", vatCode: "4911109000", unit: "ədəd" } })
+      })
+      await sale("s1", 3400, {}, [{ name: "Bayram bannerləri", productId: "pr-banner", quantity: 24, unitPrice: 125, total: 3000 }, { name: "Bannerlərin quraşdırılması", quantity: 1, unitPrice: 400, total: 400, sortOrder: 1 }])
+    })
+
+    it("is closed until the superadmin switches it on", async () => {
+      signIn("manager")
+      expect(await cards("s1")).toMatchObject({ status: 404, code: "SEND_OFF" })
+      expect(await load("s1")).toMatchObject({ status: 404, code: "SEND_OFF" })
+      await bypass(() => app.organization.update({ where: { id: ORG }, data: { features: ["e_qaime_send"], settings: { invoice: { companyName: "Nümunə MMC", companyVoen: OURS } } } }))
+      expect((await cards("s1")).status).toBe(200)
+    })
+
+    it("asks only for the code the catalogue does not know, remembers it, and says what the draft will be", async () => {
+      const [card] = (await cards("s1")).data.rows
+      expect(card).toMatchObject({ stage: "none", net: 3400, vat: 612, total: 4012, customer: { voen: CLIENT }, gaps: [{ kind: "code", name: "Bannerlərin quraşdırılması" }] })
+      expect(await load("s1")).toMatchObject({ status: 409, code: "NOT_READY" })
+      expect((await code.PUT(json("PUT", `${url}/code`, { name: "Bannerlərin quraşdırılması", code: "99591" }))).status).toBe(400)
+      signIn("viewer")
+      expect((await code.PUT(json("PUT", `${url}/code`, { name: "Bannerlərin quraşdırılması", code: "9959121100" }))).status).toBe(403)
+      signIn("manager")
+      expect((await code.PUT(json("PUT", `${url}/code`, { name: " bannerlərin  QURAŞDIRILMASI", code: "9959121100", codeName: "Montaj" }))).status).toBe(200)
+      expect((await cards("s1")).data.rows[0]).toMatchObject({ gaps: [], lines: [{ code: "4911109000", unitCode: "666", net: 3000 }, { code: "9959121100", unit: "xidmət", net: 400 }] })
+    })
+
+    it("two presses make one; the number is kept first, and only the portal's own list makes it sent", async () => {
+      const pressed = await Promise.all([load("s1"), load("s1")])
+      expect(pressed.map((one) => one.status)).toEqual([200, 200])
+      expect(await sends("s1")).toHaveLength(1)
+      const { own: whose, jobs: [job] } = await jobs()
+      expect([whose.voen, job.state, job.serial]).toEqual([OURS, "ready", null])
+      expect(job.draft).toMatchObject({ receiver: { tin: CLIENT }, items: [{ quantity: 24, pricePerUnit: 125 }, { cost: 400 }] })
+      // A draft without a number cannot be called loaded.
+      await tell(job.id, { step: "loaded", portalId: "d-1" })
+      expect((await sends("s1"))[0].state).toBe("ready")
+      expect((await tell(job.id, { step: "number", serial: "MT261200461377" })).data.serial).toBe("MT261200461377")
+      // The page broke here: the next try is told the number it had.
+      expect((await tell(job.id, { step: "number", serial: "MT261200999999" })).data.serial).toBe("MT261200461377")
+      await tell(job.id, { step: "loaded", portalId: "d-1" })
+      expect((await cards("s1")).data.rows[0]).toMatchObject({ stage: "loaded", serial: "MT261200461377", changed: false })
+      expect((await jobs()).jobs).toMatchObject([{ state: "loaded", portalId: "d-1", draft: {} }])
+      // Corrected after the draft was written: said, not signed blindly.
+      await bypass(() => app.invoice.update({ where: { id: "s1" }, data: { totalAmount: "4000" } }))
+      expect((await cards("s1")).data.rows[0].changed).toBe(true)
+      await bypass(() => app.invoice.update({ where: { id: "s1" }, data: { totalAmount: "4012" } }))
+
+      expect((await signed("MT261200461377", 3400)).status).toBe(200)
+      const [card] = (await cards("s1")).data.rows
+      expect(card).toMatchObject({ stage: "waits", serial: "MT261200461377", eQaimeId: expect.any(String) })
+      expect((await jobs()).jobs).toEqual([])
+      expect(await load("s1")).toMatchObject({ status: 409, code: "ALREADY_SENT" })
+      expect(await drop("s1")).toMatchObject({ status: 409, code: "ALREADY_SENT" })
+      await signed("MT261200461377", 3400, { status: "approved" })
+      expect((await cards("s1")).data.rows[0].stage).toBe("agreed")
+    })
+
+    it("one the customer refused goes again under a new number, once", async () => {
+      await signed("MT261200461377", 3400, { status: "rejected" })
+      expect((await cards("s1")).data.rows[0]).toMatchObject({ stage: "returned", gaps: [] })
+      expect((await Promise.all([load("s1"), load("s1")])).map((one) => one.status)).toEqual([200, 200])
+      expect((await sends("s1")).map((row: { state: string; closedAt: Date | null }) => [row.state, !!row.closedAt])).toEqual([["sent", true], ["ready", false]])
+      expect(await drop("s1")).toMatchObject({ status: 200, data: { draftLeft: false } })
+      expect((await cards("s1")).data.rows[0].stage).toBe("none")
+    })
+
+    it("a refusal of the portal is kept in its words; a dropped draft signed there all the same is sent", async () => {
+      await sale("s2", 500)
+      await load("s2")
+      const [job] = (await jobs()).jobs
+      await tell(job.id, { step: "refused", reason: "Malın kodu düzgün deyil" })
+      expect((await cards("s2")).data.rows[0]).toMatchObject({ stage: "refused", refusal: "Malın kodu düzgün deyil", serial: null })
+      await load("s2")
+      const [again] = (await jobs()).jobs
+      await tell(again.id, { step: "number", serial: "MT261200461390" })
+      await tell(again.id, { step: "loaded", portalId: "d-2" })
+      expect((await drop("s2")).data.draftLeft).toBe(true)
+      await signed("MT261200461390", 500)
+      expect((await cards("s2")).data.rows[0]).toMatchObject({ stage: "waits", serial: "MT261200461390" })
+    })
+
+    it("the list holds what has no e-qaimə: not one written on the portal by hand, not a draft, not another currency", async () => {
+      await sale("s3", 700)
+      await sale("s4", 900)
+      await sale("s5", 100, { status: "draft" })
+      await sale("s6", 100, { currency: "USD" })
+      await sale("s7", 60, { companyId: "co-bare" })
+      await signed("MT261200461400", 900)
+      const { data } = await answer(await send.GET(json("GET", url)))
+      expect(Object.fromEntries(data.rows.map((row: { id: string; gaps: { kind: string }[] }) => [row.id, row.gaps.map((gap) => gap.kind)]))).toEqual({ s1: [], s3: [], s7: ["voen"] })
+    })
+
+    it("another organization reaches none of it, and the table itself keeps one living row an invoice", async () => {
+      await load("s3")
+      const [mine] = await sends("s3")
+      await bypass(() => app.organization.update({ where: { id: OTHER }, data: { features: ["e_qaime_send"] } }))
+      signIn("manager", OTHER)
+      expect(await cards("s3")).toMatchObject({ status: 404, code: "INVOICE_NOT_FOUND" })
+      expect((await jobs()).jobs).toEqual([])
+      expect(await tell(mine.id, { step: "number", serial: "MT261200000001" })).toMatchObject({ status: 404 })
+      signIn("manager")
+      await expect(bypass(() => app.eQaimeSend.create({ data: { organizationId: ORG, invoiceId: "s3", ownVoen: OURS, total: 1 } }))).rejects.toThrow()
+      await expect(bypass(() => app.eQaimeSend.update({ where: { id: mine.id }, data: { state: "loaded" } }))).rejects.toThrow()
+    })
   })
 })

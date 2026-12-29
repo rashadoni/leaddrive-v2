@@ -447,6 +447,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", searchKeys: ["financeFormer"], group: "Finance", permissionScope: "finance" },
   // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
   { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
+  // An e-qaimə from an invoice (owner 2026-12-29, docs/mockups/e-qaime-send): off until the first one is signed on the live portal.
+  { module: "finance", feature: "e_qaime_send", href: "/finance/e-qaime/send", icon: ReceiptText, tKey: "eqaimeSend", group: "Finance", permissionScope: "finance", partOf: "/finance/e-qaime" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability", menuHidden: true },
   { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance", menuHidden: true },
   // ── Signatures & Requests ────────────────────────────────────────────────

@@ -342,6 +342,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   finance_pay: "surface",
   // «E-qaimə»: the invoices of the tax portal by what there is to do with them, not rows to list by a status of ours.
   "finance_e-qaime": "surface",
+  // Sales without an e-qaimə and the steps to send one, behind the tenant's own switch.
+  "finance_e-qaime_send": "surface",
   // «Pul proqnozu»: thirteen weeks counted ahead, no records of its own.
   finance_forecast: "surface",
   reports_products: "surface",
