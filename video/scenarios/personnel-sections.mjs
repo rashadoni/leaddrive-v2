@@ -167,6 +167,12 @@ export default {
         "Find an employee by name, position or phone, or choose a department. The «Card» button opens everything about them: the personal file, the contract, leave and documents. The card has a lesson of its own."),
         do: async (p, l, h) => { await centre(p, "#employee-search"); await h.fill(["#employee-search"], "Rauf"); await h.holdUntil(0.5); await h.hover([`${tid("employee-row")} a`]); } },
       { voice: v(
+        "«Şəxsi işlər» — kimin sənədi, ünvanı və ya hesabı çatmır. Onları əməkdaşlar telefonda özləri doldurur, siz yalnız yoxlayırsınız. Bunun da ayrıca dərsi var.",
+        "«Личные дела» — у кого не хватает документа, адреса или счёта. Их сотрудники заполняют сами в телефоне, вы только проверяете. Об этом тоже есть отдельный урок.",
+        "«Personal files» shows whose document, address or account is missing. Employees fill these in themselves on the phone, and you only check. That has a lesson of its own too."),
+        route: `${BASE}/people?tab=files`, ready: [tid("files-title")],
+        do: async (p, l, h) => { await h.hover([tid("files-title")]); await h.holdUntil(0.4); await show(p, h, tid("files-ask-all")); await h.holdUntil(0.7); await show(p, h, `${tid("files-not-asked")} li`); } },
+      { voice: v(
         "«Filiallar» — ofislərin ünvanı və radiusu. Əməkdaş girişdəki QR-kodu skan edəndə proqram bilir ki, o, həqiqətən bu filialdadır. İkinci bölmədə hər kəsin əsas filialı seçilir.",
         "«Филиалы» — адреса офисов и радиус вокруг них. Когда сотрудник сканирует QR-код на входе, программа знает, что он действительно в этом филиале. Во второй вкладке каждому выбирают основной филиал.",
         "«Branches» are the offices' addresses and the radius around them. When an employee scans the QR code at the entrance, the program knows they really are at that branch. The second tab sets everyone's primary branch."),
