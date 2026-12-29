@@ -40,6 +40,21 @@ export default function FinanceEQaimeHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Send an e-qaimə from an invoice">
+        <HelpStep n={1}>
+          <p>If this is open for your company, the card of an invoice has the button <HelpKey>Send an e-qaimə</HelpKey>. For several invoices open <HelpKey>To send</HelpKey> on the E-qaimə page.</p>
+          <HelpCallout kind="see" label="What you will see">Goods, sums and VAT come from the invoice. A missing tax code is asked once and remembered.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Press <HelpKey>Upload to the portal</HelpKey> and sign in to e-Taxes as your own company.</p>
+          <HelpCallout kind="see" label="What you will see">The extension writes a draft on the portal. Nothing goes without a signature. If the portal refuses, the reason is in LeadDrive.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>On the portal, in the LeadDrive window, press <HelpKey>Sign</HelpKey>. If the four-digit code matches the one in your phone, type PIN2 there.</p>
+          <HelpCallout kind="see" label="What you will see">The number of the e-qaimə goes to the invoice. The PIN never reaches LeadDrive. <HelpKey>Refresh</HelpKey> brings the customer’s answer.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Write an invoice to payments">
         <HelpStep n={1}>
           <p>Press <HelpKey>To payments</HelpKey> and choose the day to pay by: <HelpKey>Today</HelpKey>, in 15 or 30 days, <HelpKey>Another day</HelpKey>.</p>

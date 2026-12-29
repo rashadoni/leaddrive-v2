@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { AdvanceStrip } from "@/components/finance/bank/advance-strip"
+import { EQaimeStrip } from "@/components/finance/e-qaime/send/strip"
 import { InvoiceProtocolCheck } from "@/components/contracts/invoice-protocol-check"
 import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
@@ -143,6 +144,8 @@ export function InvoiceCard() {
       <CardHero invoice={invoice} state={state} stands={stands} answer={answer} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
 
       {invoice.advance && owes && !inBooks && <AdvanceStrip advance={invoice.advance} kind="invoice" id={invoice.id} owed={invoice.balanceDue} draft={state.group === "draft"} canUse={canWrite} onUsed={again} />}
+
+      <EQaimeStrip invoice={invoice} />
 
       {/* The books know both: what came for it and what was shipped (ERP card 036); without them — the shipment alone. */}
       {books.data ? <InvoiceBooks invoiceId={invoice.id} books={books.data} state={invoice.status} onChanged={() => { void read(); void books.read() }} /> : books.without && <InvoiceShipment invoiceId={invoice.id} />}

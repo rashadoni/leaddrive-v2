@@ -15,12 +15,14 @@ import { Button } from "@/components/ui/button"
 import { periodDays } from "@/lib/finance/e-qaime-analysis"
 import { isOlderExtension } from "@/lib/finance/e-qaime-extension"
 import { eQaimeQuery, useEQaimeBoard, useFinanceAccess } from "@/lib/finance/hooks"
+import { useSendOn } from "@/lib/finance/e-qaime-send/hooks"
 import { cn } from "@/lib/utils"
 import { ChecksView } from "./checks-view"
 import { FirstDay, InstallSteps, OldExtension } from "./first-day"
 import { EQaimeHero } from "./hero"
-import { InvoicesView } from "./invoices-view"
+import { InvoicesView, Side } from "./invoices-view"
 import { E_QAIME_PATH, readPortal, useEQaimeWords, useExtensionVersion } from "./kit"
+import { ToSendView } from "./send/list"
 import { SumsView } from "./sums-view"
 
 const VIEWS = ["invoices", "checks", "sums"] as const
@@ -43,6 +45,8 @@ export function EQaimeBoardPage() {
   const asked = params?.get("view")
   const view: View = VIEWS.find((one) => one === asked) ?? "invoices"
   const direction = params?.get("side") === "outbox" ? "outbox" as const : "inbox" as const
+  const sendOn = useSendOn()
+  const sending = sendOn && view === "invoices" && params?.get("side") === "send"
   const own = params?.get("own") ?? null
   const period = params?.get("period") ?? null
   const { data, isError, isFetching, refetch } = useEQaimeBoard({ direction, period, own, q: search, limit })
@@ -53,7 +57,7 @@ export function EQaimeBoardPage() {
     setLimit(STEP)
     window.history.pushState(null, "", `${E_QAIME_PATH}${query.size > 0 ? `?${query}` : ""}`)
   }, [])
-  const side = (id: "inbox" | "outbox") => go({ view: null, side: id === "outbox" ? id : null })
+  const side = (id: "inbox" | "outbox" | "send") => go({ view: null, side: id === "inbox" ? null : id })
   const forget = () => { setTyped(""); setSearch("") }
   const refresh = () => (installed ? readPortal() : setInstall(true))
   const month = period ?? data?.month.id ?? ""
@@ -80,8 +84,13 @@ export function EQaimeBoardPage() {
       {!data && !isError && <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-64 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>}
 
       {data && canWrite && version && isOlderExtension(version) && <OldExtension version={version} />}
-      {first && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
-      {data && !first && <>
+      {/* Sales can be sent before anything was read from the portal. */}
+      {sending && <>
+        <Side label={t("view.invoices")} value="send" onPick={side} options={(["inbox", "outbox", "send"] as const).map((id) => ({ id, label: t(`side.${id}`), count: id === "send" ? undefined : data?.counts[id] }))} />
+        <ToSendView canWrite={canWrite} />
+      </>}
+      {first && !sending && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
+      {data && !first && !sending && <>
         <EQaimeHero data={data} canWrite={canWrite} onSide={(id) => { forget(); go({ view: null, period: null, side: id === "outbox" ? id : null }) }} onChecks={() => go({ view: "checks" })} onRefresh={refresh} />
         {install && !installed && <InstallSteps onClose={() => setInstall(false)} />}
         <div className="flex flex-wrap items-center gap-3">
@@ -101,7 +110,7 @@ export function EQaimeBoardPage() {
         </div>
         {view === "checks" ? <ChecksView own={own} canWrite={canWrite} at={params?.get("voen") ?? null} />
           : view === "sums" ? <SumsView own={own} period={month} periods={data.periods} today={data.today} side={direction === "outbox" ? "sold" : "bought"} onSide={(what) => go({ side: what === "sold" ? "outbox" : null })} onPeriod={(id) => go({ period: id === data.month.id ? null : id })} />
-          : <InvoicesView data={data} typed={typed} canWrite={canWrite} busy={isFetching} onType={setTyped} onSide={side} onPeriod={(id) => { forget(); go({ period: id === data.month.id ? null : id }) }} onMore={() => setLimit(limit + 100)} />}
+          : <InvoicesView data={data} typed={typed} canWrite={canWrite} busy={isFetching} sendOn={sendOn} onType={setTyped} onSide={side} onPeriod={(id) => { forget(); go({ period: id === data.month.id ? null : id }) }} onMore={() => setLimit(limit + 100)} />}
       </>}
     </div>
   )

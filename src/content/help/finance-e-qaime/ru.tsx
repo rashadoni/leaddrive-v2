@@ -40,6 +40,21 @@ export default function FinanceEQaimeHelpRu() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Отправьте e-qaimə из счёта">
+        <HelpStep n={1}>
+          <p>Если эта возможность открыта вашей компании, на карточке счёта есть кнопка <HelpKey>Отправить e-qaimə</HelpKey>. Для нескольких счетов откройте на странице «E-qaimə» раздел <HelpKey>К отправке</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Товары, сумма и НДС переходят из счёта сами. Недостающий налоговый код спрашивают один раз и запоминают.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Нажмите <HelpKey>Загрузить на портал</HelpKey> и войдите в e-Taxes как своя компания.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Расширение записывает на портал черновик. Без подписи ничего не уходит. Если портал не примет, причина будет в LeadDrive.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>На портале, в окне LeadDrive, нажмите <HelpKey>Подписать</HelpKey>. Если код из четырёх цифр совпал с кодом в телефоне, введите там PIN2.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Номер e-qaimə встаёт в счёт. PIN в LeadDrive не попадает. Ответ клиента принесёт <HelpKey>Обновить</HelpKey>.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Запишите накладную в платежи">
         <HelpStep n={1}>
           <p>Нажмите <HelpKey>В платежи</HelpKey> и выберите, до какого дня заплатить: <HelpKey>Сегодня</HelpKey>, через 15 или 30 дней, <HelpKey>Другой день</HelpKey>.</p>

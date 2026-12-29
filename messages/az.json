@@ -534,6 +534,7 @@
     "warehouseOpeningStock": "Başlanğıcda anbarda olan mal, Excel-dən də",
     "loyaltyCampaigns": "QR, qəbz və hədiyyələr",
     "setupHelper": "Bir neçə qısa addımla şirkət məlumatları, ƏDV, bank hesabı və kanallar",
+    "eqaimeSend": "Hesabdan e-qaimə: qaralama portala özü yazılır, imzanı siz qoyursunuz",
     "vatDeclaration": "Hər ay büdcəyə nə qədər ƏDV ödəniləcək və bəyannamənin sətirləri",
     "requests": "Məzuniyyət, xərc, satınalma və başqa sorğular",
     "salesFields": "Sövdələşmə və lidlərin öz sahələri",
@@ -1046,6 +1047,7 @@
     "warehouseOpeningStock": "Qalıqların daxil edilməsi",
     "loyaltyCampaigns": "Kampaniyalar",
     "setupHelper": "Quraşdırma köməkçisi",
+    "eqaimeSend": "E-qaimə göndərmək",
     "vatDeclaration": "ƏDV bəyannaməsi",
     "pharmacyPhoneOrdersFormer": "Telefon sifarişləri",
     "requestsBadge": "Sizin qərarınızı gözləyir: {count}",
@@ -25397,7 +25399,7 @@
     "pExt_l2": "Qaimələri ona aid etmək üçün portala daxil olmuş şirkətin VÖEN-i və adı. Portala fərdi sahibkar daxil olubsa, ad olaraq onun adı götürülür.",
     "pExt_l3": "Portala giriş icazəsi yalnız istifadəçinin brauzerində, portalın özünə sorğular üçün istifadə olunur və heç vaxt LeadDrive-a və ya üçüncü şəxslərə ötürülmür. Genişlənmə şifrələri və ASAN İmza məlumatlarını almır.",
     "pExt_l4": "Məlumatlar yalnız LeadDrive-a (*.leaddrivecrm.org ünvanları) istifadəçinin LeadDrive sessiyası ilə ötürülür — reklam, analitika və ya digər xidmətlərə yox. Genişlənmə brauzer tarixçəsini və digər saytların məlumatlarını toplamır.",
-    "pExt_note": "LeadDrive-da qaimə-fakturalar müştərinin iş sahəsində saxlanılır, «Maliyyə» modulunun rollarına açıqdır və 7-ci bölmənin qaydaları ilə silinir. Genişlənməni istənilən vaxt chrome://extensions səhifəsində silmək olar; artıq ötürülmüş qaimələr müştəri onları silənə qədər LeadDrive-da qalır. Genişlənmənin məlumatlardan istifadəsi Chrome Web Store-un istifadəçi məlumatları siyasətinə, o cümlədən məhdud istifadə (Limited Use) tələblərinə uyğundur.",
+    "pExt_note": "LeadDrive-da qaimə-fakturalar müştərinin iş sahəsində saxlanılır, «Maliyyə» modulunun rollarına açıqdır və 7-ci bölmənin qaydaları ilə silinir. Genişlənməni istənilən vaxt chrome://extensions səhifəsində silmək olar; artıq ötürülmüş qaimələr müştəri onları silənə qədər LeadDrive-da qalır. Genişlənmənin məlumatlardan istifadəsi Chrome Web Store-un istifadəçi məlumatları siyasətinə, o cümlədən məhdud istifadə (Limited Use) tələblərinə uyğundur. Genişlənmə həmçinin istifadəçinin LeadDrive-da seçdiyi hesabları onun adından portala qaralama kimi yazır və «İmzala» basılanda portaldan ASAN İmza sorğusu istəyir; imzanı istifadəçi öz telefonunda qoyur.",
     "s10": "11. Əlaqə",
     "p10": "Məxfilik ilə bağlı suallarınız üçün bizimlə əlaqə saxlayın:",
     "p5_l1": "Contabo GmbH — Fransadakı qeydiyyatdan keçmiş serverdə production hostinqi: CRM qeydləri, Meta mesajları və əlavələr. Aktiv məlumatlar workspace-in həyat dövrünə uyğundur; təsdiqlənmiş silinmə sorğuları 30 gün ərzində tamamlanır",
@@ -64143,6 +64145,199 @@
       "NOTHING_READ": "Faylda hesab tapılmadı. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq."
     }
   },
+  "eqaimeSend": {
+    "off": "Bu səhifə sizin şirkətdə açıq deyil.",
+    "again": "Yenidən",
+    "loading": "Yüklənir",
+    "invoice": "Hesab {number}",
+    "title": "{count, plural, one {Hesabdan e-qaimə} other {# hesabdan e-qaimə}}",
+    "way": "E-qaimənin yolu",
+    "step": {
+      "check": "Yoxla",
+      "load": "Portala yüklə",
+      "sign": "İmzala",
+      "done": "Göndərildi"
+    },
+    "stepText": {
+      "check": "hamısı yerindədirmi",
+      "load": "özü gedir",
+      "sign": "telefonunuzda",
+      "done": "nömrə hesaba yazılır"
+    },
+    "check": {
+      "ready": "Hər şey yerindədir",
+      "missing": "{count, plural, one {Bir cavab çatmır} other {# cavab çatmır}}",
+      "portalSaid": "Portal {number} hesabını qəbul etmədi, heç nə göndərilməyib. Onun cavabı:",
+      "own": "Sizin ad və VÖEN",
+      "customer": "{count, plural, one {Müştərinin VÖEN-i} other {Müştərilərin VÖEN-i}}",
+      "customers": "{count} hesabın hamısında var",
+      "sum": "Məbləğ hesabla eynidir",
+      "sumText": "{sum}, ƏDV {vat}",
+      "load": "Portala yüklə",
+      "nothingYet": "Hələ heç nə göndərilmir: imzanı siz qoyacaqsınız."
+    },
+    "gap": {
+      "own": "Şirkətinizin VÖEN-i yazılmayıb",
+      "voen": "Müştərinin VÖEN-i yoxdur",
+      "self": "Müştəri sizin şirkətdir",
+      "currency": "Hesab manatla deyil",
+      "rate": "ƏDV dərəcəsi 18% deyil",
+      "sum": "Sətirlərin cəmi hesabla düz gəlmir",
+      "lines": "Hesabda satır natamamdır",
+      "status": "Hesab müştəriyə göndərilməyib"
+    },
+    "gapText": {
+      "own": "E-qaimə sizin adınızdan yazılır.",
+      "voen": "Onsuz portal qaiməni qəbul etmir. 10 rəqəmi şirkətin kartında yazın.",
+      "self": "Özünüzə e-qaimə göndərmək olmur.",
+      "currency": "E-qaimə yalnız manatla yazılır.",
+      "rate": "Buradan yalnız 18% ƏDV-li və ƏDV-siz satış göndərilir.",
+      "sum": "Hesabı açıb saxlayın, məbləğlər yenidən hesablanacaq.",
+      "lines": "Hər sətirdə ad, say və qiymət olmalıdır.",
+      "status": "Qaralama və ləğv edilmiş hesabdan e-qaimə yazılmır."
+    },
+    "gapShort": {
+      "own": "VÖEN-iniz yoxdur",
+      "voen": "Müştərinin VÖEN-i yoxdur",
+      "self": "Müştəri sizsiniz",
+      "currency": "Manatla deyil",
+      "rate": "ƏDV 18% deyil",
+      "sum": "Cəm düz gəlmir",
+      "lines": "Sətir natamamdır",
+      "status": "Göndərilməyib",
+      "code": "Vergi kodu lazımdır"
+    },
+    "gapAct": {
+      "own": "Rekvizitləri aç",
+      "voen": "Şirkətin kartını aç",
+      "invoice": "Hesabı düzəlt",
+      "books": "«Mühasibat»da aç"
+    },
+    "code": {
+      "ask": "«{name}» üçün vergi kodu",
+      "hints": "Əvvəlki e-qaimələrinizdə bunlar yazılıb. Seçdiyinizi yadda saxlayacağıq.",
+      "found": "Vergi təsnifatından. Seçdiyinizi yadda saxlayacağıq.",
+      "how": "Sözlə axtarın və ya 10 rəqəmi yazın. Bir dəfə soruşuruq.",
+      "search": "Məsələn: montaj",
+      "find": "Axtar",
+      "take": "Yadda saxla",
+      "short": "Ən azı 3 hərf və ya 10 rəqəm yazın.",
+      "closed": "Axtarış üçün e-Taxes-i yan vərəqdə açıb daxil olun. Kodu bilirsinizsə, 10 rəqəmi yazın.",
+      "noExtension": "Axtarış LeadDrive genişlənməsi ilə işləyir. Kodu bilirsinizsə, 10 rəqəmi yazın.",
+      "failed": "Portal cavab vermədi. Bir az sonra yenidən yoxlayın.",
+      "nothing": "Bu sözlə heç nə tapılmadı. Başqa söz yoxlayın."
+    },
+    "install": {
+      "none": "Portala LeadDrive genişlənməsi yazır, bu brauzerdə isə yoxdur.",
+      "old": "Genişlənmə köhnədir: qaralama yaza bilmir. Yenisini quraşdırın."
+    },
+    "portal": {
+      "enter": "e-Taxes-ə daxil olun",
+      "loading": "Portala yazılır",
+      "sign": "Portal qəbul etdi, imzanız qalıb",
+      "changed": "{number} hesabı qaralamadan sonra dəyişib. «Göndərmə» basın, portaldakı qaralamanı silin və yenidən yükləyin.",
+      "watching": "Bu səhifə özü yenilənir.",
+      "open": "e-Taxes-i aç",
+      "drop": "Göndərmə",
+      "dropped": "Göndərilməyəcək",
+      "droppedLeft": "Göndərilməyəcək. Portalda qaralama qalıb, onu orada silin."
+    },
+    "point": {
+      "enter": "«{name}» kimi daxil olun",
+      "self": "Qaralama özü yazılacaq",
+      "wait": "Portal onu yoxlayacaq",
+      "press": "Portalda «İmzala» basın",
+      "code": "Kodları tutuşdurun",
+      "pin": "PIN2-ni telefonda yazın"
+    },
+    "pointText": {
+      "enter": "VÖEN {voen}. Başqa şirkət açıqdırsa, heç nə yazılmır.",
+      "self": "Aşağı sağda LeadDrive pəncərəsi görünəcək. Bağlamayın.",
+      "wait": "Səhv varsa, səbəbi burada yazılacaq.",
+      "press": "Düymə LeadDrive pəncərəsindədir, aşağı sağda.",
+      "code": "Portaldakı dörd rəqəm telefondakı ilə eyni olmalıdır.",
+      "pin": "PIN yalnız telefonda yazılır, LeadDrive onu görmür."
+    },
+    "done": {
+      "title": "{count, plural, one {E-qaimə göndərildi} other {# e-qaimə göndərildi}}",
+      "number": "Nömrəsi hesaba yazıldı:",
+      "numbers": "Hər nömrə öz hesabına yazıldı.",
+      "turn": "İndi müştərinin növbəsidir",
+      "turnText": "Portalda təsdiq və ya imtina edəcək.",
+      "answer": "Cavabı «Yenilə» gətirir",
+      "answerText": "E-qaimə səhifəsində basın.",
+      "toInvoice": "Hesaba qayıt",
+      "toList": "Siyahıya qayıt"
+    },
+    "sheet": {
+      "name": "E-qaimədə nə yazılacaq",
+      "noNumber": "Nömrəni portal verəcək",
+      "from": "Kimdən",
+      "to": "Kimə",
+      "what": "Mal və ya xidmət",
+      "net": "ƏDV-siz",
+      "code": "kod {code}",
+      "noCode": "Kod seçilməyib",
+      "vat": "ƏDV",
+      "total": "Cəmi",
+      "day": "Tarixi imza günüdür."
+    },
+    "pile": "{count} qaimə birlikdə",
+    "list": {
+      "name": "Göndəriləcək",
+      "head": "{count, plural, =0 {Bütün hesabların e-qaiməsi var} other {# hesab e-qaiməsiz qalıb}}",
+      "none": "Son 60 günün hesablarına baxılıb.",
+      "picked": "Seçilib: {count}, cəmi {sum}. Bir imza ilə gedəcək.",
+      "pick": "Göndərmək üçün aşağıdan hesab seçin.",
+      "send": "Seçilmiş {count} hesabı göndər",
+      "group": {
+        "portal": "Portalda davam edir",
+        "ready": "Göndərməyə hazır",
+        "asks": "Bir cavab lazımdır"
+      },
+      "groupSum": "{count} hesab, {sum}",
+      "take": "Seç: {name}",
+      "noCustomer": "Müştəri yazılmayıb",
+      "loaded": "İmza gözləyir",
+      "loading": "Portala yazılır",
+      "refused": "Portal qəbul etmədi",
+      "returned": "Müştəri imtina edib",
+      "ready": "Hazırdır",
+      "fill": "Cavab ver",
+      "goOn": "Davam et",
+      "alone": "Tək göndər",
+      "more": "Hesablar çoxdur: burada son 300 hesab göstərilir."
+    },
+    "strip": {
+      "none": "E-qaiməsi hələ yoxdur",
+      "ready": "E-qaimə portala yazılmağı gözləyir",
+      "loading": "E-qaimə portala yazılır",
+      "loaded": "E-qaimə imzanızı gözləyir",
+      "refused": "Portal e-qaiməni qəbul etmədi",
+      "returned": "Müştəri e-qaimədən imtina edib",
+      "waits": "E-qaimə müştəridədir, təsdiq gözləyir",
+      "agreed": "Müştəri e-qaiməni təsdiqləyib",
+      "open": "E-qaiməni aç",
+      "send": "E-qaimə göndər",
+      "goOn": "Davam et"
+    },
+    "stripText": {
+      "none": "Mallar, məbləğ və ƏDV hesabdan özü keçəcək.",
+      "ready": "Portala daxil olub davam edin.",
+      "loading": "Bir az çəkir.",
+      "loaded": "Qaralama portaldadır, imzasız getmir.",
+      "refused": "Səbəbi açanda görəcəksiniz.",
+      "returned": "Hesabı düzəldin və yenisini göndərin."
+    },
+    "refused": {
+      "other": "Alınmadı. Yenidən yoxlayın.",
+      "SEND_OFF": "Bu imkan sizin şirkətdə açıq deyil.",
+      "INVOICE_NOT_FOUND": "Hesab tapılmadı.",
+      "NOT_READY": "Hesablardan birində nəsə çatmır. Səhifəni yeniləyin.",
+      "ALREADY_SENT": "Bu hesabın e-qaiməsi artıq göndərilib.",
+      "INVOICE_IN_BOOKS": "Bu satışın uçotu «Mühasibat»da aparılır, e-qaiməsi oradan göndərilir"
+    }
+  },
   "eqaimeBoard": {
     "back": "Maliyyə",
     "title": "E-qaimə",
@@ -64174,7 +64369,8 @@
     },
     "side": {
       "inbox": "Gələnlər",
-      "outbox": "Göndərilənlər"
+      "outbox": "Göndərilənlər",
+      "send": "Göndəriləcək"
     },
     "act": {
       "portal": "e-Taxes-də aç",

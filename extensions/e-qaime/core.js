@@ -28,6 +28,14 @@
   const API = PORTAL + "/api/po/invoice/public/v2"
   const RENEW_URL = PORTAL + "/api/po/auth/public/v1/renew"
   const TOKEN_KEY = "aztax-jwt"
+  const INVOICES_V1 = PORTAL + "/api/po/invoice/public/v1"
+  /** What the portal's own «copy» of an invoice does (its page code, 2026-12-29): takes a number, writes a draft with it. */
+  const NUMBER_URL = INVOICES_V1 + "/generateSerialNumber/defaultInvoice"
+  const DRAFT_URL = API + "/invoice"
+  const DRAFTS_URL = INVOICES_V1 + "/invoice/find.draft"
+  /** One request for a list of drafts: the person confirms them all with one PIN2 in their own phone. */
+  const SIGN_URL = INVOICES_V1 + "/invoice/sign/withAsanImza"
+  const CODES_URL = PORTAL + "/api/po/dictionary/public/v1/productGroups/find"
   const PAGE_SIZE = 50
   const OFFSET_LIMIT = 10000
   /** The portal's own list asks for these; "canceled" and "deleted" are added so that a cancellation reaches LeadDrive too. */
@@ -224,6 +232,32 @@
     return { from: ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: ymd(now) }
   }
 
+  // ─── Writing a draft and asking for the signature ─────────────────────────
+  const serialText = (value) => { const text = String(value || "").trim().toUpperCase(); return /^[A-Z]{2}[0-9A-Z]{6,20}$/.test(text) ? text : null }
+  const numberOf = (answer) => serialText(answer && answer.serialNumber)
+  const draftBody = (draft, serial) => Object.assign({}, draft, { serialNumber: serial })
+  const draftIdOf = (answer) => (answer && answer.id != null && String(answer.id) ? String(answer.id) : null)
+  const signBody = (ids) => ({ type: "send", invoiceIds: ids })
+  /** The four digits the phone shows too. */
+  const signCodeOf = (answer) => { const text = String((answer && answer.verificationCode) || "").trim(); return /^\d{4}$/.test(text) ? text : null }
+  /** The portal answers a refusal in three languages; what is not an answer in words is told by its number. */
+  function refusalOf(status, answer, language) {
+    const said = answer && answer.message
+    const text = typeof said === "string" ? said : said && (said[language] || said.az || said.ru || said.en)
+    return String(text || "HTTP " + status).trim().slice(0, 1000)
+  }
+  /** The search of one signed invoice by its number, over the last days. */
+  function searchByNumber(direction, serial, today) {
+    const end = today || new Date()
+    const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 3)
+    return Object.assign(searchBody(direction, { from: ymd(start), to: ymd(end) }, 0), { serialNumber: [serial] })
+  }
+  const withNumber = (answer, serial) => listOf(answer).find((one) => one && serialText(one.serialNumber) === serial) || null
+  /** What the classifier found: [{ code, name, type }]. */
+  const codesOf = (answer) => ((answer && answer.groups) || [])
+    .map((group) => ({ code: String((group && group.code) || ""), type: (group && group.type) || null, name: String((group && group.name && (group.name.az || group.name.en)) || "").slice(0, 400) }))
+    .filter((group) => /^\d{10}$/.test(group.code)).slice(0, 12)
+
   function bytesToBase64(bytes) {
     let binary = ""
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
@@ -234,5 +268,7 @@
     PORTAL, API, RENEW_URL, TOKEN_KEY, PAGE_SIZE, OFFSET_LIMIT, FIRST_DAY, STATUSES, KINDS, ownCompany,
     parseDay, ymd, portalDate, monthChunks, dayChunks, searchBody, listOf, totalOf,
     tokenClaims, isoOf, importInvoice, plan, defaultPeriod, bytesToBase64,
+    NUMBER_URL, DRAFT_URL, DRAFTS_URL, SIGN_URL, CODES_URL,
+    numberOf, draftBody, draftIdOf, signBody, signCodeOf, refusalOf, searchByNumber, withNumber, codesOf,
   }
 })

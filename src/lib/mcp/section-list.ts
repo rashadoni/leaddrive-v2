@@ -276,6 +276,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["finance/funds", "Funds and their balances", () => import("@/app/api/finance/funds/route"), { outsideV1: true }],
     ["finance/vat", "VAT for a month; month is YYYY-MM, answers only where VAT is kept", () => import("@/app/api/finance/vat/route"), { filters: "month own", outsideV1: true }],
     ["finance/e-qaime", "E-invoices (e-qaimə) by what there is to do: wait for our answer, not in payments, done; direction: inbox or outbox, period: 2026-12 or 2026, q: company, VÖEN or number", () => import("@/app/api/finance/e-qaime/route"), { filters: "direction period q own", outsideV1: true }],
+    ["finance/e-qaime/send", "Sales without an e-invoice (e-qaimə) and what each lacks; ids: invoices picked, with what their e-invoice will say", () => import("@/app/api/finance/e-qaime/send/route"), { filters: "ids", outsideV1: true }],
     ["finance/e-qaime/[id]", "One e-invoice: its goods, its payment, the price of the last purchase, the check of the company", () => import("@/app/api/finance/e-qaime/[id]/route"), { outsideV1: true }],
     ["budgeting/departments", "Departments of the budget", () => import("@/app/api/budgeting/departments/route"), { filters: "includeInactive", outsideV1: true }],
     ["budgeting/sales-forecast", "Sales forecast of the budget", () => import("@/app/api/budgeting/sales-forecast/route"), { filters: "year", outsideV1: true }],
