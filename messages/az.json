@@ -43875,18 +43875,120 @@
     },
     "approvalSettings": {
       "title": "Təsdiq limitləri",
-      "subtitle": "Təchizatçı sifarişini məbləğə görə kim təsdiqləyir. Heç bir aralığa düşməyən sifarişi rəhbər təsdiqləyir.",
-      "band": "{min}-dan {max}-a qədər",
-      "bandOpen": "{min}-dan",
-      "from": "Başlanğıc",
-      "to": "Son (boş — limitsiz)",
-      "approvers": "Təsdiqləyənlər ardıcıllıqla",
-      "addApprover": "Təsdiqləyən əlavə et",
-      "addBand": "Aralıq əlavə et",
-      "removeBand": "Aralığı sil",
-      "person": "Əməkdaş",
-      "adminOnly": "Limitləri yalnız administrator dəyişir.",
-      "overlap": "Aralıqlar üst-üstə düşməməlidir"
+      "adminOnly": "Qaydanı yalnız administrator dəyişir.",
+      "reading": "Qayda oxunur",
+      "notRead": "Qaydanı oxumaq alınmadı.",
+      "readAgain": "Yenidən oxu",
+      "guide": {
+        "open": "Necə işləyir?",
+        "sum": {
+          "title": "Məbləğ yolu seçir",
+          "text": "Sifariş öz məbləğinə uyğun pilləyə düşür. Pillələr bir-birinin ardınca gəlir. Xarici valyutada sifariş günün məzənnəsi ilə öz valyutanıza ({currency}) çevrilir. Məzənnə bilinmirsə, sifariş ən yuxarı pillədən keçir."
+        },
+        "own": {
+          "title": "Heç kim öz sifarişini təsdiqləmir",
+          "text": "Sifarişi yazan adam onu özü keçirə bilməz. Administrator istənilən addımı təsdiqləyə bilər."
+        },
+        "new": {
+          "title": "Yeni qayda yeni sifarişlərədir",
+          "text": "Artıq təsdiqdə olan sifariş köhnə qayda ilə gedir."
+        }
+      },
+      "and": "və",
+      "or": "və ya",
+      "unknownPerson": "Silinmiş əməkdaş",
+      "said": {
+        "manager": "rəhbər",
+        "finance": "maliyyəçi",
+        "procurement": "təchizat əməkdaşı",
+        "admin": "administrator"
+      },
+      "onlyThis": "yalnız bu adam",
+      "nobody": "bu vəzifədə heç kim yoxdur",
+      "gone": "artıq işləmir",
+      "closed": "Təchizat bölməsi ona bağlıdır",
+      "severalPeople": "{count} nəfərdən hər biri",
+      "rule": {
+        "none": "Hələ qayda yoxdur: hər sifarişi rəhbər təsdiqləyir",
+        "noneHint": "Böyük sifarişə ikinci adamın da baxmasını istəyirsinizsə, aşağıda hazır qaydanı seçin.",
+        "one": "Hər sifarişi {who} təsdiqləyir",
+        "two": "<nw>{sum}-dək</nw> {first} təsdiqləyir, ondan yuxarı {second}",
+        "firstPart": "<nw>{sum}-dək</nw> {n, select, 1 {bir} 2 {iki} 3 {üç} 4 {dörd} other {beş}}",
+        "part": "<nw>{sum}-dək</nw> {n, select, 1 {bir} 2 {iki} 3 {üç} 4 {dörd} other {beş}}",
+        "last": "ondan yuxarı {n, select, 1 {bir} 2 {iki} 3 {üç} 4 {dörd} other {beş}} nəfər təsdiqləyir",
+        "long": "Sifarişlər məbləğinə görə {n} pilləyə bölünür"
+      },
+      "range": {
+        "all": "Hər məbləğ",
+        "upTo": "<nw>{sum}-dək</nw>",
+        "from": "<nw>{sum}-dan</nw> yuxarı",
+        "between": "{from} – {to}"
+      },
+      "try": {
+        "title": "Məbləği sürüşdürün və görün: sifariş kimdən keçəcək",
+        "sum": "Sifarişin məbləği"
+      },
+      "way": {
+        "written": "Sifariş yazılır",
+        "writtenBy": "təchizatda",
+        "goes": "Təsdiqlənib",
+        "goesHow": "təchizatçıya göndərmək olar",
+        "waits": "Administratoru gözləyəcək",
+        "emptyRole": "«{role}» vəzifəsində heç kim yoxdur"
+      },
+      "hole": {
+        "role": "«{role}» vəzifəsində heç kim yoxdur.",
+        "person": "{name} artıq təsdiqləyə bilmir.",
+        "every": "Hər sifarişi orada yalnız administrator keçirə bilər.",
+        "above": "<nw>{sum}-dan</nw> böyük sifarişi orada yalnız administrator keçirə bilər.",
+        "choose": "Başqasını seç"
+      },
+      "approvals": "{n, select, 1 {bir} 2 {iki} 3 {üç} 4 {dörd} other {beş}} təsdiq",
+      "orders": "sifariş, 3 ayda",
+      "change": "Dəyiş",
+      "add": "Daha böyük sifarişlər üçün pillə əlavə et",
+      "edit": {
+        "endsAt": "Bu pillə hansı məbləğdə bitir?",
+        "startsAt": "Bu pillə hansı məbləğdən başlayır?",
+        "above": "Son 3 ayda bu məbləğdən böyük {count} sifariş olub.",
+        "tooLow": "{sum}-dan böyük məbləğ yazın.",
+        "tooHigh": "Növbəti pillə {sum}-dan başlayır, bu məbləğ ondan kiçik olmalıdır.",
+        "who": "Kim təsdiqləyir?",
+        "whoHint": "Yuxarıdakı birinci baxır. O təsdiqləməyincə sifariş növbəti adama getmir.",
+        "up": "{name}: yuxarı",
+        "down": "{name}: aşağı",
+        "takeOut": "{name}: çıxar",
+        "add": "Kimi əlavə edək?",
+        "addHint": "Vəzifə seçsəniz, o vəzifədə olan istənilən adam təsdiqləyə bilər. Ad seçsəniz, yalnız o adam.",
+        "full": "Bir pillədə ən çox {count} təsdiq olur. Əvvəlcə kimisə çıxarın.",
+        "find": "Adla axtar",
+        "done": "Hazırdır",
+        "remove": "Pilləni sil"
+      },
+      "ready": {
+        "1": {
+          "title": "Hər şeyi bir nəfər",
+          "text": "Bütün sifarişlərə rəhbər baxır. Kiçik komanda üçün."
+        },
+        "2": {
+          "title": "Böyüklərə ikinci adam",
+          "text": "{low}-dək rəhbər, ondan yuxarı administrator da."
+        },
+        "3": {
+          "title": "Üç pillə",
+          "text": "{low}-dək rəhbər, {high}-dək maliyyə də, ondan yuxarı administrator da."
+        }
+      },
+      "unsaved": "Qayda dəyişib, hələ yadda saxlanmayıb",
+      "undo": "Əvvəlki kimi qalsın",
+      "save": "Yadda saxla",
+      "saving": "Yadda saxlanılır…",
+      "savedNow": "Qayda yadda saxlanıldı",
+      "refused": {
+        "person": "Seçilən adamlardan biri artıq işləmir. Onu başqası ilə əvəz edin.",
+        "rules": "Qayda yadda saxlanmadı: məbləğləri yoxlayın.",
+        "other": "Yadda saxlamaq alınmadı. Bir azdan yenidən cəhd edin."
+      }
     },
     "dealTab": {
       "tab": "Təchizat",

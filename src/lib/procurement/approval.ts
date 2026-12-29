@@ -50,9 +50,14 @@ export function readApprovalRules(settings: unknown): ApprovalRule[] {
   return parsed.success ? parsed.data : []
 }
 
-/** The approvers, in order, for an order of this total. */
-export function approversFor(total: number, rules: readonly ApprovalRule[]): Approver[] {
-  const band = rules.find((rule) => total >= rule.minAmount && (rule.maxAmount === null || total < rule.maxAmount))
+/**
+ * The approvers, in order, for an order of this total in the currency of the limits. `null` — the total is in a currency whose
+ * rate nobody knows today: it takes the step of the largest orders, or a foreign order would slip under a limit unseen.
+ */
+export function approversFor(total: number | null, rules: readonly ApprovalRule[]): Approver[] {
+  const band = total === null
+    ? [...rules].sort((a, b) => b.minAmount - a.minAmount)[0]
+    : rules.find((rule) => total >= rule.minAmount && (rule.maxAmount === null || total < rule.maxAmount))
   return band ? band.approvers.map((approver) => ({ ...approver })) : DEFAULT_APPROVERS.map((approver) => ({ ...approver }))
 }
 
