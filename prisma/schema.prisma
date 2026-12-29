@@ -27480,6 +27480,10 @@ model ErpLegalEntity {
   resetNumber    Int      @default(0)
   /// «Дата ввода остатков» (card 042): the last day of a month, the day before the books begin.
   openingOn      DateTime? @db.Date
+  /// The head of the official reports (card 047o): «Sahə», «Mülkiyyət növü», «Elektron poçt ünvanı».
+  activity       String   @default("")
+  ownership      String   @default("")
+  email          String   @default("")
   createdById    String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -28223,6 +28227,23 @@ model ErpProfitNote {
 
   @@id([organizationId, legalEntityId, month])
   @@map("erp_profit_notes")
+}
+
+/// What the official reports need and the books do not have (ERP card 047o): the lines of a year from the report of the program before.
+model ErpFormFigure {
+  organizationId String
+  legalEntityId  String
+  year           Int
+  /// "balance" — on 31 December of the year; "profit" and "nature" — the part of the year before the books.
+  form           String
+  line           String
+  amount         Decimal  @default(0) @db.Decimal(18, 2)
+  setById        String   @default("")
+  setByName      String   @default("")
+  updatedAt      DateTime @default(now())
+
+  @@id([organizationId, legalEntityId, year, form, line])
+  @@map("erp_form_figures")
 }
 
 /// The closing that is going on: one of an organization at a time (ERP card 044).

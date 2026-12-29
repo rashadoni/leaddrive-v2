@@ -98,7 +98,7 @@ export interface ProfitView {
 const NO_NOTE = { notDeducted: "0.00", losses: "0.00" }
 
 /** The first month a posted document of the organization stands in, as the closing of months counts it. */
-async function booksBegin(orgId: string, legalEntityId: string): Promise<string | null> {
+export async function booksBegin(orgId: string, legalEntityId: string): Promise<string | null> {
   const [row] = (await prisma.$queryRaw`
     SELECT to_char(MIN(CASE WHEN d."kind" IN ('opening', 'opening_balance', 'settlement') OR d."kind" = 'asset_in' AND d."operation" = 'owned' THEN d."date" + interval '1 day' ELSE d."date" END), 'YYYY-MM') AS "month" FROM "erp_documents" d
      WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" <> ${MONTH_OPERATION_KIND}`) as { month: string | null }[]

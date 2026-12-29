@@ -34,10 +34,10 @@ export const FUNCTIONALITY: readonly FunctionalityArea[] = [
   {
     id: "accounting",
     on: [
-      { id: "monthClose", href: `${A}/month`, picture: "documents/deadline" }, { id: "profit", href: `${A}/profit`, picture: "accounting/profit" }, { id: "assets", href: `${A}/assets`, picture: "accounting/asset-machine" },
+      { id: "monthClose", href: `${A}/month`, picture: "documents/deadline" }, { id: "profit", href: `${A}/profit`, picture: "accounting/profit" }, { id: "results", href: `${A}/reports/forms`, picture: "warehouse/cost" }, { id: "assets", href: `${A}/assets`, picture: "accounting/asset-machine" },
       { id: "operations", href: `${A}/operations`, picture: "warehouse/manual" }, { id: "reports", href: `${A}/reports`, picture: "warehouse/turnover" },
     ],
-    later: ["results", "simplifiedTax", "chartVariants", "policyExtras", "accountEditing", "openingExtras", "typicalOperations", "extraReports", "exchange"],
+    later: ["simplifiedTax", "chartVariants", "policyExtras", "accountEditing", "openingExtras", "typicalOperations", "extraReports", "exchange"],
   },
 ]
 export const workingParts = (): WorkingPart[] => FUNCTIONALITY.flatMap((area) => area.on)
