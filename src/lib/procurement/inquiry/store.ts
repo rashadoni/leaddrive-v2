@@ -12,6 +12,8 @@ import { buyerOf, dayEnd, dayOf, publicBase } from "@/lib/procurement/company"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { tenderLetter } from "@/lib/procurement/tender/letter"
+import { tenderNumber } from "@/lib/procurement/tender/rules"
 import { inquiryLetter } from "./letter"
 import { MAX_SUPPLIERS, inquiryLang, inquiryState, inviteState, supplierOfferPath, type InquiryCard, type InquiryLang } from "./rules"
 
@@ -52,7 +54,7 @@ async function takeSuppliers(orgId: string, asked: readonly AskedSupplier[]) {
 }
 
 /** Writes the asking (or finds the open one) and the invitations of suppliers who have none yet; then the letters. */
-export async function askSuppliers(input: { orgId: string; userId: string; requestId: string; suppliers: AskedSupplier[]; dueDay?: string | null; message?: string | null; lang?: unknown; now?: Date }): Promise<{ inquiryId: string; invited: number; emailed: number }> {
+export async function askSuppliers(input: { orgId: string; userId: string; requestId: string; suppliers: AskedSupplier[]; dueDay?: string | null; message?: string | null; lang?: unknown; now?: Date; /** Makes it a sealed tender: called with the new asking, inside its transaction. */ sealed?: (tx: Prisma.TransactionClient, inquiryId: string, dueAt: Date) => Promise<void> }): Promise<{ inquiryId: string; invited: number; emailed: number }> {
   const now = input.now ?? new Date()
   const { orgId, userId } = input
   const organization = await prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { settings: true } })
@@ -66,12 +68,15 @@ export async function askSuppliers(input: { orgId: string; userId: string; reque
       await tx.supplierInquiry.update({ where: { id: inquiry.id }, data: { status: "closed", closedAt: now } })
       inquiry = null
     }
+    if (inquiry && input.sealed) throw new InquiryRefusal("ANOTHER_OPEN", 409)
+    if (!input.sealed && !inquiry && await tx.procurementTender.count({ where: { organizationId: orgId, requestId: input.requestId, stage: { notIn: ["cancelled", "empty"] } } })) throw new InquiryRefusal("TENDER_RUNS", 409)
     if (!inquiry) {
       if (!input.dueDay) throw new InquiryRefusal("DUE_NEEDED", 400)
       inquiry = await tx.supplierInquiry.create({
-        data: { organizationId: orgId, requestId: input.requestId, dueAt: dueMoment(input.dueDay, zoneOf(organization.settings), now), message: input.message?.trim() || null, lang: inquiryLang(input.lang), createdById: userId, createdAt: now },
+        data: { organizationId: orgId, requestId: input.requestId, kind: input.sealed ? "sealed" : "open", dueAt: dueMoment(input.dueDay, zoneOf(organization.settings), now), message: input.message?.trim() || null, lang: inquiryLang(input.lang), createdById: userId, createdAt: now },
         select: { id: true, dueAt: true },
       })
+      await input.sealed?.(tx, inquiry.id, inquiry.dueAt)
     }
     const have = new Set((await tx.supplierInquiryInvite.findMany({ where: { inquiryId: inquiry.id }, select: { supplierId: true } })).map((one) => one.supplierId))
     const fresh = suppliers.filter((one) => !have.has(one.supplierId))
@@ -102,7 +107,8 @@ export async function writeToSupplier(orgId: string, inviteId: string, of: { act
     invite.inquiry.createdById ? prisma.user.findFirst({ where: { id: invite.inquiry.createdById, organizationId: orgId }, select: { name: true } }) : null,
   ])
   const lang = inquiryLang(invite.inquiry.lang)
-  const letter = inquiryLetter({
+  const tender = invite.inquiry.kind === "sealed" ? await prisma.procurementTender.findUnique({ where: { inquiryId: invite.inquiryId }, select: { seq: true, title: true } }) : null
+  const letter = tender ? tenderLetter(of.reminder ? "remind" : "invite", { lang, buyer: buyerOf(organization).name, number: tenderNumber(tender.seq), title: tender.title, due: dueText(invite.inquiry.dueAt, zoneOf(organization.settings), lang), link: linkOf(invite.token, lang), person: person?.name ?? null, message: of.reminder ? null : invite.inquiry.message }) : inquiryLetter({
     lang, buyer: buyerOf(organization).name, number: procurementNumber("request", request.seq), due: dueText(invite.inquiry.dueAt, zoneOf(organization.settings), lang),
     count: request._count.items, link: linkOf(invite.token, lang), message: of.reminder ? null : invite.inquiry.message, person: person?.name ?? null, reminder: of.reminder,
   })

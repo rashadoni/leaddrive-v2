@@ -140,6 +140,7 @@ export function OrderHistory({ order }: { order: OrderDetail }) {
     const data = event.data ?? {}, word = (key: string) => (typeof data[key] === "string" && data[key] ? String(data[key]) : undefined)
     if (event.type === "status" && event.toStatus) return { what: ts.has(event.toStatus) ? ts(event.toStatus as never) : event.toStatus, more: word("comment") }
     if (event.type === "approval") return { what: t(data.decision === "reject" ? "stepRejected" : "stepApproved", { n: Number(data.stepNo ?? 0) }), more: word("comment") }
+    if (event.type === "no_tender") return { what: t("noTender"), more: word("reason") }
     if (event.type === "emailed") return { what: t(data.ok === false ? "mailFailed" : "mailSent"), more: word("to") }
     if (event.type === "delivery_date") return { what: word("to") ? t("newDate", { day: day(word("to")) }) : t("dateGone"), more: word("note") }
     if (event.type.startsWith("supplier_")) return { what: t.has(`supplier.${event.type.slice(9)}`) ? t(`supplier.${event.type.slice(9) as "confirmed" | "other_day" | "refused" | "shipped" | "file"}`, { day: word("to") ? day(word("to")) : "" }) : event.type, more: [word("contact"), word("note") ?? word("name")].filter(Boolean).join(": ") || undefined }

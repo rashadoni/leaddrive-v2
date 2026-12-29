@@ -80,6 +80,7 @@ const entityUrls: Record<string, string> = {
   complaint: "/complaints",
   invoice:   "/invoices",
   purchase_order:   "/procurement/orders",
+  procurement_tender: "/procurement/tenders",
   purchase_request: "/procurement/requests",
   production_order: "/manufacturing/orders",
   call_quality_dispute: "/voip/insights",

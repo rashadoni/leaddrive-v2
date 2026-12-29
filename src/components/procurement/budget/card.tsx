@@ -61,7 +61,7 @@ export function BudgetCardPage({ id }: { id: string }) {
       <section className={HERO} data-testid="budget-hero" data-state={card.state}>
         <div className="grid gap-5 p-4 @[760px]:grid-cols-[minmax(0,1fr)_minmax(0,320px)] @[760px]:gap-8 @[760px]:p-6">
           <div className="grid content-start gap-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><h1 className="text-[21px] font-bold leading-tight [overflow-wrap:anywhere]" data-testid="budget-title">{card.department.name} · {card.category || t("anything")}</h1><span className="rounded-full bg-[#fff8f1]"><StateTag state={card.state} /></span></div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><h1 className="text-[21px] font-bold leading-tight [overflow-wrap:anywhere]" data-testid="budget-title">{card.department.name} · {card.category || t("anything")}</h1><StateTag state={card.state} onBand /></div>
             <p className="text-[#dcc9ba]">{period(card.start, card.end)}</p>
             {ask ? (
               <form className="mt-1 grid max-w-[560px] gap-3" data-testid="budget-ask" data-ask={ask} onSubmit={(event) => { event.preventDefault(); if (!busy) yes() }} onKeyDown={(event) => { if (event.key === "Escape") setAsk(null) }}>

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { WAY, bandActs, dateNeedsReason, isClosed, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
 
 /** What is asked inside the band before it is done. */
-export type OrderAsk = "reject" | "cancel" | "date" | "budget"
+export type OrderAsk = "reject" | "cancel" | "date" | "budget" | "tender"
 const FIELD = "min-h-[50px] w-full rounded-xl border-0 bg-[#fff8f1] px-3.5 text-base text-[#2a1c12] placeholder:text-[#8a7566] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
 
 /** Whole days from the reader's day to the expected one; negative — it has passed. */
@@ -89,6 +89,7 @@ export function OrderHero({ order, may, me, busy, asking, short, onAsk, onYes, o
 
   const reasonNeeded = asking !== "date" || dateNeedsReason(order)
   const ask = asking === "reject" ? { title: td("rejectReason"), text: t("ask.rejectText"), yes: td("reject") }
+    : asking === "tender" ? { title: t("ask.tender"), text: t("ask.tenderText"), yes: t("ask.budgetYes") }
     : asking === "budget" ? { title: t("ask.budget"), text: short ? t("ask.budgetSum", { sum: sumText(short.over, short.currency, locale), name: short.name }) : t("ask.budgetText"), yes: t("ask.budgetYes") }
     : asking === "cancel" ? { title: td("cancelReason"), text: t("ask.cancelText"), yes: td("cancelOrder") }
     : { title: t("ask.date"), text: reasonNeeded ? t("ask.dateText") : "", yes: tc("save") }

@@ -1,3 +1,5 @@
+import type { TenderRow } from "@/lib/procurement/tender/store"
+
 /**
  * How a purchase request stands and what to do with it now. The words and the buttons of the card follow from here
  * (`request-hero.tsx`); a new state or a new button belongs in this file.
@@ -19,10 +21,19 @@ export interface RequestDetail {
   deal: { id: string; name: string } | null
   department?: { id: string; name: string } | null; category?: string | null
   items: RequestItem[]; quotes: RequestQuote[]; orders: RequestOrder[]
+  /** The newest tender of the request; while it stands, the request is bought from only through it. */
+  tender?: TenderRow | null
+  /** From which sum the company wants a tender. */
+  tenderFrom?: number | null
+  /** The company's own currency. */
+  currency?: string
 }
+export const runningTender = (request: Pick<RequestDetail, "tender">): TenderRow | null => (request.tender && !["cancelled", "empty"].includes(request.tender.stage) ? request.tender : null)
+/** The best offer is as large as the company buys only by tender. Another currency is left to the server, which knows its rate when the order is sent. */
+export const wantsTender = (request: Pick<RequestDetail, "tenderFrom" | "currency" | "quotes" | "orders" | "tender">): boolean => Boolean(request.tenderFrom) && !runningTender(request) && request.orders.every((order) => order.status === "cancelled") && request.quotes.some((quote) => quote.status !== "rejected" && quote.currency === request.currency && quoteTotal(quote) >= request.tenderFrom!)
 
-export type RequestGroup = "draft" | "changed" | "submitted" | "quotes" | "asked" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
-export type RequestAct = "send" | "take" | "seen" | "ask" | "watch" | "quote" | "order" | "compare" | "openOrder" | "close"
+export type RequestGroup = "draft" | "changed" | "submitted" | "tender" | "quotes" | "asked" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
+export type RequestAct = "openTender" | "send" | "take" | "seen" | "ask" | "watch" | "quote" | "order" | "compare" | "openOrder" | "close"
 
 export const isOpen = (status: string) => ["submitted", "in_progress", "ordered"].includes(status)
 export const isLate = (order: RequestOrder) => Boolean(order.overdueAt) && order.status !== "received" && order.status !== "cancelled"
@@ -75,6 +86,7 @@ export function requestGroup(request: RequestDetail, today: string, asking = fal
   if (request.dealChangedAt) return "changed"
   const orders = liveOrders(request)
   if (orders.length > 0) return orders.some(isLate) ? "late" : orders.every((order) => order.status === "received") ? "received" : "ordered"
+  if (runningTender(request)) return "tender"
   if (request.status === "submitted") return "submitted"
   return request.quotes.some((quote) => isLive(quote, today)) ? "choose" : asking ? "asked" : "quotes"
 }
@@ -92,6 +104,7 @@ export function bandActs(group: RequestGroup, may: { request: boolean; purchase:
   switch (group) {
     case "draft": return may.request ? ["send"] : []
     case "changed": return buy("seen")
+    case "tender": return open.length ? ["openTender"] : []
     case "submitted": return buy("take", "ask")
     case "quotes": return buy("ask", "quote")
     case "asked": return buy("watch", "quote")

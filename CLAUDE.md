@@ -4061,7 +4061,10 @@ has expired», и об этом не сказал никто: нашли слу�
   согласование (свой вид раньше «всех закупок») и остаётся на заказе вместе с суммой в валюте компании. Держат деньги только ждущий, согласованный и
   принятый заказ. Не хватило — 409 `BUDGET_OVER`, дальше только с причиной; её видит согласующий. Замок — на строке бюджета (`takeFromBudget`).
   **Новый путь, который отправляет заказ на согласование, зовёт её же.** Прежние таблицы `Budget*` («Бюджетирование») к этому не относятся.
-- Стерегут `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
+- **Тендер** (этап 4, `procurement/tender`, `/procurement/tenders`): до последней минуты цен не видит никто — ответ лежит в `procurement_tender_bids.sealed` запечатанным, а `supplier_inquiry_invites` хранит только «ответил».
+  Вскрыть раньше срока не даёт триггер `procurement_tender_kept`; он же держит ответы на вопросы и события. Баллы считает одна `rankLot` (экран, сервер, протокол). Кто вошёл в CRM, цену за поставщика не впишет. **Новое чтение
+  ответов поставщика спрашивает `inquiry.kind`**: у `sealed` до вскрытия нет ни цен, ни файлов. Пока тендер идёт, заказ по его заявке — 409 `TENDER_RUNS`; крупнее суммы компании без тендера — `TENDER_NEEDED`, дальше с причиной.
+- Стерегут `procurement-tenders-postgres.test.ts`, `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
   (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.

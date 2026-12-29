@@ -24,6 +24,7 @@ export type HelpSlug =
   | "requests"
   | "procurement-requests"
   | "procurement-orders"
+  | "procurement-tenders"
   | "procurement-budgets"
   | "procurement-suppliers"
   | "procurement-reports"
@@ -432,6 +433,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./procurement-budgets/en")),
       ru: lazy(() => import("./procurement-budgets/ru")),
       az: lazy(() => import("./procurement-budgets/az")),
+    },
+  },
+  "procurement-tenders": {
+    title: { en: "Tenders", ru: "Тендеры", az: "Tenderlər" },
+    subtitle: {
+      en: "Sealed prices, one rule for everybody, a decision with its reasons and a protocol.",
+      ru: "Запечатанные цены, одно правило для всех, решение с причинами и протокол.",
+      az: "Möhürlənmiş qiymətlər, hamı üçün bir qayda, səbəbi yazılmış qərar və protokol.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-tenders/en")),
+      ru: lazy(() => import("./procurement-tenders/ru")),
+      az: lazy(() => import("./procurement-tenders/az")),
     },
   },
   "procurement-suppliers": {

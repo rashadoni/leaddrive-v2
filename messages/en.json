@@ -833,7 +833,8 @@
     "accountingCurrency": "Dollars and euro: money, debts, the rate",
     "accountingLanded": "Duty and delivery in the goods’ price",
     "accountingProfit": "How much was earned and the tax on it",
-    "procurementBudgets": "What departments may spend on purchases: given, promised, left"
+    "procurementBudgets": "What departments may spend on purchases: given, promised, left",
+    "procurementTenders": "Prices in sealed envelopes: one rule for everybody"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1523,7 +1524,8 @@
     "accountingCurrency": "Foreign currency",
     "accountingLanded": "Customs and delivery",
     "accountingProfit": "Profit and tax",
-    "procurementBudgets": "Budgets"
+    "procurementBudgets": "Budgets",
+    "procurementTenders": "Tenders"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -35902,7 +35904,10 @@
       "procurement_supplier_confirmed": "A supplier confirmed an order",
       "procurement_supplier_other_day": "A supplier asks for another day",
       "procurement_supplier_refused": "A supplier cannot fulfil an order",
-      "procurement_supplier_shipped": "A supplier shipped the goods"
+      "procurement_supplier_shipped": "A supplier shipped the goods",
+      "procurement_tender_ended": "The time of a tender is over",
+      "procurement_tender_question": "A question in a tender",
+      "procurement_tender_pause_over": "The order of a tender can be made"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -43599,7 +43604,8 @@
         "received": "Everything has arrived",
         "closed": "The request is closed",
         "cancelled": "The request is cancelled",
-        "asked": "Waiting for the suppliers' prices"
+        "asked": "Waiting for the suppliers' prices",
+        "tender": "A tender is running"
       },
       "text": {
         "draft": "Check the lines and the date, then send it to purchasing.",
@@ -43613,7 +43619,14 @@
         "received": "The supplier delivered everything ordered. The request can be closed.",
         "closed": "Nothing more is bought for it.",
         "cancelled": "Nothing was bought for it.",
-        "asked": "{count} of {all} have answered. The last day: {day}."
+        "asked": "{count} of {all} have answered. The last day: {day}.",
+        "tender": {
+          "collecting": "Prices are coming in sealed envelopes.",
+          "waiting": "The time is over, the envelopes can be opened.",
+          "opened": "The envelopes are open, choose the winner.",
+          "decided": "It is decided, the order is made from the tender.",
+          "done": "The order was made from the tender."
+        }
       },
       "orderFrom": "Order from {name}",
       "compare": "Compare the quotes",
@@ -43670,7 +43683,13 @@
         "other": "Could not save. Try again."
       },
       "askPrices": "Ask for prices",
-      "whoAnswered": "Who answered?"
+      "whoAnswered": "Who answered?",
+      "openTender": "Open tender {number}",
+      "newTender": "Run a tender",
+      "tenderOffer": "A large purchase?",
+      "tenderOfferText": "In a tender prices come in sealed envelopes: nobody sees them before the time.",
+      "tenderWanted": "This sum needs a tender",
+      "tenderWantedText": "The company buys from {sum} by tender."
     },
     "requestDetail": {
       "send": "Send to purchasing",
@@ -43770,7 +43789,9 @@
         "budget": "The budget is not enough",
         "budgetSum": "The budget “{name}” is short by {sum}. Write why it has to be bought: whoever approves will see it.",
         "budgetText": "Write why it has to be bought.",
-        "budgetYes": "Send with the reason"
+        "budgetYes": "Send with the reason",
+        "tender": "This sum is bought by tender",
+        "tenderText": "No tender stands behind this order. Write why: whoever approves will see it."
       },
       "reason": "Reason",
       "arrived": "Everything arrived",
@@ -43839,7 +43860,8 @@
         "refused": "The supplier answered that they cannot",
         "shipped": "The supplier shipped the goods",
         "file": "The supplier attached a file"
-      }
+      },
+      "noTender": "Sent without a tender"
     },
     "orderDetail": {
       "sendTitle": "Send to supplier",
@@ -44436,6 +44458,321 @@
         "after": "{sum} will be left after this order",
         "afterOver": "{sum} is missing for this order",
         "overSaid": "{sum} over the budget. The reason: “{reason}”"
+      }
+    },
+    "tenders": {
+      "title": "Tenders",
+      "about": "Suppliers send prices in sealed envelopes",
+      "new": "New tender",
+      "failed": "It did not open. Try again.",
+      "missing": "There is no such tender.",
+      "again": "Again",
+      "answered": "Prices from {count} of {all}",
+      "protocol": "Protocol",
+      "cancelSub": "We will write to the participants",
+      "envelopes": "Envelopes",
+      "sealed": "Nobody sees the prices",
+      "way": "The way of the tender",
+      "nobody": "Nobody",
+      "noPrices": "No prices for this part.",
+      "whyNobody": "Why is nobody chosen?",
+      "whyNotBest": "Why not the best offer?",
+      "reason": "Reason",
+      "reasonBelow": "Write the reason below, at this part",
+      "words": "What do you want to say?",
+      "no": "Close",
+      "bids": "What is in the envelopes",
+      "outSaid": "Disqualified: {reason}",
+      "stars": "{count, plural, one {# star} other {# stars}}",
+      "notJudged": "not judged",
+      "average": "{stars} on average · {count} judged",
+      "valid": "valid until {day}",
+      "seal": "Seal",
+      "times": "sent {count} times",
+      "how": "How we choose",
+      "questions": "Questions",
+      "questionsText": "Every participant sees the answer. It cannot be changed later.",
+      "toAll": "To everybody",
+      "answerHint": "Write the answer",
+      "noAnswer": "No answer",
+      "noQuestions": "No questions yet.",
+      "asked": "Whom we invited",
+      "file": "The file of the tender",
+      "whatsapp": "Hello! We invite you to the tender “{title}”. You can write your prices by {day} on this page, no registration needed:\n{link}",
+      "best": "Best",
+      "noDays": "No delivery time",
+      "inDays": "Delivers in {count, plural, one {# day} other {# days}}",
+      "notAll": "give the stars",
+      "points": "{count} points",
+      "chosen": "Chosen",
+      "choose": "Choose",
+      "stage": {
+        "collecting": "Taking prices",
+        "waiting": "Ready to open",
+        "empty": "No answers",
+        "opened": "Comparing",
+        "decided": "Decided",
+        "done": "Done",
+        "cancelled": "Cancelled"
+      },
+      "way_": {
+        "collecting": "Prices",
+        "waiting": "Time is over",
+        "opened": "Opened",
+        "decided": "Decision",
+        "done": "Order",
+        "cancelled": "Cancelled"
+      },
+      "state": {
+        "collecting": "Waiting for envelopes",
+        "waiting": "The envelopes can be opened",
+        "empty": "Nobody sent a price",
+        "opened": "Judge the offers",
+        "judged": "Choose the winner",
+        "decided": "The decision is made",
+        "canOrder": "The order can be made",
+        "done": "The tender is over",
+        "cancelled": "The tender is cancelled"
+      },
+      "says": {
+        "collecting": "Until {when}. {count} of {all} answered. Before that nobody sees the prices, you included.",
+        "waiting": "Envelopes: {count}. They open together and go into the protocol.",
+        "empty": "Invite other suppliers or change the terms.",
+        "opened": "The program has counted price and time. Give stars to the rest.",
+        "noSums": "Those who see prices are comparing.",
+        "judged": "The best one is marked. If you choose another, write why.",
+        "pause": "The participants were told. The order comes after {day}: until then they may object.",
+        "canOrder": "The pause is over. One order is made for each winner.",
+        "done": "The orders are made. Everything is in the protocol."
+      },
+      "act": {
+        "extend": "Extend the time",
+        "say": "Write to everybody",
+        "open": "Open the envelopes",
+        "decide": "Decide",
+        "order": "Make the orders",
+        "withdraw": "Withdraw the decision",
+        "again": "A new tender",
+        "cancel": "Cancel the tender",
+        "out": "Disqualify",
+        "answer": "Answer"
+      },
+      "ask": {
+        "extend": {
+          "title": "Extend until when?",
+          "text": "We will tell everybody the new day. The time cannot be shortened.",
+          "yes": "Extend"
+        },
+        "say": {
+          "title": "What to write to everybody?",
+          "text": "The letter goes to every participant and stays on the page. It cannot be changed later.",
+          "yes": "Send"
+        },
+        "cancel": {
+          "title": "Cancel the tender?",
+          "text": "The participants see the reason. Closed envelopes stay closed.",
+          "yes": "Cancel it"
+        },
+        "withdraw": {
+          "title": "Withdraw the decision?",
+          "text": "We will write to the participants. Then you choose again.",
+          "yes": "Withdraw"
+        },
+        "decide": {
+          "title": "Is this the decision?",
+          "text": "{count, plural, =0 {We will write the result to everybody. The order can be made at once.} one {We will write the result to everybody. The order comes in # day.} other {We will write the result to everybody. The order comes in # days.}}",
+          "yes": "Confirm and tell them"
+        },
+        "out": {
+          "title": "{name} — why disqualified?",
+          "text": "The reason stays in the protocol. It cannot be undone.",
+          "yes": "Disqualify"
+        }
+      },
+      "done": {
+        "open": "The envelopes are open",
+        "order": "The orders are made",
+        "out": "Disqualified",
+        "extend": "The time is extended",
+        "say": "Sent to everybody",
+        "cancel": "The tender is cancelled",
+        "withdraw": "The decision is withdrawn",
+        "decide": "Decided, everybody is told",
+        "answer": "Everybody sees the answer"
+      },
+      "whyNot": {
+        "out": "Disqualified",
+        "part": "Not every line is there",
+        "rate": "The rate is not known"
+      },
+      "shelf": {
+        "me": "Waiting for you",
+        "runs": "Running",
+        "over": "Over"
+      },
+      "line": {
+        "questions": "{count, plural, one {# question waits} other {# questions wait}}",
+        "until": "Opens {when}",
+        "pause": "Pause until {day}",
+        "waiting": "Open the envelopes",
+        "empty": "Nobody answered",
+        "opened": "Compare and choose",
+        "decided": "Make the order",
+        "done": "The order is made",
+        "cancelled": "Cancelled"
+      },
+      "first": {
+        "title": "A fair choice for a large purchase",
+        "text": "Everybody sees the same terms, nobody knows the others’ prices, and why it was decided so stays in writing.",
+        "ask": {
+          "name": "We invite",
+          "text": "By e-mail or WhatsApp"
+        },
+        "seal": {
+          "name": "Envelopes are closed",
+          "text": "Nobody sees a price before the time"
+        },
+        "open": {
+          "name": "We open them together",
+          "text": "All at once, with a protocol"
+        },
+        "choose": {
+          "name": "We choose",
+          "text": "By points; the order makes itself"
+        }
+      },
+      "event": {
+        "created": "The tender was announced",
+        "extended": "The time was extended",
+        "said": "A word to everybody",
+        "question": "A question came",
+        "answered": "Answered",
+        "bid": "An envelope came",
+        "bid_changed": "The envelope was replaced",
+        "declined": "Does not take part",
+        "ended": "The time was over",
+        "empty": "Nobody answered",
+        "opened": "The envelopes were opened",
+        "out": "Disqualified",
+        "decided": "Decided",
+        "withdrawn": "The decision was withdrawn",
+        "pause_over": "The pause was over",
+        "ordered": "An order was made",
+        "cancelled": "The tender was cancelled"
+      },
+      "refused": {
+        "REASON_NEEDED": "Write the reason.",
+        "STAGE": "The tender is at another stage by now. Reload the page.",
+        "DUE_EARLIER": "The new day must be later than the present one.",
+        "DUE_PASSED": "Pick today or a later day.",
+        "DUE_FAR": "The day is too far.",
+        "ANSWERED": "This question is answered already.",
+        "SEAL_BROKEN": "The seal of an envelope does not match. Nothing was opened, write to us.",
+        "NOT_JUDGED": "First give stars to every offer.",
+        "NOT_COMPARED": "This offer cannot be chosen.",
+        "LOTS": "Decide on every part.",
+        "PAUSE": "The pause is not over yet.",
+        "ANOTHER_OPEN": "Prices are already being asked for this request. Close that first.",
+        "REQUEST_NOT_OPEN": "The request is not open: send it to purchasing first.",
+        "TWO_SUPPLIERS": "Choose at least two suppliers.",
+        "TOO_MANY_SUPPLIERS": "No more than 30 suppliers.",
+        "EMAIL": "Check the e-mail address.",
+        "NO_LOT": "Every part needs a name and lines.",
+        "LOT_ITEMS": "Every line stands in one part.",
+        "CRITERIA": "Name the criteria.",
+        "WEIGHTS": "The weights must make 100%.",
+        "FORBIDDEN": "You may not do this.",
+        "NOT_FOUND": "Not found.",
+        "OTHER": "It did not work. Try again."
+      },
+      "form": {
+        "title": "New tender",
+        "pick": "What do we buy?",
+        "pickText": "A tender is made from a request: the goods and quantities come from it.",
+        "noRequests": "There is no open request. First write what you need to buy.",
+        "toRequests": "To the requests",
+        "name": "The name of the tender",
+        "needTitle": "Write the name of the tender.",
+        "split": "One supplier or several?",
+        "lot": "Part {n}",
+        "lotName": "The name of part {n}",
+        "lotOf": "The part of “{name}”",
+        "tune": "Set it myself",
+        "criterionName": "The name of the criterion",
+        "addCriterion": "Add a criterion",
+        "less": "Less of {name}",
+        "more": "More of {name}",
+        "remove": "Remove {name}",
+        "sum": "{sum}% together",
+        "needHundred": "Together {sum}%, it must be 100%.",
+        "until": "Until when are prices taken?",
+        "pause": "A pause after the decision?",
+        "pauseText": "During these days the participants may object and no order is made.",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "noPause": "No pause",
+        "messageHint": "Place of delivery, warranty, a sample…",
+        "send": "Announce the tender",
+        "step": {
+          "what": "What",
+          "how": "How",
+          "whom": "Whom and when",
+          "check": "Check"
+        },
+        "splits": {
+          "one": {
+            "name": "All from one",
+            "text": "One winner, one order"
+          },
+          "each": {
+            "name": "Each line apart",
+            "text": "Each from the best one"
+          },
+          "own": {
+            "name": "I divide it",
+            "text": "For example: furniture and devices"
+          }
+        },
+        "preset": {
+          "cheap": {
+            "name": "The cheapest",
+            "text": "Price only"
+          },
+          "quick": {
+            "name": "Price and time",
+            "text": "Fast delivery counts too"
+          },
+          "good": {
+            "name": "Quality too",
+            "text": "You give stars to the samples"
+          }
+        },
+        "criterion": {
+          "price": "Price",
+          "lead": "Delivery time",
+          "quality": "Quality"
+        },
+        "counted": {
+          "price": "Counted by the program",
+          "lead": "Counted by the program",
+          "people": "You give the stars"
+        },
+        "say": {
+          "mail": "{hand, plural, =0 {Letters now: {count}} other {Letters now: {count}, links to send yourself: #}}",
+          "sealed": "Nobody sees the prices until the end of {day}",
+          "lots": "{count, plural, =1 {There is one winner} other {# parts, each with its winner}}",
+          "pause": "{count, plural, one {# day} other {# days}} of pause after the decision",
+          "noPause": "The order comes right after the decision"
+        }
+      },
+      "from": {
+        "title": "From which sum is a tender needed?",
+        "now": "An order of {sum} and more is bought by tender. Without one we ask why.",
+        "off": "Not required now: everybody decides for themself.",
+        "other": "Another sum",
+        "never": "Not required",
+        "save": "Save",
+        "back": "Back",
+        "saved": "Saved"
       }
     }
   },

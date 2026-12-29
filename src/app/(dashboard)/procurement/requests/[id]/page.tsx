@@ -10,7 +10,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, Ban, ChevronRight, PackageCheck, RotateCw, Trash2 } from "lucide-react"
+import { ArrowLeft, Ban, ChevronRight, Gavel, PackageCheck, RotateCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
@@ -21,10 +21,11 @@ import { AskSuppliers } from "@/components/procurement/request-card/ask-supplier
 import { RequestInquiry, type InquiryData } from "@/components/procurement/request-card/request-inquiry"
 import { PurposeFact } from "@/components/procurement/budget/purpose"
 import { QuoteCreateDialog } from "@/components/procurement/quote-create-dialog"
-import { bandActs, bestQuote, isLate, isOpen, refusalKey, requestGroup, type RequestDetail } from "@/components/procurement/request-card/model"
+import { bandActs, bestQuote, isLate, isOpen, refusalKey, requestGroup, runningTender, wantsTender, type RequestDetail } from "@/components/procurement/request-card/model"
 import { RequestHero, type RequestAsk } from "@/components/procurement/request-card/request-hero"
 import { RequestQuotes } from "@/components/procurement/request-card/request-quotes"
 import { MoreActions } from "@/components/record-actions/record-actions"
+import { Picture } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { checkPermission, type Role } from "@/lib/permissions"
 
@@ -116,7 +117,7 @@ export default function PurchaseRequestPage() {
     )
   }
 
-  const today = localDay()
+  const today = localDay(), tender = runningTender(data)
   const running = inquiry?.inquiries.find((one) => one.state === "open") ?? null
   const group = requestGroup(data, today, running !== null)
   const answered = running?.invites.filter((one) => one.state === "answered").length ?? 0
@@ -158,12 +159,18 @@ export default function PurchaseRequestPage() {
         }}
       />
 
-      {inquiry && data.status !== "draft" && (inquiry.inquiries.length > 0 || (isOpen(data.status) && data.quotes.length === 0 && group !== "changed")) && (
+      {!tender && may.purchase && isOpen(data.status) && data.orders.length === 0 && group !== "changed" && (
+        <Block title={t(wantsTender(data) ? "tenderWanted" : "tenderOffer")} testId="request-tender">
+          <div className="flex flex-wrap items-center gap-4"><Picture name="documents/sealed" /><p className="min-w-0 flex-1 basis-60 text-muted-foreground">{wantsTender(data) ? t("tenderWantedText", { sum: sumText(data.tenderFrom!, data.currency ?? "AZN", locale) }) : t("tenderOfferText")}</p><Button variant={wantsTender(data) ? "default" : "outline"} asChild className="h-11 rounded-xl max-[480px]:w-full"><Link href={`/procurement/tenders/new?request=${data.id}`} data-testid="request-new-tender"><Gavel className="mr-2 h-4 w-4" />{t("newTender")}</Link></Button></div>
+        </Block>
+      )}
+
+      {!tender && inquiry && data.status !== "draft" && (inquiry.inquiries.length > 0 || (isOpen(data.status) && data.quotes.length === 0 && group !== "changed")) && (
         <RequestInquiry data={inquiry} requestId={data.id} canAsk={may.purchase && isOpen(data.status)} askHere={!acts.includes("ask")} seesPrices={seesPrices} onAsk={() => setAskOpen(true)} onChanged={() => { void loadInquiry(); void load() }} />
       )}
 
       <RequestQuotes
-        request={data} best={best} canPurchase={may.purchase} seesPrices={seesPrices} addHere={!acts.includes("quote")} busy={busy}
+        request={data} best={best} canPurchase={may.purchase && !tender} seesPrices={seesPrices} addHere={!acts.includes("quote")} busy={busy}
         onAdd={() => setQuoteOpen(true)} onOrder={(quote) => setAsking({ kind: "order", quote })}
         onQuote={(quoteId, status) => void change(`/api/v1/procurement/quotes/${quoteId}`, "PATCH", { status }, () => {})}
       />

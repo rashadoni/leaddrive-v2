@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { clientIp } from "@/lib/request-ip"
-import { answerInquiry, declineInquiry, readSupplierOffer } from "@/lib/procurement/inquiry/supplier-page"
+import { answerInquiry, askInquiry, declineInquiry, readSupplierOffer } from "@/lib/procurement/inquiry/supplier-page"
 
 export const dynamic = "force-dynamic"
 type Ctx = { params: Promise<{ token: string }> }
@@ -32,12 +32,12 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { token } = await params
   if (!allowed("answer", req, token, 10)) return refuse("SLOW", 429)
-  const body = await req.json().catch(() => null) as { action?: unknown; reason?: unknown } | null
-  if (body?.action !== "answer" && body?.action !== "decline") return refuse("BAD_REQUEST", 400)
+  const body = await req.json().catch(() => null) as { action?: unknown; reason?: unknown; text?: unknown } | null
+  if (body?.action !== "answer" && body?.action !== "decline" && body?.action !== "ask") return refuse("BAD_REQUEST", 400)
   try {
-    const outcome = body.action === "answer" ? await answerInquiry(token, body) : await declineInquiry(token, body.reason)
+    const outcome = body.action === "answer" ? await answerInquiry(token, body, undefined, await auth().then((session) => !!session?.user, () => false)) : body.action === "ask" ? await askInquiry(token, body.text) : await declineInquiry(token, body.reason)
     if (outcome.ok) return NextResponse.json({ success: true }, { headers: HEADERS })
-    return refuse(outcome.code, outcome.code === "INVALID" ? 404 : outcome.code === "ENDED" || outcome.code === "ORDERED" ? 409 : 400, outcome.itemId)
+    return refuse(outcome.code, outcome.code === "INVALID" ? 404 : outcome.code === "ENDED" || outcome.code === "ORDERED" || outcome.code === "TOO_MANY" ? 409 : outcome.code === "STAFF" ? 403 : 400, outcome.itemId)
   } catch (error) {
     console.error("[supplier-offer] answer failed", error instanceof Error ? error.name : typeof error)
     return refuse("FAILED", 500)

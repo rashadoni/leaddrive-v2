@@ -6,6 +6,8 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { listTenders, tenderFrom } from "@/lib/procurement/tender/store"
 import { notifyProcurement, purchasersOf } from "@/lib/procurement/notify"
 import { emitPurchaseRequestSubmitted } from "@/lib/procurement/events"
 
@@ -32,10 +34,14 @@ export const GET = withRlsAuth("purchase-requests", "read", async (_req, { orgId
   const ids = [request.requestedById, request.assignedToId].filter((one): one is string => Boolean(one))
   const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, organizationId: orgId }, select: { id: true, name: true, email: true } }) as { id: string; name: string | null; email: string }[] : []
   const nameOf = (person: string | null) => { const found = people.find((one) => one.id === person); return found ? found.name || found.email : null }
+  const [tenders, organization] = await Promise.all([listTenders(orgId, { requestId: id }), prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })])
   const department = request.departmentId ? await prisma.procurementDepartment.findFirst({ where: { id: request.departmentId, organizationId: orgId }, select: { id: true, name: true } }) : null
   const data = {
     ...request,
     department,
+    tender: tenders[0] ?? null,
+    tenderFrom: canSeeProcurementCosts(role) ? tenderFrom(organization?.settings) : null,
+    currency: await resolveOrgDefaultCurrency(orgId),
     requestedBy: nameOf(request.requestedById),
     assignedTo: nameOf(request.assignedToId),
     number: procurementNumber("request", request.seq),

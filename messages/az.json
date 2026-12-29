@@ -833,7 +833,8 @@
     "accountingCurrency": "Dollar və avro: pulumuz, borcumuz, məzənnə",
     "accountingLanded": "Rüsum və daşınma malın qiymətində",
     "accountingProfit": "Nə qədər qazandıq, vergisi nə qədərdir",
-    "procurementBudgets": "Şöbələrin satınalma pulu: verilən, söz verilən, qalan"
+    "procurementBudgets": "Şöbələrin satınalma pulu: verilən, söz verilən, qalan",
+    "procurementTenders": "Qapalı zərflərlə qiymət: hamı üçün eyni şərt"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1523,7 +1524,8 @@
     "accountingCurrency": "Valyuta",
     "accountingLanded": "Gömrük və daşınma",
     "accountingProfit": "Mənfəət və vergi",
-    "procurementBudgets": "Büdcələr"
+    "procurementBudgets": "Büdcələr",
+    "procurementTenders": "Tenderlər"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -35898,7 +35900,10 @@
       "procurement_supplier_confirmed": "Təchizatçı sifarişi təsdiqlədi",
       "procurement_supplier_other_day": "Təchizatçı başqa gün istəyir",
       "procurement_supplier_refused": "Təchizatçı sifarişi yerinə yetirə bilmir",
-      "procurement_supplier_shipped": "Təchizatçı malı göndərdi"
+      "procurement_supplier_shipped": "Təchizatçı malı göndərdi",
+      "procurement_tender_ended": "Tender müddəti bitdi",
+      "procurement_tender_question": "Tenderdə sual var",
+      "procurement_tender_pause_over": "Tenderdən sifariş vermək olar"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -43595,7 +43600,8 @@
         "received": "Hamısı gəlib",
         "closed": "Sorğu bağlanıb",
         "cancelled": "Sorğu ləğv edilib",
-        "asked": "Qiymətlər gözlənilir"
+        "asked": "Qiymətlər gözlənilir",
+        "tender": "Tender gedir"
       },
       "text": {
         "draft": "Mövqeləri və tarixi yoxlayın, sonra təchizata göndərin.",
@@ -43609,7 +43615,14 @@
         "received": "Təchizatçı sifarişlər üzrə hər şeyi gətirib. Sorğunu bağlamaq olar.",
         "closed": "Bu sorğu üzrə daha heç nə alınmır.",
         "cancelled": "Bu sorğu üzrə heç nə alınmayıb.",
-        "asked": "Cavab verən: {all} təchizatçıdan {count}. Son gün: {day}."
+        "asked": "Cavab verən: {all} təchizatçıdan {count}. Son gün: {day}.",
+        "tender": {
+          "collecting": "Qiymətlər bağlı zərflərdə toplanır.",
+          "waiting": "Müddət bitib, zərfləri açmaq olar.",
+          "opened": "Zərflər açılıb, qalibi seçin.",
+          "decided": "Qərar verilib, sifariş tenderdən yaranacaq.",
+          "done": "Sifariş tenderdən yaranıb."
+        }
       },
       "orderFrom": "Sifariş et: {name}",
       "compare": "Təklifləri müqayisə et",
@@ -43666,7 +43679,13 @@
         "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
       },
       "askPrices": "Qiymət istə",
-      "whoAnswered": "Kim cavab verib?"
+      "whoAnswered": "Kim cavab verib?",
+      "openTender": "{number} tenderini aç",
+      "newTender": "Tender keçir",
+      "tenderOffer": "Alış böyükdür?",
+      "tenderOfferText": "Tenderdə qiymətlər bağlı zərfdə gəlir: son tarixədək heç kim görmür.",
+      "tenderWanted": "Bu məbləğ üçün tender lazımdır",
+      "tenderWantedText": "Şirkət {sum} və daha böyük alışları tenderlə aparır."
     },
     "requestDetail": {
       "send": "Təchizata göndər",
@@ -43766,7 +43785,9 @@
         "budget": "Büdcə çatmır",
         "budgetSum": "«{name}» büdcəsində {sum} çatmır. Niyə almaq lazım olduğunu yazın: təsdiqləyən bunu görəcək.",
         "budgetText": "Niyə almaq lazım olduğunu yazın.",
-        "budgetYes": "Səbəblə göndər"
+        "budgetYes": "Səbəblə göndər",
+        "tender": "Bu məbləğ tenderlə alınır",
+        "tenderText": "Bu sifarişin arxasında tender yoxdur. Niyə tendersiz alındığını yazın: təsdiqləyən bunu görəcək."
       },
       "reason": "Səbəb",
       "arrived": "Hamısı gəlib",
@@ -43835,7 +43856,8 @@
         "refused": "Təchizatçı bacarmadığını yazdı",
         "shipped": "Təchizatçı malı göndərdi",
         "file": "Təchizatçı fayl əlavə etdi"
-      }
+      },
+      "noTender": "Tendersiz göndərildi"
     },
     "orderDetail": {
       "sendTitle": "Təchizatçıya göndər",
@@ -44432,6 +44454,321 @@
         "after": "Bu sifarişdən sonra {sum} qalacaq",
         "afterOver": "Bu sifariş üçün {sum} çatmır",
         "overSaid": "Büdcədən {sum} artıq. Səbəb: «{reason}»"
+      }
+    },
+    "tenders": {
+      "title": "Tenderlər",
+      "about": "Təchizatçılar qiyməti qapalı zərfdə göndərir",
+      "new": "Yeni tender",
+      "failed": "Açılmadı. Yenidən cəhd edin.",
+      "missing": "Belə tender yoxdur.",
+      "again": "Yenidən",
+      "answered": "{all} təchizatçıdan {count} qiymət göndərib",
+      "protocol": "Protokol",
+      "cancelSub": "İştirakçılara yazacağıq",
+      "envelopes": "Zərflər",
+      "sealed": "Qiymətləri heç kim görmür",
+      "way": "Tenderin yolu",
+      "nobody": "Heç kim",
+      "noPrices": "Bu hissəyə qiymət yazılmayıb.",
+      "whyNobody": "Niyə heç kim seçilmir?",
+      "whyNotBest": "Niyə ən yaxşı təklif deyil?",
+      "reason": "Səbəb",
+      "reasonBelow": "Səbəbi aşağıda, bu hissədə yazın",
+      "words": "Nə demək istəyirsiniz?",
+      "no": "Bağla",
+      "bids": "Zərflərdə nə var",
+      "outSaid": "Kənarlaşdırılıb: {reason}",
+      "stars": "{count} ulduz",
+      "notJudged": "qiymətləndirilməyib",
+      "average": "orta {stars} · {count} nəfər",
+      "valid": "qiymət {day} tarixinədək",
+      "seal": "Möhür",
+      "times": "{count} dəfə göndərilib",
+      "how": "Necə seçirik",
+      "questions": "Suallar",
+      "questionsText": "Cavabı bütün iştirakçılar görür. Yazılan cavab dəyişdirilmir.",
+      "toAll": "Hamıya məlumat",
+      "answerHint": "Cavab yazın",
+      "noAnswer": "Cavab verilməyib",
+      "noQuestions": "Hələ sual yoxdur.",
+      "asked": "Kimi dəvət etmişik",
+      "file": "Tenderin işi",
+      "whatsapp": "Salam! Sizi «{title}» tenderinə dəvət edirik. Qiyməti {day} tarixinədək bu səhifədə yaza bilərsiniz, qeydiyyat lazım deyil:\n{link}",
+      "best": "Ən yaxşı",
+      "noDays": "Müddət yazılmayıb",
+      "inDays": "{count} günə gətirir",
+      "notAll": "ulduz verin",
+      "points": "{count} bal",
+      "chosen": "Seçilib",
+      "choose": "Seç",
+      "stage": {
+        "collecting": "Qiymət toplanır",
+        "waiting": "Açmaq olar",
+        "empty": "Cavab yoxdur",
+        "opened": "Müqayisə",
+        "decided": "Qərar var",
+        "done": "Bitib",
+        "cancelled": "Ləğv edilib"
+      },
+      "way_": {
+        "collecting": "Qiymətlər",
+        "waiting": "Son tarix",
+        "opened": "Zərflər açıldı",
+        "decided": "Qərar",
+        "done": "Sifariş",
+        "cancelled": "Ləğv edilib"
+      },
+      "state": {
+        "collecting": "Zərfləri gözləyirik",
+        "waiting": "Zərfləri açmaq olar",
+        "empty": "Heç kim qiymət göndərmədi",
+        "opened": "Təklifləri qiymətləndirin",
+        "judged": "Qalibi seçin",
+        "decided": "Qərar verilib",
+        "canOrder": "Sifariş vermək olar",
+        "done": "Tender bitdi",
+        "cancelled": "Tender ləğv edilib"
+      },
+      "says": {
+        "collecting": "Son vaxt: {when}. {all} təchizatçıdan {count} cavab verib. O vaxtadək qiymətləri heç kim görmür, siz də.",
+        "waiting": "{count} zərf gəlib. Hamısı birlikdə açılacaq və protokola yazılacaq.",
+        "empty": "Başqa təchizatçıları dəvət edin və ya şərtləri dəyişin.",
+        "opened": "Qiyməti və müddəti proqram hesablayıb. Qalanına siz ulduz verin.",
+        "noSums": "Qiymətləri görmək hüququ olanlar müqayisə edir.",
+        "judged": "Ən yaxşı təklif işarələnib. Başqasını seçsəniz, səbəb yazın.",
+        "pause": "İştirakçılara yazdıq. Sifariş {day} günündən sonra verilir: bu müddətdə etiraz edə bilərlər.",
+        "canOrder": "Gözləmə müddəti bitdi. Hər qalib üçün bir sifariş yaranacaq.",
+        "done": "Sifarişlər yaradılıb. Hər şey protokoldadır."
+      },
+      "act": {
+        "extend": "Müddəti uzat",
+        "say": "Hamıya yaz",
+        "open": "Zərfləri aç",
+        "decide": "Qərar ver",
+        "order": "Sifarişləri yarat",
+        "withdraw": "Qərarı geri götür",
+        "again": "Yeni tender",
+        "cancel": "Tenderi ləğv et",
+        "out": "Kənarlaşdır",
+        "answer": "Cavabla"
+      },
+      "ask": {
+        "extend": {
+          "title": "Nə vaxtadək uzadaq?",
+          "text": "Yeni tarixi hamıya yazacağıq. Müddəti qısaltmaq olmur.",
+          "yes": "Uzat"
+        },
+        "say": {
+          "title": "Hamıya nə yazaq?",
+          "text": "Məktub bütün iştirakçılara gedəcək və səhifədə qalacaq. Sonra dəyişmək olmur.",
+          "yes": "Göndər"
+        },
+        "cancel": {
+          "title": "Tenderi ləğv edək?",
+          "text": "Səbəbi iştirakçılar görəcək. Açılmamış zərflər açılmayacaq.",
+          "yes": "Ləğv et"
+        },
+        "withdraw": {
+          "title": "Qərarı geri götürək?",
+          "text": "İştirakçılara yazacağıq. Sonra yenidən seçəcəksiniz.",
+          "yes": "Geri götür"
+        },
+        "decide": {
+          "title": "Qərar belədir?",
+          "text": "{count, plural, =0 {Hamıya nəticəni yazacağıq. Sifarişi dərhal vermək olar.} other {Hamıya nəticəni yazacağıq. Sifarişi # gündən sonra vermək olar.}}",
+          "yes": "Təsdiqlə və xəbər ver"
+        },
+        "out": {
+          "title": "{name} — niyə kənarlaşdırırıq?",
+          "text": "Səbəb protokolda qalacaq. Geri qaytarmaq olmur.",
+          "yes": "Kənarlaşdır"
+        }
+      },
+      "done": {
+        "open": "Zərflər açıldı",
+        "order": "Sifarişlər yaradıldı",
+        "out": "Kənarlaşdırıldı",
+        "extend": "Müddət uzadıldı",
+        "say": "Hamıya göndərildi",
+        "cancel": "Tender ləğv edildi",
+        "withdraw": "Qərar geri götürüldü",
+        "decide": "Qərar verildi, hamıya yazdıq",
+        "answer": "Cavabı hamı görür"
+      },
+      "whyNot": {
+        "out": "Kənarlaşdırılıb",
+        "part": "Bütün mövqelər yoxdur",
+        "rate": "Məzənnə məlum deyil"
+      },
+      "shelf": {
+        "me": "Sizi gözləyir",
+        "runs": "Özü gedir",
+        "over": "Bitənlər"
+      },
+      "line": {
+        "questions": "{count} sual cavab gözləyir",
+        "until": "Zərflər {when} açılacaq",
+        "pause": "{day} gününədək gözləyirik",
+        "waiting": "Zərfləri açın",
+        "empty": "Heç kim cavab vermədi",
+        "opened": "Müqayisə edin və seçin",
+        "decided": "Sifariş verin",
+        "done": "Sifariş verilib",
+        "cancelled": "Ləğv edilib"
+      },
+      "first": {
+        "title": "Böyük alış üçün ədalətli seçim",
+        "text": "Hamı eyni şərti görür, heç kim başqasının qiymətini bilmir, qərarın niyə belə olduğu yazılı qalır.",
+        "ask": {
+          "name": "Dəvət edirik",
+          "text": "Məktub və ya WhatsApp ilə"
+        },
+        "seal": {
+          "name": "Zərflər bağlıdır",
+          "text": "Son tarixədək qiyməti heç kim görmür"
+        },
+        "open": {
+          "name": "Birlikdə açırıq",
+          "text": "Hamısı eyni anda, protokolla"
+        },
+        "choose": {
+          "name": "Seçirik",
+          "text": "Bal ilə; sifariş özü yaranır"
+        }
+      },
+      "event": {
+        "created": "Tender elan olundu",
+        "extended": "Müddət uzadıldı",
+        "said": "Hamıya məlumat",
+        "question": "Sual gəldi",
+        "answered": "Cavab verildi",
+        "bid": "Zərf gəldi",
+        "bid_changed": "Zərf dəyişdirildi",
+        "declined": "İştirak etmir",
+        "ended": "Müddət bitdi",
+        "empty": "Heç kim cavab vermədi",
+        "opened": "Zərflər açıldı",
+        "out": "Kənarlaşdırıldı",
+        "decided": "Qərar verildi",
+        "withdrawn": "Qərar geri götürüldü",
+        "pause_over": "Gözləmə bitdi",
+        "ordered": "Sifariş yaradıldı",
+        "cancelled": "Tender ləğv edildi"
+      },
+      "refused": {
+        "REASON_NEEDED": "Səbəbi yazın.",
+        "STAGE": "Tender artıq başqa mərhələdədir. Səhifəni yeniləyin.",
+        "DUE_EARLIER": "Yeni tarix indikindən sonra olmalıdır.",
+        "DUE_PASSED": "Bu gün və ya sonrakı günü seçin.",
+        "DUE_FAR": "Tarix çox uzaqdır.",
+        "ANSWERED": "Bu suala artıq cavab verilib.",
+        "SEAL_BROKEN": "Zərflərdən birinin möhürü uyğun gəlmir. Heç nə açılmadı, bizə yazın.",
+        "NOT_JUDGED": "Əvvəlcə bütün təkliflərə ulduz verin.",
+        "NOT_COMPARED": "Bu təklifi seçmək olmur.",
+        "LOTS": "Hər hissə üçün qərar verin.",
+        "PAUSE": "Gözləmə müddəti hələ bitməyib.",
+        "ANOTHER_OPEN": "Bu sorğu üzrə qiymət toplanması artıq gedir. Əvvəlcə onu bağlayın.",
+        "REQUEST_NOT_OPEN": "Sorğu açıq deyil: əvvəlcə onu təchizata göndərin.",
+        "TWO_SUPPLIERS": "Ən azı iki təchizatçı seçin.",
+        "TOO_MANY_SUPPLIERS": "30-dan çox təchizatçı olmaz.",
+        "EMAIL": "E-poçt ünvanını yoxlayın.",
+        "NO_LOT": "Hər hissənin adı və mövqeyi olmalıdır.",
+        "LOT_ITEMS": "Hər mövqe bir hissədə olmalıdır.",
+        "CRITERIA": "Meyarların adını yazın.",
+        "WEIGHTS": "Çəkilərin cəmi 100% olmalıdır.",
+        "FORBIDDEN": "Buna hüququnuz yoxdur.",
+        "NOT_FOUND": "Tapılmadı.",
+        "OTHER": "Alınmadı. Yenidən cəhd edin."
+      },
+      "form": {
+        "title": "Yeni tender",
+        "pick": "Nə alırıq?",
+        "pickText": "Tender satınalma sorğusundan yaranır: mallar və miqdar oradan gəlir.",
+        "noRequests": "Açıq sorğu yoxdur. Əvvəlcə nə almaq istədiyinizi yazın.",
+        "toRequests": "Sorğulara keç",
+        "name": "Tenderin adı",
+        "needTitle": "Tenderin adını yazın.",
+        "split": "Bir təchizatçı olsun, yoxsa bir neçə?",
+        "lot": "{n}-ci hissə",
+        "lotName": "{n}-ci hissənin adı",
+        "lotOf": "«{name}» hansı hissədədir",
+        "tune": "Özüm tənzimləyim",
+        "criterionName": "Meyarın adı",
+        "addCriterion": "Meyar əlavə et",
+        "less": "«{name}» azalt",
+        "more": "«{name}» artır",
+        "remove": "«{name}» sil",
+        "sum": "Cəmi {sum}%",
+        "needHundred": "Cəmi {sum}% olub, 100% olmalıdır.",
+        "until": "Qiymətləri nə vaxtadək qəbul edək?",
+        "pause": "Qərardan sonra gözləyək?",
+        "pauseText": "Bu günlərdə iştirakçılar etiraz edə bilər, sifariş isə verilmir.",
+        "days": "{count} gün",
+        "noPause": "Gözləmədən",
+        "messageHint": "Çatdırılma yeri, zəmanət, nümunə tələbi…",
+        "send": "Tenderi elan et",
+        "step": {
+          "what": "Nə",
+          "how": "Necə seçirik",
+          "whom": "Kim və nə vaxt",
+          "check": "Yoxla"
+        },
+        "splits": {
+          "one": {
+            "name": "Hamısını biri",
+            "text": "Bir qalib, bir sifariş"
+          },
+          "each": {
+            "name": "Hər mövqe ayrıca",
+            "text": "Hərəsini ən yaxşısından alırıq"
+          },
+          "own": {
+            "name": "Özüm bölüm",
+            "text": "Məsələn: mebel və texnika"
+          }
+        },
+        "preset": {
+          "cheap": {
+            "name": "Ən ucuz",
+            "text": "Yalnız qiymət"
+          },
+          "quick": {
+            "name": "Qiymət və müddət",
+            "text": "Tez gətirən də üstünlük alır"
+          },
+          "good": {
+            "name": "Keyfiyyət də",
+            "text": "Nümunəyə ulduz verirsiniz"
+          }
+        },
+        "criterion": {
+          "price": "Qiymət",
+          "lead": "Çatdırılma müddəti",
+          "quality": "Keyfiyyət"
+        },
+        "counted": {
+          "price": "Proqram hesablayır",
+          "lead": "Proqram hesablayır",
+          "people": "Ulduzları siz verirsiniz"
+        },
+        "say": {
+          "mail": "{hand, plural, =0 {{count} məktub indi gedəcək} other {{count} məktub indi gedəcək, # link sizdə qalacaq}}",
+          "sealed": "{day} gününün sonunadək qiymətləri heç kim görməyəcək",
+          "lots": "{count, plural, =1 {Bir qalib olacaq} other {# hissə: hər birinin öz qalibi}}",
+          "pause": "Qərardan sonra {count} gün gözləyəcəyik",
+          "noPause": "Qərardan sonra sifariş dərhal"
+        }
+      },
+      "from": {
+        "title": "Tender hansı məbləğdən lazımdır?",
+        "now": "{sum} və daha böyük sifariş tenderlə alınır. Tendersiz göndərəndə səbəb soruşulur.",
+        "off": "İndi məcburi deyil: hər kəs özü qərar verir.",
+        "other": "Başqa məbləğ",
+        "never": "Məcburi deyil",
+        "save": "Yadda saxla",
+        "back": "Geri",
+        "saved": "Yadda saxlanıldı"
       }
     }
   },

@@ -2,6 +2,8 @@
  * «Kimdən qiymət istəyək?» (docs/module-plans/procurement-merge.md, stage 1): how an asking of prices stands, how each supplier
  * stands in it and what an answer must hold. Pure: the card, the supplier's page, the routes and the reminders read it here.
  */
+import type { TenderForSupplier } from "@/lib/procurement/tender/rules"
+
 export const INQUIRY_LANGS = ["az", "ru", "en"] as const
 export type InquiryLang = (typeof INQUIRY_LANGS)[number]
 export const inquiryLang = (value: unknown, otherwise: InquiryLang = "az"): InquiryLang =>
@@ -123,6 +125,8 @@ export interface SupplierOfferView {
   declined: { at: string; reason: string | null } | null
   /** An order was made from this answer: it can no longer be changed here. */
   ordered: boolean
+  /** The asking is a sealed tender (lib/procurement/tender). */
+  tender?: TenderForSupplier
 }
 
 /** What the card of the request shows of one asking. `link` only to whoever may send it. */

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { tenderNumber } from "@/lib/procurement/tender/rules"
 import { procurementNumber } from "@/lib/procurement/numbering"
 
 /**
@@ -37,6 +38,10 @@ export async function resolveRelated(
     case "purchase_order": {
       const e = await prisma.purchaseOrder.findFirst({ where: { id, organizationId: orgId }, select: { seq: true, supplier: { select: { name: true } } } })
       return e ? { name: `${procurementNumber("order", e.seq)} · ${e.supplier.name}` } : null
+    }
+    case "procurement_tender": {
+      const e = await prisma.procurementTender.findFirst({ where: { id, organizationId: orgId }, select: { seq: true, title: true } })
+      return e ? { name: `${tenderNumber(e.seq)} · ${e.title}` } : null
     }
     case "purchase_request": {
       const e = await prisma.purchaseRequest.findFirst({ where: { id, organizationId: orgId }, select: { seq: true, title: true } })

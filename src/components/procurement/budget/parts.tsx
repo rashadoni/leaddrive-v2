@@ -46,8 +46,10 @@ export function usePeriod() {
 }
 
 const TONE: Record<BudgetState, "plain" | "good" | "hot" | "bad"> = { ok: "good", low: "hot", over: "bad", closed: "plain", ahead: "plain", past: "hot" }
-export function StateTag({ state }: { state: BudgetState }) {
+/** `onBand` — on the dark band, which is dark in both themes. */
+export function StateTag({ state, onBand = false }: { state: BudgetState; onBand?: boolean }) {
   const t = useTranslations("procurement.budgets.state")
+  if (onBand) return <span data-testid={`budget-state-${state}`} className="inline-flex whitespace-nowrap rounded-full bg-[#ffdcc4] px-2.5 py-0.5 text-[0.8rem] font-semibold text-[#6b2703]">{t(state)}</span>
   return <Tag tone={TONE[state]} testId={`budget-state-${state}`}>{t(state)}</Tag>
 }
 

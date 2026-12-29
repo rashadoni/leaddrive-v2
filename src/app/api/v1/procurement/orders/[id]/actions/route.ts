@@ -5,6 +5,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
+import { lacksTender } from "@/lib/procurement/tender/store"
 import { companyToday, takeFromBudget } from "@/lib/procurement/budget/store"
 import { approvalAmount } from "@/lib/procurement/approval-amount"
 import { approversFor, mayActOnStep, needsAnotherPerson, readApprovalRules } from "@/lib/procurement/approval"
@@ -32,6 +33,8 @@ const actionSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
   /** With `submit`: why it goes ahead although the budget is used up. */
   budgetReason: z.string().trim().max(500).optional(),
+  /** With `submit`: why there was no tender although the sum asks for one. */
+  tenderReason: z.string().trim().max(500).optional(),
   /** With `send`: also e-mail the PDF to this address (task 3.3). */
   emailTo: z.string().trim().email().max(200).optional(),
   emailLang: z.enum(["az", "ru", "en"]).optional(),
@@ -70,7 +73,7 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
   if (!read.ok) return read.response
   const parsed = actionSchema.safeParse(read.body)
   if (!parsed.success) return badRequest(parsed.error.issues[0]?.message || "Invalid input")
-  const { action, comment, budgetReason, emailTo, emailLang, emailMessage } = parsed.data
+  const { action, comment, budgetReason, tenderReason, emailTo, emailLang, emailMessage } = parsed.data
   if (emailTo && action !== "send") return badRequest("Only a sent order is e-mailed", "EMAIL_ONLY_ON_SEND")
   // The PDF carries the prices.
   if (emailTo && !checkPermission(role, "procurement-costs", "read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
@@ -110,6 +113,9 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
         if (money(order.totalAmount) <= 0) return bad("An order without a total is not submitted", "EMPTY_ORDER")
         // The band was chosen by the sum read above: an order edited in between is sent again.
         if (!priced || money(priced.totalAmount) !== money(order.totalAmount)) return bad("The order changed meanwhile", "STALE")
+        const from = await lacksTender(tx, orgId, id, bandAmount, settings)
+        if (from !== null && !tenderReason) return { ok: false, response: NextResponse.json({ error: "An order of this sum comes from a tender", code: "TENDER_NEEDED", from }, { status: 409 }) }
+        if (from !== null) await recordOrderEvent(tx, { orgId, orderId: id, type: "no_tender", actorId: userId, data: { reason: tenderReason } })
         const own = await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, select: { departmentId: true, category: true } })
         const budget = await takeFromBudget(tx, { orgId, orderId: id, userId, ...own, sum: bandAmount, reason: budgetReason ?? null, today })
         if (!budget.ok) return { ok: false, response: NextResponse.json({ error: "The budget is used up", code: "BUDGET_OVER", ...(checkPermission(role, "procurement-costs", "read") ? { budget: { over: budget.over, free: budget.free, currency: budget.currency, name: budget.name } } : {}) }, { status: 409 }) }

@@ -102,6 +102,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
     // Procurement — the order or request card itself.
     case "phone_order":      return `/orders/${entityId}`
+    case "procurement_tender": return `/procurement/tenders/${entityId}`
     case "purchase_order":   return `/procurement/orders/${entityId}`
     case "purchase_request": return `/procurement/requests/${entityId}`
     case "production_order": return `/manufacturing/orders/${entityId}`

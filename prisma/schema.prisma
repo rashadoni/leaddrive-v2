@@ -27044,6 +27044,117 @@ model PurchaseOrderItem {
   @@map("purchase_order_items")
 }
 
+/// A sealed tender: an asking of prices (`SupplierInquiry`, kind `sealed`) whose answers nobody reads before its last minute (lib/procurement/tender).
+model ProcurementTender {
+  id             String    @id @default(cuid())
+  organizationId String
+  inquiryId      String    @unique
+  requestId      String
+  seq            Int
+  title          String
+  /// collecting | waiting (the time is over, not opened) | empty | opened | decided | done | cancelled
+  stage          String    @default("collecting")
+  lots           Json
+  criteria       Json
+  currency       String
+  pauseDays      Int       @default(3)
+  openedAt       DateTime?
+  openedById     String?
+  decidedAt      DateTime?
+  decidedById    String?
+  pauseUntil     DateTime?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, requestId])
+  @@map("procurement_tenders")
+}
+
+model ProcurementTenderBid {
+  id             String    @id @default(cuid())
+  organizationId String
+  tenderId       String
+  inviteId       String    @unique
+  /// The answer under the organization's key; `seal` is its fingerprint, which the supplier has in their letter.
+  sealed         String
+  seal           String
+  sealedAt       DateTime
+  times          Int       @default(1)
+  openedAt       DateTime?
+  offer          Json?
+  /// One unit of the offer's currency in the tender's, on the day of the opening; null — not known.
+  rate           Decimal?  @db.Decimal(18, 6)
+  outAt          DateTime?
+  outById        String?
+  outReason      String?
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_bids")
+}
+
+model ProcurementTenderQuestion {
+  id             String    @id @default(cuid())
+  organizationId String
+  tenderId       String
+  /// Who asked: never shown to the other suppliers. Empty — a word of the company to all.
+  inviteId       String?
+  question       String?
+  askedAt        DateTime
+  answer         String?
+  answeredAt     DateTime?
+  answeredById   String?
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_questions")
+}
+
+model ProcurementTenderScore {
+  id             String   @id @default(cuid())
+  organizationId String
+  tenderId       String
+  bidId          String
+  criterionId    String
+  personId       String
+  stars          Int
+  updatedAt      DateTime @updatedAt
+
+  @@unique([bidId, criterionId, personId])
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_scores")
+}
+
+model ProcurementTenderAward {
+  id             String  @id @default(cuid())
+  organizationId String
+  tenderId       String
+  lotId          String
+  /// Empty — nobody got the lot, and `reason` says why.
+  bidId          String?
+  reason         String?
+  orderId        String?
+
+  @@unique([tenderId, lotId])
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_awards")
+}
+
+model ProcurementTenderEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  tenderId       String
+  kind           String
+  actorId        String?
+  data           Json?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, tenderId])
+  @@map("procurement_tender_events")
+}
+
 /// Budgets of purchasing (lib/procurement/budget). The keys are in the migration.
 model ProcurementDepartment {
   id             String   @id @default(cuid())

@@ -27,6 +27,8 @@ export type ProcurementEvent =
   | { kind: "offer.all" | "offer.ended"; number: string; answered: number; asked: number }
   | { kind: "supplier.confirmed" | "supplier.refused" | "supplier.shipped"; number: string; supplier: string; note?: string | null }
   | { kind: "supplier.other_day"; number: string; supplier: string; date: string }
+  | { kind: "tender.ended"; number: string; answered: number; asked: number }
+  | { kind: "tender.question" | "tender.pause_over"; number: string; title: string }
   | { kind: "deal.changed"; number: string; deal: string; change: string }
 
 const STATUS_WORDS: Record<Lang, Record<"in_production" | "in_transit", string>> = {
@@ -80,6 +82,14 @@ function words(lang: Lang, event: ProcurementEvent): { title: string; message: s
       return { type: "warning", title: pick(`${event.supplier} не может выполнить заказ ${event.number}`, `${event.supplier} ${event.number} sifarişini yerinə yetirə bilmir`, `${event.supplier} cannot fulfil order ${event.number}`), message: event.note ?? pick("Выберите другого поставщика", "Başqa təchizatçı seçin", "Choose another supplier") }
     case "supplier.shipped":
       return { type: "info", title: pick(`${event.supplier} отгрузил заказ ${event.number}`, `${event.supplier} ${event.number} sifarişini göndərdi`, `${event.supplier} shipped order ${event.number}`), message: event.note ?? pick("Товар в пути", "Mal yoldadır", "The goods are on the way") }
+    case "tender.ended":
+      return event.answered
+        ? { type: "success", title: pick(`Тендер ${event.number}: можно вскрыть конверты`, `${event.number} tenderi: zərfləri açmaq olar`, `Tender ${event.number}: the envelopes can be opened`), message: pick(`Цены прислали: ${event.answered} из ${event.asked}`, `Qiymət göndərən: ${event.asked} təchizatçıdan ${event.answered}`, `Prices from ${event.answered} of ${event.asked}`) }
+        : { type: "warning", title: pick(`Тендер ${event.number}: никто не ответил`, `${event.number} tenderi: heç kim cavab vermədi`, `Tender ${event.number}: nobody answered`), message: pick("Позовите других или продлите новым тендером", "Başqalarını çağırın və ya yeni tender açın", "Invite others in a new tender") }
+    case "tender.question":
+      return { type: "info", title: pick(`Вопрос в тендере ${event.number}`, `${event.number} tenderində sual`, `A question in tender ${event.number}`), message: event.title }
+    case "tender.pause_over":
+      return { type: "success", title: pick(`Тендер ${event.number}: можно делать заказ`, `${event.number} tenderi: sifariş vermək olar`, `Tender ${event.number}: the order can be made`), message: event.title }
     case "deal.changed":
       return { type: "warning", title: pick(`Сделка изменилась — проверьте ${event.number}`, `Sövdələşmə dəyişdi — ${event.number} yoxlayın`, `The deal changed — check ${event.number}`), message: `${event.deal}: ${event.change}` }
   }
@@ -95,7 +105,7 @@ export async function notifyProcurement(input: {
   /** Never notified about their own action. */
   actorId?: string | null
   event: ProcurementEvent
-  entityType: "purchase_request" | "purchase_order"
+  entityType: "purchase_request" | "purchase_order" | "procurement_tender"
   entityId: string
 }): Promise<void> {
   const ids = [...new Set([...input.recipients].filter((id): id is string => !!id && id !== input.actorId))]

@@ -3,11 +3,13 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { nextProcurementSeq, procurementNumber } from "@/lib/procurement/numbering"
+import { insertOrder } from "@/lib/procurement/create-order"
+import { tenderOfRequest } from "@/lib/procurement/tender/store"
+import { procurementNumber } from "@/lib/procurement/numbering"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { isPurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
-import { isLate, orderLines, orderTotal, recordOrderEvent, type OrderLineInput } from "@/lib/procurement/orders"
+import { isLate, type OrderLineInput } from "@/lib/procurement/orders"
 
 /**
  * Purchase orders (task 3.3). Made from the quote purchasing chose — its lines,
@@ -143,34 +145,8 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     }
   }
 
-  const stored = orderLines(orgId, lines)
-  const order = await prisma.$transaction(async (tx) => {
-    const seq = await nextProcurementSeq(tx, orgId, "order")
-    const created = await tx.purchaseOrder.create({
-      data: {
-        organizationId: orgId,
-        seq,
-        supplierId,
-        requestId,
-        dealId,
-        quoteId,
-        ...purpose,
-        currency,
-        totalAmount: orderTotal(stored),
-        expectedDeliveryAt: expected,
-        note: input.note || null,
-        createdById: userId,
-        items: { create: stored },
-      },
-      select: { id: true, seq: true, status: true },
-    })
-    await recordOrderEvent(tx, { orgId, orderId: created.id, type: "created", actorId: userId, toStatus: "draft", data: { quoteId } })
-    if (quoteId) await tx.supplierQuote.update({ where: { id: quoteId }, data: { status: "selected" } })
-    if (requestId) {
-      await tx.purchaseRequest.updateMany({ where: { id: requestId, organizationId: orgId, status: { in: ["submitted", "in_progress"] } }, data: { status: "ordered" } })
-    }
-    return created
-  })
+  if (requestId && await tenderOfRequest(prisma, orgId, requestId)) return conflict("The request is bought through its tender", "TENDER_RUNS")
+  const order = await prisma.$transaction((tx) => insertOrder(tx, { orgId, userId, supplierId, requestId, dealId, quoteId, ...purpose, currency, expectedDeliveryAt: expected, note: input.note || null, lines }))
   const number = procurementNumber("order", order.seq)
   logAudit(orgId, "create", "purchase_order", order.id, number, { newValue: { supplierId, requestId, dealId, quoteId }, userId })
   return NextResponse.json({ success: true, data: { ...order, number } }, { status: 201 })

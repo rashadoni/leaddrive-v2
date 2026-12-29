@@ -46,6 +46,7 @@ export default function PurchaseOrderPage() {
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<OrderAsk | null>(null)
   const [over, setOver] = useState<{ over: number; currency: string; name: string } | null>(null)
+  const [why, setWhy] = useState<{ budgetReason?: string; tenderReason?: string }>({})
   const [sendMode, setSendMode] = useState<"send" | "email" | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [linesOpen, setLinesOpen] = useState(false)
@@ -87,6 +88,7 @@ export default function PurchaseOrderPage() {
       const out = await res.json().catch(() => ({})) as { code?: string; budget?: { over: number; currency: string; name: string }; data?: { emailed?: boolean } }
       // A letter that did not leave answers 502 and says so in `emailed`.
       if (res.ok || out.data?.emailed === false) done(out.data ?? {})
+      else if (out.code === "TENDER_NEEDED") setAsking("tender")
       else if (out.code === "BUDGET_OVER") { setOver(out.budget ?? null); setAsking("budget") }
       else {
         const why = refusalKey(res.status, out.code)
@@ -117,7 +119,8 @@ export default function PurchaseOrderPage() {
   }
   const onYes = (ask: OrderAsk, answer: { text: string; day: string }) => {
     if (ask === "date") void change(url, "PATCH", { expectedDeliveryAt: answer.day, ...(answer.text ? { deliveryNote: answer.text } : {}) }, saved)
-    else if (ask === "budget") void change(`${url}/actions`, "POST", { action: "submit", budgetReason: answer.text }, saved)
+    // The two reasons may be asked one after the other: what was said stays with the next press.
+    else if (ask === "budget" || ask === "tender") { const said = { ...why, [ask === "budget" ? "budgetReason" : "tenderReason"]: answer.text }; setWhy(said); void change(`${url}/actions`, "POST", { action: "submit", ...said }, saved) }
     else act(ask, answer.text)
   }
   const onSend = (letter: Letter | null) => {
