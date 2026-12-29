@@ -2120,6 +2120,29 @@ jobs:
             exit 1
           }
 
+      - name: Keep the bundle for the rehearsal of the lessons
+        run: |
+          rm -rf -- .next/cache
+          mkdir -p .next/standalone/.next .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+          while IFS= read -r src; do
+            dest=".next/standalone/.next/server/${src#.next/server/}"; mkdir -p "$(dirname "$dest")"; cp "$src" "$dest"
+          done < <(find .next/server/app -name '*_client-reference-manifest.js')
+          mkdir -p .next/standalone/node_modules/.prisma .next/standalone/node_modules/@prisma
+          cp -r node_modules/.prisma/. .next/standalone/node_modules/.prisma/
+          cp -r node_modules/@prisma/. .next/standalone/node_modules/@prisma/
+          cp -r public/. .next/standalone/public/
+          tar -C .next/standalone -czf /tmp/erp-lessons-build.tar.gz .
+          ls -la /tmp/erp-lessons-build.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: erp-lessons-build
+          path: /tmp/erp-lessons-build.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
       - name: Cleanup bounded build swap
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
