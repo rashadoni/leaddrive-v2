@@ -18801,7 +18801,7 @@
       "openSummary": "Every open alert of your employees, from any day. Resolved ones are not shown here.",
       "showResolvedToday": "See what was already resolved today.",
       "resolveDay": "Mark every open alert of this day as resolved.",
-      "pickDay": "Show the alerts of one day, resolved ones too."
+      "pickDay": "Only today's alerts, resolved ones too. Pick another day in the date field."
     },
     "title": "Alerts",
     "subtitle": "GPS anomalies, late starts, missed visits",
@@ -18923,7 +18923,7 @@
     "openOfDay": "{count, plural, other {# unresolved}}",
     "resolveDay": "Resolve the whole day",
     "resolveDayConfirm": "{count, plural, one {Resolve # alert of this day?} other {Resolve all # alerts of this day?}}",
-    "pickDay": "Pick a day"
+    "pickDay": "Only today"
   },
   "mtmAreaField": {
     "search": "Find a district or city",
@@ -20127,6 +20127,7 @@
         "ctaPublish": "Opens routes. An agent does not see a draft until it is published.",
         "ctaAlerts": "Opens alerts from past days that are not yet handled. Today's are in the employee's row.",
         "ctaPhotos": "Opens visit photos nobody has checked yet.",
+        "ctaOverdueTasks": "Tasks past their due day and still open — «Overdue» in the task list.",
         "ctaAttendanceRequests": "Opens employees' workday requests.",
         "ctaAttendanceInstallations": "Opens employees' phones waiting for approval to mark the workday.",
         "ctaPlanNextDay": "Opens the route builder for that day, for the first employee without a route.",
@@ -20202,6 +20203,9 @@
       "rowRoutesAwaitingPublish": "{count, plural, one {Route not published} other {# routes not published}}",
       "rowOlderAlerts": "{count, plural, one {# alert from past days unresolved} other {# alerts from past days unresolved}}",
       "rowPhotosPendingReview": "{count, plural, one {# photo not reviewed} other {# photos not reviewed}}",
+      "rowOverdueTasks": "{count, plural, one {# task overdue} other {# tasks overdue}}",
+      "ctaOverdueTasks": "Open tasks",
+      "subDueSince": "the oldest was due {date}",
       "rowNoRouteTomorrow": "No route for tomorrow",
       "rowNoRouteDate": "No route for {date}",
       "subWaitingSince": "waiting since {date}",

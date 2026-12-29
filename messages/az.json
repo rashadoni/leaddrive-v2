@@ -18797,7 +18797,7 @@
       "openSummary": "Əməkdaşlarınızın bütün açıq xəbərdarlıqları, istənilən gün üzrə. Həll olunanlar burada göstərilmir.",
       "showResolvedToday": "Bu gün artıq nəyin həll olunduğuna baxın.",
       "resolveDay": "Bu günün bütün açıq xəbərdarlıqlarını həll olunmuş kimi qeyd et.",
-      "pickDay": "Bir günün xəbərdarlıqlarını, həll olunanlarla birlikdə göstər."
+      "pickDay": "Yalnız bu günün xəbərdarlıqları, həll olunanlarla birlikdə. Başqa günü sonra tarixdən seçin."
     },
     "title": "Xəbərdarlıqlar",
     "subtitle": "GPS anomaliyaları, gecikmələr, buraxılmış ziyarətlər",
@@ -18919,7 +18919,7 @@
     "openOfDay": "{count, plural, other {# həll olunmayıb}}",
     "resolveDay": "Bütün günü həll et",
     "resolveDayConfirm": "{count, plural, one {Bu günün # xəbərdarlığı həll olunsun?} other {Bu günün bütün # xəbərdarlığı həll olunsun?}}",
-    "pickDay": "Gün seç"
+    "pickDay": "Yalnız bu gün"
   },
   "mtmAreaField": {
     "search": "Rayon və ya şəhər axtarın",
@@ -20123,6 +20123,7 @@
         "ctaPublish": "Marşrutları açacaq. Qaralamanı agent dərc olunana qədər görmür.",
         "ctaAlerts": "Keçmiş günlərin hələ baxılmamış xəbərdarlıqlarını açacaq. Bu günkülər — əməkdaşın sətrində.",
         "ctaPhotos": "Hələ heç kimin yoxlamadığı vizit fotolarını açacaq.",
+        "ctaOverdueTasks": "Günü keçmiş, amma bitməmiş tapşırıqlar — tapşırıq siyahısının «Vaxtı keçib» seçimi.",
         "ctaAttendanceRequests": "Əməkdaşların iş günü üzrə müraciətlərini açacaq.",
         "ctaAttendanceInstallations": "İş günü qeydi üçün təsdiq gözləyən əməkdaş telefonlarını açacaq.",
         "ctaPlanNextDay": "Bu gün üçün marşrut qurucusunu açacaq — marşrutu olmayan ilk əməkdaş üçün.",
@@ -20198,6 +20199,9 @@
       "rowRoutesAwaitingPublish": "{count, plural, one {Marşrut dərc olunmayıb} other {# marşrut dərc olunmayıb}}",
       "rowOlderAlerts": "{count, plural, one {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb} other {Keçmiş günlərdən # xəbərdarlıq həll olunmayıb}}",
       "rowPhotosPendingReview": "{count, plural, one {# foto yoxlanılmayıb} other {# foto yoxlanılmayıb}}",
+      "rowOverdueTasks": "{count, plural, one {# tapşırığın vaxtı keçib} other {# tapşırığın vaxtı keçib}}",
+      "ctaOverdueTasks": "Tapşırıqlara bax",
+      "subDueSince": "ən köhnəsi {date} tarixinə idi",
       "rowNoRouteTomorrow": "Sabah üçün marşrut yoxdur",
       "rowNoRouteDate": "{date} üçün marşrut yoxdur",
       "subWaitingSince": "{date} tarixindən gözləyir",

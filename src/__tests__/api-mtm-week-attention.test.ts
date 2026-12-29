@@ -190,6 +190,8 @@ beforeEach(() => {
   serve(prisma.mtmAlert, ALERTS)
   serve(prisma.mtmPhoto, PHOTOS)
   serve(prisma.mtmWorkCalendarDay, [])
+  // No late task unless a test brings one.
+  serve(prisma.mtmTask, [])
 })
 
 afterEach(() => {
@@ -265,6 +267,25 @@ describe("GET /api/v1/mtm/week/attention", () => {
     const own = JSON.stringify((await attention()).data)
     expect(own).toContain("Agent North")
     expect(own).not.toContain("Agent South")
+  })
+
+  // Audit 2026-12-28: a task 68 days late stood on no screen of the Panel.
+  it("names the tasks past their day, the same «late» as the task list, for the reader's own agents", async () => {
+    serve(prisma.mtmTask, [
+      { id: "t1", organizationId: ORG, agentId: "a1", status: "PENDING", deletedAt: null, dueDate: at("2026-10-05T14:00:00.000Z") },
+      { id: "t2", organizationId: ORG, agentId: "a2", status: "IN_PROGRESS", deletedAt: null, dueDate: at("2026-10-09T14:00:00.000Z") },
+      // Finished, not yet due, deleted, another tenant: none of them is late.
+      { id: "t3", organizationId: ORG, agentId: "a1", status: "COMPLETED", deletedAt: null, dueDate: at("2026-10-01T14:00:00.000Z") },
+      { id: "t4", organizationId: ORG, agentId: "a1", status: "PENDING", deletedAt: null, dueDate: at("2026-12-01T14:00:00.000Z") },
+      { id: "t5", organizationId: ORG, agentId: "a1", status: "PENDING", deletedAt: at("2026-10-06T00:00:00.000Z"), dueDate: at("2026-10-05T14:00:00.000Z") },
+      { id: "t6", organizationId: "org-other", agentId: "x1", status: "PENDING", deletedAt: null, dueDate: at("2026-10-05T14:00:00.000Z") },
+    ])
+    signIn(ADMIN)
+    const all = Object.fromEntries((await attention()).data.items.map((item) => [item.kind, item]))
+    expect(all.overdueTasks).toMatchObject({ count: 2, date: "2026-10-05", peopleCount: 2 })
+    signIn(MANAGER_NORTH)
+    const north = Object.fromEntries((await attention()).data.items.map((item) => [item.kind, item]))
+    expect(north.overdueTasks).toMatchObject({ count: 1, people: ["Agent North"] })
   })
 
   it("tells every reader whether the organization works today and on which days of the week", async () => {
