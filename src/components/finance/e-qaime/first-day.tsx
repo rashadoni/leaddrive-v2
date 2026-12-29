@@ -1,26 +1,47 @@
 "use client"
 
-/** Nothing was read yet: what will be here and how it begins. The same steps open where the extension is not installed. */
+/**
+ * Nothing was read yet: what will be here and how it begins. The same steps open where the extension is not installed, and
+ * the steps to renew it where it is an old one: the file is installed by hand and Chrome does not renew it.
+ */
+import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Download, Puzzle } from "lucide-react"
 import { HERO, LIGHT, PANEL } from "@/components/invoices/board/kit"
+import { Button } from "@/components/ui/button"
+import { E_QAIME_EXTENSION_VERSION, E_QAIME_EXTENSION_ZIP } from "@/lib/finance/e-qaime-extension"
 import { cn } from "@/lib/utils"
-import { E_QAIME_EXTENSION_ZIP, E_QAIME_STORE_URL } from "./kit"
 
-/** From the store it is one press; until the extension is there — the file and Chrome's own way to add it. */
-const STEPS = E_QAIME_STORE_URL ? ["store", "enter"] : ["file", "mode", "folder", "enter"]
+/** The file and Chrome's own way to add it; an old one is taken away first, or there would be two. */
+const STEPS = { install: ["file", "mode", "folder", "enter"], renew: ["fileAgain", "remove", "folder", "reload"] } as const
 
-export function InstallSteps({ onClose }: { onClose?: () => void }) {
+export function InstallSteps({ renew = false, onClose }: { renew?: boolean; onClose?: () => void }) {
   const t = useTranslations("eqaimeBoard.install")
   return (
-    <section className={cn(PANEL, "grid gap-3.5 p-5")} data-testid="install-steps">
-      <header className="flex flex-wrap items-center gap-3"><h2 className="mr-auto text-[18px] font-bold tracking-tight">{t("title")}</h2>{onClose && <button type="button" onClick={onClose} className="min-h-10 rounded-lg px-2 text-[14.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("close")}</button>}</header>
+    <section className={cn(PANEL, "grid gap-3.5 p-5")} data-testid={renew ? "renew-steps" : "install-steps"}>
+      <header className="flex flex-wrap items-center gap-3"><h2 className="mr-auto text-[18px] font-bold tracking-tight">{t(renew ? "renewTitle" : "title")}</h2>{onClose && <button type="button" onClick={onClose} data-testid="install-close" className="min-h-10 rounded-lg px-2 text-[14.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("close")}</button>}</header>
       <ol className="grid gap-2.5">
-        {STEPS.map((id, index) => <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 text-[15px] leading-snug"><i aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-orange-100 text-sm font-bold not-italic text-orange-900 dark:bg-orange-500/20 dark:text-orange-200">{index + 1}</i><span className="self-center">{t(`step.${id}`)}</span></li>)}
+        {STEPS[renew ? "renew" : "install"].map((id, index) => <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 text-[15px] leading-snug"><i aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-orange-100 text-sm font-bold not-italic text-orange-900 dark:bg-orange-500/20 dark:text-orange-200">{index + 1}</i><span className="self-center">{t(`step.${id}`)}</span></li>)}
       </ol>
-      <a href={E_QAIME_STORE_URL ?? E_QAIME_EXTENSION_ZIP} {...(E_QAIME_STORE_URL ? { target: "_blank", rel: "noopener noreferrer" } : { download: true })} data-testid="install-get" className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-xl border px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-[18px] [&_svg]:w-[18px]">{E_QAIME_STORE_URL ? <Puzzle aria-hidden /> : <Download aria-hidden />}{t(E_QAIME_STORE_URL ? "fromStore" : "getFile")}</a>
+      <a href={E_QAIME_EXTENSION_ZIP} download data-testid="install-get" className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-xl border px-4 text-[15px] font-semibold transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-[18px] [&_svg]:w-[18px]"><Download aria-hidden />{t("getFile")}</a>
       <p className="text-[14px] leading-snug text-muted-foreground">{t("note")}</p>
     </section>
+  )
+}
+
+/** One line over the page while this browser holds an older extension than the file; the steps open under it. */
+export function OldExtension({ version }: { version: string }) {
+  const t = useTranslations("eqaimeBoard.install")
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <section className={cn(PANEL, "flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4")} data-testid="extension-old">
+        <Puzzle aria-hidden className="h-6 w-6 shrink-0 text-orange-700 dark:text-orange-300" />
+        <p className="min-w-0 flex-[1_1_260px] text-[15px] leading-snug"><b className="block font-semibold">{t("old")}</b><span className="text-muted-foreground">{t("oldText", { version, fresh: E_QAIME_EXTENSION_VERSION })}</span></p>
+        {!open && <Button variant="outline" className="h-11 !rounded-xl text-[15px] max-[480px]:w-full" data-testid="extension-renew" onClick={() => setOpen(true)}>{t("renew")}</Button>}
+      </section>
+      {open && <InstallSteps renew onClose={() => setOpen(false)} />}
+    </>
   )
 }
 
