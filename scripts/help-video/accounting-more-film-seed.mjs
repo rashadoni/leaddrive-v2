@@ -89,7 +89,7 @@ if (stage === "accountable") {
 }
 
 if (stage === "abroad") {
-  const euros = await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ24NUMN38060019787300934417", currency: "EUR" });
+  const euros = await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ66NUMN38060019787300938802", currency: "EUR" });
   for (const [back, rate] of [[24, "1.9720"], [18, "1.9735"], [9, "1.9810"], [0, "1.9890"]]) await api("PUT", `${A}/currency/rates`, { currency: "EUR", day: day(back), rate });
   const trieste = await partner("Trieste Caffè S.r.l.", "", "supplier", "EX-14", { currency: "EUR" });
   const beans = listOf(await api("GET", `${W}/nomenclature`), "items").find((one) => one.name === "Qəhvə dənəli 1 kq").id;
