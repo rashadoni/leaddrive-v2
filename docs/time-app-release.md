@@ -186,6 +186,16 @@ published as `time-v1.0.0-1062`, public redownload hash verified. On the owner's
 kept the session; «Profil» shows the desk card. Pairing a desk and a break from it end to end wait for the
 server's desk screen and the company's switches. Evidence: `docs/evidence/time-public-release-1062.json`.
 
+## Release 1074 — 2026-12-29
+
+1073 plus «Şəxsi məlumatlarım» (leaddrive-mtm#292): the employee answers HR's questions about the personal file on the
+phone — photographs of the identity card, FİN, address, bank account — and reports a change; the CRM asks since the same
+day (#2699). Main `f57fb76` built as 1074 (hosted Jest 340 suites, 3130 tests), published as `time-v1.0.0-1074`,
+permissions identical to 1073: the camera was there for the code at the door. The page was looked at in a browser and went
+the whole way against a test stand; on a phone NOT run, the owner was told so before «Давай, выпускай Time». The privacy
+policy names the new data since the same day; Google Play gets this version only after its «Data safety» form does.
+Evidence: `docs/evidence/time-public-release-1074.json`.
+
 ## Release 1073 — 2026-12-28
 
 1072 plus how a leave paid by the salary came out in «Maaşım» (leaddrive-mtm#283): the count by the average, the count

@@ -16,13 +16,13 @@ afterEach(() => {
 })
 
 describe("Time release boundary", () => {
-  it("promotes the reviewed main-built Time 1073 release", () => {
+  it("promotes the reviewed main-built Time 1074 release", () => {
     expect(parseTimeAppRelease(manifest)).toMatchObject({
-      versionName: "1.0.0", versionCode: 1073,
-      sourceSha: "ddb8d5f55133fc01737155c148fd9c16217885f1", sourceBranch: "main",
+      versionName: "1.0.0", versionCode: 1074,
+      sourceSha: "f57fb764d3a80cca7712de2cf77692c8a9e6f6b0", sourceBranch: "main",
       signingCertificateSha256: TIME_APP_CERTIFICATE,
-      tag: "time-v1.0.0-1073",
-      apkUrl: "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1073/leaddrive-time-1.0.0-1073.apk",
+      tag: "time-v1.0.0-1074",
+      apkUrl: "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1074/leaddrive-time-1.0.0-1074.apk",
     })
   })
   it("accepts a complete separately identified Time manifest", () => {
@@ -59,7 +59,7 @@ describe("public Time routes", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({
       packageName: TIME_APP_PACKAGE, channel: TIME_APP_CHANNEL,
-      versionCode: 1073, versionName: "1.0.0",
+      versionCode: 1074, versionName: "1.0.0",
       apkSha256: manifest.release.apkSha256,
       downloadUrl: "https://app.leaddrivecrm.org/time/download", storeUrl: null,
     })
