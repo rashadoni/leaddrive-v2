@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { brandOfHost, companyAddress, isStaffDriveHost, withSessionCookieOfHost } from "@/lib/brand"
+import { brandOfHost, companyAddress, isStaffDriveHost, ownDomainOfHost, withSessionCookieOfHost } from "@/lib/brand"
 import { getOrgSubdomain } from "@/lib/tenant-domain"
 import { menuAtAddress } from "@/lib/brand-menu"
 import { resolveTenantLandingPath } from "@/lib/tenant-landing"
@@ -15,6 +15,14 @@ describe("whose address it is", () => {
     // The bare domain is the selling site; look-alikes are strangers.
     expect(["staffdrive.app", "staffdrive.app.evil.com", "evilstaffdrive.app", "numune.leaddrivecrm.org", "", null].map(isStaffDriveHost)).toEqual(Array(6).fill(false))
     expect(brandOfHost("numune.staffdrive.app")).toBe("staffdrive")
+  })
+  it("keeps leaddrive.app LeadDrive's, an address of our own", () => {
+    expect(ownDomainOfHost("numune.leaddrive.app:443")).toBe("leaddrive.app")
+    expect(ownDomainOfHost("numune.staffdrive.app")).toBe("staffdrive.app")
+    expect(["leaddrive.app", "leaddrive.app.evil.com", "evilleaddrive.app", "numune.leaddrivecrm.org", null].map(ownDomainOfHost)).toEqual(Array(5).fill(null))
+    expect(brandOfHost("numune.leaddrive.app")).toBe("leaddrive")
+    expect(getOrgSubdomain("numune.leaddrive.app")).toBe("numune")
+    expect(getOrgSubdomain("app.leaddrive.app")).toBeNull()
   })
   it("names the same company at both addresses", () => {
     expect(getOrgSubdomain("numune.staffdrive.app")).toBe("numune")

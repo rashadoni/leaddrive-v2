@@ -1,3 +1,4 @@
+import { startingHost } from "@/lib/oauth-starting-address"
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
@@ -97,7 +98,7 @@ export const GET = withSocialConnectAuth("write", async (req, auth) => {
   // what makes the pin hold end-to-end: the callback re-resolves the app from this id rather than
   // re-running the org-wide `updatedAt DESC` lookup, so the app that issued the code is always the app
   // whose secret redeems it — even if another config row in the tenant is edited mid-flow.
-  const payloadFields: Record<string, unknown> = { orgId, state, ts: Date.now() }
+  const payloadFields: Record<string, unknown> = { orgId, state, ts: Date.now(), ...startingHost(req) }
   if (returnKey) payloadFields.ret = returnKey
   if (pinnedApp) payloadFields.app = pinnedApp.configId
   if (wantsComments) payloadFields.comments = true

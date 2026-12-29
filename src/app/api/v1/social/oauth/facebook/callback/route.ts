@@ -1,3 +1,4 @@
+import { handOverToStartingAddress } from "@/lib/oauth-starting-address"
 import { tokenHoldsFacebookCommentScopes } from "@/lib/social/facebook-comments"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
@@ -64,6 +65,8 @@ async function redactedProviderText(res: Response): Promise<string> {
  *     A STAGED (pinned `?app=`) connect skips this step entirely — see the loop.
  */
 export async function GET(req: NextRequest) {
+  const home = handOverToStartingAddress(req)
+  if (home) return home
   const { searchParams } = new URL(req.url)
   // A demo state (`ldd.…`) is a prospect connecting his own Page to the demo (src/lib/demo-center/demo-social-oauth.ts);
   // the product's own state is base64url and never holds a dot, so neither can take the other's path.

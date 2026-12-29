@@ -1,3 +1,4 @@
+import { handOverToStartingAddress } from "@/lib/oauth-starting-address"
 import { adoptOrphanConversations } from "@/lib/inbox/adopt-orphan-conversations"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
@@ -64,6 +65,8 @@ async function redactedProviderText(res: Response): Promise<string> {
  *     No SocialAccount(instagram) row is written here (see the step-5 note in the body for why).
  */
 export async function GET(req: NextRequest) {
+  const home = handOverToStartingAddress(req)
+  if (home) return home
   const { searchParams } = new URL(req.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")

@@ -259,7 +259,7 @@ function isAppHostedMarketingPath(pathname: string): boolean {
 // The helper + reserved list live in src/lib/tenant-domain.ts so the
 // login form parses subdomains identically (F-36).
 import { getOrgSubdomain } from "@/lib/tenant-domain"
-import { isStaffDriveHost, withSessionCookieOfHost } from "@/lib/brand"
+import { isStaffDriveHost, ownDomainOfHost, withSessionCookieOfHost } from "@/lib/brand"
 
 // Paths that should be rate-limited more aggressively
 const RATE_LIMITED_PATHS = ["/api/auth", "/login", "/forgot-password", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/2fa", "/api/v1/auth/totp", "/api/v1/auth/verify-2fa", "/api/v1/auth/verify-sms-2fa", "/api/v1/auth/resend-sms-2fa", "/api/v1/auth/sms-otp", "/api/v1/auth/sms-2fa"]
@@ -502,8 +502,8 @@ const authMiddleware = auth(async (req) => {
   // Tenant subdomain routing: {slug}.leaddrivecrm.org → treat as app host with tenant context
   const tenantSlug = getOrgSubdomain(host)
   // Redirects stay on the address the person opened. Auth.js rewrites req.url to NEXTAUTH_URL (the app host), so a
-  // company's address, and any StaffDrive one — where the app host's session does not exist — is rebuilt from Host.
-  const here = tenantSlug || isStaffDriveHost(host) ? `${req.headers.get("x-forwarded-proto") || "https"}://${host}` : req.url
+  // company's address, and any at the other two domains — where the app host's session does not exist — is rebuilt from Host.
+  const here = tenantSlug || ownDomainOfHost(host) ? `${req.headers.get("x-forwarded-proto") || "https"}://${host}` : req.url
 
   // CSP is ENFORCED everywhere except the marketing host, which stays
   // Report-Only: Cloudflare Email Obfuscation parser-injects
@@ -1380,7 +1380,7 @@ export default function proxy(req: NextRequest, ...rest: unknown[]) {
     ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
     : authMiddleware(req, ...rest)
   // The session is renewed on every request, so its cookie leaves from here too (lib/brand.ts).
-  return isStaffDriveHost(host) ? Promise.resolve(answer).then((response) => response instanceof Response ? withSessionCookieOfHost(response, host) : response) : answer
+  return ownDomainOfHost(host) ? Promise.resolve(answer).then((response) => response instanceof Response ? withSessionCookieOfHost(response, host) : response) : answer
 }
 
 export const config = {

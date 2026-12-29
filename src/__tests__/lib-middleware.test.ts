@@ -1559,6 +1559,18 @@ describe("middleware", async () => {
     expect(await go("numune.leaddrivecrm.org", "/", { user })).toBe("https://numune.leaddrivecrm.org/dashboard")
   })
 
+  it("keeps a leaddrive.app address through every redirect, with the company's whole program behind it", async () => {
+    const user = { id: "u1", organizationId: "org-n", organizationSlug: "numune", role: "admin", plan: "enterprise", modules: { personnel: true, crm: true, sales: true } }
+    const go = async (pathname: string, auth: unknown) => (await authMiddleware(makeReq({ host: "numune.leaddrive.app", pathname, auth } as never))).headers.get("location")
+    expect(await go("/", null)).toBe("https://numune.leaddrive.app/login")
+    expect(await go("/deals", null)).toContain("https://numune.leaddrive.app/login?callbackUrl=")
+    expect(await go("/deals", { user: { ...user, needs2fa: true } })).toBe("https://numune.leaddrive.app/login/verify-2fa")
+    expect(await go("/", { user })).toBe("https://numune.leaddrive.app/dashboard")
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    expect(await go("/deals", { user: { ...user, organizationSlug: "basqa" } })).toBe("https://numune.leaddrive.app/login?error=cross-tenant")
+    warnSpy.mockRestore()
+  })
+
   it("refuses another company's session at a StaffDrive address", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
     const res = await authMiddleware(makeReq({ host: "numune.staffdrive.app", pathname: "/mtm/attendance", auth: { user: { id: "u1", organizationId: "o", organizationSlug: "basqa", role: "admin" } } }))

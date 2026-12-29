@@ -1,3 +1,4 @@
+import { startingHost } from "@/lib/oauth-starting-address"
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { withSocialConnectAuth } from "@/lib/social/oauth-access"
@@ -64,7 +65,7 @@ export const GET = withSocialConnectAuth("write", async (req, auth) => {
   // Without ?from, ?app and ?channelId the payload is byte-for-byte the historical one. `app` carries
   // the pinned config id to the callback inside the HMAC-signed payload, so the app that issued the
   // code is always the app whose secret redeems it (mirrors oauth/facebook/start).
-  const payloadFields: Record<string, unknown> = { orgId, state, ts: Date.now() }
+  const payloadFields: Record<string, unknown> = { orgId, state, ts: Date.now(), ...startingHost(req) }
   if (returnKey) payloadFields.ret = returnKey
   if (pinnedApp) payloadFields.app = pinnedApp.configId
   if (originChannelId) payloadFields.channelId = originChannelId

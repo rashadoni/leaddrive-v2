@@ -1,3 +1,4 @@
+import { programOrigin } from "@/lib/oauth-starting-address"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
@@ -91,7 +92,8 @@ export async function POST(req: NextRequest) {
 
     const staffAddress = isStaffDriveHost(req.headers.get("host"))
     const pageLocale = req.cookies.get("NEXT_LOCALE")?.value
-    const baseUrl = process.env.NEXTAUTH_URL || "https://app.leaddrivecrm.org"
+    // The link leads to the address the person asked at.
+    const baseUrl = programOrigin(req)
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000)
 
     // One email PER ACCOUNT, each sent under its own tenant.

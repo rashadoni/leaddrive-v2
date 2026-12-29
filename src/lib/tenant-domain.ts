@@ -4,7 +4,7 @@
 // org-scoped (F-36). Keep this list in sync — drift means login UI
 // proposes a slug that middleware rejects (or vice-versa).
 
-import { STAFFDRIVE_DOMAIN } from "@/lib/brand"
+import { LEADDRIVE_APP_DOMAIN, STAFFDRIVE_DOMAIN } from "@/lib/brand"
 
 export const RESERVED_SUBDOMAINS = new Set([
   "app", "admin", "api", "www", "mail", "ftp",
@@ -19,15 +19,15 @@ export const RESERVED_SUBDOMAINS = new Set([
  *   - the host is a single label (localhost, an IP, etc.)
  *
  * `baseDomain` defaults to `NEXT_PUBLIC_BASE_DOMAIN` so the helper works
- * the same way in server and client code. Without it a company's StaffDrive
- * address (`acme.staffdrive.app`, lib/brand.ts) is the same company too.
+ * the same way in server and client code. Without it a company's other
+ * addresses (`acme.staffdrive.app`, `acme.leaddrive.app`, lib/brand.ts) are the same company too.
  */
 export function getOrgSubdomain(
   host: string,
   baseDomain?: string
 ): string | null {
   const base = (baseDomain || process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org").replace(/^\./, "")
-  const escaped = (baseDomain ? [base] : [base, STAFFDRIVE_DOMAIN]).map((domain) => domain.replace(/\./g, "\\."))
+  const escaped = (baseDomain ? [base] : [base, STAFFDRIVE_DOMAIN, LEADDRIVE_APP_DOMAIN]).map((domain) => domain.replace(/\./g, "\\."))
   const match = host.match(new RegExp(`^([a-z0-9][a-z0-9-]*)\\.(?:${escaped.join("|")})$`))
   if (!match) return null
   const sub = match[1]
