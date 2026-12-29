@@ -53526,6 +53526,15 @@
         "toProfit": "Open profit and tax",
         "before": "How it was before",
         "since": "From {month}"
+      },
+      "vatMode": {
+        "ask": "You write the price 100. How much does the customer pay?",
+        "on_top": "118: VAT goes on top",
+        "in_sum": "100: VAT is already inside",
+        "goods": "goods {sum}",
+        "tax": "VAT {sum}",
+        "onTopText": "Handy when the supplier's invoice has prices without VAT.",
+        "inSumText": "Handy when the price on the label is already final."
       }
     }
   },

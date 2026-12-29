@@ -53522,6 +53522,15 @@
         "toProfit": "Mənfəət və vergini aç",
         "before": "Əvvəl necə idi",
         "since": "{month} ayından"
+      },
+      "vatMode": {
+        "ask": "Qiymətə 100 yazırsınız. Alıcı nə qədər ödəyəcək?",
+        "on_top": "118: ƏDV üstünə gəlir",
+        "in_sum": "100: ƏDV artıq içindədir",
+        "goods": "mal {sum}",
+        "tax": "ƏDV {sum}",
+        "onTopText": "Təchizatçının qaiməsində qiymətlər ƏDV-siz yazılanda rahatdır.",
+        "inSumText": "Etiketdəki qiymət artıq son qiymət olanda rahatdır."
       }
     }
   },
