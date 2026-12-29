@@ -5669,9 +5669,12 @@ zəngdən sonra», «Yazma və təhlil»; у плитки — рисунок (`v
   Чужой врач, не похожий на набранное имя, — 400.
 - **Напоминание** — тик `commitment-escalation` (`% 10 === 2`), с 9 до 12 по часам компании: заявки старше двух дней, одна строка на
   человека в день (`doctor-request-reminders.ts`, `remindedAt`).
-- Смена места работы по-прежнему ждёт подтверждения: визит в новое место до решения — отдельный шаг.
+- **Смена места работы по-прежнему ждёт подтверждения, но визит туда — сразу**: клиника из базы, названная в ждущей заявке «İş yerini
+  dəyiş» этого агента, становится «другой клиникой» врача только для него и только у остановки маршрута с этим врачом
+  (`pendingWorkplaceClinics` в `doctor-visit-place.ts`: отметка при `doctorVisitPlace`, офлайн-список — `doctorOtherClinics`). Места работы
+  врача не меняются; «Sorğular» показывает, сколько визитов там уже сделано. Новое место, которого ещё нет в базе, — только после решения.
 - Стережёт блок «a new doctor works before a manager decides» в `mtm-contact-categories-postgres.test.ts` (гейт «MTM client categories database
-  gate» в `static-checks` и в деплое).
+  gate» в `static-checks` и в деплое), визит в новое место — случай в «a doctor at his other clinic» `mtm-joint-visit-postgres.test.ts`.
 
 ## MTM: заявка на врача, который уже есть в базе — `src/lib/mtm/contact-create-request.ts` (2026-12-24)
 

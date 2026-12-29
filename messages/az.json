@@ -66070,7 +66070,8 @@
       "MTM_WORKPLACE_REFERENCE_INVALID": "Sorğudakı iş yeri artıq yoxdur. Kartı açıb yoxlayın."
     },
     "workingNew": "Həkim artıq agentin siyahısındadır və ona vizit etmək olar. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim siyahılardan çıxacaq, vizitlər qalacaq.",
-    "workingExisting": "Agent bu həkimi bazadakı həkim kimi seçib və ona artıq vizit edə bilir. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim agentdən götürüləcək."
+    "workingExisting": "Agent bu həkimi bazadakı həkim kimi seçib və ona artıq vizit edə bilir. Sorğu göndəriləndən bəri vizit: {count}. Rədd etsəniz, həkim agentdən götürüləcək.",
+    "workingPlace": "Agent həkimə yeni yerdə artıq vizit edə bilir, həkimin iş yerləri isə təsdiqə qədər dəyişmir. Sorğu göndəriləndən bəri orada vizit: {count}."
   },
   "mtmContactAgents": {
     "title": "Agentlər",

@@ -66074,7 +66074,8 @@
       "MTM_WORKPLACE_REFERENCE_INVALID": "The workplace in the request no longer exists. Open the card and check."
     },
     "workingNew": "The doctor is already in the agent's list and can be visited. Visits since the request: {count}. If you reject it, the doctor leaves the lists and the visits stay.",
-    "workingExisting": "The agent picked this doctor of the base and can visit him already. Visits since the request: {count}. If you reject it, the doctor is taken back from the agent."
+    "workingExisting": "The agent picked this doctor of the base and can visit him already. Visits since the request: {count}. If you reject it, the doctor is taken back from the agent.",
+    "workingPlace": "The agent can visit the doctor at the new place already; the doctor's workplaces stay as they are until approval. Visits there since the request: {count}."
   },
   "mtmContactAgents": {
     "title": "Agents",

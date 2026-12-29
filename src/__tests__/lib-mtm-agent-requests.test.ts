@@ -92,7 +92,8 @@ describe("«Sorğular»: the agents' requests in one list", () => {
     // Only the requesting agent's visits, and only since the request: two of the four.
     expect(doctor.contactId).toBe("k-d1")
     expect(doctor.working).toEqual({ visits: 2, existing: false })
-    expect(page.rows.find((row) => row.id === "ch-1")!.working).toBeUndefined()
+    // A waiting move to a clinic of the base: the visits there since it was sent (none here).
+    expect(page.rows.find((row) => row.id === "ch-1")!.working).toEqual({ visits: 0, existing: false, newPlace: true })
   })
 
   it("narrows the list and the tiles by agent and by search; the kind narrows only the list", async () => {

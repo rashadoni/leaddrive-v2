@@ -41,8 +41,41 @@ export function routePointCheckInWhere(input: {
 }
 
 export type DoctorVisitPlace =
-  | { ok: true; customerId: string; otherClinic: boolean }
+  | { ok: true; customerId: string; otherClinic: boolean; pendingPlace?: boolean }
   | { ok: false }
+
+const OPEN_REQUEST = ["SUBMITTED", "IN_REVIEW", "NEEDS_INFO"] as const
+
+/**
+ * The doctor moved (2026-12-29, Zeytun via the owner: «чтоб и работа не
+ * останавливалась»): the place an agent named in his own waiting «İş yerini
+ * dəyiş» request — a clinic of the base — is where he may visit that doctor
+ * already, before the manager approves the move. The doctor's workplaces do
+ * not change: nobody else sees the new place until it is approved.
+ */
+export async function pendingWorkplaceClinics(
+  client: Pick<Prisma.TransactionClient, "mtmContactChangeRequest">,
+  input: { organizationId: string; agentId: string; contactIds: readonly string[] },
+): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>()
+  if (input.contactIds.length === 0) return result
+  const rows: Array<{ contactId: string; payload: unknown }> = await client.mtmContactChangeRequest.findMany({
+    where: {
+      organizationId: input.organizationId,
+      requestedByAgentId: input.agentId,
+      contactId: { in: [...new Set(input.contactIds)] },
+      kind: "WORKPLACE_UPSERT",
+      status: { in: [...OPEN_REQUEST] },
+    },
+    select: { contactId: true, payload: true },
+  })
+  for (const row of rows) {
+    const customerId = (row.payload as { customerId?: unknown } | null)?.customerId
+    if (typeof customerId !== "string" || !customerId) continue
+    result.set(row.contactId, [...(result.get(row.contactId) ?? []), customerId])
+  }
+  return result
+}
 
 /**
  * Where a check-in at a route stop is recorded: the stop's own clinic, or —
@@ -50,7 +83,7 @@ export type DoctorVisitPlace =
  * may visit him at on `at`.
  */
 export async function doctorVisitPlace(
-  client: Pick<Prisma.TransactionClient, "mtmCustomer" | "mtmContact">,
+  client: Pick<Prisma.TransactionClient, "mtmCustomer" | "mtmContact" | "mtmContactChangeRequest">,
   input: {
     organizationId: string
     agentId: string
@@ -70,9 +103,15 @@ export async function doctorVisitPlace(
     routeDate: input.at,
     points: [{ customerId: input.requestedCustomerId, contactId: input.point.contactId }],
   })
-  return eligibility.ok
-    ? { ok: true, customerId: input.requestedCustomerId, otherClinic: true }
-    : { ok: false }
+  if (eligibility.ok) return { ok: true, customerId: input.requestedCustomerId, otherClinic: true }
+  // The doctor's new place named by this agent's own waiting request: the stop is his, the doctor on it.
+  const pending = await pendingWorkplaceClinics(client, { organizationId: input.organizationId, agentId: input.agentId, contactIds: [input.point.contactId] })
+  if (!(pending.get(input.point.contactId) ?? []).includes(input.requestedCustomerId)) return { ok: false }
+  const clinic = await client.mtmCustomer.findFirst({
+    where: { id: input.requestedCustomerId, organizationId: input.organizationId, status: "ACTIVE", deletedAt: null, objectType: { not: "DOCTOR" } },
+    select: { id: true },
+  })
+  return clinic ? { ok: true, customerId: clinic.id, otherClinic: true, pendingPlace: true } : { ok: false }
 }
 
 export type DoctorOtherClinic = {
@@ -92,7 +131,7 @@ export type DoctorOtherClinic = {
  * the whole route.
  */
 export async function doctorOtherClinics(
-  client: Pick<Prisma.TransactionClient, "mtmContactWorkplace">,
+  client: Pick<Prisma.TransactionClient, "mtmContactWorkplace" | "mtmContactChangeRequest" | "mtmCustomer">,
   input: {
     organizationId: string
     agentId: string
@@ -129,6 +168,24 @@ export async function doctorOtherClinics(
       customer: { select: { id: true, name: true, address: true, city: true, latitude: true, longitude: true, geofenceRadius: true } },
     },
   })
+  // And the new place this agent named for the doctor in his own waiting request (2026-12-29).
+  const pending = await pendingWorkplaceClinics(client, {
+    organizationId: input.organizationId,
+    agentId: input.agentId,
+    contactIds: doctorPoints.map((point) => point.contactId),
+  })
+  const pendingIds = [...new Set([...pending.values()].flat())]
+  const pendingClinics: DoctorOtherClinic[] = pendingIds.length
+    ? await client.mtmCustomer.findMany({
+        where: { organizationId: input.organizationId, id: { in: pendingIds }, status: "ACTIVE", deletedAt: null, objectType: { not: "DOCTOR" } },
+        select: { id: true, name: true, address: true, city: true, latitude: true, longitude: true, geofenceRadius: true },
+      })
+    : []
+  for (const [contactId, customerIds] of pending) {
+    for (const clinic of pendingClinics) {
+      if (customerIds.includes(clinic.id)) rows.push({ contactId, customer: clinic })
+    }
+  }
   for (const point of doctorPoints) {
     const seen = new Set<string>([point.customerId])
     const clinics: DoctorOtherClinic[] = []

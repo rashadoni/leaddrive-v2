@@ -81,7 +81,7 @@ export type AgentRequestRow = {
    * A new-doctor request that waits: the doctor already works (2026-12-29) — how many
    * visits the agent made to him so far, and whether he is a doctor of the base the agent named.
    */
-  working?: { visits: number; existing: boolean }
+  working?: { visits: number; existing: boolean; newPlace?: boolean }
 }
 
 export type AgentRequestFilters = {
@@ -227,6 +227,23 @@ export async function loadAgentRequests(
       }
     }
 
+    // A waiting move to a clinic of the base: the agent visits the doctor there already (doctor-visit-place.ts) — how often.
+    const moves = decided ? [] : changes.flatMap((row) => {
+      const customerId = row.kind === "WORKPLACE_UPSERT" ? (row.payload as { customerId?: unknown } | null)?.customerId : null
+      return typeof customerId === "string" && customerId ? [{ id: row.id, contactId: row.contact.id, customerId, agentId: row.requestedByAgent.id, since: row.submittedAt }] : []
+    })
+    const placeVisits = new Map<string, number>()
+    if (moves.length) {
+      const visits = await client.mtmVisit.findMany({
+        where: { organizationId, deletedAt: null, contactId: { in: [...new Set(moves.map((move) => move.contactId))] }, customerId: { in: [...new Set(moves.map((move) => move.customerId))] } },
+        select: { contactId: true, customerId: true, agentId: true, checkInAt: true },
+        take: 2000,
+      })
+      for (const move of moves) {
+        placeVisits.set(move.id, visits.filter((visit) => visit.contactId === move.contactId && visit.customerId === move.customerId && visit.agentId === move.agentId && visit.checkInAt >= move.since).length)
+      }
+    }
+
     const views: Map<string, WorkplaceRequestView> = await workplaceRequestViews(client as never, organizationId, changes as never)
       .catch(() => new Map())
 
@@ -265,6 +282,7 @@ export async function loadAgentRequests(
           fields: row.kind === "CONTACT_UPDATE" ? changedFields(row.payload) : [],
           note: row.reason || null, contactId: row.contact.id, submittedAt: row.submittedAt.toISOString(),
           ...(editableChange(row) ? { edit: editableChange(row)! } : {}),
+          ...(placeVisits.has(row.id) ? { working: { visits: placeVisits.get(row.id) ?? 0, existing: false, newPlace: true } } : {}),
         }
       }),
       ...places.map((row) => ({
