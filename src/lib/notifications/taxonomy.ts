@@ -358,6 +358,11 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
     // «The deal changed» is told about requests and orders alike — same section either way.
     { kind: "procurement.request.submitted",      entityType: "purchase_request" },
+    { kind: "procurement.offer.received",         entityType: "purchase_request" },
+    { kind: "procurement.offer.changed",          entityType: "purchase_request" },
+    { kind: "procurement.offer.declined",         entityType: "purchase_request" },
+    { kind: "procurement.offer.all",              entityType: "purchase_request" },
+    { kind: "procurement.offer.ended",            entityType: "purchase_request" },
     { kind: "procurement.order.pending_approval", entityType: "purchase_order" },
     { kind: "procurement.order.approved",         entityType: "purchase_order" },
     { kind: "procurement.order.rejected",         entityType: "purchase_order" },

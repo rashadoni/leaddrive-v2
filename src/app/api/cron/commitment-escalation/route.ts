@@ -12,6 +12,7 @@ import { nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runUnansweredAlerts } from "@/lib/inbox/unanswered-alert-run"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
+import { runSupplierInquiries } from "@/lib/procurement/inquiry/job"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
@@ -118,6 +119,12 @@ export async function POST(req: NextRequest) {
           if (requests) {
             await runPendingOutcomes(now).catch((error) => {
               console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
+            })
+          }
+          // Suppliers asked for prices: the silent are reminded, an asking whose day is over is closed (lib/procurement/inquiry/job).
+          if (now.getUTCMinutes() % 10 === 1) {
+            await runSupplierInquiries(now).catch((error) => {
+              console.error("[commitment-escalation] supplier inquiries failed", error instanceof Error ? error.name : typeof error)
             })
           }
           // Personnel: a transfer or a new salary both have signed is written to the card on its day

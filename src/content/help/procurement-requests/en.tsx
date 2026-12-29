@@ -35,6 +35,21 @@ export default function ProcurementRequestsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: suppliers write their prices themselves">
+        <HelpStep n={1}>
+          <p>Open the request and press <HelpKey>Ask for prices</HelpKey>. Tick the suppliers, pick the last day and press <HelpKey>Send</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">Whoever has an e-mail gets a letter with a link of their own at once. To the others send the link yourself with <HelpKey>WhatsApp</HelpKey>.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>The supplier opens the link without registering, writes the prices and sends them. They do not see the customer, the deal or the other suppliers.</p>
+          <HelpCallout kind="see" label="What you'll see">The prices line up in the comparison by themselves and you get a notification. Until the last day they can be changed; the CRM reminds the silent ones itself.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>The block <HelpKey>Asking for prices</HelpKey> shows who answered, who opened it and is silent, who declined. There you can remind, add a supplier, attach a drawing or move the day.</p>
+          <HelpCallout kind="see" label="What you'll see">Once the day is over answers are no longer taken. A new day opens the asking again.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: quotes and the order">
         <HelpStep n={1}>
           <p>Open the request and press <HelpKey>Take</HelpKey>.</p>
