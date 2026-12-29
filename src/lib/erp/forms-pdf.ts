@@ -1,11 +1,11 @@
 /** The balance sheet and the profit report on paper (ERP card 047o, rule D-16.8): the official form in Azerbaijani, every line of it, with the place for both signatures. */
-import { balanceRows, natureRows, profitRows, type FormRow, type FormsView } from "@/lib/erp/forms"
+import { balanceRows, natureRows, profitByNatureRows, profitRows, type FormRow, type FormsView } from "@/lib/erp/forms"
 import { dayAz, formColumn, formTitle, lineName, paperFigure, PAPER, yearAz } from "@/lib/erp/form-words"
 import { MARGIN, pdfPage, type Align } from "@/lib/erp/sheet-pdf"
 
 const ALIGNS: Align[] = ["center", "left", "center", "right", "right"]
 
-export function formPdf(view: FormsView, form: "balance" | "profit"): Uint8Array {
+export function formPdf(view: FormsView, form: "balance" | "profit", byNature = false): Uint8Array {
   const page = pdfPage(), { doc, bold, width } = page
   const middle = MARGIN + width / 2, right = MARGIN + width, widths = [17, width - 17 - 15 - 60, 15, 30, 30]
   let y = MARGIN
@@ -15,7 +15,7 @@ export function formPdf(view: FormsView, form: "balance" | "profit"): Uint8Array
   bold(true); doc.setFontSize(12)
   y = page.text([formTitle(form, "az")], middle, y + 2, "center", 5)
   bold(false); doc.setFontSize(8.5)
-  y = page.text([formTitle(form === "balance" ? "balanceKind" : "profitKind", "az"), dayAz(view.day)], middle, y, "center", 4.2) + 2
+  y = page.text([formTitle(form === "balance" ? "balanceKind" : byNature ? "natureKind" : "profitKind", "az"), dayAz(view.day)], middle, y, "center", 4.2) + 2
   for (const [key, label] of PAPER.head) {
     doc.text(label, MARGIN, y)
     const lines = page.wrap(view.head[key], width - 62)
@@ -25,6 +25,8 @@ export function formPdf(view: FormsView, form: "balance" | "profit"): Uint8Array
     y += 4.6
   }
   doc.setFontSize(7.5)
+  // A sheet that is not ready says so itself: it is handed about without the screen it came from.
+  if (view.steps.length) { bold(true); doc.text(PAPER.draft, MARGIN, y); bold(false) }
   doc.text(PAPER.unit, right, y, { align: "right" })
   y += 1.5
   const top = (name: string) => { bold(true); y += page.row(MARGIN, y, widths, [formColumn("code", "az"), name, formColumn("note", "az"), formColumn("now", "az"), formColumn("before", "az")], ["center", "center", "center", "center", "center"]); bold(false) }
@@ -40,6 +42,7 @@ export function formPdf(view: FormsView, form: "balance" | "profit"): Uint8Array
     bold(false)
   }
   if (form === "balance") table(balanceRows(view.balance), formColumn("line", "az"))
+  else if (byNature) table(profitByNatureRows(view.profit, view.nature), formColumn("figure", "az"))
   else {
     table(profitRows(view.profit), formColumn("figure", "az"))
     const title = page.wrap(formTitle("nature", "az"), width)
@@ -49,6 +52,7 @@ export function formPdf(view: FormsView, form: "balance" | "profit"): Uint8Array
     bold(false)
     table(natureRows(view.nature), formColumn("figure", "az"))
   }
+  if ((form === "balance" ? view.balance : byNature ? view.nature : view.profit).before === null || (form === "profit" && !byNature && (view.nature.now === null || view.nature.before === null))) { doc.setFontSize(7.5); doc.text(PAPER.unknown, MARGIN, y + 4); y += 4 }
   // The signatures do not part from one another.
   if (y + 30 > page.bottom) { doc.addPage(); y = MARGIN }
   doc.setFontSize(9)

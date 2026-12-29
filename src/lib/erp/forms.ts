@@ -43,6 +43,38 @@ export function lineOf(code: string, kind: AccountKind | null, debitLessCredit: 
   return section
 }
 
+/** What an account keeps of one side: with whom, by which contract; "" — nobody has said. */
+export interface AccountPiece { code: string; party: string; contract: string; /** The debit less the credit. */ sum: string }
+/** What nobody is named for goes against the other side first: a payment without a contract is not a debt of its own. */
+function offset(named: readonly bigint[], loose: bigint): bigint[] {
+  const left = [...named]
+  let rest = loose
+  for (let index = 0; index < left.length && rest !== 0n; index += 1) {
+    if (left[index] === 0n || left[index] > 0n === rest > 0n) continue
+    const size = (one: bigint) => (one < 0n ? -one : one), taken = size(left[index]) < size(rest) ? -left[index] : rest
+    left[index] += taken; rest -= taken
+  }
+  return rest === 0n ? left : [...left, rest]
+}
+/**
+ * The balance of an account of settlements as two: what is owed to us and what we owe (rule D-16.1). One buyer's advance does not pay another's debt, nor the debt of
+ * another contract, so each stands by itself before they are added up.
+ */
+export function bothSides(pieces: readonly AccountPiece[]): Map<string, { owed: string; owing: string }> {
+  const accounts = new Map<string, Map<string, Map<string, bigint>>>()
+  for (const { code, party, contract, sum } of pieces) {
+    const parties = accounts.get(code) ?? accounts.set(code, new Map()).get(code)!, own = parties.get(party) ?? parties.set(party, new Map()).get(party)!
+    own.set(contract, (own.get(contract) ?? 0n) + units(sum))
+  }
+  const loose = (own: ReadonlyMap<string, bigint>) => offset([...own].filter(([key]) => key !== "").map(([, sum]) => sum), own.get("") ?? 0n)
+  return new Map([...accounts].map(([code, parties]) => {
+    const named = [...parties].filter(([party]) => party !== "").flatMap(([, own]) => loose(own))
+    const all = offset(named, [...(parties.get("")?.values() ?? [])].reduce((every, sum) => every + sum, 0n))
+    const add = (some: readonly bigint[]) => money(some.reduce((every, sum) => every + sum, 0n))
+    return [code, { owed: add(all.filter((sum) => sum > 0n)), owing: add(all.filter((sum) => sum < 0n)) }]
+  }))
+}
+
 export interface AccountBalance { code: string; name: string; kind: AccountKind | null; /** The debit less the credit. */ sum: string }
 /** What a line is made of: an account of three digits; "result" — income and expense that have not been carried away yet. */
 export interface LinePart { account: string; name: string; sum: string }
@@ -104,12 +136,14 @@ export function profitOf(pairs: readonly Pair[]): { lines: Sums; parts: Readonly
   return { lines: Object.fromEntries(Object.entries(lines).map(([line, sum]) => [line, money(sum)])), parts: byLine }
 }
 
-const EXPENSE = /^7[0-3]/
+/** «Sair əməliyyat xərcləri» (73) have a line of their own in the form by nature, beside «Digər əməliyyat xərcləri»: they are not told twice. */
+const EXPENSE = /^7[0-2]/
 const spends = (account: string) => EXPENSE.test(account) && account !== INSIDE_VAT
 const OUTPUT = /^20[24]/
 /**
  * The expenses of the year by what they are (rule D-16.7). What went into the workshop is counted when it is spent, so the growth of what is made and of what is not
- * finished is taken off; whatever is neither material, people nor wear is the rest, and the whole is the expenses of the report.
+ * finished is taken off; whatever is neither material, people nor wear is the rest, and the whole is the cost of sales, the selling and the office of the report.
+ * A product written off or found goes by the other income and expense: nothing was made or used up in the work.
  */
 export function natureOf(pairs: readonly Pair[]): Sums {
   let whole = 0n, growth = 0n
@@ -118,6 +152,7 @@ export function natureOf(pairs: readonly Pair[]): Sums {
   for (const pair of pairs) {
     if (isCarry(pair)) continue
     const sum = units(pair.amount), { debit, credit } = pair
+    if (OUTPUT.test(debit) && /^(6|73)/.test(credit) || OUTPUT.test(credit) && /^(6|73)/.test(debit)) continue
     if (spends(debit)) whole += sum
     if (spends(credit)) whole -= sum
     if (credit !== "000" && OUTPUT.test(debit)) growth += sum
@@ -178,12 +213,29 @@ export function natureRows({ now, before }: Two): FormRow[] {
     line("materials"), line("staff"), line("wear"), line("other"), { key: "expenses", kind: "grand", code: "", now: all(now), before: all(before) },
   ]
 }
+/** The other form of annex 2, «xərclərin xarakteri üzrə»: the same year, its expenses by what they are. Its net profit is the net profit of the first (rule D-16.7). */
+export function profitByNatureRows(profit: Two, nature: Two): FormRow[] {
+  const spent = ["materials", "staff", "wear", "other"] as const
+  const join = (sums: Sums | null, kinds: Sums | null): Sums | null => {
+    if (!sums || !kinds) return null
+    const less = Object.fromEntries(spent.map((key) => [key, money(-units(kinds[key] ?? "0"))]))
+    return { ...sums, ...less, growth: money(units(kinds.growth ?? "0")), capitalized: "0.00" }
+  }
+  const now = join(profit.now, nature.now), before = join(profit.before, nature.before)
+  const own = ["60", "61", "growth", "capitalized", ...spent, "73", "62"]
+  const steps: Record<string, readonly string[]> = { operating: own, beforeTax: [...own, "63", "64", "81"], net: [...own, "63", "64", "81", "90"] }
+  const rows = profitRows({ now, before }).filter((row) => !["70", "gross", "71", "72"].includes(row.key))
+  const after = (key: string) => rows.findIndex((row) => row.key === key) + 1
+  rows.splice(after("61"), 0, ...["growth", "capitalized", ...spent].map((key): FormRow => ({ key, kind: "line", code: "", now: total(now, [key]), before: total(before, [key]) })))
+  const net = { now: total(now, steps.net), before: total(before, steps.net) }
+  return rows.map((row) => (row.key in steps ? { ...row, now: total(now, steps[row.key]), before: total(before, steps[row.key]) } : ["owners", "comprehensive", "ownersAll"].includes(row.key) ? { ...row, ...net } : row))
+}
 /** The screen leaves out a line that has nothing in either year; the paper never does. */
 export const isEmptyRow = (row: FormRow) => row.kind === "line" && nothing(row.now) && nothing(row.before)
 
 // The view
 
-export const FORM_STEPS = ["month", "capital", "before", "earlier", "details", "waiting", "stray"] as const
+export const FORM_STEPS = ["month", "capital", "before", "earlier", "details", "waiting", "stray", "helper"] as const
 export type FormStep = (typeof FORM_STEPS)[number]
 export interface FormsHead { voen: string; name: string; activity: string; ownership: string; address: string; email: string; director: string; accountant: string }
 export interface FormsView {
@@ -195,6 +247,7 @@ export interface FormsView {
   /** What is still to be done before the report is given to anybody (rule D-16.6). */ steps: FormStep[]
   closing: "done" | "repeat" | "open" | "uncounted"
   capital: { sum: string; day: string } | null
+  /** What still stands on «000» after the capital was named: no capital, but a balance somebody has missed. The debit less the credit. */ helper: string | null
   waiting: number
   stray: Balance["stray"]
   /** What a person has written: the balance of last year's end, the year before, the part of this year before the books. */ typed: { before: TypedYear | null; earlier: TypedYear | null }

@@ -20,7 +20,7 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { BLOCK, LookSwitch, Picture, Segments, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
-import { balanceRows, balanceTotals, isEmptyRow, isTakenOff, natureRows, nothing, profitRows, unevenBy, type FormRow, type FormsView, type LinePart } from "@/lib/erp/forms"
+import { balanceRows, balanceTotals, isEmptyRow, natureRows, nothing, profitByNatureRows, profitRows, unevenBy, type FormRow, type FormsView, type LinePart } from "@/lib/erp/forms"
 import { dayAz, formColumn, formLocale, formTitle, lineName, paperFigure, PAPER } from "@/lib/erp/form-words"
 import { NO_SETTINGS } from "@/lib/erp/ledger-reports"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
@@ -40,6 +40,7 @@ export function FormsPage() {
   const problemText = useErpProblem()
   const query = useSearchParams()
   const [asked, setAsked] = useState({ month: query?.get("month") ?? "", organization: query?.get(ORGANIZATION_PARAM) ?? "" })
+  const [byNature, setByNature] = useState(false)
   const [report, setReport] = useState<Report>(query?.get("report") === "profit" ? "profit" : "balance"), [paper, setPaper] = useState(false)
   const [look, setLook] = useLook()
   const [answer, setAnswer] = useState<FormsAnswer | null>(null), [failed, setFailed] = useState("")
@@ -69,7 +70,7 @@ export function FormsPage() {
           <div className="min-w-0 flex-1 basis-64"><Title view={view} report={report} /><GuideButton guide={guide} /></div>
           {files && view?.begins && (
             <span className="flex flex-wrap gap-2.5">
-              <Button asChild variant={ready ? "default" : "outline"} className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/paper?${files}&form=${report}`} target="_blank" rel="noopener" data-testid="forms-pdf">{t("pdf")}</a></Button>
+              <Button asChild variant={ready ? "default" : "outline"} className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/paper?${files}&form=${report}${report === "profit" && byNature ? "&by=nature" : ""}`} target="_blank" rel="noopener" data-testid="forms-pdf">{t("pdf")}</a></Button>
               <Button asChild variant="outline" className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/export?${files}`} data-testid="forms-excel">{t("excel")}</a></Button>
             </span>
           )}
@@ -88,7 +89,11 @@ export function FormsPage() {
           : (
             <>
               {view.steps.length > 0 && <FormSteps key={`${view.legalEntityId}|${view.month}`} view={view} mayWrite={answer.mayWrite} onWritten={again} />}
-              {paper ? <Paper view={view} report={report} onPick={(next) => go({}, next)} /> : look === "sheet" ? <Sheet key={report} view={view} report={report} /> : report === "balance" ? <PlainBalance view={view} /> : <PlainProfit view={view} />}
+              {report === "profit" && (paper || look === "sheet") && (
+                <Segments label={t("by.label")} testId="forms-by" value={byNature ? "nature" : "function"} onPick={(key) => setByNature(key === "nature")} options={[{ key: "function", name: t("by.function") }, { key: "nature", name: t("by.nature") }]} />
+              )}
+              {byNature && report === "profit" && (paper || look === "sheet") && !view.nature.now && <p className="leading-snug text-muted-foreground" data-testid="nature-unknown">{t("by.unknown")}</p>}
+              {paper ? <Paper view={view} report={report} byNature={byNature} onPick={(next) => go({}, next)} /> : look === "sheet" ? <Sheet key={report} view={view} report={report} byNature={byNature} /> : report === "balance" ? <PlainBalance view={view} /> : <PlainProfit view={view} />}
               {answer.mayWrite && <FormEdits key={`edit|${view.legalEntityId}|${view.month}`} view={view} onWritten={again} />}
             </>
           )}
@@ -236,7 +241,7 @@ function PlainProfit({ view }: { view: FormsView }) {
 /** The rows of a form; on the screen a number opens its accounts, on the paper there is nothing to press. */
 function FormTable({ rows, first, columns, view, report, all, onOpen, open }: { rows: readonly FormRow[]; first: string; columns: readonly [string, string]; view: FormsView; report: Report | "nature"; all: boolean; onOpen: (key: string) => void; open: string | null }) {
   const locale = formLocale(useLocale())
-  const told = (row: FormRow, sum: string | null) => (nothing(sum) ? "—" : report === "balance" || !isTakenOff(row.key) ? figure(sum!) : paperFigure(sum))
+  const told = (row: FormRow, sum: string | null) => (sum === null ? "" : nothing(sum) ? "—" : report === "balance" || report === "nature" ? figure(sum) : paperFigure(sum))
   const cell = "border-b px-1 py-2.5 align-top @[40rem]:px-2.5", number = cn(cell, "w-[4.9rem] text-right text-xs tabular-nums @[40rem]:w-36 @[40rem]:text-[0.95rem]")
   return (
     <table className="w-full table-fixed border-collapse text-sm leading-snug @[40rem]:text-[0.95rem]" data-testid={`table-${report}`}>
@@ -257,7 +262,7 @@ function FormTable({ rows, first, columns, view, report, all, onOpen, open }: { 
   )
 }
 
-function Sheet({ view, report }: { view: FormsView; report: Report }) {
+function Sheet({ view, report, byNature }: { view: FormsView; report: Report; byNature: boolean }) {
   const t = useTranslations("erpWork.forms")
   const locale = formLocale(useLocale())
   const [all, setAll] = useState(false), [open, setOpen] = useState<string | null>(null)
@@ -267,15 +272,15 @@ function Sheet({ view, report }: { view: FormsView; report: Report }) {
   return (
     <section className={cn(BLOCK, "space-y-4")} data-testid="forms-sheet">
       <div><h2 className="text-xl font-extrabold leading-snug">{formTitle(report, locale)}</h2><p className="text-sm text-muted-foreground">{t("unit")}</p></div>
-      {table(report === "balance" ? balanceRows(view.balance) : profitRows(view.profit), report)}
-      {report === "profit" && view.nature.now && <><h2 className="pt-3 text-lg font-extrabold leading-snug">{formTitle("nature", locale)}</h2>{table(natureRows(view.nature), "nature")}</>}
+      {table(report === "balance" ? balanceRows(view.balance) : byNature ? profitByNatureRows(view.profit, view.nature) : profitRows(view.profit), report)}
+      {report === "profit" && !byNature && view.nature.now && <><h2 className="pt-3 text-lg font-extrabold leading-snug">{formTitle("nature", locale)}</h2>{table(natureRows(view.nature), "nature")}</>}
       <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{t("press")}</p><Button variant="outline" className="min-h-11 font-semibold" onClick={() => setAll(!all)} data-testid="forms-all">{t(all ? "hideEmpty" : "showEmpty")}</Button></div>
     </section>
   )
 }
 
 /** The official sheet as it will be printed: Azerbaijani, every line, the signatures. */
-function Paper({ view, report, onPick }: { view: FormsView; report: Report; onPick: (report: Report) => void }) {
+function Paper({ view, report, byNature, onPick }: { view: FormsView; report: Report; byNature: boolean; onPick: (report: Report) => void }) {
   const t = useTranslations("erpWork.forms")
   const cell = "border border-black px-1 py-1 @[44rem]:px-1.5"
   const table = (rows: readonly FormRow[], first: string): ReactNode => (
@@ -289,10 +294,11 @@ function Paper({ view, report, onPick }: { view: FormsView; report: Report; onPi
       <Segments label={t("which")} testId="paper-report" value={report} onPick={onPick} options={[{ key: "balance", name: t("tabs.balance") }, { key: "profit", name: t("tabs.profit") }]} />
       <article lang="az" className="mx-auto max-w-[52rem] bg-white px-3 py-6 font-serif text-[0.7rem] leading-tight text-black shadow-lg @[44rem]:px-12 @[44rem]:py-10 @[44rem]:text-sm" data-testid="forms-paper">
         <p className="ml-auto max-w-sm text-right text-[0.85em]">{PAPER.annex(report === "balance" ? 1 : 2)}</p>
-        <h2 className="mt-4 text-center text-[1.3em] font-bold">{formTitle(report, "az")}</h2><p className="text-center">{formTitle(report === "balance" ? "balanceKind" : "profitKind", "az")}</p><p className="text-center">{dayAz(view.day)}</p>
+        <h2 className="mt-4 text-center text-[1.3em] font-bold">{formTitle(report, "az")}</h2><p className="text-center">{formTitle(report === "balance" ? "balanceKind" : byNature ? "natureKind" : "profitKind", "az")}</p><p className="text-center">{dayAz(view.day)}</p>
         <dl className="my-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">{PAPER.head.map(([key, label]) => <div key={key} className="contents"><dt>{label}</dt><dd className="break-words border-b border-black">{view.head[key] || "\u00a0"}</dd></div>)}</dl>
+        {view.steps.length > 0 && <p className="font-bold" data-testid="paper-draft">{PAPER.draft}</p>}
         <p className="text-right text-[0.85em]">{PAPER.unit}</p>
-        {report === "balance" ? table(balanceRows(view.balance), formColumn("line", "az")) : <>{table(profitRows(view.profit), formColumn("figure", "az"))}<h3 className="mb-2 mt-5 text-center font-bold">{formTitle("nature", "az")}</h3>{table(natureRows(view.nature), formColumn("figure", "az"))}</>}
+        {report === "balance" ? table(balanceRows(view.balance), formColumn("line", "az")) : byNature ? table(profitByNatureRows(view.profit, view.nature), formColumn("figure", "az")) : <>{table(profitRows(view.profit), formColumn("figure", "az"))}<h3 className="mb-2 mt-5 text-center font-bold">{formTitle("nature", "az")}</h3>{table(natureRows(view.nature), formColumn("figure", "az"))}</>}
         <div className="mt-7 space-y-5">{([[PAPER.director, view.head.director], [PAPER.accountant, view.head.accountant]] as const).map(([label, name]) => <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3"><span>{label}</span><span className="border-b border-black" /><span>{name}</span></div>)}</div>
       </article>
     </>

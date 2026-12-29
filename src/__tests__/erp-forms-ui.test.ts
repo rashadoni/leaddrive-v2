@@ -21,7 +21,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: session.u
 
 import RAW from "./fixtures/erp-forms.json"
 import { FormsPage, type FormsAnswer } from "@/components/erp/forms"
-import { balanceRows, natureRows, profitRows } from "@/lib/erp/forms"
+import { balanceRows, natureRows, profitByNatureRows, profitRows } from "@/lib/erp/forms"
 import { dayAz, lineName, paperFigure, yearAz } from "@/lib/erp/form-words"
 import { navItems } from "@/lib/nav-items"
 
@@ -123,7 +123,7 @@ describe("«Balans və mənfəət»", () => {
     await press(inside("paper-report", "Profit"))
     expect(one("forms-paper")!.querySelectorAll("tbody tr")).toHaveLength(profitRows(scene.view!.profit).length + natureRows(scene.view!.nature).length)
     expect([one("forms-pdf")!.getAttribute("href"), one("forms-excel")!.getAttribute("href")]).toEqual([expect.stringMatching(/^\/api\/v1\/accounting\/reports\/forms\/paper\?.*month=2026-12&form=profit$/), expect.stringMatching(/^\/api\/v1\/accounting\/reports\/forms\/export\?.*month=2026-12$/)])
-    expect([paperFigure("-1234567.50"), paperFigure("0.00"), paperFigure(null), yearAz(2026), yearAz(2027), yearAz(2030), yearAz(2040), dayAz("2027-03-31")]).toEqual(["(1 234 567,50)", "—", "—", "2026-cı", "2027-ci", "2030-cu", "2040-cı", "31 mart 2027-ci il tarixə"])
+    expect([paperFigure("-1234567.50"), paperFigure("0.00"), paperFigure(null), yearAz(2026), yearAz(2027), yearAz(2030), yearAz(2040), dayAz("2027-03-31")]).toEqual(["(1 234 567,50)", "—", "", "2026-cı", "2027-ci", "2030-cu", "2040-cı", "31 mart 2027-ci il tarixə"])
     for (const locale of ["az", "ru", "en"] as const) for (const row of [...balanceRows(scene.view!.balance), ...profitRows(scene.view!.profit), ...natureRows(scene.view!.nature)]) expect(lineName(row.key, locale), row.key).not.toBe(row.key)
   })
 
@@ -147,7 +147,7 @@ describe("«Balans və mənfəət»", () => {
     await press("forms-save")
     expect([sent(), text("problem-capital")]).toEqual([[], "Напишите сумму цифрами, например 1200,50"])
     await write("capital-nominal", "10 000")
-    expect(text("capital-rest")).toMatch(/^Остальные 20 000,00 ₼ запишутся как прибыль прошлых лет\.$/)
+    expect(text("capital-rest")).toMatch(/^Остальные 20 000,00 ₼ запишутся как прибыль, заработанная до начала учёта\./)
     await press("forms-save")
     expect(sent()).toEqual([{ action: "capital", legalEntityId: scene.view!.legalEntityId, month: "2026-12", sum: "30000.00", nominal: "10000", key: expect.any(String) }])
   })
@@ -177,6 +177,32 @@ describe("«Balans və mənfəət»", () => {
     expect(one("forms-steps")).toBeNull()
     await press("edit-before")
     expect((one("balance-20") as HTMLInputElement).value).toBe("24 000,00")
+  })
+
+  it("u4-D-16.7: the form by nature is the other way to show the same profit, on the screen, on the sheet and in the PDF", async () => {
+    window.localStorage.setItem("ld-erp-look", "sheet"); nav.query = "report=profit"
+    await open()
+    const net = text("row-net")
+    await press(inside("forms-by", "Xarakter üzrə"))
+    expect([text("row-net"), one("row-70"), one("table-nature")]).toEqual([net, null, null])
+    expect([text("row-materials"), text("row-73")]).toEqual(["İstifadə edilmiş material ehtiyatları(33 500,00)(31 000,00)", expect.stringContaining("(750,00)")])
+    expect(one("forms-pdf")!.getAttribute("href")).toMatch(/form=profit&by=nature$/)
+    await press(inside("forms-report", "Çap vərəqi"))
+    expect(text("forms-paper")).toContain("(xərclərin xarakteri üzrə)")
+    expect(one("forms-paper")!.querySelectorAll("tbody tr")).toHaveLength(profitByNatureRows(scene.view!.profit, scene.view!.nature).length)
+    expect(one("paper-draft")).toBeNull()
+  })
+
+  it("u4-D-16.6: a sheet that is not ready says so, what nobody has told is left empty, and a difference on 000 is no capital", async () => {
+    scene = { ...SCENE.start, view: { ...SCENE.start.view!, steps: ["helper"], capital: null, helper: "-1.00" } }
+    await open("ru")
+    expect(text("step-helper")).toContain("Это не капитал")
+    const link = new URL(one("go-helper")!.getAttribute("href")!, "http://localhost")
+    expect([link.pathname, JSON.parse(link.searchParams.get("settings")!).account]).toEqual(["/accounting/reports/card", "000"])
+    await press(inside("forms-report", "Печатный лист"))
+    expect(text("paper-draft")).toBe("İLKİN VARİANT. Hesabat hələ tam hazır deyil, rəqəmlər dəyişə bilər.")
+    const cells = [...one("forms-paper")!.querySelectorAll("tbody tr")].find((row) => row.firstElementChild!.textContent === "10")!.querySelectorAll("td")
+    expect([cells[3].textContent, cells[4].textContent]).toEqual(["—", ""])
   })
 
   it("the report is a tile of the reports and belongs to them in the menu", () => {

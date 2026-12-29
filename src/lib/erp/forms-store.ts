@@ -6,10 +6,10 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { readChart } from "@/lib/erp/chart-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { inTransaction } from "@/lib/erp/document-writes"
-import { FIRST_DAY, readAccountSums } from "@/lib/erp/entries-store"
+import { FIRST_DAY, readAccountSums, readSums } from "@/lib/erp/entries-store"
 import {
-  addSums, balanceOf, capitalLines, natureOf, nothing, profitOf, typedProfit, unevenBy, BALANCE_LINES, NATURE_LINES, PROFIT_LINES,
-  type Balance, type FormsAction, type FormStep, type FormsView, type Pair, type Sums, type TypedYear,
+  addSums, balanceOf, bothSides, capitalLines, natureOf, nothing, profitOf, typedProfit, unevenBy, BALANCE_LINES, NATURE_LINES, PROFIT_LINES,
+  type AccountPiece, type Balance, type FormsAction, type FormStep, type FormsView, type Pair, type Sums, type TypedYear,
 } from "@/lib/erp/forms"
 import { ErpRefusal, readLegalEntity, readPrintSigners } from "@/lib/erp/legal-entity-store"
 import { writeOperation } from "@/lib/erp/operations-store"
@@ -21,10 +21,28 @@ type Form = keyof typeof LINES
 const units = (text: string) => toUnits(text, SCALE.money)
 const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.money), SCALE.money)
 
+/** Whom an account of settlements is kept by. */
+const PARTIES: readonly string[] = ["counterparties", "employees"]
+/** What stands on accounts of settlements with each party and by each contract at the end of a day. */
+async function readPieces(orgId: string, legalEntityId: string, day: string, codes: string[]): Promise<AccountPiece[]> {
+  const known = new Set(codes), rows = await readSums(orgId, { start: FIRST_DAY, to: day, legalEntityId, codes })
+  return rows.flatMap((row) => ([[row.debit, row.amount], [row.credit, fromUnits(-units(row.amount), SCALE.money)]] as const).flatMap(([side, sum]) => {
+    if (!side.code || !known.has(side.code)) return []
+    const of = (kinds: readonly string[]) => { const about = side.about.find((one) => kinds.includes(one.kind)); return about?.id ?? about?.text ?? "" }
+    return [{ code: side.code, party: of(PARTIES), contract: of(["contracts"]), sum }]
+  }))
+}
+
 async function readBalance(orgId: string, legalEntityId: string, day: string): Promise<Balance> {
   const [chart, sums] = [await readChart(orgId), await readAccountSums(orgId, { start: FIRST_DAY, to: day, legalEntityId })]
   const accounts = new Map(chart.map((one) => [one.code, one]))
-  const stand = sums.map((one) => ({ code: one.code, name: accounts.get(one.code)?.name ?? "", kind: accounts.get(one.code)?.kind ?? null, sum: fromUnits(units(one.opening) + units(one.debit) - units(one.credit), SCALE.money) }))
+  const moved = new Set(sums.map((one) => one.code)), settling = chart.filter((one) => moved.has(one.code) && one.subkonto.some(({ kind }) => PARTIES.includes(kind))).map((one) => one.code)
+  const sides = settling.length ? bothSides(await readPieces(orgId, legalEntityId, day, settling)) : new Map<string, { owed: string; owing: string }>()
+  const stand = sums.flatMap((one) => {
+    const own = { code: one.code, name: accounts.get(one.code)?.name ?? "", kind: accounts.get(one.code)?.kind ?? null }, both = sides.get(one.code)
+    const parts = both ? [both.owed, both.owing] : [fromUnits(units(one.opening) + units(one.debit) - units(one.credit), SCALE.money)]
+    return parts.map((sum) => ({ ...own, sum }))
+  })
   // The names of the three-digit accounts go with them: a part of a line is told by its account.
   const here = new Set(stand.map((one) => one.code))
   return balanceOf([...stand, ...chart.filter((one) => /^\d{3}$/.test(one.code) && !here.has(one.code)).map((one) => ({ code: one.code, name: one.name, kind: one.kind, sum: "0" }))])
@@ -48,6 +66,13 @@ async function openingDay(orgId: string, legalEntityId: string, to: string): Pro
     SELECT to_char(MIN(l."date"), 'YYYY-MM-DD') AS "day" FROM acc_ledger(${orgId}, ${FIRST_DAY}::date, ${to}::date) l WHERE l."legalEntityId" = ${legalEntityId} AND (l."debit" = '000' OR l."credit" = '000')`) as { day: string | null }[]
   return row?.day ?? null
 }
+/** The capital has been named once: what stands on «000» after it is a mistake to be found, not more capital. */
+async function capitalNamed(orgId: string, legalEntityId: string, to: string): Promise<boolean> {
+  const [row] = (await prisma.$queryRaw`
+    SELECT COALESCE(SUM(CASE WHEN l."credit" LIKE '3%' THEN l."amount" WHEN l."debit" LIKE '3%' THEN -l."amount" END), 0) <> 0 AS "named"
+      FROM acc_ledger(${orgId}, ${FIRST_DAY}::date, ${to}::date) l WHERE l."legalEntityId" = ${legalEntityId} AND (l."debit" = '000' AND l."credit" LIKE '3%' OR l."credit" = '000' AND l."debit" LIKE '3%')`) as { named: boolean }[]
+  return row.named
+}
 /** Documents of the organization that no account was found for: they stand in no line. */
 async function waitingDocuments(orgId: string, legalEntityId: string, to: string): Promise<number> {
   const [row] = (await prisma.$queryRaw`
@@ -70,9 +95,9 @@ export async function readForms(orgId: string, legalEntityId: string, month: str
   const card: { activity: string; ownership: string; email: string } = await prisma.erpLegalEntity.findFirstOrThrow({ where: { organizationId: orgId, id: legalEntityId }, select: { activity: true, ownership: true, email: true } })
   // The first reading makes sure of the chart and of the rules of accounts; the others lean on them.
   const now = await readBalance(orgId, legalEntityId, day)
-  const [begins, opened, signers, typedBefore, typedEarlier, pairs, closing, waiting] = await Promise.all([
+  const [begins, opened, signers, typedBefore, typedEarlier, pairs, closing, waiting, named] = await Promise.all([
     booksBegin(orgId, legalEntityId), openingDay(orgId, legalEntityId, day), readPrintSigners(orgId, legalEntityId, day), readTyped(orgId, legalEntityId, year - 1), readTyped(orgId, legalEntityId, year),
-    readPairs(orgId, legalEntityId, `${year}-01-01`, day), closingOf(orgId, legalEntityId, month), waitingDocuments(orgId, legalEntityId, day),
+    readPairs(orgId, legalEntityId, `${year}-01-01`, day), closingOf(orgId, legalEntityId, month), waitingDocuments(orgId, legalEntityId, day), capitalNamed(orgId, legalEntityId, day),
   ])
   const own = {
     balance: begins !== null && (begins <= `${year - 1}-12` || (opened !== null && opened <= lastDay)),
@@ -88,8 +113,8 @@ export async function readForms(orgId: string, legalEntityId: string, month: str
   const names = new Map((await readChart(orgId)).map((one) => [one.code, one.name]))
   const { entity } = found
   const missing: Record<FormStep, boolean> = {
-    month: closing !== "done", capital: !nothing(now.capital), before: (!own.balance && !typedBefore?.balance) || (whole && !own.profit && !typedBefore?.profit), earlier: !own.thisYear && !typedEarlier?.profit,
-    details: !card.activity || !card.ownership || !entity.address || !entity.voen || !signers.director?.fullName || !signers.chief_accountant?.fullName, waiting: waiting > 0, stray: now.stray.length > 0,
+    month: closing !== "done", capital: !nothing(now.capital) && !named, before: (!own.balance && !typedBefore?.balance) || (whole && !own.profit && !typedBefore?.profit), earlier: !own.thisYear && !typedEarlier?.profit,
+    details: !card.activity || !card.ownership || !entity.address || !entity.voen || !signers.director?.fullName || !signers.chief_accountant?.fullName, waiting: waiting > 0, stray: now.stray.length > 0, helper: !nothing(now.capital) && named,
   }
   return {
     legalEntityId, month, day, begins,
@@ -100,7 +125,8 @@ export async function readForms(orgId: string, legalEntityId: string, month: str
     nature: { now: own.thisYear ? natureOf(pairs) : earlier?.nature ? addSums(natureOf(pairs), earlier.nature) : null, before: natureBefore },
     parts: { balance: now.parts, profit: Object.fromEntries(Object.entries(counted.parts).map(([line, parts]) => [line, parts.map((one) => ({ ...one, name: names.get(one.account) ?? "" }))])) },
     steps: begins === null ? [] : (Object.keys(missing) as FormStep[]).filter((step) => missing[step]),
-    closing, capital: nothing(now.capital) || !opened ? null : { sum: now.capital, day: opened }, waiting, stray: now.stray, typed: { before: typedBefore, earlier: typedEarlier }, own,
+    closing, capital: nothing(now.capital) || named || !opened ? null : { sum: now.capital, day: opened },
+    helper: nothing(now.capital) || !named ? null : fromUnits(-units(now.capital), SCALE.money), waiting, stray: now.stray, typed: { before: typedBefore, earlier: typedEarlier }, own,
   }
 }
 

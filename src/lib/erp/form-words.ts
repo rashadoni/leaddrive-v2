@@ -6,6 +6,7 @@ const TITLES: Words = {
   profit: ["Məcmu mənfəət və zərər haqqında hesabat", "Отчёт о совокупной прибыли и убытке", "Statement of comprehensive income"],
   nature: ["Xərclərin xüsusiyyətləri üzrə təsnifat əsasında əməliyyat xərcləri haqqında məlumat", "Операционные расходы по видам", "Operating expenses by nature"],
   balanceKind: ["(Aktiv və öhdəliklərin qısamüddətli və uzunmüddətli siniflərə bölünməsi qaydasında)", "(с делением на краткосрочные и долгосрочные)", "(current and non-current)"],
+  natureKind: ["(xərclərin xarakteri üzrə)", "(по характеру расходов)", "(by nature of expense)"],
   profitKind: ["(xərclərin funksiyaları üzrə)", "(по функциям расходов)", "(by function of expense)"],
 }
 const COLUMNS: Words = {
@@ -68,14 +69,15 @@ export function yearAz(year: number): string {
 }
 /** «31 dekabr 2026-cı il tarixə». */
 export const dayAz = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${yearAz(Number(day.slice(0, 4)))} il tarixə`
-/** An expense stands in brackets, as in a printed report; nothing is a dash. */
+/** An expense stands in brackets, as in a printed report; nothing is a dash, and what nobody has told is left empty: it is not a nothing. */
 export function paperFigure(sum: string | null): string {
-  if (sum === null || !/[1-9]/.test(sum)) return "—"
+  if (sum === null) return ""
+  if (!/[1-9]/.test(sum)) return "—"
   const [whole, kopecks] = sum.replace("-", "").split("."), text = `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${kopecks}`
   return sum.startsWith("-") ? `(${text})` : text
 }
 export const PAPER = {
   annex: (number: 1 | 2) => `“Kiçik və Orta Sahibkarlıq Subyektləri üçün Maliyyə Hesabatlarının Beynəlxalq Standartlarına əsasən mühasibat uçotunun aparılması Qaydaları”na ${number} nömrəli əlavə`,
-  unit: "Ölçü vahidi: manat", director: "Rəhbər", accountant: "Baş mühasib",
+  unit: "Ölçü vahidi: manat", draft: "İLKİN VARİANT. Hesabat hələ tam hazır deyil, rəqəmlər dəyişə bilər.", unknown: "Boş xana: məlumat yoxdur.", director: "Rəhbər", accountant: "Baş mühasib",
   head: [["voen", "VÖEN"], ["name", "Mühasibat uçotu subyektinin adı"], ["activity", "Sahə (fəaliyyət növü)"], ["ownership", "Mülkiyyət növü"], ["address", "Ünvan"], ["email", "Elektron poçt ünvanı"]],
 } as const

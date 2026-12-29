@@ -12,5 +12,5 @@ export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async
   const { month, entity } = await formsAsked(req, auth.orgId)
   if (!entity) return refuse("LEGAL_ENTITY_NOT_FOUND", 404)
   const form = req.nextUrl.searchParams.get("form") === "profit" ? "profit" : "balance", view = await readForms(auth.orgId, entity.id, month)
-  return new Response(Buffer.from(formPdf(view, form)), { headers: pdfResponseHeaders(`${form === "profit" ? "Mənfəət və zərər" : "Balans"} ${view.day}.pdf`, false) })
+  return new Response(Buffer.from(formPdf(view, form, req.nextUrl.searchParams.get("by") === "nature")), { headers: pdfResponseHeaders(`${form === "profit" ? "Mənfəət və zərər" : "Balans"} ${view.day}.pdf`, false) })
 }))

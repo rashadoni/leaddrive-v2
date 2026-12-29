@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { FieldProblem } from "@/components/contracts/field-problem"
+import { ledgerAddress } from "@/components/erp/ledger-state"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { profitAddress } from "@/components/erp/profit-counted"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { BALANCE_LINES, NATURE_LINES, nothing, PROFIT_LINES, sumIn, unevenBy, type FormStep, type FormsView, type Sums } from "@/lib/erp/forms"
 import { formLocale, lineName } from "@/lib/erp/form-words"
+import { NO_SETTINGS } from "@/lib/erp/ledger-reports"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { formatDate } from "@/lib/format-date"
@@ -48,6 +50,10 @@ export function FormSteps({ view, mayWrite, onWritten }: { view: FormsView; mayW
         ? { name: t("details.name"), text: t(hasSigners ? "details.text" : "details.textBoth"), go: t("details.go"), form: <Details view={view} onWritten={done} /> }
         : { name: t("signers.name"), text: t("signers.text"), go: t("signers.go"), href: `/accounting/settings/organizations/${view.legalEntityId}` }
       case "waiting": return { name: t("waiting.name", { count: view.waiting }), text: t("waiting.text"), go: t("waiting.go"), href: "/accounting/not-reflected" }
+      case "helper": return {
+        name: t("helper.name"), text: t("helper.text", { sum: manat(view.helper ?? "0") }), go: t("helper.go"),
+        href: ledgerAddress("card", { from: `${view.begins}-01`, to: view.day, organization: view.legalEntityId, settings: { ...NO_SETTINGS, account: "000" } }),
+      }
       case "stray": return { name: t("stray.name", { count: view.stray.length }), text: view.stray.map((one) => `${one.code} ${one.name}: ${figure(one.sum)}`).join("; "), go: t("stray.go"), href: "/accounting/settings/chart" }
     }
   }
