@@ -12863,7 +12863,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.2",
@@ -12874,7 +12874,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.3",
@@ -12885,7 +12885,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.4",
@@ -12896,7 +12896,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.5",
@@ -12907,7 +12907,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.6",
@@ -12918,7 +12918,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.7",
@@ -12929,7 +12929,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.8",
@@ -12940,7 +12940,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-15.1",
