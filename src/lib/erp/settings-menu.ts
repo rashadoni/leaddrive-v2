@@ -41,3 +41,33 @@ export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms
 
 export const settingsHref = (id: string): string | undefined =>
   SETTINGS_GROUPS.flatMap((group) => group.items).find((item) => item.id === id)?.href
+
+/** How each setting stands now, for its tile (settings-state-store.ts). */
+export interface SettingsState {
+  /** The company's day: YYYY-MM-DD. */
+  today: string
+  organizations: { count: number; name: string; withoutVoen: number }
+  policy: { vatSplit: boolean }
+  taxes: { vatPayer: boolean; profitRate: string | null }
+  chart: { accounts: number }
+  accountRules: { own: number }
+  money: { banks: number; customerDays: number; supplierDays: number; invoiceDays: number }
+  parameters: { vatOnTop: boolean }
+  posting: { costFrom: string | null; negative: boolean }
+  access: { people: number }
+  ban: { until: string | null }
+  opening: { on: string | null; entered: boolean; live: boolean }
+  /** There are goods and contracts to write documents with. */
+  directories: boolean
+}
+/**
+ * What asks to be looked at: an organization without its VÖEN, a VAT payer whose sales keep the VAT inside the income — it stands on the customer's account twice and the check of a month
+ * shows a difference (rule S-01a) —, goods whose cost nobody counts yet, balances that are not entered.
+ */
+export function settingWaits(id: SettingsItemId | "directories", state: SettingsState): boolean {
+  if (id === "organizations") return !state.organizations.count || state.organizations.withoutVoen > 0
+  if (id === "policy") return state.taxes.vatPayer && !state.policy.vatSplit
+  if (id === "posting") return !state.posting.costFrom
+  if (id === "opening") return !state.opening.entered && !state.opening.live
+  return id === "directories" ? !state.directories : false
+}

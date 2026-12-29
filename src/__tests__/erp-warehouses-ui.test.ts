@@ -15,6 +15,8 @@ vi.mock("next/link", async () => {
   const react = await import("react")
   return { default: react.forwardRef(({ href, children, ...rest }: { href: string; children?: ReactNode }, ref) => react.createElement("a", { href, ref, ...rest }, children)) }
 })
+const session = vi.hoisted(() => ({ user: { id: "u1", role: "admin", erpProfile: "", modules: { warehouse: true, accounting: true } } }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: session, status: "authenticated" }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { WarehouseCard, WarehousesList } from "@/components/erp/warehouses"
@@ -209,6 +211,20 @@ describe("«Проведение документов»", () => {
     expect(box.disabled).toBe(true)
     expect(at('[data-setting="allowNegativeStock"]').textContent).toContain("Uçot məlumatlarına görə qalıq olmadıqda ehtiyatların silinməsinə icazə ver")
     expect(at('[data-testid="negative-stock-closed"]').textContent!.length).toBeGreaterThan(10)
+  })
+
+  it("says on an example what happens when goods are short, and from which month the cost is counted", async () => {
+    respond = () => ok({ settings: { allowNegativeStock: false, allowNegativeStockOpen: false }, costFrom: "2026-10-01" })
+    await show(createElement(PostingSettingsForm))
+    expect(at('[data-testid="stock-answer"]').textContent).toBe("Yox, proqram dayandıracaq")
+    expect(at('[data-testid="posting-cost"]').textContent).toContain("Oktyabr 2026 ayından")
+    expect(at<HTMLAnchorElement>('[data-testid="posting-cost"] a').getAttribute("href")).toBe("/accounting/cost")
+    session.user = { ...session.user, modules: { warehouse: true, accounting: false } }
+    respond = () => ok({ settings: { allowNegativeStock: false, allowNegativeStockOpen: false }, costFrom: null })
+    await show(createElement(PostingSettingsForm), "ru")
+    expect(at('[data-testid="posting-cost"]').textContent).toContain("Ещё не считаем")
+    expect(container.querySelector('[data-testid="posting-cost"] a')).toBeNull()
+    session.user = { ...session.user, modules: { warehouse: true, accounting: true } }
   })
 
   it("u1-A-30: the form's two other switches are not shown", async () => {

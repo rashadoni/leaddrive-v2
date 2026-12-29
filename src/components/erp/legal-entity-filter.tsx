@@ -62,7 +62,7 @@ export function LegalEntityFilter() {
  * «Организация:» over a form that belongs to one of them: no «all», the first of the list until another is
  * chosen. While something in the form is being changed the choice is locked, as in 1C.
  */
-export function OneLegalEntity({ locked, children }: { locked: boolean; children: (organization: { id: string; name: string }) => ReactNode }) {
+export function OneLegalEntity({ locked, aside, children }: { locked: boolean; /** Stands at the other end of the same row. */ aside?: ReactNode; children: (organization: { id: string; name: string }) => ReactNode }) {
   const t = useTranslations("accountingSettings")
   const problem = useErpProblem()
   const id = useId()
@@ -97,7 +97,7 @@ export function OneLegalEntity({ locked, children }: { locked: boolean; children
   }
   return (
     <>
-      <label htmlFor={id} className="inline-flex items-center gap-2 text-sm font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-3"><label htmlFor={id} className="inline-flex items-center gap-2 text-sm font-medium">
         {t("filter.label")}
         <select
           id={id} value={one.id} disabled={locked} onChange={(event) => choose(event.target.value)} data-testid="erp-one-organization"
@@ -105,7 +105,7 @@ export function OneLegalEntity({ locked, children }: { locked: boolean; children
         >
           {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
         </select>
-      </label>
+      </label>{aside}</div>
       {children(one)}
     </>
   )

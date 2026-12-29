@@ -100,7 +100,7 @@ describe("«Əmək haqqı» at the accountant's", () => {
   it("u4-D-11.9 opens the month it was asked for, offers no payment to whoever writes none, and says where the months come from", async () => {
     nav.query = "month=2026-10"; respond = books({ ...SCENE.list, mayPay: false })
     await open(createElement(WagesPage), "ru")
-    expect(text("wages-title")).toBe("Зарплата за октябрь 2026 г."); expect(one("wages-pay-state")).toBeNull()
+    expect(text("wages-title")).toBe("Зарплата за октябрь 2026"); expect(one("wages-pay-state")).toBeNull()
     await act(async () => root.unmount()); root = createRoot(container)
     respond = books({ ...SCENE.list, months: [] })
     await open(createElement(WagesPage), "en")

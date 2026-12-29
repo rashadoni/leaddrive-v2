@@ -142,6 +142,8 @@ ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NU
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}
+-- The month the cost is counted from (card 025), as its migration adds it.
+ALTER TABLE "erp_posting_settings" ADD COLUMN "costFrom" DATE;
 ${policy("companies")}
 ${policy("contacts")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
@@ -377,7 +379,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
 
   it("u1-A-29: stock is not written off below what is there, and nothing switches that on yet", async () => {
     as("admin")
-    expect((await call(posting.GET(req("/posting-settings")))).body.data.settings).toEqual({ allowNegativeStock: false, allowNegativeStockOpen: false })
+    expect((await call(posting.GET(req("/posting-settings")))).body.data).toEqual({ settings: { allowNegativeStock: false, allowNegativeStockOpen: false }, costFrom: null })
     // There is no way to write it before rule B-314 is seen.
     expect(Object.keys(posting).filter((name) => ["POST", "PUT", "PATCH", "DELETE"].includes(name))).toEqual([])
     const columns = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(`SELECT column_default::text AS value FROM information_schema.columns WHERE table_name = 'erp_posting_settings' AND column_name = 'allowNegativeStock'`)) as { value: string }[]

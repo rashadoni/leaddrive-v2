@@ -225,7 +225,7 @@ function Rules({ data }: { data: AccountingSummary }) {
 }
 
 /** Bought at 12, 14 and 16: what the first sold one cost, by either rule. */
-function Cost({ chosen }: { chosen: "average" | "fifo" }) {
+export function Cost({ chosen }: { chosen: "average" | "fifo" }) {
   const t = useTranslations("erpWork.accounting.rules.cost")
   const card = (rule: "average" | "fifo", bars: readonly number[], first: boolean) => (
     <div className={cn("rounded-2xl border-2 bg-card p-4", chosen === rule ? "border-primary" : "border-transparent opacity-75")} data-testid={`cost-${rule}`}>

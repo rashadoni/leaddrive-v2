@@ -13,6 +13,7 @@ import { ERP_BOOK_TABLES, erpMigrations } from "./helpers/erp-books"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import type { ProfitView } from "@/lib/erp/profit-store"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
+import type { SettingsState } from "@/lib/erp/settings-menu"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
 
@@ -329,5 +330,34 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([await operationOf(x, "2026-01"), (await view(x, "2026-02")).year.slice(0, 2).map((one) => [one.month, one.profit, one.tax])]).toEqual([undefined, [["2026-01", "1000.00", null], ["2026-02", "0.00", "200.00"]]])
     // The base holds what the closing may write: an entry to an account that is no result does not get in under its name.
     await expect(rls.runWithRlsBypass(() => prisma.$executeRaw`UPDATE "acc_entries" SET "amount" = 1 WHERE "organizationId" = ${ORG} AND NOT "manual"`)).rejects.toThrow()
+  })
+
+  it("«Настройки» say how the books are set: of the organization that is asked for, and of this company alone", async () => {
+    const settings = await import("@/app/api/v1/accounting/settings/route")
+    const read = async (query = "") => good<{ state: SettingsState }>(await call(settings.GET(req(`${ACCOUNTING}/settings${query}`)))).state
+    const x = await firm(), plain = `plain-${x.n}`
+    await bring(x, [{ itemId: await item("Stul"), quantity: "1", price: "100" }], "2026-10-05")
+    await rls.runWithRlsBypass(async () => {
+      await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: plain, shortName: "Plain", name: `Boş ${x.n}`, prefix: "PL", voen: "" } })
+      await prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: plain, page: "vat", validFrom: new Date("2020-01-01T00:00:00Z"), vatExempt: true, advanceInvoices: "always" } })
+    })
+    // The ban's own trigger reads the books, and they answer nobody without a company.
+    await rls.runWithTenant(ORG, async () => {
+      await prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId: x.entity, scope: "all", until: new Date("2019-12-31T00:00:00Z") } })
+      // One person's own date does not close the books of the others.
+      await prisma.erpChangeBan.create({ data: { organizationId: ORG, legalEntityId: x.entity, scope: "user", userId: "someone", until: new Date("2020-06-30T00:00:00Z") } })
+    })
+    const before = await read(`?organization=${x.entity}`)
+    expect(before).toMatchObject({
+      policy: { vatSplit: true }, taxes: { vatPayer: true, profitRate: null }, money: { banks: 1 }, ban: { until: "2019-12-31" }, opening: { on: null, entered: false, live: false }, directories: true,
+      organizations: { name: `Firma ${x.n}`, withoutVoen: 1 },
+    })
+    expect(before.chart.accounts > 200).toBe(true)
+    await begin(x, "2026-10")
+    expect((await read(`?organization=${x.entity}`)).taxes).toEqual({ vatPayer: true, profitRate: "20" })
+    expect(await read(`?organization=${plain}`)).toMatchObject({ policy: { vatSplit: false }, taxes: { vatPayer: false, profitRate: null }, money: { banks: 0 }, ban: { until: null }, directories: false, organizations: { name: `Boş ${x.n}` } })
+    // Another company reads its own: nothing is set there yet.
+    as("admin", OTHER)
+    expect(await read(`?organization=${x.entity}`)).toMatchObject({ organizations: { count: 0, name: "", withoutVoen: 0 }, money: { banks: 0 }, ban: { until: null }, directories: false })
   })
 })
