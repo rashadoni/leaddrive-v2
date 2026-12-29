@@ -1,4 +1,3 @@
-import { handOverToStartingAddress } from "@/lib/oauth-starting-address"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
@@ -24,8 +23,6 @@ function publicUrl(req: NextRequest, path: string): URL {
 }
 
 export async function GET(req: NextRequest) {
-  const home = handOverToStartingAddress(req)
-  if (home) return home
   const { searchParams } = new URL(req.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")

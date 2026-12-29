@@ -259,6 +259,7 @@ function isAppHostedMarketingPath(pathname: string): boolean {
 // The helper + reserved list live in src/lib/tenant-domain.ts so the
 // login form parses subdomains identically (F-36).
 import { getOrgSubdomain } from "@/lib/tenant-domain"
+import { handOverToStartingAddress } from "@/lib/oauth-starting-address"
 import { isStaffDriveHost, ownDomainOfHost, withSessionCookieOfHost } from "@/lib/brand"
 
 // Paths that should be rate-limited more aggressively
@@ -1376,6 +1377,8 @@ function platformAdminProxy(req: NextRequest): NextResponse {
 export default function proxy(req: NextRequest, ...rest: unknown[]) {
   const host = req.headers.get("host")
   if (isPlatformAdminHost(host)) return platformAdminProxy(req)
+  const startedElsewhere = handOverToStartingAddress(req)
+  if (startedElsewhere) return startedElsewhere
   const answer = proxyDefersSessionRefresh(req.nextUrl.pathname)
     ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
     : authMiddleware(req, ...rest)
