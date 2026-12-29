@@ -91,6 +91,9 @@ describe("«Balans və mənfəət»", () => {
     // Before the capital has a name the company is not in debt for it: its own is what it has less what it owes (seen on the site, 29.12).
     expect(text("forms-title")).toBe("Şirkətin 87 860,00 ₼ əmlakı var, 44 670,00 ₼ onun özünündür")
     expect(text("own-unnamed")).toBe("Kapital, hələ yazılmayıb30 000,00")
+    // The card and the bar count it too: the sum above is the sum of the rows, and the two bars are as long.
+    expect(one("side-own")!.querySelector("b")!.textContent!.replace(/\s+/g, " ")).toBe("44 670,00 ₼")
+    expect(text("bar-whose")).toContain("87 860,00 ₼")
   })
 
   it("u4-D-16.2: the profit goes from the sales to what is left, step by step, beside the year before", async () => {
