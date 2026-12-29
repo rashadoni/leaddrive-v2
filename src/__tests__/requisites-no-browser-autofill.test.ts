@@ -19,6 +19,7 @@ const FORMS: Record<string, (element: string) => boolean> = {
   "src/components/contracts/wizard-person.tsx": (el) => !el.includes("wizard-person-search"),
   "src/components/contracts/contract-wizard.tsx": (el) =>
     ['id="wizard-voen"', 'id="wizard-name"', 'id="wizard-address"', 'id="wizard-director"', "id={`wizard-${field}`}"].some((key) => el.includes(key)),
+  "src/components/procurement/supplier-create-dialog.tsx": () => true,
   "src/components/company-form.tsx": (el) =>
     ['id="name"', 'id="director"', 'id="email"', 'id="phone"', 'id="city"', 'id="country"', 'id="address"', "id={field}"].some((key) => el.includes(key)),
   "src/components/finance/settings/questions.tsx": () => true,
