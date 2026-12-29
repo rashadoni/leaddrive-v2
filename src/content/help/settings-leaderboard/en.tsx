@@ -25,22 +25,21 @@ export default function settingsleaderboardHelpEn() {
       >
         You reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>KPI Arena Configuration</HelpKey>.
         Every change applies only to your organization. This is not the Arena board <em>itself</em> —
-        here you set the rules, and the boards colour the bubbles using those rules. After you save,
-        changes apply to the MTM, support, projects and tasks boards <strong>immediately</strong> (the
-        sales board uses its own quota pacing and is unaffected by these weights).
+        here you set the rules, and the board gives the statuses by those rules. After you save,
+        changes apply to the MTM, support, projects and tasks boards <strong>immediately</strong> (the weights concern field agents only; in sales the status allows for the days already gone).
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
           At the top there's a trophy icon, the <HelpKey>KPI Arena Configuration</HelpKey> title and a
-          short description. Below it come two cards: <strong>MTM composite weights</strong> first,{" "}
+          short description. Below it come two cards: <strong>What a field agent's percent is made of</strong> first,{" "}
           <strong>Status thresholds</strong> second (with a live preview inside it). At the very bottom
           is the <HelpKey>Save</HelpKey> button; if you've already customized something, a{" "}
           <HelpKey>Reset to defaults</HelpKey> button sits next to it, otherwise the text "Using
           built-in defaults" shows instead. A brief loading spinner may appear while the page opens.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="MTM composite weights">
+          <HelpDef term="What a field agent's percent is made of">
             The three factors a field agent's KPI % is built from:{" "}
             <strong>Task completion</strong>, <strong>Photo approval</strong> and{" "}
             <strong>Route completion</strong>. Each is set with a 0–1 slider, and the system
@@ -49,8 +48,8 @@ export default function settingsleaderboardHelpEn() {
           </HelpDef>
           <HelpDef term="Status thresholds">
             The minimum KPI % for each status. There are five statuses:{" "}
-            <strong>Exceeding</strong>, <strong>On track</strong>, <strong>Behind</strong>,{" "}
-            <strong>At risk</strong>, and the lowest one, <strong>Critical</strong> (which has no
+            <strong>Above target</strong>, <strong>On schedule</strong>, <strong>A little behind</strong>,{" "}
+            <strong>Needs help</strong>, and the lowest one, <strong>Needs help now</strong> (which has no
             field of its own — anyone below all the others falls into it).
           </HelpDef>
           <HelpDef term="Live preview">
@@ -69,7 +68,7 @@ export default function settingsleaderboardHelpEn() {
       <HelpSection title="Step by step: tune the MTM weights">
         <HelpStep n={1}>
           <p>
-            Find the first card (<HelpKey>MTM composite weights</HelpKey>). It has three sliders:{" "}
+            Find the first card (<HelpKey>What a field agent's percent is made of</HelpKey>). It has three sliders:{" "}
             <strong>Task completion</strong>, <strong>Photo approval</strong> and{" "}
             <strong>Route completion</strong>.
           </p>
@@ -106,24 +105,22 @@ export default function settingsleaderboardHelpEn() {
         <HelpStep n={1}>
           <p>
             The second card (<HelpKey>Status thresholds</HelpKey>) has four number fields — one per
-            status: <strong>Exceeding</strong>, <strong>On track</strong>, <strong>Behind</strong>,{" "}
-            <strong>At risk</strong>. Each field has the status's coloured dot on the left and a{" "}
+            status: <strong>Above target</strong>, <strong>On schedule</strong>, <strong>A little behind</strong>,{" "}
+            <strong>Needs help</strong>. Each field has the status's coloured dot on the left and a{" "}
             <strong>%</strong> sign on the right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each field accepts numbers only (0–200). For example, set <strong>On track</strong> to 90
-            and agents whose KPI is at least 90% (but below the "Exceeding" threshold) count as "On
-            track".
+            Each field accepts numbers only (0–200). For example, set <strong>On schedule</strong> to 90
+            and agents whose KPI is at least 90% (but below the "Above target" threshold) count as "On schedule".
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Keep the numbers in <strong>descending</strong> order: Exceeding ≥ On track ≥ Behind ≥ At
-            risk.
+            Keep the numbers in <strong>descending</strong> order: Above target ≥ On schedule ≥ A little behind ≥ Needs help.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            If the order breaks (e.g. "Behind" is greater than "On track"), a red warning appears
-            under the fields: "Thresholds must descend: Exceeding ≥ On track ≥ Behind ≥ At risk." and
+            If the order breaks (e.g. "A little behind" is greater than "On schedule"), a red warning appears
+            under the fields: "The numbers must go down from top to bottom: no status above the one over it." and
             the <HelpKey>Save</HelpKey> button stays disabled.
           </HelpCallout>
         </HelpStep>
@@ -134,7 +131,7 @@ export default function settingsleaderboardHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Each sample bubble shows its percentage inside and, underneath, the status label it earns
-            under the current thresholds (e.g. "Exceeding", "On track"). As you change the numbers
+            under the current thresholds (e.g. "Above target", "On schedule"). As you change the numbers
             these bubbles re-colour (red → amber → green) and re-label instantly — this is exactly how
             the board will look after you save.
           </HelpCallout>
@@ -185,8 +182,8 @@ export default function settingsleaderboardHelpEn() {
         <p>
           This configuration is org-wide and requires the <HelpKey>settings:write</HelpKey> permission
           — an ordinary agent can't change it. Changes affect only your tenant's boards; other
-          organizations don't see them. Note: the weights also tune the status colours on the support,
-          projects and tasks boards, not just MTM; the sales board runs on its own quota pacing.
+          organizations don't see them. Note: the thresholds also set the statuses on the support,
+          projects and tasks boards, not just MTM; in sales the status allows for the days already gone.
         </p>
       </HelpCallout>
     </div>

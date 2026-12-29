@@ -8,10 +8,6 @@ import { describe, expect, it } from "vitest"
  * every one reading 0 %. The Phase 1 UX contract says the field module is "not
  * a gamified dashboard", and with empty data the screen was not merely
  * off-contract — it was useless: nothing to read, nothing to compare.
- *
- * The trap in T15's acceptance is "no dead code is left", which reads as
- * "delete BubbleArena". It must not be deleted: the general /leaderboard page
- * is built on it. Only its use here goes.
  */
 const PAGE = "src/app/(dashboard)/mtm/leaderboard/page.tsx"
 const page = readFileSync(PAGE, "utf8")
@@ -24,14 +20,6 @@ describe("C13: the leaderboard is a table", () => {
     expect(code).not.toContain('view === "bubbles"')
     expect(code).not.toContain("ViewMode")
     expect(code).not.toContain("bubble-arena")
-  })
-
-  it("leaves the component itself alone for the page that needs it", () => {
-    // Deleting it would break /leaderboard, a screen this audit never opened.
-    const arena = readFileSync("src/components/leaderboard/bubble-arena.tsx", "utf8")
-    expect(arena.length).toBeGreaterThan(0)
-    const general = readFileSync("src/app/(dashboard)/leaderboard/page.tsx", "utf8")
-    expect(general).toContain("BubbleArena")
   })
 
   it("draws a real table with sortable columns", () => {
@@ -56,7 +44,7 @@ describe("C13: the leaderboard is a table", () => {
   })
 
   it("keeps the KPI breakdown reachable, now from a row", () => {
-    expect(page).toContain("AgentDetailCard")
+    expect(page).toContain("<PersonSheet agent={selected}")
     expect(page).toContain("openBreakdown(agent.agentId)")
     expect(page).toContain("const breakdownById = useMemo(")
     // Keyboard too: a row that only answers to a mouse is not a control.
@@ -76,6 +64,7 @@ describe("C13: the leaderboard is a table", () => {
     // The arena feed is module- and RBAC-gated; a row that does nothing is the
     // defect this whole audit is about.
     expect(page).toContain('toast.message(t("breakdownUnavailable"))')
+    expect(page).toContain('toast.message(t("breakdownNothing"))') // nothing to measure is not a failure
   })
 
   it("has every new string in all three languages", () => {
@@ -83,7 +72,7 @@ describe("C13: the leaderboard is a table", () => {
     for (const locale of ["en", "ru", "az"]) {
       const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
       const block = messages.mtmLeaderboard ?? {}
-      for (const key of ["colAgent", "colVisits", "colTasks", "colPhotos", "colScore", "sortBy", "openBreakdown", "top3FromRanking", "breakdownUnavailable"]) {
+      for (const key of ["colAgent", "colVisits", "colTasks", "colPhotos", "colScore", "sortBy", "openBreakdown", "top3FromRanking", "breakdownUnavailable", "breakdownNothing"]) {
         if (typeof block[key] !== "string" || !block[key].trim()) missing.push(`${locale}.${key}`)
       }
     }

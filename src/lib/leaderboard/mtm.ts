@@ -5,18 +5,13 @@
  * `src/app/api/v1/mtm/leaderboard/route.ts` (which now calls
  * `computeMtmRankings`) so the existing `/mtm/leaderboard` page keeps its exact
  * contract. Two derived rates — `photoApproval` and `routeCompletion` — are
- * ADDED (extra fields, non-breaking) to feed the Arena's composite attainment.
- *
- * Arena mapping:
- *   volume        = visits (raw work output → bubble radius)
- *   attainmentPct = 0.5·taskCompletion + 0.3·photoApproval + 0.2·routeCompletion
- *                   (a 0-100 compliance/quality index — no explicit per-agent
- *                    quota exists for field work, so weights are a documented
- *                    constant; org-configurable targets are a phase-2 tail).
+ * ADDED (extra fields, non-breaking). The Arena's board does not use these rankings: it
+ * has its own rule below (buildFieldBoard).
  */
 import { prisma } from "@/lib/prisma"
-import { DEFAULT_STATUS_THRESHOLDS, type NormalizedAgent, round1, statusFromAttainment, type StatusThresholds } from "./types"
-import { DEFAULT_MTM_WEIGHTS, type MtmWeightKey } from "./config-loader"
+import { DEFAULT_MTM_WEIGHTS, DEFAULT_STATUS_THRESHOLDS, type LeaderboardBoard, type MtmWeightKey, type StatusThresholds, type WaitingAgent } from "./types"
+import { board, rankFrom, share, weighed, type BoardPerson, type Scored } from "./score"
+import { inTime, localDay, within, type ScoreWindow } from "./window"
 
 export interface MtmRanking {
   agentId: string
@@ -168,58 +163,77 @@ export async function computeMtmRankings(
   return rankings.map((r, i) => ({ ...r, rank: i + 1 }))
 }
 
-/**
- * Composite KPI index for a single agent's rates (exported for unit tests).
- * Weighted average, NORMALISED by the weight sum so a partial per-org override
- * (e.g. only `task` bumped) can't push attainment past 100 — defaults sum to 1.0
- * so the normalisation is a no-op for the out-of-the-box weights.
- */
-export function mtmAttainment(
-  r: Pick<MtmRanking, "taskCompletion" | "photoApproval" | "routeCompletion">,
-  weights: Readonly<Record<MtmWeightKey, number>> = DEFAULT_MTM_WEIGHTS,
-): number {
-  const sum = weights.task + weights.photo + weights.route
-  if (sum <= 0) return 0
-  const raw = r.taskCompletion * weights.task + r.photoApproval * weights.photo + r.routeCompletion * weights.route
-  return round1(raw / sum)
+type AgentTotals = Map<string, { done: number; total: number }>
+const tally = (rows: ReadonlyArray<{ agentId: string; done: number; total: number }>): AgentTotals => {
+  const sums: AgentTotals = new Map()
+  for (const { agentId, done, total } of rows) {
+    const sum = sums.get(agentId) ?? { done: 0, total: 0 }
+    sums.set(agentId, { done: sum.done + done, total: sum.total + total })
+  }
+  return sums
 }
 
-export function mtmToNormalized(
-  rankings: MtmRanking[],
+/**
+ * The Arena's field board: visits of the plan made, tasks done in time, photos accepted — by the organization's weights.
+ * What was not asked of an agent weighs nothing: until 2026-12-29 an agent with every visit made and no photo asked had 20 %.
+ */
+export function buildFieldBoard(
+  agents: BoardPerson[],
+  work: { points: AgentTotals; tasks: AgentTotals; photos: AgentTotals; visits: Map<string, number> },
+  minimum: number,
   weights: Readonly<Record<MtmWeightKey, number>> = DEFAULT_MTM_WEIGHTS,
   thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-): NormalizedAgent[] {
-  // Re-rank by the composite attainment (Arena ranks by KPI, not the raw score).
-  const withAttainment = rankings.map((r) => ({ r, attainmentPct: mtmAttainment(r, weights) }))
-  withAttainment.sort((a, b) => b.attainmentPct - a.attainmentPct || b.r.visits - a.r.visits)
-  return withAttainment.map(({ r, attainmentPct }, i) => ({
-    id: r.agentId,
-    name: r.name,
-    avatar: r.avatar,
-    rank: i + 1,
-    volume: r.visits,
-    volumeFormat: "count" as const,
-    attainmentPct,
-    status: statusFromAttainment(attainmentPct, thresholds),
-    metrics: [
-      { key: "visits", value: r.visits, format: "count" as const },
-      { key: "completedTasks", value: r.completedTasks, format: "count" as const },
-      { key: "taskCompletion", value: r.taskCompletion, format: "percent" as const },
-      { key: "photoApproval", value: r.photoApproval, format: "percent" as const },
-      { key: "routeCompletion", value: r.routeCompletion, format: "percent" as const },
-      { key: "score", value: r.score, format: "count" as const },
-    ],
-  }))
+): LeaderboardBoard {
+  const scored: Scored[] = [], waiting: WaitingAgent[] = []
+  for (const agent of agents) {
+    const of = (key: string, sums: AgentTotals) => { const { done, total } = sums.get(agent.id) ?? { done: 0, total: 0 }; return share(key, Math.min(done, total), total) }
+    const visits = of("visits", work.points), tasks = of("tasks", work.tasks), photos = of("photos", work.photos)
+    const attainmentPct = weighed([{ part: visits, weight: weights.route }, { part: tasks, weight: weights.task }, { part: photos, weight: weights.photo }])
+    const count = visits.total + tasks.total + photos.total, volume = work.visits.get(agent.id) ?? 0
+    if (attainmentPct === null || count < minimum) { waiting.push({ ...agent, reason: count > 0 && attainmentPct !== null ? "few" : "no_work", count }); continue }
+    scored.push({
+      ...agent, volume, volumeFormat: "count", attainmentPct, parts: [visits, tasks, photos],
+      metrics: [
+        { key: "visits", value: volume, format: "count" },
+        { key: "completedTasks", value: tasks.done, format: "count" },
+        ...([["routeCompletion", visits], ["taskCompletion", tasks], ["photoApproval", photos]] as const).flatMap(([key, part]) => (part.pct === null ? [] : [{ key, value: part.pct, format: "percent" as const }])),
+      ],
+    })
+  }
+  return board(scored, waiting, thresholds)
 }
 
 export async function computeMtmLeaderboard(
   orgId: string,
-  startDate: Date | undefined,
-  now: Date = new Date(),
+  window: ScoreWindow,
   weights: Readonly<Record<MtmWeightKey, number>> = DEFAULT_MTM_WEIGHTS,
   thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-): Promise<NormalizedAgent[]> {
-  return mtmToNormalized(await computeMtmRankings(orgId, startDate, now), weights, thresholds)
+): Promise<LeaderboardBoard> {
+  const agents: BoardPerson[] = await prisma.mtmAgent.findMany({ where: { organizationId: orgId, status: "ACTIVE", role: "AGENT" }, select: { id: true, name: true, avatar: true } })
+  if (agents.length === 0) return { agents: [], waiting: [] }
+  const mine = { organizationId: orgId, agentId: { in: agents.map((agent) => agent.id) } }
+  // A route belongs to its day. Today's is judged once it is finished: at ten in the morning nobody is behind.
+  const from = window.start ? localDay(window.start, window.timezone) : null, until = localDay(window.end, window.timezone)
+  const day = (key: string) => new Date(`${key}T00:00:00Z`)
+  const [routes, tasks, photos, visits] = await Promise.all([
+    prisma.mtmRoute.findMany({
+      where: { ...mine, deletedAt: null, status: { notIn: ["DRAFT", "CANCELLED"] }, AND: [...(from ? [{ date: { gte: day(from) } }] : []), { OR: [{ date: { lt: day(until) } }, { date: day(until), status: "COMPLETED", completedAt: { lt: window.end } }] }] },
+      select: { agentId: true, totalPoints: true, visitedPoints: true },
+    }),
+    prisma.mtmTask.findMany({
+      where: { ...mine, deletedAt: null, status: { not: "CANCELLED" }, dueDate: { not: null }, OR: [{ completedAt: within(window) }, { completedAt: null, dueDate: within(window) }, { completedAt: { gte: window.end }, dueDate: within(window) }] },
+      select: { agentId: true, dueDate: true, completedAt: true },
+    }),
+    // A photo nobody has looked at yet is not the agent's fault.
+    prisma.mtmPhoto.groupBy({ by: ["agentId", "status"], where: { ...mine, status: { in: ["APPROVED", "REJECTED"] }, createdAt: within(window) }, _count: true }),
+    prisma.mtmVisit.groupBy({ by: ["agentId"], where: { ...mine, deletedAt: null, status: { not: "CANCELLED" }, checkInAt: within(window) }, _count: true }),
+  ])
+  return buildFieldBoard(agents, {
+    points: tally(routes.map((route: { agentId: string; totalPoints: number; visitedPoints: number }) => ({ agentId: route.agentId, done: route.visitedPoints, total: route.totalPoints }))),
+    tasks: tally(tasks.map((task: { agentId: string; dueDate: Date; completedAt: Date | null }) => ({ agentId: task.agentId, done: inTime(task.completedAt, task.dueDate, window) ? 1 : 0, total: 1 }))),
+    photos: tally((photos as Array<{ agentId: string; status: string; _count: number }>).map((row) => ({ agentId: row.agentId, done: row.status === "APPROVED" ? row._count : 0, total: row._count }))),
+    visits: toMap(visits as CountRow[]),
+  }, rankFrom(window.period), weights, thresholds)
 }
 
 /**

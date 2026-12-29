@@ -21,50 +21,11 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import {
-  ALL_GROUPS,
-  periodStart,
-  type LeaderboardGroup,
-  type LeaderboardPeriod,
-  type NormalizedAgent,
-} from "@/lib/leaderboard/types"
-import { loadLeaderboardConfig, type LeaderboardConfigResolved } from "@/lib/leaderboard/config-loader"
-import { computeSalesLeaderboard } from "@/lib/leaderboard/sales"
-import { computeMtmLeaderboard } from "@/lib/leaderboard/mtm"
-import { computeTicketsLeaderboard } from "@/lib/leaderboard/tickets"
-import { computeProjectsLeaderboard } from "@/lib/leaderboard/projects"
-import { computeTasksLeaderboard } from "@/lib/leaderboard/tasks"
+import { ALL_GROUPS } from "@/lib/leaderboard/types"
+import { arenaTimezone, computeBoard } from "@/lib/leaderboard/board"
+import { loadLeaderboardConfig } from "@/lib/leaderboard/config-loader"
+import { scoreWindow } from "@/lib/leaderboard/window"
 import { snapshotBucket, snapshotId, type Standing } from "@/lib/leaderboard/snapshots"
-
-// Snapshot each group at its arena-default period so the trend matches the board.
-const SNAPSHOT_PERIOD: Record<LeaderboardGroup, LeaderboardPeriod> = {
-  sales: "quarter",
-  mtm: "month",
-  tickets: "month",
-  projects: "month",
-  tasks: "month",
-}
-
-function computeGroup(
-  orgId: string,
-  group: LeaderboardGroup,
-  cfg: LeaderboardConfigResolved,
-  now: Date,
-): Promise<NormalizedAgent[]> {
-  const period = SNAPSHOT_PERIOD[group]
-  switch (group) {
-    case "sales":
-      return computeSalesLeaderboard(orgId, period, now)
-    case "mtm":
-      return computeMtmLeaderboard(orgId, periodStart(period, now), now, cfg.mtmWeights, cfg.statusThresholds)
-    case "tickets":
-      return computeTicketsLeaderboard(orgId, period, now, cfg.statusThresholds)
-    case "projects":
-      return computeProjectsLeaderboard(orgId, period, now, cfg.statusThresholds)
-    case "tasks":
-      return computeTasksLeaderboard(orgId, period, now, cfg.statusThresholds)
-  }
-}
 
 export async function POST(req: NextRequest) {
   return runWithRlsBypass(async () => {
@@ -82,9 +43,9 @@ export async function POST(req: NextRequest) {
 
       for (const org of orgs) {
         try {
-          const cfg = await loadLeaderboardConfig(org.id)
+          const [cfg, timezone] = await Promise.all([loadLeaderboardConfig(org.id), arenaTimezone(org.id)])
           for (const group of ALL_GROUPS) {
-            const agents = await computeGroup(org.id, group, cfg, now)
+            const { agents } = await computeBoard(org.id, group, scoreWindow("month", now, timezone)!, cfg)
             if (agents.length === 0) continue // empty board → nothing to snapshot
             const standings: Standing[] = agents.map((a) => ({
               id: a.id,

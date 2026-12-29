@@ -20114,7 +20114,8 @@
     "sortedBy": "Sıralandı: {column}",
     "openBreakdown": "KPI təhlilini aç: {name}",
     "top3FromRanking": "Cədvəlin sıralamasından asılı olmayaraq reytinqə görə",
-    "breakdownUnavailable": "KPI təhlili hazırda əlçatan deyil."
+    "breakdownUnavailable": "KPI təhlili hazırda əlçatan deyil.",
+    "breakdownNothing": "Bu agentin bu dövrdə ölçməyə rəqəmi hələ azdır."
   },
   "mtmDashboardPage": {
     "welcomeBack": "Xoş gəldiniz, {name}!",
@@ -37692,26 +37693,111 @@
   },
   "leaderboard": {
     "title": "KPI Arena",
-    "description": "Canlı qabarcıq reytinqi — qabarcığın ölçüsü iş həcmi, rəng və içindəki rəqəm agentin öz KPI hədəfinə nə qədər çatdığını göstərir.",
+    "description": "Kim hədəfə çatır, kimə kömək lazımdır",
     "loading": "Yüklənir…",
-    "empty": "Bu qrup və dövr üçün hələ məlumat yoxdur.",
     "loadError": "Reytinqi yükləmək alınmadı",
-    "sessionError": "Sessiyanız yüklənmədi, ona görə Arena başlaya bilmir. Bu adətən müvəqqətidir.",
     "retry": "Yenidən cəhd et",
-    "clickHint": "Agentin KPI təfərrüatını görmək üçün qabarcığa klikləyin.",
     "close": "Bağla",
-    "ofTarget": "KPI hədəfindən",
-    "items": {
-      "sales": "Bağlanmış sövdələr",
-      "mtm": "Keçilən marşrut nöqtələri",
-      "tickets": "Həll edilmiş müraciətlər",
-      "projects": "Tamamlanmış layihələr",
-      "tasks": "Tamamlanmış tapşırıqlar",
-      "empty": "Bu dövrdə element yoxdur",
-      "onTime": "Vaxtında",
-      "late": "Gecikmiş"
+    "period": "Dövr",
+    "department": "Şöbə",
+    "viewLabel": "Görünüş",
+    "noDepartments": "Sizə açıq olan şöbə yoxdur. Şöbələri administrator açır.",
+    "ahead": "öndə {name}, {percent}",
+    "noFigures": "hələ rəqəm yoxdur",
+    "place": "{n, select, 1 {1-ci yer} 2 {2-ci yer} 3 {3-cü yer} other {{n} yer}}",
+    "placeOf": "Yeri: {n}",
+    "hero": {
+      "leader": "{name} öndədir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "reached": "100%-ə çatan: {count} nəfər.",
+      "nobody": "Hələ heç kim 100%-ə çatmayıb.",
+      "daysLeft": "{days, plural, =0 {Dövrün son günüdür.} other {Dövrün bitməsinə # gün qalıb.}}",
+      "grown": "Ən çox irəliləyən"
     },
-    "trend30d": "son 30 gün",
+    "mood": {
+      "done": "Hədəfi keçib",
+      "near": "Qrafikdədir",
+      "behind": "Bir az geri qalır",
+      "help": "Kömək lazımdır"
+    },
+    "raceTitle": "Kim hədəfə nə qədər yaxındır?",
+    "raceHint": "Damalı xətt 100%-dir, qırıq xətt {period, select, week {keçən həftənin} month {keçən ayın} quarter {keçən rübün} year {keçən ilin} other {əvvəlki dövrün}} yeridir. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "bubblesHint": "Qabarcıq nə qədər böyükdürsə, hədəfə o qədər yaxındır. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "liveHint": "Qabarcıq nə qədər böyük və yuxarıdadırsa, hədəfə o qədər yaxındır. Onları siçanla çəkmək olar. Adama basın, faizin haradan gəldiyi açılacaq.",
+    "goal": {
+      "sales": "Hədəf: bu günlərin satış planı.",
+      "mtm": "Hədəf: marşrut üzrə vizitlər, vaxtında bitən tapşırıqlar, qəbul edilən fotolar.",
+      "tickets": "Hədəf: müraciəti söz verilən vaxtda həll etmək.",
+      "projects": "Hədəf: layihəni vaxtında təhvil vermək.",
+      "tasks": "Hədəf: tapşırığı vaxtında bitirmək."
+    },
+    "amount": {
+      "visits": "{done} / {total} vizit",
+      "photos": "{done} / {total} foto",
+      "sales": "{done} / {total}",
+      "mtm": "{done} / {total} tapşırıq",
+      "tickets": "{done} / {total} müraciət",
+      "projects": "{done} / {total} layihə",
+      "tasks": "{done} / {total} tapşırıq"
+    },
+    "parts": {
+      "plan": "Satış planı",
+      "visits": "Plan üzrə vizitlər",
+      "tasks": "Vaxtında bitən tapşırıqlar",
+      "photos": "Qəbul edilən fotolar",
+      "sla": "Vaxtında həll olunan",
+      "solved": "Gələnlərdən həll olunan",
+      "onTime": "Vaxtında bitən"
+    },
+    "from": "Bu faiz haradan gəlir?",
+    "notAsked": "Bu dövrdə tələb olunmayıb, faizə təsir etmir",
+    "leftToPlan": "Plana qalıb",
+    "halfYear": "Altı ay",
+    "same": "əvvəlki dövrlə eyni",
+    "more": "{period, select, week {keçən həftədən} month {keçən aydan} quarter {keçən rübdən} year {keçən ildən} other {əvvəlki dövrdən}} {by} faiz çox",
+    "less_": "{period, select, week {keçən həftədən} month {keçən aydan} quarter {keçən rübdən} year {keçən ildən} other {əvvəlki dövrdən}} {by} faiz az",
+    "showAll": "Hamısını göstər ({count})",
+    "less": "Azını göstər",
+    "waiting": {
+      "title": "Yer vermək hələ tezdir",
+      "hint": "Ölçməyə rəqəm yoxdur. Bu, 0% demək deyil.",
+      "no_plan": "Bu günlər üçün satış planı qoyulmayıb",
+      "few": "Cəmi {count} iş olub. Yer üçün ən azı {from} iş lazımdır",
+      "noWork": {
+        "sales": "Satış yoxdur",
+        "mtm": "Bu dövrdə marşrutu və tapşırığı olmayıb",
+        "tickets": "Bu dövrdə müraciəti olmayıb",
+        "projects": "Vaxtı çatan layihəsi yoxdur",
+        "tasks": "Tapşırıqlarında son tarix yazılmayıb"
+      }
+    },
+    "empty": {
+      "title": "Yarış hələ başlamayıb",
+      "sales": "Bu günlər üçün heç kimə satış planı qoyulmayıb. Plan yazılan kimi satıcılar burada görünəcək.",
+      "mtm": "Bu dövrdə bitmiş marşrut və ya vaxtı çatan tapşırıq yoxdur. Agentlər işə başlayanda burada görünəcəklər.",
+      "tickets": "Bu dövrdə müqayisə etməyə kifayət qədər müraciət yoxdur.",
+      "projects": "Bu dövrdə heç bir layihə bitməyib, ona görə müqayisə etməyə rəqəm yoxdur. Layihə bağlananda rəhbəri burada görünəcək.",
+      "tasks": "Bu dövrdə son tarixi olan tapşırıq azdır. Tapşırığa tarix yazılanda adamlar burada görünəcək.",
+      "open": {
+        "sales": "Satış planını yaz",
+        "mtm": "Marşrutları aç",
+        "tickets": "Müraciətləri aç",
+        "projects": "Layihələri aç",
+        "tasks": "Lövhələri aç"
+      }
+    },
+    "items": {
+      "sales": "Bu satışlar sayılıb",
+      "mtm": "Gedilən nöqtələr",
+      "tickets": "Bu müraciətlər sayılıb",
+      "projects": "Bu layihələr sayılıb",
+      "tasks": "Bu tapşırıqlar sayılıb",
+      "empty": "Bu dövrdə qeyd yoxdur",
+      "failed": "Siyahını yükləmək alınmadı",
+      "onTime": "vaxtında",
+      "late": "gecikib",
+      "open": "gecikir",
+      "due": "vaxtı: {date}"
+    },
     "groups": {
       "sales": "Satış",
       "mtm": "Sahə agentləri",
@@ -37723,81 +37809,43 @@
       "week": "Həftə",
       "month": "Ay",
       "quarter": "Rüb",
-      "all": "Bütün vaxt",
-      "day": "Gün",
       "year": "İl"
     },
-    "status": {
-      "exceeding": "Üstələyir",
-      "on_track": "Qrafikdə",
-      "behind": "Geri qalır",
-      "at_risk": "Risk altında",
-      "critical": "Kritik"
-    },
-    "vol": {
-      "salesWon": "Bağlanmış sövdələr (məbləğ)",
-      "visits": "Ziyarətlər",
-      "resolved": "Həll olunan müraciətlər",
-      "managed": "İdarə olunan layihələr",
-      "completed": "Tamamlanan tapşırıqlar"
-    },
-    "att": {
-      "quota": "Kvota icrası",
-      "compliance": "Sahə uyğunluğu",
-      "sla": "SLA uyğunluğu",
-      "onTime": "Vaxtında çatdırılma"
-    },
-    "note": {
-      "salesQuarter": "Satış rüb üzrə hesablanır"
-    },
-    "legend": {
-      "colorSize": "Rəng + ölçü = KPI %",
-      "sizeHint": "daha böyük = 100%-ə yaxın"
+    "view": {
+      "race": "Yarış",
+      "bubbles": "Qabarcıqlar",
+      "live": "Canlı qabarcıqlar"
     },
     "units": {
-      "min": "dəq",
-      "days": "g"
+      "minutes": "{count} dəq",
+      "hours": "{count} saat",
+      "days": "{count} gün"
     },
     "metrics": {
-      "actualAmount": "Sövdə məbləği",
-      "quotaAmount": "Kvota",
-      "attainmentPct": "İcra",
-      "visits": "Ziyarətlər",
-      "completedTasks": "Tamamlanan tapşırıqlar",
-      "taskCompletion": "Tapşırıq icrası",
-      "photoApproval": "Təsdiqlənən foto",
-      "routeCompletion": "Marşrut icrası",
-      "score": "Bal",
+      "visits": "Bütün vizitlər",
       "resolved": "Həll olunub",
-      "slaAdherence": "SLA uyğunluğu",
-      "csat": "CSAT (orta)",
-      "frtMedianMin": "İlk cavab (median)",
-      "avgHandleMin": "Orta emal vaxtı",
-      "completed": "Tamamlanıb",
-      "totalManaged": "İdarə edir",
-      "onTimeDelivery": "Vaxtında çatdırılma",
-      "overdue": "Gecikmiş",
-      "avgDurationDays": "Orta müddət",
-      "onTimeCompletion": "Vaxtında tamamlanma",
-      "reopenRate": "Yenidən açılma",
-      "escalationRate": "Eskalasiya"
+      "csat": "Müştərinin qiyməti (5-dən)",
+      "frtMedianMin": "İlk cavab, adətən",
+      "avgHandleMin": "Bir müraciətə gedən vaxt",
+      "completed": "Bitirib",
+      "totalManaged": "Bütün layihələri",
+      "overdue": "Gecikir, hələ açıqdır",
+      "avgDurationDays": "Layihənin orta müddəti",
+      "reopenRate": "Yenidən açılan",
+      "escalationRate": "Rəhbərə ötürülən"
     },
-    "view": {
-      "bubbles": "Qabarcıqlar",
-      "list": "Siyahı"
-    },
-    "table": {
-      "agent": "Agent",
-      "kpi": "KPI",
-      "status": "Status",
-      "volume": "Həcm",
-      "search": "Agent axtar…"
+    "status": {
+      "exceeding": "Hədəfdən yuxarı",
+      "on_track": "Qrafikdədir",
+      "behind": "Bir az geri qalır",
+      "at_risk": "Kömək lazımdır",
+      "critical": "Təcili kömək lazımdır"
     },
     "config": {
       "title": "KPI Arena tənzimləməsi",
-      "description": "Lövhələrin agentləri necə qiymətləndirdiyini tənzimləyin — MTM çəkiləri və status həddləri. Defolt daxili məntiqə uyğundur; dəyişikliklər MTM, dəstək, layihə və tapşırıq lövhələrinə dərhal tətbiq olunur (satış öz kvota məntiqindən istifadə edir).",
-      "weightsTitle": "MTM çəkiləri",
-      "weightsHint": "Hər amilin sahə agentinin KPI%-nə nə qədər təsir etdiyi. Avtomatik normallaşır — nisbi balans vacibdir.",
+      "description": "Reytinqin necə hesablandığını tənzimləyin: sahə agentinin faizində hər işin payı və statusların həddləri. Dəyişiklik bütün şöbələrə dərhal tətbiq olunur. Satışda status ayın keçən günlərinə görə verilir.",
+      "weightsTitle": "Sahə agentinin faizi nədən yığılır",
+      "weightsHint": "Hər işin sahə agentinin faizində payı. Agentdən tələb olunmayan iş faizə təsir etmir.",
       "weight": {
         "task": "Tapşırıq icrası",
         "photo": "Foto təsdiqi",
@@ -37805,8 +37853,8 @@
       },
       "weightsSum": "Cari cəm: {sum} (100%-ə normallaşır)",
       "bandsTitle": "Status həddləri",
-      "bandsHint": "Hər status üçün minimum KPI%. Üstələyirdən Risk altındaya doğru azalmalıdır.",
-      "bandsOrderError": "Həddlər azalmalıdır: Üstələyir ≥ Qrafikdə ≥ Geri qalır ≥ Risk altında.",
+      "bandsHint": "Hər status üçün ən az neçə faiz lazımdır. Yuxarıdan aşağı azalmalıdır.",
+      "bandsOrderError": "Rəqəmlər yuxarıdan aşağı azalmalıdır: hər status özündən yuxarıdakından kiçik olsun.",
       "preview": "Canlı önizləmə",
       "save": "Yadda saxla",
       "resetBtn": "Defolta qaytar",

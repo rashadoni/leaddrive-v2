@@ -466,7 +466,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
     ["pipeline-waterfall", "How the pipeline changed", () => import("@/app/api/v1/pipeline-waterfall/route"), { filters: "days pipelineId" }],
     ["leaderboard/arena", "KPI arena; group is required: sales, mtm, tickets, projects or tasks; period: day, week, month, quarter, year or all", () => import("@/app/api/v1/leaderboard/arena/route"), { filters: "group period", scope: "reports" }],
     ["reports/builder/[id]", "One report of the builder", () => import("@/app/api/v1/reports/builder/[id]/route")],
-    ["leaderboard/history", "History of KPI places", () => import("@/app/api/v1/leaderboard/history/route"), { filters: "group agentId window", scope: "reports" }],
+    ["leaderboard/history", "Where one person ended each of the last six months on the KPI arena", () => import("@/app/api/v1/leaderboard/history/route"), { filters: "group agentId", scope: "reports" }],
     ["analytics/segments", "Segments counted", () => import("@/app/api/v1/analytics/segments/route"), { filters: "entity" }],
   ],
   mtm: [

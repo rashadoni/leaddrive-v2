@@ -1,25 +1,11 @@
 /**
- * Projects group aggregator — NEW. Ranks project managers on delivery.
- *
- * volume        = projects managed (active + completed, excludes cancelled)
- * attainmentPct = on-time delivery % among completed projects
- *                 (actualEndDate ≤ endDate). Fallback when no completed project
- *                 had a planned endDate: completion rate (completed / managed).
- *
- * Window: a project counts as "completed in period" when its actualEndDate
- * falls in the window; `managed` is lifetime-to-date (the manager still owns
- * in-flight projects regardless of period).
+ * The projects board: of a manager's projects finished in these days or whose planned end passed in them, how many were
+ * delivered in time. A manager has few projects, so one is enough for a place.
  */
 import { prisma } from "@/lib/prisma"
-import {
-  DEFAULT_STATUS_THRESHOLDS,
-  type LeaderboardPeriod,
-  type NormalizedAgent,
-  periodStart,
-  round1,
-  statusFromAttainment,
-  type StatusThresholds,
-} from "./types"
+import { board, share, type BoardPerson, type Scored } from "./score"
+import { DEFAULT_STATUS_THRESHOLDS, round1, type LeaderboardBoard, type StatusThresholds, type WaitingAgent } from "./types"
+import { inTime, lateOpen, type ScoreWindow } from "./window"
 
 export interface ProjectRow {
   managerId: string | null
@@ -31,99 +17,37 @@ export interface ProjectRow {
 
 const DAY_MS = 86_400_000
 
-export function buildProjectAgents(
-  managers: { id: string; name: string; avatar: string | null }[],
-  projects: ProjectRow[],
-  windowStart: Date | undefined,
-  now: Date = new Date(),
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-): NormalizedAgent[] {
-  const byManager = new Map<string, ProjectRow[]>()
-  for (const p of projects) {
-    if (!p.managerId) continue
-    const arr = byManager.get(p.managerId) ?? []
-    arr.push(p)
-    byManager.set(p.managerId, arr)
-  }
-
-  const agents = managers.map((m) => {
-    const rows = byManager.get(m.id) ?? []
-    const managed = rows.filter((r) => r.status !== "cancelled").length
-
-    const completedInWindow = rows.filter(
-      (r) =>
-        r.status === "completed" &&
-        r.actualEndDate != null &&
-        (!windowStart || r.actualEndDate >= windowStart),
-    )
-    const completed = completedInWindow.length
-
-    const withPlan = completedInWindow.filter((r) => r.endDate != null)
-    const onTime = withPlan.filter((r) => (r.actualEndDate as Date) <= (r.endDate as Date)).length
-    const onTimeDelivery = withPlan.length > 0 ? round1((onTime / withPlan.length) * 100) : null
-
-    const completionRate = managed > 0 ? round1((completed / managed) * 100) : 0
-    const attainmentPct = onTimeDelivery ?? completionRate
-
-    const overdue = rows.filter(
-      (r) => r.status !== "completed" && r.status !== "cancelled" && r.endDate != null && r.endDate < now,
-    ).length
-
-    const durations = completedInWindow
-      .filter((r) => r.actualStartDate != null && r.actualEndDate != null)
-      .map((r) => ((r.actualEndDate as Date).getTime() - (r.actualStartDate as Date).getTime()) / DAY_MS)
-      .filter((d) => d >= 0)
-    const avgDurationDays = durations.length > 0 ? round1(durations.reduce((a, b) => a + b, 0) / durations.length) : 0
-
-    return {
-      id: m.id,
-      name: m.name,
-      avatar: m.avatar,
-      rank: 0,
-      volume: managed,
-      volumeFormat: "count" as const,
-      attainmentPct,
-      status: statusFromAttainment(attainmentPct, thresholds),
+export function buildProjectBoard(managers: BoardPerson[], projects: ProjectRow[], window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): LeaderboardBoard {
+  const scored: Scored[] = [], waiting: WaitingAgent[] = []
+  const inWindow = (moment: Date | null) => moment !== null && moment < window.end && (!window.start || moment >= window.start)
+  for (const manager of managers) {
+    const mine = projects.filter((row) => row.managerId === manager.id && row.status !== "cancelled")
+    if (mine.length === 0) continue
+    const doneAt = (row: ProjectRow) => (row.status === "completed" ? row.actualEndDate : null)
+    const completed = mine.filter((row) => inWindow(doneAt(row))), planned = completed.filter((row) => row.endDate !== null)
+    const late = mine.filter((row) => (row.status !== "completed" || row.actualEndDate !== null) && row.endDate !== null && inWindow(row.endDate) && lateOpen(doneAt(row), row.endDate, window))
+    const part = share("onTime", planned.filter((row) => inTime(doneAt(row), row.endDate!, window)).length, planned.length + late.length)
+    if (part.pct === null) { waiting.push({ ...manager, reason: "no_work", count: 0 }); continue }
+    const lasted = completed.flatMap((row) => (row.actualStartDate && row.actualEndDate && row.actualEndDate >= row.actualStartDate ? [(row.actualEndDate.getTime() - row.actualStartDate.getTime()) / DAY_MS] : []))
+    scored.push({
+      ...manager, volume: mine.length, volumeFormat: "count", attainmentPct: part.pct, parts: [part],
       metrics: [
-        { key: "completed", value: completed, format: "count" as const },
-        { key: "totalManaged", value: managed, format: "count" as const },
-        { key: "onTimeDelivery", value: onTimeDelivery ?? completionRate, format: "percent" as const },
-        { key: "overdue", value: overdue, format: "count" as const },
-        { key: "avgDurationDays", value: avgDurationDays, format: "days" as const },
+        { key: "completed", value: completed.length, format: "count" },
+        { key: "totalManaged", value: mine.length, format: "count" },
+        { key: "onTimeDelivery", value: part.pct, format: "percent" },
+        { key: "overdue", value: late.length, format: "count" },
+        ...(lasted.length ? [{ key: "avgDurationDays", value: round1(lasted.reduce((a, b) => a + b, 0) / lasted.length), format: "days" as const }] : []),
       ],
-    }
-  })
-
-  agents.sort((a, b) => b.attainmentPct - a.attainmentPct || b.volume - a.volume)
-  return agents.map((a, i) => ({ ...a, rank: i + 1 }))
+    })
+  }
+  return board(scored, waiting, thresholds)
 }
 
-export async function computeProjectsLeaderboard(
-  orgId: string,
-  period: LeaderboardPeriod,
-  now: Date = new Date(),
-  thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS,
-  timezone?: string,
-): Promise<NormalizedAgent[]> {
-  const windowStart = periodStart(period, now, timezone)
-
-  const projects = (await prisma.project.findMany({
+export async function computeProjectsLeaderboard(orgId: string, window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
+  const projects: Array<ProjectRow & { manager: (BoardPerson & { isActive: boolean }) | null }> = await prisma.project.findMany({
     where: { organizationId: orgId, managerId: { not: null } },
-    select: {
-      managerId: true,
-      status: true,
-      endDate: true,
-      actualEndDate: true,
-      actualStartDate: true,
-      manager: { select: { id: true, name: true, avatar: true } },
-    },
-  })) as (ProjectRow & { manager: { id: string; name: string; avatar: string | null } | null })[]
-  if (projects.length === 0) return []
-
-  const managers = new Map<string, { id: string; name: string; avatar: string | null }>()
-  for (const p of projects) {
-    if (p.manager) managers.set(p.manager.id, p.manager)
-  }
-
-  return buildProjectAgents([...managers.values()], projects, windowStart, now, thresholds)
+    select: { managerId: true, status: true, endDate: true, actualEndDate: true, actualStartDate: true, manager: { select: { id: true, name: true, avatar: true, isActive: true } } },
+  })
+  const managers = new Map(projects.flatMap((row) => (row.manager?.isActive ? [[row.manager.id, { id: row.manager.id, name: row.manager.name, avatar: row.manager.avatar }] as [string, BoardPerson]] : [])))
+  return buildProjectBoard([...managers.values()], projects, window, thresholds)
 }
