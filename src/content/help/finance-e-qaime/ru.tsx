@@ -58,7 +58,7 @@ export default function FinanceEQaimeHelpRu() {
       <HelpSection title="Запишите накладную в платежи">
         <HelpStep n={1}>
           <p>Нажмите <HelpKey>В платежи</HelpKey> и выберите, до какого дня заплатить: <HelpKey>Сегодня</HelpKey>, через 15 или 30 дней, <HelpKey>Другой день</HelpKey>.</p>
-          <HelpCallout kind="see" label="Что вы увидите">До нажатия написано, какая сумма и с каким сроком появится в «Мы платим».</HelpCallout>
+          <HelpCallout kind="see" label="Что вы увидите">До нажатия написано, какая сумма и с каким сроком появится в разделе «Кредиторская задолженность».</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>Нажмите <HelpKey>Записать в платежи</HelpKey>.</p>
@@ -105,7 +105,7 @@ export default function FinanceEQaimeHelpRu() {
 
       <HelpSection title="Что значат группы">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Нет в платежах">Накладная подтверждена, но в «Мы платим» её ещё нет.</HelpDef>
+          <HelpDef term="Нет в платежах">Накладная подтверждена, но в разделе «Кредиторская задолженность» её ещё нет.</HelpDef>
           <HelpDef term="Записаны и оплачены">Платёж записан или оплачен, накладная принята в учёт или платить по ней не нужно.</HelpDef>
           <HelpDef term="Клиент отклонил">Исходящая накладная, от которой клиент отказался: на e-Taxes эта продажа не считается.</HelpDef>
           <HelpDef term="Отменены">Ни в одну сумму не входят.</HelpDef>

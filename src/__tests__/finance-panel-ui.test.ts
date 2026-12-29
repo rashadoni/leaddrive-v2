@@ -93,7 +93,7 @@ describe("the money now", () => {
     await show()
     expect(text("money-today")).toContain(w.cash.both)
     expect(text("today-cash")).toBe("14 060,00 ₼")
-    expect(text("today-owed")).toBe("Sizə borcludurlar16 116,50 ₼ gecikir+20 206,50 ₼")
+    expect(text("today-owed")).toBe("Debitor borcları16 116,50 ₼ gecikir+20 206,50 ₼")
     expect(text("today-owe")).toContain("−11 983 ₼")
     expect(text("today-left")).toContain("22 283,50 ₼")
     expect([find("today-owed")!.getAttribute("href"), find("today-owe")!.getAttribute("href")]).toEqual(["/invoices?view=customers", "/finance/pay"])
@@ -189,7 +189,7 @@ describe("the sections", () => {
     await show()
     const tile = (id: string) => [text(`panel-tile-${id}`), find(`panel-tile-${id}`)!.getAttribute("href")]
     expect(tile("invoices")).toEqual(["Hesab-fakturalar6 ödənilməyib", "/invoices"])
-    expect(tile("pay")).toEqual(["Biz ödəyirikHamısı ödənilib", "/finance/pay"])
+    expect(tile("pay")).toEqual(["Kreditor borclarıHamısı ödənilib", "/finance/pay"])
     expect(tile("monthly")[0]).toContain(w.wall.notYet)
     expect(tile("bank")).toEqual(["Bank2 hesab və kassa", "/finance/bank"])
     expect(tile("eqaime")[0]).toContain("2 qaimə yoxlanmayıb")

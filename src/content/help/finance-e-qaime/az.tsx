@@ -58,7 +58,7 @@ export default function FinanceEQaimeHelpAz() {
       <HelpSection title="Qaiməni ödənişə yazın">
         <HelpStep n={1}>
           <p><HelpKey>Ödənişə yaz</HelpKey> basın və nə vaxta qədər ödəyəcəyinizi seçin: <HelpKey>Bu gün</HelpKey>, 15 və ya 30 gün, <HelpKey>Başqa gün</HelpKey>.</p>
-          <HelpCallout kind="see" label="Nə görəcəksiniz">Basmazdan əvvəl «Biz ödəyirik» bölməsində hansı məbləğin və son günün görünəcəyi yazılır.</HelpCallout>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Basmazdan əvvəl «Kreditor borcları» bölməsində hansı məbləğin və son günün görünəcəyi yazılır.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>Yenə <HelpKey>Ödənişə yaz</HelpKey> basın.</p>
@@ -105,7 +105,7 @@ export default function FinanceEQaimeHelpAz() {
 
       <HelpSection title="Qruplar nə deməkdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Ödənişi yazılmayıb">Qaimə təsdiqlənib, amma «Biz ödəyirik»də hələ yoxdur.</HelpDef>
+          <HelpDef term="Ödənişi yazılmayıb">Qaimə təsdiqlənib, amma «Kreditor borcları»nda hələ yoxdur.</HelpDef>
           <HelpDef term="Yazılıb və ödənilib">Ödəniş yazılıb və ya ödənilib, qaimə uçota qəbul edilib, ya da ödəmək lazım deyil.</HelpDef>
           <HelpDef term="Müştəri imtina edib">Müştərinin imtina etdiyi göndərilən qaimə: e-Taxes bu satışı saymır.</HelpDef>
           <HelpDef term="Ləğv edilib">Heç bir cəmə daxil deyil.</HelpDef>

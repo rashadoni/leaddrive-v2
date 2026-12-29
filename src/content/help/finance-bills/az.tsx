@@ -7,7 +7,7 @@ export default function FinanceBillsHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Təchizatçılara ödəniş edirsiniz" goal="Kimə, nə qədər və nə vaxt ödəyəcəyinizi görmək və pulun çatıb-çatmadığını bilmək">
-        Menyudan <HelpKey>Biz ödəyirik</HelpKey> bölməsini açın. Yuxarıda ödəyəcəyiniz ümumi məbləğ, altında ödənişlər durur. Bütün təchizatçı hesabları bir siyahıdadır.
+        Menyudan <HelpKey>Kreditor borcları</HelpKey> bölməsini açın. Yuxarıda ödəyəcəyiniz ümumi məbləğ, altında ödənişlər durur. Bütün təchizatçı hesabları bir siyahıdadır.
       </HelpScenario>
 
       <HelpSection title="Pul çatırmı?">

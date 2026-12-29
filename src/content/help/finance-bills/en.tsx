@@ -7,7 +7,7 @@ export default function FinanceBillsHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="You pay your suppliers" goal="See whom to pay, how much and when, and know whether the money is enough">
-        Open <HelpKey>We pay</HelpKey> in the menu. The total you have to pay is at the top, the payments are below it. All supplier bills are in one list.
+        Open <HelpKey>Accounts payable</HelpKey> in the menu. The total you have to pay is at the top, the payments are below it. All supplier bills are in one list.
       </HelpScenario>
 
       <HelpSection title="Is there enough money">

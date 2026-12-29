@@ -23,7 +23,7 @@ const v = (az, ru, en) => ({ az, ru, en });
 export default {
   // ── Avadanlıq və köhnəlmə (card 047h; the example — accounting-more-film-seed.mjs assets) ──
   "accounting-assets": {
-    route: "/accounting/assets", title: v("Avadanlıq və köhnəlmə", "Оборудование и износ", "Equipment and Its Wear"),
+    route: "/accounting/assets", title: v("Əsas vəsaitlər və köhnəlmə", "Основные средства и износ", "Fixed Assets and Depreciation"),
     posterAfterScene: 1,
     scenes: [
       {
@@ -34,9 +34,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.36); await show(p, h, tid("assets-title")); await h.holdUntil(0.58); await show(p, h, tid("assets-worn")); await h.holdUntil(0.78); await show(p, h, tid("assets-next")); await h.holdUntil(0.95); },
       },
       {
-        voice: v("Yuxarıda sətir var: anbarda bir avadanlıq uçota alınmağı gözləyir. Bu, keçən ay qaimə ilə gələn qəhvə qovurma sobasıdır. Uçota alınmayan avadanlıq köhnəlmir və xərcə düşmür. Basırıq.",
-          "Сверху строка: на складе одна вещь ждёт, когда её поставят на учёт. Это печь для обжарки кофе, она пришла по накладной в прошлом месяце. Пока её не поставили, она не изнашивается и в расход не идёт. Нажимаем.",
-          "There is a line at the top: one thing in the warehouse is waiting to be taken into the books. It is the coffee roaster that came by an invoice last month. Until then it does not wear and does not go into the costs. We press."),
+        voice: v("«Əsas vəsaitlər» səhifəsindəyik. Yuxarıda sətir var: anbarda bir avadanlıq uçota alınmağı gözləyir. Bu, keçən ay qaimə ilə gələn qəhvə qovurma sobasıdır. Uçota alınmayan avadanlıq köhnəlmir və xərcə düşmür. Basırıq.",
+          "Это страница «Основные средства». Сверху строка: на складе одна вещь ждёт, когда её поставят на учёт. Это печь для обжарки кофе, она пришла по накладной в прошлом месяце. Пока её не поставили, она не изнашивается и в расход не идёт. Нажимаем.",
+          "This is the Fixed assets page. There is a line at the top: one thing in the warehouse is waiting to be taken into the books. It is the coffee roaster that came by an invoice last month. Until then it does not wear and does not go into the costs. We press."),
         do: async (p, l, h) => { await h.holdUntil(0.16); await show(p, h, tid("assets-waiting")); await h.holdUntil(0.92); await press(p, h, tid("assets-waiting")); },
       },
       {

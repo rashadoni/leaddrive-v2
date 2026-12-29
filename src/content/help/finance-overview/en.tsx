@@ -21,8 +21,8 @@ export default function FinanceoverviewHelpEn() {
         </HelpStep>
         <dl className="rounded-md border p-3">
           <HelpDef term="In the bank and in cash">The balance of the latest statements, the payments written after them, and the cash desk.</HelpDef>
-          <HelpDef term="Owed to you">The customers’ unpaid invoices. The striped part is money that has not come yet.</HelpDef>
-          <HelpDef term="You owe">The suppliers’ unpaid bills and the payment orders.</HelpDef>
+          <HelpDef term="Accounts receivable">The customers’ unpaid invoices. The striped part is money that has not come yet.</HelpDef>
+          <HelpDef term="Accounts payable">The suppliers’ unpaid bills and the payment orders.</HelpDef>
           <HelpDef term="Will be left">What will be left if everybody pays you and you pay everybody.</HelpDef>
         </dl>
       </HelpSection>
