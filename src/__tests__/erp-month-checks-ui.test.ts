@@ -122,7 +122,7 @@ describe("the checks before a month is closed", () => {
   it("u4-D-5.14, u4-D-5.15: the order of the work is told by the guide, and what the previous program still does stands under the list", async () => {
     await closing(month("done"), { locale: "ru" })
     await press("step-check")
-    expect([text("month-state"), text("checks-bar"), text("month-elsewhere")]).toEqual(["Ноябрь закрыт", "В порядке 3 из 7", "Налог на прибыль и курсовые разницы пока считает прежняя программа."])
+    expect([text("month-state"), text("checks-bar"), text("month-elsewhere")]).toEqual(["Ноябрь закрыт", "В порядке 3 из 7", "Налог на прибыль пока считает прежняя программа."])
     await press("guide-open")
     const told = container.textContent!
     const places = ["Сначала закройте прошлые дни тем, кто месяц не закрывает", "пройдите оранжевые строки", "Нажмите «Закрыть»", "Оборотно-сальдовая ведомость, анализ субконто, НДС за месяц", "запретите правки, это последний шаг"].map((one) => told.indexOf(one))
@@ -146,7 +146,7 @@ describe("the checks before a month is closed", () => {
     expect(rows).toEqual(["drafts", "negative", "eqaime", "money", "accounts", "books", "vat"])
     expect(text("sheet-checks")).toContain("Данные операции требуется выполнить вручную")
     expect([text("sheet-check-eqaime").startsWith("E-qaimə к оформлению (2 шт.) · до 12 ноября"), text("sheet-go-eqaime"), text("sheet-check-accounts").startsWith("Не настроены счета учета (1)"), text("sheet-go-accounts")]).toEqual([true, "Оформить", true, "Указать незаполненные счета"])
-    expect(text("sheet-elsewhere")).toContain("закрытие счетов 711, 712, 721, счетов 6 и 7 группы и расчет налога на прибыль выполняет прежняя программа")
+    expect(text("sheet-elsewhere")).toContain("Закрытие счетов 711, 712, 721, счетов 6 и 7 группы и расчет налога на прибыль выполняет прежняя программа")
     await press("sheet-more-accounts")
     expect(at("check-documents")!.querySelectorAll("li").length).toBe(1)
   })
