@@ -24,7 +24,7 @@ export function ArenaRace({ agents, group, selected, onOpen }: { agents: Normali
           return (
             <li key={agent.id}>
               <button type="button" data-person={agent.id} onClick={() => onOpen(agent)} className={cn("grid w-full grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring @[700px]:grid-cols-[30px_184px_minmax(0,1fr)_150px] @[700px]:gap-3 @[700px]:py-1.5", selected === agent.id && "bg-muted/60")}>
-                <span className="text-center font-bold tabular-nums text-muted-foreground">{agent.rank}</span>
+                <span className="text-center font-bold tabular-nums text-muted-foreground">{Math.round(agent.attainmentPct) > 0 ? agent.rank : "—"}</span>
                 <span className="min-w-0"><b className="block break-words font-bold leading-tight">{agent.name}</b><span className="text-[13px] text-muted-foreground">{amount(mainPart(agent), agent.currency)}</span></span>
                 <span className="relative order-last col-span-full h-10 rounded-xl bg-muted @[700px]:order-none @[700px]:col-span-1 @[700px]:h-[46px]">
                   <span className={cn("absolute inset-y-0 left-0 rounded-xl", TONE[moodOf(agent)].fill)} style={{ width: `${x}%` }} />

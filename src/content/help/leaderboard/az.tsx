@@ -48,7 +48,7 @@ export default function LeaderboardHelpAz() {
         </dl>
       </HelpSection>
 
-      <HelpCallout kind="tip">{"Vaxtında görülən bir tapşırıq hələ birinci yer deyil: yer ən azı üç işdən sonra verilir."}</HelpCallout>
+      <HelpCallout kind="tip">{"Vaxtında görülən bir tapşırıq hələ birinci yer deyil: yer ən azı üç işdən sonra verilir. Faizi eyni olanlar eyni yeri bölüşür."}</HelpCallout>
       <HelpCallout kind="warning">{"Payları və statusların həddlərini administrator «Tənzimləmələr → KPI Arena tənzimi» səhifəsində dəyişir."}</HelpCallout>
     </div>
   )

@@ -2,6 +2,8 @@
  * What gives a place on the KPI Arena (owner, 2026-12-29). Every case is one the old rule got wrong: nobody's work was
  * «0 %, critical», one task stood above forty-eight, late work lowered nothing, an agent never asked for a photo lost 30 %.
  */
+import { DEFAULT_STATUS_THRESHOLDS } from "@/lib/leaderboard/types"
+import { board as placed } from "@/lib/leaderboard/score"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }))
@@ -146,5 +148,13 @@ describe("the list behind a percent", () => {
     ], month)
     expect(items.map((item) => [item.id, item.onTime, item.open ?? false])).toEqual([["open", false, true], ["new", null, false], ["old", false, false]])
     expect(items[1].href).toBe("/tasks/new")
+  })
+})
+
+describe("places", () => {
+  it("the same percent is the same place, and the next one keeps their own number", () => {
+    const one = (id: string, attainmentPct: number, volume = 1) => ({ id, name: id, avatar: null, volume, volumeFormat: "count" as const, attainmentPct, parts: [], metrics: [] })
+    const { agents } = placed([one("c", 60), one("b", 100, 125), one("a", 100.2, 125), one("d", 0)], [], DEFAULT_STATUS_THRESHOLDS)
+    expect(agents.map((agent) => [agent.id, agent.rank])).toEqual([["a", 1], ["b", 1], ["c", 3], ["d", 4]])
   })
 })

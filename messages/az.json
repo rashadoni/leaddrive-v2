@@ -37852,18 +37852,22 @@
     "viewLabel": "Görünüş",
     "noDepartments": "Sizə açıq olan şöbə yoxdur. Şöbələri administrator açır.",
     "ahead": "öndə {name}, {percent}",
+    "aheadTogether": "öndə {count} nəfər, {percent}",
+    "allAtStart": "hələ hamı 0%-dədir",
     "noFigures": "hələ rəqəm yoxdur",
     "place": "{n, select, 1 {1-ci yer} 2 {2-ci yer} 3 {3-cü yer} other {{n} yer}}",
     "placeOf": "Yeri: {n}",
     "hero": {
       "leader": "{name} öndədir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "together": "Birinci yerdə {count} nəfərdir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "start": "Bu dövrdə hələ heç kim irəliləməyib",
       "reached": "100%-ə çatan: {count} nəfər.",
       "nobody": "Hələ heç kim 100%-ə çatmayıb.",
       "daysLeft": "{days, plural, =0 {Dövrün son günüdür.} other {Dövrün bitməsinə # gün qalıb.}}",
       "grown": "Ən çox irəliləyən"
     },
     "mood": {
-      "done": "Hədəfi keçib",
+      "done": "Hədəfə çatıb",
       "near": "Qrafikdədir",
       "behind": "Bir az geri qalır",
       "help": "Kömək lazımdır"
