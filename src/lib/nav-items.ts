@@ -592,6 +592,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/books", icon: ClipboardCheck, tKey: "accountingBooksCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   // ERP card 048: is everything in order in the books of a month.
   { module: "accounting", href: "/accounting/reports/express", icon: ListChecks, tKey: "accountingExpressCheck", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  // ERP card 047o: the balance sheet and the profit report in the official form.
+  { module: "accounting", href: "/accounting/reports/forms", icon: Scale, tKey: "accountingForms", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/ban", icon: Lock, tKey: "accountingChangeBan", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

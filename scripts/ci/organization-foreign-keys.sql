@@ -220,6 +220,7 @@ BEGIN
     'erp_express_runs',
     'erp_express_settings',
     'erp_facts',
+    'erp_form_figures',
     'erp_goods_tolerances',
     'erp_item_folders',
     'erp_item_supply',

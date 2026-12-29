@@ -835,7 +835,8 @@
     "accountingProfit": "Nə qədər qazandıq, vergisi nə qədərdir",
     "procurementBudgets": "Şöbələrin satınalma pulu: verilən, söz verilən, qalan",
     "procurementTenders": "Qapalı zərflərlə qiymət: hamı üçün eyni şərt",
-    "procurementPanel": "Təchizat: sizi gözləyən işlər, çatdırılmalar, xərc və qənaət"
+    "procurementPanel": "Təchizat: sizi gözləyən işlər, çatdırılmalar, xərc və qənaət",
+    "accountingForms": "Şirkətin nəyi var və il nə qazandırdı. Rəsmi formada, çap üçün."
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1527,7 +1528,8 @@
     "accountingProfit": "Mənfəət və vergi",
     "procurementBudgets": "Büdcələr",
     "procurementTenders": "Tenderlər",
-    "procurementPanel": "Panel"
+    "procurementPanel": "Panel",
+    "accountingForms": "Balans və mənfəət"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -46663,7 +46665,8 @@
           "text": "Mənfəət və vergi uçota yazılacaq. Vergi ilin əvvəlindən hesablanır: zərərli ay onu azaldacaq."
         },
         "trouble": "Xərci unutmusunuz? Onu olduğu günlə yazın. Ay özü yenidən bağlanmağı xahiş edəcək."
-      }
+      },
+      "forms": {"one": {"name": "Nə çatmadığına baxın", "text": "Yuxarıdakı addımlar hesabata nə lazım olduğunu deyir. Hər düymə lazımi yeri açır."}, "two": {"name": "Sətrə basın", "text": "Məbləğin hansı hesablardan yığıldığını görəcəksiniz."}, "three": {"name": "«PDF aç» basın", "text": "Rəsmi forma imza üçün hazırdır. Azərbaycan dilində çap olunur."}, "trouble": "Rəqəm səhvdir? Hesabata yox, sənədə düzəliş edin: balans özü dəyişəcək."}
     },
     "start": {
       "title": "Haradan başlayaq?",
@@ -49814,7 +49817,8 @@
         "express": {
           "name": "Hər şey qaydasındadırmı?",
           "text": "Ayın uçotuna on səkkiz sual və hər səhvə aparan düymə."
-        }
+        },
+        "forms": {"name": "Balans və mənfəət", "text": "Şirkətin nəyi var və il nə qazandırdı. Rəsmi formada, çap üçün."}
       },
       "mine": "Mənim hesabatlarım",
       "mineNone": "Yadda saxladığınız hesabatlar burada olacaq. İstənilən hesabatı qurun və aşağıda «Mənim hesabatlarım»a əlavə edin.",
@@ -55119,7 +55123,8 @@
         "costOpen": "Maya dəyərini aç",
         "costSet": "Ayı seç"
       }
-    }
+    },
+    "forms": {"name": "Balans və mənfəət", "text": "Şirkətin nəyi var, kimə borcludur və il ərzində nə qazanıb.", "back": "Hesabatlar", "pdf": "PDF aç", "excel": "Excel yüklə", "which": "Hesabat", "tabs": {"balance": "Balans", "profit": "Mənfəət", "paper": "Çap vərəqi"}, "until": "Son ay", "empty": "Uçotda hələ heç nə yoxdur. İlk sənədlər keçiriləndə balans burada özü yaranacaq.", "title": {"balance": "Şirkətin {all} əmlakı var, {own} onun özünündür", "short": "Şirkətin {all} əmlakı var, borcu isə {own} çoxdur", "profit": "{full, select, yes {{year}-ci ildə şirkət {sum} qazandı} other {{year}-ci ilin əvvəlindən şirkət {sum} qazandı}}", "loss": "{full, select, yes {{year}-ci ildə şirkət {sum} itirdi} other {{year}-ci ilin əvvəlindən şirkət {sum} itirib}}"}, "sides": {"have": "Nəyimiz var", "whose": "Bu kimin puludur", "own": "Özümüzünkü", "owe": "Borcumuz"}, "none": "Yoxdur", "same": "dəyişməyib", "yearAgo": "il əvvəl {sum}", "result": "{year}-ci ilin hələ köçürülməmiş mənfəəti", "even": "Balans düz gəlir: iki tərəf qəpiyinə qədər bərabərdir.", "lines": {"10": "Proqramlar və lisenziyalar", "11": "Avadanlıq, maşın, bina", "17": "Bizə uzun müddətə borcludurlar", "20": "Anbardakı mal", "21": "Müştərilər bizə borcludur", "22": "Bankda və kassada pul", "24": "Qabaqcadan ödənilib", "30": "Təsisçilərin qoyduğu pul", "33": "Ehtiyatlar", "34": "Şirkətin qazandığı", "40": "Uzunmüddətli kreditlər", "50": "Qısamüddətli kreditlər", "52": "Vergi borcu", "53": "Təchizatçılara və işçilərə borc", "54": "Müştərilərin avansı və başqa borclar"}, "profit": {"60": "Satdıq", "70": "Satılan mal bizə başa gəldi", "gross": "Malın üstündə qazandıq", "61": "Başqa gəlirlər", "71": "Satış xərcləri", "72": "Ofis və idarəetmə", "73": "Başqa xərclər", "62": "Bağlanmış işdən", "operating": "Xərclərdən sonra", "63": "Faizlər və məzənnə", "64": "Fövqəladə hallar", "81": "Asılı şirkətlərdən", "beforeTax": "Vergidən əvvəl", "90": "Mənfəət vergisi", "net": "Şirkətə qaldı"}, "tiles": {"more": "satış keçən ildən çoxdur", "fewer": "satış keçən ildən azdır", "goods": "hər 100 ₼ satışdan mala görə qalır", "left": "hər 100 ₼ satışdan şirkətə qalır"}, "unit": "Ölçü vahidi: manat", "press": "Rəqəmi basın: hansı hesablardan yığıldığı açılır.", "showEmpty": "Boş sətirləri də göstər", "hideEmpty": "Boş sətirləri gizlət", "steps": {"title": "{count, plural, one {Hesabata # addım qalıb} other {Hesabata # addım qalıb}}", "text": "Rəqəmlərə indi də baxmaq olar, amma onlar hələ dəyişə bilər.", "close": "Bağla", "save": "Yadda saxla", "sum": "Məbləği rəqəmlə yazın, məsələn 1200,50", "count": {"name": "Mənfəəti və vergini hesablamağa başlayın", "text": "Vergi hesablanmayınca xalis mənfəət də məlum olmur.", "go": "Mənfəət və vergi"}, "month": {"name": "{month} bağlayın", "again": "{month} yenidən bağlayın", "text": "Bundan sonra mənfəət və vergi yekunlaşır.", "go": "Ayı bağla"}, "capital": {"name": "Nizamnamə kapitalını yazın", "text": "{day} tarixinə şirkətin özünün {sum} vəsaiti olub. Onun nə qədərini təsisçilər qoyub?", "go": "Kapitalı yaz", "nominal": "Nizamnamə kapitalı, ₼", "rest": "Qalan {sum} uçotdan əvvəl qazanılmış mənfəət kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "loss": "Çatmayan {sum} uçotdan əvvəlki zərər kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "save": "Uçota yaz"}, "before": {"name": "{year}-ci ilin rəqəmlərini yazın", "text": "Formada keçən il də olmalıdır, uçot isə burada sonra başlayıb.", "go": "Rəqəmləri yaz", "hint": "Rəqəmləri köhnə proqramın hesabatından götürün. Xərcləri mənfisiz yazın.", "balance": "Balans, 31 dekabr {year}", "profit": "Mənfəət və zərər", "nature": "Xərclər növlər üzrə (sair əməliyyat xərclərindən başqa)", "all": "Bütün sətirləri göstər", "addNature": "Xərcləri növlər üzrə də yaz", "moreAssets": "Aktivlər kapital və borclardan {sum} çoxdur. Tərəflər bərabər olmalıdır.", "moreSources": "Kapital və borclar aktivlərdən {sum} çoxdur. Tərəflər bərabər olmalıdır.", "none": "Həmin il şirkət hələ yox idi? Heç nə yazmadan yadda saxlayın."}, "earlier": {"name": "{year}-ci ilin uçotdan əvvəlki hissəsini yazın", "text": "Uçot {month} başlayıb. İlin əvvəlində qazanılan və xərclənən də hesabata düşməlidir."}, "details": {"name": "Formanın başlığını tamamlayın", "text": "Fəaliyyət sahəsi və mülkiyyət növü yazılmayıb.", "textBoth": "Əvvəl fəaliyyət sahəsini yazın. Sonra VÖEN, ünvan və imza edənlər də lazım olacaq.", "go": "Yaz", "activity": "Sahə (fəaliyyət növü)", "ownership": "Mülkiyyət növü", "email": "Elektron poçt (vacib deyil)", "empty": "Bu sahəni doldurun", "badEmail": "Poçt ünvanını yoxlayın"}, "signers": {"name": "Şirkətin kartını tamamlayın", "text": "VÖEN, ünvan, direktor və baş mühasib yazılmalıdır.", "go": "Kartı aç"}, "waiting": {"name": "{count, plural, one {# sənəd hesab gözləyir} other {# sənəd hesab gözləyir}}", "text": "Hesabı seçilməyənə qədər onlar hesabata düşmür.", "go": "Sənədlərə bax"}, "stray": {"name": "{count, plural, one {# hesab öz sətrini tapmadı} other {# hesab öz sətrini tapmadı}}", "go": "Hesablar planı"}, "edit": {"year": "{year}-ci ilin rəqəmlərini dəyiş", "earlier": "{year}-ci ilin əvvəlini dəyiş", "details": "Formanın başlığını dəyiş"}, "helper": {"name": "000 hesabında fərq qalıb", "text": "Kapital yazılandan sonra da {sum} qalır. Bu kapital deyil: ilkin qalıqlardan biri səhvdir və ya çatmır. Proqram fərqi özü heç yerə yazmır.", "go": "Yazılışlara bax"}}, "by": {"label": "Xərclərin təsnifatı", "function": "Funksiya üzrə", "nature": "Xarakter üzrə", "unknown": "İlin uçotdan əvvəlki hissəsi üzrə xərclərin növləri yazılmayıb. Onları «ilin əvvəli» addımında yazın."}, "set": "Bu iki hesabat tam dəst deyil. Tam dəstə pul vəsaitlərinin hərəkəti, kapitalda dəyişikliklər və izahlı qeydlər də daxildir. Şirkətiniz üçün nə lazım olduğunu mühasibdən dəqiqləşdirin."}
   },
   "erpSettings": {
     "month": "Ay",
@@ -55423,7 +55428,8 @@
         "profit": "Mənfəət və vergi",
         "assets": "Avadanlıq və köhnəlmə",
         "operations": "Əl ilə yazılışlar",
-        "reports": "Mühasibin hesabatları"
+        "reports": "Mühasibin hesabatları",
+        "results": "Rəsmi formada balans, mənfəət və zərər hesabatı"
       },
       "later": {
         "loans": "Borclar, kreditlər və dividendlər",
@@ -55441,7 +55447,6 @@
         "cards": "Ödəniş kartları ilə ödəmə",
         "severalCashDesks": "Bir təşkilatda bir neçə kassa",
         "cashControl": "Kassanın inventarlaşdırılması, limiti və növbələri",
-        "results": "Rəsmi formada balans, mənfəət və zərər hesabatı",
         "simplifiedTax": "Sadələşdirilmiş vergi",
         "chartVariants": "Hesablar planının digər variantları və vergi uçotu",
         "policyExtras": "Uçot siyasətinin əlavə sahələri",
@@ -59484,7 +59489,10 @@
       "PROFIT_NOT_COUNTED": "Mənfəət və vergi burada hələ hesablanmır.",
       "PROFIT_MONTH": "Bu ayı seçmək olmaz: həmin ay uçot olmayıb və ya hələ başlamayıb.",
       "PROFIT_MONTHS_CLOSED": "Əvvəlcə ayların bağlanmasını sondan başlayaraq ləğv edin: orada mənfəət və vergi artıq yazılıb.",
-      "MONTH_ORDER_PROFIT": "Əvvəlcə {month} ayını bağlayın: vergi ilin əvvəlindən hesablanır."
+      "MONTH_ORDER_PROFIT": "Əvvəlcə {month} ayını bağlayın: vergi ilin əvvəlindən hesablanır.",
+      "FORM_MOVED": "Uçotda nəsə dəyişib. Səhifəni yeniləyin və yenidən yazın.",
+      "FORM_OWN": "Bu ilin rəqəmləri artıq uçotda var, onları yazmaq lazım deyil.",
+      "FORM_UNEVEN": "Balansın tərəfləri bərabər deyil. Rəqəmləri yoxlayın."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },
@@ -59524,7 +59532,8 @@
       "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar",
       "cashBook": "Kassa kitabı",
       "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi",
-      "express": "Hesabın aparılmasının ekspress-yoxlaması"
+      "express": "Hesabın aparılmasının ekspress-yoxlaması",
+      "forms": "Maliyyə vəziyyəti, mənfəət və zərər haqqında hesabat"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",

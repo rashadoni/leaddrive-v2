@@ -98,7 +98,7 @@ export interface AccountBalance { code: string; name: string; kind: AccountKind;
 const HELPER_ACCOUNT = "000"
 /**
  * The balances the books began with are whole when none of their documents is a draft and the chief accountant signed them beside the previous program. The rest
- * on «000» says nothing here: the capital and the fixed assets are not entered in the first version, so it is never zero. A company that began from nothing has none.
+ * on «000» says nothing here: the official balance sheet asks for the capital by itself (card 047o). A company that began from nothing has none.
  */
 export function openingWhole({ chosen, signed, drafts }: { chosen: boolean; signed: boolean; drafts: readonly { id: string; kind: BookKind; number: string; date: string }[] }): ExpressResult {
   if (drafts.length) return found("opening", drafts.map((one) => place(one.kind, one)), { note: "draft" })
@@ -123,13 +123,15 @@ export function rightSides(balances: readonly SideBalance[]): ExpressResult {
 export interface ManualPair { documentId: string; number: string; date: string; debit: string; credit: string; amount: string }
 const isIncome = (code: string) => /^6/.test(code) && !CONTRA.test(code)
 const isExpense = (code: string) => /^7/.test(code)
+/** The capital of the first day is put in by an entry against the helper account (card 047o). */
+const isCapital = (code: string) => /^3/.test(code)
 const isResult = (code: string) => /^(80|34)/.test(code)
 /**
  * Of the entries written by hand: an account with itself, the helper account outside the opening balances, a revenue on the debit or an expense on the credit
  * other than against the result of the year. The documents of the program write their pairs themselves.
  */
 export const isOddPair = ({ debit, credit }: Pick<ManualPair, "debit" | "credit">): boolean =>
-  debit === credit || debit === HELPER_ACCOUNT || credit === HELPER_ACCOUNT || (isIncome(debit) && !isResult(credit) && !isIncome(credit)) || (isExpense(credit) && !isResult(debit) && !isExpense(debit))
+  debit === credit || (debit === HELPER_ACCOUNT && !isCapital(credit)) || (credit === HELPER_ACCOUNT && !isCapital(debit)) || (isIncome(debit) && !isResult(credit) && !isIncome(credit)) || (isExpense(credit) && !isResult(debit) && !isExpense(debit))
 export function rightPairs(pairs: readonly ManualPair[]): ExpressResult {
   const odd = pairs.filter(isOddPair)
   return odd.length ? found("pairs", odd.map((one) => place("operation", { id: one.documentId, number: one.number, date: one.date, name: `${one.debit || "—"} → ${one.credit || "—"}`, sum: one.amount }))) : fine("pairs")

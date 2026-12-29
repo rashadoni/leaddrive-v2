@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261229-personal-files"
+const HELP_VIDEO_ASSET_VERSION = "20261229-e-qaime-send-2"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -276,6 +276,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-bank", routes: ["/finance/bank"], helpSlugs: ["finance-bank"], more: ["finance-bank-many", "finance-expenses"] },
   { slug: "finance-bank-many", routes: [] },
   { slug: "finance-funds", routes: ["/finance/funds", "/finance/funds/*"], helpSlugs: ["finance-funds"] },
+  // Only on its own screen: the sending is switched on company by company, and a list must not promise the others a button they do not have.
+  { slug: "finance-e-qaime-send", routes: ["/finance/e-qaime/send"] },
   { slug: "finance-e-qaime", routes: ["/finance/e-qaime", "/finance/e-qaime/*"], helpSlugs: ["finance-e-qaime"], more: ["finance-e-qaime-install"] },
   // For somebody who has never put an extension from a file: opened from the steps on that screen too (first-day.tsx).
   { slug: "finance-e-qaime-install", routes: [] },
@@ -611,6 +613,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "finance-bank-many": "One Transfer, Several Invoices",
   "finance-funds": "Money Set Aside",
   "finance-e-qaime": "E-qaimə: Answer, Pay, Check",
+  "finance-e-qaime-send": "Sending an e-Qaimə From an Invoice",
   "finance-e-qaime-install": "Installing the Extension, Step by Step",
   "finance-whatsapp": "Payment Reminders in WhatsApp",
   "finance-recurring": "The Same Invoice Every Month",
@@ -894,7 +897,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup", "/procurement/budgets", "/procurement/tenders"]
+const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup", "/procurement/budgets", "/procurement/tenders", "/accounting/reports/forms"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1093,6 +1096,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-bank-many": { az: "Bir köçürmə, bir neçə hesab", ru: "Один перевод за несколько счетов" },
   "finance-funds": { az: "Ayrılmış pul", ru: "Отложенные деньги" },
   "finance-e-qaime": { az: "E-qaimə: cavab, ödəniş, yoxlama", ru: "E-qaimə: ответ, оплата, проверка" },
+  "finance-e-qaime-send": { az: "Hesabdan e-qaimə göndərmək", ru: "Отправить e-qaimə из счёта" },
   // «Təchizat» by the names of its menu (owner 2026-12-29: «Procurement · Suppliers» on an Azerbaijani screen).
   "procurement": { az: "Satınalma sorğuları", ru: "Заявки на закупку" },
   "procurement-orders": { az: "Təchizatçı sifarişləri", ru: "Заказы поставщикам" },

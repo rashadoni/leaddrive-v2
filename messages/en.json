@@ -835,7 +835,8 @@
     "accountingProfit": "How much was earned and the tax on it",
     "procurementBudgets": "What departments may spend on purchases: given, promised, left",
     "procurementTenders": "Prices in sealed envelopes: one rule for everybody",
-    "procurementPanel": "Purchasing: what waits for you, deliveries, spending and savings"
+    "procurementPanel": "Purchasing: what waits for you, deliveries, spending and savings",
+    "accountingForms": "What the company has and what the year earned. In the official form, ready to print."
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1527,7 +1528,8 @@
     "accountingProfit": "Profit and tax",
     "procurementBudgets": "Budgets",
     "procurementTenders": "Tenders",
-    "procurementPanel": "Panel"
+    "procurementPanel": "Panel",
+    "accountingForms": "Balance sheet and profit"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -46667,7 +46669,8 @@
           "text": "The profit and the tax go into the books. The tax is counted since January: a month of loss lowers it."
         },
         "trouble": "Forgot an expense? Enter it on the day it happened. The month will ask to be closed again by itself."
-      }
+      },
+      "forms": {"one": {"name": "See what is missing", "text": "The steps at the top say what the report needs. Each button opens the right place."}, "two": {"name": "Press a line", "text": "You will see which accounts the sum is made of."}, "three": {"name": "Press “Open PDF”", "text": "The official form for signature. It is printed in Azerbaijani."}, "trouble": "A figure is wrong? Correct the document, not the report: the balance sheet will change by itself."}
     },
     "start": {
       "title": "Where to start?",
@@ -49818,7 +49821,8 @@
         "express": {
           "name": "Is everything in order?",
           "text": "Eighteen questions to the books of a month, and a button to each mistake."
-        }
+        },
+        "forms": {"name": "Balance sheet and profit", "text": "What the company has and what the year earned. In the official form, ready to print."}
       },
       "mine": "My reports",
       "mineNone": "The reports you save will be here. Set up any report and save it with the button at the bottom.",
@@ -55123,7 +55127,8 @@
         "costOpen": "Open the cost",
         "costSet": "Choose the month"
       }
-    }
+    },
+    "forms": {"name": "Balance and profit", "text": "What the company has, whom it owes and what it earned in the year.", "back": "Reports", "pdf": "Open PDF", "excel": "Download Excel", "which": "Report", "tabs": {"balance": "Balance", "profit": "Profit", "paper": "Printed sheet"}, "until": "Up to", "empty": "There is nothing in the books yet. Once the first documents are posted, the balance sheet will form here by itself.", "title": {"balance": "The company has {all}, of which {own} is its own", "short": "The company has {all} and owes {own} more than that", "profit": "{full, select, yes {In {year} the company earned {sum}} other {Since the start of {year} the company has earned {sum}}}", "loss": "{full, select, yes {In {year} the company lost {sum}} other {Since the start of {year} the company has lost {sum}}}"}, "sides": {"have": "What we have", "whose": "Whose money it is", "own": "Our own", "owe": "What we owe"}, "none": "None", "same": "unchanged", "yearAgo": "a year ago {sum}", "result": "Profit of {year} not carried over yet", "even": "The balance sheet agrees: both sides are equal to the kopeck.", "lines": {"10": "Software and licences", "11": "Equipment, vehicles, buildings", "17": "Owed to us for long", "20": "Goods in the warehouse", "21": "Customers owe us", "22": "Money in bank and cash", "24": "Paid in advance", "30": "Put in by the founders", "33": "Reserves", "34": "Earned by the company", "40": "Long-term loans", "50": "Short-term loans", "52": "Taxes owed", "53": "Owed to suppliers and staff", "54": "Customers' advances and other debts"}, "profit": {"60": "Sold", "70": "What the sold goods cost us", "gross": "Earned on the goods", "61": "Other income", "71": "Selling costs", "72": "Office and management", "73": "Other costs", "62": "From a closed line of business", "operating": "After the costs", "63": "Interest and exchange", "64": "Extraordinary", "81": "From associates", "beforeTax": "Before tax", "90": "Profit tax", "net": "Left to the company"}, "tiles": {"more": "sales above last year", "fewer": "sales below last year", "goods": "is left on the goods of every 100 ₼ sold", "left": "is left to the company of every 100 ₼ sold"}, "unit": "In manats", "press": "Press a figure to see the accounts it is made of.", "showEmpty": "Show empty lines too", "hideEmpty": "Hide empty lines", "steps": {"title": "{count, plural, one {# step left before the report is ready} other {# steps left before the report is ready}}", "text": "You can look at the figures now, but they may still change.", "close": "Close", "save": "Save", "sum": "Write the sum in figures, for example 1200.50", "count": {"name": "Start counting profit and tax", "text": "Until the tax is counted, the net profit is not known.", "go": "Profit and tax"}, "month": {"name": "Close {month}", "again": "Close {month} again", "text": "After that the profit and the tax are final.", "go": "Close the month"}, "capital": {"name": "Name the share capital", "text": "On {day} the company had {sum} of its own. How much of it did the founders put in?", "go": "Enter the capital", "nominal": "Share capital, ₼", "rest": "The other {sum} will be written as profit earned before the books. Compare it with the old balance sheet first.", "loss": "The missing {sum} will be written as a loss before the books. Compare it with the old balance sheet first.", "save": "Write into the books"}, "before": {"name": "Enter the figures of {year}", "text": "The form needs last year too, and the books here began later.", "go": "Enter the figures", "hint": "Take the figures from the report of the previous program. Write expenses without a minus.", "balance": "Balance sheet, 31 December {year}", "profit": "Profit and loss", "nature": "Expenses by nature (without other operating expenses)", "all": "Show all lines", "addNature": "Enter expenses by nature too", "moreAssets": "Assets exceed equity and debts by {sum}. The sides must be equal.", "moreSources": "Equity and debts exceed assets by {sum}. The sides must be equal.", "none": "The company did not exist then? Save without entering anything."}, "earlier": {"name": "Enter the part of {year} before the books", "text": "The books began in {month}. What was earned and spent earlier in the year must be in the report too."}, "details": {"name": "Complete the head of the form", "text": "The line of business and the form of ownership are missing.", "textBoth": "First enter the line of business. Then the VÖEN, the address and the signatories will be needed.", "go": "Enter", "activity": "Line of business", "ownership": "Form of ownership", "email": "E-mail (optional)", "empty": "Fill in this field", "badEmail": "Check the e-mail address"}, "signers": {"name": "Complete the organization's card", "text": "The VÖEN, the address, the director and the chief accountant are needed.", "go": "Open the card"}, "waiting": {"name": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}", "text": "Until the account is chosen they are not in the report.", "go": "Open the documents"}, "stray": {"name": "{count, plural, one {# account has no line} other {# accounts have no line}}", "go": "Chart of accounts"}, "edit": {"year": "Change the figures of {year}", "earlier": "Change the start of {year}", "details": "Change the head of the form"}, "helper": {"name": "A difference is left on account 000", "text": "{sum} is left after the capital was written. It is not capital: one of the opening balances is wrong or missing. The program writes the difference nowhere by itself.", "go": "See the entries"}}, "by": {"label": "How expenses are shown", "function": "By function", "nature": "By nature", "unknown": "The kinds of expenses before the books are not entered. Enter them in the step on the start of the year."}, "set": "These two reports are not the full set. It also has the cash flows, the changes in equity and the notes. Ask your accountant what your company needs."}
   },
   "erpSettings": {
     "month": "Month",
@@ -55427,7 +55432,8 @@
         "profit": "Profit and tax",
         "assets": "Equipment and wear",
         "operations": "Manual entries",
-        "reports": "Accountant's reports"
+        "reports": "Accountant's reports",
+        "results": "Balance sheet and income statement in the official form"
       },
       "later": {
         "loans": "Loans, credits and dividends",
@@ -55445,7 +55451,6 @@
         "cards": "Card payments",
         "severalCashDesks": "Several cash desks per organization",
         "cashControl": "Cash stocktaking, cash limit and shifts",
-        "results": "Balance sheet and income statement in the official form",
         "simplifiedTax": "Simplified tax",
         "chartVariants": "Other charts of accounts and tax accounting",
         "policyExtras": "Additional accounting policy fields",
@@ -59488,7 +59493,10 @@
       "PROFIT_NOT_COUNTED": "The profit and the tax are not counted here yet.",
       "PROFIT_MONTH": "This month cannot be chosen: there were no books in it, or it has not come yet.",
       "PROFIT_MONTHS_CLOSED": "First take back the closing of the months, the last one first: the profit and the tax are written in them.",
-      "MONTH_ORDER_PROFIT": "Close {month} first: the tax is counted since January."
+      "MONTH_ORDER_PROFIT": "Close {month} first: the tax is counted since January.",
+      "FORM_MOVED": "Something in the books has changed. Refresh the page and enter it again.",
+      "FORM_OWN": "The figures of this year are already in the books; there is no need to enter them.",
+      "FORM_UNEVEN": "The sides of the balance sheet are not equal. Check the figures."
     },
     "withCode": "When saved, the item gets the barcode {code}"
   },
@@ -59528,7 +59536,8 @@
       "unpaid": "Invoices not paid by customers",
       "cashBook": "Cash book",
       "books": "Operational data beside the accounts",
-      "express": "Express check of the books"
+      "express": "Express check of the books",
+      "forms": "Balance sheet and profit report"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",

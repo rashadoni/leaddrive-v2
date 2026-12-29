@@ -35,7 +35,7 @@ export function LedgerHome() {
   const { has } = useOrgModules()
   // The invoices are of «Финансы»: a company without them is offered the cash book at once.
   const money = (["debts", "money", has("finance") ? "unpaid" : "cashBook"] as const).map((one) => [one, ...MONEY_ASKS[one]] as const)
-  const asks = [...money, ...ASKS.map((one) => [one, REPORT_PICTURES[one], `${REPORTS_PAGE}/${one}`] as const)]
+  const asks = [["forms", "documents/signed", `${REPORTS_PAGE}/forms`] as const, ...money, ...ASKS.map((one) => [one, REPORT_PICTURES[one], `${REPORTS_PAGE}/${one}`] as const)]
   return (
     <LedgerPage picture="turnover" title={t("titles.home")} text={t("homeText")} guide="ledger" back={{ href: "/accounting", label: t("books") }} testId="ledger-home"
       side={start && month && <span className="rounded-2xl bg-muted/60 px-4 py-2.5" data-testid="home-now"><span className="block text-sm text-muted-foreground">{start.organizations.length === 1 ? start.organizations[0].name : t("allOrganizations")}</span><b className="block leading-tight">{monthText(month, locale)}</b></span>}>
