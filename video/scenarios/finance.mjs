@@ -924,7 +924,7 @@ export default {
         voice: v("Filial açmaq və ya kredit götürmək istəyirsiniz? Əvvəlcə burada yoxlayın. Məbləği yazırsınız, proqram pulun buna çatıb-çatmayacağını deyir.",
           "Хотите открыть филиал или взять кредит? Сначала проверьте здесь. Вы пишете сумму, а программа говорит, выдержат ли это деньги.",
           "Want to open a branch or take a loan? Try it here first. You type the sum, and the program says whether the money will bear it."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo(["[data-choice='branch']"]); await h.holdUntil(0.46); await type(p, h, tid("plan-once"), "12000", 0.66); await show(p, h, tid("plan-headline")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await h.holdUntil(0.08); await h.moveTo(["[data-choice='branch']"]); await h.holdUntil(0.26); await type(p, h, tid("plan-once"), "12000", 0.5); await show(p, h, tid("plan-headline")); await h.holdUntil(0.95); },
       },
       {
         route: "/finance/funds", ready: tid("funds-hero"),
