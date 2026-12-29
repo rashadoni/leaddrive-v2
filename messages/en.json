@@ -52034,7 +52034,7 @@
     "wages": {
       "name": "Wages",
       "titleOf": "Wages for {month}",
-      "from": "Came from Personnel on {day}, document {number}. Written by {name}",
+      "from": "Came from Personnel: {day}, document {number}. Written by {name}",
       "about": "Months approved in Personnel: what is owed to people and to the State",
       "months": "Months",
       "paid": "paid",
