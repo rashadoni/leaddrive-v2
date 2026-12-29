@@ -12,7 +12,7 @@ export default function FinanceEQaimeHelpRu() {
 
       <HelpSection title="Как загрузить накладные">
         <HelpStep n={1}>
-          <p>В первый раз нажмите <HelpKey>Установить расширение</HelpKey> и сделайте четыре шага. Это делают на компьютере, в Google Chrome.</p>
+          <p>В первый раз нажмите <HelpKey>Установить расширение</HelpKey> и сделайте четыре шага. Это делают на компьютере, в Google Chrome. Распакованную папку потом не удаляйте: расширение работает из неё.</p>
           <HelpCallout kind="see" label="Что вы увидите">Справа внизу на портале появится кнопка «LeadDrive · e-qaimə».</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -22,6 +22,10 @@ export default function FinanceEQaimeHelpRu() {
         <HelpStep n={3}>
           <p>Потом нажимайте <HelpKey>Обновить</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">Наверху написано, когда и кем накладные прочитаны в последний раз.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>Если над страницей написано <HelpKey>Вышла новая версия расширения</HelpKey>, нажмите <HelpKey>Как обновить</HelpKey> и сделайте четыре шага.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Старое расширение вы убираете, новое ставите из файла. После обновления страницы сообщение пропадёт. Само расширение не обновляется.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

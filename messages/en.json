@@ -63814,14 +63814,19 @@
       "title": "How to install the extension",
       "close": "Close",
       "getFile": "Download the file",
-      "fromStore": "Open the Chrome Web Store",
+      "renewTitle": "How to update the extension",
+      "old": "A new version of the extension is out",
+      "oldText": "You have {version}, the new one is {fresh}. It does not update itself: install the new one, it takes four steps.",
+      "renew": "How to update",
       "note": "It works only on a computer, in Chrome. The extension does not ask for your e-Taxes password or send it to LeadDrive: you sign in yourself.",
       "step": {
-        "file": "Press “Download the file” and unpack the zip into a folder.",
+        "file": "Press “Download the file” and unpack the zip into “Documents”. Do not delete that folder later: the extension runs from it.",
         "mode": "In Chrome open chrome://extensions and turn on “Developer mode” at the top right.",
-        "folder": "Press “Load unpacked” and choose that folder.",
+        "folder": "Press “Load unpacked” and choose the folder “leaddrive-e-qaime” that holds the file “manifest”.",
         "enter": "Sign in to e-Taxes: the button “LeadDrive · e-qaimə” shows at the bottom right.",
-        "store": "In the store press “Add to Chrome”."
+        "fileAgain": "Press “Download the file” and unpack the zip into “Documents”. If it asks about the old files, replace them.",
+        "remove": "In Chrome open chrome://extensions and press “Remove” under “LeadDrive e-Qaimə”.",
+        "reload": "Come back here and reload the page: this message goes away."
       }
     },
     "similar": {

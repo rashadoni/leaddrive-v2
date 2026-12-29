@@ -656,6 +656,12 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, `${tid("eqaime-rows")} >> nth=0`); await top(p); await h.holdUntil(0.7); await h.moveTo([tid("hero-bought"), tid("eqaime-hero")]); await h.holdUntil(0.86); await h.moveTo([tid("hero-sold"), tid("eqaime-hero")]); },
       },
       {
+        voice: v("Genişlənmə bir dəfə quraşdırılır. «Yenilə» basın: fayl və dörd addım açılır. Faylı «Sənədlər» qovluğuna çıxarın və o qovluğu silməyin, genişlənmə oradan işləyir. Yeni versiya çıxanda səhifə özü deyəcək.",
+          "Расширение ставят один раз. Нажмите «Обновить»: откроются файл и четыре шага. Распакуйте файл в «Документы» и папку потом не удаляйте, расширение работает из неё. Когда выйдет новая версия, страница скажет сама.",
+          "You install the extension once. Press Refresh: the file and four steps open. Unpack the file into Documents and do not delete that folder, the extension runs from it. When a new version comes out, the page tells you itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, tid("hero-refresh")); await waitFor(p, tid("install-steps")); await show(p, h, tid("install-steps")); await h.holdUntil(0.36); await h.moveTo([tid("install-get")]); await h.holdUntil(0.5); await h.moveTo([`${tid("install-steps")} li >> nth=0`]); await h.holdUntil(0.94); await press(p, h, tid("install-close")); },
+      },
+      {
         voice: v("Birinci sizin cavabınızı gözləyənlərdir. Təsdiq və imtina yalnız portalın özündə edilir. Düymə sizi ora aparır, qayıdanda siyahı yenilənir.",
           "Первыми стоят те, что ждут вашего ответа. Подтверждают и отклоняют только на самом портале. Кнопка ведёт туда, а когда вернётесь, список обновится.",
           "First come the ones waiting for your answer. You approve or refuse only on the portal itself. The button takes you there, and the list is refreshed when you come back."),
