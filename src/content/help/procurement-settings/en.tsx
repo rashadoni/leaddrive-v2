@@ -1,42 +1,49 @@
 "use client"
 
 /**
- * «Approval limits» — who approves an order depending on its amount (English).
+ * “Approval limits” — who approves an order to a supplier, by its sum (English).
  */
 import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
 
 export default function ProcurementSettingsHelpEn() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="An administrator" goal="Set who approves purchase orders and in what order">
-        Only an administrator changes the limits; others see the rules. An order outside every band is approved by a manager.
+      <HelpScenario persona="Administrator" goal="Decide who looks at an order to a supplier, and in what order">
+        Only an administrator changes the rule; everybody else sees it. Until there is a rule, the manager approves every order.
       </HelpScenario>
 
-      <HelpSection title="What's on the page">
+      <HelpSection title="What is on the page">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Band">the <HelpKey>From</HelpKey> and <HelpKey>Up to (empty — no limit)</HelpKey> amounts; an order falls into a band by its total.</HelpDef>
-          <HelpDef term="Approvers in order">each step is a role (Manager, Finance, Purchasing, Administrator) or a named person; steps open one after another.</HelpDef>
+          <HelpDef term="The dark band">the whole rule in one sentence. Move the sum on the ruler below it to see, by name, who the order will go through.</HelpDef>
+          <HelpDef term="A step">orders from one sum to another and the people who approve them. Steps follow one another with no gap between them.</HelpDef>
+          <HelpDef term="The yellow warning">nobody has the chosen role, or the chosen person no longer works here. Only an administrator can pass such an order.</HelpDef>
         </dl>
       </HelpSection>
 
       <HelpSection title="Step by step">
         <HelpStep n={1}>
-          <p>Press <HelpKey>Add band</HelpKey>, enter e.g. 0 — 5000 and pick a person for the first step.</p>
-          <HelpCallout kind="see" label="What you'll see">A band card appears: step «1.» shows the person, e.g. «Person: Lalə Quliyeva».</HelpCallout>
+          <p>With no rule yet, choose one of the three ready ones: <HelpKey>One person approves everything</HelpKey>, <HelpKey>A second person for large orders</HelpKey> or <HelpKey>Three steps</HelpKey>. With a rule, press <HelpKey>Change</HelpKey> next to a step.</p>
+          <HelpCallout kind="see" label="What you will see">The step opens in place. Whatever you change shows in the dark band at once.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>For larger amounts <HelpKey>Add band</HelpKey> again: from 5000, «Up to» empty; with <HelpKey>Add approver</HelpKey> — two steps: Manager, then Finance.</p>
-          <HelpCallout kind="see" label="What you'll see">The second band shows two steps; the second opens after the first.</HelpCallout>
+          <p>Type the sum the step begins at, or press a ready one.</p>
+          <HelpCallout kind="see" label="What you will see">It says how many orders of this sum or more there were in 3 months, so the border is easier to choose.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Press <HelpKey>Save</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you'll see">«Saved»; the new rules apply to the next orders sent for approval.</HelpCallout>
+          <p>Under <HelpKey>Whom to add?</HelpKey> choose a role or a person. Change the order with the arrows, take someone out with ×.</p>
+          <HelpCallout kind="see" label="What you will see">A role means anyone who has it can approve. A name means only that person.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>If you need it, press <HelpKey>Add a step for larger orders</HelpKey>. Then <HelpKey>Save</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">“The rule is saved”. Changed your mind before saving? Press <HelpKey>Leave as it was</HelpKey>.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpCallout kind="warning">Bands must not overlap — otherwise the limits can't be saved.</HelpCallout>
+      <HelpCallout kind="tip">An order in another currency is counted in yours at the rate of the day and compared with the limit that way. With no rate it goes through the top step.</HelpCallout>
 
-      <HelpCallout kind="security">The author of an order can't approve it; an administrator can approve any step. Finance can approve but can't do purchasing work.</HelpCallout>
+      <HelpCallout kind="warning">A new rule is for new orders: an order already waiting for approval goes by the rule it began with.</HelpCallout>
+
+      <HelpCallout kind="security">Whoever wrote the order cannot approve it. An administrator may approve any step. Finance can approve but does not run purchasing.</HelpCallout>
     </div>
   )
 }

@@ -3,23 +3,59 @@ import type { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { isAdmin } from "@/lib/permissions"
-import { approvalRulesSchema, readApprovalRules, DEFAULT_APPROVERS } from "@/lib/procurement/approval"
-import { badRequest, readJsonBody } from "@/lib/procurement/access"
+import { checkPermission, isAdmin, type Role } from "@/lib/permissions"
+import { approvalRulesSchema, readApprovalRules, type ApprovalRule } from "@/lib/procurement/approval"
+import type { LadderMissing, LadderPerson } from "@/lib/procurement/approval-ladder"
+import { inLimitCurrency, limitCurrency } from "@/lib/procurement/approval-sum"
+import { badRequest, canSeeProcurementCosts, money, readJsonBody } from "@/lib/procurement/access"
+import { keptRate } from "@/lib/erp/currency-rates-store"
+import { userOpensModule } from "@/lib/user-module-access"
 
 /**
- * Approval bands of purchase orders (task 3.4), in `settings.procurement`.
+ * Approval limits of purchase orders (task 3.4), in `settings.procurement`.
  * Everyone in purchasing reads them — the order card shows who is next — and
  * only an administrator changes them.
+ *
+ * With the rules go the people who can decide at all (an approver opens the order:
+ * `procurement` read and the section not hidden), whoever a rule names and who no
+ * longer can, and the sums of the last three months' orders in the currency of the
+ * limits — to those who see purchase prices.
  */
-export const GET = withRlsAuth("procurement", "read", async (_req, { orgId }) => {
+const RECENT_DAYS = 90, RECENT_MAX = 3000
+
+const namedIn = (rules: readonly ApprovalRule[]) => [...new Set(rules.flatMap((rule) => rule.approvers.flatMap((one) => ("userId" in one ? [one.userId] : []))))]
+
+type UserRow = { id: string; name: string | null; email: string; role: string; isActive: boolean; hiddenModules: unknown }
+/** An administrator acts on any step; anybody else has to open the order first. */
+const mayDecide = (user: UserRow) => user.isActive && (isAdmin(user.role as Role) || (checkPermission(user.role as Role, "procurement", "read") && userOpensModule(user, "procurement")))
+
+async function recentSums(orgId: string, currency: string): Promise<Array<number | null>> {
+  const orders: { totalAmount: Prisma.Decimal; currency: string }[] = await prisma.purchaseOrder.findMany({
+    where: { organizationId: orgId, submittedAt: { gte: new Date(Date.now() - RECENT_DAYS * 86_400_000) }, status: { not: "cancelled" } },
+    select: { totalAmount: true, currency: true }, orderBy: { submittedAt: "desc" }, take: RECENT_MAX,
+  })
+  // By the rates already kept: a page of settings does not wait for a bank.
+  const today = new Date().toISOString().slice(0, 10), manats = new Map<string, number | null>([["AZN", 1]])
+  for (const one of new Set([currency, ...orders.map((order) => order.currency)])) if (!manats.has(one)) manats.set(one, Number((await keptRate(prisma, orgId, one, today))?.rate) || null)
+  const own = manats.get(currency) ?? null
+  return orders.map((order) => {
+    const theirs = manats.get(order.currency) ?? null
+    return inLimitCurrency(money(order.totalAmount), order.currency === currency ? 1 : theirs && own ? theirs / own : null)
+  })
+}
+
+export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, role }) => {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
-  const people = await prisma.user.findMany({
-    where: { organizationId: orgId, isActive: true, role: { notIn: ["reviewer"] } },
-    select: { id: true, name: true, role: true },
+  const rules = readApprovalRules(org?.settings), currency = await limitCurrency(orgId)
+  const users: UserRow[] = await prisma.user.findMany({
+    where: { organizationId: orgId, OR: [{ isActive: true, role: { notIn: ["reviewer"] } }, { id: { in: namedIn(rules) } }] },
+    select: { id: true, name: true, email: true, role: true, isActive: true, hiddenModules: true },
     orderBy: { name: "asc" },
   })
-  return NextResponse.json({ success: true, data: { approvalRules: readApprovalRules(org?.settings), defaultApprovers: DEFAULT_APPROVERS, people } })
+  const nameOf = (user: UserRow) => user.name || user.email
+  const people: LadderPerson[] = users.filter(mayDecide).map((user) => ({ id: user.id, name: nameOf(user), role: isAdmin(user.role as Role) ? "admin" : user.role }))
+  const missing: LadderMissing[] = users.filter((user) => !mayDecide(user) && namedIn(rules).includes(user.id)).map((user) => ({ id: user.id, name: nameOf(user), left: !user.isActive }))
+  return NextResponse.json({ success: true, data: { approvalRules: rules, currency, people, missing, recent: canSeeProcurementCosts(role) ? await recentSums(orgId, currency) : null } })
 })
 
 const putSchema = z.object({ approvalRules: approvalRulesSchema }).strict()
@@ -30,13 +66,13 @@ export const PUT = withRlsAuth("procurement", "write", async (req, { orgId, user
   if (!read.ok) return read.response
   const parsed = putSchema.safeParse(read.body)
   if (!parsed.success) return badRequest(parsed.error.issues[0]?.message || "Invalid input", "INVALID_RULES")
-  const named = parsed.data.approvalRules.flatMap((rule) => rule.approvers.flatMap((approver) => ("userId" in approver ? [approver.userId] : [])))
+  const named = namedIn(parsed.data.approvalRules)
   if (named.length > 0) {
-    const found = await prisma.user.count({ where: { organizationId: orgId, id: { in: [...new Set(named)] }, isActive: true } })
-    if (found !== new Set(named).size) return badRequest("An approver is not a person of this organization", "UNKNOWN_USER")
+    const found = await prisma.user.count({ where: { organizationId: orgId, id: { in: named }, isActive: true } })
+    if (found !== named.length) return badRequest("An approver is not a person of this organization", "UNKNOWN_USER")
   }
   const rules = [...parsed.data.approvalRules].sort((a, b) => a.minAmount - b.minAmount)
-  await prisma.$transaction(async (tx) => {
+  const before = await prisma.$transaction(async (tx) => {
     // Other settings live in the same JSON; the row lock keeps a parallel save of them.
     await tx.$queryRaw`SELECT "id" FROM "organizations" WHERE "id" = ${orgId} FOR UPDATE`
     const org = await tx.organization.findUniqueOrThrow({ where: { id: orgId }, select: { settings: true } })
@@ -46,7 +82,8 @@ export const PUT = withRlsAuth("procurement", "write", async (req, { orgId, user
       where: { id: orgId },
       data: { settings: { ...settings, procurement: { ...procurement, approvalRules: rules } } as Prisma.InputJsonValue },
     })
+    return readApprovalRules(settings)
   })
-  logAudit(orgId, "update", "settings", orgId, "procurement.approvalRules", { newValue: rules, userId })
+  await logAudit(orgId, "update", "settings", orgId, "procurement.approvalRules", { oldValue: before, newValue: rules, userId })
   return NextResponse.json({ success: true, data: { approvalRules: rules } })
 })

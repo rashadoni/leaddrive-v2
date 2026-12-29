@@ -965,6 +965,72 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     ] } } } }))
   })
 
+  it("an order in dollars is measured by the limits in manats at the day's rate; without a rate it takes the strictest step", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 })) // The bank says nothing: only the rate kept here is known.
+    const today = (await (await import("@/lib/erp/organization-clock")).organizationNow(BUYER)).slice(0, 10)
+    await bypass(() => prisma.erpCurrencyRate.create({ data: { organizationId: BUYER, currency: "USD", day: new Date(`${today}T00:00:00Z`), rate: "1.7", source: "hand" } }))
+    const chainOf = async (currency: string, unitPrice: number) => {
+      as("procurement")
+      const made = await json(await orders.POST(request(`${API}/orders`, "POST", { supplierId: supplierA, currency, items: [{ name: "Lamp", quantity: 1, unitPrice }] })))
+      expect(made.status).toBe(201)
+      expect((await act("procurement", made.body.data.id, "submit")).status).toBe(200)
+      return (await orderRow(made.body.data.id)).approvals.map((step) => step.approverRole)
+    }
+    try {
+      expect(await chainOf("AZN", 900)).toEqual(["manager"])
+      // 900 $ are 1 530 ₼; 500 $ are 850 ₼.
+      expect(await chainOf("USD", 900)).toEqual(["manager", "finance"])
+      expect(await chainOf("USD", 500)).toEqual(["manager"])
+      expect(await chainOf("EUR", 5)).toEqual(["manager", "finance"])
+
+      const settings = await import("@/app/api/v1/procurement/settings/route")
+      const read = async (role: string) => { as(role); return (await json(await settings.GET(request(`${API}/settings`, "GET")))).body.data }
+      const seen = await read("procurement")
+      expect(seen.currency).toBe("AZN")
+      expect([...seen.recent].sort()).toEqual([1530, 850, 900, null].sort())
+      expect((await read("sales")).recent).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+      await bypass(() => prisma.erpCurrencyRate.deleteMany({ where: { organizationId: BUYER } }))
+    }
+  })
+
+  it("the page of limits names who can decide and who no longer can; only an administrator changes the rule, and the journal keeps both", async () => {
+    const settings = await import("@/app/api/v1/procurement/settings/route")
+    const read = async () => (await json(await settings.GET(request(`${API}/settings`, "GET")))).body.data
+    const save = async (approvalRules: unknown) => json(await settings.PUT(request(`${API}/settings`, "PUT", { approvalRules })))
+    const before = (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: BUYER }, select: { settings: true } }))).settings
+    try {
+      as("admin")
+      const first = await read()
+      expect(first.people.map((one: { id: string }) => one.id)).toEqual(expect.arrayContaining([`admin-${BUYER}`, `manager-${BUYER}`, `finance-${BUYER}`, `procurement-${BUYER}`]))
+      expect(first.people.every((one: { id: string }) => one.id.endsWith(BUYER))).toBe(true)
+      expect(first.missing).toEqual([])
+
+      const rules = [{ minAmount: 0, maxAmount: 2000, approvers: [{ userId: `finance-${BUYER}` }] }, { minAmount: 2000, maxAmount: null, approvers: [{ userId: `${EXTRA_MANAGER}-${BUYER}` }, { role: "admin" }] }]
+      expect((await save(rules)).status).toBe(200)
+      expect((await read()).approvalRules).toEqual(rules)
+      const journal = await bypass(() => prisma.auditLog.findFirst({ where: { organizationId: BUYER, entityName: "procurement.approvalRules" }, orderBy: { createdAt: "desc" } }))
+      expect(journal).toMatchObject({ oldValue: first.approvalRules, newValue: rules })
+
+      // One has left, from the other the section is hidden: both are named, neither is offered.
+      await bypass(() => prisma.user.update({ where: { id: `finance-${BUYER}` }, data: { isActive: false } }))
+      await bypass(() => prisma.user.update({ where: { id: `${EXTRA_MANAGER}-${BUYER}` }, data: { hiddenModules: ["procurement"] } }))
+      const later = await read()
+      expect(later.missing.map((one: { id: string; left: boolean }) => [one.id, one.left]).sort()).toEqual([[`finance-${BUYER}`, true], [`${EXTRA_MANAGER}-${BUYER}`, false]])
+      expect(later.people.map((one: { id: string }) => one.id)).not.toEqual(expect.arrayContaining([`finance-${BUYER}`]))
+      expect(later.people.map((one: { id: string }) => one.id)).not.toEqual(expect.arrayContaining([`${EXTRA_MANAGER}-${BUYER}`]))
+      expect((await save(rules)).body.code).toBe("UNKNOWN_USER")
+      expect((await save([{ minAmount: 0, maxAmount: null, approvers: [{ userId: `manager-${PLAIN}` }] }])).body.code).toBe("UNKNOWN_USER")
+      as("manager")
+      expect((await save([{ minAmount: 0, maxAmount: null, approvers: [{ role: "admin" }] }])).status).toBe(403)
+      expect((await read()).approvalRules).toEqual(rules)
+    } finally {
+      await bypass(() => prisma.user.updateMany({ where: { id: { in: [`finance-${BUYER}`, `${EXTRA_MANAGER}-${BUYER}`] } }, data: { isActive: true, hiddenModules: [] } }))
+      await bypass(() => prisma.organization.update({ where: { id: BUYER }, data: { settings: before as object } }))
+    }
+  })
+
   it("eight requests saved at once get eight different numbers", async () => {
     as("sales")
     const results = await Promise.all(Array.from({ length: 8 }, () => requests.POST(request(`${API}/requests`, "POST", { title: "Paint", items: [{ name: "Paint", quantity: 2 }] }))))

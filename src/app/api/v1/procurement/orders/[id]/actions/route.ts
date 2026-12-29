@@ -6,6 +6,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
 import { approversFor, mayActOnStep, readApprovalRules } from "@/lib/procurement/approval"
+import { inLimitCurrency, limitCurrency, limitRate } from "@/lib/procurement/approval-sum"
 import { CANCELLABLE_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, conflict, money, notFound, readJsonBody } from "@/lib/procurement/access"
 import { recordOrderEvent } from "@/lib/procurement/orders"
@@ -35,7 +36,7 @@ const actionSchema = z.object({
 }).strict()
 
 type LockedOrder = {
-  id: string; seq: number; status: string; revision: number; totalAmount: Prisma.Decimal
+  id: string; seq: number; status: string; revision: number; totalAmount: Prisma.Decimal; currency: string
   createdById: string | null; supplierName: string; dealOwner: string | null; requester: string | null
 }
 
@@ -44,10 +45,10 @@ async function lockOrder(tx: Prisma.TransactionClient, orgId: string, id: string
   if (rows.length === 0) return null
   const order = await tx.purchaseOrder.findUniqueOrThrow({
     where: { id },
-    select: { id: true, seq: true, status: true, revision: true, totalAmount: true, createdById: true, supplier: { select: { name: true } }, deal: { select: { assignedTo: true } }, request: { select: { requestedById: true } } },
+    select: { id: true, seq: true, status: true, revision: true, totalAmount: true, currency: true, createdById: true, supplier: { select: { name: true } }, deal: { select: { assignedTo: true } }, request: { select: { requestedById: true } } },
   })
   return {
-    id: order.id, seq: order.seq, status: order.status, revision: order.revision, totalAmount: order.totalAmount,
+    id: order.id, seq: order.seq, status: order.status, revision: order.revision, totalAmount: order.totalAmount, currency: order.currency,
     createdById: order.createdById, supplierName: order.supplier.name, dealOwner: order.deal?.assignedTo ?? null, requester: order.request?.requestedById ?? null,
   }
 }
@@ -80,6 +81,10 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
 
   const settings = (await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }))?.settings
 
+  // The limits are in the organization's currency; the rate of a foreign order is asked before the order is locked.
+  const sent: { currency: string } | null = action === "submit" ? await prisma.purchaseOrder.findFirst({ where: { id, organizationId: orgId }, select: { currency: true } }) : null
+  const rate = sent ? await limitRate(orgId, sent.currency, await limitCurrency(orgId)) : null
+
   const outcome: Outcome = await prisma.$transaction(async (tx): Promise<Outcome> => {
     const order = await lockOrder(tx, orgId, id)
     if (!order) return { ok: false, response: notFound() }
@@ -101,7 +106,8 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
         // A chain already built for this revision (a rejected one) means a new revision.
         const existing = await tx.purchaseOrderApprovalStep.count({ where: { orderId: id, revision: order.revision } })
         const revision = existing > 0 ? order.revision + 1 : order.revision
-        const approvers = approversFor(money(order.totalAmount), readApprovalRules(settings))
+        // Another currency since the rate was asked: nobody knows its sum here either.
+        const approvers = approversFor(inLimitCurrency(money(order.totalAmount), order.currency === sent?.currency ? rate : null), readApprovalRules(settings))
         await tx.purchaseOrderApprovalStep.createMany({
           data: approvers.map((approver, index) => ({
             organizationId: orgId, orderId: id, revision, stepNo: index + 1,
