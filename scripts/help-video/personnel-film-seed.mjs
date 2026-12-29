@@ -359,7 +359,10 @@ if (MODE === "books") {
   await hr("/payroll/books", { method: "PUT", body: { units: Object.fromEntries(units.map(({ unit }) => [unit, unit === "Kommersiya" ? "sales" : "office"])) } })
   const made = await call("/api/v1/accounting/legal-entities", { method: "POST", body: { shortName: "Nümunə MMC", fullName: "«Nümunə» Məhdud Məsuliyyətli Cəmiyyəti", name: "Nümunə MMC", prefix: "NM", voen: "1700123461", bankName: "Nümunə Bank ASC", bankAccount: "", address: "Bakı, Nizami küç. 45", phone: "+994 12 555 01 01" } })
   const entity = made.data?.legalEntity ?? made.data?.organization ?? made.data
-  await call("/api/v1/accounting/bank-accounts", { method: "POST", body: { legalEntityId: entity.id, kind: "settlement", bankName: "Nümunə Bank ASC", accountNumber: "AZ21NABZ00000000137010001944" } })
+  const opened = await call("/api/v1/accounting/bank-accounts", { method: "POST", body: { legalEntityId: entity.id, kind: "settlement", bankName: "Nümunə Bank ASC", accountNumber: "AZ21NABZ00000000137010001944" } })
+  const account = opened.data?.account ?? opened.data?.bankAccount ?? opened.data
+  // What the taxes are paid from: with nothing on the account the payment would speak of a shortage.
+  await call("/api/v1/accounting/payments/bank_in", { method: "POST", body: { legalEntityId: entity.id, bankAccountId: account.id, operation: "other_in", date: `${add(TODAY, -20)}T10:00:00`, amount: "48000", costAccount: "301.09", post: true } })
   step("the books")
 }
 console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))

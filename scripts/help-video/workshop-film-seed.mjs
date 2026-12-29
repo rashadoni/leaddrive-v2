@@ -63,7 +63,7 @@ const group = await api("POST", "/api/v1/warehouse/nomenclature-groups", { name:
 const shelfOf = async () => { const root = await api("GET", "/api/v1/warehouse/nomenclature"), rows = [...root.items]; for (const one of root.folders) rows.push(...(await api("GET", `/api/v1/warehouse/nomenclature?folder=${one.id}`)).items); return rows; };
 const goods = Object.fromEntries((await shelfOf()).map((one) => [one.name, one.id]));
 const item = async (name, erpKind, unit, more = {}) => {
-  const made = await api("POST", "/api/v1/warehouse/nomenclature", { erpKind, name, fullName: "", sku: "", folderId: "", unit, vatCode: "", nomenclatureGroupId: "", comment: "", vatRate: "18", ...more });
+  const made = await api("POST", "/api/v1/warehouse/nomenclature", { erpKind, name, fullName: "", sku: "", folderId: "", unit, vatCode: "", nomenclatureGroupId: "", comment: "", vatRate: "18", purchasePrice: null, ...more });
   goods[name] = (made.item ?? made).id;
 };
 await item("Karton qutu", "goods", "ədəd", { price: 0.9, purchasePrice: 0.6 });
@@ -92,8 +92,8 @@ const order = async (specId, quantity, customerName, dueDate, done) => {
   const made = await api("POST", "/api/v1/manufacturing/orders", { specId, quantity, dueDate, customerName });
   const id = (made.order ?? made).id, card = await api("GET", `/api/v1/manufacturing/orders/${id}`);
   for (const stage of (card.order ?? card).stages.slice(0, done)) {
-    await api("POST", `/api/v1/manufacturing/orders/${id}/stages/${stage.id}`, { action: "start" });
-    await api("POST", `/api/v1/manufacturing/orders/${id}/stages/${stage.id}`, { action: "finish", minutes: 60 });
+    await api("PATCH", `/api/v1/manufacturing/orders/${id}/stages/${stage.id}`, { action: "start" });
+    await api("PATCH", `/api/v1/manufacturing/orders/${id}/stages/${stage.id}`, { action: "finish", minutes: 60 });
   }
 };
 await order(morning, 20, "Sahil Kafe MMC", day(1), 2);
