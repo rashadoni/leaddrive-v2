@@ -57,6 +57,8 @@ export function FormsPage() {
     window.history.replaceState(null, "", `${FORMS_PAGE}?${new URLSearchParams({ report: next, ...(to.organization ? { [ORGANIZATION_PARAM]: to.organization } : {}), ...(to.month ? { month: to.month } : {}) })}`)
   }
   const view = answer?.view ?? null, shown: Shown = paper ? "paper" : report
+  // Until every step is done the sheet is not the main thing to press.
+  const ready = view?.steps.length === 0
   const files = view && new URLSearchParams({ [ORGANIZATION_PARAM]: view.legalEntityId, month: view.month }).toString()
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="forms-page">
@@ -67,7 +69,7 @@ export function FormsPage() {
           <div className="min-w-0 flex-1 basis-64"><Title view={view} report={report} /><GuideButton guide={guide} /></div>
           {files && view?.begins && (
             <span className="flex flex-wrap gap-2.5">
-              <Button asChild variant={view.steps.length ? "outline" : "default"} className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/paper?${files}&form=${report}`} target="_blank" rel="noopener" data-testid="forms-pdf">{t("pdf")}</a></Button>
+              <Button asChild variant={ready ? "default" : "outline"} className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/paper?${files}&form=${report}`} target="_blank" rel="noopener" data-testid="forms-pdf">{t("pdf")}</a></Button>
               <Button asChild variant="outline" className="min-h-11 text-base font-semibold"><a href={`/api/v1/accounting/reports/forms/export?${files}`} data-testid="forms-excel">{t("excel")}</a></Button>
             </span>
           )}

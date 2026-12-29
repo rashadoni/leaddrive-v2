@@ -115,6 +115,8 @@ ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migrati
 ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NULL DEFAULT false;
 -- The day of the opening balances (card 042).
 ALTER TABLE "erp_legal_entities" ADD COLUMN "openingOn" DATE;
+-- The head of the official reports (card 047o).
+ALTER TABLE "erp_legal_entities" ADD COLUMN "activity" TEXT NOT NULL DEFAULT '', ADD COLUMN "ownership" TEXT NOT NULL DEFAULT '', ADD COLUMN "email" TEXT NOT NULL DEFAULT '';
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
