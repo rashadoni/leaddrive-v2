@@ -19,6 +19,7 @@ import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { LateBadge, OrderStatusBadge } from "@/components/procurement/status-badge"
 import { AskSuppliers } from "@/components/procurement/request-card/ask-suppliers"
 import { RequestInquiry, type InquiryData } from "@/components/procurement/request-card/request-inquiry"
+import { PurposeFact } from "@/components/procurement/budget/purpose"
 import { QuoteCreateDialog } from "@/components/procurement/quote-create-dialog"
 import { bandActs, bestQuote, isLate, isOpen, refusalKey, requestGroup, type RequestDetail } from "@/components/procurement/request-card/model"
 import { RequestHero, type RequestAsk } from "@/components/procurement/request-card/request-hero"
@@ -194,6 +195,7 @@ export default function PurchaseRequestPage() {
           <dl className={`grid gap-x-6 gap-y-3 ${data.orders.length === 0 ? "@[640px]:grid-cols-3" : ""}`}>
             {facts.map((fact) => <div key={fact.key} className="min-w-0"><dt className="text-sm text-muted-foreground">{fact.label}</dt><dd className="font-semibold [overflow-wrap:anywhere]" data-testid={`request-fact-${fact.key}`}>{fact.value}</dd></div>)}
           </dl>
+          <div className="mt-3 empty:hidden"><PurposeFact department={data.department ?? null} category={data.category ?? null} mayEdit={may.request && !["closed", "cancelled", "ordered"].includes(data.status)} busy={busy} onSave={(next) => patch({ ...next })} /></div>
           {data.note && <p className="mt-3 max-w-[80ch] whitespace-pre-wrap border-t pt-3 [overflow-wrap:anywhere]" data-testid="request-note">{data.note}</p>}
         </Block>
       </div>

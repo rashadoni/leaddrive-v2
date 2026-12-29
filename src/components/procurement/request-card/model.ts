@@ -17,6 +17,7 @@ export interface RequestDetail {
   createdAt: string; submittedAt: string | null; dealChangedAt: string | null
   requestedBy: string | null; assignedTo: string | null
   deal: { id: string; name: string } | null
+  department?: { id: string; name: string } | null; category?: string | null
   items: RequestItem[]; quotes: RequestQuote[]; orders: RequestOrder[]
 }
 

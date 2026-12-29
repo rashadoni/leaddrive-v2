@@ -14,7 +14,7 @@ import { ArrowLeft, Ban, CalendarClock, Factory, FileDown, Mail, PackageCheck, R
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
-import { OrderAbout, OrderApproval, OrderHistory, OrderLines } from "@/components/procurement/order-card/order-blocks"
+import { OrderAbout, OrderApproval, OrderBudget, OrderHistory, OrderLines } from "@/components/procurement/order-card/order-blocks"
 import { ReceiveDialog, SendDialog, type Letter } from "@/components/procurement/order-card/order-dialogs"
 import { OrderHero, type OrderAsk } from "@/components/procurement/order-card/order-hero"
 import { OrderPapers, useOrderMoney } from "@/components/procurement/order-card/order-papers"
@@ -45,6 +45,7 @@ export default function PurchaseOrderPage() {
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<OrderAsk | null>(null)
+  const [over, setOver] = useState<{ over: number; currency: string; name: string } | null>(null)
   const [sendMode, setSendMode] = useState<"send" | "email" | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [linesOpen, setLinesOpen] = useState(false)
@@ -83,9 +84,10 @@ export default function PurchaseOrderPage() {
     setBusy(true)
     try {
       const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      const out = await res.json().catch(() => ({})) as { code?: string; data?: { emailed?: boolean } }
+      const out = await res.json().catch(() => ({})) as { code?: string; budget?: { over: number; currency: string; name: string }; data?: { emailed?: boolean } }
       // A letter that did not leave answers 502 and says so in `emailed`.
       if (res.ok || out.data?.emailed === false) done(out.data ?? {})
+      else if (out.code === "BUDGET_OVER") { setOver(out.budget ?? null); setAsking("budget") }
       else {
         const why = refusalKey(res.status, out.code)
         toast.error(t(`refused.${why}`))
@@ -115,6 +117,7 @@ export default function PurchaseOrderPage() {
   }
   const onYes = (ask: OrderAsk, answer: { text: string; day: string }) => {
     if (ask === "date") void change(url, "PATCH", { expectedDeliveryAt: answer.day, ...(answer.text ? { deliveryNote: answer.text } : {}) }, saved)
+    else if (ask === "budget") void change(`${url}/actions`, "POST", { action: "submit", budgetReason: answer.text }, saved)
     else act(ask, answer.text)
   }
   const onSend = (letter: Letter | null) => {
@@ -171,7 +174,7 @@ export default function PurchaseOrderPage() {
         </div>
       </div>
 
-      <OrderHero order={order} may={may} me={me} busy={busy} asking={asking} onAsk={setAsking} onYes={onYes} onAct={onAct} approver={approver} mayOpenRequest={checkPermission(role, "purchase-requests", "read")} />
+      <OrderHero order={order} may={may} me={me} busy={busy} asking={asking} short={over} onAsk={setAsking} onYes={onYes} onAct={onAct} approver={approver} mayOpenRequest={checkPermission(role, "purchase-requests", "read")} />
 
       <OrderPapers order={order} receiving={receiving} money={money} seesPrices={prices} mayBill={financed && prices && checkPermission(role, "finance", "write")} receiveAbove={shown.includes("stock")} onToWarehouse={() => setStockOpen(true)} onChanged={readMoney} />
 
@@ -181,7 +184,7 @@ export default function PurchaseOrderPage() {
           <OrderLines order={order} seesPrices={prices} mayEdit={isEditable(order) && rest("lines")} onEdit={() => setLinesOpen(true)} />
           <div className="order-last min-w-0"><OrderHistory order={order} /></div>
         </div>
-        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderSupplier order={order} mayAct={purchase} seesPrices={prices} busy={busy} agreeAbove={shown.includes("agree_day")} onAgreeDay={agreeDay} /><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
+        <div className="contents @[860px]:grid @[860px]:min-w-0 @[860px]:gap-4"><OrderSupplier order={order} mayAct={purchase} seesPrices={prices} busy={busy} agreeAbove={shown.includes("agree_day")} onAgreeDay={agreeDay} /><OrderBudget order={order} mayEdit={purchase && isEditable(order)} busy={busy} onSave={(next) => void change(url, "PATCH", next, saved)} /><OrderApproval order={order} approver={approver} /><OrderAbout order={order} /></div>
       </div>
 
       <SendDialog mode={sendMode} order={order} seesPrices={prices} busy={busy} onClose={() => setSendMode(null)} onSend={onSend} />

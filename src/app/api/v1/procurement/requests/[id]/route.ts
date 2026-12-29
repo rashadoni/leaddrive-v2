@@ -32,8 +32,10 @@ export const GET = withRlsAuth("purchase-requests", "read", async (_req, { orgId
   const ids = [request.requestedById, request.assignedToId].filter((one): one is string => Boolean(one))
   const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, organizationId: orgId }, select: { id: true, name: true, email: true } }) as { id: string; name: string | null; email: string }[] : []
   const nameOf = (person: string | null) => { const found = people.find((one) => one.id === person); return found ? found.name || found.email : null }
+  const department = request.departmentId ? await prisma.procurementDepartment.findFirst({ where: { id: request.departmentId, organizationId: orgId }, select: { id: true, name: true } }) : null
   const data = {
     ...request,
+    department,
     requestedBy: nameOf(request.requestedById),
     assignedTo: nameOf(request.assignedToId),
     number: procurementNumber("request", request.seq),
@@ -54,6 +56,9 @@ const patchSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   neededBy: z.string().max(40).optional().nullable(),
   note: z.string().trim().max(4000).optional().nullable(),
+  /** Who it is bought for and what kind of purchase it is: the budget is found by them. */
+  departmentId: z.string().max(64).optional().nullable(),
+  category: z.string().trim().max(80).optional().nullable(),
   /** Purchasing takes the request: a person of the organization, or nobody. */
   assignedToId: z.string().max(64).optional().nullable(),
   /** submitted — sales sends it; in_progress — purchasing took it; closed / cancelled. */
@@ -84,6 +89,8 @@ export const PATCH = withRlsAuth("purchase-requests", "write", async (req, { org
     select: { id: true, seq: true, title: true, status: true, dealId: true, requestedById: true, items: { select: { dealLineItemId: true } } },
   })
   if (!existing) return notFound()
+
+  if (input.departmentId && !(await prisma.procurementDepartment.findFirst({ where: { id: input.departmentId, organizationId: orgId, isActive: true }, select: { id: true } }))) return badRequest("Unknown department", "UNKNOWN_DEPARTMENT")
 
   // Taking, assigning and closing a request is purchasing work.
   const purchasingOnly = input.status === "in_progress" || input.status === "closed" || input.assignedToId !== undefined || input.acknowledgeDealChange
@@ -116,6 +123,8 @@ export const PATCH = withRlsAuth("purchase-requests", "write", async (req, { org
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.neededBy !== undefined ? { neededBy: input.neededBy ? new Date(input.neededBy) : null } : {}),
         ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
+        ...(input.departmentId !== undefined ? { departmentId: input.departmentId || null } : {}),
+        ...(input.category !== undefined ? { category: input.category || null } : {}),
         ...(input.assignedToId !== undefined ? { assignedToId: input.assignedToId || null } : {}),
         ...(input.status ? { status: input.status } : {}),
         ...(input.status === "submitted" ? { submittedAt: new Date() } : {}),

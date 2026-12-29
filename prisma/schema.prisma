@@ -26797,6 +26797,10 @@ model PurchaseRequest {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  /// Who it is bought for and what kind of purchase it is: the order takes both, and its budget is found by them.
+  departmentId String?
+  category     String?
+
   items  PurchaseRequestItem[]
   quotes SupplierQuote[]
   orders PurchaseOrder[]
@@ -26998,6 +27002,12 @@ model PurchaseOrder {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
+  departmentId       String?
+  category           String?
+  /// Chosen when it is sent for approval, with its sum in the company's currency; no sum — the rate was not known (lib/procurement/budget).
+  budgetId           String?
+  budgetAmount       Decimal?         @db.Decimal(18, 2)
+
   items     PurchaseOrderItem[]
   approvals PurchaseOrderApprovalStep[]
   events    PurchaseOrderEvent[]
@@ -27006,6 +27016,7 @@ model PurchaseOrder {
   @@index([organizationId, status])
   @@index([organizationId, dealId])
   @@index([organizationId, supplierId])
+  @@index([organizationId, budgetId])
   @@map("purchase_orders")
 }
 
@@ -27031,6 +27042,57 @@ model PurchaseOrderItem {
 
   @@index([organizationId, orderId])
   @@map("purchase_order_items")
+}
+
+/// Budgets of purchasing (lib/procurement/budget). The keys are in the migration.
+model ProcurementDepartment {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  isActive       Boolean  @default(true)
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  @@map("procurement_departments")
+}
+
+model ProcurementBudget {
+  id             String   @id @default(cuid())
+  organizationId String
+  departmentId   String
+  /// Empty — every purchase of the department that has no budget of its own category.
+  category       String   @default("")
+  periodStart    DateTime @db.Date
+  periodEnd      DateTime @db.Date
+  amount         Decimal  @db.Decimal(18, 2)
+  currency       String
+  warnPct        Int      @default(80)
+  /// ask — an order above it needs a reason; warn — it only says so.
+  onOver         String   @default("ask")
+  status         String   @default("open")
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, departmentId])
+  @@map("procurement_budgets")
+}
+
+model ProcurementBudgetEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  budgetId       String
+  /// created | amount | carried_in | carried_out | closed | reopened | over
+  kind           String
+  actorId        String?
+  was            Decimal? @db.Decimal(18, 2)
+  amount         Decimal? @db.Decimal(18, 2)
+  reason         String?
+  orderId        String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, budgetId])
+  @@map("procurement_budget_events")
 }
 
 /// A «Поступление» made from a supplier order: posted, it marks what has arrived. The keys are in the migration.

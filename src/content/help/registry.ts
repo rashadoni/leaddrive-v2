@@ -24,6 +24,7 @@ export type HelpSlug =
   | "requests"
   | "procurement-requests"
   | "procurement-orders"
+  | "procurement-budgets"
   | "procurement-suppliers"
   | "procurement-reports"
   | "procurement-settings"
@@ -418,6 +419,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./procurement-orders/en")),
       ru: lazy(() => import("./procurement-orders/ru")),
       az: lazy(() => import("./procurement-orders/az")),
+    },
+  },
+  "procurement-budgets": {
+    title: { en: "Budgets", ru: "Бюджеты", az: "Büdcələr" },
+    subtitle: {
+      en: "How much a department may spend, what is promised and spent already, and what happens when an order asks for more.",
+      ru: "Сколько отдел может потратить, что уже обещано и потрачено и что будет, если заказ просит больше.",
+      az: "Şöbə nə qədər xərcləyə bilər, nə söz verilib və xərclənib, sifariş artıq istəyəndə nə olur.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-budgets/en")),
+      ru: lazy(() => import("./procurement-budgets/ru")),
+      az: lazy(() => import("./procurement-budgets/az")),
     },
   },
   "procurement-suppliers": {

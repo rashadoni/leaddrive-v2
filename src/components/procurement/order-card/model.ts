@@ -2,6 +2,7 @@
  * How a supplier order stands and what to do with it now. The words and the buttons of the card follow from here
  * (`order-hero.tsx`); a new state or a new button belongs in this file. The statuses themselves — `lib/procurement/order-status.ts`.
  */
+import type { Hint } from "@/components/procurement/budget/purpose"
 import { CANCELLABLE_STATUSES, CLOSED_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, RECEIVABLE_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 
 export interface OrderItem { id: string; name: string; unit: string | null; quantity: string; unitPrice: string | null; total: string | null; receivedQuantity: string; requestItemId: string | null; dealLineItemId: string | null }
@@ -12,6 +13,11 @@ export interface OrderDetail {
   createdAt: string; submittedAt: string | null; approvedAt: string | null; sentAt: string | null; receivedAt: string | null
   /** What the supplier said at their own link (lib/procurement/order-link). */
   supplierAnswer?: "confirmed" | "other_day" | "refused" | null; supplierAnsweredAt?: string | null; supplierOpenedAt?: string | null; supplierDay?: string | null; supplierContact?: string | null; supplierNote?: string | null; shippedAt?: string | null; linked?: boolean
+  department?: { id: string; name: string } | null; category?: string | null
+  /** Of an order not decided yet: how its budget stands; `sum` — what this order would take, null once it is asked for already. */
+  budget?: (Hint & { sum: number | null }) | null
+  /** Sent for approval above its budget, and why. */
+  overBudget?: { sum: number; reason: string | null } | null
   files?: { id: string; name: string; size: number }[]
   expectedDeliveryAt: string | null; late: boolean; dealChangedAt: string | null; note: string | null; cancelReason: string | null; createdById: string | null
   supplier: { id: string; name: string; email: string | null; phone: string | null }

@@ -12,18 +12,20 @@ import { cn } from "@/lib/utils"
 import { WAY, bandActs, dateNeedsReason, isClosed, linesIn, orderGroup, pendingStep, wayOf, type OrderAct, type OrderDetail, type OrderMay, type OrderStep } from "./model"
 
 /** What is asked inside the band before it is done. */
-export type OrderAsk = "reject" | "cancel" | "date"
+export type OrderAsk = "reject" | "cancel" | "date" | "budget"
 const FIELD = "min-h-[50px] w-full rounded-xl border-0 bg-[#fff8f1] px-3.5 text-base text-[#2a1c12] placeholder:text-[#8a7566] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
 
 /** Whole days from the reader's day to the expected one; negative — it has passed. */
 const daysTo = (value: string | null) => (value ? Math.round((Date.parse(`${dayInputValue(value)}T00:00:00Z`) - Date.parse(`${localDay()}T00:00:00Z`)) / 86_400_000) : null)
 
-export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, approver, mayOpenRequest }: {
+export function OrderHero({ order, may, me, busy, asking, short, onAsk, onYes, onAct, approver, mayOpenRequest }: {
   order: OrderDetail
   may: OrderMay
   me: string
   busy: boolean
   asking: OrderAsk | null
+  /** By how much the budget is not enough; the sums only for those who see prices. */
+  short?: { over: number; currency: string; name: string } | null
   onAsk: (ask: OrderAsk | null) => void
   onYes: (ask: OrderAsk, answer: { text: string; day: string }) => void
   onAct: (act: OrderAct) => void
@@ -87,6 +89,7 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
 
   const reasonNeeded = asking !== "date" || dateNeedsReason(order)
   const ask = asking === "reject" ? { title: td("rejectReason"), text: t("ask.rejectText"), yes: td("reject") }
+    : asking === "budget" ? { title: t("ask.budget"), text: short ? t("ask.budgetSum", { sum: sumText(short.over, short.currency, locale), name: short.name }) : t("ask.budgetText"), yes: t("ask.budgetYes") }
     : asking === "cancel" ? { title: td("cancelReason"), text: t("ask.cancelText"), yes: td("cancelOrder") }
     : { title: t("ask.date"), text: reasonNeeded ? t("ask.dateText") : "", yes: tc("save") }
   const ready = (!reasonNeeded || text.trim() !== "") && (asking !== "date" || when !== "")

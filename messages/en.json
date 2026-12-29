@@ -832,7 +832,8 @@
     "accountingAccountable": "Who holds how much, and what it went for",
     "accountingCurrency": "Dollars and euro: money, debts, the rate",
     "accountingLanded": "Duty and delivery in the goods’ price",
-    "accountingProfit": "How much was earned and the tax on it"
+    "accountingProfit": "How much was earned and the tax on it",
+    "procurementBudgets": "What departments may spend on purchases: given, promised, left"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1521,7 +1522,8 @@
     "accountingAccountable": "Money with employees",
     "accountingCurrency": "Foreign currency",
     "accountingLanded": "Customs and delivery",
-    "accountingProfit": "Profit and tax"
+    "accountingProfit": "Profit and tax",
+    "procurementBudgets": "Budgets"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -43764,7 +43766,11 @@
         "cancelText": "The order cannot be brought back. The reason stays in the history.",
         "date": "New delivery date",
         "dateText": "The order is already with the supplier. The deal owner and the requester will be told the new date.",
-        "no": "No"
+        "no": "No",
+        "budget": "The budget is not enough",
+        "budgetSum": "The budget “{name}” is short by {sum}. Write why it has to be bought: whoever approves will see it.",
+        "budgetText": "Write why it has to be bought.",
+        "budgetYes": "Send with the reason"
       },
       "reason": "Reason",
       "arrived": "Everything arrived",
@@ -44201,6 +44207,235 @@
         "ITEM_NOT_FOUND": "The chosen item is gone.",
         "WAREHOUSE_OFF": "You may not write warehouse documents.",
         "other": "It did not work. Try again."
+      }
+    },
+    "budgets": {
+      "title": "Budgets",
+      "about": "How much each department may spend on purchases",
+      "back": "Budgets",
+      "failed": "The budgets did not open. Try again.",
+      "missing": "There is no such budget.",
+      "again": "Again",
+      "new": "New budget",
+      "upload": "Load from Excel",
+      "askManager": "Budgets are set by a manager, finance or an administrator.",
+      "freeNow": "Left for purchases now",
+      "given": "Budget",
+      "spent": "Goods arrived",
+      "promised": "Ordered",
+      "asked": "Waiting for approval",
+      "trouble": "{count, plural, one {# budget is running low or used up} other {# budgets are running low or used up}}",
+      "calm": "There is money in all of them",
+      "noneNow": "No budget is open for today",
+      "anything": "All purchases",
+      "overBy": "{sum} over",
+      "freeOf": "{free} left of {all}",
+      "endsOn": "at this pace it ends on {day}",
+      "scale": "Arrived {spent}, ordered {promised}, waiting {asked}, left {free}",
+      "left": "Left",
+      "overLabel": "Over the budget by",
+      "pace": "At this pace the money ends on {day}, before the period does.",
+      "unknown": "{count, plural, one {The rate of # order is not known: it is not counted.} other {The rate of # orders is not known: they are not counted.}}",
+      "orders": "Orders taken from it",
+      "noOrders": "No orders yet. An order appears here once it is sent for approval.",
+      "history": "What changed",
+      "noRate": "no rate",
+      "reason": "Reason",
+      "no": "Close",
+      "tabs": {
+        "open": "Open",
+        "all": "All, closed too"
+      },
+      "state": {
+        "ok": "There is money",
+        "low": "Running low",
+        "over": "Used up",
+        "closed": "Closed",
+        "ahead": "Not started",
+        "past": "The period is over"
+      },
+      "says": {
+        "ok": "There is room for new orders.",
+        "low": "Little is left: look here before a large order.",
+        "over": "The orders are above the budget.",
+        "closed": "New orders take nothing from it.",
+        "ahead": "It starts with the first day of its period.",
+        "past": "Carry the rest over or close it."
+      },
+      "first": {
+        "title": "How much money is there for purchases?",
+        "text": "Give a department a sum: every order is taken off it by itself, and everybody sees what is left.",
+        "give": {
+          "name": "You give a sum",
+          "text": "To whom, for how long, how much"
+        },
+        "take": {
+          "name": "Orders are taken off",
+          "text": "From the moment they ask for approval"
+        },
+        "warn": {
+          "name": "We say when little is left",
+          "text": "When it is not enough we ask why"
+        }
+      },
+      "period": {
+        "month": "{month} {year}",
+        "quarter": "Quarter {n}, {year}",
+        "year": "{year}"
+      },
+      "months": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
+      },
+      "rule": {
+        "ask": {
+          "name": "Ask for a reason",
+          "text": "An order above it is sent for approval only with a reason",
+          "says": "If it is not enough, a reason is written and stays here."
+        },
+        "warn": {
+          "name": "Only warn",
+          "text": "The order goes on, a note stays here",
+          "says": "If it is not enough, the order still goes on."
+        }
+      },
+      "form": {
+        "title": "New budget",
+        "who": "Who buys?",
+        "whoText": "A department, a branch or a project",
+        "addDepartment": "Add a department",
+        "departmentName": "Its name, for example: Office",
+        "what": "What does it buy?",
+        "whatExample": "For example: Furniture",
+        "when": "For which time?",
+        "now": "The current one",
+        "next": "The next one",
+        "sum": "How much?",
+        "over": "What if it is not enough?",
+        "warnAt": "When to say “running low”?",
+        "comes": "What comes of it",
+        "whoEmpty": "Choose a department",
+        "sayWarn": "We say “running low” once {sum} is used.",
+        "save": "Open the budget",
+        "made": "The budget is open",
+        "needWho": "Write or choose who buys.",
+        "needSum": "Write the sum in figures, for example 10 000.",
+        "kind": {
+          "month": "Month",
+          "quarter": "Quarter",
+          "year": "Year"
+        }
+      },
+      "act": {
+        "amount": "Change the sum",
+        "carry": "Carry the rest over",
+        "close": "Close the budget",
+        "reopen": "Open again",
+        "rule": "What to do when it is short"
+      },
+      "actSub": {
+        "close": "New orders will take nothing from it",
+        "rule": "Ask for a reason or only warn"
+      },
+      "ask": {
+        "amount": {
+          "title": "The new sum",
+          "text": "The old sum and the reason stay in the history.",
+          "yes": "Save"
+        },
+        "carry": {
+          "title": "Carry the rest over?",
+          "text": "{sum} goes to the next period: {period}. This budget closes.",
+          "yes": "Carry over"
+        },
+        "close": {
+          "title": "Close the budget?",
+          "text": "The {sum} left will not be used. It can be opened again.",
+          "yes": "Close it"
+        },
+        "rule": {
+          "title": "When it is not enough",
+          "text": "It works from the next orders on.",
+          "yes": "Save"
+        }
+      },
+      "done": {
+        "amount": "The sum is changed",
+        "carry": "The rest is carried over",
+        "close": "The budget is closed",
+        "reopen": "The budget is open again",
+        "rule": "Saved"
+      },
+      "event": {
+        "created": "Opened: {sum}",
+        "amount": "{was} → {sum}",
+        "carried_in": "The rest of the last period came in, now {sum}",
+        "carried_out": "The rest went to the next period: {was} → {sum}",
+        "closed": "Closed with {sum} left",
+        "reopened": "Opened again",
+        "over": "{order} went {sum} over the budget"
+      },
+      "refused": {
+        "OVERLAP": "The department already has a budget for this: {period}. Change that one.",
+        "REASON_NEEDED": "Write the reason.",
+        "CLOSED": "The budget is closed already.",
+        "NOTHING_LEFT": "Nothing is left to carry over.",
+        "ORDERS_WAIT": "An order waits for approval. Decide on it first.",
+        "PERIOD": "The end is before the start.",
+        "DEPARTMENT_NOT_FOUND": "There is no such department.",
+        "NOT_FOUND": "There is no such budget.",
+        "FORBIDDEN": "Budgets are changed by a manager, finance or an administrator.",
+        "TOO_BIG": "The file is larger than 5 MB.",
+        "UNREADABLE": "The file cannot be read. Choose .xlsx or .csv.",
+        "TYPE": "Choose an .xlsx or .csv file.",
+        "EMPTY": "The file has no lines to write.",
+        "TOO_MANY_ROWS": "The file has too many lines.",
+        "COLUMNS": "The columns “Department”, “Start” and “Budget” are not there. Download the sample.",
+        "OTHER": "It did not work. Try again."
+      },
+      "file": {
+        "title": "Budgets from Excel",
+        "text": "Department, kind, start, end, budget. We check first, then write.",
+        "pick": "Choose a file",
+        "other": "Another file",
+        "sample": "Download a sample",
+        "row": "Line {n}",
+        "made": "{count, plural, one {# budget opened} other {# budgets opened}}",
+        "write": "Write {count}",
+        "problem": {
+          "department": "No department",
+          "period": "The date cannot be read",
+          "amount": "The sum cannot be read",
+          "overlap": "There is a budget for these days already"
+        }
+      },
+      "hint": {
+        "none": "The department has no budget for today",
+        "freeSum": "{sum} of {all} is left in the budget",
+        "overSum": "The budget of {all} is exceeded by {sum}",
+        "ok": "There is money in the budget: {pct}% is used",
+        "low": "The budget is running low: {pct}% is used",
+        "over": "The budget is used up"
+      },
+      "purpose": {
+        "who": "Who is it for?",
+        "what": "What kind of purchase? For example: Furniture",
+        "nobody": "Not said",
+        "change": "Change",
+        "choose": "Choose",
+        "after": "{sum} will be left after this order",
+        "afterOver": "{sum} is missing for this order",
+        "overSaid": "{sum} over the budget. The reason: “{reason}”"
       }
     }
   },
@@ -57051,6 +57286,10 @@
       "hrm": {
         "day": "Every day",
         "results": "Timesheets and reports"
+      },
+      "procurement": {
+        "buy": "What we buy and from whom",
+        "money": "Out of what money"
       }
     },
     "sectionsOf": "{name} — sections",

@@ -832,7 +832,8 @@
     "accountingAccountable": "Kimdə nə qədər pul var, nəyə xərclənib",
     "accountingCurrency": "Dollar və avro: pulumuz, borcumuz, məzənnə",
     "accountingLanded": "Rüsum və daşınma malın qiymətində",
-    "accountingProfit": "Nə qədər qazandıq, vergisi nə qədərdir"
+    "accountingProfit": "Nə qədər qazandıq, vergisi nə qədərdir",
+    "procurementBudgets": "Şöbələrin satınalma pulu: verilən, söz verilən, qalan"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1521,7 +1522,8 @@
     "accountingAccountable": "Əməkdaşlarda pul",
     "accountingCurrency": "Valyuta",
     "accountingLanded": "Gömrük və daşınma",
-    "accountingProfit": "Mənfəət və vergi"
+    "accountingProfit": "Mənfəət və vergi",
+    "procurementBudgets": "Büdcələr"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -43760,7 +43762,11 @@
         "cancelText": "Sifarişi qaytarmaq olmayacaq. Səbəb tarixçədə qalacaq.",
         "date": "Yeni çatdırılma tarixi",
         "dateText": "Sifariş artıq təchizatçıdadır. Yeni tarixdən sövdələşmənin məsulu və sorğunu yaradan xəbər tutacaq.",
-        "no": "Xeyr"
+        "no": "Xeyr",
+        "budget": "Büdcə çatmır",
+        "budgetSum": "«{name}» büdcəsində {sum} çatmır. Niyə almaq lazım olduğunu yazın: təsdiqləyən bunu görəcək.",
+        "budgetText": "Niyə almaq lazım olduğunu yazın.",
+        "budgetYes": "Səbəblə göndər"
       },
       "reason": "Səbəb",
       "arrived": "Hamısı gəlib",
@@ -44197,6 +44203,235 @@
         "ITEM_NOT_FOUND": "Seçilən mal tapılmadı.",
         "WAREHOUSE_OFF": "Anbar sənədi yaratmağa icazəniz yoxdur.",
         "other": "Alınmadı. Yenidən cəhd edin."
+      }
+    },
+    "budgets": {
+      "title": "Büdcələr",
+      "about": "Hansı şöbə satınalmaya nə qədər xərcləyə bilər",
+      "back": "Büdcələr",
+      "failed": "Büdcələr açılmadı. Yenidən cəhd edin.",
+      "missing": "Belə büdcə yoxdur.",
+      "again": "Yenidən",
+      "new": "Yeni büdcə",
+      "upload": "Excel-dən yüklə",
+      "askManager": "Büdcəni rəhbər, maliyyə və ya administrator qurur.",
+      "freeNow": "İndi satınalmaya qalıb",
+      "given": "Büdcə",
+      "spent": "Mal gəlib",
+      "promised": "Sifariş verilib",
+      "asked": "Təsdiq gözləyir",
+      "trouble": "{count} büdcə azalıb və ya bitib",
+      "calm": "Hamısında pul çatır",
+      "noneNow": "Bu gün üçün açıq büdcə yoxdur",
+      "anything": "Bütün alışlar",
+      "overBy": "{sum} artıq",
+      "freeOf": "{free} qalıb, cəmi {all}",
+      "endsOn": "bu sürətlə {day} bitəcək",
+      "scale": "Mal gəlib {spent}, sifariş verilib {promised}, təsdiq gözləyir {asked}, qalıb {free}",
+      "left": "Qalıb",
+      "overLabel": "Büdcədən artıq",
+      "pace": "Bu sürətlə pul {day} bitəcək, dövrün sonuna qalmayacaq.",
+      "unknown": "{count} sifarişin məzənnəsi məlum deyil: burada hesaba alınmayıb.",
+      "orders": "Bu büdcədən götürən sifarişlər",
+      "noOrders": "Hələ sifariş yoxdur. Sifariş təsdiqə göndəriləndə burada görünəcək.",
+      "history": "Nə dəyişib",
+      "noRate": "məzənnə yoxdur",
+      "reason": "Səbəb",
+      "no": "Bağla",
+      "tabs": {
+        "open": "Açıq",
+        "all": "Hamısı, bağlılar da"
+      },
+      "state": {
+        "ok": "Pul var",
+        "low": "Azalır",
+        "over": "Bitib",
+        "closed": "Bağlanıb",
+        "ahead": "Hələ başlamayıb",
+        "past": "Dövr bitib"
+      },
+      "says": {
+        "ok": "Yeni sifariş üçün yer var.",
+        "low": "Pul az qalıb: böyük sifarişdən əvvəl baxın.",
+        "over": "Sifarişlər büdcədən çoxdur.",
+        "closed": "Yeni sifariş buradan pul götürmür.",
+        "ahead": "Dövr başlayanda işə düşəcək.",
+        "past": "Qalığı növbəti dövrə keçirin və ya bağlayın."
+      },
+      "first": {
+        "title": "Satınalmaya nə qədər pul var?",
+        "text": "Şöbəyə məbləğ verin — hər sifariş özü ondan çıxılacaq və nə qədər qaldığını hamı görəcək.",
+        "give": {
+          "name": "Məbləğ verirsiniz",
+          "text": "Kimə, hansı dövrə, nə qədər"
+        },
+        "take": {
+          "name": "Sifariş özü çıxılır",
+          "text": "Təsdiqə göndəriləndən etibarən"
+        },
+        "warn": {
+          "name": "Azalanda deyirik",
+          "text": "Büdcə çatmayanda səbəb soruşuruq"
+        }
+      },
+      "period": {
+        "month": "{month} {year}",
+        "quarter": "{year}, {n} rüb",
+        "year": "{year} ili"
+      },
+      "months": {
+        "1": "Yanvar",
+        "2": "Fevral",
+        "3": "Mart",
+        "4": "Aprel",
+        "5": "May",
+        "6": "İyun",
+        "7": "İyul",
+        "8": "Avqust",
+        "9": "Sentyabr",
+        "10": "Oktyabr",
+        "11": "Noyabr",
+        "12": "Dekabr"
+      },
+      "rule": {
+        "ask": {
+          "name": "Səbəb soruş",
+          "text": "Büdcədən artıq sifariş yalnız səbəblə təsdiqə gedir",
+          "says": "Büdcə çatmasa, səbəb yazılacaq və burada qalacaq."
+        },
+        "warn": {
+          "name": "Yalnız xəbərdar et",
+          "text": "Sifariş gedir, burada qeyd qalır",
+          "says": "Büdcə çatmasa da, sifariş dayanmır."
+        }
+      },
+      "form": {
+        "title": "Yeni büdcə",
+        "who": "Kim alır?",
+        "whoText": "Şöbə, filial və ya layihə",
+        "addDepartment": "Şöbə əlavə et",
+        "departmentName": "Şöbənin adı, məsələn: Ofis",
+        "what": "Nə alır?",
+        "whatExample": "Məsələn: Mebel",
+        "when": "Hansı dövr üçün?",
+        "now": "İndiki dövr",
+        "next": "Növbəti dövr",
+        "sum": "Nə qədər?",
+        "over": "Büdcə çatmasa nə edək?",
+        "warnAt": "Nə vaxt «azalır» deyək?",
+        "comes": "Belə olacaq",
+        "whoEmpty": "Şöbəni seçin",
+        "sayWarn": "{sum} istifadə olunanda «azalır» deyəcəyik.",
+        "save": "Büdcəni aç",
+        "made": "Büdcə açıldı",
+        "needWho": "Kim aldığını yazın və ya seçin.",
+        "needSum": "Məbləği rəqəmlə yazın, məsələn 10 000.",
+        "kind": {
+          "month": "Ay",
+          "quarter": "Rüb",
+          "year": "İl"
+        }
+      },
+      "act": {
+        "amount": "Məbləği dəyiş",
+        "carry": "Qalığı növbəti dövrə keçir",
+        "close": "Büdcəni bağla",
+        "reopen": "Yenidən aç",
+        "rule": "Çatmayanda nə etmək"
+      },
+      "actSub": {
+        "close": "Yeni sifariş buradan götürməyəcək",
+        "rule": "Səbəb soruşmaq və ya yalnız xəbərdarlıq"
+      },
+      "ask": {
+        "amount": {
+          "title": "Yeni məbləğ",
+          "text": "Köhnə məbləğ və səbəb tarixçədə qalacaq.",
+          "yes": "Yadda saxla"
+        },
+        "carry": {
+          "title": "Qalığı keçirək?",
+          "text": "{sum} növbəti dövrə keçəcək: {period}. Bu büdcə bağlanacaq.",
+          "yes": "Keçir"
+        },
+        "close": {
+          "title": "Büdcəni bağlayaq?",
+          "text": "Qalan {sum} istifadə olunmayacaq. Yenidən açmaq olar.",
+          "yes": "Bağla"
+        },
+        "rule": {
+          "title": "Büdcə çatmayanda",
+          "text": "Növbəti sifarişlərdən işləyəcək.",
+          "yes": "Yadda saxla"
+        }
+      },
+      "done": {
+        "amount": "Məbləğ dəyişdi",
+        "carry": "Qalıq keçirildi",
+        "close": "Büdcə bağlandı",
+        "reopen": "Büdcə yenidən açıqdır",
+        "rule": "Yadda saxlanıldı"
+      },
+      "event": {
+        "created": "Büdcə açıldı: {sum}",
+        "amount": "{was} → {sum}",
+        "carried_in": "Keçən dövrdən qalıq gəldi, indi {sum}",
+        "carried_out": "Qalıq növbəti dövrə keçdi: {was} → {sum}",
+        "closed": "Bağlandı, {sum} qalmışdı",
+        "reopened": "Yenidən açıldı",
+        "over": "{order} büdcədən {sum} artıq getdi"
+      },
+      "refused": {
+        "OVERLAP": "Bu şöbənin bu alışlar üçün büdcəsi var: {period}. Onu dəyişin.",
+        "REASON_NEEDED": "Səbəbi yazın.",
+        "CLOSED": "Büdcə artıq bağlıdır.",
+        "NOTHING_LEFT": "Keçirməyə pul qalmayıb.",
+        "ORDERS_WAIT": "Təsdiq gözləyən sifariş var. Əvvəlcə onu həll edin.",
+        "PERIOD": "Son gün başlanğıcdan əvvəldir.",
+        "DEPARTMENT_NOT_FOUND": "Belə şöbə yoxdur.",
+        "NOT_FOUND": "Belə büdcə yoxdur.",
+        "FORBIDDEN": "Büdcəni rəhbər, maliyyə və ya administrator dəyişir.",
+        "TOO_BIG": "Fayl 5 MB-dan böyükdür.",
+        "UNREADABLE": "Fayl oxunmadı. .xlsx və ya .csv seçin.",
+        "TYPE": ".xlsx və ya .csv faylı seçin.",
+        "EMPTY": "Faylda yazılacaq sətir yoxdur.",
+        "TOO_MANY_ROWS": "Faylda çox sətir var.",
+        "COLUMNS": "«Şöbə», «Başlanğıc» və «Büdcə» sütunları tapılmadı. Nümunəni endirin.",
+        "OTHER": "Alınmadı. Yenidən cəhd edin."
+      },
+      "file": {
+        "title": "Büdcələr Excel-dən",
+        "text": "Şöbə, növ, başlanğıc, son, büdcə. Əvvəlcə yoxlayırıq, sonra yazırıq.",
+        "pick": "Fayl seç",
+        "other": "Başqa fayl",
+        "sample": "Nümunə endir",
+        "row": "Sətir {n}",
+        "made": "{count} büdcə açıldı",
+        "write": "{count} büdcəni yaz",
+        "problem": {
+          "department": "Şöbə yazılmayıb",
+          "period": "Tarix oxunmur",
+          "amount": "Məbləğ oxunmur",
+          "overlap": "Bu günlər üçün büdcə artıq var"
+        }
+      },
+      "hint": {
+        "none": "Bu şöbənin bu gün üçün büdcəsi yoxdur",
+        "freeSum": "Büdcədə {sum} qalıb, cəmi {all}",
+        "overSum": "Büdcə {sum} artıq xərclənib, cəmi {all}",
+        "ok": "Büdcədə pul var: {pct}% istifadə olunub",
+        "low": "Büdcə azalır: {pct}% istifadə olunub",
+        "over": "Büdcə bitib"
+      },
+      "purpose": {
+        "who": "Kim üçün alırıq?",
+        "what": "Nə növ alışdır? Məsələn: Mebel",
+        "nobody": "Yazılmayıb",
+        "change": "Dəyiş",
+        "choose": "Seç",
+        "after": "Bu sifarişdən sonra {sum} qalacaq",
+        "afterOver": "Bu sifariş üçün {sum} çatmır",
+        "overSaid": "Büdcədən {sum} artıq. Səbəb: «{reason}»"
       }
     }
   },
@@ -57047,6 +57282,10 @@
       "hrm": {
         "day": "Hər gün",
         "results": "Tabel və hesabatlar"
+      },
+      "procurement": {
+        "buy": "Nə alırıq və kimdən",
+        "money": "Hansı pula"
       }
     },
     "sectionsOf": "{name} — bölmələr",

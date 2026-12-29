@@ -4,8 +4,9 @@
 import { useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, Clock, Minus, Pencil, X } from "lucide-react"
+import { BudgetHintLine, PurposeFact } from "@/components/procurement/budget/purpose"
 import { formatQuantity } from "@/components/procurement/format"
-import { Block, priceText, sumText, useCardDays } from "@/components/record-card/look"
+import { Block, PANEL, priceText, sumText, useCardDays } from "@/components/record-card/look"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { dueOf, isClosed, isEditable, type OrderDetail, type OrderEvent, type OrderItem, type OrderStep } from "./model"
@@ -86,6 +87,22 @@ export function OrderApproval({ order, approver }: { order: OrderDetail; approve
       {order.approvals.length === 0 ? <p className="text-sm text-muted-foreground">{t("noChain")}</p> : <ol className="divide-y">{order.approvals.map((step) => row(step))}</ol>}
       {past.length > 0 && <div className="mt-3 border-t pt-3"><p className="mb-2 text-sm text-muted-foreground">{t("before")}</p><ol className="divide-y">{past.filter((step) => step.actedAt).map((step) => row(step, true))}</ol></div>}
     </Block>
+  )
+}
+
+/** Whose money it is; before the order is decided — how the budget stands and what is left of it after this order. */
+export function OrderBudget({ order, mayEdit, busy, onSave }: { order: OrderDetail; mayEdit: boolean; busy: boolean; onSave: (next: { departmentId: string | null; category: string | null }) => void }) {
+  const t = useTranslations("procurement.budgets.purpose"), locale = useLocale()
+  const { budget, department } = order
+  if (!department && !mayEdit) return null
+  const after = budget && budget.free !== undefined && budget.sum !== null ? Math.round((budget.free - budget.sum) * 100) / 100 : null
+  return (
+    <div className={cn(PANEL, "grid min-w-0 gap-2.5 p-4 empty:hidden @[640px]:p-5")} data-testid="order-budget">
+      <PurposeFact department={department ?? null} category={order.category ?? null} mayEdit={mayEdit} busy={busy} onSave={onSave} />
+      {budget && <BudgetHintLine hint={budget} chosen />}
+      {order.overBudget?.reason && budget?.currency && <p className="text-sm font-semibold text-red-700 dark:text-red-300 [overflow-wrap:anywhere]" data-testid="order-budget-reason">{t("overSaid", { sum: sumText(order.overBudget.sum, budget.currency, locale), reason: order.overBudget.reason })}</p>}
+      {after !== null && <p className={cn("text-sm font-semibold", after < 0 ? "text-red-700 dark:text-red-300" : "text-muted-foreground")} data-testid="order-budget-after">{t(after < 0 ? "afterOver" : "after", { sum: sumText(Math.abs(after), budget!.currency!, locale) })}</p>}
+    </div>
   )
 }
 

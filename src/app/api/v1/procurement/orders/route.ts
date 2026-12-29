@@ -86,6 +86,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
   let requestId: string | null = null
   let dealId: string | null = null
   let quoteId: string | null = null
+  let purpose: { departmentId: string | null; category: string | null } = { departmentId: null, category: null }
   let currency: string
   let lines: OrderLineInput[]
   let expected = input.expectedDeliveryAt ? new Date(input.expectedDeliveryAt) : null
@@ -93,7 +94,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
   if ("quoteId" in input) {
     const quote = await prisma.supplierQuote.findFirst({
       where: { id: input.quoteId, organizationId: orgId },
-      include: { request: { select: { id: true, dealId: true, status: true } }, items: { include: { requestItem: true } } },
+      include: { request: { select: { id: true, dealId: true, status: true, departmentId: true, category: true } }, items: { include: { requestItem: true } } },
     })
     if (!quote) return notFound()
     if (["closed", "cancelled"].includes(quote.request.status)) return conflict("The request is closed", "REQUEST_NOT_OPEN")
@@ -101,6 +102,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     requestId = quote.requestId
     dealId = quote.request.dealId
     quoteId = quote.id
+    purpose = { departmentId: quote.request.departmentId, category: quote.request.category }
     currency = quote.currency
     lines = quote.items.map((item) => ({
       name: item.requestItem.name,
@@ -118,9 +120,10 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
     currency = input.currency
     lines = input.items
     if (input.requestId) {
-      const request = await prisma.purchaseRequest.findFirst({ where: { id: input.requestId, organizationId: orgId }, select: { id: true, dealId: true, items: { select: { id: true } } } })
+      const request = await prisma.purchaseRequest.findFirst({ where: { id: input.requestId, organizationId: orgId }, select: { id: true, dealId: true, departmentId: true, category: true, items: { select: { id: true } } } })
       if (!request) return badRequest("Unknown request", "UNKNOWN_REQUEST")
       requestId = request.id
+      purpose = { departmentId: request.departmentId, category: request.category }
       dealId = request.dealId
       const own = new Set(request.items.map((item) => item.id))
       if (lines.some((line) => line.requestItemId && !own.has(line.requestItemId))) return badRequest("A line is not on the request", "FOREIGN_LINE")
@@ -151,6 +154,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
         requestId,
         dealId,
         quoteId,
+        ...purpose,
         currency,
         totalAmount: orderTotal(stored),
         expectedDeliveryAt: expected,

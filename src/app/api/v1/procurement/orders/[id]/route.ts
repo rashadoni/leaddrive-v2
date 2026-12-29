@@ -8,6 +8,8 @@ import { EDITABLE_STATUSES, CLOSED_STATUSES, type PurchaseOrderStatus } from "@/
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { ORDER_DETAIL_INCLUDE, isLate, orderLines, orderTotal, presentOrder, recordOrderEvent } from "@/lib/procurement/orders"
 import { fileCard } from "@/lib/procurement/inquiry/store"
+import { approvalAmount } from "@/lib/procurement/approval-amount"
+import { budgetHint } from "@/lib/procurement/budget/store"
 import { needsAnotherPerson } from "@/lib/procurement/approval"
 import { notifyProcurement } from "@/lib/procurement/notify"
 
@@ -31,7 +33,13 @@ export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, user
   // The link itself is asked for by a press: whoever holds it answers for the supplier.
   const { supplierToken, ...shown } = presented
   const files: { id: string; originalName: string; fileSize: number }[] = canSeeProcurementCosts(role) ? await prisma.procurementFile.findMany({ where: { organizationId: orgId, orderId: id }, orderBy: { createdAt: "asc" }, select: { id: true, originalName: true, fileSize: true } }) : []
-  const data = { ...shown, linked: Boolean(supplierToken), files: files.map(fileCard), late: isLate(order), people, anotherPerson }
+  // While it is not approved yet the card says what the order does to the budget; `sum` is what it would take.
+  const undecided = ["draft", "rejected", "pending_approval"].includes(order.status)
+  const budget = canSeeProcurementCosts(role) && order.departmentId && undecided ? await budgetHint(orgId, { departmentId: order.departmentId, category: order.category }) : null
+  const department = order.departmentId ? await prisma.procurementDepartment.findFirst({ where: { id: order.departmentId, organizationId: orgId }, select: { id: true, name: true } }) : null
+  // Whoever approves reads why it was sent above the budget.
+  const above = canSeeProcurementCosts(role) && order.status === "pending_approval" ? await prisma.procurementBudgetEvent.findFirst({ where: { organizationId: orgId, orderId: id, kind: "over", createdAt: { gte: order.submittedAt ?? order.createdAt } }, orderBy: { createdAt: "desc" }, select: { amount: true, reason: true } }) : null
+  const data = { ...shown, overBudget: above && { sum: Number(above.amount), reason: above.reason }, department, budget: budget && { ...budget, sum: order.status === "pending_approval" ? null : await approvalAmount(orgId, Number(order.totalAmount), order.currency) }, linked: Boolean(supplierToken), files: files.map(fileCard), late: isLate(order), people, anotherPerson }
   return NextResponse.json({ success: true, data: canSeeProcurementCosts(role) ? data : withoutPrices(data) })
 })
 
@@ -48,6 +56,9 @@ const patchSchema = z.object({
     requestItemId: z.string().max(64).optional().nullable(),
     dealLineItemId: z.string().max(64).optional().nullable(),
   })).min(1).max(200).optional(),
+  /** Who it is bought for and what kind of purchase it is: the budget is found by them. */
+  departmentId: z.string().max(64).optional().nullable(),
+  category: z.string().trim().max(80).optional().nullable(),
   /** The expected delivery date — any time until the goods are in; a move after sending needs a reason. */
   expectedDeliveryAt: z.string().max(40).nullable().optional(),
   deliveryNote: z.string().trim().max(500).optional(),
@@ -69,7 +80,7 @@ export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, us
   })
   if (!order) return notFound()
   const status = order.status as PurchaseOrderStatus
-  const editsDocument = input.supplierId !== undefined || input.currency !== undefined || input.items !== undefined || input.note !== undefined
+  const editsDocument = input.supplierId !== undefined || input.currency !== undefined || input.items !== undefined || input.note !== undefined || input.departmentId !== undefined || input.category !== undefined
   if (editsDocument && !EDITABLE_STATUSES.includes(status)) {
     return conflict("Only a draft or a rejected order is edited; cancel it and make a new one", "NOT_EDITABLE")
   }
@@ -78,6 +89,7 @@ export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, us
   }
   const movesSentDate = input.expectedDeliveryAt !== undefined && !EDITABLE_STATUSES.includes(status) && status !== "pending_approval" && status !== "approved"
   if (movesSentDate && !input.deliveryNote) return badRequest("Say why the date moved", "REASON_REQUIRED")
+  if (input.departmentId && !(await prisma.procurementDepartment.findFirst({ where: { id: input.departmentId, organizationId: orgId, isActive: true }, select: { id: true } }))) return badRequest("Unknown department", "UNKNOWN_DEPARTMENT")
   if (input.supplierId) {
     const supplier = await prisma.company.findFirst({ where: { id: input.supplierId, organizationId: orgId, category: SUPPLIER_CATEGORY }, select: { id: true } })
     if (!supplier) return badRequest("Not a supplier of this organization", "NOT_A_SUPPLIER")
@@ -106,6 +118,8 @@ export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, us
         ...(editsDocument ? { supplierAnswer: null, supplierAnsweredAt: null, supplierDay: null, supplierNote: null, shippedAt: null } : {}),
         // The day the supplier asked for is taken: it is agreed.
         ...(newDate && order.supplierAnswer === "other_day" && order.supplierDay?.toISOString().slice(0, 10) === newDate.toISOString().slice(0, 10) ? { supplierAnswer: "confirmed", supplierDay: null } : {}),
+        ...(input.departmentId !== undefined ? { departmentId: input.departmentId || null } : {}),
+        ...(input.category !== undefined ? { category: input.category || null } : {}),
         ...(input.currency ? { currency: input.currency } : {}),
         ...(input.note !== undefined ? { note: input.note || null } : {}),
         ...(stored ? { totalAmount: orderTotal(stored) } : {}),
