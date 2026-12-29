@@ -12268,6 +12268,193 @@
    "blocked_by": [],
    "text_hash": "843612922d1d45f6304265790ac0ece978f6ed73530ffdaadc29794c75503e5b",
    "status": "not_started"
+  },
+  {
+   "id": "D-13.1",
+   "slug": "u4-D-13.1",
+   "title": "Курс Центрального банка",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4923343f21479a111f441aaa924abfba35dca58c3a884893cb269c8792fa9ecf",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.2",
+   "slug": "u4-D-13.2",
+   "title": "Курс, вписанный руками",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "67abd810efab794a316116b282ff9f01bb39fc7dbee4db786170262586355ff6",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.3",
+   "slug": "u4-D-13.3",
+   "title": "Приход в валюте",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "930133059b4ba8fb0ead892318c3dbc1ae5406886aaaf861601be8ac3aab390c",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.4",
+   "slug": "u4-D-13.4",
+   "title": "Разница курса перед оплатой",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b9e7a6627f93689c688669124ffdfaf9f66e05044ceaab084f9c1a7d85d4a825",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.5",
+   "slug": "u4-D-13.5",
+   "title": "Валюта закрывает долг в валюте",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "54fc8b2d3af621af7bf414418f965e49888443caf528527dc32cad4e13b26c00",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.6",
+   "slug": "u4-D-13.6",
+   "title": "Купить валюту",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "123a88b12c6da9c4c9fdff933433b7c56a1fd9d476210fb0831be72597ce8bbd",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.7",
+   "slug": "u4-D-13.7",
+   "title": "Продать, перевести, комиссия",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "22324c1263734b4d729331dc4f65c6c3f34ed179a8fe4b2bf29f79532d277dfc",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.8",
+   "slug": "u4-D-13.8",
+   "title": "Курс последнего дня месяца",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "5b3d721ef0a169747d40e80239691cd20a37e43a02a96705f2f34c94d247dd39",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.9",
+   "slug": "u4-D-13.9",
+   "title": "Страница «Валюта»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "e56844441b29b29dc870c5ff10514ac0bb0bd7d472b1bb590061ba4446d3de96",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.1",
+   "slug": "u4-D-14.1",
+   "title": "Платежи на границе в цене товара",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "8df7d7c1e0970d8ba03eb161fda93521e762535474e5ec408f88bd0071970cfb",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.2",
+   "slug": "u4-D-14.2",
+   "title": "Расчёты с таможней",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "ef141bce3b2fa02232285fc3249213a73b36180843c154f1f490d042ed901e5d",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.3",
+   "slug": "u4-D-14.3",
+   "title": "НДС, уплаченный на границе",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "cc6b0e36477e6c175e62798f8e078bd165756c47d5cce5423f0272eeb4c7fd56",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.4",
+   "slug": "u4-D-14.4",
+   "title": "Как разделить между товарами",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3241e734c156a443d19a3f73260f581d28dbb41bfd15604110d7a0b5f0b72950",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.5",
+   "slug": "u4-D-14.5",
+   "title": "Счёт перевозчика",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "3f120c14db2f9f9ae07e9849689662346ae22827cfa8082cdf14dc691fa66bf0",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.6",
+   "slug": "u4-D-14.6",
+   "title": "Доля уже проданного",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "50ffc74e4d6d80b090f310b09c12c1c2db50d60dad318e15c360c12b26dd4745",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.7",
+   "slug": "u4-D-14.7",
+   "title": "Исправить и отменить бумагу",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "0458b0b7d9c0990fb1316aa82bcfa619aff1fd55846d2990b05135fe5cb21dfc",
+   "status": "not_started"
+  },
+  {
+   "id": "D-14.8",
+   "slug": "u4-D-14.8",
+   "title": "Страница «Таможня и доставка»",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "aeb2c6724961ae3498f4dda812d87fa5be88c898f584d594cc1cc6e00ed2f33e",
+   "status": "not_started"
   }
  ]
 }
