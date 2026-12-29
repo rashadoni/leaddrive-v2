@@ -286,11 +286,11 @@ describe("who films what", () => {
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
     const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
-    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-e-qaime-send", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-reconcile", "finance-recurring", "finance-settings", "finance-whatsapp", "invoices"])
+    expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bank-many", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-send", "finance-funds", "finance-payment-orders", "finance-presentation", "finance-receivables", "finance-reconcile", "finance-recurring", "finance-settings", "finance-whatsapp", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
-    expect(include.map((one) => one.lessons.split(" ").length)).toEqual(["az", "ru", "en"].flatMap(() => [5, 5, 1, 1, 1, 1, 1, 1]))
+    expect(include.map((one) => one.lessons.split(" ").length)).toEqual(["az", "ru", "en"].flatMap(() => [5, 5, 1, 1, 1, 1, 1, 2, 1]))
     // Those that need more than the common example stand on machines of their own.
-    expect(include.filter((one) => one.lang === "az").slice(2).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-e-qaime-send", "finance-funds", "finance-reconcile", "finance-recurring", "finance-whatsapp"])
+    expect(include.filter((one) => one.lang === "az").slice(3).map((one) => one.lessons).sort()).toEqual(["finance-e-qaime", "finance-e-qaime-send finance-presentation", "finance-funds", "finance-reconcile", "finance-recurring", "finance-whatsapp"])
     expect(new Set(include.map((one) => one.clock))).toEqual(new Set(["14:20"]))
     expect(sectionOf("invoice-shipment")).toBe("warehouse")
     expect(() => filmPlan("finance personnel-today", "az")).toThrow("two sections")
@@ -313,6 +313,23 @@ describe("who films what", () => {
     for (const lang of ["az", "ru", "en"]) {
       const { mtmMerch: t } = JSON.parse(readFileSync(`messages/${lang}.json`, "utf8"))
       for (const words of [t.title, t.tabs.settings, t.set.add, t.stand.give, t.stand.BROKEN, t.stock.onlyOut]) expect(film, `${lang}: ${words}`).toContain(`"${words}"`)
+    }
+  })
+
+  // «Modulun qurulması» (2026-12-29): the same company on its first day, made again before the lesson.
+  it("films the setting up of Route & Field on a company that has nothing yet, by the names the screen gives its answers", async () => {
+    const { default: all } = await import("../../video/scenarios/field-setup.mjs")
+    expect(Object.keys(all)).toEqual(["mtm-setup"])
+    expect([sectionOf("mtm-setup"), SEEDS["mtm-setup"], SEEDS["mtm-merchandising" as keyof typeof SEEDS]]).toEqual(["merch", "new", undefined])
+    expect(filmPlan("mtm-merchandising mtm-setup", "az").include.map((one) => one.lessons)).toEqual(["mtm-merchandising mtm-setup"])
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    for (const words of ["startsWith(inputs.lessons, 'mtm-') && 'merch'", "|mtm-merchandising|mtm-setup)$", 'merch-film-seed.mjs ${seed:+"$seed"}']) expect(workflow).toContain(words)
+    // Every button the voice names is one the screen has.
+    const spoken = all["mtm-setup"].scenes.map((scene) => scene.voice)
+    for (const lang of ["az", "ru", "en"] as const) {
+      const { mtmSetup: t, nav } = JSON.parse(readFileSync(`messages/${lang}.json`, "utf8"))
+      const said = spoken.map((one) => one[lang]).join(" ")
+      for (const words of [t.invite.start, t.profile.distributor, t.who.merch, t.watch.close, t.build, t.title, nav.mtmPlanograms, nav.mtmMerch, nav.mtmLeaderboard, nav.mtmSettings]) expect(said, `${lang}: ${words}`).toContain(`«${words}»`)
     }
   })
 
@@ -386,7 +403,7 @@ describe("who films what", () => {
     }
     // Only a morning sets the machine's clock back to a day of its own: the other companies are made at the hour it is.
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"), turned = /if \[\[ (.+?) \]\]; then sudo date/.exec(workflow)![1]
-    for (const [slug, seed] of Object.entries(SEEDS)) { expect(lessons).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
+    for (const [slug, seed] of Object.entries(SEEDS)) { expect([...lessons, "mtm-setup"]).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
   })
 })
 

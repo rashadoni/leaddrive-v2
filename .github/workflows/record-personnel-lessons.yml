@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       lessons:
-        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-… and invoice-shipment; accounting, accounting-…; finance, finance-… and invoices; mtm-merchandising"
+        description: "Lessons of one section, separated by spaces: personnel-…; warehouse-… and invoice-shipment; accounting, accounting-…; finance, finance-… and invoices; mtm-merchandising, mtm-setup"
         required: true
         default: personnel-reports
         type: string
@@ -75,7 +75,7 @@ concurrency:
 env:
   LESSONS: ${{ inputs.lessons }}
   LANGUAGES: ${{ inputs.languages }}
-  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || inputs.lessons == 'mtm-merchandising' && 'merch' || 'personnel' }}
+  SECTION: ${{ (startsWith(inputs.lessons, 'warehouse-') || startsWith(inputs.lessons, 'invoice-shipment')) && 'warehouse' || startsWith(inputs.lessons, 'accounting') && 'accounting' || (startsWith(inputs.lessons, 'finance') || startsWith(inputs.lessons, 'invoices')) && 'finance' || startsWith(inputs.lessons, 'mtm-') && 'merch' || 'personnel' }}
 
 jobs:
   plan:
@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$LESSONS" =~ ^[a-z-]+(\ [a-z-]+)*$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be names separated by spaces, without warehouse-start"; exit 1; }
-          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|accounting(-[a-z-]+)?|finance(-[a-z-]+)?|invoices|mtm-merchandising)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
+          for lesson in $LESSONS; do [[ "$lesson" =~ ^(personnel-[a-z]+|warehouse-[a-z-]+|invoice-shipment|accounting(-[a-z-]+)?|finance(-[a-z-]+)?|invoices|mtm-merchandising|mtm-setup)$ ]] || { echo "::error::this workflow has no stand for $lesson"; exit 1; }; done
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
           [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$VOICE_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
           [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
@@ -356,8 +356,12 @@ jobs:
           export GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT_GRACE=1800 GUIDE_BROWSER_LOCALE=en-GB
           read -ra lessons <<<"$LESSONS"
           if [ "$SECTION" = merch ]; then
-            node scripts/help-video/merch-film-seed.mjs
-            node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "${lessons[@]}"
+            # «Modulun qurulması» is about a company that has nothing yet, so every lesson makes its own.
+            for lesson in "${lessons[@]}"; do
+              seed="$(node scripts/help-video/film-plan.mjs --seed "$lesson")"
+              node scripts/help-video/merch-film-seed.mjs ${seed:+"$seed"}
+              node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
+            done
             exit 0
           fi
           if [ "$SECTION" != personnel ]; then

@@ -26,6 +26,8 @@ export function MoodTag({ agent, className }: { agent: NormalizedAgent; classNam
 }
 
 export const percent = (value: number) => `${Math.round(value)}%`
+/** Everybody who shares the first place. At nought nobody is ahead yet. */
+export const leadersOf = (agents: NormalizedAgent[]) => (agents[0] && Math.round(agents[0].attainmentPct) > 0 ? agents.filter((agent) => agent.rank === 1) : [])
 
 /** «41 300 / 35 000 ₼», «57 / 60 визитов». */
 export function usePartText(group: LeaderboardGroup) {

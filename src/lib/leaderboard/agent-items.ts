@@ -8,6 +8,7 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import type { AgentItem, AgentItemsResult } from "./agent-items-types"
 import { planQuarters, wonWhere } from "./sales"
 import { taskWorkWhere } from "./tasks"
+import { finishedAt, ticketWorkWhere } from "./tickets"
 import { type LeaderboardGroup } from "./types"
 import { inTime, localDay, within, type ScoreWindow } from "./window"
 
@@ -112,13 +113,13 @@ async function fetchItems(orgId: string, group: LeaderboardGroup, agentId: strin
       return deals.map((deal) => ({ id: deal.id, title: deal.name, value: decimalToNumber(deal.valueAmount), valueFormat: "currency" as const, currency: deal.currency, date: (deal.stageChangedAt ?? deal.createdAt).toISOString(), href: `/deals/${deal.id}` }))
     }
     case "tickets": {
-      const rows: Array<{ id: string; subject: string; resolvedAt: Date | null; slaDueAt: Date | null }> = await prisma.ticket.findMany({
-        where: { ...mine, OR: [{ resolvedAt: within(window) }, { slaDueAt: within(window), OR: [{ resolvedAt: null }, { resolvedAt: { gte: window.end } }] }] },
-        select: { id: true, subject: true, resolvedAt: true, slaDueAt: true }, orderBy: [{ resolvedAt: { sort: "desc", nulls: "first" } }], take,
+      const rows: Array<{ id: string; subject: string; resolvedAt: Date | null; closedAt: Date | null; slaDueAt: Date | null }> = await prisma.ticket.findMany({
+        where: { ...mine, ...ticketWorkWhere(window) },
+        select: { id: true, subject: true, resolvedAt: true, closedAt: true, slaDueAt: true }, orderBy: [{ resolvedAt: { sort: "desc", nulls: "first" } }], take,
       })
       // A promise to a customer is an hour, not a day.
-      return buildDeadlineItems(rows.map((row) => ({ id: row.id, title: row.subject, doneAt: row.resolvedAt, due: row.slaDueAt, href: `/tickets/${row.id}` })), window)
-        .map((item) => { const row = rows.find((one) => one.id === item.id)!; return row.slaDueAt && !item.open ? { ...item, onTime: row.resolvedAt! <= row.slaDueAt } : item })
+      return buildDeadlineItems(rows.map((row) => ({ id: row.id, title: row.subject, doneAt: finishedAt(row), due: row.slaDueAt, href: `/tickets/${row.id}` })), window)
+        .map((item) => { const row = rows.find((one) => one.id === item.id)!; return row.slaDueAt && !item.open ? { ...item, onTime: finishedAt(row)! <= row.slaDueAt } : item })
     }
     case "projects": {
       const rows: Array<{ id: string; name: string; status: string; actualEndDate: Date | null; endDate: Date | null }> = await prisma.project.findMany({

@@ -67,6 +67,7 @@ import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
 import merchandising from "./merchandising.mjs";
+import fieldSetup from "./field-setup.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1035,6 +1036,7 @@ export default {
   ...personnelStart,
   ...mcpConnect,
   ...merchandising,
+  ...fieldSetup,
   ...inboxSections,
   ...finance,
   ...ownerMoney,

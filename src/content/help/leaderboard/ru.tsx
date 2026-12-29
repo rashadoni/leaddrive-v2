@@ -48,7 +48,7 @@ export default function LeaderboardHelpRu() {
         </dl>
       </HelpSection>
 
-      <HelpCallout kind="tip">{"Одна сделанная вовремя задача — ещё не первое место: место даётся с трёх дел."}</HelpCallout>
+      <HelpCallout kind="tip">{"Одна сделанная вовремя задача — ещё не первое место: место даётся с трёх дел. У кого процент одинаковый, у тех и место одно."}</HelpCallout>
       <HelpCallout kind="warning">{"Доли и границы статусов меняет администратор в «Настройки → Настройки KPI Arena»."}</HelpCallout>
     </div>
   )

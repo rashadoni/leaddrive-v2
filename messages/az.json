@@ -37852,18 +37852,22 @@
     "viewLabel": "Görünüş",
     "noDepartments": "Sizə açıq olan şöbə yoxdur. Şöbələri administrator açır.",
     "ahead": "öndə {name}, {percent}",
+    "aheadTogether": "öndə {count} nəfər, {percent}",
+    "allAtStart": "hələ hamı 0%-dədir",
     "noFigures": "hələ rəqəm yoxdur",
     "place": "{n, select, 1 {1-ci yer} 2 {2-ci yer} 3 {3-cü yer} other {{n} yer}}",
     "placeOf": "Yeri: {n}",
     "hero": {
       "leader": "{name} öndədir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "together": "Birinci yerdə {count} nəfərdir: {group, select, sales {planın {percent}-i} mtm {planın {percent}-i} other {{percent} vaxtında}}",
+      "start": "Bu dövrdə hələ heç kim irəliləməyib",
       "reached": "100%-ə çatan: {count} nəfər.",
       "nobody": "Hələ heç kim 100%-ə çatmayıb.",
       "daysLeft": "{days, plural, =0 {Dövrün son günüdür.} other {Dövrün bitməsinə # gün qalıb.}}",
       "grown": "Ən çox irəliləyən"
     },
     "mood": {
-      "done": "Hədəfi keçib",
+      "done": "Hədəfə çatıb",
       "near": "Qrafikdədir",
       "behind": "Bir az geri qalır",
       "help": "Kömək lazımdır"
@@ -64604,6 +64608,9 @@
       "name": "Göndəriləcək",
       "head": "{count, plural, =0 {Bütün hesabların e-qaiməsi var} other {# hesab e-qaiməsiz qalıb}}",
       "none": "Son 60 günün hesablarına baxılıb.",
+      "nothing": "Buradan göndəriləcək hesab yoxdur",
+      "booked": "{count} satış «Mühasibat uçotu»nda aparılır, onların e-qaiməsi oradan göndərilir.",
+      "toBooks": "Mühasibatda aç",
       "picked": "Seçilib: {count}, cəmi {sum}. Bir imza ilə gedəcək.",
       "pick": "Göndərmək üçün aşağıdan hesab seçin.",
       "send": "Seçilmiş {count} hesabı göndər",
@@ -64775,7 +64782,7 @@
       "note": "Bu, yalnız kompüterdə, Chrome-da işləyir. Genişlənmə e-Taxes şifrənizi istəmir və LeadDrive-a göndərmir: girişi özünüz edirsiniz.",
       "step": {
         "file": "«Faylı yüklə» basın və zip faylını «Sənədlər» (Documents) qovluğuna çıxarın. Sonra onu silməyin: genişlənmə oradan işləyir.",
-        "mode": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın.",
+        "mode": "Chrome-da chrome://extensions ünvanını açın və sağ yuxarıda «Developer mode»-u yandırın. O, həmişə yanılı qalsın: söndürsəniz, genişlənmə dayanır.",
         "folder": "«Load unpacked» basın və içində «manifest» faylı olan «leaddrive-e-qaime» qovluğunu seçin.",
         "enter": "e-Taxes-ə daxil olun: sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.",
         "fileAgain": "«Faylı yüklə» basın və zip faylını «Sənədlər» (Documents) qovluğuna çıxarın. Köhnə faylları soruşsa, əvəz edin.",

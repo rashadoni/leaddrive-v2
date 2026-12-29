@@ -12,7 +12,7 @@ export default function FinanceEQaimeHelpAz() {
 
       <HelpSection title="Qaimələri necə yükləmək">
         <HelpStep n={1}>
-          <p>İlk dəfə <HelpKey>Genişlənməni quraşdır</HelpKey> basın və dörd addımı edin. Bu, kompüterdə, Google Chrome-da edilir. Çıxardığınız qovluğu sonra silməyin: genişlənmə oradan işləyir.</p>
+          <p>İlk dəfə <HelpKey>Genişlənməni quraşdır</HelpKey> basın və dörd addımı edin. Bu, kompüterdə, Google Chrome-da edilir. Çıxardığınız qovluğu sonra silməyin: genişlənmə oradan işləyir. Chrome-da yandırdığınız «Developer mode» da yanılı qalsın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Portalda sağ aşağıda «LeadDrive · e-qaimə» düyməsi görünəcək.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
