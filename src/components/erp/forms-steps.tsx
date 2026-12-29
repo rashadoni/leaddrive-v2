@@ -9,7 +9,7 @@ import { FieldProblem } from "@/components/contracts/field-problem"
 import { ledgerAddress } from "@/components/erp/ledger-state"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { profitAddress } from "@/components/erp/profit-counted"
-import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { BLOCK } from "@/components/erp/work-parts"
 import { useMonthWords } from "@/components/erp/vat-month-parts"
 import { Button } from "@/components/ui/button"
@@ -99,12 +99,12 @@ export function FormEdits({ view, onWritten }: { view: FormsView; onWritten: () 
 
 function useSaying(onWritten: () => Promise<void>) {
   const problemText = useErpProblem()
-  const [busy, setBusy] = useState(false), [failed, setFailed] = useState("")
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState(""), [closed, setClosed] = useState(false)
   const say = async (body: object) => {
-    setBusy(true); setFailed("")
-    try { await erpRequest("/reports/forms", { method: "POST", body }); await onWritten() } catch (error) { setFailed(problemText(error)); setBusy(false) }
+    setBusy(true); setFailed(""); setClosed(false)
+    try { await erpRequest("/reports/forms", { method: "POST", body }); await onWritten() } catch (error) { setFailed(problemText(error)); setClosed(error instanceof ErpError && error.code === "PERIOD_CLOSED"); setBusy(false) }
   }
-  return { busy, failed, say }
+  return { busy, failed, closed, say }
 }
 function Save({ busy, failed, onPress, text }: { busy: boolean; failed: string; onPress: () => void; text: string }) {
   return <div className="space-y-2">{failed && <p className="font-semibold text-destructive" role="alert" data-testid="forms-refused">{failed}</p>}<Button className="min-h-11 text-base font-semibold max-sm:w-full" disabled={busy} onClick={onPress} data-testid="forms-save">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{text}</Button></div>
@@ -113,13 +113,15 @@ function Save({ busy, failed, onPress, text }: { busy: boolean; failed: string; 
 /** How much of what the company had on the first day the founders put in; the rest was earned before the books. */
 function Capital({ view, onWritten }: { view: FormsView; onWritten: () => Promise<void> }) {
   const t = useTranslations("erpWork.forms.steps")
-  const { busy, failed, say } = useSaying(onWritten)
+  const { busy, failed, closed, say } = useSaying(onWritten)
   const [nominal, setNominal] = useState(""), [tried, setTried] = useState(false), [key] = useState(() => crypto.randomUUID())
   const sum = view.capital!.sum, put = nominal.trim() ? sumIn(nominal) : null, fine = put !== null && !put.startsWith("-"), rest = fine ? (Number(sum) - Number(put)).toFixed(2) : null
   return (
     <div className="space-y-3.5">
       <label className="block max-w-sm"><span className="mb-1 block font-semibold">{t("capital.nominal")}</span><Input value={nominal} inputMode="decimal" placeholder="0,00" onChange={(event) => setNominal(event.target.value)} aria-invalid={tried && !fine} className="h-12 rounded-xl text-lg tabular-nums" data-testid="capital-nominal" />{tried && !fine && <FieldProblem text={t("sum")} testId="problem-capital" />}</label>
       {rest !== null && <p className="leading-snug" data-testid="capital-rest">{t(Number(rest) < 0 ? "capital.loss" : "capital.rest", { sum: manat(rest.replace("-", "")) })}</p>}
+      {/* The capital stands on the day of the first balances: when that day is closed, its month is opened on its own page. */}
+      {closed && <Link href={`/accounting/month/open?${new URLSearchParams({ month: view.capital!.day.slice(0, 7), [ORGANIZATION_PARAM]: view.legalEntityId })}`} className={cn(GO, "inline-flex min-h-11 items-center font-semibold underline underline-offset-4")} data-testid="capital-open">{t("capital.open")}</Link>}
       <Save busy={busy} failed={failed} text={t("capital.save")} onPress={() => { setTried(true); if (fine) void say({ action: "capital", legalEntityId: view.legalEntityId, month: view.month, sum, nominal: put, key }) }} />
     </div>
   )
