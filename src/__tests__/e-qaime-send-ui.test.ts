@@ -112,11 +112,11 @@ describe("from an invoice", () => {
     await open(createElement(EQaimeSendPage))
     expect([step(), text("portal-refused")]).toEqual(["check", expect.stringContaining("«Malın kodu düzgün deyil»")])
     Object.assign(base.a, { stage: "loaded", serial: "MT261200461377", changed: true })
-    await open(createElement(EQaimeSendPage, { key: "2" } as never))
+    await open(createElement(EQaimeSendPage, { key: "2" }))
     expect([step(), text("send-sign")]).toEqual(["sign", expect.stringContaining("PIN2-ni telefonda yazın")])
     expect(at("send-changed")).toBeTruthy()
     Object.assign(base.a, { stage: "waits" })
-    await open(createElement(EQaimeSendPage, { key: "3" } as never))
+    await open(createElement(EQaimeSendPage, { key: "3" }))
     expect([step(), text("send-done")]).toEqual(["done", expect.stringContaining("MT261200461377")])
   })
 
@@ -125,7 +125,7 @@ describe("from an invoice", () => {
     await open(createElement(EQaimeSendPage))
     expect([!!at("send-check"), at("send-load"), at("code-text")]).toEqual([true, null, null])
     state.role = "manager"; codes.Quraşdırma = "9959121100"; base.a.inBooks = true
-    await open(createElement(EQaimeSendPage, { key: "2" } as never))
+    await open(createElement(EQaimeSendPage, { key: "2" }))
     await click(at("send-load"))
     expect([asked, !!at("gap-books")]).toEqual([[], true])
   })
