@@ -24,7 +24,7 @@ async function ask<T>(path = "", method: "GET" | "POST" | "PUT" = "GET", body?: 
 const KEY = ["finance", "e-qaime", "send"] as const
 
 export function useToSend(on: boolean) {
-  return useQuery({ queryKey: [...KEY, "list"], queryFn: () => ask<{ own: Own; rows: SendRow[]; more: boolean }>(), enabled: on })
+  return useQuery({ queryKey: [...KEY, "list"], queryFn: () => ask<{ own: Own; rows: SendRow[]; more: boolean; booked: number }>(), enabled: on })
 }
 /** `watching`: the portal is at work in another tab, so what it did is asked for while this one is looked at. */
 export function useSendCards(ids: readonly string[], on: boolean, watching: (rows: readonly SendCard[]) => boolean = () => false) {
