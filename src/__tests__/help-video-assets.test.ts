@@ -383,7 +383,8 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
   it("«Analytics»: the first screen plays the whole path, in every language", () => {
     // Filmed on 2026-12-25 over a made-up furniture workshop.
     const lists = {
-      "/reports": ["analytics", "reports", "report-builder", "report-builder-table"],
+      "/reports": ["analytics", "reports", "report-builder", "report-builder-table", "kpi-arena"],
+      "/leaderboard": ["kpi-arena"],
       "/reports/sales": ["reports"],
       "/reports/builder": ["report-builder", "report-builder-table"],
     }
@@ -488,10 +489,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-record-cards",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261229-kpi-arena",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261229-record-cards",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261229-kpi-arena",
     )
   })
 
