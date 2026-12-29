@@ -20,6 +20,11 @@ import {
 export default function MtmSettingsHelpEn() {
   return (
     <div className="space-y-6">
+      <HelpSection title="Setting the module up with questions">
+        <p>The “Module setup” button at the top of the page is there for an administrator. It asks five short questions: what the company does, who goes out, what they do on site, how big the team is and what to watch. The menu it makes is shown beside them at once.</p>
+        <p>On the last step any section can be switched on or off. A hidden section only leaves the menu: its data stays, and it can come back any day.</p>
+      </HelpSection>
+
       <HelpSection title="What this page is">
         <p>
           <strong>MTM Settings</strong> is the one place to tune how your{" "}

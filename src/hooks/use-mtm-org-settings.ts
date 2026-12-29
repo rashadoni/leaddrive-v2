@@ -16,7 +16,7 @@ import {
  * Absent = unknown (loading, no MTM, no read permission). Legacy surfaces stay
  * on; new attendance stays hidden unless its value is explicitly true.
  */
-export type MtmNavOrgSettings = Partial<Record<NavOrgSettingKey, boolean>>
+export type MtmNavOrgSettings = Partial<Record<NavOrgSettingKey, boolean>> & { fieldMenuHidden?: string[] }
 
 export const MTM_SETTINGS_CHANGED_EVENT = "leaddrive:mtm-settings-changed"
 
@@ -49,6 +49,8 @@ function loadMtmNavOrgSettings(orgKey: string, fieldSurface: boolean): Promise<M
         const value = body?.data?.[key]
         if (typeof value === "boolean") settings[key] = value
       }
+      const hidden = body?.data?.fieldMenuHidden
+      if (Array.isArray(hidden) && hidden.length) settings.fieldMenuHidden = hidden
       return settings
     }) : readPersonnelSwitch()
   const request = read
@@ -138,7 +140,7 @@ export function useMtmPharmacyPromotions(user: unknown): { enabled: boolean; rea
 /** The nav gate context from the session plus the organization switches above. */
 export function useNavOrgContext(user: unknown): OrgNavContext {
   const base = useMemo(() => orgFromSession(user), [user])
-  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, merchandisingEnabled, attendanceHiringEnabled } = useMtmOrgSettings(user)
+  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, merchandisingEnabled, attendanceHiringEnabled, fieldMenuHidden } = useMtmOrgSettings(user)
   return useMemo(() => {
     const orgSettings: MtmNavOrgSettings = {}
     if (fieldContactsEnabled !== undefined) orgSettings.fieldContactsEnabled = fieldContactsEnabled
@@ -147,6 +149,7 @@ export function useNavOrgContext(user: unknown): OrgNavContext {
     if (planogramsEnabled !== undefined) orgSettings.planogramsEnabled = planogramsEnabled
     if (merchandisingEnabled !== undefined) orgSettings.merchandisingEnabled = merchandisingEnabled
     if (attendanceHiringEnabled !== undefined) orgSettings.attendanceHiringEnabled = attendanceHiringEnabled
-    return Object.keys(orgSettings).length === 0 ? base : { ...base, orgSettings }
-  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, merchandisingEnabled, attendanceHiringEnabled])
+    const menu = fieldMenuHidden?.length ? { ...base, hiddenFieldSections: fieldMenuHidden } : base
+    return Object.keys(orgSettings).length === 0 ? menu : { ...menu, orgSettings }
+  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled, merchandisingEnabled, attendanceHiringEnabled, fieldMenuHidden])
 }
