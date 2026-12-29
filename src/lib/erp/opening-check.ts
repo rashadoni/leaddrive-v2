@@ -181,7 +181,7 @@ export const countRows = (rows: readonly CheckRow[]): CheckCounts => ({ compared
 export const TRIAL_GROUPS = ["receipts", "sales", "money", "stock", "entries", "other"] as const
 export type TrialGroup = (typeof TRIAL_GROUPS)[number]
 const GROUP_OF: Readonly<Record<string, TrialGroup>> = {
-  receipt: "receipts", supplier_return: "receipts", receipt_correction: "receipts", sale: "sales", customer_return: "sales", bank_in: "money", bank_out: "money", cash_in: "money", cash_out: "money",
+  receipt: "receipts", supplier_return: "receipts", receipt_correction: "receipts", landed_cost: "receipts", sale: "sales", customer_return: "sales", bank_in: "money", bank_out: "money", cash_in: "money", cash_out: "money",
   transfer: "stock", surplus: "stock", writeoff: "stock", requisition: "stock", stocktaking: "stock", production: "stock", operation: "entries",
 }
 export const trialGroup = (kind: string): TrialGroup => GROUP_OF[kind] ?? "other"

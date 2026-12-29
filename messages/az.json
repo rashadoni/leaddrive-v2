@@ -829,7 +829,8 @@
     "warehousePrices": "Pərakəndə və topdan qiymətlər, alış bahalaşanda nə etməli",
     "accountingAssets": "Maşın və dəzgahların dəyəri və köhnəlməsi",
     "accountingAccountable": "Kimdə nə qədər pul var, nəyə xərclənib",
-    "accountingCurrency": "Dollar və avro: pulumuz, borcumuz, məzənnə"
+    "accountingCurrency": "Dollar və avro: pulumuz, borcumuz, məzənnə",
+    "accountingLanded": "Rüsum və daşınma malın qiymətində"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1515,7 +1516,8 @@
     "warehousePrices": "Qiymətlər",
     "accountingAssets": "Avadanlıq",
     "accountingAccountable": "Əməkdaşlarda pul",
-    "accountingCurrency": "Valyuta"
+    "accountingCurrency": "Valyuta",
+    "accountingLanded": "Gömrük və daşınma"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -45065,6 +45067,21 @@
           "text": "«Ödə» basın. Məzənnə dəyişibsə, borcun nə qədər azaldığını və ya artdığını proqram özü yazacaq."
         },
         "trouble": "Məzənnə düz deyil? «Əllə yaz» basın. Ödənişdə səhv varsa, onu açıb «Düzəliş et» basın."
+      },
+      "landed": {
+        "one": {
+          "name": "Malı qəbul edin",
+          "text": "Adi qaimə ilə, dollarla və ya manatla. Orada yalnız təchizatçının qiyməti olur."
+        },
+        "two": {
+          "name": "Gömrüyü və daşınmanı yazın",
+          "text": "Bəyannamədəki və daşıyıcının hesabındakı məbləğləri. Yanında hər malın indi neçəyə olduğu dərhal görünür."
+        },
+        "three": {
+          "name": "Düzgün qiymətlə satın",
+          "text": "Mənfəət rüsum və daşınma ilə birlikdə hesablanır. Bir hissəsi satılıbsa, onun payı ay bağlananda xərcə yazılacaq."
+        },
+        "trouble": "Məbləğdə səhv etmisiniz? Sənədi açın və «Düzəlt» basın: malın qiyməti özü yenidən hesablanacaq."
       }
     },
     "start": {
@@ -45467,7 +45484,9 @@
         "supplier_return": "Təchizatçıya qaytar",
         "receipt_correction": "Təchizatçı qiyməti dəyişib",
         "vat_writeoff": "Bu ƏDV-ni əvəzləşdirmirik",
-        "labels": "Etiketləri çap et"
+        "labels": "Etiketləri çap et",
+        "landed_customs": "Gömrüyü əlavə et",
+        "landed_carriage": "Daşınmanı əlavə et"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar",
       "serviceSaid": "{party} xidmət göstərib",
@@ -45477,7 +45496,8 @@
       "newPrice": "Yalnız yeni qiyməti yazacaqsınız",
       "vatOff": "ƏDV xərcə yazılır, borc dəyişmir",
       "labelsText": "Nə qədər gəlibsə, o qədər",
-      "atRate": "Məzənnə: {rate}"
+      "atRate": "Məzənnə: {rate}",
+      "intoPrice": "Malın qiymətinə daxil olacaq"
     },
     "feed": {
       "title": "Sənədlər",
@@ -46407,7 +46427,8 @@
         "production": "sexdən buraxılış",
         "asset_in": "avadanlığın uçota alınması",
         "asset_out": "avadanlığın silinməsi",
-        "expense_report": "avans hesabatı"
+        "expense_report": "avans hesabatı",
+        "landed_cost": "gömrük və ya daşınma"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46674,7 +46695,8 @@
         "production": "{count, plural, one {# buraxılış} other {# buraxılış}}",
         "asset_in": "{count, plural, other {# avadanlıq uçota alınıb}}",
         "asset_out": "{count, plural, other {# avadanlıq uçotdan çıxıb}}",
-        "expense_report": "{count, plural, other {# avans hesabatı}}"
+        "expense_report": "{count, plural, other {# avans hesabatı}}",
+        "landed_cost": "{count, plural, one {# gömrük və ya daşınma sənədi} other {# gömrük və ya daşınma sənədi}}"
       }
     },
     "openingSums": {
@@ -46736,7 +46758,8 @@
         "production": "Bu buraxılış uçota nə yazdı?",
         "asset_in": "Bu avadanlıq uçota necə yazılıb?",
         "asset_out": "Avadanlıq çıxanda uçota nə yazılıb?",
-        "expense_report": "Bu hesabat uçota necə yazılıb?"
+        "expense_report": "Bu hesabat uçota necə yazılıb?",
+        "landed_cost": "Bu sənəd uçota nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -46766,7 +46789,8 @@
         "production": "Buraxılış",
         "asset_in": "Uçota alınma",
         "asset_out": "Uçotdan çıxma",
-        "expense_report": "Avans hesabatı"
+        "expense_report": "Avans hesabatı",
+        "landed_cost": "Gömrük və daşınma"
       },
       "groups": {
         "sale_revenue": {
@@ -47173,6 +47197,21 @@
           "name": "Bank dəyişmək üçün pul götürdü",
           "short": "xərc",
           "means": "Mərkəzi Bankın məzənnəsindən fərq xərcə yazılıb"
+        },
+        "customs_cost": {
+          "name": "Gömrük malın qiymətində",
+          "short": "mal",
+          "means": "anbardakı mal bahalaşıb, gömrüyə borcluyuq"
+        },
+        "customs_vat": {
+          "name": "Sərhəddə ƏDV",
+          "short": "ƏDV",
+          "means": "rüsumla birlikdə ödənilir"
+        },
+        "customs_vatTaken": {
+          "name": "Sərhəd ƏDV-si əvəzləşib",
+          "short": "əvəzləşmə",
+          "means": "bu ayın ƏDV-sindən çıxılıb"
         }
       },
       "budget": {
@@ -47218,7 +47257,9 @@
         "equipmentGone": "Silinən avadanlıq",
         "exchanging": "Mübadilədəki pul",
         "rateGain": "Məzənnədən gəlir",
-        "rateLoss": "Məzənnədən itki"
+        "rateLoss": "Məzənnədən itki",
+        "importVat": "Sərhəddə ƏDV",
+        "customs": "Gömrüklə hesablaşma"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -47327,7 +47368,10 @@
         "exchange_out": "Valyuta mübadiləsinə köçürmə",
         "exchange_in": "Valyuta mübadiləsindən daxilolma",
         "exchange_gain": "Valyuta mübadiləsindən gəlir",
-        "exchange_loss": "Valyuta mübadiləsindən zərər"
+        "exchange_loss": "Valyuta mübadiləsindən zərər",
+        "customs_cost": "Malların maya dəyərində gömrük ödənişləri",
+        "customs_vat": "Gömrükdə ödənilən ƏDV",
+        "customs_vatTaken": "Gömrükdə ödənilən ƏDV-nin əvəzləşdirilməsi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -47441,6 +47485,18 @@
             "name": "Öz ehtiyacına götürülənin payı",
             "short": "öz ehtiyacımız",
             "means": "özümüzə götürülən öz payı qədər bahalaşdı və ya ucuzlaşdı"
+          }
+        },
+        "landed_cost": {
+          "purchase_goods": {
+            "name": "Daşınma malın qiymətində",
+            "short": "mal",
+            "means": "anbardakı mal bahalaşıb, daşıyıcıya borcluyuq"
+          },
+          "purchase_vat": {
+            "name": "Daşıyıcının ƏDV-si",
+            "short": "ƏDV",
+            "means": "ödəyəndə əvəzləşdirəcəyik"
           }
         }
       },
@@ -47693,7 +47749,8 @@
         "production": "Buraxılış ləğv olunub",
         "asset_in": "Uçota alınma ləğv olunub",
         "asset_out": "Silinmə ləğv olunub",
-        "expense_report": "Avans hesabatı ləğv olunub"
+        "expense_report": "Avans hesabatı ləğv olunub",
+        "landed_cost": "Gömrük və ya daşınma ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -47720,7 +47777,8 @@
         "production": "Buraxılış ləğv olunub",
         "asset_in": "Uçota alınma ləğv olunub",
         "asset_out": "Silinmə ləğv olunub",
-        "expense_report": "Avans hesabatı ləğv olunub"
+        "expense_report": "Avans hesabatı ləğv olunub",
+        "landed_cost": "{party}: gömrük və ya daşınma ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -48031,7 +48089,8 @@
         "production": "sexdən hazır mal gəlib",
         "asset_in": "avadanlıq uçota alınıb",
         "asset_out": "avadanlıq uçotdan çıxıb",
-        "expense_report": "əməkdaş hesabat verib"
+        "expense_report": "əməkdaş hesabat verib",
+        "landed_cost": "mal bahalaşıb: gömrük, daşınma"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -48701,7 +48760,8 @@
         "payment": "Ödəniş {number}, {day}",
         "operation": "Əl ilə yazı {number}, {day}",
         "return": "Qaytarma {number}, {day}",
-        "correction": "Yeni qiymət {number}, {day}"
+        "correction": "Yeni qiymət {number}, {day}",
+        "landed": "Gömrük və ya daşınma {number}, {day}"
       },
       "purpose": {
         "went": "Mala görə ödəniş",
@@ -49562,7 +49622,8 @@
         "paid": "Büdcəyə ödəmisiniz",
         "other": "Əl ilə yazılıb",
         "due": "Ödəniləcək",
-        "over": "Büdcə sizə borcludur"
+        "over": "Büdcə sizə borcludur",
+        "border": "Sərhəddə artıq əvəzləşib"
       },
       "invoice": "qaimə № {number} · {day}",
       "goodsAndService": "mal və xidmət",
@@ -50629,8 +50690,8 @@
         },
         "cost_adjustment": {
           "name": "Malların maya dəyəri",
-          "text": "FİFO ilə o, artıq hesablanıb, yalnız yoxlanacaq",
-          "done": "FİFO ilə hesablanıb, düzəliş lazım deyil"
+          "text": "FİFO ilə artıq hesablanıb. Rüsum və ya daşınma satışdan sonra yazılıbsa, satılan mal öz payını götürəcək",
+          "done": "FİFO ilə, rüsum və daşınma ilə birlikdə hesablanıb"
         },
         "output_cost": {
           "name": "Sexin məhsullarının dəyəri",
@@ -52966,6 +53027,160 @@
       "weWillOwe": "Təchizatçıya borcumuz",
       "goodsFor": "Malın manatla dəyəri",
       "otherCurrency": "Başqası"
+    },
+    "landed": {
+      "name": "Gömrük və daşınma",
+      "titleWaits": "{count, plural, one {# qaimə gömrüyü gözləyir} other {# qaimə gömrüyü gözləyir}}",
+      "means": "Rüsum, yığımlar və daşınma malın qiymətinə daxildir. Burada malın əslində neçəyə başa gəldiyi görünür.",
+      "addCustoms": "Gömrük bəyannaməsi",
+      "addCarriage": "Daşınma hesabı",
+      "customs": "Gömrük",
+      "carriage": "Daşınma",
+      "waiting": "Gömrüyü gözləyir",
+      "waitingText": "Xaricdən gələn, hələ bəyannaməsi olmayan mal.",
+      "came": "{day} gəlib",
+      "goodsMore": "{name} və daha {count, plural, one {# mal} other {# mal}}",
+      "costs": "Mal neçəyə başa gəlib",
+      "dearerBy": "{percent} % bahadır · {quantity} gəlib",
+      "bar": {
+        "bought": "təchizatçının qiyməti",
+        "customs": "gömrük",
+        "carriage": "daşınma",
+        "extra": "əlavə olunacaq",
+        "before": "əvvəl",
+        "added": "əlavə olundu"
+      },
+      "border": {
+        "owed": "Gömrüyə borcumuz",
+        "ahead": "Gömrükdə qabaqcadan qalıb",
+        "even": "Gömrüklə hər şey ödənilib"
+      },
+      "borderText": {
+        "owed": "Keçirilmiş bəyannamələr üzrə, artıq ödədiyiniz çıxılıb.",
+        "ahead": "Növbəti bəyannamə buradan götürəcək.",
+        "even": "Keçirilmiş bəyannamələr üzrə borc yoxdur."
+      },
+      "payCustoms": "Gömrüyə ödə",
+      "papers": "Son sənədlər",
+      "draft": "qaralama",
+      "forGoods": "{day} · {name} malı",
+      "more": "Hamısını göstər: {count}",
+      "less": "Yığ",
+      "nothing": "Mal qaimədəkindən baha başa gəlir",
+      "nothingText": "Onun üçün sərhəddə və daşıyıcıya da pul verilir. Bu pulu bura yazın, proqram onu mallar arasında bölsün: hər mal öz əsl qiymətini alacaq və mənfəət düzgün çıxacaq.",
+      "example": {
+        "title": "Məsələn: xaricdən 100 stul",
+        "bought": "Təchizatçıya",
+        "customs": "Rüsum",
+        "carriage": "Daşınma",
+        "each": "bir stula {sum}",
+        "result": "Bir stul 100,00 ₼ yox, <b>120,00 ₼</b> edir. 115,00 ₼-a satsanız, zərər olacaq, halbuki qaiməyə görə mənfəət kimi görünürdü."
+      },
+      "whichInvoice": "Hansı mal üçün ödəmisiniz?",
+      "whichInvoiceText": "Qaiməni seçin: onun malı bahalaşacaq.",
+      "noInvoices": "Hələ keçirilmiş mal qaiməsi yoxdur. Əvvəlcə malı anbara qəbul edin.",
+      "noSupplier": "Təchizatçısız",
+      "hasCustoms": "gömrük var",
+      "hasCarriage": "daşınma var",
+      "customsTitle": "Gömrük: {name} malı",
+      "carriageTitle": "Daşınma: {name} malı",
+      "invoiceOf": "Qaimə № {number}, {day} · {sum}",
+      "states": {
+        "draft": "qaralama",
+        "posted": "malın qiymətindədir",
+        "marked": "silinib"
+      },
+      "closed": "Bu sənədin günü {day} tarixinədək bağlıdır: onu yalnız oxumaq olar.",
+      "whoCarried": "Kim daşıyıb",
+      "other": "Başqası",
+      "paidAtBorder": "Sərhəddə nə ödəmisiniz",
+      "paidForWhat": "Nəyə görə ödəmisiniz",
+      "copyIt": "Məbləğləri bəyannamədən köçürün. Orada olmayanı boş saxlayın.",
+      "oneMore": "Daha bir xidmət",
+      "parts": {
+        "duty": {
+          "name": "Gömrük rüsumu",
+          "text": "malın qiymətindən faiz"
+        },
+        "fee": {
+          "name": "Rəsmiləşdirmə yığımı",
+          "text": "bəyannamənin özünə görə"
+        },
+        "transport": {
+          "name": "Yol yığımı",
+          "text": "maşının keçidinə görə"
+        },
+        "excise": {
+          "name": "Aksiz",
+          "text": "yalnız bəzi mallara"
+        },
+        "other": {
+          "name": "Başqa ödəniş",
+          "text": "müvəqqəti saxlama anbarı, sertifikat"
+        },
+        "vat": {
+          "name": "Sərhəddə ƏDV",
+          "text": "qiymətə daxil deyil: elə bu ayın ƏDV-sindən çıxılacaq"
+        },
+        "service": {
+          "name": "Daşınma"
+        }
+      },
+      "percent": "Rüsumun faizi",
+      "sumOf": "{name}: məbləğ",
+      "serviceName": "Nə edilib",
+      "howMuch": "Nə qədər",
+      "remove": "Çıxar",
+      "vatInside": "Bu məbləğdə 18 % ƏDV var",
+      "hintDuty": "Bu faizlə {sum} çıxır.",
+      "hintVat": "Rüsum və yığımlarla birlikdə malın 18 %-i — {sum}.",
+      "takeIt": "Yaz",
+      "howDivided": "Mallar arasında necə bölək",
+      "spread": {
+        "sum": {
+          "name": "Qiymətə görə",
+          "text": "baha mala daha çox düşəcək"
+        },
+        "quantity": {
+          "name": "Miqdara görə",
+          "text": "hər ədədə bərabər"
+        }
+      },
+      "declarationNumber": "Bəyannamənin nömrəsi",
+      "billNumber": "Hesabın və ya aktın nömrəsi",
+      "numberIs": "№ {number}",
+      "paperDay": "Gün",
+      "comment": "Şərh",
+      "costsWith": "Mal neçəyə başa gələcək",
+      "costsNow": "Mal neçəyə başa gəlib",
+      "andMore": "və daha {count, plural, one {# mal} other {# mal}}",
+      "gone": "Anbardan artıq çıxıb: {goods}. Onların payı ay bağlananda xərcə yazılacaq.",
+      "withOthers": "Başqa sənədlər bu qaiməyə artıq {sum} əlavə edib.",
+      "intoPrice": "Malın qiymətinə",
+      "vatTaken": "ƏDV, bu ay çıxılacaq",
+      "vatLater": "ƏDV, ödənişdən sonra əvəzləşdirəcəyik",
+      "toPay": "Cəmi ödəniləcək",
+      "addToPrice": "Qiymətə əlavə et",
+      "keep": "Saxla, sonra bitirərəm",
+      "saveChange": "Dəyişikliyi saxla",
+      "dontChange": "Dəyişmə",
+      "added": "Malın qiyməti yenidən hesablandı",
+      "kept": "Qaralama kimi saxlanıldı",
+      "leftToPay": "Ödəniş qalıb",
+      "pay": "Ödə",
+      "paid": "Ödənilib",
+      "correct": "Düzəlt",
+      "entries": "Yazılışlar",
+      "undo": "Malın qiymətindən çıxar",
+      "delete": "Sil",
+      "bringBack": "Qaytar",
+      "problems": {
+        "lines": "Heç olmasa bir məbləğ yazın",
+        "amount": "Məbləği rəqəmlə yazın, məsələn 540,00",
+        "counterpartyId": "Kimin daşıdığını seçin",
+        "sourceId": "Bu qaimədə qiymət yoxdur: məbləği bölməyə əsas yoxdur"
+      },
+      "otherCompany": "Başqa şirkət"
     }
   },
   "erpSettings": {
@@ -57185,7 +57400,11 @@
       "ASSET_WORN_ALREADY": "Köhnəlməsi artıq yazılıb, silmək olmaz. Əvvəlcə həmin ayı açın və ya «Sil və ya sat» seçin.",
       "ASSET_SOLD": "Satış artıq keçirilib. Əvvəlcə satışı ləğv edin.",
       "PERSON_NOT_FOUND": "Bu əməkdaş tapılmadı. Səhifəni yeniləyin.",
-      "REPORT_FIELD": "Hesabatda nəsə çatmır: qırmızı ilə göstərilib."
+      "REPORT_FIELD": "Hesabatda nəsə çatmır: qırmızı ilə göstərilib.",
+      "LANDED_FIELD": "Sənəddə nəsə çatmır: qırmızı ilə göstərilib.",
+      "LANDED_SOURCE": "Bu malın qaiməsi keçirilməyib. Əvvəlcə onu keçirin.",
+      "LANDED_WORKING": "Bu qaimədəki «{name}» artıq avadanlıq kimi uçota alınıb: onun qiymətinə burada əlavə etmək olmaz.",
+      "LANDED_ON_INVOICE": "Bu qaiməyə gömrük və ya daşınma əlavə olunub (№ {number}). Əvvəlcə onu malın qiymətindən çıxarın."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },
@@ -57339,7 +57558,8 @@
       "production": "Növbə üzrə istehsalat hesabatı",
       "asset_in": "Əsas vəsaitin uçota alınması",
       "asset_out": "Əsas vəsaitin silinməsi",
-      "expense_report": "Avans hesabatı"
+      "expense_report": "Avans hesabatı",
+      "landed_cost": "Mala əlavə xərclər"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -57802,7 +58022,8 @@
       "production": "Növbə üzrə istehsalat hesabatı",
       "asset_in": "Əsas vəsaitin uçota alınması",
       "asset_out": "Əsas vəsaitin silinməsi",
-      "expense_report": "Avans hesabatı"
+      "expense_report": "Avans hesabatı",
+      "landed_cost": "Mala əlavə xərclər (gömrük, daşınma)"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

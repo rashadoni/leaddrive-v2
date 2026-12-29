@@ -222,6 +222,7 @@ BEGIN
     'erp_item_folders',
     'erp_item_supply',
     'erp_item_vat_rates',
+    'erp_landed_lines',
     'erp_legal_entities',
     'erp_month_balances',
     'erp_month_figures',

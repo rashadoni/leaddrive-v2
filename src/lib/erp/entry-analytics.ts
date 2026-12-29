@@ -35,7 +35,7 @@ export interface EntryFacts {
  */
 const SECOND: Readonly<Record<string, string>> = { "adjust.advance": "customer", "adjust.advanceOut": "supplier", "adjust.debts": "customer", "return.vat": "returnVat", "return.owed": "customer", "return.advance": "supplier" }
 /** What brings a batch of its own: the document itself is «партия». */
-export const OWN_BATCH: readonly string[] = ["purchase.goods"]
+export const OWN_BATCH: readonly string[] = ["purchase.goods", "customs.cost"]
 
 /** `debit` — which side of the entry it is: the two sides of a transfer are two places of ours. */
 export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFacts, role: string, debit = false): AboutValue[] {

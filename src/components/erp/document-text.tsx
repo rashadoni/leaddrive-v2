@@ -22,6 +22,7 @@ import { rateText } from "@/components/erp/currency-parts"
 import { AdvanceTaken } from "@/components/erp/document-advances"
 import { InManats, ofCard } from "@/components/erp/document-currency"
 import { LABELS_PAGE } from "@/components/erp/labels"
+import { newLandedAddress, WAY_PICTURE } from "@/components/erp/landed-parts"
 import { DearerOfReceipt } from "@/components/erp/sale-prices"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay, useMayWriteKind, useMayWriteOff } from "@/components/erp/use-may-write"
@@ -31,6 +32,7 @@ import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocu
 import { Button } from "@/components/ui/button"
 import { isForeign, signOf } from "@/lib/erp/currency"
 import { DOCUMENT_PAGES, documentDateText, paymentsOf, returnsOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
+import { LANDED_WAYS } from "@/lib/erp/landed"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -62,6 +64,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const returns = work.services || !commands.includes("write") ? [] : returnsOf(kind, card.id, card.currency).filter((one) => mayWrite(one.kind))
   /** «Списание НДС»: the VAT of this receipt the accountant decides not to take (card 040a, rule P-13). */
   const writesOff = kind === "receipt" && mayWriteOff && card.lines.some((line) => /[1-9]/.test(line.vat ?? ""))
+  /** Duty and carriage make its goods dearer (card 047k). */
+  const landed = kind === "receipt" && !work.services && mayWriteOff && card.lines.length > 0 ? LANDED_WAYS : []
   /** What has come needs labels (card 047e, rule B-616). */
   const labels = (kind === "receipt" || kind === "surplus") && !work.services && commands.includes("write") && card.lines.length > 0
   /** Of a contract in currency: what is owed in it and what the goods are worth in manats (card 047j). */
@@ -154,13 +158,14 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {wrote && <EntriesOfDocument id={card.id} version={card.updatedAt} />}
           <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
-          {(making.length > 0 || payments.length > 0 || returns.length > 0 || writesOff || labels) && posted && (
+          {(making.length > 0 || payments.length > 0 || returns.length > 0 || writesOff || labels || landed.length > 0) && posted && (
             <Block title={t("basedOn")} testId="based-on" className="@container">
               <div className="grid gap-2.5 @[34rem]:grid-cols-2">
                 {payments.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(one.kind === "cash_in" ? "make.paidCash" : one.kind === "bank_in" ? "make.paid" : "make.pay")} text={t("wholeInvoice")} href={one.href} testId={`based-on-${one.kind}`} />)}
                 {making.map((target) => <Tile key={target} picture={KIND_PICTURE[target]} name={t(`make.${target}`)} text={t("linesGo")} onPress={() => void basedOn(target)} testId={`based-on-${target}`} />)}
                 {returns.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(`make.${one.kind}`)} text={t(one.kind === "receipt_correction" ? "newPrice" : "howMuchBack")} href={one.href} testId={`based-on-${one.kind}`} />)}
                 {labels && <Tile picture="label" name={t("make.labels")} text={t("labelsText")} href={`${LABELS_PAGE}?document=${encodeURIComponent(card.id)}`} testId="based-on-labels" />}
+                {landed.map((way) => <Tile key={way} picture={WAY_PICTURE[way]} from="accounting" name={t(`make.landed_${way}`)} text={t("intoPrice")} href={newLandedAddress(way, card.legalEntityId, card.id)} testId={`based-on-landed-${way}`} />)}
                 {kind === "receipt" && <DearerOfReceipt itemIds={card.lines.map((line) => line.itemId)} />}
                 {writesOff && <Tile picture={KIND_PICTURE.vat_writeoff} name={t("make.vat_writeoff")} text={t("vatOff")} href={writeoffOf(card.id)} testId="based-on-vat_writeoff" />}
               </div>

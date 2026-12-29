@@ -91,11 +91,11 @@ export function withLate(lines: readonly OffsetLine[], late: readonly OffsetLine
 // The month in one line
 
 /** What the entries of 521.02 say of a month (rule I-01). `opening` and `closing` — what is owed to the budget; below zero the budget owes. */
-export interface MonthFigures { opening: string; /** Дт 217 / 211 — Кт 521.02. */ charged: string; /** Дт 521.02 — Кт 217 / 211: money given back to buyers. */ returned: string; /** Кт 241. */ taken: string; /** Out of the bank or the cash desk. */ paid: string; closing: string }
+export interface MonthFigures { opening: string; /** Дт 217 / 211 — Кт 521.02. */ charged: string; /** Дт 521.02 — Кт 217 / 211: money given back to buyers. */ returned: string; /** Кт 241. */ taken: string; /** Кт 241.05: paid at the border, off the month at once (card 047k); left out — there was none. */ border?: string; /** Out of the bank or the cash desk. */ paid: string; closing: string }
 /** The terms of «Осталось + Начислено − Зачитываем − Вы заплатили = К уплате». `pending` — of a document that is not posted; `other` — what was written by hand. */
 export function monthEquation(of: MonthFigures, pending = "0.00") {
-  const other = units(of.closing) - (units(of.opening) + units(of.charged) - units(of.returned) - units(of.taken) - units(of.paid))
-  return { opening: of.opening, charged: of.charged, returned: of.returned, taken: text(units(of.taken) + units(pending)), paid: of.paid, other: text(other), due: text(units(of.closing) - units(pending)) }
+  const other = units(of.closing) - (units(of.opening) + units(of.charged) - units(of.returned) - units(of.taken) - units(of.border ?? "0.00") - units(of.paid))
+  return { opening: of.opening, charged: of.charged, returned: of.returned, taken: text(units(of.taken) + units(pending)), border: of.border ?? "0.00", paid: of.paid, other: text(other), due: text(units(of.closing) - units(pending)) }
 }
 
 /**

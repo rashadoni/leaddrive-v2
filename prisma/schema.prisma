@@ -28231,6 +28231,25 @@ model ErpReportLine {
   @@map("erp_report_lines")
 }
 
+/// What was paid at the border or to a carrier for the goods of an invoice (ERP card 047k).
+model ErpLandedLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  /// duty | fee | transport | excise | other | vat | service
+  part           String
+  name           String   @default("")
+  percent        Decimal? @db.Decimal(9, 4)
+  amount         Decimal  @db.Decimal(18, 2)
+  vatRate        String   @default("none")
+  vat            Decimal  @default(0) @db.Decimal(18, 2)
+  /// sum | quantity
+  spread         String   @default("sum")
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_landed_lines")
+}
+
 /// How the thing wears out and whose expense that is, from a month on (ERP card 047h).
 model ErpAssetTerm {
   organizationId String
@@ -28843,6 +28862,8 @@ model ErpContract {
   without        Boolean  @default(false)
   /// Of a supplier abroad (card 047j): its documents, debts and payments are in it.
   currency       String   @default("AZN")
+  /// «Depozit» with the customs (card 047k): what is paid under it stands on 538.01.
+  customs        Boolean  @default(false)
   /// «Ödəniş müddəti təyin edilib» and its days (card 031, rule A-28a).
   dueSet         Boolean  @default(false)
   dueDays        Int      @default(0)

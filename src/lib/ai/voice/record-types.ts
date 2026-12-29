@@ -131,6 +131,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // A car, a machine, a laptop the company works with (ERP card 047h).
   "accounting/accountable/person/[id]": "pending",
   "accounting/currency/[id]": "pending",
+  "accounting/landed/[id]": "pending",
   "accounting/accountable/report/[id]": "pending",
   "accounting/assets/[id]": "pending",
   // A document of the bank or of the cash desk (ERP card 032).

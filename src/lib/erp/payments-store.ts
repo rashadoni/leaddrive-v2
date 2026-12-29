@@ -19,7 +19,9 @@ import type { Contract, ContractKind } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
-import type { BookKind, DocumentState } from "@/lib/erp/documents"
+import { LANDED_KIND, type BookKind, type DocumentState } from "@/lib/erp/documents"
+import { CUSTOMS_ACCOUNT } from "@/lib/erp/landed"
+import { customsContracts } from "@/lib/erp/landed-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { NO_MONEY, openVatOf, vatOfInvoices, type CashLine, type MoneyLines, type SettlementLine } from "@/lib/erp/money-books"
 import { cashItemOf, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
@@ -82,7 +84,7 @@ export async function settlementGlances(orgId: string, ids: readonly string[]): 
   return new Map(rows.map((row) => [row.id, {
     id: row.id, kind: row.kind as SettlementGlance["kind"], number: row.number, date: wallClock(row.date), incomingNumber: row.kind === "settlement" ? row.paperNumber : row.incomingNumber,
     // An invoice written before there was a term is to be paid on its own day.
-    dueDate: row.kind === "receipt" || row.kind === "sale" ? isoDay(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null,
+    dueDate: row.kind === "receipt" || row.kind === "sale" || row.kind === LANDED_KIND ? isoDay(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null,
   }]))
 }
 
@@ -232,12 +234,12 @@ export interface PaymentPlace {
  * program compares with nothing, and the account a claim stands on (rules D-19, D-19a).
  */
 export interface PaymentBasis {
-  documentId: string; kind: "receipt" | "sale" | "customer_return" | "supplier_return"; legalEntityId: string; counterpartyId: string; counterpartyName: string; total: string
+  documentId: string; kind: "receipt" | "sale" | "customer_return" | "supplier_return" | typeof LANDED_KIND; legalEntityId: string; counterpartyId: string; counterpartyName: string; total: string
   lines: { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; advanceAccount?: string }[]
 }
 export async function readPaymentBasis(orgId: string, documentId: string): Promise<PaymentBasis> {
   const head: { id: string; kind: string; state: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null; currency: string } | null = await prisma.erpDocument.findFirst({
-    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale", "customer_return", "supplier_return"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, currency: true },
+    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale", "customer_return", "supplier_return", LANDED_KIND] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true, currency: true },
   })
   if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   if (head.state !== "posted" || !head.counterpartyId) throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
@@ -245,7 +247,9 @@ export async function readPaymentBasis(orgId: string, documentId: string): Promi
   if (isForeign(head.currency)) throw new ErpRefusal("CONTRACT_CURRENCY", 409, { currency: head.currency })
   const [party, rows] = await Promise.all([
     prisma.company.findFirst({ where: { organizationId: orgId, id: head.counterpartyId }, select: { name: true } }) as Promise<{ name: string } | null>,
-    prisma.$queryRaw`
+    // Customs and a carrier's bill (card 047k) keep what is paid for them in lines of their own.
+    head.kind === LANDED_KIND ? prisma.$queryRaw`
+      SELECT "vatRate", SUM("amount")::text AS "amount", SUM("vat")::text AS "vat" FROM "erp_landed_lines" WHERE "organizationId" = ${orgId} AND "documentId" = ${documentId} GROUP BY 1 ORDER BY 3 DESC, 2 DESC` as Promise<{ vatRate: string; amount: string; vat: string }[]> : prisma.$queryRaw`
       SELECT "vatRate", SUM("total")::text AS "amount", SUM(ROUND("vat", 2))::text AS "vat" FROM "erp_document_lines"
        WHERE "organizationId" = ${orgId} AND "documentId" = ${documentId} GROUP BY 1 HAVING SUM("total") <> 0 ORDER BY SUM(ROUND("vat", 2)) DESC, SUM("total") DESC` as Promise<{ vatRate: string; amount: string; vat: string }[]>,
   ])
@@ -397,6 +401,9 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
     ...head, kind, id, date, amount: money(head.amount),
     lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId, settlementDocumentId: row.settlementDocumentId })),
   }
+  // What is between us and the customs stands on an account of its own, the debt and what lies ahead alike (card 047k, rule D-14.2).
+  const border = form.settles === "other" ? await customsContracts(tx, orgId, rows.map((row) => row.contractId)) : new Set<string>()
+  for (const line of asked.lines) if (line.contractId && border.has(line.contractId)) { line.debtAccount ??= CUSTOMS_ACCOUNT; line.advanceAccount ??= CUSTOMS_ACCOUNT }
   const mode = await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10))
   const invoices = [...new Set(repaid.flatMap((one) => one.documentId ?? []))]
   // Money for goods we returned stands on «Претензии», whether the payment was made from the return or found it by itself (rule D-19).
