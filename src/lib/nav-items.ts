@@ -487,6 +487,8 @@ export const navItems: NavItem[] = [
   { module: "warehouse", alsoModule: "manufacturing", href: "/warehouse/production", icon: Factory, tKey: "warehouseProduction", group: "Warehouse", permissionScope: "warehouse" },
   // «Что скоро закончится?» (ERP card 047c): what to order today, and the request to «Закупки».
   { module: "warehouse", href: "/warehouse/supply", icon: ShoppingBasket, tKey: "warehouseSupply", group: "Warehouse", permissionScope: "warehouse" },
+  // «Кому отложено?» (ERP card 047f): goods promised to customers.
+  { module: "warehouse", href: "/warehouse/reserved", icon: PackageCheck, tKey: "warehouseReserved", group: "Warehouse", permissionScope: "warehouse" },
   // «Этикетки» with barcodes (ERP card 047e): from a receipt or by name.
   { module: "warehouse", href: "/warehouse/labels", icon: ScanBarcode, tKey: "warehouseLabels", group: "Warehouse", permissionScope: "warehouse" },
   // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).

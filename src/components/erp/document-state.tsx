@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { FieldProblem } from "@/components/contracts/field-problem"
 import { advancesBody, useAhead } from "@/components/erp/document-advances"
 import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-accounts"
+import { readKeptRefusal, type KeptRefusal } from "@/components/erp/kept-refusal"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
@@ -150,6 +151,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const [tried, setTried] = useState(false)
   const [triedPosting, setTriedPosting] = useState(false)
   const [failed, setFailed] = useState("")
+  const [kept, setKept] = useState<KeptRefusal | null>(null)
   const [lineProblem, setLineProblem] = useState<{ line: number; field: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [warehouses, setWarehouses] = useState<(Entity & { responsible?: string | null })[]>([])
@@ -455,6 +457,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (problemFor(posting)) return null
     setBusy(true)
     setLineProblem(null)
+    setKept(null)
     try {
       if (keeping.current) await keeping.current
       const settled = await settleContract()
@@ -479,7 +482,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       } else if (error instanceof ErpError && error.code === "REQUIRED" && typeof error.more.field === "string") {
         setLineProblem({ line: 0, field: error.more.field })
       }
-      setFailed(problemText(error))
+      // Goods promised to somebody else (card 047f): said on a shelf of its own, with the ways on.
+      const promised = readKeptRefusal(error)
+      setKept(promised)
+      setFailed(promised ? "" : problemText(error))
       return null
     } finally {
       setBusy(false)
@@ -622,7 +628,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, addScanned, countItems, removeLine, priceAfter, takePicked, takeOpening,
-    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice, closed, reload: load, kept, setKept,
   }
 }
 export type DocumentWork = ReturnType<typeof useDocument>

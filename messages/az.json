@@ -824,7 +824,8 @@
     "accountingMonthOutput": "Ayın hər məhsulu neçəyə başa gəlib, baxın",
     "warehouseSupply": "Nəyi və nə qədər sifariş verməli, təchizata sorğu",
     "accountingWages": "Aylar üzrə işçilərə və dövlətə borc",
-    "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla"
+    "warehouseLabels": "Ştrixkodlu qiymət etiketləri, gələn maldan və ya adla",
+    "warehouseReserved": "Müştərilərə söz verilən mallar: kimə, nə qədər, hansı günə qədər"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1505,7 +1506,8 @@
     "accountingMonthOutput": "Sexin məhsullarının maya dəyəri",
     "warehouseSupply": "Nə qurtarır?",
     "accountingWages": "Əmək haqqı",
-    "warehouseLabels": "Etiketlər"
+    "warehouseLabels": "Etiketlər",
+    "warehouseReserved": "Kimə saxlanılıb?"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -35663,7 +35665,9 @@
       "bill_consent_answered": "Ödənişə razılıq və ya imtina",
       "erp_express_check_found": "Uçot yoxlaması yeni nəsə tapdı",
       "erp_express_check_missed": "Uçotun gecə yoxlaması keçmədi",
-      "erp_supply_order": "Mal sifariş olunmalıdır"
+      "erp_supply_order": "Mal sifariş olunmalıdır",
+      "erp_reserve_ends": "Saxlanılan malın vaxtı bitir",
+      "erp_reserve_released": "Saxladığım malı həmkarım buraxdı"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -44969,6 +44973,21 @@
           "text": "Çap edəndə proqram ona öz kodunuzu verir. Sonra skaner onu tanıyır."
         },
         "trouble": "Skaner oxumur? Böyük etiketi seçin: kiçikdə zolaqlar nazik olur. Printerin pəncərəsində ölçü 100 % qalsın."
+      },
+      "reserve": {
+        "one": {
+          "name": "Söz verdiniz? Malı saxlayın",
+          "text": "Sövdələşmədə, təklifdə və ya hesabda «Malı saxla» basın və günü seçin. Çatmayan mal gələndə özü bu müştəriyə qalır."
+        },
+        "two": {
+          "name": "Başqasına satılmır",
+          "text": "Həmkarınız satış yazanda proqram deyir: bu mal kimə saxlanılıb və neçəsi sərbəstdir."
+        },
+        "three": {
+          "name": "Vaxtı bitir",
+          "text": "Bir gün qalmış malı saxlayana xəbər gedir. Uzadın, satın və ya buraxın. Heç nə etməsəniz, mal özü sərbəst olur."
+        },
+        "trouble": "Mal lazımdır, amma başqasına saxlanılıb? «Sərbəst burax» basın: saxlayan bunu biləcək."
       }
     },
     "start": {
@@ -45549,6 +45568,10 @@
         "label": {
           "name": "Etiket çap et",
           "text": "Ad, qiymət, ştrixkod"
+        },
+        "reserve": {
+          "name": "Müştəri üçün saxla",
+          "text": "Söz verilən mal başqasına getmir"
         }
       }
     },
@@ -51500,7 +51523,8 @@
         "saved": "Yadda saxlanılıb",
         "held": "indi var",
         "orderAt": "sifariş vaxtı",
-        "fillTo": "bura qədər alırıq"
+        "fillTo": "bura qədər alırıq",
+        "promised": "Anbarda {held} var, onlardan {quantity} müştərilərə saxlanılıb: onları saymırıq."
       },
       "problems": {
         "days": "Günləri yazın, ən çoxu {max}",
@@ -51525,7 +51549,8 @@
           "supplier": "Təminat mənbəyi",
           "group": "Vəziyyət"
         }
-      }
+      },
+      "promised": "onlardan {quantity} müştərilərə saxlanılıb"
     },
     "wages": {
       "name": "Əmək haqqı",
@@ -51672,6 +51697,107 @@
       "taken": "Bu kod artıq başqa malındır: {name}",
       "makeOwn": "Öz kodunu yarat",
       "label": "Etiket çap et"
+    },
+    "reserve": {
+      "panel": "Anbar",
+      "name": "Kimə saxlanılıb?",
+      "none": "Heç kimə mal saxlanılmayıb",
+      "title": "{customers} müştəri üçün {amount} saxlanılıb",
+      "titlePlain": "{customers} müştəri üçün mal saxlanılıb",
+      "means": "Bu mallar anbardadır, amma başqasına satılmır. Vaxtı bitən mal özü sərbəst olur.",
+      "groups": {
+        "all": "hamısı",
+        "soon": "bu gün və ya sabah bitir",
+        "paid": "ödənilib, göndərmək olar",
+        "waits": "malı gözləyir"
+      },
+      "find": "Müştəri və ya mal",
+      "more": "Daha göstər",
+      "nothingHere": "Burada heç nə yoxdur",
+      "howMeans": "Sövdələşməni, təklifi və ya hesabı açın və «Malı saxla» basın. Satış yazarkən də olar: axırıncı addımda «Hələlik saxla».",
+      "bar": {
+        "mine": "bu müştəriyə",
+        "others": "başqasına",
+        "free": "sərbəst"
+      },
+      "days": "{days, plural, =7 {1 həftə} =14 {2 həftə} =30 {1 ay} other {# gün}}",
+      "untilDay": "son gün {day}",
+      "otherDay": "Başqa gün",
+      "howLong": "Neçə gün saxlayaq?",
+      "howLonger": "Nə vaxta qədər uzadaq?",
+      "howLongMeans": "Bu günə qədər başqası bu malı sata bilməyəcək. Sonra mal özü sərbəst olacaq.",
+      "problems": {
+        "UNTIL_WRONG": "Günü seçin.",
+        "UNTIL_PAST": "Bu gün artıq keçib.",
+        "UNTIL_FAR": "Şirkətdə ən çox {days} gün saxlamaq olar."
+      },
+      "lastDay": "bu gün bitir",
+      "lastTomorrow": "sabah bitir",
+      "left": "daha {days} gün",
+      "kinds": "{count} mal",
+      "keptTitle": "Saxlanılıb: {amount}, son gün {day}",
+      "nothingYet": "hələ mal gəlməyib",
+      "enoughTitle": "Hamısı anbarda var",
+      "shortTitle": "{all} maldan {count} mal çatmır",
+      "show": "Anbarda nə qədər var",
+      "hide": "Yığ",
+      "keep": "Malı saxla",
+      "sell": "Satış yaz",
+      "longer": "Uzat",
+      "letGo": "Sərbəst burax",
+      "notNow": "Lazım deyil",
+      "confirm": "Saxla: {amount}",
+      "confirmWait": "Gələndə saxla",
+      "confirmLonger": "{day} gününə qədər uzat",
+      "noCustomer": "Əvvəlcə müştəri şirkəti seçin: mal kimə saxlanılır?",
+      "needed": "lazımdır {amount}",
+      "missing": "{amount} çatmır",
+      "waiting": "{amount} gözləyir",
+      "enough": "çatır",
+      "keptTag": "saxlanılıb",
+      "comesItself": "Çatmayan mal gələndə özü bu müştəriyə saxlanılacaq.",
+      "shortMeans": "Hamısını saxlamaq olar: çatmayanı gələndə bu müştəriyə qalacaq.",
+      "order": "Sifariş et",
+      "done": {
+        "kept": "Mal saxlanıldı, son gün {day}",
+        "longer": "Uzadıldı, son gün {day}",
+        "free": "Mal sərbəstdir"
+      },
+      "source": {
+        "deal": "sövdələşmə: {label}",
+        "quote": "təklif {label}",
+        "invoice": "hesab {label}"
+      },
+      "paid": "ödənilib, göndərin",
+      "ofThem": "anbarda hələ {kept}",
+      "rules": {
+        "days": "Ən çox neçə gün saxlamaq olar?",
+        "daysMeans": "Hamı üçün bir qayda. Satıcı daha az seçə bilər.",
+        "save": "Yadda saxla",
+        "saved": "Yadda saxlanıldı",
+        "wrong": "1-dən {most}-ə qədər gün yazın.",
+        "paid": "Hesab ödəniləndə malı özü saxla",
+        "paidMeans": "Bundan sonra ödənilən hesabların malı düyməsiz saxlanılır."
+      },
+      "refused": {
+        "title": "{asked} satmaq olmaz: {held} başqa müştərilərə saxlanılıb",
+        "titleOther": "{asked} götürmək olmaz: {held} müştərilərə saxlanılıb",
+        "text": "{item}: anbarda {stock}, sərbəst {free}.",
+        "take": "Sərbəst olan {free} qalsın",
+        "letGo": "{customer} üçün saxlananı burax",
+        "told": "Saxlayan bunu biləcək: {author}.",
+        "row": "{customer}, son gün {day}"
+      },
+      "draft": {
+        "button": "Hələlik saxla",
+        "title": "Müştəri fikirləşir? Malı ona saxlayın",
+        "text": "Satış yazılmır, anbardan heç nə çıxmır."
+      },
+      "item": {
+        "title": "Saxlanılıb",
+        "free": "Sərbəst: {free}"
+      },
+      "freeOf": "sərbəst {free}, anbarda {stock}"
     }
   },
   "erpSettings": {
@@ -55852,7 +55978,17 @@
       "CODE_TAKEN": "Bu kod artıq başqa malındır.",
       "CODE_NOT_GOODS": "Bu kodun malı anbarda aparılmır.",
       "CODES_ENDED": "Öz kodlarınızın nömrələri bitib.",
-      "LABELS_TOO_MANY": "Bir dəfəyə ən çoxu 1000 etiket."
+      "LABELS_TOO_MANY": "Bir dəfəyə ən çoxu 1000 etiket.",
+      "KEPT_FOR_OTHERS": "Bu qədər sərbəst mal yoxdur: qalanı müştərilərə saxlanılıb.",
+      "KEPT_OF": "«{item}»: sərbəst {free}, qalanı saxlanılıb: {customers}. Sənəd keçirilmədi.",
+      "RESERVE_NO_CUSTOMER": "Əvvəlcə müştəri şirkəti seçin.",
+      "RESERVE_EMPTY": "Saxlanılacaq mal yoxdur.",
+      "RESERVE_AGAIN": "Bunu bu an həmkarınız da saxladı. Yenidən baxın.",
+      "RESERVE_GONE": "Bu mal artıq sərbəstdir.",
+      "SOURCE_NOT_FOUND": "Sənəd tapılmadı.",
+      "UNTIL_WRONG": "Günü seçin.",
+      "UNTIL_PAST": "Bu gün artıq keçib.",
+      "UNTIL_FAR": "Şirkətdə bu qədər uzun saxlamırlar."
     },
     "withCode": "Yaddaşa yazanda mala bu ştrixkod veriləcək: {code}"
   },

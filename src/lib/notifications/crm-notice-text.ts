@@ -1231,6 +1231,24 @@ export function supplyOrderNotice({ count, names }: { count: number; names: read
   })
 }
 
+/** Goods kept for customers end tomorrow or today (ERP card 047f): whoever promised them decides — a longer day, or free. */
+export function reserveEndsNotice({ customers, last }: { customers: readonly string[]; last: "today" | "tomorrow" }): NoticeText {
+  const list = customers.slice(0, 3).join(", "), rest = Math.max(0, customers.length - 3)
+  return say({
+    az: { title: last === "today" ? "Saxlanılan malın vaxtı bu gün bitir" : "Saxlanılan malın vaxtı sabah bitir", message: `${list}${rest ? ` və daha ${rest}` : ""}. Uzadın, yoxsa mal sərbəst olacaq.` },
+    ru: { title: last === "today" ? "Сегодня кончается срок отложенного товара" : "Завтра кончается срок отложенного товара", message: `${list}${rest ? ` и ещё ${rest}` : ""}. Продлите, или товар станет свободным.` },
+    en: { title: last === "today" ? "Goods kept for a customer are free after today" : "Goods kept for a customer are free after tomorrow", message: `${list}${rest ? ` and ${rest} more` : ""}. Keep them longer, or anybody may take them.` },
+  })
+}
+/** A colleague let the goods go (ERP card 047f): whoever promised them hears it at once. */
+export function reserveReleasedNotice({ who, customer }: { who: string; customer: string }): NoticeText {
+  return say({
+    az: { title: "Saxladığınız mal sərbəst buraxıldı", message: `${customer}. Buraxan: ${who}.` },
+    ru: { title: "Отложенный вами товар отпустили", message: `${customer}. Отпустил(а): ${who}.` },
+    en: { title: "The goods you kept were let go", message: `${customer}. By ${who}.` },
+  })
+}
+
 /** Monday's report on what was written about the brands. The letter is in the mail; the notice opens the same week. */
 export function socialWeeklyReportNotice(report: { period: string; total: number; bad: number }): NoticeText {
   const { period, total, bad } = report
