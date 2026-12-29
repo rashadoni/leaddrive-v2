@@ -66,9 +66,9 @@ export default {
       },
       {
         voice: v(
-          "Üç şeyi yadda saxlayın, onlar «Necə işləyir?» düyməsindədir. Heç kim öz sifarişini təsdiqləmir. Dollarla sifariş günün məzənnəsi ilə manata çevrilir və limitlə belə müqayisə olunur. Yeni qayda yeni sifarişlər üçündür: artıq təsdiqdə olanlar köhnə qayda ilə gedir.",
-          "Запомните три вещи, они под кнопкой «Как это работает?». Свой заказ никто не утверждает. Заказ в долларах пересчитывается в манаты по курсу дня и так сравнивается с лимитом. Новое правило — для новых заказов: те, что уже на утверждении, идут по прежнему.",
-          "Remember three things; they are under «How does it work?». Nobody approves their own order. An order in dollars is counted in manats at the rate of the day and compared with the limit that way. A new rule is for new orders: those already waiting go by the old one."),
+          "Üç şeyi yadda saxlayın, onlar «Necə işləyir?» düyməsindədir. Administratordan başqa heç kim öz sifarişini təsdiqləmir. Dollarla sifariş günün məzənnəsi ilə manata çevrilir və limitlə belə müqayisə olunur. Yeni qayda yeni sifarişlər üçündür: artıq təsdiqdə olanlar köhnə qayda ilə gedir.",
+          "Запомните три вещи, они под кнопкой «Как это работает?». Свой заказ не утверждает никто, кроме администратора. Заказ в долларах пересчитывается в манаты по курсу дня и так сравнивается с лимитом. Новое правило — для новых заказов: те, что уже на утверждении, идут по прежнему.",
+          "Remember three things; they are under «How does it work?». Nobody but an administrator approves their own order. An order in dollars is counted in manats at the rate of the day and compared with the limit that way. A new rule is for new orders: those already waiting go by the old one."),
         do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, D("limits-guide")); await h.holdUntil(0.24); await show(p, h, POINT(l, "own")); await h.holdUntil(0.4); await show(p, h, POINT(l, "sum")); await h.holdUntil(0.74); await show(p, h, POINT(l, "new")); },
       },
     ],
