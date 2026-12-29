@@ -846,7 +846,7 @@ export default {
         voice: v("Qalır imzanız. «İmzala» basırıq. Pəncərədəki kodu telefondakı ilə tutuşdurun. Eynidirsə, ikinci PİN kodunuzu telefonda yazın. Bu kod LeadDrive-a gəlmir. İmzadan sonra qaimə müştəriyə gedir.",
           "Осталась ваша подпись. Нажимаем «Подписать». Сравните код в окне с кодом в телефоне. Если они совпали, введите второй ПИН-код в телефоне. В LeadDrive этот код не попадает. После подписи накладная уходит клиенту.",
           "What is left is your signature. We press Sign. Compare the code in the window with the one in your phone. If they match, type your second PIN in the phone. That PIN never reaches LeadDrive. Once it is signed, the document goes to the customer."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, ".send-sign"); await waitFor(p, tid("portal-pin"), 8000); await h.moveTo([".card .status"]); await h.holdUntil(0.42); await h.moveTo([tid("portal-code")]); await h.holdUntil(0.58); await press(p, h, tid("portal-pin")); await waitFor(p, ".card .status.ok", 12000); await h.holdUntil(0.96); },
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, ".send-sign"); await waitFor(p, tid("portal-pin"), 8000); await h.moveTo([".card .status"]); await h.holdUntil(0.32); await h.moveTo([tid("portal-code")]); await h.holdUntil(0.44); await press(p, h, tid("portal-pin")); await waitFor(p, ".card .status.ok", 12000); await h.holdUntil(0.96); },
       },
       {
         route: () => sendPage, ready: tid("send-done"),
@@ -924,7 +924,7 @@ export default {
         voice: v("Filial açmaq və ya kredit götürmək istəyirsiniz? Əvvəlcə burada yoxlayın. Məbləği yazırsınız, proqram pulun buna çatıb-çatmayacağını deyir.",
           "Хотите открыть филиал или взять кредит? Сначала проверьте здесь. Вы пишете сумму, а программа говорит, выдержат ли это деньги.",
           "Want to open a branch or take a loan? Try it here first. You type the sum, and the program says whether the money will bear it."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo(["[data-choice='branch']"]); await h.holdUntil(0.46); await type(p, h, tid("plan-once"), "12000", 0.66); await show(p, h, tid("plan-headline")); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await h.holdUntil(0.08); await h.moveTo(["[data-choice='branch']"]); await h.holdUntil(0.26); await type(p, h, tid("plan-once"), "12000", 0.5); await show(p, h, tid("plan-headline")); await h.holdUntil(0.95); },
       },
       {
         route: "/finance/funds", ready: tid("funds-hero"),

@@ -188,8 +188,8 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
     async open() { await touch(page.locator("#ld-phone [data-app=time]")); await page.waitForTimeout(250); await homeScreen(false); await page.waitForTimeout(500) },
     /** A page a message leads to — the paper to sign — stands where the application was. */
     async browse(path) { await page.evaluate((path) => { document.querySelector("#ld-phone iframe").src = path }, path); await phone.noteAway(); await homeScreen(false); await page.waitForTimeout(900) },
-    /** What the next photo will be of (Route Field): a drawn picture beside field-phone/native.jsx. */
-    photo: (name) => page.frame("ld-phone").evaluate((picture) => { window.film.photo = picture }, `data:image/jpeg;base64,${readFileSync(new URL(`../field-phone/${name}.jpg`, import.meta.url)).toString("base64")}`),
+    /** What the next photo will be of: a drawn picture beside the native.jsx of this phone. */
+    photo: (name) => page.frame("ld-phone").evaluate((picture) => { window.film.photo = picture }, `data:image/jpeg;base64,${readFileSync(new URL(`${FIELD ? "../field-phone" : "."}/${name}.jpg`, import.meta.url)).toString("base64")}`),
     /** What the camera is held to: a picture with the code in it. */
     camera: (picture) => page.frame("ld-phone").evaluate((picture) => { window.film.qr = picture }, picture),
     // The day screen reads its queue again once a minute, or when the application comes to the front: a film has no minute to wait.

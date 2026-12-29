@@ -193,7 +193,7 @@ phone — photographs of the identity card, FİN, address, bank account — and 
 day (#2699). Main `f57fb76` built as 1074 (hosted Jest 340 suites, 3130 tests), published as `time-v1.0.0-1074`,
 permissions identical to 1073: the camera was there for the code at the door. The page was looked at in a browser and went
 the whole way against a test stand; on a phone NOT run, the owner was told so before «Давай, выпускай Time». The privacy
-policy names the new data since the same day; Google Play gets this version only after its «Data safety» form does.
+policy and the store's «Data safety» form name the new data since the same day; then the version went to Google's review.
 Evidence: `docs/evidence/time-public-release-1074.json`.
 
 ## Release 1073 — 2026-12-28

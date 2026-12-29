@@ -19,7 +19,7 @@
   "emulator": "NOT_RUN: the new page was looked at in a browser at the width of a phone, in az, ru and en, light and dark; the application's own code went the whole way against the CRM on a test stand, with an invented person",
   "physicalMaestro": "NOT_RUN",
   "physicalInPlaceUpgrade": "NOT_RUN_NO_DEVICE: no phone attached to the session; same package and signing key as 1073",
-  "googlePlay": "Not sent yet: the store's «Data safety» form has to name the address, the personal file and the bank account first",
+  "googlePlay": "Sent to Google's review on 2026-12-29 by run 52527288641, production, notes in az, en and ru; the «Data safety» form with the address, the personal file and the bank account went first (run 52527217366); the store showed 1073 before it",
   "publicationAuthorization": "Owner on 2026-12-29, after the picture and being told that the page was not opened on a real phone: «Давай, выпускай Time»",
   "tag": "time-v1.0.0-1074",
   "apkUrl": "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1074/leaddrive-time-1.0.0-1074.apk",
