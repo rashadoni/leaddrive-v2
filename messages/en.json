@@ -64779,6 +64779,7 @@
       "title": "How to install the extension",
       "close": "Close",
       "getFile": "Download the file",
+      "lesson": "Show it in a video",
       "renewTitle": "How to update the extension",
       "old": "A new version of the extension is out",
       "oldText": "You have {version}, the new one is {fresh}. It does not update itself: install the new one, it takes four steps.",

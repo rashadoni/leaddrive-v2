@@ -148,6 +148,14 @@ describe("the extension", () => {
     expect(at("install-get")!.getAttribute("href")).toBe("/downloads/leaddrive-e-qaime.zip")
     // Installed from a file: the folder has to stay where it was unpacked.
     expect(at("install-steps")!.textContent).toContain("silməyin")
+    // Chrome stops such an extension when its developer mode is off.
+    expect(at("install-steps")!.textContent).toContain("yanılı qalsın")
+    // The lesson about exactly these steps is one press away.
+    const opened = vi.fn((event: Event) => (event as CustomEvent<{ slug: string }>).detail.slug)
+    window.addEventListener("leaddrive:open-help-video", opened)
+    await click(at("install-lesson"))
+    window.removeEventListener("leaddrive:open-help-video", opened)
+    expect(opened.mock.results.map((one) => one.value)).toEqual(["finance-e-qaime-install"])
   })
   it("«Yenilə» opens the portal where it is installed, and the steps where it is not", async () => {
     const asked = vi.spyOn(window, "postMessage")
