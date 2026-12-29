@@ -7,6 +7,7 @@ import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { EDITABLE_STATUSES, CLOSED_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { ORDER_DETAIL_INCLUDE, isLate, orderLines, orderTotal, presentOrder, recordOrderEvent } from "@/lib/procurement/orders"
+import { fileCard } from "@/lib/procurement/inquiry/store"
 import { needsAnotherPerson } from "@/lib/procurement/approval"
 import { notifyProcurement } from "@/lib/procurement/notify"
 
@@ -27,7 +28,10 @@ export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, user
   const approvedBy = presented.approvals.filter((one) => one.status === "approved").map((one) => one.actedById)
   const anotherPerson = Boolean(step && userId && approvedBy.includes(userId)
     && needsAnotherPerson(step, order, { userId }, approvedBy, await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, role: true } })))
-  const data = { ...presented, late: isLate(order), people, anotherPerson }
+  // The link itself is asked for by a press: whoever holds it answers for the supplier.
+  const { supplierToken, ...shown } = presented
+  const files: { id: string; originalName: string; fileSize: number }[] = canSeeProcurementCosts(role) ? await prisma.procurementFile.findMany({ where: { organizationId: orgId, orderId: id }, orderBy: { createdAt: "asc" }, select: { id: true, originalName: true, fileSize: true } }) : []
+  const data = { ...shown, linked: Boolean(supplierToken), files: files.map(fileCard), late: isLate(order), people, anotherPerson }
   return NextResponse.json({ success: true, data: canSeeProcurementCosts(role) ? data : withoutPrices(data) })
 })
 
@@ -61,7 +65,7 @@ export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, us
 
   const order = await prisma.purchaseOrder.findFirst({
     where: { id, organizationId: orgId },
-    select: { id: true, seq: true, status: true, revision: true, expectedDeliveryAt: true, dealId: true, requestId: true, createdById: true, deal: { select: { assignedTo: true } }, request: { select: { requestedById: true } }, supplier: { select: { name: true } } },
+    select: { id: true, seq: true, status: true, revision: true, expectedDeliveryAt: true, dealId: true, requestId: true, createdById: true, supplierAnswer: true, supplierDay: true, deal: { select: { assignedTo: true } }, request: { select: { requestedById: true } }, supplier: { select: { name: true } } },
   })
   if (!order) return notFound()
   const status = order.status as PurchaseOrderStatus
@@ -97,7 +101,11 @@ export const PATCH = withRlsAuth("procurement", "write", async (req, { orgId, us
     const moved = await tx.purchaseOrder.updateMany({
       where: { id, organizationId: orgId, status: order.status, revision: order.revision },
       data: {
-        ...(input.supplierId ? { supplierId: input.supplierId, quoteId: null } : {}),
+        // Another supplier: the link of the former one opens nothing any more. An order rewritten is confirmed anew.
+        ...(input.supplierId ? { supplierId: input.supplierId, quoteId: null, supplierToken: null, supplierOpenedAt: null } : {}),
+        ...(editsDocument ? { supplierAnswer: null, supplierAnsweredAt: null, supplierDay: null, supplierNote: null, shippedAt: null } : {}),
+        // The day the supplier asked for is taken: it is agreed.
+        ...(newDate && order.supplierAnswer === "other_day" && order.supplierDay?.toISOString().slice(0, 10) === newDate.toISOString().slice(0, 10) ? { supplierAnswer: "confirmed", supplierDay: null } : {}),
         ...(input.currency ? { currency: input.currency } : {}),
         ...(input.note !== undefined ? { note: input.note || null } : {}),
         ...(stored ? { totalAmount: orderTotal(stored) } : {}),

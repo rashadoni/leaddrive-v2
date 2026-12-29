@@ -5864,6 +5864,12 @@ model Bill {
   /// Made by a monthly payment for one of its days (src/lib/finance/pay/monthly.ts).
   monthlyBillId   String?
   monthlyOn       DateTime? @db.Date
+  /// The supplier order it is for (src/lib/finance/order-bills.ts), and who let it be paid although the two do not agree, why and by how much.
+  purchaseOrderId String?
+  orderOkAt       DateTime?
+  orderOkBy       String?
+  orderOkReason   String?
+  orderOkExcess   Decimal?  @db.Decimal(18, 4)
 
   payments BillPayment[]
   files    BillFile[]
@@ -5874,6 +5880,7 @@ model Bill {
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([organizationId, vendorId])
+  @@index([organizationId, purchaseOrderId])
   @@map("bills")
 }
 
@@ -26916,6 +26923,7 @@ model ProcurementFile {
   requestId      String?
   inviteId       String?
   quoteId        String?
+  orderId        String?
   fileName       String   @unique
   originalName   String
   fileSize       Int
@@ -26927,6 +26935,7 @@ model ProcurementFile {
   @@index([organizationId, requestId])
   @@index([organizationId, inviteId])
   @@index([organizationId, quoteId])
+  @@index([organizationId, orderId])
   @@map("procurement_files")
 }
 
@@ -26972,6 +26981,15 @@ model PurchaseOrder {
   dealChangedAt      DateTime?
   note               String?
   cancelReason       String?
+  /// The supplier's own page of the order (`/supplier/order/<token>`) and what they said there: confirmed | other_day | refused.
+  supplierToken      String?          @unique
+  supplierOpenedAt   DateTime?
+  supplierAnswer     String?
+  supplierAnsweredAt DateTime?
+  supplierDay        DateTime?        @db.Date
+  supplierContact    String?
+  supplierNote       String?
+  shippedAt          DateTime?
   createdById        String?
   submittedAt        DateTime?
   approvedAt         DateTime?
@@ -27006,10 +27024,26 @@ model PurchaseOrderItem {
   unitPrice        Decimal              @db.Decimal(18, 4)
   total            Decimal              @db.Decimal(18, 4)
   receivedQuantity Decimal              @default(0) @db.Decimal(18, 4)
+  /// The item of the warehouse, and how much of `receivedQuantity` came by posted «Поступление» (lib/procurement/stock-receipt.ts).
+  productId        String?
+  stockQuantity    Decimal              @default(0) @db.Decimal(18, 4)
   sortOrder        Int                  @default(0)
 
   @@index([organizationId, orderId])
   @@map("purchase_order_items")
+}
+
+/// A «Поступление» made from a supplier order: posted, it marks what has arrived. The keys are in the migration.
+model PurchaseOrderReceipt {
+  organizationId String
+  documentId     String
+  orderId        String
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, documentId])
+  @@index([organizationId, orderId])
+  @@map("purchase_order_receipts")
 }
 
 model PurchaseOrderApprovalStep {

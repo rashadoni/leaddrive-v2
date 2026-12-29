@@ -4051,7 +4051,13 @@ has expired», и об этом не сказал никто: нашли слу�
   тест. Ссылку видит только тот, кто пишет закупки. Напоминания и конец срока — `runSupplierInquiries` на минутном тике.
 - **Сумма заказа для согласования — в валюте компании** (`approvalAmount`): курса нет — самая строгая полоса. Один человек не проходит два
   шага, пока есть кому пройти второй (`needsAnotherPerson`).
-- Стерегут `procurement-inquiries-postgres.test.ts` (гейт «Procurement database gate»), `supplier-offer-page-ui.test.tsx`.
+- **Заказ — товар — счёт** (этап 2). Поставщик отвечает на `/supplier/order/<токен>` (`procurement/order-link`); сменили поставщика — прежняя
+  ссылка закрыта. «Anbara qəbul et» делает черновик «Поступления» и связь `purchase_order_receipts`; отмечает заказ только проведение
+  (`syncOrderOfReceipt` в `postLocked`/`unpostLocked`), `stockQuantity` — часть, пришедшая документами. Счёт с `purchaseOrderId`
+  сверяет одна `checkBills` (`finance/order-check.ts`): счета считаются по порядку, поэтому из двух за одну поставку стоит второй.
+  **Новый путь оплаты счёта руками зовёт `refuseUnsettled`**; строка выписки не спрашивает: её деньги ушли. Дверь одна —
+  `finance/order-bills.ts`.
+- Стерегут `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
   (`invoices/board/kit` и `tasks/card/kit` — «CRM», из закупок их брать нельзя). Стережёт `purchase-request-card-ui.test.tsx`.

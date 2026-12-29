@@ -10,6 +10,9 @@ export interface OrderEvent { id: string; type: string; fromStatus: string | nul
 export interface OrderDetail {
   id: string; number: string; status: string; currency: string; totalAmount: string | null; revision: number
   createdAt: string; submittedAt: string | null; approvedAt: string | null; sentAt: string | null; receivedAt: string | null
+  /** What the supplier said at their own link (lib/procurement/order-link). */
+  supplierAnswer?: "confirmed" | "other_day" | "refused" | null; supplierAnsweredAt?: string | null; supplierOpenedAt?: string | null; supplierDay?: string | null; supplierContact?: string | null; supplierNote?: string | null; shippedAt?: string | null; linked?: boolean
+  files?: { id: string; name: string; size: number }[]
   expectedDeliveryAt: string | null; late: boolean; dealChangedAt: string | null; note: string | null; cancelReason: string | null; createdById: string | null
   supplier: { id: string; name: string; email: string | null; phone: string | null }
   /** This person approved an earlier step and somebody else can take this one. */
@@ -21,9 +24,9 @@ export interface OrderDetail {
   items: OrderItem[]; approvals: OrderStep[]; approvalHistory?: OrderStep[]; events: OrderEvent[]
 }
 
-export type OrderGroup = "draft" | "empty" | "changed" | "decide" | "waiting" | "rejected" | "approved" | "sent" | "in_production" | "in_transit" | "partial" | "late" | "received" | "cancelled"
-export type OrderAct = "submit" | "lines" | "seen" | "approve" | "reject" | "send" | "email" | "in_production" | "in_transit" | "receive" | "date" | "cancel"
-export interface OrderMay { purchase: boolean; prices: boolean; decide: boolean }
+export type OrderGroup = "draft" | "empty" | "changed" | "decide" | "waiting" | "rejected" | "approved" | "sent" | "in_production" | "in_transit" | "partial" | "late" | "other_day" | "refused" | "received" | "cancelled"
+export type OrderAct = "submit" | "lines" | "seen" | "approve" | "reject" | "send" | "email" | "in_production" | "in_transit" | "receive" | "stock" | "agree_day" | "date" | "cancel"
+export interface OrderMay { purchase: boolean; prices: boolean; decide: boolean; /** The goods go onto the warehouse by a document of their own. */ stock?: boolean }
 
 const at = (order: Pick<OrderDetail, "status">) => order.status as PurchaseOrderStatus
 export const isClosed = (order: Pick<OrderDetail, "status">) => CLOSED_STATUSES.includes(at(order))
@@ -34,6 +37,8 @@ export const dateNeedsReason = (order: Pick<OrderDetail, "status">) => ["sent", 
 
 /** How the order itself stands, whatever happened to the deal. */
 function ownGroup(order: OrderDetail, may: OrderMay): OrderGroup {
+  // The supplier waits for an answer: whoever talks to them sees it first.
+  if (may.purchase && !isClosed(order) && !order.shippedAt && order.status !== "partially_received" && (order.supplierAnswer === "refused" || order.supplierAnswer === "other_day")) return order.supplierAnswer
   // An order that is approved but not sent waits for us, not for the supplier: it is not «late» yet.
   if (order.late && order.status !== "approved") return "late"
   switch (order.status) {
@@ -50,7 +55,9 @@ export const orderGroup = (order: OrderDetail, may: OrderMay): OrderGroup => (or
 export function allowedActs(order: OrderDetail, may: OrderMay): Set<OrderAct> {
   const status = at(order), acts = new Set<OrderAct>()
   if (status === "pending_approval" && may.decide) acts.add("approve").add("reject")
+  if (may.stock && RECEIVABLE_STATUSES.includes(status)) acts.add("stock")
   if (!may.purchase) return acts
+  if (order.supplierAnswer === "other_day" && order.supplierDay && !isClosed(order)) acts.add("agree_day")
   if (order.dealChangedAt && !isClosed(order)) acts.add("seen")
   if (isEditable(order)) { if (order.totalAmount === null || Number(order.totalAmount) > 0) acts.add("submit"); if (may.prices) acts.add("lines") }
   if (status === "approved") acts.add("send")
@@ -65,13 +72,14 @@ export function allowedActs(order: OrderDetail, may: OrderMay): Set<OrderAct> {
 
 const FIRST: Record<OrderGroup, OrderAct[]> = {
   draft: ["submit"], empty: ["lines"], changed: ["seen"], decide: ["approve", "reject"], waiting: [], rejected: ["lines", "submit"], approved: ["send"],
-  sent: ["receive", "in_production", "in_transit"], in_production: ["receive", "in_transit"], in_transit: ["receive"], partial: ["receive", "date"], late: ["receive", "date"],
+  sent: ["stock", "receive", "in_production", "in_transit"], in_production: ["stock", "receive", "in_transit"], in_transit: ["stock", "receive"], partial: ["stock", "receive", "date"], late: ["stock", "receive", "date"],
+  other_day: ["agree_day", "date"], refused: ["cancel", "date"],
   received: [], cancelled: [],
 }
 /** The buttons of the band, the one to press now first. */
 export function bandActs(order: OrderDetail, may: OrderMay): OrderAct[] {
   const allowed = allowedActs(order, may), group = orderGroup(order, may)
-  return [...FIRST[group], ...(group === "changed" ? FIRST[ownGroup(order, may)] : [])].filter((act) => allowed.has(act))
+  return [...FIRST[group], ...(group === "changed" ? FIRST[ownGroup(order, may)] : [])].filter((act) => allowed.has(act) && !(act === "receive" && allowed.has("stock")))
 }
 
 export const dueOf = (item: Pick<OrderItem, "quantity" | "receivedQuantity">) => Math.max(0, Math.round((Number(item.quantity) - Number(item.receivedQuantity)) * 10_000) / 10_000)

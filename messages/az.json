@@ -12757,7 +12757,8 @@
       "ACCOUNT_IN_USE": "Bu hesab üzrə çıxarışlar və ya ödənişlər var, ona görə silinmir. «Bağla» düyməsi onu yeni ödənişlərdən gizlədir, tarixçə qalır.",
       "other": "Alınmadı. Bir az sonra yenidən yoxlayın.",
       "NEEDS_APPROVAL": "Bu məbləğə əvvəlcə razılıq lazımdır.",
-      "ACCOUNT_CURRENCY": "Bu hesab başqa valyutadadır."
+      "ACCOUNT_CURRENCY": "Bu hesab başqa valyutadadır.",
+      "ORDER_MISMATCH": "Faktura sifarişlə düz gəlmir. Aşağıda səbəbini yazın, sonra ödəyin."
     }
   },
   "dealsAnalytics": {
@@ -35891,7 +35892,11 @@
       "procurement_offer_changed": "Təchizatçı qiymətini dəyişdi",
       "procurement_offer_declined": "Təchizatçı iştirak etmir",
       "procurement_offer_all": "Bütün təchizatçılar cavab verdi",
-      "procurement_offer_ended": "Qiymət toplanması bitdi"
+      "procurement_offer_ended": "Qiymət toplanması bitdi",
+      "procurement_supplier_confirmed": "Təchizatçı sifarişi təsdiqlədi",
+      "procurement_supplier_other_day": "Təchizatçı başqa gün istəyir",
+      "procurement_supplier_refused": "Təchizatçı sifarişi yerinə yetirə bilmir",
+      "procurement_supplier_shipped": "Təchizatçı malı göndərdi"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -43722,7 +43727,9 @@
         "partial": "Hamısı gəlməyib",
         "late": "Təchizatçı gecikir",
         "received": "Hamısı gəlib",
-        "cancelled": "Sifariş ləğv edilib"
+        "cancelled": "Sifariş ləğv edilib",
+        "other_day": "Təchizatçı başqa gün istəyir",
+        "refused": "Təchizatçı bacarmır"
       },
       "text": {
         "draft": "Mövqeləri və qiymətləri yoxlayın, sonra təsdiqə göndərin.",
@@ -43740,7 +43747,9 @@
         "partial": "{all} mövqedən {count} tam gəlib. Qalanı gələndə onu da qəbul edin.",
         "late": "Müddət keçib, mal isə tam gəlməyib. Təchizatçıdan yeni tarixi öyrənin.",
         "received": "Sifariş tam qəbul edilib. Başqa heç nə etmək lazım deyil.",
-        "cancelled": "Təchizatçı bu sifariş üzrə heç nə gətirməyəcək."
+        "cancelled": "Təchizatçı bu sifariş üzrə heç nə gətirməyəcək.",
+        "other_day": "Gətirə bildiyi gün: {day}. {note}",
+        "refused": "Başqa təchizatçı seçin və ya bununla danışın."
       },
       "ownOrder": "Öz sifarişinizi başqa şəxs təsdiqləyir.",
       "request": "sorğu {number}",
@@ -43809,7 +43818,18 @@
         "over": "Qalan miqdardan artıq qəbul etmək olmaz.",
         "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
       },
-      "samePerson": "Siz bu sifarişdə artıq imza qoymusunuz. Növbəti addımı başqa əməkdaş təsdiqləyir."
+      "samePerson": "Siz bu sifarişdə artıq imza qoymusunuz. Növbəti addımı başqa əməkdaş təsdiqləyir.",
+      "toWarehouse": "Anbara qəbul et",
+      "agreeDay": "Bu günə razıyam",
+      "agreedNote": "Təchizatçının dediyi gün",
+      "receiptUndone": "Mədaxil geri götürüldü",
+      "supplier": {
+        "confirmed": "Təchizatçı təsdiq etdi",
+        "other_day": "Təchizatçı başqa gün istədi: {day}",
+        "refused": "Təchizatçı bacarmadığını yazdı",
+        "shipped": "Təchizatçı malı göndərdi",
+        "file": "Təchizatçı fayl əlavə etdi"
+      }
     },
     "orderDetail": {
       "sendTitle": "Təchizatçıya göndər",
@@ -44087,6 +44107,96 @@
         "REQUEST_NOT_OPEN": "Bu sorğu artıq bağlıdır.",
         "RIGHT": "Bunun üçün icazəniz yoxdur.",
         "FAILED": "Alınmadı. Yenidən cəhd edin."
+      }
+    },
+    "orderLink": {
+      "title": "Təchizatçının cavabı",
+      "opened": "Sifarişə baxıb: {when}",
+      "sent": "Link göndərilib, hələ açılmayıb",
+      "waitingText": "Linki göndərin: özü təsdiq edəcək, qeydiyyat lazım deyil.",
+      "agree": "Razıyam: {day}",
+      "copy": "Linki kopyala",
+      "copied": "Link kopyalandı",
+      "copyByHand": "Linki kopyalayın",
+      "failed": "Link alınmadı. Yenidən cəhd edin.",
+      "whatsapp": "Salam! {number} nömrəli sifarişimiz hazırdır. Zəhmət olmasa, baxıb təsdiq edin: {link}",
+      "state": {
+        "waiting": "Hələ cavab yoxdur",
+        "confirmed": "Təsdiq edib",
+        "other_day": "Başqa gün istəyir: {day}",
+        "refused": "Yerinə yetirə bilmir",
+        "shipped": "Mal yoldadır"
+      }
+    },
+    "orderPapers": {
+      "title": "Mal, faktura, ödəniş",
+      "arrived": "Gəlib",
+      "lines": "mövqe tam gəlib",
+      "ofSum": "Sifariş: {sum}",
+      "ofBilled": "Faktura: {sum}",
+      "billed": "Faktura gəlib",
+      "noBill": "Hələ yoxdur",
+      "noBillText": "Gələndə buradan əlavə edin",
+      "paid": "Ödənilib",
+      "agree": "Sifariş, mal və faktura düz gəlir",
+      "stoppedText": "Səbəb yazılanadək ödəniş gözləyir.",
+      "decide": "Bax və qərar ver",
+      "documents": "Anbar sənədləri",
+      "bills": "Fakturalar",
+      "likely": "Bu təchizatçının fakturaları. Bu sifarişə aiddir?",
+      "eqaime": "E-qaimə",
+      "written": "Ödənişlərdədir",
+      "take": "Ödənişə yaz",
+      "belongs": "Bu sifarişindir",
+      "tied": "Faktura sifarişə bağlandı",
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "toWarehouse": "Anbara qəbul et",
+      "addBill": "Faktura əlavə et",
+      "currencyText": "Sifariş xarici valyutadadır: malı «Anbar»da «Mədaxil»lə qəbul edin, burada isə gəldiyini qeyd edin.",
+      "problem": {
+        "early": "Faktura {number}: gələn maldan {sum} çoxdur",
+        "over": "Faktura {number}: sifarişdən {sum} çoxdur",
+        "currency": "Faktura {number} başqa valyutadadır",
+        "supplier": "Faktura {number} başqa təchizatçınındır"
+      },
+      "document": {
+        "draft": "hələ təsdiqlənməyib",
+        "posted": "anbardadır"
+      },
+      "bill": {
+        "paid": "ödənilib",
+        "stopped": "yoxlanılmalıdır",
+        "toPay": "ödəniləcək"
+      }
+    },
+    "toWarehouse": {
+      "title": "Nə gəlib?",
+      "warehouse": "Anbar",
+      "organization": "Təşkilat",
+      "due": "Gözlənilir: {count}",
+      "came": "Gəlib",
+      "notCame": "Gəlməyib",
+      "quantity": "Neçə gəlib",
+      "item": "Anbarda hansı maldır",
+      "pick": "Malı seçin",
+      "change": "dəyiş",
+      "nothing": "Belə mal tapılmadı",
+      "newItem": "Yeni mal yarat: {name}",
+      "unit": "Sifarişdə {order}, anbarda {item}: miqdarı anbarın vahidi ilə yazın.",
+      "needItem": "Bu malın anbarda hansı olduğunu seçin.",
+      "needQuantity": "Sıfırdan böyük miqdar yazın.",
+      "needLine": "Heç olmasa bir mövqe gəlməlidir.",
+      "draftText": "«Mədaxil» qaralaması açılacaq. Mal anbara siz «Keçir» basandan sonra düşür və sifarişdə özü qeyd olunur.",
+      "noWarehouse": "Əvvəlcə «Anbar» bölməsində anbar və təşkilat yaradın.",
+      "cancel": "Bağla",
+      "save": "Mədaxili hazırla",
+      "done": "Mədaxil hazırdır, yoxlayıb keçirin",
+      "refused": {
+        "CURRENCY": "Sifariş xarici valyutadadır.",
+        "STATUS": "Bu sifariş artıq mal qəbul etmir.",
+        "ITEM_NOT_FOUND": "Seçilən mal tapılmadı.",
+        "WAREHOUSE_OFF": "Anbar sənədi yaratmağa icazəniz yoxdur.",
+        "other": "Alınmadı. Yenidən cəhd edin."
       }
     }
   },
@@ -64266,7 +64376,8 @@
       "send": "Razılığa göndər",
       "back": "İmtinanı geri götür",
       "restore": "Siyahıya qaytar",
-      "call": "Zəng et"
+      "call": "Zəng et",
+      "checkOrder": "Sifarişlə yoxla"
     },
     "pay": {
       "from": "Hansı hesabdan?",
@@ -64603,7 +64714,40 @@
       "FILE_CONTENT": "Faylın içi onun növünə uyğun deyil.",
       "TOO_MANY_FILES": "Bir hesaba 10 fayldan çox əlavə etmək olmur.",
       "AI_UNAVAILABLE": "Da Vinci hazırda oxuya bilmir. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq.",
-      "NOTHING_READ": "Faylda hesab tapılmadı. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq."
+      "NOTHING_READ": "Faylda hesab tapılmadı. Xanaları özünüz doldurun, fayl yenə də əlavə olunacaq.",
+      "ORDER_MISMATCH": "Faktura sifarişlə düz gəlmir. Aşağıda səbəbini yazın, sonra ödəyin.",
+      "RECEIVED_BY_YOU": "Malı siz qəbul etmisiniz: icazəni başqa əməkdaş verir.",
+      "OTHER_SUPPLIER": "Bu sifariş başqa təchizatçınındır.",
+      "ORDER_NOT_FOUND": "Sifariş tapılmadı.",
+      "NOTHING_TO_ALLOW": "Artıq düz gəlir, ödəyə bilərsiniz."
+    },
+    "order": {
+      "title": "Sifariş",
+      "agree": "Sifariş, mal və faktura düz gəlir",
+      "waits": "Düz gəlmədiyi üçün ödəniş gözləyir. Təchizatçı ilə dəqiqləşdirin və ya səbəbini yazın.",
+      "pay": "Yenə də ödənilsin",
+      "why": "Niyə ödəmək olar?",
+      "own": "Və ya öz sözünüzlə",
+      "yes": "Ödəməyə icazə ver",
+      "allowed": "İcazə yazıldı, indi ödəmək olar",
+      "ordered": "Sifariş edilib",
+      "received": "Gəlib",
+      "billed": "Faktura yazılıb",
+      "for": "{number} sifarişi üçün",
+      "forText": "Sifariş {ordered}, gəlib {received}",
+      "problem": {
+        "early": "Faktura gələn maldan {sum} çoxdur",
+        "over": "Faktura sifarişdən {sum} çoxdur",
+        "currency": "Faktura sifarişdən başqa valyutadadır",
+        "supplier": "Faktura başqa təchizatçınındır"
+      },
+      "reason": {
+        "prepaid": "Qabaqcadan ödəniş razılaşdırılıb",
+        "arrived": "Mal gəlib, qeyd olunmayıb",
+        "extra": "Əlavə iş və ya mal",
+        "delivery": "Çatdırılma haqqı",
+        "agreed": "Rəhbərliklə razılaşdırılıb"
+      }
     }
   },
   "eqaimeSend": {

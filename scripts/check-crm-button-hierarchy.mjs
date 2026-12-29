@@ -14,6 +14,7 @@ const publicSurfaces = [
   'src/components/form-builder/public-form-widget.tsx',
   'src/components/cpq/quote-client-view.tsx',
   'src/components/procurement/supplier/supplier-offer.tsx',
+  'src/components/procurement/supplier/supplier-order.tsx',
   'src/components/procurement/supplier/kit.tsx',
   'src/components/invoices/public/',
   'src/components/ui/shimmer-button.tsx',

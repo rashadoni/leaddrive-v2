@@ -13,7 +13,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 
 /** Every migration of the module, oldest first: a new one is added here and is then in every gate. */
-export const PROCUREMENT_MIGRATIONS = ["20261222090000_procurement_core", "20261223090000_procurement_product_costs", "20270506090000_procurement_supplier_inquiries"]
+export const PROCUREMENT_MIGRATIONS = ["20261222090000_procurement_core", "20261223090000_procurement_product_costs", "20270506090000_procurement_supplier_inquiries", "20270507090000_procurement_order_links"]
 
 /** Named before anything of the app is imported: the client reads DATABASE_URL once. */
 export function scratchDatabase(prefix: string): { admin: string; name: string; url: string } | null {
@@ -55,8 +55,12 @@ export function buildDatabase(scratch: { admin: string; name: string; url: strin
   writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
   prismaCli(["db", "push", "--schema", file, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch.url })
   const extra = PROCUREMENT_MIGRATIONS.flatMap((name) => beyondTheSchema(readFileSync(path.join(ROOT, `prisma/migrations/${name}/migration.sql`), "utf8")))
+  // A check that a later migration takes back is not put on.
+  const all = PROCUREMENT_MIGRATIONS.map((name) => readFileSync(path.join(ROOT, `prisma/migrations/${name}/migration.sql`), "utf8")).join("\n")
+  const gone = [...all.matchAll(/DROP CONSTRAINT "([a-z_]+)"/g)].map((match) => match[1])
+  const standing = extra.filter((statement) => !gone.some((name) => statement.includes(`"${name}"`)))
   if (extra.length < 10) throw new Error("the migrations of the module gave no checks")
-  execute(scratch.url, extra.join("\n"))
+  execute(scratch.url, standing.join("\n"))
 }
 export const dropDatabase = (scratch: { admin: string; name: string }) => execute(scratch.admin, `DROP DATABASE IF EXISTS "${scratch.name}" WITH (FORCE)`)
 

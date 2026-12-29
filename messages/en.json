@@ -12761,7 +12761,8 @@
       "ACCOUNT_IN_USE": "This account has statements or payments, so it is not deleted. «Close» takes it out of new payments and keeps its history.",
       "other": "It did not work. Try again a little later.",
       "NEEDS_APPROVAL": "This sum needs a consent first.",
-      "ACCOUNT_CURRENCY": "This account keeps another currency."
+      "ACCOUNT_CURRENCY": "This account keeps another currency.",
+      "ORDER_MISMATCH": "The bill does not agree with its order. Write the reason below, then pay."
     }
   },
   "dealsAnalytics": {
@@ -35895,7 +35896,11 @@
       "procurement_offer_changed": "A supplier changed prices",
       "procurement_offer_declined": "A supplier does not take part",
       "procurement_offer_all": "Every supplier has answered",
-      "procurement_offer_ended": "The time for prices is over"
+      "procurement_offer_ended": "The time for prices is over",
+      "procurement_supplier_confirmed": "A supplier confirmed an order",
+      "procurement_supplier_other_day": "A supplier asks for another day",
+      "procurement_supplier_refused": "A supplier cannot fulfil an order",
+      "procurement_supplier_shipped": "A supplier shipped the goods"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -43726,7 +43731,9 @@
         "partial": "Not everything has arrived",
         "late": "The supplier is late",
         "received": "Everything has arrived",
-        "cancelled": "The order is cancelled"
+        "cancelled": "The order is cancelled",
+        "other_day": "The supplier asks for another day",
+        "refused": "The supplier cannot"
       },
       "text": {
         "draft": "Check the lines and prices, then send it for approval.",
@@ -43744,7 +43751,9 @@
         "partial": "{count} of {all} lines have arrived in full. Receive the rest when it comes.",
         "late": "The date has passed and not all goods are here. Ask the supplier for a new date.",
         "received": "The order is fully received. Nothing more to do.",
-        "cancelled": "The supplier will deliver nothing for it."
+        "cancelled": "The supplier will deliver nothing for it.",
+        "other_day": "Can deliver on {day}. {note}",
+        "refused": "Choose another supplier or talk it over with this one."
       },
       "ownOrder": "Your own order is approved by another person.",
       "request": "request {number}",
@@ -43813,7 +43822,18 @@
         "over": "No more than what is still due can be received.",
         "other": "Could not save. Try again."
       },
-      "samePerson": "You have already approved one step of this order. The next one is for another person."
+      "samePerson": "You have already approved one step of this order. The next one is for another person.",
+      "toWarehouse": "Receive onto the warehouse",
+      "agreeDay": "Agree to that day",
+      "agreedNote": "The day the supplier named",
+      "receiptUndone": "The warehouse receipt was taken back",
+      "supplier": {
+        "confirmed": "The supplier confirmed",
+        "other_day": "The supplier asked for another day: {day}",
+        "refused": "The supplier answered that they cannot",
+        "shipped": "The supplier shipped the goods",
+        "file": "The supplier attached a file"
+      }
     },
     "orderDetail": {
       "sendTitle": "Send to supplier",
@@ -44091,6 +44111,96 @@
         "REQUEST_NOT_OPEN": "This request is already closed.",
         "RIGHT": "You are not allowed to do this.",
         "FAILED": "It did not work. Try again."
+      }
+    },
+    "orderLink": {
+      "title": "The supplier's answer",
+      "opened": "Opened the order: {when}",
+      "sent": "The link is sent, not opened yet",
+      "waitingText": "Send the link: they confirm it themselves, no registration.",
+      "agree": "Agree: {day}",
+      "copy": "Copy the link",
+      "copied": "The link is copied",
+      "copyByHand": "Copy the link",
+      "failed": "No link came. Try again.",
+      "whatsapp": "Hello! Our order {number} is ready. Please look at it and confirm: {link}",
+      "state": {
+        "waiting": "No answer yet",
+        "confirmed": "Confirmed",
+        "other_day": "Asks for another day: {day}",
+        "refused": "Cannot fulfil it",
+        "shipped": "The goods are on the way"
+      }
+    },
+    "orderPapers": {
+      "title": "Goods, bill, payment",
+      "arrived": "Arrived",
+      "lines": "lines are fully in",
+      "ofSum": "Ordered: {sum}",
+      "ofBilled": "Billed: {sum}",
+      "billed": "Billed",
+      "noBill": "Not yet",
+      "noBillText": "Add it from here when it comes",
+      "paid": "Paid",
+      "agree": "The order, the goods and the bill agree",
+      "stoppedText": "The payment waits until a reason is given.",
+      "decide": "Look and decide",
+      "documents": "Warehouse documents",
+      "bills": "Bills",
+      "likely": "Bills of this supplier. Are they for this order?",
+      "eqaime": "E-qaimə",
+      "written": "Already in payments",
+      "take": "To payments",
+      "belongs": "It is for this order",
+      "tied": "The bill is tied to the order",
+      "failed": "It did not work. Try again.",
+      "toWarehouse": "Receive onto the warehouse",
+      "addBill": "Add a bill",
+      "currencyText": "The order is in a foreign currency: receive the goods in «Warehouse», and mark here that they arrived.",
+      "problem": {
+        "early": "Bill {number}: {sum} more than has arrived",
+        "over": "Bill {number}: {sum} more than was ordered",
+        "currency": "Bill {number} is in another currency",
+        "supplier": "Bill {number} is another supplier's"
+      },
+      "document": {
+        "draft": "not posted yet",
+        "posted": "on the warehouse"
+      },
+      "bill": {
+        "paid": "paid",
+        "stopped": "to be checked",
+        "toPay": "to be paid"
+      }
+    },
+    "toWarehouse": {
+      "title": "What has arrived?",
+      "warehouse": "Warehouse",
+      "organization": "Organization",
+      "due": "Due: {count}",
+      "came": "It came",
+      "notCame": "Did not come",
+      "quantity": "How many came",
+      "item": "Which item of the warehouse",
+      "pick": "Choose the item",
+      "change": "change",
+      "nothing": "No such item",
+      "newItem": "Create the item: {name}",
+      "unit": "The order says {order}, the warehouse {item}: write the quantity in the warehouse's unit.",
+      "needItem": "Choose which item of the warehouse it is.",
+      "needQuantity": "Write a quantity above zero.",
+      "needLine": "At least one line has to come.",
+      "draftText": "A draft receipt opens. The goods are on the warehouse once you post it, and the order is marked by itself.",
+      "noWarehouse": "First set up a warehouse and an organization in «Warehouse».",
+      "cancel": "Close",
+      "save": "Prepare the receipt",
+      "done": "The receipt is ready: check it and post it",
+      "refused": {
+        "CURRENCY": "The order is in a foreign currency.",
+        "STATUS": "This order takes no more goods.",
+        "ITEM_NOT_FOUND": "The chosen item is gone.",
+        "WAREHOUSE_OFF": "You may not write warehouse documents.",
+        "other": "It did not work. Try again."
       }
     }
   },
@@ -64270,7 +64380,8 @@
       "send": "Send for consent",
       "back": "Take the refusal back",
       "restore": "Put back in the list",
-      "call": "Call"
+      "call": "Call",
+      "checkOrder": "Check against the order"
     },
     "pay": {
       "from": "From which account?",
@@ -64607,7 +64718,40 @@
       "FILE_CONTENT": "The file is not what its name says.",
       "TOO_MANY_FILES": "A bill can have no more than 10 files.",
       "AI_UNAVAILABLE": "Da Vinci cannot read it now. Fill in the fields yourself, the file is attached all the same.",
-      "NOTHING_READ": "No bill was found in the file. Fill in the fields yourself, the file is attached all the same."
+      "NOTHING_READ": "No bill was found in the file. Fill in the fields yourself, the file is attached all the same.",
+      "ORDER_MISMATCH": "The bill does not agree with its order. Write the reason below, then pay.",
+      "RECEIVED_BY_YOU": "You took the goods in: another person allows it.",
+      "OTHER_SUPPLIER": "This order is another supplier's.",
+      "ORDER_NOT_FOUND": "The order is not found.",
+      "NOTHING_TO_ALLOW": "It agrees now, you can pay."
+    },
+    "order": {
+      "title": "Order",
+      "agree": "The order, the goods and the bill agree",
+      "waits": "They do not agree, so the payment waits. Clear it up with the supplier or write the reason.",
+      "pay": "Pay it all the same",
+      "why": "Why may it be paid?",
+      "own": "Or in your own words",
+      "yes": "Allow the payment",
+      "allowed": "The word is kept, it can be paid now",
+      "ordered": "Ordered",
+      "received": "Arrived",
+      "billed": "Billed",
+      "for": "For order {number}",
+      "forText": "Ordered {ordered}, arrived {received}",
+      "problem": {
+        "early": "The bill is {sum} more than has arrived",
+        "over": "The bill is {sum} more than was ordered",
+        "currency": "The bill is in another currency than the order",
+        "supplier": "The bill is another supplier's"
+      },
+      "reason": {
+        "prepaid": "A prepayment is agreed",
+        "arrived": "The goods came, not marked yet",
+        "extra": "Extra work or goods",
+        "delivery": "Delivery",
+        "agreed": "Agreed with the management"
+      }
     }
   },
   "eqaimeSend": {

@@ -125,6 +125,8 @@ export function OrderHistory({ order }: { order: OrderDetail }) {
     if (event.type === "approval") return { what: t(data.decision === "reject" ? "stepRejected" : "stepApproved", { n: Number(data.stepNo ?? 0) }), more: word("comment") }
     if (event.type === "emailed") return { what: t(data.ok === false ? "mailFailed" : "mailSent"), more: word("to") }
     if (event.type === "delivery_date") return { what: word("to") ? t("newDate", { day: day(word("to")) }) : t("dateGone"), more: word("note") }
+    if (event.type.startsWith("supplier_")) return { what: t.has(`supplier.${event.type.slice(9)}`) ? t(`supplier.${event.type.slice(9) as "confirmed" | "other_day" | "refused" | "shipped" | "file"}`, { day: word("to") ? day(word("to")) : "" }) : event.type, more: [word("contact"), word("note") ?? word("name")].filter(Boolean).join(": ") || undefined }
+    if (event.type === "receipt_undone") return { what: t("receiptUndone") }
     if (event.type === "receipt") {
       const items = Array.isArray(data.items) ? data.items as { itemId: string; quantity: number }[] : []
       const came = items.flatMap((one) => { const item = names.get(one.itemId); return item ? [`${item.name}: ${formatQuantity(one.quantity, locale)}${item.unit ? ` ${item.unit}` : ""}`] : [] })

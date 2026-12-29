@@ -618,6 +618,7 @@ BEGIN
     'purchase_order_approval_steps',
     'purchase_order_events',
     'purchase_order_items',
+    'purchase_order_receipts',
     'purchase_orders',
     'purchase_request_items',
     'purchase_requests',

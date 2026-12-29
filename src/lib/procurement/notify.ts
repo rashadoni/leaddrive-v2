@@ -25,6 +25,8 @@ export type ProcurementEvent =
   | { kind: "order.cancelled"; number: string; supplier: string }
   | { kind: "offer.received" | "offer.changed" | "offer.declined"; number: string; supplier: string }
   | { kind: "offer.all" | "offer.ended"; number: string; answered: number; asked: number }
+  | { kind: "supplier.confirmed" | "supplier.refused" | "supplier.shipped"; number: string; supplier: string; note?: string | null }
+  | { kind: "supplier.other_day"; number: string; supplier: string; date: string }
   | { kind: "deal.changed"; number: string; deal: string; change: string }
 
 const STATUS_WORDS: Record<Lang, Record<"in_production" | "in_transit", string>> = {
@@ -70,6 +72,14 @@ function words(lang: Lang, event: ProcurementEvent): { title: string; message: s
       return { type: "success", title: pick(`Все поставщики ответили: ${event.number}`, `Bütün təchizatçılar cavab verdi: ${event.number}`, `Every supplier has answered: ${event.number}`), message: pick(`Цены прислали: ${event.answered} из ${event.asked}`, `Qiymət göndərən: ${event.asked} təchizatçıdan ${event.answered}`, `Prices from ${event.answered} of ${event.asked}`) }
     case "offer.ended":
       return { type: "info", title: pick(`Сбор цен закончен: ${event.number}`, `Qiymət toplanması bitdi: ${event.number}`, `The time for prices is over: ${event.number}`), message: pick(`Ответили: ${event.answered} из ${event.asked}`, `Cavab verən: ${event.asked} təchizatçıdan ${event.answered}`, `Answered: ${event.answered} of ${event.asked}`) }
+    case "supplier.confirmed":
+      return { type: "success", title: pick(`${event.supplier} подтвердил заказ ${event.number}`, `${event.supplier} ${event.number} sifarişini təsdiqlədi`, `${event.supplier} confirmed order ${event.number}`), message: event.note ?? pick("Привезёт к названному дню", "Deyilən günə gətirəcək", "Will deliver by the named day") }
+    case "supplier.other_day":
+      return { type: "warning", title: pick(`${event.supplier} просит другой день: ${event.date}`, `${event.supplier} başqa gün istəyir: ${event.date}`, `${event.supplier} asks for another day: ${event.date}`), message: pick(`Заказ ${event.number}: согласитесь или договоритесь`, `${event.number} sifarişi: razılaşın və ya danışın`, `Order ${event.number}: agree or talk it over`) }
+    case "supplier.refused":
+      return { type: "warning", title: pick(`${event.supplier} не может выполнить заказ ${event.number}`, `${event.supplier} ${event.number} sifarişini yerinə yetirə bilmir`, `${event.supplier} cannot fulfil order ${event.number}`), message: event.note ?? pick("Выберите другого поставщика", "Başqa təchizatçı seçin", "Choose another supplier") }
+    case "supplier.shipped":
+      return { type: "info", title: pick(`${event.supplier} отгрузил заказ ${event.number}`, `${event.supplier} ${event.number} sifarişini göndərdi`, `${event.supplier} shipped order ${event.number}`), message: event.note ?? pick("Товар в пути", "Mal yoldadır", "The goods are on the way") }
     case "deal.changed":
       return { type: "warning", title: pick(`Сделка изменилась — проверьте ${event.number}`, `Sövdələşmə dəyişdi — ${event.number} yoxlayın`, `The deal changed — check ${event.number}`), message: `${event.deal}: ${event.change}` }
   }

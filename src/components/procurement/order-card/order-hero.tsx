@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { CalendarClock, Check, Factory, Loader2, Mail, PackageCheck, Pencil, Send, ThumbsDown, ThumbsUp, Truck } from "lucide-react"
+import { Ban, CalendarCheck, CalendarClock, Check, Factory, Loader2, Mail, PackageCheck, Pencil, Send, ThumbsDown, ThumbsUp, Truck } from "lucide-react"
 import { dayInputValue } from "@/components/procurement/format"
 import { HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
 import { RecordWay } from "@/components/record-card/way"
@@ -57,6 +57,8 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
     : group === "decide" ? (total ? t("text.decide", { sum: total }) : t("text.decidePlain"))
     : group === "rejected" && refused?.comment ? t("text.rejectedBy", { who: (refused.actedById && order.people?.[refused.actedById]) || approver(refused), reason: refused.comment })
     : group === "cancelled" && order.cancelReason ? order.cancelReason
+    : group === "other_day" ? t("text.other_day", { day: day(order.supplierDay ?? null), note: order.supplierNote ? `«${order.supplierNote}»` : "" })
+    : group === "refused" ? (order.supplierNote ? `«${order.supplierNote}»` : t("text.refused"))
     : group === "partial" ? t("text.partial", { count: got, all: order.items.length })
     : t(`text.${group}`)
 
@@ -71,12 +73,14 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
     in_production: { icon: <Factory aria-hidden />, label: t("making") },
     in_transit: { icon: <Truck aria-hidden />, label: t("onTheWay") },
     receive: { icon: <PackageCheck aria-hidden />, label: td("receive") },
+    stock: { icon: <PackageCheck aria-hidden />, label: t("toWarehouse") },
+    agree_day: { icon: <CalendarCheck aria-hidden />, label: t("agreeDay") },
     date: { icon: <CalendarClock aria-hidden />, label: td("changeDate") },
-    cancel: { icon: null, label: td("cancelOrder") },
+    cancel: { icon: <Ban aria-hidden />, label: td("cancelOrder") },
   }
   const buttons = bandActs(order, may).map((act, index) => (
     <button
-      key={act} type="button" data-testid={`order-act-${act}`} disabled={busy} onClick={() => (act === "reject" || act === "date" ? onAsk(act) : onAct(act))}
+      key={act} type="button" data-testid={`order-act-${act}`} disabled={busy} onClick={() => (act === "reject" || act === "date" || act === "cancel" ? onAsk(act) : onAct(act))}
       className={index === 0 ? cn(LIGHT, "max-w-full max-[480px]:w-full") : cn(QUIET, "max-[480px]:flex-1 max-[480px]:px-2")}
     >{LOOK[act].icon}<span>{LOOK[act].label}</span></button>
   ))
@@ -118,7 +122,7 @@ export function OrderHero({ order, may, me, busy, asking, onAsk, onYes, onAct, a
               </div>
             </form>
           ) : <>
-            <p className={cn("mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]", ["late", "changed", "rejected"].includes(group) && "text-[#ffb3a8]")} data-testid="order-state">{t(`state.${group}`)}</p>
+            <p className={cn("mt-2 text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]", ["late", "changed", "rejected", "refused", "other_day"].includes(group) && "text-[#ffb3a8]")} data-testid="order-state">{t(`state.${group}`)}</p>
             <p className="max-w-[60ch] text-[#dcc9ba] [overflow-wrap:anywhere]" data-testid="order-sub">{sub}</p>
             {order.dealChangedAt && group !== "changed" && !closed && <p className="font-semibold text-[#ffb3a8]" data-testid="order-deal-changed">{tc("dealChanged")}</p>}
             {buttons.length > 0 && <div className="mt-2 flex flex-wrap gap-2.5">{buttons}</div>}
