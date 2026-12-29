@@ -388,7 +388,7 @@ jobs:
               case "$more" in
                 "") ;;
                 workshop|made) node scripts/help-video/workshop-film-seed.mjs "$SITE" "$more" ;;
-                shelf|kept|dearer) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more" ;;
+                shelf|kept|dearer|buying) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more" ;;
                 eqaime|eqsend|whatsapp|funds|monthly|reconcile) node scripts/help-video/finance-more-film-seed.mjs "$SITE" "$more" ;;
                 *) node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more" ;;
               esac

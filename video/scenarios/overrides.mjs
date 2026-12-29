@@ -65,6 +65,7 @@ import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
 import kpiArena from "./kpi-arena.mjs";
 import recordCards from "./record-cards.mjs";
+import suppliers from "./suppliers.mjs";
 import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
@@ -1052,6 +1053,7 @@ export default {
   ...analytics,
   ...kpiArena,
   ...recordCards,
+  ...suppliers,
   ...serviceDesk,
   ...socialMonitoring,
   boards: {
