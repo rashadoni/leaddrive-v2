@@ -5,7 +5,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { procurementNumber } from "@/lib/procurement/numbering"
-import { approversFor, mayActOnStep, readApprovalRules } from "@/lib/procurement/approval"
+import { approvalAmount } from "@/lib/procurement/approval-amount"
+import { approversFor, mayActOnStep, needsAnotherPerson, readApprovalRules } from "@/lib/procurement/approval"
 import { CANCELLABLE_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, conflict, money, notFound, readJsonBody } from "@/lib/procurement/access"
 import { recordOrderEvent } from "@/lib/procurement/orders"
@@ -80,6 +81,10 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
 
   const settings = (await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }))?.settings
 
+  // Read before the transaction: the rate of a foreign currency may have to be asked of the bank.
+  const priced = action === "submit" ? await prisma.purchaseOrder.findFirst({ where: { id, organizationId: orgId }, select: { totalAmount: true, currency: true } }) : null
+  const bandAmount = priced ? await approvalAmount(orgId, money(priced.totalAmount), priced.currency) : null
+
   const outcome: Outcome = await prisma.$transaction(async (tx): Promise<Outcome> => {
     const order = await lockOrder(tx, orgId, id)
     if (!order) return { ok: false, response: notFound() }
@@ -98,10 +103,12 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
       case "submit": {
         if (!EDITABLE_STATUSES.includes(status)) return bad(`A ${status} order is not submitted`)
         if (money(order.totalAmount) <= 0) return bad("An order without a total is not submitted", "EMPTY_ORDER")
+        // The band was chosen by the sum read above: an order edited in between is sent again.
+        if (!priced || money(priced.totalAmount) !== money(order.totalAmount)) return bad("The order changed meanwhile", "STALE")
         // A chain already built for this revision (a rejected one) means a new revision.
         const existing = await tx.purchaseOrderApprovalStep.count({ where: { orderId: id, revision: order.revision } })
         const revision = existing > 0 ? order.revision + 1 : order.revision
-        const approvers = approversFor(money(order.totalAmount), readApprovalRules(settings))
+        const approvers = approversFor(bandAmount, readApprovalRules(settings))
         await tx.purchaseOrderApprovalStep.createMany({
           data: approvers.map((approver, index) => ({
             organizationId: orgId, orderId: id, revision, stepNo: index + 1,
@@ -122,6 +129,12 @@ export const POST = withRlsAuth("procurement", "read", async (req, auth, { param
         if (!current) return bad("No step is waiting", "NO_PENDING_STEP")
         if (!mayActOnStep(current, order, { userId, role })) {
           return { ok: false, response: NextResponse.json({ error: "This step is not yours to decide", code: "NOT_YOUR_STEP" }, { status: 403 }) }
+        }
+        if (action === "approve") {
+          const people = await tx.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, role: true } })
+          if (needsAnotherPerson(current, order, { userId }, steps.filter((step) => step.status === "approved").map((step) => step.actedById), people)) {
+            return { ok: false, response: NextResponse.json({ error: "Another person decides this step", code: "SAME_PERSON" }, { status: 403 }) }
+          }
         }
         const acted = await tx.purchaseOrderApprovalStep.updateMany({
           where: { id: current.id, status: "pending" },

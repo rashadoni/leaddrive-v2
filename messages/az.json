@@ -35888,7 +35888,12 @@
       "erp_supply_order": "Mal sifariş olunmalıdır",
       "erp_reserve_ends": "Saxlanılan malın vaxtı bitir",
       "erp_reserve_released": "Saxladığım malı həmkarım buraxdı",
-      "mtm_attendanceFile_answered": "Kadr uçotu: əməkdaş məlumatlarını göndərib"
+      "mtm_attendanceFile_answered": "Kadr uçotu: əməkdaş məlumatlarını göndərib",
+      "procurement_offer_received": "Təchizatçı qiymətini göndərdi",
+      "procurement_offer_changed": "Təchizatçı qiymətini dəyişdi",
+      "procurement_offer_declined": "Təchizatçı iştirak etmir",
+      "procurement_offer_all": "Bütün təchizatçılar cavab verdi",
+      "procurement_offer_ended": "Qiymət toplanması bitdi"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -43488,7 +43493,27 @@
       "inactiveTab": "Qeyri-aktiv",
       "allTab": "Hamısı",
       "count": "{count, plural, one {# təchizatçı} other {# təchizatçı}}",
-      "open": "Kartı aç"
+      "open": "Kartı aç",
+      "voenHint": "10 rəqəmi yazın: ad, rəhbər, şəhər və ünvan vergi reyestrindən özü yazılacaq. Xarici şirkətdirsə, boş buraxın.",
+      "voenShort": "VÖEN 10 rəqəmdir, sizdə {count} rəqəm var. Düzəldin və ya boş buraxın.",
+      "asking": "Vergi reyestrində axtarılır…",
+      "filled": "Vergi reyestrindən yazıldı. Yoxlayın və qalanını əlavə edin.",
+      "inactiveNote": "Bu şirkət vergi reyestrində aktiv deyil. Alış etməzdən əvvəl özündən soruşun.",
+      "works": "Aktiv",
+      "worksNot": "Aktiv deyil",
+      "vatPayer": "ƏDV ödəyicisi",
+      "vatPayerNot": "ƏDV ödəyicisi deyil",
+      "fromRegistry": "reyestrdən",
+      "notFound": "Reyestrdə bu VÖEN ilə şirkət yoxdur. Rəqəmləri yoxlayın. Fərdi sahibkardırsa, məlumatı özünüz yazın.",
+      "unavailable": "Vergi reyestri indi cavab vermir. Məlumatı özünüz yazın və ya yenidən yoxlayın.",
+      "tryAgain": "Yenidən yoxla",
+      "knownSupplier": "{quoted, select, yes {{name}} other {«{name}»}} artıq təchizatçılarınızdadır.",
+      "knownSupplierInactive": "{quoted, select, yes {{name}} other {«{name}»}} artıq təchizatçılarınızdadır, amma qeyri-aktivdir.",
+      "knownHint": "İkinci kart açsanız, bu şirkətdən alışlar iki karta bölünəcək.",
+      "openKnown": "Kartını aç",
+      "addAnyway": "Yenə də ikinci kart aç",
+      "more": "Sayt və qeyd əlavə et",
+      "knownCompany": "{quoted, select, yes {{name}} other {«{name}»}} şirkətlər siyahınızda da var. Təchizatçı kimi ayrıca kartı olacaq."
     },
     "common": {
       "requestStatus": {
@@ -43584,20 +43609,22 @@
         "late": "Təchizatçı gecikir",
         "received": "Hamısı gəlib",
         "closed": "Sorğu bağlanıb",
-        "cancelled": "Sorğu ləğv edilib"
+        "cancelled": "Sorğu ləğv edilib",
+        "asked": "Qiymətlər gözlənilir"
       },
       "text": {
         "draft": "Mövqeləri və tarixi yoxlayın, sonra təchizata göndərin.",
         "changed": "Sorğu göndəriləndən sonra sövdələşmədə mal və ya miqdar dəyişib. Mövqeləri təchizatçı ilə dəqiqləşdirin.",
-        "submitted": "Sorğunu işə götürün və ya dərhal ilk qiyməti yazın.",
+        "submitted": "Sorğunu işə götürün və ya dərhal təchizatçılardan qiymət istəyin.",
         "waiting": "Təchizata bildiriş gedib. Hələ heç kim götürməyib.",
-        "quotes": "Təchizatçıların verdiyi qiymətləri yazın və burada müqayisə edin.",
+        "quotes": "Təchizatçılar qiyməti özləri yaza bilər və ya siz yazın. Burada müqayisə olunur.",
         "noLive": "Bütün təkliflər rədd edilib və ya vaxtı keçib. Yenisini yazın.",
         "best": "Bütün mövqeləri verənlər arasında ən ucuzu {name}: {sum}.",
         "choose": "Aşağıda qiymət və müddətləri müqayisə edin, uyğun olandan sifariş edin.",
         "received": "Təchizatçı sifarişlər üzrə hər şeyi gətirib. Sorğunu bağlamaq olar.",
         "closed": "Bu sorğu üzrə daha heç nə alınmır.",
-        "cancelled": "Bu sorğu üzrə heç nə alınmayıb."
+        "cancelled": "Bu sorğu üzrə heç nə alınmayıb.",
+        "asked": "Cavab verən: {all} təchizatçıdan {count}. Son gün: {day}."
       },
       "orderFrom": "Sifariş et: {name}",
       "compare": "Təklifləri müqayisə et",
@@ -43652,7 +43679,9 @@
         "right": "Bu əməliyyat üçün icazəniz yoxdur.",
         "moved": "Sorğunu artıq başqası dəyişib. İndiki vəziyyəti göstərilir.",
         "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
-      }
+      },
+      "askPrices": "Qiymət istə",
+      "whoAnswered": "Kim cavab verib?"
     },
     "requestDetail": {
       "send": "Təchizata göndər",
@@ -43801,7 +43830,8 @@
         "empty": "Sifarişin məbləği yoxdur: əvvəlcə qiymətləri yazın.",
         "over": "Qalan miqdardan artıq qəbul etmək olmaz.",
         "other": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
-      }
+      },
+      "samePerson": "Siz bu sifarişdə artıq imza qoymusunuz. Növbəti addımı başqa əməkdaş təsdiqləyir."
     },
     "orderDetail": {
       "sendTitle": "Təchizatçıya göndər",
@@ -43950,6 +43980,136 @@
       "margin": "Marja",
       "otherCurrency": "başqa valyuta",
       "empty": "Bu dövrdə təchizatçı sifarişi yoxdur."
+    },
+    "inquiry": {
+      "title": "Qiymət sorğusu",
+      "firstText": "Təchizatçılar qiyməti özləri yazsınlar: hərəsinə öz linki gedir, qeydiyyat lazım deyil. Yazdıqları burada yan-yana görünür.",
+      "first": {
+        "choose": "Kimdən istəyək?",
+        "chooseText": "Təchizatçıları seçin",
+        "mail": "Link gedir",
+        "mailText": "E-poçtla və ya WhatsApp-la",
+        "compare": "Müqayisə hazırdır",
+        "compareText": "Qiymətlər özü düzülür"
+      },
+      "ask": "Qiymət istə",
+      "askAgain": "Yenidən qiymət istə",
+      "more": "Daha təchizatçı",
+      "move": "Son günü dəyiş",
+      "reopen": "Yeni son gün qoy və aç",
+      "enough": "Kifayətdir, bağla",
+      "cancel": "Sorğunu ləğv et",
+      "until": "{day} tarixinədək, {count} gün qalıb",
+      "lastDay": "Bu gün son gündür",
+      "over": {
+        "ended": "Qiymət toplanması bitib",
+        "cancelled": "Ləğv edilib"
+      },
+      "answered": "Qiymət yazan: {all} təchizatçıdan {count}",
+      "state": {
+        "answered": "Qiymət yazıb",
+        "declined": "İştirak etmir",
+        "opened": "Açıb, hələ yazmayıb",
+        "sent": "Məktub gedib",
+        "mail_failed": "Məktub getmədi",
+        "by_hand": "Linki siz göndərin"
+      },
+      "openedAt": "Açdı: {when}",
+      "mailFailedText": "{email} ünvanına çatmadı. Ünvanı yoxlayın və ya linki WhatsApp-la göndərin.",
+      "byHandText": "E-poçt yazılmayıb. Linki WhatsApp-la göndərin və ya ünvan yazın.",
+      "remind": "Xatırlat",
+      "reminded": "Xatırlatma göndərildi",
+      "mail": "E-poçtla göndər",
+      "mailed": "Məktub göndərildi",
+      "sendMail": "Göndər",
+      "email": "E-poçt",
+      "copy": "Linki kopyala",
+      "copied": "Link kopyalandı",
+      "copyByHand": "Linki kopyalayın",
+      "whatsappText": "Salam! Sizdən qiymət təklifi xahiş edirik. Qiymətləri {day} tarixinədək bu səhifədə yaza bilərsiniz, qeydiyyat lazım deyil:\n{link}",
+      "attach": "Çertyoj və ya tapşırıq əlavə et",
+      "removeFile": "{name} faylını sil",
+      "moveTitle": "Cavab nə vaxtadək qəbul olunsun?",
+      "inDays": "{count, plural, =1 {Sabah} =7 {1 həftə} other {# gün}}",
+      "otherDay": "Başqa gün",
+      "moved": "Son gün dəyişdirildi",
+      "back": "Geri",
+      "closedDone": "Qiymət toplanması bağlandı",
+      "cancelledDone": "Sorğu ləğv edildi",
+      "older": "Əvvəlki sorğular: {count}",
+      "refused": {
+        "right": "Bunun üçün icazəniz yoxdur.",
+        "TOO_SOON": "Bu yaxınlarda xatırlatmısınız. Bir neçə saat gözləyin.",
+        "EMAIL": "E-poçt ünvanı səhvdir.",
+        "EMAIL_FAILED": "Məktub getmədi. Linki WhatsApp-la göndərin.",
+        "NO_EMAIL": "Əvvəlcə e-poçt yazın.",
+        "ANSWERED": "Bu təchizatçı artıq cavab verib.",
+        "INQUIRY_ENDED": "Bu sorğu artıq bağlıdır.",
+        "DUE_PASSED": "Bu gün və ya sonrakı günü seçin.",
+        "DUE_FAR": "Bir ildən uzaq gün seçmək olmaz.",
+        "ANOTHER_OPEN": "Bu sorğu üzrə artıq açıq qiymət toplanması var.",
+        "FILE_SIZE": "Fayl böyükdür. 9 MB-dək fayl seçin.",
+        "FILE_TYPE": "Bu fayl növü qəbul olunmur. PDF, şəkil, Word və ya Excel seçin.",
+        "TOO_MANY": "5-dən çox fayl əlavə etmək olmaz.",
+        "SLOW": "Çox tez-tez. Bir dəqiqə gözləyin.",
+        "other": "Alınmadı. Yenidən cəhd edin."
+      }
+    },
+    "ask": {
+      "title": {
+        "0": "Kimdən qiymət istəyək?",
+        "1": "Cavabı nə vaxtadək gözləyək?",
+        "2": "Yoxlayın və göndərin"
+      },
+      "titleMore": "Kimi əlavə edək?",
+      "search": "Təchizatçı axtar",
+      "new": "Yeni təchizatçı",
+      "newTitle": "Yeni təchizatçı",
+      "name": "Adı",
+      "email": "E-poçt",
+      "addIt": "Əlavə et və seç",
+      "back": "Geri",
+      "loading": "Yüklənir…",
+      "listFailed": "Siyahı açılmadı.",
+      "again": "Yenidən",
+      "nobody": "Hələ təchizatçı yoxdur. «Yeni təchizatçı» düyməsi ilə əlavə edin.",
+      "notFound": "Belə təchizatçı tapılmadı.",
+      "noEmail": "E-poçt yoxdur",
+      "emailOf": "{name}: e-poçt",
+      "emailHint": "E-poçt, varsa",
+      "dueText": "Bu günün sonunadək təchizatçı qiymətini yaza və dəyişə bilər. Susana özümüz xatırladırıq.",
+      "inDays": "{count, plural, =1 {Sabah} =7 {1 həftə} =14 {2 həftə} other {# gün}}",
+      "otherDay": "Başqa gün",
+      "dueSaid": "Cavablar {day} gününün sonunadək qəbul olunur",
+      "willMail": "{count, plural, one {# təchizatçıya məktub gedəcək} other {# təchizatçıya məktub gedəcək}}",
+      "willHand": "{count, plural, one {# təchizatçıya linki özünüz göndərəcəksiniz} other {# təchizatçıya linki özünüz göndərəcəksiniz}}",
+      "willSee": "Təchizatçı mövqeləri, miqdarı və sizin sözlərinizi görür. Müştərini, sövdələşməni və başqa təchizatçıları görmür.",
+      "message": "Təchizatçıya söz (vacib deyil)",
+      "messageHint": "Məsələn: çatdırılma Bakıya, anbarımıza",
+      "lang": "Məktub hansı dildə olsun?",
+      "langs": {
+        "az": "Azərbaycanca",
+        "ru": "Rusca",
+        "en": "İngiliscə"
+      },
+      "chosen": "Seçilib: {count}",
+      "next": "Davam et",
+      "send": "Göndər",
+      "done": "{count, plural, one {Məktub göndərildi} other {# məktub göndərildi}}",
+      "donePart": "Məktub gedib: {mailed}. Linki özünüz göndərin: {hand}.",
+      "problem": {
+        "NO_SUPPLIER": "Heç olmasa bir təchizatçı seçin.",
+        "EMAIL": "E-poçt ünvanı səhvdir.",
+        "NAME": "Adını yazın.",
+        "ADD": "Əlavə olunmadı. Yenidən cəhd edin.",
+        "DUE_PASSED": "Bu gün və ya sonrakı günü seçin.",
+        "DUE_FAR": "Bir ildən uzaq gün seçmək olmaz.",
+        "ALREADY_ASKED": "Seçdiklərinizdən artıq qiymət istənilib.",
+        "TOO_MANY_SUPPLIERS": "Bir sorğuda 30-dan çox təchizatçı olmaz.",
+        "REQUEST_NOT_OPEN": "Bu sorğu artıq bağlıdır.",
+        "RIGHT": "Bunun üçün icazəniz yoxdur.",
+        "FAILED": "Alınmadı. Yenidən cəhd edin."
+      }
     }
   },
   "manufacturing": {

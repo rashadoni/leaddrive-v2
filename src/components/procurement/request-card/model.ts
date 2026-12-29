@@ -20,8 +20,8 @@ export interface RequestDetail {
   items: RequestItem[]; quotes: RequestQuote[]; orders: RequestOrder[]
 }
 
-export type RequestGroup = "draft" | "changed" | "submitted" | "quotes" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
-export type RequestAct = "send" | "take" | "seen" | "quote" | "order" | "compare" | "openOrder" | "close"
+export type RequestGroup = "draft" | "changed" | "submitted" | "quotes" | "asked" | "choose" | "ordered" | "late" | "received" | "closed" | "cancelled"
+export type RequestAct = "send" | "take" | "seen" | "ask" | "watch" | "quote" | "order" | "compare" | "openOrder" | "close"
 
 export const isOpen = (status: string) => ["submitted", "in_progress", "ordered"].includes(status)
 export const isLate = (order: RequestOrder) => Boolean(order.overdueAt) && order.status !== "received" && order.status !== "cancelled"
@@ -68,13 +68,14 @@ export function bestQuote(request: Pick<RequestDetail, "quotes" | "items">, toda
   return sorted.length > 1 && quoteTotal(sorted[0]) === quoteTotal(sorted[1]) ? null : sorted[0]
 }
 
-export function requestGroup(request: RequestDetail, today: string): RequestGroup {
+/** `asking` — suppliers have been asked for prices and may still answer. */
+export function requestGroup(request: RequestDetail, today: string, asking = false): RequestGroup {
   if (request.status === "draft" || request.status === "closed" || request.status === "cancelled") return request.status
   if (request.dealChangedAt) return "changed"
   const orders = liveOrders(request)
   if (orders.length > 0) return orders.some(isLate) ? "late" : orders.every((order) => order.status === "received") ? "received" : "ordered"
   if (request.status === "submitted") return "submitted"
-  return request.quotes.some((quote) => isLive(quote, today)) ? "choose" : "quotes"
+  return request.quotes.some((quote) => isLive(quote, today)) ? "choose" : asking ? "asked" : "quotes"
 }
 
 /** The order the band opens: the late one, then the one still on its way. */
@@ -90,8 +91,9 @@ export function bandActs(group: RequestGroup, may: { request: boolean; purchase:
   switch (group) {
     case "draft": return may.request ? ["send"] : []
     case "changed": return buy("seen")
-    case "submitted": return buy("take", "quote")
-    case "quotes": return buy("quote")
+    case "submitted": return buy("take", "ask")
+    case "quotes": return buy("ask", "quote")
+    case "asked": return buy("watch", "quote")
     case "choose": return buy(may.best ? "order" : "compare", "quote")
     case "ordered": case "late": return open
     case "received": return [...buy("close"), ...open]

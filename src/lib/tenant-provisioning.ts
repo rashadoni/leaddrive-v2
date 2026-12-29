@@ -12,6 +12,7 @@ import path from "path"
 import { deleteDnsRecord, isCloudflareConfigured } from "@/lib/cloudflare-dns"
 import { removeAllBillFiles } from "@/lib/finance/bill-files"
 import { removeAllAnswerFiles } from "@/lib/invoices/answer-files"
+import { removeAllProcurementFiles } from "@/lib/procurement/files"
 import { removeAllReceiptPhotos } from "@/lib/loyalty/campaign/photos"
 import { removeAllStatementFiles } from "@/lib/finance/bank-statement/files"
 import { ADDON_MODULES, withRequiredModules } from "@/lib/modules"
@@ -783,6 +784,7 @@ export async function hardDeleteTenant(
   await deleteTenantFiles(fileNames)
   // Supplier bills stand in a private directory of the organization's own: it goes whole.
   await removeAllBillFiles(orgId).catch((error) => console.error(`[TENANT] bill files of ${orgId}:`, error))
+  await removeAllProcurementFiles(orgId).catch((error) => console.error(`[TENANT] procurement files of ${orgId}:`, error))
   await removeAllAnswerFiles(orgId).catch((error) => console.error(`[TENANT] invoice answers of ${orgId}:`, error))
   await removeAllStatementFiles(orgId).catch((error) => console.error(`[TENANT] bank statements of ${orgId}:`, error))
   await removeAllReceiptPhotos(orgId).catch((error) => console.error(`[TENANT] receipt photos of ${orgId}:`, error))
