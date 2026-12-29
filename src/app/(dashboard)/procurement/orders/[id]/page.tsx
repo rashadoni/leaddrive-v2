@@ -125,7 +125,7 @@ export default function PurchaseOrderPage() {
   }
 
   const step = pendingStep(order)
-  const may = { purchase, prices, decide: order.status === "pending_approval" && step !== null && mayActOnStep(step, order, { userId: me, role }) }
+  const may = { purchase, prices, decide: order.status === "pending_approval" && step !== null && !order.anotherPerson && mayActOnStep(step, order, { userId: me, role }) }
   const allowed = allowedActs(order, may), shown = bandActs(order, may)
   const rest = (what: OrderAct) => allowed.has(what) && !shown.includes(what)
   const approver = (one: OrderStep) => (one.approverUserId ? order.people?.[one.approverUserId] || t("someone") : one.approverRole && tr.has(one.approverRole) ? tr(one.approverRole as never) : one.approverRole || t("someone"))

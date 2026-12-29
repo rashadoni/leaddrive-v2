@@ -12,6 +12,8 @@ export interface OrderDetail {
   createdAt: string; submittedAt: string | null; approvedAt: string | null; sentAt: string | null; receivedAt: string | null
   expectedDeliveryAt: string | null; late: boolean; dealChangedAt: string | null; note: string | null; cancelReason: string | null; createdById: string | null
   supplier: { id: string; name: string; email: string | null; phone: string | null }
+  /** This person approved an earlier step and somebody else can take this one. */
+  anotherPerson?: boolean
   /** Names of the people of the chain and the history, by id. */
   people?: Record<string, string>
   deal: { id: string; name: string } | null

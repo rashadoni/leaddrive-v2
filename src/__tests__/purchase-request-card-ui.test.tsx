@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "./helpers/dom"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { bandActs, bestPrices, bestQuote, coveredLines, daysTo, refusalKey, requestGroup, type RequestDetail, type RequestOrder, type RequestQuote } from "@/components/procurement/request-card/model"
+import type { InquiryCard } from "@/lib/procurement/inquiry/rules"
 import az from "../../messages/az.json"
 import en from "../../messages/en.json"
 import ru from "../../messages/ru.json"
@@ -36,14 +37,16 @@ const BASE: RequestDetail = {
 
 let row: RequestDetail
 let status: number
+let inquiries: InquiryCard[] = []
 let sent: { url: string; method: string; body: unknown }[]
 let refuse: { status: number; body: unknown } | null
 beforeEach(() => {
-  row = BASE; status = 200; sent = []; refuse = null; session.data.user.role = "procurement"
+  inquiries = []; row = BASE; status = 200; sent = []; refuse = null; session.data.user.role = "procurement"
   push.mockReset(); said.success.mockReset(); said.error.mockReset()
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET"
     if (url.includes("/suppliers")) return new Response(JSON.stringify({ data: { suppliers: [] } }))
+    if (method === "GET" && url.endsWith("/inquiries")) return new Response(JSON.stringify({ success: true, data: { inquiries, files: [] } }))
     if (method === "GET") return new Response(JSON.stringify({ success: true, data: row }), { status })
     sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (refuse) return new Response(JSON.stringify(refuse.body), { status: refuse.status })
@@ -178,6 +181,57 @@ describe("the card", () => {
     expect(text("request-sub")).toContain("Nobody has taken it yet")
   })
 
+  const invite = (id: string, over: Partial<InquiryCard["invites"][number]> = {}): InquiryCard["invites"][number] => ({
+    id, supplier: { id: `s-${id}`, name: `Firm ${id}` }, state: "sent", email: `${id}@s.example`, phone: "050 123 45 67", link: `https://x.example/supplier/offer/${id}`,
+    openedAt: null, answeredAt: null, declinedAt: null, declineReason: null, contactName: null, remindedAt: null, files: [], ...over,
+  })
+  const asking = (over: Partial<InquiryCard> = {}): InquiryCard => ({
+    id: "q1", state: "open", dueAt: `${at(3).slice(0, 10)}T18:59:00.000Z`, message: null, lang: "az", createdAt: at(-1), createdBy: "Aynur",
+    invites: [invite("a", { state: "answered", answeredAt: at(0), contactName: "Leyla" }), invite("b"), invite("c", { state: "by_hand", email: null })], ...over,
+  })
+
+  it("asks suppliers for prices in three questions and says who gets a letter", async () => {
+    const suppliers = [{ id: "s1", name: "Əla Mebel", email: "ela@s.example", phone: null }, { id: "s2", name: "Beta", email: null, phone: null }]
+    const plain = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url.includes("/suppliers") ? new Response(JSON.stringify({ data: { suppliers } })) : plain(url, init))))
+    await show()
+    expect(acts()).toEqual(["ask", "quote"])
+    await press("request-act-ask")
+    await press("ask-next"); expect(text("ask-problem")).toContain("Pick at least one")
+    const find = document.querySelector<HTMLInputElement>("[data-testid=ask-suppliers] input")!
+    fireEvent.change(find, { target: { value: "ela" } }); await settle()
+    expect(all("ask-supplier-s1")).toHaveLength(1); expect(all("ask-supplier-s2")).toHaveLength(0)
+    fireEvent.change(find, { target: { value: "" } }); await settle()
+    await press("ask-supplier-s1"); await press("ask-supplier-s2")
+    await press("ask-next"); await press("ask-due-7"); await press("ask-next")
+    expect(text("ask-summary")).toContain("1 letter goes at once"); expect(text("ask-summary")).toContain("1 supplier")
+    await press("ask-lang-ru"); await press("ask-next")
+    expect(sent[0].url).toBe("/api/v1/procurement/requests/r1/inquiries")
+    const week = new Date(); week.setDate(week.getDate() + 7)
+    expect(sent[0].body).toEqual({ suppliers: [{ supplierId: "s1", email: "ela@s.example" }, { supplierId: "s2", email: null }], dueDay: week.toLocaleDateString("en-CA"), message: null, lang: "ru" })
+  })
+
+  it("shows who answered and what to do about the silent", async () => {
+    inquiries = [asking()]
+    await show()
+    expect(document.querySelector("[data-group]")!.getAttribute("data-group")).toBe("asked")
+    expect(text("inquiry-progress")).toContain("1 of 3")
+    expect(text("invite-a")).toContain("Leyla"); expect(all("invite-remind-a")).toHaveLength(0)
+    await press("invite-remind-b")
+    expect(sent[0]).toEqual({ url: "/api/v1/procurement/inquiries/q1/invites/b", method: "POST", body: {} })
+    expect(all("invite-whatsapp-c")[0].getAttribute("href")).toMatch(/^https:\/\/wa\.me\/994501234567\?text=.*offer%2Fc/)
+    await press("inquiry-enough")
+    expect(sent[1]).toEqual({ url: "/api/v1/procurement/inquiries/q1", method: "PATCH", body: { status: "closed" } })
+  })
+
+  it("sales sees who was asked, without links or buttons", async () => {
+    session.data.user.role = "sales"
+    inquiries = [asking({ invites: [invite("b", { link: null })] })]
+    await show()
+    expect(text("invite-b")).toContain("Firm b")
+    expect(document.querySelectorAll("[data-testid^=invite-remind], [data-testid^=invite-whatsapp], [data-testid^=inquiry-m]")).toHaveLength(0)
+  })
+
   it("tells a request that is not there from one that did not open, and opens it on a press", async () => {
     status = 404; await show(); expect(screen.getByTestId("request-missing")).toBeTruthy(); cleanup()
     status = 500; await show(); status = 200
@@ -188,6 +242,11 @@ describe("the card", () => {
   it.each(["az", "ru", "en"])("has every word in %s", async (locale) => {
     for (const over of [{ status: "draft" }, { status: "submitted" }, {}, { quotes: [quote("a", [0.0351, 1], { validUntil: at(-2), terms: "Prepaid" }), quote("b", [2, 2], { status: "rejected", leadTimeDays: 0 })] }, { quotes: [quote("a", [1, 1])] }, { status: "ordered", orders: [order({ overdueAt: at(-1) })] }, { status: "ordered", orders: [order({ status: "received" })] }, { status: "closed" }, { status: "cancelled" }, { dealChangedAt: at(0), neededBy: null }, { neededBy: at(-4) }] as Partial<RequestDetail>[]) {
       row = BASE; await show(over, locale)
+      expect(document.body.textContent).not.toContain("procurement.")
+      cleanup()
+    }
+    for (const over of [{}, { state: "ended" }, { state: "cancelled" }, { invites: [invite("a", { state: "declined", declinedAt: at(0), declineReason: "No" }), invite("b", { state: "opened", openedAt: at(0) }), invite("c", { state: "mail_failed" })] }] as Partial<InquiryCard>[]) {
+      row = BASE; inquiries = [asking(over), asking({ id: "q0", state: "ended" })]; await show({}, locale)
       expect(document.body.textContent).not.toContain("procurement.")
       cleanup()
     }

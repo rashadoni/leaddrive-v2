@@ -35,6 +35,21 @@ export default function ProcurementRequestsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: təchizatçılar qiyməti özləri yazır">
+        <HelpStep n={1}>
+          <p>Sorğunu açın və <HelpKey>Qiymət istə</HelpKey> düyməsini basın. Təchizatçıları işarələyin, son günü seçin və <HelpKey>Göndər</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">E-poçtu olana dərhal öz linki ilə məktub gedir. Qalanlarına linki <HelpKey>WhatsApp</HelpKey> düyməsi ilə özünüz göndərin.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Təchizatçı linki qeydiyyatsız açır, qiymətləri yazır və göndərir. Müştərini, sövdələşməni və başqa təchizatçıları görmür.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Qiymətləri müqayisədə özü görünür, sizə bildiriş gəlir. Son günədək onları dəyişə bilər; susanlara CRM özü xatırladır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Qiymət sorğusu</HelpKey> blokunda kimin cavab verdiyi, kimin açıb susduğu, kimin imtina etdiyi görünür. Oradan xatırlatmaq, təchizatçı və ya çertyoj əlavə etmək, vaxtı uzatmaq olar.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Gün keçəndən sonra cavab qəbul olunmur. Yeni gün qoysanız, sorğu yenidən açılır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: təkliflər və sifariş">
         <HelpStep n={1}>
           <p>Sorğunu açın və <HelpKey>İşə götür</HelpKey> basın.</p>

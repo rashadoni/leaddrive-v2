@@ -7,11 +7,12 @@ import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { EDITABLE_STATUSES, CLOSED_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
 import { badRequest, canSeeProcurementCosts, conflict, notFound, readJsonBody, withoutPrices } from "@/lib/procurement/access"
 import { ORDER_DETAIL_INCLUDE, isLate, orderLines, orderTotal, presentOrder, recordOrderEvent } from "@/lib/procurement/orders"
+import { needsAnotherPerson } from "@/lib/procurement/approval"
 import { notifyProcurement } from "@/lib/procurement/notify"
 
 type Ctx = { params: Promise<{ id: string }> }
 
-export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, role }, { params }: Ctx) => {
+export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, userId, role }, { params }: Ctx) => {
   const { id } = await params
   const order = await prisma.purchaseOrder.findFirst({ where: { id, organizationId: orgId }, include: ORDER_DETAIL_INCLUDE })
   if (!order) return notFound()
@@ -20,7 +21,13 @@ export const GET = withRlsAuth("procurement", "read", async (_req, { orgId, role
   const people: Record<string, string> = Object.fromEntries((peopleIds.length > 0
     ? await prisma.user.findMany({ where: { id: { in: peopleIds }, organizationId: orgId }, select: { id: true, name: true, email: true } })
     : []).map((user: { id: string; name: string | null; email: string }) => [user.id, user.name || user.email]).filter(([, name]: [string, string]) => name))
-  const data = { ...presentOrder(order), late: isLate(order), people }
+  const presented = presentOrder(order)
+  // The card does not draw a button the server refuses: one person does not clear two steps while somebody else could.
+  const step = order.status === "pending_approval" ? presented.approvals.find((one) => one.status === "pending") : undefined
+  const approvedBy = presented.approvals.filter((one) => one.status === "approved").map((one) => one.actedById)
+  const anotherPerson = Boolean(step && userId && approvedBy.includes(userId)
+    && needsAnotherPerson(step, order, { userId }, approvedBy, await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, platformSupport: false }, select: { id: true, role: true } })))
+  const data = { ...presented, late: isLate(order), people, anotherPerson }
   return NextResponse.json({ success: true, data: canSeeProcurementCosts(role) ? data : withoutPrices(data) })
 })
 
