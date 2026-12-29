@@ -872,6 +872,98 @@ export default {
     ],
   },
 
+  // For a partner, not for the help (owner 2026-12-29: «показывая возможность и говоря, что теперь умеет наш модуль финансов»): the
+  // file is handed over and is never published among the lessons. What has not been tried with a live company is said to be on trial.
+  "finance-presentation": {
+    route: "/finance", title: v("LeadDrive: Maliyyə modulu nə bacarır", "LeadDrive: что умеет модуль «Финансы»", "LeadDrive: What the Finance Module Can Do"),
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: tid("money-today"),
+        voice: v("Bu, LeadDrive proqramının Maliyyə moduludur. Şirkət sahibi bir səhifədə görür: bankda və kassada nə qədər pul var, onun nə qədəri sərbəstdir, kim ona borcludur, o özü kimə borcludur.",
+          "Это модуль «Финансы» программы LeadDrive. На одной странице владелец компании видит, сколько денег в банке и в кассе, сколько из них свободно, кто должен ему и кому должен он.",
+          "This is the Finance module of LeadDrive. On one page the owner of a company sees how much money is in the bank and the cash desk, how much of it is free, who owes them, and whom they owe."),
+        do: async (p, l, h) => { await h.holdUntil(0.44); await h.moveTo([tid("today-cash")]); await h.holdUntil(0.6); await h.moveTo([tid("today-free")]); await h.holdUntil(0.74); await h.moveTo([tid("today-owed")]); await h.holdUntil(0.88); await h.moveTo([tid("today-owe")]); },
+      },
+      {
+        voice: v("Altında bu günün işləri durur. Proqram özü deyir: hansı müştəriyə xatırlatmaq, hansı təchizatçıya ödəmək, hansı ödənişə razılıq vermək lazımdır. Hər işin yanında bir düymə var.",
+          "Ниже стоят дела на сегодня. Программа сама говорит, какому клиенту напомнить, какому поставщику заплатить, на какой платёж дать согласие. У каждого дела одна кнопка.",
+          "Below is the work for today. The program says itself which customer to remind, which supplier to pay, and which payment needs a yes. Each line has one button."),
+        do: async (p, l, h) => { await show(p, h, tid("panel-todo")); await h.holdUntil(0.38); await h.moveTo([tid("todo-late")]); await h.holdUntil(0.56); await h.moveTo([tid("todo-pay")]); await h.holdUntil(0.74); await h.moveTo([tid("todo-agree")]); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/invoices", ready: tid("invoice-row"),
+        voice: v("Müştəri hesabları. Hesab bir neçə dəqiqəyə yazılır və e-poçtla və ya linklə gedir. Kim gecikir və neçə gün gecikir, dərhal görünür. Gecikənlərin hamısına xatırlatmaq üçün bir düymə bəsdir.",
+          "Счета клиентам. Счёт пишется за несколько минут и уходит письмом или ссылкой. Сразу видно, кто опаздывает и на сколько дней. Чтобы напомнить всем опоздавшим, хватит одной кнопки.",
+          "Invoices to customers. An invoice takes a few minutes to write and goes by e-mail or as a link. You see at once who is late and by how many days. One button reminds all of the late ones."),
+        do: async (p, l, h) => { await h.holdUntil(0.46); await h.moveTo([`${tid("invoice-row")} >> nth=0`]); await h.holdUntil(0.7); await press(p, h, tid("remind-late")); await waitFor(p, tid("pick-late")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/pay/new", ready: tid("read-file"),
+        voice: v("Təchizatçının hesabını əllə köçürmək lazım deyil. Faylı və ya şəklini seçirsiniz, proqram təchizatçını, məbləği və son günü özü oxuyur. Sizə yalnız yoxlamaq qalır.",
+          "Счёт поставщика не нужно переписывать руками. Вы выбираете файл или фото, а программа сама читает поставщика, сумму и срок. Вам остаётся только проверить.",
+          "There is no need to copy a supplier's bill by hand. You choose the file or a photo, and the program reads the supplier, the sum and the due date itself. All you do is check."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await file(p, h, tid("choose-file"), tid("file-input"), PAPER); await waitFor(p, tid("form-supplier"), 20000); await h.holdUntil(0.6); await h.moveTo([tid("pay-document")]); await h.holdUntil(0.76); await show(p, h, "#pay-amount"); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/bank", ready: tid("bank-hero"),
+        voice: v("Bank çıxarışını yükləyirsiniz. Proqram hər sətrə baxır və özü tapır: bu pul hansı hesabın ödənişidir. Siz siyahını yoxlayıb bir düymə ilə təsdiqləyirsiniz.",
+          "Вы загружаете выписку банка. Программа смотрит каждую строку и сама находит, за какой счёт эти деньги. Вы проверяете список и подтверждаете одной кнопкой.",
+          "You upload the bank statement. The program looks at every line and finds by itself which invoice the money is for. You check the list and confirm it with one button."),
+        do: async (p, l, h) => { await h.holdUntil(0.05); await press(p, h, tid("bank-upload")); await waitFor(p, tid("choose-file")); await upload(p, h); await h.holdUntil(0.48); await press(p, h, tid("hero-check")); await waitFor(p, tid("bank-pick")); await h.holdUntil(0.7); await h.moveTo([`${tid("bank-pick")} li >> nth=0`]); await h.holdUntil(0.84); await h.moveTo([tid("pick-go")]); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/forecast", ready: tid("forecast-hero"),
+        voice: v("Pul üç həftədən sonra da çatacaqmı? Proqnoz on üç həftə qabağı göstərir: nə gələcək, nə gedəcək və hansı həftə ən çətin olacaq. Problemi əvvəlcədən görürsünüz.",
+          "Хватит ли денег через три недели? Прогноз смотрит на тринадцать недель вперёд: что придёт, что уйдёт и какая неделя будет самой трудной. Проблему видно заранее.",
+          "Will there be enough money in three weeks? The forecast looks thirteen weeks ahead: what will come, what will go, and which week will be the hardest. You see the trouble in advance."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([tid("forecast-headline")]); await h.holdUntil(0.56); await show(p, h, tid("forecast-chart")); await h.holdUntil(0.76); await h.moveTo([tid("week-1")]); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/forecast?view=plan", ready: tid("plan-answer"),
+        voice: v("Filial açmaq və ya kredit götürmək istəyirsiniz? Əvvəlcə burada yoxlayın. Məbləği yazırsınız, proqram pulun buna çatıb-çatmayacağını deyir.",
+          "Хотите открыть филиал или взять кредит? Сначала проверьте здесь. Вы пишете сумму, а программа говорит, выдержат ли это деньги.",
+          "Want to open a branch or take a loan? Try it here first. You type the sum, and the program says whether the money will bear it."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo(["[data-choice='branch']"]); await h.holdUntil(0.46); await type(p, h, tid("plan-once"), "12000", 0.66); await show(p, h, tid("plan-headline")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/funds", ready: tid("funds-hero"),
+        voice: v("Hesabdakı pulun hamısı xərcləmək üçün deyil: vergi və maaş da onun içindədir. Proqram bu pulu ayrıca göstərir və həqiqətən nə qədər sərbəst pulunuz olduğunu deyir.",
+          "Не все деньги на счёте можно тратить: в них сидят налоги и зарплата. Программа показывает эти деньги отдельно и говорит, сколько у вас свободно на самом деле.",
+          "Not all the money on the account is there to spend: the taxes and the salaries sit in it. The program shows that money apart and tells you how much is really free."),
+        do: async (p, l, h) => { await h.holdUntil(0.44); await h.moveTo([`${tid("funds-cut")} a >> nth=0`]); await h.holdUntil(0.74); await h.moveTo([tid("funds-free")]); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime", ready: tid("eqaime-hero"),
+        voice: v("Elektron qaimələr vergi portalından özü gəlir: Chrome genişlənməsi onları oxuyur. Hansı cavabınızı gözləyir, hansının ödənişi yazılmayıb, burada görünür. Qaimə bir düymə ilə ödənişə yazılır.",
+          "Электронные накладные приходят с налогового портала сами: их читает расширение Chrome. Здесь видно, какая ждёт вашего ответа, а какой ещё нет в платежах. Накладная записывается в платежи одной кнопкой.",
+          "Electronic invoices come from the tax portal by themselves: a Chrome extension reads them. Here you see which one waits for your answer and which is not in the payments yet. One button writes it to the payments."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await show(p, h, tid("group-answer")); await h.holdUntil(0.7); await show(p, h, E_ROW("Rəngli Çap", "row-pay")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime?view=sums", ready: tid("eqaime-sums"),
+        voice: v("Proqram təchizatçıların qiymətlərini də izləyir. Kimdən nə qədər aldığınızı və hansı malın bahalaşdığını göstərir. Bununla qiyməti danışmaq asanlaşır.",
+          "Программа следит и за ценами поставщиков. Она показывает, у кого и на сколько вы купили и какой товар подорожал. С этим легче договариваться о цене.",
+          "The program watches your suppliers' prices too. It shows how much you bought from whom, and which goods have become dearer. That makes it easier to talk about the price."),
+        do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, `${tid("sums-net")} >> nth=0`); await h.holdUntil(0.56); await show(p, h, tid("sums-prices")); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance/e-qaime?side=send", ready: tid("to-send"),
+        voice: v("Ən yeni imkan: hesabdan birbaşa elektron qaimə. Proqram qaiməni özü hazırlayır, siz telefonda ASAN İmza ilə imzalayırsınız. Bu imkan hazırda sınaqdadır.",
+          "Самое новое: электронная накладная прямо из счёта. Программа готовит её сама, а вы подписываете в телефоне через ASAN İmza. Эта возможность сейчас на пробе.",
+          "The newest of all: an electronic invoice straight from your own invoice. The program prepares it, and you sign it in your phone with ASAN Imza. This one is on trial now."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([`${tid("send-row")} >> nth=0`]); await h.holdUntil(0.42); await press(p, h, tid("send-picked")); await waitFor(p, tid("send-pile"), 15000); await h.holdUntil(0.95); },
+      },
+      {
+        route: "/finance", ready: tid("money-today"),
+        voice: v("Proqram pulu özü köçürmür: qərar həmişə sizindir. O isə hesabları, bankı, borcları və qaimələri bir yerə yığır və pulunuzun haqqında düzgün mənzərəni göstərir. LeadDrive, Maliyyə.",
+          "Программа сама не переводит деньги: решение всегда за вами. А она собирает в одном месте счета, банк, долги и накладные и показывает верную картину ваших денег. LeadDrive, «Финансы».",
+          "The program never moves money by itself: the decision is always yours. It brings the invoices, the bank, the debts and the tax documents together and shows you a true picture of your money. LeadDrive, Finance."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await show(p, h, tid("money-months")); await h.holdUntil(0.66); await top(p); await h.moveTo([tid("money-today")]); await h.holdUntil(0.96); },
+      },
+    ],
+  },
+
   "finance-funds": {
     route: "/finance/funds", title: v("Ayrılmış pul", "Отложенные деньги", "Money Set Aside"),
     posterAfterScene: 0,
