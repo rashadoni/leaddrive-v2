@@ -415,6 +415,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
   // Filmed with the agent's phone in the picture: Route Field itself (scripts/help-video/field-phone).
   { slug: "mtm-merchandising", routes: ["/mtm/merchandising"], helpSlugs: ["mtm-merchandising"] },
+  // «Modulun qurulması»: a made-up company answers the questions and builds its menu (video/scenarios/field-setup.mjs).
+  { slug: "mtm-setup", routes: ["/mtm/setup"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -624,6 +626,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-photos": "MTM Photos",
   "mtm-planograms": "MTM Planograms",
   "mtm-merchandising": "MTM Merchandising",
+  "mtm-setup": "Module Setup",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
@@ -863,6 +866,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "mtm-photos": { az: "Fotolar", ru: "Фотографии" },
   "mtm-planograms": { az: "Planoqram", ru: "Планограмма" },
   "mtm-merchandising": { az: "Merçendayzinq", ru: "Мерчендайзинг" },
+  "mtm-setup": { az: "Modulun qurulması", ru: "Настройка модуля" },
   "mtm-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "mtm-routes": { az: "Marşrutlar", ru: "Маршруты" },
   "mtm-settings": { az: "Parametrlər", ru: "Настройки" },
