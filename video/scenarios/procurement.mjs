@@ -10,7 +10,7 @@ import { lift, press, quoted, show, v, visible, waitFor, write } from "./events-
 
 const T = (id) => `[data-testid='${id}']`;
 const example = () => JSON.parse(readFileSync(join(process.env.FILM_DIR ?? "", "procurement.json"), "utf8"));
-const PUBLIC = /\/api\/v1\/public\/supplier-(offers|orders|papers)\//;
+const PUBLIC = /\/api\/v1\/public\/supplier-(offers|orders|papers|info)\//;
 /** A supplier has no sign-in: their page is answered without the cookies of the person the film is signed in as. */
 async function asSupplier(p) {
   await p.unroute(PUBLIC).catch(() => {});
@@ -162,8 +162,12 @@ export default {
         voice: v("Birinci addım: nə alırıq. Ayrı qalib lazımdırsa, malları hissələrə bölmək olar. İkinci addım: necə seçirik. Qiymət və müddət kifayətdirsə, hazır variantı götürürük.",
           "Первый шаг: что покупаем. Если нужны разные победители, товары можно разделить на части. Второй шаг: как выбираем. Если хватает цены и срока, берём готовый вариант.",
           "The first step is what we buy. If different winners are needed, the goods can be split into lots. The second is how we choose. If the price and the time are enough, we take the ready answer."),
-        do: async (p, l, h) => { await show(p, h, T("tender-items")); await h.holdUntil(0.24); await show(p, h, T("tender-split-each")); await h.holdUntil(0.5); await press(p, h, T("tender-next")); await waitFor(p, T("tender-preset-quick")); await h.holdUntil(0.76); await press(p, h, T("tender-preset-quick")); await h.holdUntil(0.96); await press(p, h, T("tender-next")); } },
-      { voice: v("Üçüncü addım: kimi çağırırıq və nə vaxta qədər. Qərardan sonra neçə gün gözləyəcəyimizi də burada seçirik, bu günlərdə iştirakçı etiraz edə bilər. Sonda proqram nə olacağını yazır. Göndəririk, məktublar gedir.", "Третий шаг: кого зовём и до какого дня. Здесь же выбираем, сколько ждать после решения: в эти дни участник может возразить. В конце программа пишет, что произойдёт. Отправляем, письма ушли.", "The third step is whom we invite and until which day. Here we also choose how long to wait after the decision: in those days a participant may object. At the end the program says what will happen. We send it, and the letters go."),
+        do: async (p, l, h) => { await show(p, h, T("tender-items")); await h.holdUntil(0.24); await show(p, h, T("tender-split-each")); await h.holdUntil(0.5); await press(p, h, T("tender-next")); await waitFor(p, T("tender-preset-quick")); await h.holdUntil(0.76); await press(p, h, T("tender-preset-quick")); await h.holdUntil(0.96); await press(p, h, T("tender-next")); await waitFor(p, T("questions-editor")); } },
+      { voice: v("Üçüncü addım: qiymətdən başqa nə bilmək istəyirik. Hazır suallardan seçirik: zəmanət verirsiniz, oxşar işi kimə görmüsünüz. Cavablar da zərfin içində gələcək.",
+          "Третий шаг: что хотим знать, кроме цены. Выбираем готовые вопросы: даёте ли гарантию, для кого делали похожее. Ответы тоже придут внутри конверта.",
+          "The third step is what we want to know besides the price. We pick ready questions: do you give a warranty, for whom have you done similar work. The answers come inside the envelope too."),
+        do: async (p, l, h) => { await show(p, h, T("questions-editor")); await h.holdUntil(0.4); await press(p, h, T("question-ready-warranty")); await h.holdUntil(0.6); await press(p, h, T("question-ready-similar")); await h.holdUntil(0.96); await press(p, h, T("tender-next")); } },
+      { voice: v("Dördüncü addım: kimi çağırırıq və nə vaxta qədər. Qərardan sonra neçə gün gözləyəcəyimizi də burada seçirik, bu günlərdə iştirakçı etiraz edə bilər. Sonda proqram nə olacağını yazır. Göndəririk, məktublar gedir.", "Четвёртый шаг: кого зовём и до какого дня. Здесь же выбираем, сколько ждать после решения: в эти дни участник может возразить. В конце программа пишет, что произойдёт. Отправляем, письма ушли.", "The fourth step is whom we invite and until which day. Here we also choose how long to wait after the decision: in those days a participant may object. At the end the program says what will happen. We send it, and the letters go."),
         do: async (p, l, h) => { const { suppliers } = example(); for (const one of ["shop", "steel", "packs"]) await press(p, h, pick(suppliers[one])); await h.holdUntil(0.3); await press(p, h, T("tender-due-7")); await h.holdUntil(0.6); await press(p, h, T("tender-next")); await waitFor(p, T("tender-check")); await h.holdUntil(0.74); await show(p, h, T("tender-check")); await h.holdUntil(0.86); await press(p, h, T("tender-send")); await waitFor(p, T("tender-card")); } },
       { ready: T("tender-sealed"),
         voice: v("Son günə qədər qiymətləri heç kim görmür: nə siz, nə də rəhbər. Kart yalnız neçə zərfin gəldiyini deyir. Vaxtından əvvəl açmaq mümkün deyil.",
@@ -179,8 +183,46 @@ export default {
           "За качество звёзды ставите вы. Когда все звёзды стоят, видно лучшее предложение. Выберете другое — программа спросит причину, и она останется в протоколе.",
           "You give the stars for quality. When every star is in place the best offer is known. If you choose another, the program asks why, and the reason stays in the record."),
         do: async (p, l, h) => { await lift(p, h, T("tender-bids")); for (const [index, stars] of [5, 3, 4].entries()) await press(p, h, `main [data-testid^='tender-bid-'] >> nth=${index} >> [data-testid$='-${stars}']`); await h.holdUntil(0.5); await show(p, h, `main [data-testid^='tender-row-'] >> nth=0`); } },
-      { voice: v("Qərar veririk, hər iştirakçıya nəticə yazılır. Sonra bir düymə qalibə sifariş yaradır, bütün işin protokolu isə PDF kimi saxlanılır.", "Принимаем решение, и каждому участнику уходит итог. Затем одна кнопка создаёт заказ победителю, а протокол всего тендера сохраняется в PDF.", "We decide, and every participant gets the result. Then one button makes the order for the winner, and the record of the whole tender is kept as a PDF."),
-        do: async (p, l, h) => { await press(p, h, T("tender-act-decide")); await waitFor(p, T("tender-ask-yes")); await h.holdUntil(0.28); await press(p, h, T("tender-ask-yes")); await waitFor(p, T("tender-act-order")); await h.holdUntil(0.6); await show(p, h, T("tender-act-order")); await h.holdUntil(0.82); await show(p, h, T("tender-protocol")); } },
+      { voice: v("Suallarımızın cavabları da açıldı və yan-yana durur: zəmanəti kim verir, oxşar işi kim görüb. Ulduz qoyanda bunlar kömək edir.",
+          "Ответы на наши вопросы тоже открылись и стоят рядом: кто даёт гарантию, кто делал похожее. Они помогают ставить звёзды.",
+          "The answers to our questions have opened as well and stand side by side: who gives a warranty, who has done similar work. They help to give the stars."),
+        do: async (p, l, h) => { await lift(p, h, T("tender-asked")); await h.holdUntil(0.35); await show(p, h, T("answers-q1")); await h.holdUntil(0.66); await show(p, h, T("answers-q2")); } },
+      { voice: v("Qərar veririk, hər iştirakçıya nəticə yazılır. Sonra bir düymə qalibə sifariş yaradır, bütün işin protokolu isə PDF kimi saxlanılır. Qaliblə müqavilənin qaralaması «Müqavilələr»də artıq özü yaranıb.", "Принимаем решение, и каждому участнику уходит итог. Затем одна кнопка создаёт заказ победителю, а протокол всего тендера сохраняется в PDF. Черновик договора с победителем уже сам появился в «Договорах».", "We decide, and every participant gets the result. Then one button makes the order for the winner, and the record of the whole tender is kept as a PDF. The draft contract with the winner has already appeared in Contracts by itself."),
+        do: async (p, l, h) => { await press(p, h, T("tender-act-decide")); await waitFor(p, T("tender-ask-yes")); await h.holdUntil(0.28); await press(p, h, T("tender-ask-yes")); await waitFor(p, T("tender-act-order")); await h.holdUntil(0.4); await show(p, h, T("tender-act-order")); await h.holdUntil(0.58); await show(p, h, T("tender-protocol")); await h.holdUntil(0.76); await lift(p, h, T("contract-line")); await show(p, h, T("contract-line")); } },
+    ],
+  },
+
+  "procurement-info": {
+    route: "/procurement/info", title: v("Almazdan əvvəl sual verin", "Спросите до закупки", "Ask before you buy"), posterAfterScene: 3,
+    scenes: [
+      { ready: T("info-board"),
+        voice: v("Nə alacağınızı hələ dəqiq bilmirsiniz? Əvvəlcə təchizatçılara sual verin. Burada qiymət yoxdur, yalnız suallar və cavablar. Yeni sorğu başlayaq.",
+          "Ещё не решили, что именно покупать? Сначала спросите поставщиков. Здесь нет цен, только вопросы и ответы. Начнём новый запрос.",
+          "Not sure yet what exactly to buy? Ask the suppliers first. There are no prices here, only questions and answers. Let us start a new request."),
+        do: async (p, l, h) => { await h.holdUntil(0.4); await show(p, h, T(`info-${example().info}`)); await h.holdUntil(0.9); await press(p, h, T("info-new")); } },
+      { route: "/procurement/info/new", ready: T("info-title-input"),
+        voice: v("Mövzunu yazırıq: mağaza üçün kondisioner. Sonra hazır suallardan seçirik: zəmanət verirsiniz, öz servisiniz var. Öz sualınızı da əlavə edə bilərsiniz.",
+          "Пишем тему: кондиционер для магазина. Дальше выбираем готовые вопросы: даёте ли гарантию, есть ли свой сервис. Можно добавить и свой вопрос.",
+          "We write what it is about: an air conditioner for the shop. Then we pick ready questions: do you give a warranty, do you have your own service. You can add a question of your own as well."),
+        do: async (p, l, h) => { await write(p, h, T("info-title-input"), v("Mağaza üçün kondisioner", "Кондиционер для магазина", "Air conditioner for the shop")[l], 0.3); await h.holdUntil(0.46); await press(p, h, T("question-ready-warranty")); await h.holdUntil(0.6); await press(p, h, T("question-ready-service")); await h.holdUntil(0.78); await show(p, h, T("question-own")); await h.holdUntil(0.96); await press(p, h, T("info-next")); } },
+      { voice: v("Təchizatçıları seçirik. Son addımda neçə məktub gedəcəyi yazılıb. Göndəririk. Susana proqram özü xatırladacaq.",
+          "Выбираем поставщиков. На последнем шаге написано, сколько писем уйдёт. Отправляем. Молчащим программа напомнит сама.",
+          "We choose the suppliers. The last step says how many letters go. We send it. The program will remind the silent ones by itself."),
+        do: async (p, l, h) => { const { suppliers } = example(); for (const one of ["shop", "steel"]) await press(p, h, pick(suppliers[one])); await h.holdUntil(0.36); await press(p, h, T("info-next")); await waitFor(p, T("info-check")); await h.holdUntil(0.5); await show(p, h, T("info-check")); await h.holdUntil(0.7); await press(p, h, T("info-submit")); await waitFor(p, T("info-card")); const card = await inCrm(p, `/api/v1/procurement/info/${new URL(p.url()).pathname.split("/").at(-1)}`); link = card.invites.find((one) => one.supplier.id === suppliers.shop).link; await asSupplier(p); } },
+      { route: (_p, l) => `${new URL(link).pathname}?lang=${l}`, ready: T("info-page"),
+        voice: v("Təchizatçı linki açır, qeydiyyatdan keçmir. Suala bir toxunuşla cavab verir və göndərir. Son günə qədər cavabını dəyişə bilər.",
+          "Поставщик открывает ссылку, регистрация не нужна. На вопрос отвечает одним нажатием и отправляет. До последнего дня ответ можно изменить.",
+          "The supplier opens the link without registering. They answer a question with one press and send it. Until the last day the answer can be changed."),
+        do: async (p, l, h) => { await h.holdUntil(0.34); await press(p, h, `${T("asked-q1")} button >> nth=0`); await h.holdUntil(0.48); await press(p, h, `${T("asked-q2")} button >> nth=0`); await h.holdUntil(0.66); await press(p, h, T("info-send")); await waitFor(p, T("info-edit")); await h.holdUntil(0.84); await show(p, h, T("info-edit")); } },
+      { route: () => `/procurement/info/${example().info}`, ready: T("info-card"),
+        voice: v("Soyuducu vitrinlər üzrə cavablar isə artıq yığılıb. Hər sualın altında hamının cavabı yan-yana durur. «Bəli» yaşıl, «Xeyr» qırmızıdır, müqayisə etmək asandır.",
+          "А по холодильным витринам ответы уже собраны. Под каждым вопросом стоят ответы всех. «Да» зелёным, «Нет» красным, сравнивать легко.",
+          "For the refrigerated displays the answers are already in. Under each question everybody's answer stands side by side. «Yes» is green, «No» is red, so it is easy to compare."),
+        do: async (p, l, h) => { await h.holdUntil(0.16); await lift(p, h, T("info-answers")); await h.holdUntil(0.45); await show(p, h, T("answers-q1")); await h.holdUntil(0.7); await show(p, h, T("answers-q2")); } },
+      { voice: v("Uyğun gələnləri qeyd edirik və bir düymə ilə onlarla tender keçiririk. Seçdiyimiz təchizatçılar orada artıq işarələnib.",
+          "Отмечаем, кто подходит, и одной кнопкой проводим с ними тендер. Выбранные поставщики там уже отмечены.",
+          "We mark those who fit, and one button holds a tender with them. The suppliers we chose are already marked there."),
+        do: async (p, l, h) => { const { suppliers } = example(); await lift(p, h, T("info-fits")); await h.holdUntil(0.14); await press(p, h, T(`info-fits-${suppliers.shop}`)); await h.holdUntil(0.32); await press(p, h, T(`info-fits-${suppliers.steel}`)); await h.holdUntil(0.56); await lift(p, h, T("info-hero")); await show(p, h, T("info-act-tender")); } },
     ],
   },
 
