@@ -36,12 +36,12 @@ export function useWriteoffStart(id: string | null, source: string) {
 }
 
 export interface DraftRow extends Omit<WriteoffLine, "amount" | "vat"> { key: string; /** As they are typed. */ amount: string; vat: string }
-export interface WriteoffForm { date: string; costAccount: string | null; articleId: string | null; comment: string; lines: DraftRow[] }
+export interface WriteoffForm { date: string; /** Into what was bought: no account is named then. */ vatInCost: boolean; costAccount: string | null; articleId: string | null; comment: string; lines: DraftRow[] }
 export type WriteoffField = "costAccount" | "lines" | "vat" | "amount" | "vatAccount" | "date"
 export interface WriteoffWrong { field: WriteoffField; line?: number; number?: true }
 const typed = (sum: string) => formatFigure(sum, SCALE.money)
 const formOf = ({ document }: WriteoffStart): WriteoffForm => ({
-  date: document.date, costAccount: document.costAccount || null, articleId: document.articleId || null, comment: document.comment,
+  date: document.date, vatInCost: document.vatInCost, costAccount: document.costAccount || null, articleId: document.articleId || null, comment: document.comment,
   lines: document.lines.map((line) => ({ ...line, key: pressKey(), amount: typed(line.amount), vat: typed(line.vat) })),
 })
 const readSum = (text: string): string | null => { const read = text.trim() ? readNumber(text) : "0"; return read === null || read.startsWith("-") ? null : money(units(read)) }
@@ -66,8 +66,9 @@ export function useWriteoff({ start, onSaved }: { start: WriteoffStart; onSaved:
   /** Another account keeps another list of articles, or none. */
   const chooseAccount = (code: string | null) => {
     const next = choice.costs.find((one) => one.code === code)
-    change({ costAccount: code, articleId: code === choice.usual.account ? choice.usual.articleId || null : next && next.articles === account?.articles ? form.articleId : null })
+    change({ vatInCost: false, costAccount: code, articleId: code === choice.usual.account ? choice.usual.articleId || null : next && next.articles === account?.articles ? form.articleId : null })
   }
+  const putInCost = () => { setWrong((before) => before.filter((one) => one.field !== "costAccount")); change({ vatInCost: true, costAccount: null, articleId: null }) }
   const changeLine = (line: string, next: Partial<DraftRow>) => {
     touched()
     setWrong((before) => before.filter((one) => one.field === "costAccount"))
@@ -89,7 +90,7 @@ export function useWriteoff({ start, onSaved }: { start: WriteoffStart; onSaved:
   const write = async (how: "write" | "post"): Promise<WriteoffCard | null> => {
     if (busy) return null
     const numbers = read.flatMap((one, index): WriteoffWrong[] => [...(one.amount === null ? [{ field: "amount" as const, line: index + 1, number: true as const }] : []), ...(one.vat === null ? [{ field: "vat" as const, line: index + 1, number: true as const }] : [])])
-    const missing = how === "post" || posted ? writeoffProblems({ costAccount: form.costAccount, lines: read.map((one) => ({ vat: one.vat ?? "1" })) }) : []
+    const missing = how === "post" || posted ? writeoffProblems({ vatInCost: form.vatInCost, costAccount: form.costAccount, lines: read.map((one) => ({ vat: one.vat ?? "1" })) }) : []
     const stops: WriteoffWrong[] = [...numbers, ...missing]
     setWrong(stops)
     if (stops.length) return null
@@ -97,7 +98,7 @@ export function useWriteoff({ start, onSaved }: { start: WriteoffStart; onSaved:
     setFailed("")
     key.current ??= pressKey()
     const body = {
-      sourceId: source.id, date: form.date, costAccount: form.costAccount, articleId: account?.articles ? form.articleId : null, comment: form.comment, key: key.current, ...(how === "post" ? { post: true } : {}),
+      sourceId: source.id, date: form.date, vatInCost: form.vatInCost, costAccount: form.costAccount, articleId: account?.articles ? form.articleId : null, comment: form.comment, key: key.current, ...(how === "post" ? { post: true } : {}),
       lines: form.lines.map((line, index) => ({ itemKind: line.itemKind, vatAccount: line.vatAccount, vatRate: line.vatRate, paidOn: line.paidOn, amount: read[index].amount, vat: read[index].vat })),
     }
     try {
@@ -127,6 +128,6 @@ export function useWriteoff({ start, onSaved }: { start: WriteoffStart; onSaved:
   }
   return {
     start, document, source, choice, saved, posted, marked, form, account, wrong, failed, busy, dirty, total, left, after, over, nothing, has, editable: mayWrite && !marked,
-    commands: mayWrite ? offsetCommands(document.state) : [], change, chooseAccount, changeLine, removeLine, write, press,
+    commands: mayWrite ? offsetCommands(document.state) : [], change, chooseAccount, putInCost, changeLine, removeLine, write, press,
   }
 }

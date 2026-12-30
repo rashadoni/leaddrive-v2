@@ -10,8 +10,12 @@ import { MONTH, monthBy } from "@/lib/erp/vat-offset"
 
 /** «Ümumi mənfəət (zərər)», «Cari mənfəət vergisi üzrə xərclər», the tax itself with the budget. */
 export const PROFIT_ACCOUNT = "801", TAX_COST_ACCOUNT = "901", PROFIT_TAX_ACCOUNT = "521.04.1"
-/** Where the profit of a year goes in December (rule D-15.6): the program's own is the first; the accountant may choose another. */
-export const RETAINED_ACCOUNTS = ["342", "343", "341"] as const
+/**
+ * Where the profit of a year goes in December (rule D-15.6). The first is the rules of accounts of the Ministry of Finance (32.2, 32.5) and the accountant's word of
+ * 30.12.2026: 801 to 341, and 341 to 343. 342 is where the program before carried it — by the rules it is for changes of the policy; 341 leaves the profit where it stands.
+ */
+export const RETAINED_ACCOUNTS = ["343", "342", "341"] as const
+export const YEAR_PROFIT_ACCOUNT = "341"
 export type RetainedAccount = (typeof RETAINED_ACCOUNTS)[number]
 export const USUAL_RATE = "20"
 
@@ -148,9 +152,14 @@ export function closingLines(rows: readonly ResultRow[], month: string, settings
     lines.push({ step: "tax", debit: TAX_COST_ACCOUNT, credit: PROFIT_TAX_ACCOUNT, debitAbout: [], creditAbout: [], amount: money(tax) })
     result += tax
   }
-  if (month.endsWith("-12") && result !== 0n) lines.push(result < 0n
-    ? { step: "year", debit: PROFIT_ACCOUNT, credit: settings.retained, debitAbout: [], creditAbout: [], amount: money(-result) }
-    : { step: "year", debit: settings.retained, credit: PROFIT_ACCOUNT, debitAbout: [], creditAbout: [], amount: money(result) })
+  if (month.endsWith("-12") && result !== 0n) {
+    // A profit goes along the way, a loss back: 801 → 341 → 343, or straight to the one account that was chosen.
+    const way = settings.retained === "343" ? [PROFIT_ACCOUNT, YEAR_PROFIT_ACCOUNT, "343"] : [PROFIT_ACCOUNT, settings.retained]
+    for (let at = 1; at < way.length; at += 1) {
+      const [debit, credit] = result < 0n ? [way[at - 1], way[at]] : [way[at], way[at - 1]]
+      lines.push({ step: "year", debit, credit, debitAbout: [], creditAbout: [], amount: money(result < 0n ? -result : result) })
+    }
+  }
   return lines
 }
 

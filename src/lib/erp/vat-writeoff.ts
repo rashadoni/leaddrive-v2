@@ -1,7 +1,8 @@
 /**
  * «Списание НДС» — «ƏDV silinməsi» (ERP card 040a; rules P-13, P-14, P-14a): the VAT of a supplier's invoice the chief accountant decided
- * not to take. It is made from the receipt and from nothing else, the program never writes one by itself; the VAT goes to the costs, the
- * debt stays what it was. Read by the screen and the server alike.
+ * not to take. It is made from the receipt and from nothing else, the program never writes one by itself; the debt stays what it was. The VAT is
+ * a part of what was bought — of the goods, of the service (the rules of accounts, 12.13, 12.14.4; the accountant, 30.12.2026) — or goes to the
+ * account a person names, as the program before does. Read by the screen and the server alike.
  */
 import { z } from "zod"
 import type { ChartAccount } from "@/lib/erp/chart"
@@ -34,6 +35,26 @@ export function writeoffLines(invoice: readonly Omit<WriteoffLine, "paidOn">[], 
   return rows.flatMap((one, index) => (units(shares[index]) > 0n ? [{ ...one, vat: shares[index], amount: netOfTaken(shares[index]), paidOn }] : []))
 }
 
+/** What was bought by the receipt: `costAccount` — of a service alone, the expense it was taken for. */
+export interface BoughtLine { itemId: string; itemKind: ItemKind; vatRate: string; vat: string; costAccount: string; costItemId: string }
+/** So much of the VAT falls on a thing of the receipt, off the account it waited on. */
+export interface VatShare { itemId: string; costAccount: string; costItemId: string; vatAccount: string; vatRate: string; amount: string }
+/** «Alınanın dəyərinə»: every row by the things it came from, by what VAT each had; a row a person has written anew — by all of them. To the kopeck. */
+export function intoCost(lines: readonly WriteoffLine[], bought: readonly BoughtLine[]): VatShare[] {
+  const shares = new Map<string, VatShare>()
+  const taxed = bought.filter((one) => units(one.vat) > 0n)
+  for (const line of lines) {
+    const own = taxed.filter((one) => one.itemKind === line.itemKind && one.vatRate === line.vatRate), of = own.length ? own : taxed
+    divideOffset(line.vat, of).forEach((amount, index) => {
+      if (units(amount) === 0n) return
+      const { costAccount, costItemId } = of[index], itemId = costAccount ? "" : of[index].itemId
+      const key = JSON.stringify([itemId, costAccount, costItemId, line.vatAccount, line.vatRate]), stood = shares.get(key)
+      shares.set(key, { itemId, costAccount, costItemId, vatAccount: line.vatAccount, vatRate: line.vatRate, amount: text(units(amount) + (stood ? units(stood.amount) : 0n)) })
+    })
+  }
+  return [...shares.values()]
+}
+
 /** Where the VAT may be written off (rule P-14a): an account of the sections 1, 2 and 7 that takes entries; not the VAT of purchases itself. */
 export function takesWriteoff(account: Pick<ChartAccount, "code" | "kind" | "offBalance" | "parentCode">, groups: ReadonlySet<string>): boolean {
   return !groups.has(account.code) && !account.offBalance && account.kind !== "P" && /^[127]\d\d(\.|$)/.test(account.code) && !/^241(\.|$)/.test(account.code)
@@ -47,11 +68,11 @@ export const writeoffPlaces = (chart: readonly ChartAccount[]) => {
 
 export type WriteoffProblem = { field: "costAccount" | "lines"; problem: "required" } | { field: "vat"; problem: "required"; line: number }
 /** What keeps the document from being posted. */
-export function writeoffProblems(asked: { costAccount: string | null; lines: readonly { vat: string }[] }): WriteoffProblem[] {
+export function writeoffProblems(asked: { vatInCost: boolean; costAccount: string | null; lines: readonly { vat: string }[] }): WriteoffProblem[] {
   return [
     ...(asked.lines.length ? [] : [{ field: "lines", problem: "required" } as const]),
     ...asked.lines.flatMap((line, index) => (units(line.vat) > 0n ? [] : [{ field: "vat", problem: "required", line: index + 1 } as const])),
-    ...(asked.costAccount ? [] : [{ field: "costAccount", problem: "required" } as const]),
+    ...(asked.vatInCost || asked.costAccount ? [] : [{ field: "costAccount", problem: "required" } as const]),
   ]
 }
 
@@ -66,6 +87,8 @@ export const writeoffSchema = z.object({
   /** «Sənəd-əsas»: the receipt. The supplier, the contract and the organization are its own. */
   sourceId: id,
   date: z.string().regex(DOCUMENT_DATE).optional(),
+  /** «Alınanın dəyərinə»: no account is asked then. */
+  vatInCost: z.boolean().default(false),
   costAccount: z.string().trim().min(1).max(40).nullable().default(null),
   /** The article of the account: of «Прочие доходы и расходы» or of «Статьи затрат», as the account keeps. */
   articleId: id.nullable().default(null),

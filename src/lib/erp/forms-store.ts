@@ -8,8 +8,8 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { inTransaction } from "@/lib/erp/document-writes"
 import { FIRST_DAY, readAccountSums, readSums } from "@/lib/erp/entries-store"
 import {
-  addSums, balanceOf, bothSides, capitalLines, natureOf, nothing, profitOf, typedProfit, unevenBy, BALANCE_LINES, NATURE_LINES, PROFIT_LINES,
-  type AccountPiece, type Balance, type FormsAction, type FormStep, type FormsView, type Pair, type Sums, type TypedYear,
+  addSums, balanceOf, bothSides, capitalLines, isSupplierAccount, natureOf, nothing, profitOf, standings, typedProfit, unevenBy, BALANCE_LINES, NATURE_LINES, PROFIT_LINES, REFUND_LINE,
+  type AccountPiece, type Balance, type FormsAction, type FormStep, type FormsView, type Pair, type Prepaid, type Sums, type TypedYear,
 } from "@/lib/erp/forms"
 import { ErpRefusal, readLegalEntity, readPrintSigners } from "@/lib/erp/legal-entity-store"
 import { writeOperation } from "@/lib/erp/operations-store"
@@ -24,28 +24,46 @@ const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.mo
 /** Whom an account of settlements is kept by. */
 const PARTIES: readonly string[] = ["counterparties", "employees"]
 /** What stands on accounts of settlements with each party and by each contract at the end of a day. */
-async function readPieces(orgId: string, legalEntityId: string, day: string, codes: string[]): Promise<AccountPiece[]> {
+async function readPieces(orgId: string, legalEntityId: string, day: string, codes: string[], names: Map<string, string>): Promise<AccountPiece[]> {
   const known = new Set(codes), rows = await readSums(orgId, { start: FIRST_DAY, to: day, legalEntityId, codes })
   return rows.flatMap((row) => ([[row.debit, row.amount], [row.credit, fromUnits(-units(row.amount), SCALE.money)]] as const).flatMap(([side, sum]) => {
     if (!side.code || !known.has(side.code)) return []
-    const of = (kinds: readonly string[]) => { const about = side.about.find((one) => kinds.includes(one.kind)); return about?.id ?? about?.text ?? "" }
+    const of = (kinds: readonly string[]) => { const about = side.about.find((one) => kinds.includes(one.kind)); const key = about?.id ?? about?.text ?? ""; if (about?.text) names.set(key, about.text); return key }
     return [{ code: side.code, party: of(PARTIES), contract: of(["contracts"]), sum }]
   }))
 }
 
-async function readBalance(orgId: string, legalEntityId: string, day: string): Promise<Balance> {
+/** Whose money is asked back on a day, by supplier and contract. */
+async function readRefunds(orgId: string, legalEntityId: string, day: string): Promise<Set<string>> {
+  const on = new Date(`${day}T00:00:00.000Z`)
+  const rows: { counterpartyId: string; contractId: string }[] = await prisma.erpRefundDue.findMany({ where: { organizationId: orgId, legalEntityId, since: { lte: on }, OR: [{ until: null }, { until: { gt: on } }] }, select: { counterpartyId: true, contractId: true } })
+  return new Set(rows.map((row) => `${row.counterpartyId}|${row.contractId}`))
+}
+
+async function readBalance(orgId: string, legalEntityId: string, day: string): Promise<Balance & { prepaid: Prepaid[] }> {
   const [chart, sums] = [await readChart(orgId), await readAccountSums(orgId, { start: FIRST_DAY, to: day, legalEntityId })]
   const accounts = new Map(chart.map((one) => [one.code, one]))
   const moved = new Set(sums.map((one) => one.code)), settling = chart.filter((one) => moved.has(one.code) && one.subkonto.some(({ kind }) => PARTIES.includes(kind))).map((one) => one.code)
-  const sides = settling.length ? bothSides(await readPieces(orgId, legalEntityId, day, settling)) : new Map<string, { owed: string; owing: string }>()
+  const names = new Map<string, string>(), refunds = await readRefunds(orgId, legalEntityId, day)
+  const stands = settling.length ? standings(await readPieces(orgId, legalEntityId, day, settling, names)) : []
+  const held = stands.filter((one) => isSupplierAccount(one.code) && one.party !== "" && units(one.sum) > 0n), asked = (one: AccountPiece) => refunds.has(`${one.party}|${one.contract}`)
+  const back = held.filter(asked), sides = bothSides(stands.filter((one) => !back.includes(one)))
+  // An account that has nothing but what is asked back is told by its sides too, not by its whole.
+  for (const { code } of back) if (!sides.has(code)) sides.set(code, { owed: "0", owing: "0" })
+  const prepaid = new Map<string, Prepaid>()
+  for (const one of held) {
+    const key = `${one.party}|${one.contract}`, stood = prepaid.get(key)
+    prepaid.set(key, { counterpartyId: one.party, contractId: one.contract, name: names.get(one.party) ?? "", contract: names.get(one.contract) ?? "", refund: asked(one), sum: fromUnits(units(one.sum) + units(stood?.sum ?? "0"), SCALE.money) })
+  }
   const stand = sums.flatMap((one) => {
     const own = { code: one.code, name: accounts.get(one.code)?.name ?? "", kind: accounts.get(one.code)?.kind ?? null }, both = sides.get(one.code)
     const parts = both ? [both.owed, both.owing] : [fromUnits(units(one.opening) + units(one.debit) - units(one.credit), SCALE.money)]
-    return parts.map((sum) => ({ ...own, sum }))
+    return [...parts.map((sum) => ({ ...own, sum })), ...back.filter((piece) => piece.code === one.code).map(({ sum }) => ({ ...own, sum, line: REFUND_LINE }))]
   })
   // The names of the three-digit accounts go with them: a part of a line is told by its account.
   const here = new Set(stand.map((one) => one.code))
-  return balanceOf([...stand, ...chart.filter((one) => /^\d{3}$/.test(one.code) && !here.has(one.code)).map((one) => ({ code: one.code, name: one.name, kind: one.kind, sum: "0" }))])
+  const balance = balanceOf([...stand, ...chart.filter((one) => /^\d{3}$/.test(one.code) && !here.has(one.code)).map((one) => ({ code: one.code, name: one.name, kind: one.kind, sum: "0" }))])
+  return { ...balance, prepaid: [...prepaid.values()].sort((a, b) => Number(b.sum) - Number(a.sum)) }
 }
 
 /** The turnovers of income, expense and of what is made, by the two accounts of an entry. */
@@ -125,7 +143,7 @@ export async function readForms(orgId: string, legalEntityId: string, month: str
     nature: { now: own.thisYear ? natureOf(pairs) : earlier?.nature ? addSums(natureOf(pairs), earlier.nature) : null, before: natureBefore },
     parts: { balance: now.parts, profit: Object.fromEntries(Object.entries(counted.parts).map(([line, parts]) => [line, parts.map((one) => ({ ...one, name: names.get(one.account) ?? "" }))])) },
     steps: begins === null ? [] : (Object.keys(missing) as FormStep[]).filter((step) => missing[step]),
-    closing, capital: nothing(now.capital) || named || !opened ? null : { sum: now.capital, day: opened },
+    closing, prepaid: now.prepaid, capital: nothing(now.capital) || named || !opened ? null : { sum: now.capital, day: opened },
     helper: nothing(now.capital) || !named ? null : fromUnits(-units(now.capital), SCALE.money), waiting, stray: now.stray, typed: { before: typedBefore, earlier: typedEarlier }, own,
   }
 }
@@ -151,7 +169,18 @@ export async function writeForms(orgId: string, by: { id: string; name: string }
     await prisma.erpLegalEntity.updateMany({ where: { organizationId: orgId, id: legalEntityId }, data: { activity, ownership, email } })
   } else {
     const view = await readForms(orgId, legalEntityId, asked.month), year = Number(asked.month.slice(0, 4))
-    if (asked.action === "capital") {
+    if (asked.action === "refund") {
+      const { counterpartyId, contractId } = asked, of = { organizationId: orgId, legalEntityId, counterpartyId, contractId }, since = new Date(`${asked.month}-01T00:00:00.000Z`)
+      const one = view.prepaid.find((held) => held.counterpartyId === counterpartyId && held.contractId === contractId)
+      if (!one) throw new ErpRefusal("FORM_MOVED", 409)
+      if (one.refund === asked.back) return
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
+      await inTransaction(async (tx: any) => {
+        await tx.erpRefundDue.deleteMany({ where: { ...of, since: asked.back ? { gte: since } : since } })
+        if (asked.back) await tx.erpRefundDue.create({ data: { ...of, since, setById: by.id, setByName: by.name } })
+        else await tx.erpRefundDue.updateMany({ where: { ...of, since: { lt: since }, OR: [{ until: null }, { until: { gt: since } }] }, data: { until: since } })
+      })
+    } else if (asked.action === "capital") {
       if (!view.capital || view.capital.sum !== money(asked.sum)) throw new ErpRefusal("FORM_MOVED", 409)
       await writeOperation(orgId, by.id, {
         legalEntityId, date: `${view.capital.day}T23:59:59`, content: "Kapitalın ilkin qalığı", comment: "", key: asked.key,

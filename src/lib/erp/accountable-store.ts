@@ -155,7 +155,7 @@ export async function readPerson(orgId: string, id: string, asked: { legalEntity
 // The report
 
 interface Head {
-  id: string; number: string; date: Date; state: DocumentState; legalEntityId: string; personId: string | null; warehouseId: string | null; comment: string; authorId: string; updatedAt: Date; postingNo: number
+  id: string; number: string; date: Date; state: DocumentState; legalEntityId: string; personId: string | null; warehouseId: string | null; comment: string; authorId: string; updatedAt: Date; postingNo: number; vatInCost: boolean
 }
 interface GoodsRow { documentId: string; lineNo: number; itemId: string; quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown; paper: string }
 interface SpentRow { documentId: string; lineNo: number; part: string; spentOn: string; name: string; paper: string; amount: unknown; vatRate: string; vat: unknown; costAccount: string | null; costItemId: string | null; counterpartyId: string | null; contractId: string | null }
@@ -305,8 +305,8 @@ async function lockReport(tx: Tx, orgId: string, id: string): Promise<Locked> {
 }
 
 /**
- * Posts the locked report as it is written now: the goods come as its own batch at what they cost without VAT (D-12.3), each expense goes to its account with its article
- * (D-12.4), their VAT is named and sent to the costs in the same breath (D-12.5), and a supplier's debt falls by what was paid — the oldest invoice first (D-12.7).
+ * Posts the locked report as it is written now: the goods come as its own batch at what was paid for them (D-12.3), each expense goes to its account with its article
+ * (D-12.4). Their VAT is never taken and is a part of what was bought (D-12.5; the rules of accounts, 12.13); in a report taken before 30.12.2026 it still goes to the costs apart, and a supplier's debt falls by what was paid — the oldest invoice first (D-12.7).
  */
 async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now: string): Promise<number> {
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as Head
@@ -322,12 +322,12 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
   const of = { legalEntityId, date, otherDocumentId: personId }
   const facts: FactLine[] = []
   const vatOf = (itemId: string, vat: string, rate: string) => {
-    if (units(vat) === 0n) return
+    if (head.vatInCost || units(vat) === 0n) return
     facts.push(factOf({ ...of, kind: "accountable.vat", itemId, amount: vat, vatRate: rate, account: ACCOUNTABLE_ACCOUNT }), factOf({ ...of, kind: "accountable.vatLost", itemId, amount: vat, vatRate: rate, account: LOST_VAT_ACCOUNT }))
   }
   for (const row of goods) vatOf(row.itemId, money(row.vat), row.vatRate)
   for (const row of expenses) {
-    const net = units(money(row.amount)) - units(money(row.vat))
+    const net = units(money(row.amount)) - (head.vatInCost ? 0n : units(money(row.vat)))
     if (net !== 0n) facts.push(factOf({ ...of, kind: "accountable.expense", itemId: "", amount: fromUnits(net, SCALE.money), account: row.costAccount ?? SPENT_ACCOUNTS.office, placeAccount: ACCOUNTABLE_ACCOUNT, costItemId: row.costItemId ?? "" }))
     vatOf("", money(row.vat), row.vatRate)
   }
@@ -348,7 +348,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
   }
   const said: MoneyLines = { ...NO_MONEY, facts, settlements, vat }
   const stock: StockLine[] = goods.map((row) => ({ legalEntityId, itemId: row.itemId, warehouseId: head.warehouseId as string, date, direction: "in", quantity: quantityText(row.quantity), lineNo: row.lineNo }))
-  const costed: CostedLine[] = goods.map((row) => ({ itemId: row.itemId, quantity: quantityText(row.quantity), amount: fromUnits(units(money(row.total)) - units(money(row.vat)), SCALE.money), account: ACCOUNTABLE_ACCOUNT, costItemId: "" }))
+  const costed: CostedLine[] = goods.map((row) => ({ itemId: row.itemId, quantity: quantityText(row.quantity), amount: fromUnits(units(money(row.total)) - (head.vatInCost ? 0n : units(money(row.vat))), SCALE.money), account: ACCOUNTABLE_ACCOUNT, costItemId: "" }))
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, stock, now, said, { document: { id, kind: EXPENSE_REPORT_KIND, legalEntityId, date, personId }, lines: costed })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
@@ -362,7 +362,7 @@ export async function writeReport(orgId: string, userId: string, input: ReportIn
   const { goods, lines } = await checked(orgId, input, id)
   const now = await organizationNow(orgId)
   const date = input.date ?? now, year = Number(date.slice(0, 4))
-  const fields = { date: asWallClock(date), personId: input.personId, warehouseId: goods.length ? input.warehouseId : null, comment: input.comment }
+  const fields = { vatInCost: true, date: asWallClock(date), personId: input.personId, warehouseId: goods.length ? input.warehouseId : null, comment: input.comment }
   const stood = id ? await readReport(orgId, id) : null
   let written: string
   try {

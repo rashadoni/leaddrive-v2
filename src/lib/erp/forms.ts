@@ -57,25 +57,41 @@ function offset(named: readonly bigint[], loose: bigint): bigint[] {
   return rest === 0n ? left : [...left, rest]
 }
 /**
- * The balance of an account of settlements as two: what is owed to us and what we owe (rule D-16.1). One buyer's advance does not pay another's debt, nor the debt of
- * another contract, so each stands by itself before they are added up.
+ * What stands on accounts of settlements, each by itself (rule D-16.1): one buyer's advance does not pay another's debt, nor the debt of another contract. What nobody is
+ * named for goes against the other side first.
  */
-export function bothSides(pieces: readonly AccountPiece[]): Map<string, { owed: string; owing: string }> {
+export function standings(pieces: readonly AccountPiece[]): AccountPiece[] {
   const accounts = new Map<string, Map<string, Map<string, bigint>>>()
   for (const { code, party, contract, sum } of pieces) {
     const parties = accounts.get(code) ?? accounts.set(code, new Map()).get(code)!, own = parties.get(party) ?? parties.set(party, new Map()).get(party)!
     own.set(contract, (own.get(contract) ?? 0n) + units(sum))
   }
-  const loose = (own: ReadonlyMap<string, bigint>) => offset([...own].filter(([key]) => key !== "").map(([, sum]) => sum), own.get("") ?? 0n)
-  return new Map([...accounts].map(([code, parties]) => {
-    const named = [...parties].filter(([party]) => party !== "").flatMap(([, own]) => loose(own))
-    const all = offset(named, [...(parties.get("")?.values() ?? [])].reduce((every, sum) => every + sum, 0n))
-    const add = (some: readonly bigint[]) => money(some.reduce((every, sum) => every + sum, 0n))
-    return [code, { owed: add(all.filter((sum) => sum > 0n)), owing: add(all.filter((sum) => sum < 0n)) }]
-  }))
+  return [...accounts].flatMap(([code, parties]) => {
+    const named = [...parties].filter(([party]) => party !== "").flatMap(([party, own]) => {
+      const contracts = [...own.keys()].filter((key) => key !== "")
+      return offset(contracts.map((key) => own.get(key)!), own.get("") ?? 0n).map((sum, index) => ({ party, contract: contracts[index] ?? "", sum }))
+    })
+    const all = offset(named.map((one) => one.sum), [...(parties.get("")?.values() ?? [])].reduce((every, sum) => every + sum, 0n))
+    return all.map((sum, index) => ({ code, party: named[index]?.party ?? "", contract: named[index]?.contract ?? "", sum: money(sum) }))
+  })
+}
+/** The same by account, as two: what is owed to us and what we owe. */
+export function bothSides(pieces: readonly AccountPiece[]): Map<string, { owed: string; owing: string }> {
+  const sides = new Map<string, { owed: bigint; owing: bigint }>()
+  for (const { code, sum } of standings(pieces)) {
+    const own = sides.get(code) ?? sides.set(code, { owed: 0n, owing: 0n }).get(code)!, stands = units(sum)
+    if (stands > 0n) own.owed += stands
+    else own.owing += stands
+  }
+  return new Map([...sides].map(([code, own]) => [code, { owed: money(own.owed), owing: money(own.owing) }]))
 }
 
-export interface AccountBalance { code: string; name: string; kind: AccountKind | null; /** The debit less the credit. */ sum: string }
+/** Paid to a supplier above what was due: an advance for what is to come (line 24), or his debt, when it is asked back (line 21; the rules of accounts, 26.9). */
+export interface Prepaid { counterpartyId: string; contractId: string; name: string; contract: string; sum: string; /** A person has said it is asked back. */ refund: boolean }
+export const REFUND_LINE = "21"
+export const isSupplierAccount = (code: string) => /^(531|243)/.test(code)
+
+export interface AccountBalance { code: string; name: string; kind: AccountKind | null; /** The debit less the credit. */ sum: string; /** The line it was put in by a person's word. */ line?: string }
 /** What a line is made of: an account of three digits; "result" — income and expense that have not been carried away yet. */
 export interface LinePart { account: string; name: string; sum: string }
 export interface Balance { lines: Sums; parts: Readonly<Record<string, LinePart[]>>; /** The credit left on the helper account «000»: the capital nobody has named (rule D-16.5). */ capital: string; /** Accounts without a line. */ stray: { code: string; name: string; sum: string }[] }
@@ -92,7 +108,7 @@ export function balanceOf(accounts: readonly AccountBalance[]): Balance {
     if (one.code === "000") { capital -= sum; continue }
     // An off-balance account stands in no line and owes none.
     if (one.code.startsWith("0")) continue
-    const line = lineOf(one.code, one.kind, sum)
+    const line = one.line ?? lineOf(one.code, one.kind, sum)
     if (line === null) { stray.push({ code: one.code, name: one.name, sum: one.sum }); continue }
     const shown = isAsset(line) ? sum : -sum, account = /^[6-9]/.test(one.code) ? "result" : one.code.split(".")[0]
     lines[line] += shown
@@ -246,6 +262,7 @@ export interface FormsView {
   parts: { balance: Balance["parts"]; profit: Balance["parts"] }
   /** What is still to be done before the report is given to anybody (rule D-16.6). */ steps: FormStep[]
   closing: "done" | "repeat" | "open" | "uncounted"
+  /** The suppliers who were paid above what was due, by contract. */ prepaid: Prepaid[]
   capital: { sum: string; day: string } | null
   /** What still stands on «000» after the capital was named: no capital, but a balance somebody has missed. The debit less the credit. */ helper: string | null
   waiting: number
@@ -272,6 +289,8 @@ export const formsActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("details"), legalEntityId, activity: short, ownership: short, email: z.union([z.literal(""), z.string().trim().email().max(200)]) }).strict(),
   /** `sum` — what the screen has shown as the capital; `nominal` — how much of it the founders put in. */
   z.object({ action: z.literal("capital"), legalEntityId, month: z.string().regex(MONTH), sum: amount, nominal: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/), key: z.string().min(8).max(100) }).strict(),
+  /** Of what a supplier holds above his bills: asked back, or an advance again — from the month of the report on. */
+  z.object({ action: z.literal("refund"), legalEntityId, month: z.string().regex(MONTH), counterpartyId: z.string().min(1).max(64), contractId: z.string().max(64), back: z.boolean() }).strict(),
 ])
 export type FormsAction = z.infer<typeof formsActionSchema>
 

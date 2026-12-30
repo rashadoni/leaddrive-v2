@@ -218,17 +218,17 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await call(people.POST(req(`${MONEY}/people`, "POST", { name: " " })))).status).toBe(400)
   })
 
-  it("u4-D-12.3: what he bought comes to the warehouse as a batch of his report, at what it cost without VAT", async () => {
+  it("u4-D-12.3: what he bought comes to the warehouse as a batch of his report, at all he paid for it", async () => {
     const x = await firm(), elchin = await who("Orxan Quliyev"), box = await item("Hədiyyə qutusu")
     await give(x, elchin, "500", "2026-12-01")
     const card = await told(tell(x, elchin, "2026-12-02", { goods: [{ itemId: box, quantity: "40", amount: "236", vatRate: "18", paper: "118" }] }))
     expect(card).toMatchObject({ state: "posted", personName: "Orxan Quliyev", sums: { goods: "236.00", vat: "36.00", total: "236.00" }, goods: [{ name: "Hədiyyə qutusu", quantity: "40.000", amount: "236.00", vat: "36.00", paper: "118" }] })
-    expect(await wrote(card.id)).toEqual(["205.01 244.01 200.00", "241.03 244.01 36.00", "731.10 241.03 36.00"])
-    expect((await rows((db) => db.whValueBalance.findMany({ where: { organizationId: ORG, legalEntityId: x.entity } }))).map((row: { layerId: string; quantity: unknown; amount: unknown }) => [row.layerId, String(row.quantity), String(row.amount)])).toEqual([[card.id, "40", "200"]])
+    expect(await wrote(card.id)).toEqual(["205.01 244.01 236.00"])
+    expect((await rows((db) => db.whValueBalance.findMany({ where: { organizationId: ORG, legalEntityId: x.entity } }))).map((row: { layerId: string; quantity: unknown; amount: unknown }) => [row.layerId, String(row.quantity), String(row.amount)])).toEqual([[card.id, "40", "236"]])
     // The goods are sold from his batch: the cost is what he paid for them.
     const sold = good<{ contract: { id: string } }>(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind: "customer", legalEntityId: x.entity, counterpartyId: x.party, number: "2" })))).contract.id
     const sale = good<{ document: { id: string } }>(await call(documents.POST(req(`${WAREHOUSE}/documents/sale`, "POST", { comment: "", legalEntityId: x.entity, warehouseId: x.warehouse, priceMode: "on_top", counterpartyId: x.party, contractId: sold, date: "2026-12-03T10:00:00", post: true, lines: [{ itemId: box, quantity: "10", price: "9", vatRate: "none" }] }), ctx({ kind: "sale" })))).document.id
-    expect(await wrote(sale)).toContain("701.01 205.01 50.00")
+    expect(await wrote(sale)).toContain("701.01 205.01 59.00")
     // Taken back, the report would leave the sale without its goods.
     expect(code(await hit(card.id, "unpost"))).toEqual([409, "NEGATIVE_STOCK"])
     // A service stands on no shelf, and goods need one.
@@ -253,12 +253,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await holds(x, elchin)).toBe("199.00")
   })
 
-  it("u4-D-12.5: the VAT of what was bought through an employee is never taken: it goes to the costs the same day", async () => {
+  it("u4-D-12.5: the VAT of what was bought through an employee is never taken: it is a part of what he spent", async () => {
     const x = await firm(), elchin = await who("Tural Rzayev")
     await give(x, elchin, "500", "2026-12-01")
-    // The hotel of the program's own report: 500,00 with VAT inside is 423,73 and 76,27.
+    // The hotel: 500,00 with 76,27 of VAT inside is an expense of 500,00 (the rules of accounts, 12.13).
     const card = await told(tell(x, elchin, "2026-12-02", { expenses: [{ spentOn: "hotel", amount: "500", vatRate: "18" }] }))
-    expect(await wrote(card.id)).toEqual(["721.05 244.01 423.73", "241.04 244.01 76.27", "731.10 241.04 76.27"])
+    expect(await wrote(card.id)).toEqual(["721.05 244.01 500.00"])
+    expect(card.sums.vat).toBe("76.27")
     expect([await balance(x, "241.04", "2026-12-31"), await balance(x, "244.01", "2026-12-31")]).toEqual(["0.00", "0.00"])
     // The register the month's offset reads hears nothing of it.
     expect(await rows((db) => db.erpVatEvent.count({ where: { organizationId: ORG, documentId: card.id } }))).toBe(0)

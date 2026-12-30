@@ -12,7 +12,7 @@ import { readCostFrom } from "@/lib/erp/cost-store"
 import { bringRates, currenciesHeld, takeBackRates } from "@/lib/erp/currency-books"
 import { rateOn } from "@/lib/erp/currency-rates-store"
 import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-writes"
-import { ASSET_IN_KIND, ASSET_OUT_KIND, LANDED_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, type BookKind } from "@/lib/erp/documents"
+import { ASSET_IN_KIND, ASSET_OUT_KIND, LANDED_KIND, MONTH_OPERATION_KIND, PRODUCTION_KIND, VAT_WRITEOFF_KIND, type BookKind } from "@/lib/erp/documents"
 import { bringLateShares, takeBackLateShares } from "@/lib/erp/landed-shares-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, partOfClosing, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
@@ -147,7 +147,7 @@ async function beginningsOf(db: Tx, orgId: string, legalEntityId: string): Promi
              (SELECT to_char(MIN(d."date") + interval '1 month', 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${ASSET_IN_KIND}) AS "wear",
              (SELECT to_char(MIN(m."date"), 'YYYY-MM') FROM (SELECT MIN(s."date") AS "date" FROM "erp_settlements" s WHERE s."organizationId" = ${orgId} AND s."legalEntityId" = ${legalEntityId} AND s."currency" <> ''
                 UNION ALL SELECT MIN(c."date") FROM "erp_cash_entries" c WHERE c."organizationId" = ${orgId} AND c."legalEntityId" = ${legalEntityId} AND c."currency" <> '') m) AS "rates",
-             (SELECT to_char(MIN(d."date"), 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND d."kind" = ${LANDED_KIND}) AS "landed"`,
+             (SELECT to_char(MIN(d."date"), 'YYYY-MM') FROM "erp_documents" d WHERE d."organizationId" = ${orgId} AND d."legalEntityId" = ${legalEntityId} AND d."state" = 'posted' AND (d."kind" = ${LANDED_KIND} OR d."kind" = ${VAT_WRITEOFF_KIND} AND d."vatInCost")) AS "landed"`,
     readCostFrom(db, orgId),
   ])) as [Beginnings[], string | null]
   const cost = costFrom?.slice(0, 7) ?? null
