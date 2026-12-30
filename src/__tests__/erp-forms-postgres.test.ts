@@ -432,6 +432,23 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([all.balance.now!["24"], all.balance.now!["53"], all.balance.now!["54"], unevenBy(all.balance.now!)]).toEqual(["700.00", "900.00", "2120.00", "0.00"])
   })
 
+  it("u4-D-16.1: what a supplier holds above his bills is an advance until a person says it is asked back; then it is his debt, from that month on, and the total stays", async () => {
+    const x = await firm()
+    await post(x, "2026-10-08", [["531.01", "223.01", 400, { party: x.party }], ["205.01", "531.01", 900, {}, { party: x.carrier }]])
+    const told = async (month: string) => { const { balance: { now }, prepaid } = await view(x, month); return [now!["21"], now!["24"], now!["53"], balanceTotals(now!).assets, prepaid.map((one) => [one.counterpartyId, one.sum, one.refund])] }
+    const [advance, refund] = [["0.00", "400.00", "900.00", "900.00", [[x.party, "400.00", false]]], ["400.00", "0.00", "900.00", "900.00", [[x.party, "400.00", true]]]]
+    expect(await told("2026-11")).toEqual(advance)
+    const { contractId } = (await view(x, "2026-11")).prepaid[0], say = (month: string, back: boolean, counterpartyId = x.party) => write(x, { action: "refund", month, counterpartyId, contractId, back })
+    good(await say("2026-11", true))
+    expect([await told("2026-10"), await told("2026-11"), await told("2026-12")]).toEqual([advance, refund, refund])
+    // Said again, it changes nothing; taken back from December, November keeps what was said of it.
+    good(await say("2026-12", true)); good(await say("2026-12", false))
+    expect([await told("2026-11"), await told("2026-12")]).toEqual([refund, advance])
+    good(await say("2026-10", true)); expect([await told("2026-10"), await told("2026-12")]).toEqual([refund, refund])
+    // Of whom nothing is held nothing is said; who only looks says nothing.
+    expect(code(await say("2026-12", true, x.carrier))).toEqual([409, "FORM_MOVED"])
+  })
+
   it("u4-D-16.1 u4-D-16.2: the VAT is not set off by the report, a sale without its VAT is counted once, and VAT that is not given back is in the goods", async () => {
     const x = await firm(), lines = async () => { const now = (await view(x, "2026-12")).balance.now!; return [now["24"], now["52"], now["54"]] }
     await post(x, "2026-10-05", [["241.03", "223.01", 3000], ["223.01", "521.02", 5000]])

@@ -84,9 +84,9 @@ Excel yenidən açılıb və dörd vərəqin bütün məbləğləri ekranla tutu
 
 ## Təsdiq tələb edən uçot seçimləri
 
-1. İlin mənfəəti hansı hesaba köçürülsün. Proqramın bağlanışında 342 və 343 seçilir. Qaydalara görə 342 uçot siyasəti dəyişiklikləri üçündür, sizin cavabda 341 → 343 yazılıb. Balansın sətri dəyişmir, hamısı 34-dür.
-2. 531-in debet qalığı avansdır, yoxsa qaytarılmalı borc. Avans sətir 24-dür, qaytarılmalı borc sətir 21 ola bilər. Proqram bunu özü ayıra bilmir.
-3. Əvəzləşdirilməyən ƏDV. ƏDV ödəyən şirkətdə silinən vergi və işçinin çeklərindəki ƏDV 731.10-a yazılır. Alışın təyinatına görə bölünməsi mühasibin qərarıdır.
+1. **Həll olunub, 30.12.2026.** İlin mənfəəti: dekabrda 801 → 341 → 343 (Qaydalar, 32.2 və 32.5), zərər əks tərəfə. 342 qaydalara görə uçot siyasəti dəyişiklikləri və əhəmiyyətli səhvlər üçündür (32.3), ehtiyatlar isə 33-cü bölmədədir. «Köhnə proqramdakı kimi» 342 seçim olaraq qalır, əvvəl seçilmiş ayar dəyişmir.
+2. **Həll olunub, 30.12.2026.** 531-in debet qalığı avans sayılır, sətir 24 (26.9). İstifadəçi balansda «Geri istəyirik» seçəndə həmin aydan debitor borcu kimi sətir 21-ə keçir. Yazılışlar və aktivlərin cəmi dəyişmir.
+3. **Həll olunub, 30.12.2026.** Əvəzləşdirilməyən ƏDV alınanın dəyərinə daxil olur (11.19, 12.13, 12.14.4): malda ilkin dəyərə, xidmətdə həmin xərc hesabına. İşçinin çekləri də belədir. 731.10 yalnız mühasib özü seçəndə yazılır. Əvvəl keçirilmiş sənədlər dəyişdirilməyib. İstifadəyə verilmiş avadanlığın qaiməsində ƏDV-ni dəyərə proqram əlavə etmir, mühasib hesabı özü seçir.
 4. Kontragenti yazılmamış əl əməliyyatları əvvəlcə əks tərəfin borcunu bağlayır. Dəqiq nəticə üçün əməliyyatda kontragent və müqavilə yazılmalıdır.
 5. İlin ortasında keçiddə 000-dan 343-ə yazılan məbləğə cari ilin keçidədək mənfəəti də düşür. Sətir 34 düzdür, lakin keçmiş və cari ilin payı hesablarda ayrılmır.
 6. Müəssisənin kateqoriyası və standartı. Formalar kiçik və orta sahibkarlıq subyektləri üçündür.

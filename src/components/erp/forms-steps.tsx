@@ -97,7 +97,7 @@ export function FormEdits({ view, onWritten }: { view: FormsView; onWritten: () 
   )
 }
 
-function useSaying(onWritten: () => Promise<void>) {
+export function useSaying(onWritten: () => Promise<void>) {
   const problemText = useErpProblem()
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(""), [closed, setClosed] = useState(false)
   const say = async (body: object) => {

@@ -10,17 +10,17 @@ import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
 import { ArrowLeft, Check, ChevronRight, Loader2 } from "lucide-react"
 import { usePlainAccount } from "@/components/erp/document-entries"
-import { FormEdits, FormSteps } from "@/components/erp/forms-steps"
+import { FormEdits, FormSteps, useSaying } from "@/components/erp/forms-steps"
 import { OrganizationSelect } from "@/components/erp/ledger-parts"
 import { ledgerAddress, REPORTS_PAGE } from "@/components/erp/ledger-state"
 import { MonthField } from "@/components/erp/month-field"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { BLOCK, LookSwitch, Picture, Segments, useLook } from "@/components/erp/work-parts"
+import { BLOCK, LookSwitch, Picture, Pill, Segments, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format-date"
-import { balanceRows, balanceTotals, isEmptyRow, natureRows, nothing, profitByNatureRows, profitRows, unevenBy, type FormRow, type FormsView, type LinePart } from "@/lib/erp/forms"
+import { balanceRows, balanceTotals, isEmptyRow, natureRows, nothing, profitByNatureRows, profitRows, unevenBy, type FormRow, type FormsView, type LinePart, REFUND_LINE } from "@/lib/erp/forms"
 import { dayAz, formColumn, formLocale, formTitle, lineName, paperFigure, PAPER } from "@/lib/erp/form-words"
 import { NO_SETTINGS } from "@/lib/erp/ledger-reports"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
@@ -93,7 +93,7 @@ export function FormsPage() {
                 <Segments label={t("by.label")} testId="forms-by" value={byNature ? "nature" : "function"} onPick={(key) => setByNature(key === "nature")} options={[{ key: "function", name: t("by.function") }, { key: "nature", name: t("by.nature") }]} />
               )}
               {byNature && report === "profit" && (paper || look === "sheet") && !view.nature.now && <p className="leading-snug text-muted-foreground" data-testid="nature-unknown">{t("by.unknown")}</p>}
-              {paper ? <Paper view={view} report={report} byNature={byNature} onPick={(next) => go({}, next)} /> : look === "sheet" ? <Sheet key={report} view={view} report={report} byNature={byNature} /> : report === "balance" ? <PlainBalance view={view} /> : <PlainProfit view={view} />}
+              {paper ? <Paper view={view} report={report} byNature={byNature} onPick={(next) => go({}, next)} /> : look === "sheet" ? <Sheet key={report} view={view} report={report} byNature={byNature} /> : report === "balance" ? <PlainBalance view={view} mayWrite={answer.mayWrite} onWritten={again} /> : <PlainProfit view={view} />}
               {view.month.endsWith("-12") && <p className="max-w-3xl text-sm leading-snug text-muted-foreground" data-testid="forms-set">{t("set")}</p>}
               {answer.mayWrite && <FormEdits key={`edit|${view.legalEntityId}|${view.month}`} view={view} onWritten={again} />}
             </>
@@ -135,12 +135,36 @@ function Parts({ parts, view, from, id }: { parts: readonly LinePart[]; view: Fo
   )
 }
 
+/** Suppliers who were paid above what was due: a person says of each whether it is an advance or is asked back (rule D-16.1). */
+function PrepaidList({ view, line, mayWrite, onWritten }: { view: FormsView; line: string; mayWrite: boolean; onWritten: () => Promise<void> }) {
+  const t = useTranslations("erpWork.forms.prepaid")
+  const { busy, failed, say } = useSaying(onWritten)
+  const held = view.prepaid.filter((one) => (one.refund ? line === REFUND_LINE : line === "24"))
+  if (!held.length) return null
+  return (
+    <div className="mb-3 rounded-2xl border px-4 py-3.5" data-testid={`prepaid-${line}`}>
+      <h3 className="font-bold leading-snug">{t("title")}</h3>
+      <p className="mt-1 max-w-prose text-sm leading-snug text-muted-foreground">{t("text")}</p>
+      {failed && <p className="mt-2 font-semibold text-destructive" role="alert">{failed}</p>}
+      <ul className="mt-2 divide-y">{held.map((one) => (
+        <li key={`${one.counterpartyId}|${one.contractId}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5" data-testid="prepaid-row">
+          <span className="min-w-0 flex-1 basis-40"><b className="block break-words font-semibold leading-snug">{one.name}</b><span className="block break-words text-sm text-muted-foreground">{one.contract || t("noContract")}</span></span>
+          <b className="whitespace-nowrap tabular-nums">{figure(one.sum)}</b>
+          <span className="flex gap-1.5">{([false, true] as const).map((back) => (
+            <Pill key={String(back)} on={one.refund === back} onPress={() => { if (mayWrite && !busy && one.refund !== back) void say({ action: "refund", legalEntityId: view.legalEntityId, month: view.month, counterpartyId: one.counterpartyId, contractId: one.contractId, back }) }} testId={back ? "prepaid-refund" : "prepaid-advance"}>{t(back ? "refund" : "advance")}</Pill>
+          ))}</span>
+        </li>
+      ))}</ul>
+    </div>
+  )
+}
+
 const COLOURS: Record<string, string> = {
   "20": "#b4531a", "11": "#7a4522", "22": "#e0a868", "21": "#d98a4b", "24": "#f0c9a2", "34": "#55b57f", "30": "#23824d", "33": "#8fcfa9", "53": "#ea580c", "52": "#f58a4b", "54": "#fbbd92", "50": "#c2410c", "40": "#9a3412",
 }
 const colourOf = (line: string) => COLOURS[line] ?? (line < "30" ? "#a8927f" : line < "40" ? "#7fb596" : "#d6865c")
 
-function PlainBalance({ view }: { view: FormsView }) {
+function PlainBalance({ view, mayWrite, onWritten }: { view: FormsView; mayWrite: boolean; onWritten: () => Promise<void> }) {
   const t = useTranslations("erpWork.forms")
   const locale = formLocale(useLocale())
   const now = view.balance.now!, before = view.balance.before
@@ -177,6 +201,7 @@ function PlainBalance({ view }: { view: FormsView }) {
         return (
           <div key={line} data-testid={`line-${line}`}>
             {opens ? <button type="button" aria-expanded={open === line} onClick={() => setOpen(open === line ? null : line)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{inside}<ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open === line && "rotate-90")} aria-hidden /></button> : <div className="flex items-center gap-3 py-3 pr-7">{inside}</div>}
+            {open === line && <PrepaidList key={view.prepaid.map((one) => Number(one.refund)).join("")} view={view} line={line} mayWrite={mayWrite} onWritten={onWritten} />}
             {open === line && <Parts parts={view.parts.balance[line]} view={view} from={`${view.month.slice(0, 4)}-01-01`} id={line} />}
           </div>
         )

@@ -116,8 +116,8 @@ function Press({ work, looks, onStop, onDone }: { work: WriteoffWork; looks: Rea
   const guide = useScreenGuide("vatWriteoff")
   const { choice, form, account, total, busy, posted, saved } = work
   const usual = choice.costs.find((one) => one.code === choice.usual.account)
-  const own = form.costAccount !== null && form.costAccount === usual?.code
-  const [other, setOther] = useState(!own)
+  const inCost = form.vatInCost, own = !inCost && form.costAccount !== null && form.costAccount === usual?.code
+  const [other, setOther] = useState(!own && !inCost)
   const articles = account?.articles ? choice.articles[account.articles] : []
   const write = async (how: "write" | "post") => { const card = await work.write(how); if (card) onDone(card.id!, how) }
   return (
@@ -135,9 +135,11 @@ function Press({ work, looks, onStop, onDone }: { work: WriteoffWork; looks: Rea
         <div>
           <h2 className="mb-3 text-xl font-extrabold leading-tight">{t("where")}</h2>
           <div className="flex flex-wrap gap-2" data-testid="writeoff-accounts">
+            <Pill on={!other && inCost} onPress={() => { setOther(false); work.putInCost() }} testId="writeoff-in-cost">{t("inCost")}</Pill>
             {usual && <Pill on={!other && own} onPress={() => { setOther(false); work.chooseAccount(usual.code) }} testId="writeoff-usual">{t("usual", { account: usual.code })}</Pill>}
-            <Pill on={other} onPress={() => setOther(true)} testId="writeoff-other">{t("other")}</Pill>
+            <Pill on={other} onPress={() => { setOther(true); if (inCost) work.change({ vatInCost: false }) }} testId="writeoff-other">{t("other")}</Pill>
           </div>
+          {!other && inCost && <p className="mt-3 max-w-2xl leading-snug text-muted-foreground" data-testid="writeoff-in-cost-text">{t("inCostText")}</p>}
           {other && (
             <div className="mt-3 grid max-w-3xl gap-4 @[44rem]:grid-cols-2" data-testid="writeoff-other-fields">
               <ChartChoice work={{ start: { chart: choice.costs }, editable: work.editable }} value={form.costAccount} first={["721.05", "731.09", "731.10", "202.01"]} onPick={work.chooseAccount} label={t("account")} invalid={work.has("costAccount")} testId="writeoff-account" />
@@ -161,7 +163,7 @@ function Press({ work, looks, onStop, onDone }: { work: WriteoffWork; looks: Rea
 /** «Nə dəyişəcək?»: the VAT to be taken, the costs, and the debt, which stays. */
 function Effects({ work }: { work: WriteoffWork }) {
   const t = useTranslations("erpWork.vatWriteoff.effects")
-  const { source, total, left, after, account } = work
+  const { source, total, left, after, account, form } = work
   if (!isSum(total)) return null
   const owes = isSum(source.debt)
   return (
@@ -169,7 +171,7 @@ function Effects({ work }: { work: WriteoffWork }) {
       <h2 className="px-1 text-xl font-extrabold leading-tight">{t("title")}</h2>
       <div className="grid gap-3 @[56rem]:grid-cols-3">
         <Effect testId="effect-vat" picture="vat" name={t("vat")} big={<FromTo from={left} to={after} />} text={t(isSum(after) ? "vatPart" : "vatText")} />
-        <Effect testId="effect-cost" picture="cost" name={t("cost")} big={`+${manat(total)}`} text={!account || account.code.startsWith("7") ? t("costText") : t("assetText", { account: `${account.code} ${account.name}` })} />
+        <Effect testId="effect-cost" picture="cost" name={t(form.vatInCost ? "inCost" : "cost")} big={`+${manat(total)}`} text={form.vatInCost ? t(form.lines.every((line) => line.itemKind === "services") ? "inCostServices" : "inCostGoods") : !account || account.code.startsWith("7") ? t("costText") : t("assetText", { account: `${account.code} ${account.name}` })} />
         <Effect testId="effect-debt" picture="party" name={t("debt")} big={manat(source.debt)} text={owes ? t("debtText", { party: source.counterpartyName }) : t("debtPaid")} />
       </div>
     </div>
@@ -199,7 +201,7 @@ function Told({ work, looks, onEdit }: { work: WriteoffWork; looks: ReactNode; o
         {marked && <p className="rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground">{words("markedHint")}</p>}
         <Rows work={work} />
         <dl className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-          <div><dt className="text-sm text-muted-foreground">{t("went")}</dt><dd className="font-semibold" data-testid="writeoff-went">{[document.costAccount, document.costAccountName].filter(Boolean).join(" · ") || "—"}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">{t("went")}</dt><dd className="font-semibold" data-testid="writeoff-went">{document.vatInCost ? t("wentCost") : [document.costAccount, document.costAccountName].filter(Boolean).join(" · ") || "—"}</dd></div>
           <div className="text-right"><dt className="text-sm text-muted-foreground">{t("total")}</dt><dd className="whitespace-nowrap text-3xl font-extrabold tabular-nums" data-testid="writeoff-total">{manat(work.total)}</dd></div>
         </dl>
         <p className="text-sm text-muted-foreground">{[`№ ${saved?.number ?? ""}`, moment(document.date), document.authorName, document.comment].filter(Boolean).join(" · ")}</p>

@@ -92,7 +92,7 @@ const books = (state: { may?: boolean; fresh?: object; saved?: object; answer?: 
     if (path === "/vat/fill") return ok({ rows: SCENE.month.fill })
     if (path === "/vat/writeoff" && call.method === "GET") return ok(of(url.searchParams.get("source") === "none" ? SCENE.none : state.fresh ?? SCENE.fresh))
     if (path.endsWith("/state")) { const { action } = call.body as { action: string }; card = { ...card, state: { post: "posted", unpost: "draft", mark: "marked", unmark: "draft" }[action]!, updatedAt: `${action}ed` }; return ok({ document: card }) }
-    if (path.startsWith("/vat/writeoff") && call.method !== "GET") { const sent = call.body as { post?: boolean; costAccount: string }; card = { ...card, state: sent.post || card.state === "posted" ? "posted" : "draft", costAccount: sent.costAccount, updatedAt: "written" }; return ok({ document: card }, 201) }
+    if (path.startsWith("/vat/writeoff") && call.method !== "GET") { const sent = call.body as { post?: boolean; vatInCost: boolean; costAccount: string }; card = { ...card, state: sent.post || card.state === "posted" ? "posted" : "draft", vatInCost: sent.vatInCost, costAccount: sent.costAccount, updatedAt: "written" }; return ok({ document: card }, 201) }
     return path.startsWith("/vat/writeoff/") ? ok(of(card)) : null
   }
 }
@@ -274,16 +274,23 @@ describe("a payment from two accounts", () => {
 })
 
 describe("«Bu ƏDV-ni əvəzləşdirmirik»", () => {
-  it("u3-P-14a: the row and the account stand by themselves; one button writes the VAT off, and the page says what changes", async () => {
+  it("u3-P-14a: the row stands by itself and the VAT goes into what was bought; one button writes the VAT off, and the page says what changes", async () => {
     respond = books()
     await openWriteoff("r17")
-    expect([plain("writeoff-title"), plain("writeoff-row-1"), pressed("writeoff-usual"), find("writeoff-other-fields")]).toEqual(["Этот НДС не зачитываем", expect.stringMatching(/Товары.*с суммы 2 000,00 ₼, 18 %.*ещё не оплачен.*360,00 ₼/), "true", null])
-    expect([plain("effect-vat"), plain("effect-cost"), plain("effect-debt")]).toEqual([expect.stringMatching(/360,00.*0,00 ₼.*больше не возьмёт/), expect.stringMatching(/\+360,00 ₼.*прибыль станет меньше/), expect.stringMatching(/2 360,00 ₼.*не меняется/)])
+    expect([plain("writeoff-title"), plain("writeoff-row-1"), pressed("writeoff-in-cost"), find("writeoff-other-fields")]).toEqual(["Этот НДС не зачитываем", expect.stringMatching(/Товары.*с суммы 2 000,00 ₼, 18 %.*ещё не оплачен.*360,00 ₼/), "true", null])
+    expect([plain("effect-vat"), plain("effect-cost"), plain("effect-debt")]).toEqual([expect.stringMatching(/360,00.*0,00 ₼.*больше не возьмёт/), expect.stringMatching(/Стоимость купленного.*\+360,00 ₼.*станет дороже/), expect.stringMatching(/2 360,00 ₼.*не меняется/)])
     expect(plain("writeoff-post")).toBe("Списать НДС: 360,00 ₼")
     await press("writeoff-post")
     const { key, ...body } = sent()!.body as Record<string, unknown>
-    expect([sent()!.url, body, String(key).length > 7]).toEqual([`${API}/vat/writeoff`, { sourceId: "r17", date: SCENE.fresh.date, costAccount: "731.10", articleId: "supplied:vat-to-other-expenses", comment: "", post: true, lines: [{ itemKind: "goods", vatAccount: "241.03", vatRate: "18", paidOn: "", amount: "2000.00", vat: "360.00" }] }, true])
+    expect([sent()!.url, body, String(key).length > 7]).toEqual([`${API}/vat/writeoff`, { sourceId: "r17", date: SCENE.fresh.date, vatInCost: true, costAccount: null, articleId: null, comment: "", post: true, lines: [{ itemKind: "goods", vatAccount: "241.03", vatRate: "18", paidOn: "", amount: "2000.00", vat: "360.00" }] }, true])
     expect(nav.replaced.at(-1)).toBe("/accounting/vat/writeoff/off1")
+    // As the program before writes it: to the other expenses, with their article.
+    await again()
+    await openWriteoff("r17")
+    await press("writeoff-usual")
+    expect(plain("effect-cost")).toContain("прибыль станет меньше")
+    await press("writeoff-post")
+    expect(sent()!.body).toMatchObject({ vatInCost: false, costAccount: "731.10", articleId: "supplied:vat-to-other-expenses" })
     // Another account: its own articles, and what it means.
     await again()
     await openWriteoff("r17")
@@ -293,7 +300,7 @@ describe("«Bu ƏDV-ni əvəzləşdirmirik»", () => {
     expect(plain("effect-cost")).toContain("запишется на счёт 202.01")
     await choose("writeoff-article", SCENE.choice.articles.costItems[0].id)
     await press("writeoff-post")
-    expect(sent()!.body).toMatchObject({ costAccount: "202.01", articleId: SCENE.choice.articles.costItems[0].id })
+    expect(sent()!.body).toMatchObject({ vatInCost: false, costAccount: "202.01", articleId: SCENE.choice.articles.costItems[0].id })
     const chart = new Map(CHART.map((one) => [one.code, one])), groups = new Set(CHART.map((one) => one.parentCode).filter((one): one is string => Boolean(one)))
     expect(["721.05", "205.01", "111.01", "531.01", "601.01.1", "241.03", "721"].map((code) => takesWriteoff(chart.get(code)!, groups))).toEqual([true, true, true, false, false, false, false])
   })

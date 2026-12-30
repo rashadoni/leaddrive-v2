@@ -250,6 +250,7 @@ BEGIN
     'erp_profit_notes',
     'erp_profit_settings',
     'erp_reconciliations',
+    'erp_refunds_due',
     'erp_report_lines',
     'erp_report_settings',
     'erp_reservation_lines',
