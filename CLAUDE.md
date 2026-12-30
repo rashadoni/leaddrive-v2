@@ -4076,6 +4076,8 @@ has expired», и об этом не сказал никто: нашли слу�
   делает заказ по заявке мимо её тендера или аукциона, спрашивает `saleOfRequest`.**
 - **«Panel»** (этап 7, `/procurement`, `procurement/panel`): «ждёт вас» — только то, что этот человек вправе сделать сам; новое дело — в `WaitKind` (`rules.ts`, `store.ts`), рисунок и три языка. Экономия — против среднего из целых
   предложений на тот же товар в той же валюте (`savingOf`), и рядом сказано, сколько заказов сравнили. Списки заявок и заказов — плитками, полку открывает `?tab=`.
+- **Уроки раздела** (восемь, az/ru/en, 2026-12-30) сняты на компании «Склада»: пример — `procurement-film-seed.mjs`, сценарии — `video/scenarios/procurement.mjs`; страница
+  поставщика в кадре настоящая. Экран «Təchizat» изменился — его урок переснимается. Выключение Leadprocure — `docs/module-plans/leadprocure-shutdown.md`, только словом владельца.
 - Стерегут `procurement-panel-postgres.test.ts`, `procurement-auctions-postgres.test.ts`, `procurement-supplier-card-postgres.test.ts`, `procurement-tenders-postgres.test.ts`, `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.
 - **Карточка заявки** (`/procurement/requests/[id]`, `components/procurement/request-card`, 2026-12-28): состояние и кнопки решает `model.ts`; цены сравниваются
   только в одной валюте, неполное или просроченное предложение самым дешёвым не бывает. Вид карточек для любого направления — `components/record-card`
