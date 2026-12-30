@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import type { EQaimeBoard, EQaimeRow } from "@/lib/finance/e-qaime-board-store"
 import { cn } from "@/lib/utils"
 import { Chip } from "../bank/money-feed"
+import { clockText } from "./auto-band"
 import { E_QAIME_PATH, invoiceState, LINK, PORTAL_URL, TONE, useEQaimeWords, WARM } from "./kit"
 import { PayBox } from "./pay-box"
 
@@ -30,13 +31,15 @@ export function Periods({ periods, value, today, onPick }: { periods: readonly s
   return <div role="group" aria-label={t("periods")} className="flex flex-[1_1_300px] flex-wrap gap-2">{periods.map((id) => <Chip key={id} pressed={value === id} testId={`period-${id}`} onClick={() => onPick(id)}>{period(id, today)}</Chip>)}</div>
 }
 
-export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, onType, onSide, onPeriod, onMore }: {
+export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, fresh = [], onType, onSide, onPeriod, onMore }: {
   data: EQaimeBoard
   typed: string
   canWrite: boolean
   busy: boolean
   /** «Göndəriləcək» stands beside the two where the company sends from here. */
   sendOn?: boolean
+  /** What came today, with the minute it was first seen. */
+  fresh?: readonly { id: string; minute: number }[]
   onType: (text: string) => void
   onSide: (side: "inbox" | "outbox" | "send") => void
   onPeriod: (id: string) => void
@@ -68,7 +71,7 @@ export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, onTy
               <h2 className="text-[17px] font-bold tracking-tight">{t(`group.${group.id}`)}</h2><span className="text-[14.5px] font-medium tabular-nums text-muted-foreground">{t("groupSum", { count: group.count, sum: money(group.sum) })}</span>
               {(group.id === "answer" || group.id === "refused") && <p className="basis-full text-[14px] leading-snug text-muted-foreground">{t(`groupText.${group.id}`)}</p>}
             </div>
-            {group.rows.map((row, index) => <Row key={row.id} row={row} first={index === 0} open={open === row.id} canWrite={canWrite} onOpen={() => setOpen(open === row.id ? null : row.id)} />)}
+            {group.rows.map((row, index) => <Row key={row.id} row={row} came={fresh.find((one) => one.id === row.id)?.minute} first={index === 0} open={open === row.id} canWrite={canWrite} onOpen={() => setOpen(open === row.id ? null : row.id)} />)}
             {group.count > group.rows.length && <div className="px-3 pb-1 pt-2"><Button variant="outline" className="h-10 !rounded-xl" disabled={busy} data-testid={`more-${group.id}`} onClick={onMore}>{t("more", { count: group.count - group.rows.length })}</Button></div>}
           </Fragment>
         ))}
@@ -79,7 +82,7 @@ export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, onTy
   )
 }
 
-function Row({ row, first, open, canWrite, onOpen }: { row: EQaimeRow; first: boolean; open: boolean; canWrite: boolean; onOpen: () => void }) {
+function Row({ row, came, first, open, canWrite, onOpen }: { row: EQaimeRow; came?: number; first: boolean; open: boolean; canWrite: boolean; onOpen: () => void }) {
   const words = useEQaimeWords()
   const { t, money, bare, day } = words
   const state = invoiceState(row, words)
@@ -94,6 +97,7 @@ function Row({ row, first, open, canWrite, onOpen }: { row: EQaimeRow; first: bo
       <div className={rowClass(first)} data-testid="eqaime-row" data-id={row.id} data-group={row.group}>
         <Face name={row.party.name} />
         <Link href={href} className="group min-w-[33%] flex-1 basis-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {came !== undefined && row.group !== "done" && row.group !== "off" && <span data-testid="row-new" className="mb-0.5 inline-block rounded-md bg-orange-100 px-1.5 text-[13px] font-semibold leading-5 text-orange-900 dark:bg-orange-500/20 dark:text-orange-200">{t("auto.newAt", { when: clockText(came) })}</span>}
           <b className="block truncate text-[15.5px] font-semibold underline-offset-4 group-hover:underline">{row.party.name}</b><span className="block text-[13.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere] @[760px]:truncate" title={row.what}>{row.what}, {day(row.day)}</span>
         </Link>
         <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none"><b className={cn("flex items-center gap-2 text-[14.5px] font-semibold leading-snug", TONE[state.tone])}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{state.title}</b>{state.sub && <span className="block text-[13.5px] leading-snug text-muted-foreground">{state.sub}</span>}</div>

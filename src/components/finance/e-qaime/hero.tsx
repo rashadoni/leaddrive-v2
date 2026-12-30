@@ -1,6 +1,7 @@
 "use client"
 
 /** The dark band: how many invoices wait for our answer and since when, beside what the month brought and whom to look at. */
+import type { ReactNode } from "react"
 import { ArrowRight, ExternalLink, RefreshCw } from "lucide-react"
 import { HERO, LIGHT, QUIET } from "@/components/invoices/board/kit"
 import type { EQaimeBoard } from "@/lib/finance/e-qaime-board-store"
@@ -9,7 +10,7 @@ import { PORTAL_URL, useEQaimeWords } from "./kit"
 
 const LINE = "grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb98f]"
 
-export function EQaimeHero({ data, canWrite, onSide, onChecks, onRefresh }: { data: EQaimeBoard; canWrite: boolean; onSide: (side: "inbox" | "outbox") => void; onChecks: () => void; onRefresh: () => void }) {
+export function EQaimeHero({ data, canWrite, onSide, onChecks, onRefresh, band }: { data: EQaimeBoard; band?: ReactNode; canWrite: boolean; onSide: (side: "inbox" | "outbox") => void; onChecks: () => void; onRefresh: () => void }) {
   const { t, money, bare, moment, period } = useEQaimeWords()
   const { waiting, month, risky, lastSync } = data
   const refresh = (main: boolean) => <button type="button" className={cn(main ? LIGHT : QUIET, "max-[480px]:w-full")} data-testid="hero-refresh" onClick={onRefresh}><RefreshCw aria-hidden />{t(main ? "hero.refreshFrom" : "hero.refresh")}</button>
@@ -34,7 +35,8 @@ export function EQaimeHero({ data, canWrite, onSide, onChecks, onRefresh }: { da
           {/* Who only reads has nothing to answer or to bring in. */}
           {canWrite && <div className="mt-2 flex w-full flex-wrap gap-2.5">
             {waiting.count > 0 && <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="hero-answer"><ExternalLink aria-hidden />{t("hero.answer")}</a>}
-            {refresh(waiting.count === 0)}
+            {/* The band below has the same press. */}
+            {!band && refresh(waiting.count === 0)}
           </div>}
         </div>
         <div className="grid content-center gap-0.5 border-t border-white/15 pt-3.5 @[860px]:border-l @[860px]:border-t-0 @[860px]:pl-5 @[860px]:pt-0">
@@ -47,6 +49,7 @@ export function EQaimeHero({ data, canWrite, onSide, onChecks, onRefresh }: { da
           </button>
         </div>
       </div>
+      {band}
     </section>
   )
 }

@@ -597,6 +597,26 @@ export function envelopeShortNotice(one: EnvelopeShortWords): NoticeText {
   })
 }
 
+/** New incoming e-qaimə the extension read by itself (src/lib/finance/e-qaime-auto): one word for all that came at once. */
+export function eQaimeFreshNotice(came: readonly { party: string; amount: number }[]): NoticeText {
+  const who = (locale: Locale) => came.slice(0, 3).map((one) => `${one.party}, ${sumIn(locale, one.amount, "AZN")}`).join("; ")
+  const rest = came.length - 3
+  return say({
+    az: { title: came.length === 1 ? "Yeni e-qaimə" : `${came.length} yeni e-qaimə`, message: `${who("az")}${rest > 0 ? ` və daha ${rest}` : ""}` },
+    ru: { title: came.length === 1 ? "Новая накладная с e-Taxes" : `Новые накладные с e-Taxes: ${came.length}`, message: `${who("ru")}${rest > 0 ? ` и ещё ${rest}` : ""}` },
+    en: { title: came.length === 1 ? "New e-invoice" : `${came.length} new e-invoices`, message: `${who("en")}${rest > 0 ? ` and ${rest} more` : ""}` },
+  })
+}
+
+/** Nothing is read until somebody signs in on the tax portal. `since` — when it was read last today; null — not yet today. */
+export function eQaimeSignInNotice(since: string | null): NoticeText {
+  return say({
+    az: { title: "e-Taxes-ə daxil olun", message: since ? `Portal girişi bağlayıb, ${since}-dan sonra qaimələr oxunmur` : "Bu gün hələ daxil olunmayıb, yeni qaimələr gəlmir" },
+    ru: { title: "Войдите на e-Taxes", message: since ? `Портал закрыл вход, после ${since} накладные не читаются` : "Сегодня ещё никто не вошёл, новые накладные не приходят" },
+    en: { title: "Sign in on e-Taxes", message: since ? `The portal closed the sign-in, nothing has been read since ${since}` : "Nobody has signed in today, new invoices are not coming in" },
+  })
+}
+
 type PaymentOrderWords = { number: string; counterparty: string; amount: number; currency: string; state: "executed" | "pending" }
 
 export function paymentOrderNotice(order: PaymentOrderWords): NoticeText {

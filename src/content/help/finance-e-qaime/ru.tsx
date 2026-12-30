@@ -29,6 +29,21 @@ export default function FinanceEQaimeHelpRu() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Чтобы накладные приходили сами">
+        <HelpStep n={1}>
+          <p>Нажмите <HelpKey>Пусть обновляются сами</HelpKey>, потом <HelpKey>Войти на портал</HelpKey> и войдите один раз с ASAN İmza.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Пока Chrome и вкладка портала открыты, новые накладные читаются сами: по умолчанию каждые 15 минут, с 9 до 18, в рабочие дни.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Нажмите <HelpKey>Настроить</HelpKey>, чтобы выбрать часы, как часто читать и кому сообщать о новой накладной.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Рядом написано, как пройдёт ваш день. Накладные программа сама не подтверждает и в платежи не записывает.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Если написано <HelpKey>Портал закрыл вход</HelpKey>, нажмите <HelpKey>Войти снова</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Накладные за пропущенное время тоже прочитаются. Если не войти, программа напомнит уведомлением.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Ответьте на накладные">
         <HelpStep n={1}>
           <p>Наверху списка стоят те, что <HelpKey>Ждут вашего ответа</HelpKey>: самая старая первой. Нажмите <HelpKey>Открыть e-Taxes</HelpKey> и подтвердите или отклоните её на портале.</p>
