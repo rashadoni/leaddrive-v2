@@ -101,7 +101,7 @@ new.e-taxes.gov.az into that user's LeadDrive CRM workspace.
 - `https://new.e-taxes.gov.az/*` — reads the invoice list, the invoice cards and
   their PDFs of the signed-in company, the same requests the portal's own pages
   make, and shows the extension's panel on the portal.
-- `https://*.leaddrivecrm.org/*` — sends the invoices to the user's own
+- `https://*.leaddrivecrm.org/*`, `https://*.leaddrive.app/*` — sends the invoices to the user's own
   LeadDrive workspace under their LeadDrive session (each customer works at
   their own subdomain), and marks LeadDrive pages so the Finance tab knows the
   extension is installed.

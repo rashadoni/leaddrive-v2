@@ -6,7 +6,8 @@
   "permissions": ["storage"],
   "host_permissions": [
     "https://new.e-taxes.gov.az/*",
-    "https://*.leaddrivecrm.org/*"
+    "https://*.leaddrivecrm.org/*",
+    "https://*.leaddrive.app/*"
   ],
   "homepage_url": "https://app.leaddrivecrm.org/legal/privacy#e-qaime-extension",
   "background": { "service_worker": "background.js" },
@@ -17,7 +18,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://*.leaddrivecrm.org/*"],
+      "matches": ["https://*.leaddrivecrm.org/*", "https://*.leaddrive.app/*"],
       "js": ["leaddrive.js"],
       "run_at": "document_idle"
     }
