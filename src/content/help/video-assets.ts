@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261230-supply-limits"
+const HELP_VIDEO_ASSET_VERSION = "20261230-accounting-forms"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -404,12 +404,16 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "profitability", routes: ["/profitability"] },
   { slug: "pricing", routes: ["/pricing"] },
   { slug: "finance-settings", routes: ["/finance/settings"], helpSlugs: ["finance-settings"] },
-  // Purchasing (docs/sales-procurement/README.md): the whole way of a
-  // customer order on the module's first screen, one short film per other
-  // screen (owner, 2026-11-19). A request's page shares the overview.
-  { slug: "procurement", routes: ["/procurement/requests"], helpSlugs: ["procurement-requests"] },
-  { slug: "procurement-orders", routes: ["/procurement/orders"] },
-  { slug: "procurement-suppliers", routes: ["/procurement/suppliers"] },
+  // «Təchizat», filmed 2026-12-30 on the example company of «Anbar» (docs/module-plans/procurement-merge.md, stage 7.3); the panel, the
+  // first of the menu, plays the whole way.
+  { slug: "procurement-panel", routes: ["/procurement"], tour: true, more: ["procurement", "procurement-orders", "procurement-tenders", "procurement-auctions", "procurement-budgets", "procurement-suppliers", "procurement-supplier-card"] },
+  { slug: "procurement", routes: ["/procurement/requests", "/procurement/requests/*"], helpSlugs: ["procurement-requests"] },
+  { slug: "procurement-orders", routes: ["/procurement/orders", "/procurement/orders/*"] },
+  { slug: "procurement-budgets", routes: ["/procurement/budgets", "/procurement/budgets/*"] },
+  { slug: "procurement-tenders", routes: ["/procurement/tenders", "/procurement/tenders/*"], more: ["procurement-auctions"] },
+  { slug: "procurement-auctions", routes: ["/procurement/auctions/*"], more: ["procurement-tenders"] },
+  { slug: "procurement-suppliers", routes: ["/procurement/suppliers"], more: ["procurement-supplier-card"] },
+  { slug: "procurement-supplier-card", routes: ["/procurement/suppliers/*"], more: ["procurement-suppliers"] },
   { slug: "procurement-reports", routes: ["/procurement/reports"] },
   { slug: "procurement-settings", routes: ["/procurement/settings"] },
   // Production (filmed 2026-12-14 on a local stand of the released build, owner: «видео гайды с реальными примерами и
@@ -692,10 +696,15 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-settings": "MTM Settings",
   "mtm-tasks": "MTM Tasks",
   "mtm-visits": "MTM Visits",
+  "procurement-auctions": "Procurement · Auction",
+  "procurement-budgets": "Procurement · Budgets",
   "procurement-orders": "Procurement · Orders",
+  "procurement-panel": "Procurement · Panel",
   "procurement-reports": "Procurement · Reports",
   "procurement-settings": "Procurement · Approval Limits",
+  "procurement-supplier-card": "Procurement · Supplier Card",
   "procurement-suppliers": "Procurement · Suppliers",
+  "procurement-tenders": "Procurement · Tenders",
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
   "signatures-everyone": "Templates & a Copy for Everyone",
@@ -900,7 +909,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup", "/procurement/budgets", "/procurement/tenders"]
+const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1102,6 +1111,11 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "finance-e-qaime": { az: "E-qaimə: cavab, ödəniş, yoxlama", ru: "E-qaimə: ответ, оплата, проверка" },
   "finance-e-qaime-send": { az: "Hesabdan e-qaimə göndərmək", ru: "Отправить e-qaimə из счёта" },
   // «Təchizat» by the names of its menu (owner 2026-12-29: «Procurement · Suppliers» on an Azerbaijani screen).
+  "procurement-panel": { az: "Panel: günə nədən başlamaq", ru: "Панель: с чего начать день" },
+  "procurement-budgets": { az: "Şöbələrin büdcəsi", ru: "Бюджеты отделов" },
+  "procurement-tenders": { az: "Tender: qiymətlər qapalı zərfdə", ru: "Тендер: цены в закрытых конвертах" },
+  "procurement-auctions": { az: "Auksion: qiymət gözünüzün qabağında düşür", ru: "Аукцион: цена падает на глазах" },
+  "procurement-supplier-card": { az: "Təchizatçının kartı", ru: "Карточка поставщика" },
   "procurement": { az: "Satınalma sorğuları", ru: "Заявки на закупку" },
   "procurement-orders": { az: "Təchizatçı sifarişləri", ru: "Заказы поставщикам" },
   "procurement-reports": { az: "Təchizat hesabatları", ru: "Отчёты по закупкам" },
