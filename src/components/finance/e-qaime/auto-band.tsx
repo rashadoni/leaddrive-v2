@@ -35,7 +35,7 @@ export function AutoBand({ view, canWrite, open, busy, onRead, onTurnOn, onSetti
         {canWrite && <div className="flex flex-wrap gap-2.5 max-[480px]:w-full">
           {calls && <button type="button" className={MAIN} data-testid="auto-signin" onClick={onRead}>{t(state === "stopped" ? "auto.signAgain" : "auto.sign")}</button>}
           {state === "off" && <button type="button" className={MAIN} data-testid="auto-on" disabled={busy} onClick={onTurnOn}>{t("auto.turnOn")}</button>}
-          {!calls && <button type="button" className={cn(QUIET, "max-[480px]:w-full")} data-testid="hero-refresh" onClick={onRead}><RefreshCw aria-hidden />{t("auto.now")}</button>}
+          {!calls && <button type="button" className={cn(QUIET, "max-[480px]:w-full")} data-testid="hero-refresh" onClick={onRead}><RefreshCw aria-hidden />{t("hero.refresh")}</button>}
           <button type="button" className={cn(QUIET, "max-[480px]:w-full")} data-testid="auto-settings" aria-expanded={open} onClick={onSettings}><SlidersHorizontal aria-hidden />{t("auto.settings")}</button>
         </div>}
       </div>

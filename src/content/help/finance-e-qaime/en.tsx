@@ -29,6 +29,21 @@ export default function FinanceEQaimeHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Let invoices come in by themselves">
+        <HelpStep n={1}>
+          <p>Press <HelpKey>Refresh by themselves</HelpKey>, then <HelpKey>Sign in on the portal</HelpKey>, and sign in once with ASAN İmza.</p>
+          <HelpCallout kind="see" label="What you will see">While Chrome and the portal tab stay open, new invoices are read by themselves: by default every 15 minutes, from 9 to 18, on working days.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Press <HelpKey>Settings</HelpKey> to choose the hours, how often to read and who hears about a new invoice.</p>
+          <HelpCallout kind="see" label="What you will see">Beside it you see how your day will go. The program never approves an invoice or writes a payment by itself.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>If it says <HelpKey>The portal closed the sign-in</HelpKey>, press <HelpKey>Sign in again</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">The missed time is read too. If nobody signs in, a notification reminds you.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Answer the invoices">
         <HelpStep n={1}>
           <p>At the top of the list are those <HelpKey>Waiting for your answer</HelpKey>, the oldest first. Press <HelpKey>Open e-Taxes</HelpKey> and confirm or refuse the invoice on the portal.</p>

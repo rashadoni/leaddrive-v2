@@ -29,6 +29,21 @@ export default function FinanceEQaimeHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Qaimələr özü gəlsin">
+        <HelpStep n={1}>
+          <p><HelpKey>Özü yenilənsin</HelpKey> düyməsini, sonra <HelpKey>Portala daxil ol</HelpKey> düyməsini basın və bir dəfə ASAN İmza ilə daxil olun.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Chrome və portal tabı açıq olduqca yeni qaimələr özü oxunur: əvvəlcədən hər 15 dəqiqədən bir, 9-dan 18-dək, iş günləri.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Tənzimlə</HelpKey> düyməsini basıb saatları, nə qədər tez-tez oxunacağını və yeni qaimədən kimin xəbər tutacağını seçin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Yanında gününüzün necə keçəcəyi yazılır. Proqram qaiməni özü təsdiq etmir və ödənişə yazmır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Portal girişi bağlayıb</HelpKey> yazılıbsa, <HelpKey>Yenidən daxil ol</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Buraxılan vaxtın qaimələri də oxunur. Daxil olmasanız, proqram bildirişlə xatırladır.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Qaimələrə cavab verin">
         <HelpStep n={1}>
           <p>Siyahının yuxarısında <HelpKey>Cavabınızı gözləyir</HelpKey> durur, ən köhnəsi birinci. <HelpKey>e-Taxes-də aç</HelpKey> basın və qaiməni portalda təsdiqləyin və ya ondan imtina edin.</p>
