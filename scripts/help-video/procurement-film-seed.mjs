@@ -148,7 +148,9 @@ const papers = await db.procurementSupplier.findFirstOrThrow({ where: { organiza
 const { papers: wanted } = await stranger.api("GET", `/api/v1/public/supplier-papers/${papers.papersToken}`);
 for (const [index, paper] of wanted.slice(0, 2).entries()) {
   const form = new FormData(); form.set("paperId", paper.id); form.set("file", new File([`%PDF-1.4\n% nümunə ${index}\n%%EOF`], index ? "voen.pdf" : "qeydiyyat.pdf", { type: "application/pdf" }));
-  const response = await fetch(`${base}/api/v1/public/supplier-papers/${papers.papersToken}`, { method: "POST", headers: { origin: base }, body: form });
+  const send = () => fetch(`${base}/api/v1/public/supplier-papers/${papers.papersToken}`, { method: "POST", headers: { origin: base }, body: form });
+  let response = await send();
+  for (let turn = 0; response.status === 429 && turn < 12; turn++) { await new Promise((done) => setTimeout(done, 10_000)); response = await send(); }
   if (!response.ok) throw new Error(`a paper: ${response.status} ${await response.text()}`);
 }
 await api("PATCH", `${P}/suppliers/${suppliers.packs}`, { act: "agree_price", name: "Karton qutu", unit: "ədəd", price: 0.62, currency: "AZN", validUntil: today(90) });
