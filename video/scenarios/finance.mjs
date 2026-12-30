@@ -8,7 +8,7 @@
  * its saved state before every film. Names and sums in the selectors are the seed's.
  */
 import { execFile } from "node:child_process";
-import { openChrome, openFiles, openSignIn } from "./eqaime-install.mjs";
+import { SINCE, openChrome, openFiles, openSignIn } from "./eqaime-install.mjs";
 import { openPortal, withExtension } from "./eqaime-portal.mjs";
 
 const tid = (id) => `[data-testid='${id}']`;
@@ -789,6 +789,67 @@ export default {
           "Само расширение не обновляется. Когда выйдет новая версия, вы увидите на этой странице такое сообщение. Нажмите «Как обновить»: скачиваете новый файл, удаляете старое расширение из Chrome и подключаете новое так же, как сейчас.",
           "The extension does not renew itself. When a new version comes out, you will see a message like this on the page. Press How to update: you download the new file, remove the old extension from Chrome, and add the new one the same way as now."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, tid("extension-old")); await h.holdUntil(0.48); await press(p, h, tid("extension-renew")); await waitFor(p, tid("renew-steps"), 5000); await show(p, h, tid("renew-steps")); await h.holdUntil(0.96); },
+      },
+    ],
+  },
+
+  // The reading by itself (owner 2026-12-31: «Сначала урок»). The portal is drawn for the lesson, the window on it is the real extension;
+  // what a day brings and a sign-in the portal closed are made between the scenes (finance-more-film-seed.mjs).
+  "finance-e-qaime-auto": {
+    route: "/finance/e-qaime", title: v("Qaimələr özü yenilənir", "Накладные обновляются сами", "Invoices That Refresh by Themselves"),
+    posterAfterScene: 6,
+    scenes: [
+      {
+        ready: tid("auto-band"),
+        voice: v("Yeni qaimələri görmək üçün hər dəfə «Yenilə» basmağa ehtiyac yoxdur. Portala bir dəfə daxil olursunuz, giriş açıq qaldıqca qaimələr LeadDrive-a özü gəlir. Bunun üçün Chrome genişlənməsi quraşdırılmalıdır, onun ayrıca dərsi var.",
+          "Чтобы увидеть новые накладные, не нужно каждый раз нажимать «Обновить». Вы один раз входите на портал, и пока вход открыт, накладные приходят в LeadDrive сами. Для этого нужно расширение для Chrome, о нём есть отдельный урок.",
+          "You do not have to press Refresh every time to see new invoices. You sign in on the portal once, and while that sign-in is open, invoices come to LeadDrive by themselves. For this you need the Chrome extension, and it has a lesson of its own."),
+        do: async (p, l, h) => { await withExtension(p); await h.holdUntil(0.14); await h.moveTo([tid("hero-refresh")]); await h.holdUntil(0.4); await h.moveTo([tid("auto-title")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("«Tənzimlə» basırıq və özü yenilənməni qoşuruq. Portalın nə qədər tez-tez oxunacağını, saatları və günləri seçirik. Sağda dərhal görünür: gününüz belə keçəcək.",
+          "Нажимаем «Настроить» и включаем самообновление. Выбираем, как часто читать портал, в какие часы и дни. Справа сразу видно, как пройдёт ваш день.",
+          "We press Settings and switch it on. We choose how often the portal is read, in which hours, and on which days. On the right you see at once how your day will go."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, tid("auto-settings")); await waitFor(p, tid("auto-panel")); await press(p, h, tid("auto-switch")); await h.holdUntil(0.46); await h.moveTo([`${tid("auto-panel")} [data-choice='15']`, tid("auto-panel")]); await h.holdUntil(0.58); await h.moveTo([tid("auto-to")]); await h.holdUntil(0.74); await h.moveTo([tid("auto-day")]); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Yeni qaimədən kimin xəbər tutacağını da seçirik. Ona bildiriş gələcək: qaimə kimdəndir və məbləği nə qədərdir. İstəsəniz, telefona da gəlsin. Yadda saxlayırıq.",
+          "Выбираем и того, кто узнает о новой накладной. Ему придёт уведомление: от кого накладная и на какую сумму. При желании и на телефон. Сохраняем.",
+          "We also choose who hears about a new invoice. They get a notification: whom it is from and for how much. To the phone too, if you like. We save it."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, `${tid("auto-person")}:has-text('Kamran')`); await h.holdUntil(0.62); await show(p, h, tid("auto-push")); await h.holdUntil(0.84); await press(p, h, tid("auto-save")); await waitFor(p, tid("auto-signin")); await top(p); await h.holdUntil(0.97); },
+      },
+      {
+        voice: v("İndi proqram sizdən yalnız bir şey istəyir: portala daxil olmaq. Bu sözlər işdə olduğunuz hər səhər burada olacaq. Narıncı düyməni basırıq, vergi portalı açılır.",
+          "Теперь программа просит от вас только одного: войти на портал. Эти слова вы увидите здесь утром каждого рабочего дня. Нажимаем оранжевую кнопку, открывается налоговый портал.",
+          "Now the program asks only one thing of you: to sign in on the portal. You will see these words here on the morning of every working day. We press the orange button, and the tax portal opens."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([tid("auto-title")]); await h.holdUntil(0.7); await press(p, h, tid("auto-signin")); await h.holdUntil(0.96); },
+      },
+      {
+        route: (p, l) => openSignIn(p, l, OWN, SINCE), ready: tid("portal-sign"),
+        voice: v("Həmişəki kimi ASAN İmza ilə və öz şirkətiniz adından daxil olursunuz. Ekranda dərs üçün çəkilmiş nümunə səhifədir, LeadDrive pəncərəsi isə əsl pəncərədir. Yeni qaimələri dərhal oxuyur. LeadDrive parolunuzu görmür.",
+          "Входите как всегда, по ASAN İmza и от имени своей компании. На экране страница-пример, нарисованная для урока, а окно LeadDrive настоящее. Оно сразу читает новые накладные. Пароль LeadDrive не видит.",
+          "You sign in as you always do, with ASAN İmza and for your own company. On the screen is a sample page drawn for this lesson, but the LeadDrive window is the real one. It reads the new invoices at once. LeadDrive does not see your password."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, tid("portal-sign")); await waitFor(p, ".card .start", 9000); await h.holdUntil(0.6); await h.moveTo([".card .title"]); await waitFor(p, ".card .status.ok", 20000); await h.moveTo([".card .status"]); await waitFor(p, ".card .auto:not(.hidden)", 9000); await h.holdUntil(0.97); },
+      },
+      {
+        voice: v("Yaşıl yazı deyir ki, qaimələr bundan sonra özü oxunur. Bu tabı və Chrome-u bağlamayın, başqa tabda rahat işləyin. Bu gün oxunmasını istəmirsinizsə, «Bu gün oxuma» basın. LeadDrive heç nəyi təsdiq etmir və imzalamır, yalnız oxuyur.",
+          "Зелёная надпись говорит, что дальше накладные читаются сами. Не закрывайте эту вкладку и Chrome, спокойно работайте в другой. Если сегодня читать не нужно, нажмите «Сегодня не читать». LeadDrive ничего не подтверждает и не подписывает, только читает.",
+          "The green note says that from now on invoices are read by themselves. Do not close this tab or Chrome; work in another tab as usual. If you do not want it today, press the button under the note. LeadDrive approves nothing and signs nothing, it only reads."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await h.moveTo([".card .auto-text"]); await h.holdUntil(0.5); await h.moveTo([".card .auto-stop"]); await h.holdUntil(0.96); },
+      },
+      {
+        route: async (p) => { await seed(p, "autoday", "an ordinary day"); return "/finance/e-qaime?side=inbox"; }, ready: tid("auto-line"),
+        voice: v("Adi bir gün belə görünür. Yaşıl xətlər portalın nə vaxt oxunduğunu göstərir, üstündəki rəqəm isə neçə yeni qaimə gəldiyini. Növbəti oxunma da yazılıb. Aşağıda, siyahıda yeni qaimənin yanında gəldiyi saat durur.",
+          "Обычный день выглядит так. Зелёные чёрточки показывают, когда читали портал, а число над ними, сколько пришло новых накладных. Написано и время следующего чтения. Ниже, в списке, у новой накладной стоит час, когда она пришла.",
+          "An ordinary day looks like this. The green lines show when the portal was read, and the number above them, how many new invoices came. The time of the next reading is there too. Below, in the list, a new invoice has the hour it came."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await h.moveTo([`${tid("auto-line")} [data-tick='read'] >> nth=3`]); await h.holdUntil(0.36); await h.moveTo([`${tid("auto-mark")} >> nth=0`]); await h.holdUntil(0.52); await h.moveTo([tid("auto-text")]); await h.holdUntil(0.66); await show(p, h, `${tid("row-new")} >> nth=0`); await h.holdUntil(0.96); },
+      },
+      {
+        route: async (p) => { await seed(p, "autostop", "the portal closed the sign-in"); return "/finance/e-qaime"; }, ready: tid("auto-signin"),
+        voice: v("Portal girişi özü bağlasa, bunu burada görəcəksiniz və xatırlatma alacaqsınız. Sarı xətlər oxunmamış vaxtdır. Düyməni basıb yenidən daxil olun: həmin vaxt gələn qaimələr də oxunacaq, heç nə itmir.",
+          "Если портал сам закроет вход, вы увидите это здесь и получите напоминание. Жёлтые чёрточки — это время, когда не читали. Нажмите кнопку и войдите снова: накладные за это время тоже прочитаются, ничего не потеряется.",
+          "If the portal closes the sign-in by itself, you will see it here and get a reminder. The yellow lines are the time that was not read. Press the button and sign in again: the invoices of that time will be read too, and nothing is lost."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await h.moveTo([tid("auto-title")]); await h.holdUntil(0.36); await h.moveTo([`${tid("auto-line")} [data-tick='missed'] >> nth=2`]); await h.holdUntil(0.58); await h.moveTo([tid("auto-signin")]); await h.holdUntil(0.96); },
       },
     ],
   },

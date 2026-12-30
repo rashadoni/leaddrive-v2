@@ -2,7 +2,7 @@
 /**
  * What four more films of «Maliyyə» need beyond the advertising firm of finance-film-seed.mjs, on the same stand:
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|eqsend|whatsapp|funds|monthly|reconcile|later|answers
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/finance-more-film-seed.mjs <http://localhost:port> eqaime|eqsend|whatsapp|funds|monthly|reconcile|later|answers|autoday|autostop
  *
  *   eqaime   — half a year of electronic invoices as the Chrome extension would have read them, and what the tax registry
  *              said of four companies (nothing outside is asked on the stand).
@@ -14,6 +14,8 @@
  *   reconcile — the last week's statement is in the program: a payment of «Ağ Gəmi» stands in it on no invoice.
  *   answers  — a day after the acts of reconciliation went: two customers agree, one is silent, «Ağ Gəmi» says its payment is
  *              not there. The film runs it itself, between two scenes.
+ *   autoday  — a day the tax portal was read by itself every quarter of an hour, two invoices came in it. autostop — the same day,
+ *              the portal closed the sign-in at noon. The film runs both itself.
  *   later    — a month after they were: Meta has approved the texts, reminders have gone, one customer has answered. The film
  *              runs it itself, between two scenes (video/scenarios/finance.mjs).
  *
@@ -108,6 +110,29 @@ async function eqaime() {
   const board = await api("GET", "/api/finance/e-qaime");
   console.log(JSON.stringify({ eqaime: all.length, groups: board.groups?.map((group) => [group.id, group.count ?? group.rows?.length]) }));
 }
+
+/** Every quarter of an hour since nine, up to `until`; what came is as if the extension had brought it then. */
+async function readDay(until) {
+  await db.eQaimeReading.deleteMany({ where: { organizationId: org.id } });
+  const { id: userId } = await db.user.findFirstOrThrow({ where: { organizationId: org.id, email: EMAIL }, select: { id: true } });
+  const came = ["10:19", "11:49"].map((time) => at(TODAY, time).getTime());
+  const rows = [];
+  for (let started = at(TODAY, "09:04").getTime(); started <= until; started += 15 * 60_000) rows.push({ organizationId: org.id, ownVoen: OWN.voen, userId, byItself: true, outcome: "done", fresh: came.includes(started) ? 1 : 0, startedAt: new Date(started), endedAt: new Date(started + 40_000) });
+  await db.eQaimeReading.createMany({ data: rows });
+}
+async function autoday() {
+  await signIn();
+  // What the first scenes of the film brought is yesterday's now.
+  await db.eQaimeInvoice.updateMany({ where: { organizationId: org.id }, data: { createdAt: at(day(-1), "10:00") } });
+  const news = [["Rəngli Çap", "Afişa çapı", 60, 7.5, "10:19"], ["Sürətli Şəbəkə", "Kabel, metr", 120, 1.6, "11:49"]];
+  await api("POST", "/api/finance/e-qaime/import", { own: OWN, invoices: news.map(([name, what, quantity, price, time], index) => ({
+    portalId: `film-auto-${index}`, direction: "inbox", serialNumber: `MT26120004${7100 + index * 13}`, kind: "defaultInvoice", status: "onApproval", issuedAt: `${TODAY}T${time}:00`,
+    sender: { voen: company(name).voen, name: company(name).name }, receiver: OWN, items: [{ name: what, productType: "good", unit: "ədəd", quantity, price, cost: quantity * price, vat18: quantity * price }],
+  })) });
+  for (const [index, [, , , , time]] of news.entries()) await db.eQaimeInvoice.updateMany({ where: { organizationId: org.id, portalId: `film-auto-${index}` }, data: { createdAt: new Date(at(TODAY, time).getTime() + 20_000) } });
+  await readDay(Date.now());
+}
+const autostop = () => readDay(at(TODAY, "12:20").getTime());
 
 // ── An e-qaimə from an invoice ───────────────────────────────────────────────
 /** The tax codes are the example's own: which one is right for a service is the accountant's to say. */
@@ -268,7 +293,7 @@ async function answers() {
   await say("Ağ Gəmi", { kind: "payment", name: "Leyla Quliyeva, mühasib", amount: String(PAID_APART), file: new File(["%PDF-1.4\n%the payment order of a film"], "odenis-tapsirigi.pdf", { type: "application/pdf" }) });
 }
 
-const parts = { eqaime, eqsend, whatsapp, funds, monthly, reconcile, answers, later };
+const parts = { eqaime, eqsend, whatsapp, funds, monthly, reconcile, answers, later, autoday, autostop };
 if (!parts[part]) throw new Error(`${Object.keys(parts).join(", ")}: not «${part}»`);
 await parts[part]();
 await db.$disconnect();

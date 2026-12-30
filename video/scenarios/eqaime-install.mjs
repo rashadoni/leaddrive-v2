@@ -122,6 +122,11 @@ const INVOICES = [
   ["outbox", ["Bərəkət Market MMC", "1701100041"], "approved", 11, ["Aksiya materialları", "ədəd", 200, 9.5]],
   ["outbox", ["Sahil Kafe MMC", "1701100021"], "onApproval", 3, ["Menyu çapı", "ədəd", 100, 2.5]],
 ];
+/** What came since a firm that already reads its invoices looked last (the lesson about the reading by itself). */
+export const SINCE = [
+  ["inbox", ["Bulaq Su MMC", "1702200061"], "onApproval", 1, ["İçməli su, 19 l", "ədəd", 20, 6]],
+  ["inbox", ["Mərkəz Plaza MMC", "1702200031"], "onApproval", 0, ["Zalın icarəsi", "gün", 1, 350]],
+];
 
 /** Runs in the page before the extension: its Chrome, and the portal behind it. The pass appears with the sign-in, as on the portal. */
 function portal(language, own, icon, invoices) {
@@ -129,6 +134,10 @@ function portal(language, own, icon, invoices) {
   localStorage.removeItem("aztax-jwt");
   const attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function () { return attach.call(this, { mode: "open" }); };
+  // The extension asks LeadDrive every half a minute whether it is time: the film does not wait that long once the first reading is in.
+  let brought = false;
+  const every = window.setInterval.bind(window);
+  window.setInterval = (work, ms, ...rest) => (ms < 30_000 ? every(work, ms, ...rest) : every(() => { if (brought) work(); }, 1500));
   const base64 = (value) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const two = (n) => String(n).padStart(2, "0");
   const cards = invoices.map(([side, [name, tin], status, ago, [productName, unit, quantity, pricePerUnit]], index) => {
@@ -166,6 +175,7 @@ function portal(language, own, icon, invoices) {
       if (message.type === "ld-session") return leaddrive("/session");
       if (message.type === "ld-known") return leaddrive("/known", json(message.body));
       if (message.type === "ld-import") return leaddrive("/import", json(message.body));
+      if (message.type === "ld-auto") { const answer = await leaddrive("/auto/reading", json(message.body)); if (message.body.step === "end") brought = true; return answer; }
       if (message.type === "ld-pdf") return leaddrive(`/${message.id}/pdf`, { method: "PUT", headers: { "content-type": "application/pdf" }, body: Uint8Array.from(atob(message.base64), (one) => one.charCodeAt(0)) });
       // «Load from e-Taxes» was pressed in LeadDrive: the reading begins by itself after the sign-in.
       if (message.type === "take-auto-sync") return { ok: true, json: { autoSync: true } };
@@ -174,9 +184,9 @@ function portal(language, own, icon, invoices) {
   } };
 }
 
-export function openSignIn(p, language, own) {
+export function openSignIn(p, language, own, invoices = INVOICES) {
   const w = WORDS[language];
-  return drawn(p, "film-tax-portal", `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${w.portal}</title>${script(`(${portal})(${JSON.stringify(language)},${JSON.stringify(own)},${JSON.stringify(EXTENSION.icon)},${JSON.stringify(INVOICES)})`)}<style>${BASE}
+  return drawn(p, "film-tax-portal", `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${w.portal}</title>${script(`(${portal})(${JSON.stringify(language)},${JSON.stringify(own)},${JSON.stringify(EXTENSION.icon)},${JSON.stringify(invoices)})`)}<style>${BASE}
 body{background:#f4f3f1}.head{display:flex;align-items:baseline;gap:16px;padding:22px 40px;background:#fff;border-bottom:1px solid #e4e0dc}.head b{font-size:22px}.head span{color:#6d655e;font-size:15px}.head em{margin-left:auto;font-style:normal;font-weight:600}
 #door{display:grid;justify-items:center;gap:20px;margin:90px auto 0;width:460px;background:#fff;border-radius:22px;padding:44px 40px}#door h1{margin:0;font-size:25px}#sign{width:100%;min-height:58px;border:0;border-radius:16px;background:#26221f;color:#fff;font-weight:650;font-size:18px}#sign:disabled{opacity:.45}#phone{margin:0;font-size:17px;color:#08704a;font-weight:600}
 #inside{padding:30px 40px;width:900px}#inside h1{margin:0 0 18px;font-size:24px}#inside div{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}#inside section{background:#fff;border-radius:18px;padding:18px 22px}#inside h2{margin:0 0 8px;font-size:18px}#inside p{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid #eeebe8;font-size:15px}#inside b{font-weight:600}#inside p span{color:#6d655e}</style></head><body>
