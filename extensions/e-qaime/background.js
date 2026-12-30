@@ -94,6 +94,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     case "ld-session": pending = leaddrive("/session"); break
     case "ld-known": pending = leaddrive("/known", json(message.body)); break
     case "ld-import": pending = leaddrive("/import", json(message.body)); break
+    case "ld-auto": pending = leaddrive("/auto/reading", json(message.body)); break
+    case "keep-tab":
+      // Chrome puts tabs nobody looks at to sleep; the one that reads by itself stays awake.
+      pending = chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).then(() => ({ ok: true }))
+      break
     case "ld-queue": pending = leaddrive("/send/queue"); break
     case "ld-said": pending = leaddrive("/send/queue/" + encodeURIComponent(message.id), json(message.body)); break
     case "ld-pdf":

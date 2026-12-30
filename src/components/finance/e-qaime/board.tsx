@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { toast } from "sonner"
 import { ArrowLeft, CircleHelp, Download } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { fieldClass, PANEL } from "@/components/invoices/board/kit"
@@ -15,8 +16,12 @@ import { Button } from "@/components/ui/button"
 import { periodDays } from "@/lib/finance/e-qaime-analysis"
 import { isOlderExtension } from "@/lib/finance/e-qaime-extension"
 import { eQaimeQuery, useEQaimeBoard, useFinanceAccess } from "@/lib/finance/hooks"
+import { useSession } from "next-auth/react"
+import { useAuto, useSaveAuto } from "@/lib/finance/e-qaime-auto/hooks"
 import { useSendOn } from "@/lib/finance/e-qaime-send/hooks"
 import { cn } from "@/lib/utils"
+import { AutoBand } from "./auto-band"
+import { AutoSettingsPanel } from "./auto-settings"
 import { ChecksView } from "./checks-view"
 import { FirstDay, InstallSteps, OldExtension } from "./first-day"
 import { EQaimeHero } from "./hero"
@@ -66,6 +71,17 @@ export function EQaimeBoardPage() {
   const excel = `/api/finance/e-qaime/export?${eQaimeQuery({ ...(search ? { q: search } : range ?? {}), own, direction })}`
   const first = !!data && !data.lastSync
 
+  // «Qaimələr özü yenilənir»: known once something was read at all.
+  const me = (useSession().data?.user as { id?: string } | undefined)?.id
+  const auto = useAuto(!!data && !first).data
+  const saving = useSaveAuto()
+  const [settings, setSettings] = useState(false)
+  const turnOn = () => {
+    if (!auto) return
+    const people = auto.settings.people.length > 0 || !me || !auto.people.some((one) => one.id === me) ? auto.settings.people : [me]
+    saving.mutate({ ...auto.settings, on: true, people }, { onSuccess: () => { toast.success(t("auto.turnedOn")); if (!installed) setInstall(true) }, onError: () => { toast.error(t("refused.other")) } })
+  }
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @container" data-testid="eqaime-board">
       <header className="flex flex-wrap items-center gap-2">
@@ -91,7 +107,9 @@ export function EQaimeBoardPage() {
       </>}
       {first && !sending && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
       {data && !first && !sending && <>
-        <EQaimeHero data={data} canWrite={canWrite} onSide={(id) => { forget(); go({ view: null, period: null, side: id === "outbox" ? id : null }) }} onChecks={() => go({ view: "checks" })} onRefresh={refresh} />
+        <EQaimeHero data={data} canWrite={canWrite} onSide={(id) => { forget(); go({ view: null, period: null, side: id === "outbox" ? id : null }) }} onChecks={() => go({ view: "checks" })} onRefresh={refresh}
+          band={auto && <AutoBand view={auto} canWrite={canWrite} open={settings} busy={saving.isPending} onRead={refresh} onTurnOn={turnOn} onSettings={() => setSettings(!settings)} />} />
+        {settings && auto && canWrite && <AutoSettingsPanel view={auto} busy={saving.isPending} onSave={async (next) => { await saving.mutateAsync(next) }} onClose={() => setSettings(false)} />}
         {install && !installed && <InstallSteps onClose={() => setInstall(false)} />}
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
@@ -110,7 +128,7 @@ export function EQaimeBoardPage() {
         </div>
         {view === "checks" ? <ChecksView own={own} canWrite={canWrite} at={params?.get("voen") ?? null} />
           : view === "sums" ? <SumsView own={own} period={month} periods={data.periods} today={data.today} side={direction === "outbox" ? "sold" : "bought"} onSide={(what) => go({ side: what === "sold" ? "outbox" : null })} onPeriod={(id) => go({ period: id === data.month.id ? null : id })} />
-          : <InvoicesView data={data} typed={typed} canWrite={canWrite} busy={isFetching} sendOn={sendOn} onType={setTyped} onSide={side} onPeriod={(id) => { forget(); go({ period: id === data.month.id ? null : id }) }} onMore={() => setLimit(limit + 100)} />}
+          : <InvoicesView data={data} typed={typed} canWrite={canWrite} busy={isFetching} sendOn={sendOn} fresh={auto?.fresh} onType={setTyped} onSide={side} onPeriod={(id) => { forget(); go({ period: id === data.month.id ? null : id }) }} onMore={() => setLimit(limit + 100)} />}
       </>}
     </div>
   )

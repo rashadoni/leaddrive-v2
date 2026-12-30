@@ -92,6 +92,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   finance:        "finance",
   /** Monday's letter about the money ahead (src/lib/finance/forecast/letter-run.ts). */
   cash_forecast:  "finance",
+  e_qaime:        "finance",
   /** An envelope of «Ayrılmış pul» short by its day (src/lib/finance/envelopes/notice.ts). */
   fund:           "finance",
   /** The night's check of the books (EXPRESS_NOTICE_ENTITY, src/lib/notifications/erp-express-notice.ts): whoever reads the accounting, a profile of the books included. */
@@ -321,6 +322,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // The consent to pay (src/lib/finance/pay): asked of administrators, answered to whoever raised the payment.
     { kind: "cash_forecast.weekly", entityType: "cash_forecast" },
     { kind: "fund.short",              entityType: "fund" },
+    // New incoming e-qaimə, and nobody signed in on the tax portal (src/lib/finance/e-qaime-auto).
+    { kind: "e_qaime.new",             entityType: "e_qaime" },
+    { kind: "e_qaime.sign_in",         entityType: "e_qaime" },
     { kind: "erp_express_check.found",  entityType: "erp_express_check" },
     { kind: "erp_express_check.missed", entityType: "erp_express_check" },
     { kind: "erp_supply.order",         entityType: "erp_supply" },

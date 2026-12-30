@@ -178,6 +178,7 @@ BEGIN
     'dunning_attempts',
     'e_qaime_codes',
     'e_qaime_invoices',
+    'e_qaime_readings',
     'e_qaime_sends',
     'education_academic_terms',
     'education_courses',

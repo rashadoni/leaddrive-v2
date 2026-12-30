@@ -13,6 +13,11 @@
  * invoice's card (lines, VAT bases) and its PDF. LeadDrive is asked first which
  * invoices it already has, so a second reading opens only the new ones and the
  * ones whose status changed.
+ *
+ * «Reads by itself»: where the company switched it on in LeadDrive, this tab asks
+ * LeadDrive every few minutes whether it is time, and until the end of its hours
+ * renews the pass the way the portal's own page does. Nothing is approved, refused
+ * or signed by it. «Not today» stops it in this browser.
  */
 (function () {
   "use strict"
@@ -68,6 +73,12 @@
     sendOther: "Вы вошли не через ASAN İmza. Откройте на портале черновики («Qaralamalar») и подпишите там, потом нажмите «Загрузить в LeadDrive».",
     sendStuck: "Остановилось: {detail}. Нажмите ещё раз, повтор ничего не удвоит.",
     close: "Закрыть",
+    autoOn: "Накладные читаются сами до {until}:00. Не закрывайте эту вкладку, работать можно в другой.",
+    autoLast: "Последний раз в {time}, новых: {fresh}.",
+    autoStop: "Сегодня не читать",
+    autoPaused: "Сегодня само не читает.",
+    autoAgain: "Читать снова",
+    pillAuto: "LeadDrive читает сам",
   }
   const AZ = {
     button: "LeadDrive · e-qaimə",
@@ -111,6 +122,12 @@
     sendOther: "ASAN İmza ilə daxil olmamısınız. Portalda «Qaralamalar»ı açıb orada imzalayın, sonra «LeadDrive-a yüklə»ni basın.",
     sendStuck: "Dayandı: {detail}. Yenidən basın, təkrar heç nəyi ikiqat etmir.",
     close: "Bağla",
+    autoOn: "Qaimələr özü oxunur, saat {until}:00-dək. Bu tabı bağlamayın, başqa tabda işləyə bilərsiniz.",
+    autoLast: "Axırıncı dəfə {time}, yeni qaimə: {fresh}.",
+    autoStop: "Bu gün oxuma",
+    autoPaused: "Bu gün özü oxumur.",
+    autoAgain: "Yenə oxusun",
+    pillAuto: "LeadDrive özü oxuyur",
   }
   const W = /^ru\b/i.test(navigator.language || "") ? RU : AZ
   const say = (key, vars) => String(W[key] || key).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? String(vars[k]) : ""))
@@ -132,16 +149,20 @@
 
   let renewing = null
   /** The pass lives about ten minutes; a long reading renews it the way the portal does. */
+  const alone = (work) => (navigator.locks ? navigator.locks.request("leaddrive-eqaime-renew", work) : work())
   function renew() {
-    renewing = renewing || (async () => {
+    const before = readToken()
+    renewing = renewing || alone(async () => {
       const old = readToken()
       if (!old) throw new SessionExpired()
+      // Another tab of the portal may have renewed it while this one waited.
+      if (old !== before) return
       const response = await fetch(C.RENEW_URL, { method: "POST", headers: { "x-authorization": bearer(old) }, credentials: "include" })
       const fresh = response.ok && response.headers.get("x-authorization")
       if (!fresh) throw new SessionExpired()
       const value = fresh.replace(/^Bearer\s+/i, "")
       localStorage.setItem(C.TOKEN_KEY, /^Bearer\s/i.test(old) ? "Bearer " + value : value)
-    })().finally(() => { renewing = null })
+    }).finally(() => { renewing = null })
     return renewing
   }
 
@@ -295,6 +316,87 @@
       }
     }
     return { found, opened, pdfs, errors }
+  }
+
+  // ─── A reading LeadDrive knows of, and the ones made by itself ───────────────
+  const auto = (body) => ld({ type: "ld-auto", body: body }).then((json) => json.data)
+  /** null — it is another tab's turn. An older LeadDrive does not know the word: a person's own press reads all the same. */
+  async function reading(period, directions, byItself) {
+    const own = C.ownCompany(claims())
+    if (!own) throw new SessionExpired()
+    let begun = null
+    try {
+      begun = await auto({ step: "begin", ownVoen: own.voen, byItself: byItself })
+      if (!begun && byItself) return null
+    } catch (error) {
+      if (byItself) throw error
+    }
+    const end = (outcome) => (begun ? auto({ step: "end", id: begun.id, outcome: outcome }).catch(() => null) : null)
+    try {
+      const result = await run(byItself && begun.from ? { from: begun.from, to: period.to } : period, directions)
+      const ended = await end(stopRequested ? "failed" : "done")
+      return Object.assign(result, { fresh: ended ? ended.fresh : 0 })
+    } catch (error) {
+      await end(error instanceof SessionExpired ? "signed_out" : "failed")
+      throw error
+    }
+  }
+
+  const PAUSE_KEY = "leaddrive-eqaime-paused"
+  const pausedToday = () => { try { return localStorage.getItem(PAUSE_KEY) === C.ymd(new Date()) } catch { return false } }
+  let turn = null
+  let lastByItself = null
+  let askAt = 0
+  let asking = false
+  let awake = false
+
+  /** Every half a minute: is it time, and does the pass live long enough until the next look. */
+  async function byItself() {
+    if (asking || running || sending || pausedToday()) return
+    const own = C.ownCompany(claims())
+    if (!own) { turn = null; askAt = 0; return }
+    asking = true
+    let atPortal = false
+    try {
+      if (Date.now() >= askAt) {
+        askAt = Date.now() + 60 * 1000
+        turn = await auto({ step: "ask", ownVoen: own.voen })
+        askAt = Date.now() + turn.askIn * 1000
+        drawAuto()
+      }
+      if (!turn || !turn.keep) return
+      atPortal = true
+      if (!awake) { awake = true; chrome.runtime.sendMessage({ type: "keep-tab" }).catch(() => {}) }
+      const c = claims()
+      if (c && c.exp && c.exp * 1000 - Date.now() < RENEW_BEFORE_MS) await renew()
+      if (!turn.due) return
+      running = true
+      stopRequested = false
+      const result = await reading(C.defaultPeriod(), ["inbox", "outbox"], true)
+      if (result) lastByItself = { at: new Date(), fresh: result.fresh }
+      status("")
+      askAt = 0
+    } catch (error) {
+      // Signed out of LeadDrive, no network, the portal closed the door: the next look decides, and LeadDrive tells a person.
+      if (error instanceof SessionExpired) turn = null
+      // A question LeadDrive did not answer says nothing over what the person is doing here.
+      if (atPortal) status(error instanceof SessionExpired ? say("expired") : String(error && error.message || error), "warn")
+    } finally {
+      if (running) { running = false; stopRequested = false; refreshHeader() }
+      asking = false
+      drawAuto()
+    }
+  }
+
+  function drawAuto() {
+    const paused = pausedToday()
+    const on = Boolean(turn && turn.on && turn.keep)
+    $(".auto").classList.toggle("hidden", !on && !paused)
+    $(".pill-text").textContent = on && !paused ? say("pillAuto") : say("button")
+    const time = (at) => String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0")
+    $(".auto-text").textContent = paused ? say("autoPaused")
+      : on ? say("autoOn", { until: turn.until }) + (lastByItself ? " " + say("autoLast", { time: time(lastByItself.at), fresh: lastByItself.fresh }) : "") : ""
+    $(".auto-stop").textContent = say(paused ? "autoAgain" : "autoStop")
   }
 
   // ─── Sending: the drafts and the signature ────────────────────────────────
@@ -476,6 +578,7 @@
       <div class="line portal muted"></div>
       <div class="line ld muted"></div>
       <div class="warn notice hidden"></div>
+      <div class="ok auto hidden"><div class="auto-text"></div><button class="ghost auto-stop" style="margin-top:8px"></button></div>
       <div class="send hidden">
         <div class="line"><b class="send-title"></b></div>
         <div class="send-list muted"></div>
@@ -508,6 +611,13 @@
   $(".inbox-label").textContent = say("inbox")
   $(".outbox-label").textContent = say("outbox")
   $(".open-ld").textContent = say("openInLeadDrive")
+  $(".auto-stop").addEventListener("click", () => {
+    try { if (pausedToday()) localStorage.removeItem(PAUSE_KEY); else localStorage.setItem(PAUSE_KEY, C.ymd(new Date())) } catch { /* the browser keeps nothing: it goes on */ }
+    if (pausedToday() && running) stopRequested = true
+    askAt = 0
+    drawAuto()
+    byItself()
+  })
   $(".send-load").addEventListener("click", sendDrafts)
   $(".send-sign").addEventListener("click", sign)
   const startButton = $(".start")
@@ -586,7 +696,7 @@
     startButton.disabled = false
     status(say("keepOpen"))
     try {
-      const result = await run({ from, to }, directions)
+      const result = await reading({ from, to }, directions, false)
       if (stopRequested) status(say("stopped"), "warn")
       else {
         status(say("done", { found: result.found, opened: result.opened, pdfs: result.pdfs }) +
@@ -625,6 +735,8 @@
   }
   setInterval(watchSignIn, 1000)
   watchSignIn()
+  setInterval(byItself, 30 * 1000)
+  setTimeout(byItself, 5 * 1000)
 
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     if (!message) return

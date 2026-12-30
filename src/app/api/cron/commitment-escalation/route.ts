@@ -30,6 +30,7 @@ import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
 import { invoiceRemindersTick, isInvoiceReminderMinute } from "@/lib/invoices/reminders-tick"
 import { isSocialReportMinute, socialReportTick } from "@/lib/social/report/mail-tick"
 import { moneyLetterTick } from "@/lib/finance/forecast/letter-run"
+import { runEQaimeAuto } from "@/lib/finance/e-qaime-auto/store"
 import { expressNightTick } from "@/lib/erp/express-check-night"
 import { supplyNoticeTick } from "@/lib/erp/supply-notice"
 import { reserveTick } from "@/lib/erp/reserve-notice"
@@ -126,6 +127,12 @@ export async function POST(req: NextRequest) {
           if (now.getUTCMinutes() % 10 === 1) {
             await runSupplierInquiries(now).catch((error) => {
               console.error("[commitment-escalation] supplier inquiries failed", error instanceof Error ? error.name : typeof error)
+            })
+          }
+          // «Qaimələr özü yenilənir»: nothing has been read from the tax portal in its hours — somebody has to sign in (lib/finance/e-qaime-auto).
+          if (now.getUTCMinutes() % 10 === 4) {
+            await runEQaimeAuto(now).catch((error) => {
+              console.error("[commitment-escalation] e-qaime readings failed", error instanceof Error ? error.name : typeof error)
             })
           }
           // Personnel: a transfer or a new salary both have signed is written to the card on its day

@@ -6079,6 +6079,29 @@ model EQaimeCode {
   @@map("e_qaime_codes")
 }
 
+/// A reading of the tax portal by the extension (src/lib/finance/e-qaime-auto): when, by whom and what came of it.
+model EQaimeReading {
+  id             String    @id @default(cuid())
+  organizationId String
+  ownVoen        String
+  /// Whose Chrome read it.
+  userId         String?
+  byItself       Boolean   @default(false)
+  /// Nothing of this company had been read before: a whole history came, none of it news.
+  first          Boolean   @default(false)
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  /// running → done | failed | signed_out
+  outcome        String    @default("running")
+  /// Incoming invoices not seen before.
+  fresh          Int       @default(0)
+  /// Somebody was told that nothing has been read since.
+  toldAt         DateTime?
+
+  @@index([organizationId, startedAt])
+  @@map("e_qaime_readings")
+}
+
 model Fund {
   id             String       @id @default(cuid())
   organizationId String

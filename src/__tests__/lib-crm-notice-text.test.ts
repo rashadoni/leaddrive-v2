@@ -127,6 +127,8 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   callsWeeklyReportNotice: [[notices.callsWeeklyReportNotice({ period: "14.12 – 20.12.2026", analysed: 86, attention: 5 }), ["14.12 – 20.12.2026", "86", "5"]]],
   moneyWeeklyNotice: [[notices.moneyWeeklyNotice("short"), []], [notices.moneyWeeklyNotice("low"), []], [notices.moneyWeeklyNotice("enough"), []]],
   envelopeShortNotice: [5, 0].map((days) => [notices.envelopeShortNotice({ name: "Nur", lack: 900, currency: "AZN", days }), ["Nur", "900 AZN", days ? "5" : ""]]),
+  eQaimeFreshNotice: [[notices.eQaimeFreshNotice([{ party: "Nur", amount: 900 }]), ["Nur", "900 AZN"]], [notices.eQaimeFreshNotice(["Nur", "Baku", "Araz", "Kofe", "Nar"].map((party) => ({ party, amount: 10 }))), ["5", "Nur", "Araz", "2"]]],
+  eQaimeSignInNotice: [[notices.eQaimeSignInNotice("10:15"), ["10:15"]], [notices.eQaimeSignInNotice(null), []]],
   expressFoundNotice: [[notices.expressFoundNotice({ organization: "Nur", month: "2026-11", count: 3 }), ["Nur", "2026", "3"]]],
   supplyOrderNotice: [[notices.supplyOrderNotice({ count: 1, names: ["Kofe"] }), ["1", "Kofe"]], [notices.supplyOrderNotice({ count: 5, names: ["Kofe", "Nar", "Fincan", "Limon", "Banan"] }), ["5", "Kofe", "Nar", "Fincan", "2"]]],
   reserveEndsNotice: [

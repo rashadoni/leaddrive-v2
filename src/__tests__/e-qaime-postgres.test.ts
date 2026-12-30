@@ -23,6 +23,8 @@
  *    is only untied, and the invoice's page knows the price of the last time.
  *  - An e-qaimə from an invoice: one living draft however many press, the portal's number kept before the draft is written,
  *    «sent» only once the portal shows it, and closed to a company it is not switched on for.
+ *  - Read by itself: one reading however many tabs ask, only of a company of ours, the new ones counted here and told once
+ *    to the people chosen, and a silence in its hours told once to whoever signed in last.
  *
  * The real handlers run with the real `requireAuth` (role matrix, Finance
  * module gate), the real RLS wrappers and the real Prisma client. Only the
@@ -198,6 +200,7 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
     // The bill's link exactly as its migration writes it, over what `db push` made of the schema.
     sql(scratch!.adminScratch, `ALTER TABLE "e_qaime_invoices" DROP COLUMN "billId";\n${readFileSync(path.join(ROOT, "prisma/migrations/20270320090000_e_qaime_bill/migration.sql"), "utf8")}`)
     sql(scratch!.adminScratch, `DROP TABLE "e_qaime_sends", "e_qaime_codes" CASCADE;\n${readFileSync(path.join(ROOT, "prisma/migrations/20270505090000_e_qaime_sends/migration.sql"), "utf8")}`)
+    sql(scratch!.adminScratch, `DROP TABLE "e_qaime_readings" CASCADE;\n${readFileSync(path.join(ROOT, "prisma/migrations/20270513090000_e_qaime_readings/migration.sql"), "utf8")}`)
     sql(control, `DROP ROLE IF EXISTS "${scratch!.role}"`)
     sql(control, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD '${scratch!.password}' NOSUPERUSER NOBYPASSRLS`)
     sql(scratch!.adminScratch, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"`)
@@ -687,6 +690,97 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
       signIn("manager")
       await expect(bypass(() => app.eQaimeSend.create({ data: { organizationId: ORG, invoiceId: "s3", ownVoen: OURS, total: 1 } }))).rejects.toThrow()
       await expect(bypass(() => app.eQaimeSend.update({ where: { id: mine.id }, data: { state: "loaded" } }))).rejects.toThrow()
+    })
+  })
+
+  describe("read by itself", () => {
+    // Thursday, a quarter to noon in Baku; the rows of the database are stamped by the same moment.
+    const NOON = new Date("2026-12-31T07:45:00Z")
+    let auto!: typeof import("@/app/api/finance/e-qaime/auto/route")
+    let reading!: typeof import("@/app/api/finance/e-qaime/auto/reading/route").POST
+    let store!: typeof import("@/lib/finance/e-qaime-auto/store")
+    const url = "/api/finance/e-qaime/auto"
+    const chosen = { on: true, every: 15, from: 9, to: 18, days: "work", people: ["user-manager"], push: false }
+    const answer = async (res: Response) => ({ status: res.status, ...(await res.json()) })
+    const save = async (body: unknown) => answer(await auto.PUT(json("PUT", url, body)))
+    const view = async () => (await answer(await auto.GET(json("GET", url)))).data
+    const tell = async (body: unknown) => answer(await reading(json("POST", `${url}/reading`, body)))
+    const bell = async (userId: string) => (await bypass(() => app.notification.findMany({ where: { organizationId: ORG, userId, entityType: "e_qaime" }, orderBy: { createdAt: "asc" } }))) as { title: string; message: string }[]
+    const later = (minutes: number) => vi.setSystemTime(new Date(NOON.getTime() + minutes * 60_000))
+    const fresh = (portalId: string, over: Record<string, unknown> = {}) => incoming({ portalId, serialNumber: `MT2612310000${portalId}`, issuedAt: "2026-12-31T06:00:00.000Z", ...over })
+
+    beforeAll(async () => {
+      auto = await import("@/app/api/finance/e-qaime/auto/route")
+      reading = (await import("@/app/api/finance/e-qaime/auto/reading/route")).POST
+      store = await import("@/lib/finance/e-qaime-auto/store")
+      await bypass(async () => {
+        for (const [id, role, organizationId] of [["user-manager", "manager", ORG], ["user-admin", "admin", ORG], ["user-sales", "sales", ORG], ["user-other", "manager", OTHER]] as const) {
+          await app.user.create({ data: { id, organizationId, role, email: `${id}@example.com`, name: id, passwordHash: "x" } })
+        }
+      })
+    })
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: NOON }) })
+    afterAll(() => { vi.useRealTimers() })
+
+    it("is off until chosen, and can be told only to people who open «Maliyyə»", async () => {
+      expect(await view()).toMatchObject({ state: "off", settings: { on: false }, people: [{ id: "user-admin" }, { id: "user-manager" }] })
+      expect((await tell({ step: "ask", ownVoen: OURS })).data).toMatchObject({ on: false, due: false, keep: false })
+      expect(await save({ ...chosen, people: ["user-sales"] })).toMatchObject({ status: 400, code: "PERSON_UNKNOWN" })
+      expect(await save({ ...chosen, people: ["user-other"] })).toMatchObject({ status: 400, code: "PERSON_UNKNOWN" })
+      expect(await save({ ...chosen, from: 18 })).toMatchObject({ status: 400, code: "BAD_REQUEST" })
+      await bypass(() => app.organization.update({ where: { id: ORG }, data: { settings: { kept: 1 } } }))
+      expect((await save(chosen)).data).toMatchObject({ state: "signin", settings: chosen })
+      const org = await bypass(() => app.organization.findUnique({ where: { id: ORG }, select: { settings: true } }))
+      expect(org!.settings).toMatchObject({ kept: 1, eQaimeAuto: chosen })
+    })
+
+    it("a firm the accountant also signs in for never comes here by itself", async () => {
+      expect((await tell({ step: "ask", ownVoen: "1555555551" })).data).toMatchObject({ on: false, due: false, keep: false })
+      expect((await tell({ step: "begin", ownVoen: "1555555551", byItself: true })).data).toBeNull()
+    })
+
+    it("two tabs ask in one second: one reads; the new are counted here and told once", async () => {
+      expect((await tell({ step: "ask", ownVoen: OURS })).data).toMatchObject({ due: true, keep: true })
+      const both = await Promise.all([1, 2].map(() => tell({ step: "begin", ownVoen: OURS, byItself: true })))
+      const [mine] = both.map((one) => one.data).filter(Boolean)
+      expect(both.filter((one) => one.data)).toHaveLength(1)
+      later(1)
+      // One that was here only changed its status; an old one somebody loads now is no news; a cancelled one neither.
+      await importPost(json("POST", "/api/finance/e-qaime/import", { own, invoices: [fresh("61"), fresh("62"), fresh("63", { issuedAt: "2026-01-10T06:00:00.000Z" }), fresh("64", { status: "cancelled" }), incoming({ status: "approved" })] }))
+      expect((await tell({ step: "end", id: mine.id, outcome: "done" })).data).toEqual({ fresh: 2 })
+      expect((await tell({ step: "end", id: mine.id, outcome: "done" })).data).toEqual({ fresh: 0 })
+      expect((await bell("user-manager")).map((one) => one.title)).toEqual([expect.stringContaining("2")])
+      expect(await bell("user-admin")).toEqual([])
+      const now = await view()
+      expect(now).toMatchObject({ state: "reading", last: { day: "2026-12-31", minute: 705 }, next: { day: "2026-12-31", minute: 720 }, ribbon: { marks: [{ at: 705, count: 2 }] } })
+      expect(now.fresh.length).toBeGreaterThanOrEqual(2)
+      expect((await tell({ step: "ask", ownVoen: OURS })).data).toMatchObject({ due: false, keep: true })
+    })
+
+    it("a silence in its hours is told once to whoever signed in last", async () => {
+      const org = async () => (await bypass(() => app.organization.findUnique({ where: { id: ORG }, select: { id: true, settings: true } })))! as { id: string; settings: unknown }
+      const before = (await bell("user-manager")).length
+      const call = async (minutes: number) => { later(minutes); return bypass(async () => store.callForSignIn(await org(), new Date())) }
+      expect(await call(40)).toBe(0)
+      expect(await call(60)).toBe(1)
+      expect(await call(70)).toBe(0)
+      expect((await bell("user-manager")).slice(before).map((one) => one.message)).toEqual([expect.stringContaining("11:45")])
+      // Signed in again: read at once, and quiet.
+      expect((await tell({ step: "ask", ownVoen: OURS })).data.due).toBe(true)
+      const { data } = await tell({ step: "begin", ownVoen: OURS, byItself: true })
+      await tell({ step: "end", id: data.id, outcome: "done" })
+      expect(await call(80)).toBe(0)
+    })
+
+    it("another organization reaches none of it, a reader changes nothing, and the table keeps its rules", async () => {
+      const [row] = await bypass(() => app.eQaimeReading.findMany({ where: { organizationId: ORG } }))
+      signIn("manager", OTHER)
+      expect(await tell({ step: "end", id: row.id, outcome: "done" })).toMatchObject({ status: 404 })
+      expect(await view()).toMatchObject({ state: "off", last: null, fresh: [] })
+      signIn("viewer")
+      expect((await save(chosen)).status).toBe(403)
+      expect((await tell({ step: "ask", ownVoen: OURS })).status).toBe(403)
+      await expect(bypass(() => app.eQaimeReading.update({ where: { id: row.id }, data: { outcome: "running" } }))).rejects.toThrow()
     })
   })
 })
