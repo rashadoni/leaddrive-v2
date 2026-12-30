@@ -359,9 +359,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const before = await postings()
     const opened = (await fromInvoice(bill.id)).body.data.document
     expect(opened).toMatchObject({ counterpartyId: "buyer", counterpartyName: "Alıcı MMC", operation: "goods", warehouseId: "main", priceMode: "on_top", invoice: { id: bill.id, number: bill.invoiceNumber } })
-    expect(opened.lines.map(({ itemId, quantity, price, vatRate }: Line) => [itemId, quantity, price, vatRate])).toEqual([[flour, "2.000", "100.00", "18"], [sugar, "1.500", "10.00", "18"]])
-    // What «Товары (накладная)» does not take is named, not dropped in silence.
-    expect(opened.left).toEqual([{ name: "Quraşdırma", reason: "service" }, { name: "Çatdırılma", reason: "noItem" }])
+    expect(opened.lines.map(({ itemId, quantity, price, vatRate }: Line) => [itemId, quantity, price, vatRate])).toEqual([[flour, "2.000", "100.00", "18"], [sugar, "1.500", "10.00", "18"], ["service", "1.000", "40.00", "18"]])
+    // What has no item is named, not dropped in silence.
+    expect(opened.left).toEqual([{ name: "Çatdırılma", reason: "noItem" }])
     const fill = (await call(invoiceOfSale.GET(req(`${WAREHOUSE}/invoices/${bill.id}?fill=1`), ctx({ id: bill.id })))).body.data.fill
     expect([fill.lines, fill.left]).toEqual([opened.lines, opened.left])
     // Opening and filling write nothing — neither a sale nor an entry of the invoice.
@@ -494,8 +494,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(made).toMatchObject({ operation: "goods", incomingNumber: "MT000000000321", incomingDate: "2026-05-20", invoiceId: bill.id, bankAccount: "AZ00TEST00000000000000000001, Test Bank ASC" })
     const row = (await list("sale")).body.data.documents.find((one: Card) => one.id === made.id)
     expect(row).toMatchObject({ operation: "goods", counterpartyName: "Alıcı MMC", warehouseName: "Əsas anbar", totals: { amount: "200.00", vat: "36.00", total: "236.00" } })
-    // «Товары (накладная)» takes goods only.
-    expect((await sale("2026-05-10", [line("service", "1")])).body).toMatchObject({ code: "LINE_PROBLEM", line: 1, field: "itemId" })
+    // A service is sold beside the goods or alone (card 047p, rule B-905).
+    expect(card(await sale("2026-05-10", [line("service", "1")])).lines[0]).toMatchObject({ itemId: "service", service: true })
   })
 
   it("the CRM's invoices keep their own right: who does not see them reads the sale without what the invoice says, and another company's invoice is not named", async () => {

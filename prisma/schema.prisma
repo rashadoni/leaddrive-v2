@@ -28390,6 +28390,8 @@ model ErpDocumentLine {
   /// «Счёт затрат» of a line of «Требование-накладная» (card 023).
   costAccount    String?
   costItemId     String?
+  /// A service bought with the goods (card 047p): its cost is divided between the goods of the same receipt.
+  intoPrice      Boolean @default(false)
   /// «Счёт учёта» of a line of «Инвентаризация»: one item goes in separate lines by its accounts (card 023).
   stockAccount   String?
   /// The line of the invoice a line of a return is of, and «до изменения» of a correction (card 040).

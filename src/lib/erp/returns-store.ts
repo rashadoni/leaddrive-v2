@@ -61,12 +61,15 @@ const beforeOf = (row: LineRow): LineSums | null => (row.priceBefore === null ? 
 
 /** The lines of an invoice as they stand after every posted document that followed it but the one that asks. */
 async function standingLines(db: Tx, orgId: string, sourceId: string, without: string | null): Promise<SourceLine[]> {
-  const [lines, after] = await Promise.all([
+  const [every, after] = await Promise.all([
     db.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: sourceId }, orderBy: { lineNo: "asc" } }) as Promise<LineRow[]>,
     db.erpDocument.findMany({
       where: { organizationId: orgId, basedOnId: sourceId, kind: { in: [...RETURN_KINDS] }, state: "posted", ...(without ? { id: { not: without } } : {}) }, select: { id: true }, orderBy: [{ date: "asc" }, { number: "asc" }],
     }) as Promise<{ id: string }[]>,
   ])
+  // Goods go back; a service of the same invoice has been given (rule B-908).
+  const services = new Set(((await db.product.findMany({ where: { organizationId: orgId, id: { in: every.map((line) => line.itemId) }, erpKind: "services" }, select: { id: true } })) as { id: string }[]).map((one) => one.id))
+  const lines = every.filter((line) => !services.has(line.itemId))
   const rows: LineRow[] = after.length ? await db.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: after.map((one) => one.id) } } }) : []
   const changes = after.flatMap(({ id }) => rows.filter((row) => row.documentId === id && row.sourceLineNo !== null).map((row): LineChange => ({
     lineNo: row.sourceLineNo!, quantity: decimal(row.quantity, SCALE.quantity), price: decimal(row.price, SCALE.priceKept), after: sums(row), before: beforeOf(row),
@@ -97,9 +100,9 @@ export async function readReturnSources(orgId: string, kind: ReturnKind, asked: 
            EXISTS (SELECT 1 FROM "erp_documents" r WHERE r."organizationId" = d."organizationId" AND r."basedOnId" = d."id" AND r."kind" IN (${Prisma.join([...RETURN_KINDS])}) AND r."state" = 'posted') AS "returned"
       FROM "erp_documents" d
       LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
-      LEFT JOIN LATERAL (SELECT COUNT(DISTINCT x."itemId") AS "goods", SUM(x."total") AS "total" FROM "erp_document_lines" x WHERE x."organizationId" = d."organizationId" AND x."documentId" = d."id") l ON true
+      LEFT JOIN LATERAL (SELECT COUNT(DISTINCT x."itemId") FILTER (WHERE y."erpKind" IS DISTINCT FROM 'services') AS "goods", SUM(x."total") AS "total" FROM "erp_document_lines" x LEFT JOIN "products" y ON y."organizationId" = x."organizationId" AND y."id" = x."itemId" WHERE x."organizationId" = d."organizationId" AND x."documentId" = d."id") l ON true
       LEFT JOIN LATERAL (SELECT SUM(x."amount") AS "left" FROM "erp_settlements" x WHERE x."organizationId" = d."organizationId" AND x."settlementDocumentId" = d."id" AND x."side" = ${side} AND x."debtKind" = 'debt') s ON true
-     WHERE d."organizationId" = ${orgId} AND d."kind" = ${source} AND d."state" = 'posted' AND d."operation" IS DISTINCT FROM 'services' AND d."currency" = 'AZN' AND (${asked.legalEntityId ?? ""} = '' OR d."legalEntityId" = ${asked.legalEntityId ?? ""})
+     WHERE d."organizationId" = ${orgId} AND d."kind" = ${source} AND d."state" = 'posted' AND d."operation" IS DISTINCT FROM 'services' AND l."goods" > 0 AND d."currency" = 'AZN' AND (${asked.legalEntityId ?? ""} = '' OR d."legalEntityId" = ${asked.legalEntityId ?? ""})
        AND (${like} = '%%' OR c."name" ILIKE ${like} OR d."number" ILIKE ${like} OR d."incomingNumber" ILIKE ${like})
      ORDER BY d."date" DESC, d."number" DESC LIMIT ${SOURCES}`) as ReturnSourceRow[]
   return rows.map((row) => ({ ...row, total: money(row.total), left: money(row.left) }))

@@ -45,19 +45,21 @@ const asLine = (row: LineRow): LandedLine => ({ part: row.part, name: row.name, 
 /** Which invoices goods may become dearer in: posted, of goods, with a sum; from abroad — in currency. */
 const SOURCE = { kind: "receipt", state: "posted", OR: [{ operation: null }, { operation: "goods" }] }
 interface SourceHead { id: string; number: string; date: Date; incomingNumber: string; legalEntityId: string; counterpartyId: string | null; currency: string; currencyAmount: unknown; rate: unknown }
-/** The goods of the invoices, one row for each item: what came, what it cost, what the papers but `without` put on it, how many of the batch have left. */
+/** The goods of the invoices, one row for each item: what came, what it cost with the services of the same invoice in it (rule B-907), what the papers but `without` put on it, how many of the batch have left. */
 async function goodsOf(db: Tx, orgId: string, ids: readonly string[], without = ""): Promise<Map<string, SourceGoods[]>> {
   const found = new Map<string, SourceGoods[]>()
   if (!ids.length) return found
   const names = Prisma.join([...ids])
   const rows = (await db.$queryRaw`
-    SELECT l."documentId", l."itemId", COALESCE(p."name", '') AS "name", COALESCE(p."unit", '') AS "unit", l."quantity"::text AS "quantity", l."amount"::text AS "amount", COALESCE(f."added", 0)::text AS "added", COALESCE(g."gone", 0)::text AS "gone"
+    SELECT l."documentId", l."itemId", COALESCE(p."name", '') AS "name", COALESCE(p."unit", '') AS "unit", l."quantity"::text AS "quantity", COALESCE(o."amount", l."amount")::text AS "amount", COALESCE(f."added", 0)::text AS "added", COALESCE(g."gone", 0)::text AS "gone"
       FROM (SELECT w."documentId", w."itemId", MIN(w."lineNo") AS "lineNo", SUM(w."quantity") AS "quantity", SUM(w."total" - CASE WHEN o."vatInCost" THEN 0 ELSE round(w."vat", 2) END) AS "amount" FROM "erp_document_lines" w JOIN "erp_documents" o ON o."organizationId" = w."organizationId" AND o."id" = w."documentId" WHERE w."organizationId" = ${orgId} AND w."documentId" IN (${names}) GROUP BY 1, 2) l
       LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = l."itemId"
+      LEFT JOIN (SELECT f."documentId", f."itemId", SUM(f."amount") AS "amount" FROM "erp_facts" f WHERE f."organizationId" = ${orgId} AND f."documentId" IN (${names}) AND f."kind" = 'purchase.goods' GROUP BY 1, 2) o ON o."documentId" = l."documentId" AND o."itemId" = l."itemId"
       LEFT JOIN (SELECT f."layerId", f."itemId", SUM(f."amount") AS "added" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" IN (${LANDED_KIND}, ${VAT_WRITEOFF_KIND})
                   WHERE f."organizationId" = ${orgId} AND f."layerId" IN (${names}) AND f."kind" IN ('purchase.goods', 'customs.cost') AND f."documentId" <> ${without} GROUP BY 1, 2) f ON f."layerId" = l."documentId" AND f."itemId" = l."itemId"
       LEFT JOIN (SELECT e."layerId", e."itemId", SUM(CASE WHEN e."direction" = 'out' THEN e."quantity" WHEN e."documentId" <> e."layerId" THEN -e."quantity" ELSE 0 END) AS "gone" FROM "wh_value_entries" e
                   WHERE e."organizationId" = ${orgId} AND e."layerId" IN (${names}) GROUP BY 1, 2) g ON g."layerId" = l."documentId" AND g."itemId" = l."itemId"
+     WHERE p."erpKind" IS DISTINCT FROM 'services'
      ORDER BY l."documentId", l."lineNo"`) as (SourceGoods & { documentId: string })[]
   for (const { documentId, ...row } of rows) found.set(documentId, [...(found.get(documentId) ?? []), { ...row, quantity: quantityText(row.quantity), amount: money(row.amount), added: money(row.added), gone: quantityText(row.gone) }])
   return found

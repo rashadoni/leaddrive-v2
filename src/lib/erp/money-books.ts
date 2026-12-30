@@ -119,7 +119,7 @@ function offsetOf(head: InvoiceHead, side: "supplier" | "customer", taken: reado
  */
 export function purchaseMoney(
   head: InvoiceHead,
-  lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string; /** «Счёт затрат» of a service and its article. */ cost?: { account: string; costItemId: string } }[],
+  lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string; /** «Счёт затрат» of a service and its article. */ cost?: { account: string; costItemId: string }; /** Its own cost lies in the goods (rule B-907). */ intoGoods?: boolean; /** What the services of the receipt put on these goods. */ extra?: string }[],
   advances: AdvancesTaken = NO_ADVANCES,
   /** «ƏDV dəyərə daxil» (rule A-13): the goods take the whole sum and nothing waits for the offset; the settlements still know the VAT the supplier asked for. */
   vatInCost = false,
@@ -133,7 +133,7 @@ export function purchaseMoney(
     goods += net
     vat += tax
     const fact = (kind: FactKind, units: bigint, more: Partial<FactLine> = {}): FactLine[] => (units === 0n ? [] : [factOf({ legalEntityId, kind, date, itemId: line.itemId, amount: fromUnits(units, SCALE.money), ...more })])
-    const cost = vatInCost ? net + tax : net
+    const cost = line.intoGoods ? 0n : (vatInCost ? net + tax : net) + toUnits(line.extra ?? "0", SCALE.money)
     return [...(line.cost ? fact("purchase.service", cost, line.cost) : fact("purchase.goods", cost)), ...(vatInCost ? [] : fact("purchase.vat", tax))]
   })
   // A receipt written without prices has goods and no debt yet: the accountant puts the prices, and the books follow.

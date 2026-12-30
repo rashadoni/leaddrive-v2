@@ -214,8 +214,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Without the warehouse or the counterparty of the head it is not posted, and nothing is written into the books.
     expect((await write({ legalEntityId: "ld", counterpartyId: "supplier", lines: [line("item-a", "1")], post: true })).body).toMatchObject({ code: "REQUIRED", field: "warehouseId" })
     expect((await write({ legalEntityId: "ld", warehouseId: "second", lines: [line("item-a", "1")], post: true })).body).toMatchObject({ code: "REQUIRED", field: "counterpartyId" })
-    // A service is not goods: the tab «Товары» does not take it.
-    expect((await receipt("second", [line("service", "1")])).body).toMatchObject({ code: "LINE_PROBLEM", line: 1, field: "itemId" })
+    // A service beside the goods moves nothing, and where its cost goes is asked for (card 047p, rule B-906).
+    expect((await receipt("second", [line("service", "1")])).body).toMatchObject({ code: "LINE_PROBLEM", line: 1, field: "costAccount" })
     expect(await stock()).toMatchObject({ "item-a@second": "12.000", "item-b@second": "3.500" })
   })
 
