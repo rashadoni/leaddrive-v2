@@ -42,7 +42,7 @@ export interface WearOf {
   cost: string
   /** Worn before it came into these books. */
   opened: string
-  /** «YYYY-MM» — the month after the one it was taken into the books in (rule B-644). */
+  /** «YYYY-MM» — the first month of its wear, `firstWear` of its first terms (rule B-644). */
   starts: string
   /** The month it left: the last one its wear is counted for (rule B-648). */
   left?: string | null
@@ -168,5 +168,8 @@ export function sumsProblem(cost: string | null, worn: string | null): { field: 
   if (worn === null) return { field: "worn", problem: "number" }
   return units(worn) > units(cost) ? { field: "worn", problem: "more" } : null
 }
-/** The first month of wear: the one after the thing was taken into the books (rule B-644). */
-export const firstWear = (date: string) => monthBy(date.slice(0, 7), 1)
+/**
+ * The first month of wear (rule B-644, looked at anew on 30.12.2026): a thing taken from the warehouse wears from the very month it was taken in, as the program does with
+ * every purchase of its sample firm. One that was there before the books has its wear up to the day of the balances written beside it, so its next month is the first.
+ */
+export const firstWear = (date: string, source: AssetInput["source"]) => monthBy(date.slice(0, 7), source === "owned" ? 1 : 0)
