@@ -1,5 +1,5 @@
 /**
- * Stage 8 of docs/module-plans/procurement-merge.md on a real Postgres: questions before a purchase (RFI), questions inside a tender
+ * Stage 8 of docs/module-plans/procurement-merge.md on a real Postgres (the scratch base — CREATE DATABASE — is made by helpers/procurement-db): questions before a purchase (RFI), questions inside a tender
  * (RFP), and the contract that «Müqavilələr» gets from a tender, an auction and an order by itself. The real routes and the real job.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -122,8 +122,8 @@ describe.skipIf(!scratch)("questions to suppliers and the contract of a purchase
     const own = (await answer(await contract.GET(call("/c", "GET"), ctx({ id: contractId })))).body.data
     expect(own).toMatchObject({ side: "buy", title: "Ofis mebeli 2027", companyId: "Alfa", valueAmount: 902, currency: "AZN", origin: { source: "tender", number: expect.stringMatching(/^TN-/), href: `/procurement/tenders/${id}` } })
     expect(own.renderedBody).toMatch(/Alfa MMC[^]*Malgöndərən[^]*Buyer MMC[^]*Alıcı/); expect(own.renderedBody).toContain("Stul, Masa"); expect(own.notes).toContain("30 gün sonra")
-    const paper = await inOrg(() => prisma.contractDocument.findFirstOrThrow({ where: { contractId }, include: { lines: { orderBy: { position: "asc" } } } }))
-    expect(Number(paper.totalAmount)).toBe(902); expect(paper.lines.map((line: { name: string; quantity: unknown }) => [line.name, Number(line.quantity)])).toEqual([["Stul", 10], ["Masa", 4]])
+    const paper = await inOrg(() => prisma.contractDocument.findFirstOrThrow({ where: { contractId }, include: { lines: { orderBy: { position: "asc" } } } })) as { totalAmount: unknown; lines: { name: string; quantity: unknown }[] }
+    expect(Number(paper.totalAmount)).toBe(902); expect(paper.lines.map((line) => [line.name, Number(line.quantity)])).toEqual([["Stul", 10], ["Masa", 4]])
     await inOrg(() => prisma.contract.update({ where: { id: contractId }, data: { status: "active" } }))
     expect((await answer(await invoice.POST(call("/c", "POST", {}), ctx({ id: contractId })))).body.code).toBe("PURCHASE_CONTRACT")
     // The order comes after it and stands on the same contract; the job asks for nothing twice.
