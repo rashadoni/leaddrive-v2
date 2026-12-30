@@ -1,5 +1,6 @@
 "use client"
 
+import { companyAddress } from "@/lib/brand"
 import { useState, useEffect, useRef } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -268,7 +269,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                     onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
                     className="rounded-none border-x-0 font-mono"
                   />
-                  <span className="inline-flex items-center px-3 h-10 rounded-r-lg border border-l-0 border-zinc-200 dark:border-zinc-700/70 bg-muted/50 text-sm text-muted-foreground font-mono">.leaddrivecrm.org</span>
+                  <span className="inline-flex items-center px-3 h-10 rounded-r-lg border border-l-0 border-zinc-200 dark:border-zinc-700/70 bg-muted/50 text-sm text-muted-foreground font-mono">{companyAddress("", "leaddrive").replace("https://", "")}</span>
                 </div>
                 {form.slug !== tenant.slug && (
                   <p className="text-xs text-amber-600">{t("tenants.urlWarning")}</p>
