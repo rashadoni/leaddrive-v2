@@ -5320,7 +5320,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "12f657e3cdd4eb6a2142f6b5265366d715bd2064ae546b8a1b929e0576965dff",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-906",
@@ -5331,7 +5331,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54d50f25e85726079b2ef38f10c9fc98c2342e4fae748dd97d4d9f68422a37d1",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-907",
@@ -5342,7 +5342,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b40284db1d7d694ffbc8c4f1b91493c11fb0e3c4972980f1905ca0d0d9d0bca2",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-908",
@@ -5353,7 +5353,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c2fc356e822136975ad23a4d04dd7d62ba7e8255d418755509d72a3d245365be",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-501",

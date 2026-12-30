@@ -1,0 +1,15 @@
+{
+ "key": "047p",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/047p-services-in-sale-and-receipt",
+  "taken_at": "2026-12-30",
+  "history": [
+   {
+    "date": "2026-12-30",
+    "what": "take",
+    "branch": "erp/047p-services-in-sale-and-receipt"
+   }
+  ]
+ }
+}
