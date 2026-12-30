@@ -21,6 +21,7 @@ import { sumIn } from "@/components/erp/currency-parts"
 import { RateField } from "@/components/erp/document-currency"
 import { ScanStrip, useDocumentScan } from "@/components/erp/document-scan"
 import { HeadFields } from "@/components/erp/document-head"
+import { PlaceCell } from "@/components/erp/document-services"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
 import { AccountCode, CostFields } from "@/components/erp/document-accounts"
 import { entriesAddress } from "@/components/erp/document-entries"
@@ -89,6 +90,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const words = useTranslations("erpWork.accounts")
   const opening = useTranslations("erpWork.openingSums")
   const own = useTranslations("erpWork.own")
+  const mixedWords = useTranslations("erpWork.mixed")
   const {
     kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, rateOf, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
@@ -108,6 +110,17 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const drawn = Math.max(linesShown, shownProblem?.line ?? 0)
   /** The opening stock is loaded from a table: nobody scans it (card 047e). */
   const scan = useDocumentScan(work, { add: work.addScanned, live: !byWarehouse && !work.services })
+  /** «Mallar» and «Xidmətlər» of a sale and a receipt stand on tabs of their own (card 047p). */
+  const problemOnServices = shownProblem?.line ? form?.lines[shownProblem.line - 1]?.service : undefined
+  const problemAt = problemOnServices === undefined ? "" : `${shownProblem?.line}|${shownProblem?.field}`
+  /** The tab a person opened, and the problem that stood then: a new one opens the tab it is on. */
+  const [tab, setTab] = useState({ services: false, problem: "" })
+  if (problemAt && problemAt !== tab.problem) setTab({ services: problemOnServices === true, problem: problemAt })
+  const onServices = work.mixed && tab.services
+  const setOnServices = (services: boolean) => setTab({ services, problem: problemAt })
+  const rows = (form?.lines ?? []).map((line, index) => ({ line, index })).filter(({ line }) => !work.mixed || line.service === onServices)
+  const columns = accountColumns.filter((column) => !(onServices && column === "account"))
+  const placed = onServices && kind === "receipt" && accountsOpen
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
   /** An account of a line: read, from the rules of the day; «Счёт затрат» alone is chosen here (rules A-46, A-46a). */
   const accountCell = (line: FormLine, column: AccountColumn, no: number) => {
@@ -247,9 +260,16 @@ export function DocumentSheet({ work, title, extra, looks }: {
           {byWarehouse && sums && form.lines.length > 0 && <OpeningSums work={work} />}
 
           <div className="rounded-xl border bg-card">
-            {(TABS.includes(kind) || accountsOpen) && (
+            {(TABS.includes(kind) || accountsOpen || work.mixed) && (
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-2.5">
-                {!TABS.includes(kind) ? <span /> : !ownTab ? <h2 className="text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2> : (
+                {work.mixed ? (
+                  <div className="flex gap-1" role="tablist">
+                    {([false, true] as const).map((service) => (
+                      <button key={String(service)} type="button" role="tab" aria-selected={onServices === service} onClick={() => setOnServices(service)} data-testid={service ? "tab-services" : "tab-goods"}
+                        className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", onServices === service ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>{mixedWords(service ? "tabServices" : "tabGoods", { count: form.lines.filter((line) => line.service === service).length })}</button>
+                    ))}
+                  </div>
+                ) : !TABS.includes(kind) ? <span /> : !ownTab ? <h2 className="text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2> : (
                   <div className="flex gap-1" role="tablist">
                     {([[false, t(`tabs.${kind}` as never), "document-tab"], [true, own(`tab.${kind}` as never), "document-tab-accounts"]] as const).map(([open, name, testId]) => (
                       <button key={testId} type="button" role="tab" aria-selected={accountsTab === open} onClick={() => setOnAccounts(open)} data-testid={testId}
@@ -262,14 +282,14 @@ export function DocumentSheet({ work, title, extra, looks }: {
               </div>
             )}
             {accountsTab && <div className="p-4 md:p-5" data-testid="document-own-account"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}
-            {!accountsTab && scan.listening && <ScanStrip className="px-4 pt-4" work={work} scan={scan} held={(itemId) => plainQuantity(readNumber(form.lines.find((line) => line.itemId === itemId)?.quantity ?? "") ?? "0")} />}
+            {!accountsTab && !onServices && scan.listening && <ScanStrip className="px-4 pt-4" work={work} scan={scan} held={(itemId) => plainQuantity(readNumber(form.lines.find((line) => line.itemId === itemId)?.quantity ?? "") ?? "0")} />}
             <div className={cn("relative overflow-x-auto", accountsTab && "hidden")}>
               <table className="w-full text-sm" data-testid="document-lines">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     <th className="w-10 px-3 py-2.5">{t("lines.no")}</th>
                     {byWarehouse && accountColumns.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t("lines.openingAccount")}</th>)}
-                    <th className="px-3 py-2.5">{t("lines.item")}</th>
+                    <th className="px-3 py-2.5">{onServices ? mixedWords("service") : t("lines.item")}</th>
                     {byWarehouse && <th className="px-3 py-2.5">{t("lines.warehouse")}</th>}
                     <th className="px-3 py-2.5 text-right">{t(counting ? "lines.fact" : "lines.quantity")}</th>
                     {counting && (
@@ -292,24 +312,25 @@ export function DocumentSheet({ work, title, extra, looks }: {
                       </>
                     )}
                     {byWarehouse && sums && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
-                    {!byWarehouse && accountColumns.map((column) => <th key={column} className={cn("px-3 py-2.5", COUNT_SUMS.includes(column) && "text-right")} data-account={column}>{t(`lines.${column}`)}</th>)}
+                    {placed && <th className="px-3 py-2.5" data-account="place">{mixedWords("where")}</th>}
+                    {!byWarehouse && columns.map((column) => <th key={column} className={cn("px-3 py-2.5", COUNT_SUMS.includes(column) && "text-right")} data-account={column}>{t(`lines.${column}`)}</th>)}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {form.lines.length === 0 && (
-                    <tr><td colSpan={9 + accountColumns.length} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{t("lines.empty")}</td></tr>
+                  {rows.length === 0 && (
+                    <tr><td colSpan={10 + accountColumns.length} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{onServices ? mixedWords("noServices") : t("lines.empty")}</td></tr>
                   )}
-                  {form.lines.slice(0, drawn).map((line, index) => {
+                  {rows.slice(0, drawn).map(({ line, index }, at) => {
                     const one = figures[index]
                     const ok = one && !("problem" in one) ? one : null
                     const no = index + 1
                     return (
                       <tr key={line.key} className={cn("border-b align-top last:border-b-0", byWarehouse && sums && line.itemId && !hasSum(line) && "bg-primary/8")} data-line={no}>
-                        <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
+                        <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{at + 1}</td>
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
-                          <ItemPicker kind={kind} organization={form.legalEntityId} counterpartyId={form.counterpartyId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                          <ItemPicker kind={kind} organization={form.legalEntityId} counterpartyId={form.counterpartyId} service={work.mixed ? line.service : undefined} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: rateOf(item), price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>
@@ -368,7 +389,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
                             {line.itemId && ok && !isProblem("cost", no) && <p className="mt-1 text-right text-xs leading-snug text-muted-foreground" data-testid={`line-one-costs-${no}`}>{hasSum(line) ? /[1-9]/.test(ok.quantity) ? opening("each", { price: oneCosts(ok.amount, ok.quantity), unit: line.unit }) : "" : opening("lastPrice")}</p>}
                           </td>
                         )}
-                        {!byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
+                        {placed && <td className="px-3 py-1.5"><PlaceCell work={work} line={line} no={no} /></td>}
+                        {!byWarehouse && columns.map((column) => accountCell(line, column, no))}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>
@@ -382,22 +404,22 @@ export function DocumentSheet({ work, title, extra, looks }: {
                 </tbody>
               </table>
             </div>
-            {!accountsTab && form.lines.length > drawn && (
+            {!accountsTab && rows.length > drawn && (
               <div className="border-t p-3 text-center">
-                <Button variant="outline" size="sm" onClick={() => setLinesShown(drawn + LINES_AT_ONCE)} data-testid="lines-more">{t("lines.more", { shown: drawn, all: form.lines.length })}</Button>
+                <Button variant="outline" size="sm" onClick={() => setLinesShown(drawn + LINES_AT_ONCE)} data-testid="lines-more">{t("lines.more", { shown: drawn, all: rows.length })}</Button>
               </div>
             )}
             <div className={cn("flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4", accountsTab && "hidden")}>
               {editable ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
-                  {fillings.length > 0 && <FillMenu fillings={fillings} busy={busy} />}
-                  {has("warehouse") && (
+                  <Button variant="outline" size="sm" onClick={() => addLine(onServices)} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
+                  {!onServices && fillings.length > 0 && <FillMenu fillings={fillings} busy={busy} />}
+                  {has("warehouse") && !onServices && (
                     <Button variant="outline" size="sm" onClick={() => setPicking(true)} disabled={!canPick} title={canPick ? undefined : t("pick.needsWarehouse")} data-testid="line-pick">
                       <ListPlus className="size-4" aria-hidden /> {t("pick.open")}
                     </Button>
                   )}
-                  {has("warehouse") && !canPick && <span className="text-xs text-muted-foreground">{t("pick.needsWarehouse")}</span>}
+                  {has("warehouse") && !onServices && !canPick && <span className="text-xs text-muted-foreground">{t("pick.needsWarehouse")}</span>}
                 </div>
               ) : <span />}
               {/* The foot of a stocktaking names its two sums (rule B-432). */}

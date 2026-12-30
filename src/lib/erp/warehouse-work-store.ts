@@ -56,6 +56,9 @@ async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights
   ])
   const items = (await prisma.product.findMany({ where: { organizationId: orgId, id: { in: known(lines.map((line) => line.itemId)) } }, select: { id: true, name: true } })) as { id: string; name: string }[]
   const itemName = new Map(items.map((one) => [one.id, one.name]))
+  const services = new Map(((await prisma.$queryRaw`
+    SELECT l."documentId" AS "id", COUNT(*)::int AS "count" FROM "erp_document_lines" l JOIN "products" p ON p."organizationId" = l."organizationId" AND p."id" = l."itemId" AND p."erpKind" = 'services'
+     WHERE l."organizationId" = ${orgId} AND l."documentId" = ANY(${ids}::text[]) GROUP BY 1`) as { id: string; count: number }[]).map((one) => [one.id, one.count]))
   const partyName = new Map(parties.map((one) => [one.id, one.name]))
   const warehouseName = new Map(warehouses.map((one) => [one.id, one.name]))
   const sumOf = new Map(sums.map((one) => [one.documentId, one]))
@@ -65,7 +68,7 @@ async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights
     id: row.id, kind: row.kind, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state,
     counterpartyName: row.counterpartyId ? partyName.get(row.counterpartyId) ?? "" : "",
     warehouseName: row.warehouseId ? warehouseName.get(row.warehouseId) ?? "" : "", toWarehouseName: row.toWarehouseId ? warehouseName.get(row.toWarehouseId) ?? "" : "",
-    items: (named.get(row.id) ?? []).filter(Boolean), count: sumOf.get(row.id)?._count._all ?? 0,
+    items: (named.get(row.id) ?? []).filter(Boolean), count: sumOf.get(row.id)?._count._all ?? 0, ...(services.has(row.id) ? { services: services.get(row.id) } : {}),
     // A correction is worth what it changed the invoice by.
     total: hasSums(row.kind) && seesSums(may, row.kind) ? lessBefore(sumOf.get(row.id)?._sum) : null,
     needsEqaime: row.state === "posted" && WITH_EQAIME.includes(row.kind) && !row.incomingNumber && row.currency === "AZN",

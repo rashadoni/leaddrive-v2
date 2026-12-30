@@ -1,12 +1,13 @@
 "use client"
 
 /** What stands beside the steps: the document as the sheet that will be printed, and what the warehouse will hold after it. */
+import { Fragment } from "react"
 import { useTranslations } from "next-intl"
 import { useDocumentContract } from "@/components/erp/document-contract"
 import { shown, type DocumentWork } from "@/components/erp/document-state"
 import { Block } from "@/components/erp/work-parts"
 import { SCALE } from "@/lib/erp/document-math"
-import { documentDateText, STOCK_DIRECTION } from "@/lib/erp/documents"
+import { documentDateText, onlyServices, STOCK_DIRECTION } from "@/lib/erp/documents"
 import { sumIn } from "@/components/erp/currency-parts"
 import { afterLine, plainQuantity } from "@/lib/erp/warehouse-work"
 import { fromUnits } from "@/lib/erp/document-math"
@@ -25,6 +26,9 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
   const toWarehouse = named(form.toWarehouseId, card?.toWarehouseName)
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
   const lines = form.lines.filter((line) => line.itemId)
+  /** The goods first, then the services, each under a word of its own (card 047p). */
+  const apart = work.mixed && lines.some((line) => line.service)
+  const inOrder = apart ? [...lines.filter((line) => !line.service), ...lines.filter((line) => line.service)] : lines
   const priced = lineForm === "vat", vat = priced && !work.currency && !work.vatFree
   /** A surplus is priced only when its price is written (rule B-442). */
   const sums = priced || (lineForm === "price" && /[1-9]/.test(totals.total))
@@ -35,22 +39,26 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{words(`kinds.${kind}`)}{card ? ` ${card.number}` : ""}</p>
       {form.counterpartyName && <p>{t(kind === "sale" ? "buyer" : "supplier")} <Said>{form.counterpartyName}</Said></p>}
       {contract && <p data-testid="paper-contract">{t("contract")} <Said>{contract}</Said></p>}
-      {warehouse && <p>{t("warehouse")} <Said>{warehouse}</Said>{toWarehouse && <> → <Said>{toWarehouse}</Said></>}</p>}
+      {form.withoutWarehouse && <p data-testid="paper-no-warehouse">{t("warehouse")} <Said>{t("notNeeded")}</Said></p>}
+      {warehouse && !(work.mixed && onlyServices(kind, lines)) && <p>{t("warehouse")} <Said>{warehouse}</Said>{toWarehouse && <> → <Said>{toWarehouse}</Said></>}</p>}
       {form.basis.trim() && <p>{words("head.basis")}: <Said>{form.basis.trim()}</Said></p>}
       {form.incomingNumber && <p>{words("head.incomingNumber")} <Said>{form.incomingNumber}</Said></p>}
       {work.due && form.counterpartyName && <p data-testid="paper-due">{t("due")} <Said>{work.due.day.split("-").reverse().join(".")}</Said></p>}
       {lines.length === 0 ? <p className="mt-3 border-t border-[#ece7e1] pt-3 text-[#7a726a]">{t(form.operation === "services" ? "emptyService" : "empty")}</p> : (
         <table className="mt-3 w-full border-collapse tabular-nums">
           <tbody>
-            {lines.slice(0, 14).map((line) => {
+            {inOrder.slice(0, 14).map((line, index) => {
               const one = figures[form.lines.indexOf(line)]
               const ok = one && !("problem" in one) ? one : null
               return (
-                <tr key={line.key} className="border-b border-[#ece7e1] align-top">
+                <Fragment key={line.key}>
+                {apart && (index === 0 || inOrder[index - 1].service !== line.service) && <tr><td colSpan={3} className="pb-0.5 pt-3 font-bold" data-testid={line.service ? "paper-services" : "paper-goods"}>{t(line.service ? "services" : "goods")}</td></tr>}
+                <tr className="border-b border-[#ece7e1] align-top">
                   <td className="py-1.5 pr-2">{line.itemName}</td>
                   <td className="whitespace-nowrap py-1.5 text-right">{ok ? plainQuantity(ok.quantity) : line.quantity} {line.unit}</td>
                   {sums && <td className="whitespace-nowrap py-1.5 pl-2 text-right">{ok ? shown(ok.amount, SCALE.money) : "—"}</td>}
                 </tr>
+                </Fragment>
               )
             })}
             {lines.length > 14 && <tr><td colSpan={3} className="py-1.5 text-[#7a726a]">{t("moreLines", { count: lines.length - 14 })}</td></tr>}
@@ -73,7 +81,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
 export function StockChange({ work, held }: { work: DocumentWork; held: (itemId: string) => string | undefined }) {
   const t = useTranslations("erpWork.paper")
   const way = STOCK_DIRECTION[work.kind]
-  const lines = (work.form?.lines ?? []).filter((line) => line.itemId && held(line.itemId) !== undefined)
+  const lines = (work.form?.lines ?? []).filter((line) => line.itemId && !line.service && held(line.itemId) !== undefined)
   if (!way || !lines.length) return null
   return (
     <Block title={t("change")} className="mt-4" testId="stock-change">

@@ -14,7 +14,7 @@ import { documentDateText, type DocumentKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 /** The item of a line: a search through «Номенклатура». */
-export function ItemPicker({ kind, organization = "", counterpartyId = "", line, disabled, invalid, onPick }: { kind: DocumentKind; /** Whose last purchase the price of what was found is. */ organization?: string; /** Of a sale: whose price what was found takes (card 047g). */ counterpartyId?: string; line: Pick<FormLine, "key" | "itemName">; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
+export function ItemPicker({ kind, organization = "", counterpartyId = "", service, line, disabled, invalid, onPick }: { kind: DocumentKind; /** Of a document that takes both: services, or goods; left out — whatever the list has. */ service?: boolean; /** Whose last purchase the price of what was found is. */ organization?: string; /** Of a sale: whose price what was found takes (card 047g). */ counterpartyId?: string; line: Pick<FormLine, "key" | "itemName">; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
   const t = useTranslations("erpDocuments")
   const [query, setQuery] = useState(line.itemName)
   const [found, setFound] = useState<FoundItem[] | null>(null)
@@ -26,8 +26,9 @@ export function ItemPicker({ kind, organization = "", counterpartyId = "", line,
     if (!text.trim()) { setFound(null); return }
     timer.current = setTimeout(async () => {
       try {
-        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}${kind === "surplus" && organization ? `&organization=${encodeURIComponent(organization)}` : ""}${kind === "sale" && counterpartyId ? `&counterparty=${encodeURIComponent(counterpartyId)}` : ""}`)
-        setFound(answer.items.slice(0, 20))
+        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}${service ? "&kind=services" : ""}${kind === "surplus" && organization ? `&organization=${encodeURIComponent(organization)}` : ""}${kind === "sale" && counterpartyId ? `&counterparty=${encodeURIComponent(counterpartyId)}` : ""}`)
+        // On the tab of the goods services are not offered: they have a tab of their own (card 047p).
+        setFound((service === false ? answer.items.filter((item) => item.erpKind !== "services") : answer.items).slice(0, 20))
       } catch {
         setFound([])
       }

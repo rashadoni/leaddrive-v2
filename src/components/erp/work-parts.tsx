@@ -160,8 +160,10 @@ export function useDays(today?: string, /** Inside a sentence: «bu gün». */ i
 /** What happened, in a sentence: «Kofe İdxal MMC: 3 mal gəldi». */
 export function useDocumentSaying() {
   const t = useTranslations("erpWork.say")
-  return useCallback((one: { kind: StockKind; state: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; count: number }) => {
-    const values = { count: one.count, party: one.counterpartyName, to: one.toWarehouseName, place: one.warehouseName }
+  return useCallback((one: { kind: StockKind; state: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; count: number; /** So many of the lines are services (card 047p). */ services?: number }) => {
+    const goods = one.count - (one.services ?? 0)
+    if ((one.kind === "receipt" || one.kind === "sale") && goods === 0 && one.services && one.counterpartyName) return t(`${one.kind}Services`, { party: one.counterpartyName })
+    const values = { count: goods || one.count, party: one.counterpartyName, to: one.toWarehouseName, place: one.warehouseName }
     if ((one.kind === "receipt" || one.kind === "sale") && !one.counterpartyName) return t(`${one.kind}Nobody`, values)
     if (one.kind === "transfer" && !one.toWarehouseName) return t("transferNowhere", values)
     return t(one.kind, values)

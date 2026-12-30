@@ -19,6 +19,7 @@ import { InManats, RateField } from "@/components/erp/document-currency"
 import { DueFact } from "@/components/erp/document-due"
 import { HeadFields } from "@/components/erp/document-head"
 import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
+import { MixedTotals, ServiceCards, ServiceChange, ServiceRow, WithoutWarehouse } from "@/components/erp/document-services"
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
@@ -152,7 +153,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
 
   const way = STOCK_DIRECTION[kind]
   const missingOf = (line: FormLine) => {
-    const held = goods.data?.guarded && line.itemId ? goods.held(line.itemId) : undefined
+    const held = goods.data?.guarded && line.itemId && !line.service ? goods.held(line.itemId) : undefined
     return way && held !== undefined ? afterLine(way, held, line.quantity).missing : 0n
   }
   const short = form.lines.some((line) => missingOf(line) > 0n)
@@ -210,7 +211,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
               <GoodsStep work={work} sale={sale} scan={scan} inDocument={inDocument} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
               {buttons(<Button className={MAIN} onClick={() => void forward()} data-testid="step-next">{t("toCheck")}</Button>)}
-              {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t("noGoods")} testId="problem-goods" />}
+              {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t(work.mixed ? "noLines" : "noGoods")} testId="problem-goods" />}
             </>
           )}
           {step === "check" && (
@@ -233,6 +234,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           <DocumentPaper work={work} />
           {step === "who" && asksContract(work) && <WhyContract />}
           <StockChange work={work} held={goods.held} />
+          <ServiceChange work={work} />
         </aside>
       </div>
     </div>
@@ -263,13 +265,14 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </div>
       )}
       {kind === "receipt" && !work.card && <LoadedInvoices />}
-      {/* Rent and the internet come to no warehouse: they have steps of their own (card 036). */}
+      {/* Rent and the internet come without goods: they have steps of their own (card 036). */}
       {kind === "receipt" && !work.card && <p className="mb-5 text-muted-foreground">{t("isService")} <Link href={`${DOCUMENT_PAGES.receipt}/new?operation=services`} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="to-service">{t("toService")}</Link></p>}
       {has("counterparty") && <Party work={work} asked={asked} />}
       {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
       {/* The goods do not go to the warehouse they leave: chosen as the first, it stops being the second. */}
       <WarehouseCards work={work} field="warehouseId" asked={asked} onChoose={(id) => { chooseWarehouse(id); if (parting && form.toWarehouseId === id) change({ toWarehouseId: "" }) }} />
+      <WithoutWarehouse work={work} />
       {parting && (
         <>
           <Question second>{kindWords("whereTo")}</Question>
@@ -395,7 +398,7 @@ export function WarehouseCards({ work, field, without, asked, onChoose }: { work
           <Button asChild variant="outline"><Link href="/warehouse/warehouses/new" target="_blank">{t("newWarehouse")}</Link></Button>
         </div>
       )}
-      {asked && !at && <FieldProblem text={words(`problems.${field}`)} testId={`problem-${field}-0`} />}
+      {asked && !at && !(field === "warehouseId" && form.withoutWarehouse) && <FieldProblem text={words(`problems.${field}`)} testId={`problem-${field}-0`} />}
     </>
   )
 }
@@ -440,7 +443,10 @@ function GoodsStep({ work, sale, scan, inDocument, goods, search, onSearch, all,
       requestAnimationFrame(() => { const field = list.current?.querySelector<HTMLInputElement>(`[data-item="${item.id}"] input`); field?.focus(); field?.select() })
     }
   }
-  const shownItems = goods.data?.items ?? []
+  const shownItems = goods.data?.items ?? [], mixed = work.mixed
+  // Goods chosen before «Anbar lazım deyil» stay in sight: they are what keeps the document from going without a warehouse.
+  const withGoods = !form.withoutWarehouse
+  const inOrder = form.lines.map((line, index) => ({ line, no: index + 1 })), goodsLines = inOrder.filter(({ line }) => !line.service), serviceLines = inOrder.filter(({ line }) => line.service)
   const rest = goods.data ? goods.data.total - shownItems.length : 0
   return (
     <>
@@ -452,8 +458,10 @@ function GoodsStep({ work, sale, scan, inDocument, goods, search, onSearch, all,
         </div>
       )}
       {sale && <SaleKind work={work} sale={sale} data={goods.data} />}
-      <Question>{kindWords("what")}</Question>
+      <Question>{withGoods ? kindWords("what") : t("whichService")}</Question>
+      {withGoods && <>
       <ScanStrip work={work} scan={scan} held={inDocument} />
+      {mixed && <h3 className="mb-2.5 text-lg font-bold">{t("goodsTitle")}</h3>}
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t("findGoods")} aria-label={t("findGoods")} className="h-12 rounded-xl pl-12 text-base" data-testid="goods-search" autoComplete="off" />
@@ -485,11 +493,15 @@ function GoodsStep({ work, sale, scan, inDocument, goods, search, onSearch, all,
           <p className="mt-3 text-sm text-muted-foreground" data-testid="goods-new">{t("notInList")} <Link href="/warehouse/nomenclature/new" target="_blank" onClick={goods.awaitNew} className="inline-flex min-h-6 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300">{t("newGoods")}</Link></p>
         </>
       )}
+      </>}
+      {mixed && <ServiceCards work={work} />}
       {form.lines.length > 0 && (
         <div ref={list} className="mt-6" data-testid="goods-lines">
           <h3 className="mb-1 font-bold">{t("inDocument", { count: form.lines.length })}</h3>
           {work.needsPrice && <p className="mb-2 text-sm leading-snug text-muted-foreground" data-testid="why-price">{t("whyPrice")}</p>}
-          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} bought={goods.data?.bought?.[line.itemId]} price={kind === "sale" ? priceIn(goods.data, line.itemId) : undefined} kindName={sale?.kind ? prices.name(sale.kind) : ""} />)}
+          {goodsLines.map(({ line, no }) => <GoodsLine key={line.key} work={work} line={line} no={no} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} bought={goods.data?.bought?.[line.itemId]} price={kind === "sale" ? priceIn(goods.data, line.itemId) : undefined} kindName={sale?.kind ? prices.name(sale.kind) : ""} />)}
+          {serviceLines.map(({ line, no }) => <ServiceRow key={line.key} work={work} line={line} no={no} asked={asked} />)}
+          <MixedTotals work={work} />
         </div>
       )}
     </>
@@ -598,6 +610,11 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
       {onChange && <Button variant="ghost" size="sm" className="min-h-10 text-sm text-orange-800 dark:text-orange-300" onClick={onChange}>{t("change")}</Button>}
     </div>
   )
+  const listed = (lines: readonly FormLine[]) => lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}{placeOf(line) && <span className="font-normal text-muted-foreground"> · {placeOf(line)}</span>}</span>)
+    .concat(lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: lines.length - 5 })}</span>] : [])
+  /** Where the cost of a service beside the goods goes, said once more before it is posted. */
+  const placeOf = (line: FormLine) => (kind !== "receipt" || !work.mixed || !line.service ? "" : line.intoPrice ? t("intoPrice") : line.costAccount ? [line.costAccount, work.taken.costs?.accounts.find((one) => one.code === line.costAccount)?.name].filter(Boolean).join(" ") : "")
+  const given = work.mixed ? form.lines.filter((line) => line.service) : [], goods = given.length ? form.lines.filter((line) => !line.service) : form.lines
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
   const warehouse = warehouses.find((one) => one.id === form.warehouseId)?.name ?? card?.warehouseName ?? ""
   const toWarehouse = warehouses.find((one) => one.id === form.toWarehouseId)?.name ?? card?.toWarehouseName ?? ""
@@ -608,12 +625,12 @@ export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Ste
       <dl className="divide-y" data-testid="document-facts">
         {has("counterparty") && fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
         {has("contract") && fact(words("head.contract"), contract || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-contract")}
-        {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : has("warehouse") && fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
+        {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : has("warehouse") && fact(words("head.warehouse"), form.withoutWarehouse ? t("noWarehouseNeeded") : warehouse, () => onGo("who"), "fact-warehouse")}
         {asksReason(kind) && (reason || !card?.stocktaking) && fact(t("reason"), reason || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-reason")}
         {has("inventory") && card?.stocktaking && fact(words("head.inventory"), words("numberOfDate", { number: card.stocktaking.number, date: documentDateText(card.stocktaking.date) }))}
         {entities.length > 1 && fact(words("head.organization"), organization, () => onGo("who"))}
-        {fact(t(work.services ? "services" : "goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
-          .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
+        {goods.length > 0 && fact(t(work.services ? "services" : "goods"), listed(goods), () => onGo("goods"), "fact-goods")}
+        {given.length > 0 && fact(t("services"), listed(given), () => onGo("goods"), "fact-services")}
         {has("incoming") && !work.currency && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
         ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}

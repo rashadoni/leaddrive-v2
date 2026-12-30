@@ -47048,11 +47048,13 @@
       "customer_return": "{party} qaytarıb: {count, plural, one {# mal} other {# mal}}",
       "supplier_return": "{party} üçün qaytarılıb: {count, plural, one {# mal} other {# mal}}",
       "receipt_correction": "{party}: qiymət dəyişib",
-      "production": "Sexdən anbara: {count, plural, one {# mal} other {# mal}}"
+      "production": "Sexdən anbara: {count, plural, one {# mal} other {# mal}}",
+      "saleServices": "{party}: xidmət satıldı",
+      "receiptServices": "{party} xidmət göstərib"
     },
     "kinds": {
       "receipt": {
-        "means": "Təchizatçı mal gətirib: anbarda artacaq.",
+        "means": "Təchizatçı mal gətirib: anbarda artacaq. Çatdırılma kimi xidməti də burada yazın.",
         "title": "Mal qəbul edirik",
         "edit": "Qəbulu düzəldirik",
         "step": {
@@ -47061,14 +47063,14 @@
         },
         "who": "Malı kim gətirib?",
         "where": "Hansı anbara qoyuruq?",
-        "what": "Nə gəldi? Mala basın",
+        "what": "Qaimədə nə var? Mala və ya xidmətə basın",
         "last": "Son dəfə: {day}, {count} mal",
         "done": "Mal anbardadır",
         "another": "Daha bir qəbul"
       },
       "sale": {
-        "means": "Mal müştəriyə gedir: anbarda azalacaq.",
-        "title": "Mal satırıq",
+        "means": "Mal və xidmət müştəriyə gedir: mal anbarda azalır, xidmət anbara toxunmur.",
+        "title": "Mal və xidmət satırıq",
         "edit": "Satışı düzəldirik",
         "step": {
           "who": "Kimə",
@@ -47076,7 +47078,7 @@
         },
         "who": "Kimə satırıq?",
         "where": "Hansı anbardan veririk?",
-        "what": "Nə satılır? Mala basın",
+        "what": "Nə satırıq? Mala və ya xidmətə basın",
         "last": "Son dəfə: {day}, {total} ₼",
         "done": "Mal satıldı, anbardan çıxdı",
         "another": "Daha bir satış"
@@ -47346,7 +47348,7 @@
       "whyPrice": "Tapılan malın sənədi yoxdur: son alış qiymətini proqram özü yazır, siz dəyişə bilərsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər.",
       "services": "Xidmət",
       "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin.",
-      "isService": "Mal deyil, xidmətdir?",
+      "isService": "Mal yoxdur, yalnız xidmətdir?",
       "toService": "Xidməti yaz",
       "whoServed": "Xidməti kim göstərib?",
       "postIn": "Keçir · {sum}",
@@ -47362,7 +47364,12 @@
         "back": "Qiymətə qaytar",
         "sale": "Şirkətiniz ƏDV ödəmir: müştərinin qaiməsində ƏDV yoxdur.",
         "tick": "ƏDV qiymətə daxil et"
-      }
+      },
+      "goodsTitle": "Mallar",
+      "whichService": "Hansı xidməti satırıq?",
+      "noWarehouseNeeded": "lazım deyil",
+      "intoPrice": "malın qiymətinə",
+      "noLines": "Heç olmasa bir mala və ya xidmətə basın"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -47378,7 +47385,10 @@
       "contract": "Müqavilə:",
       "due": "Ödəniş müddəti:",
       "emptyService": "Xidməti seçin: sətir burada görünəcək.",
-      "inManats": "Manatla"
+      "inManats": "Manatla",
+      "notNeeded": "lazım deyil",
+      "goods": "Mallar",
+      "services": "Xidmətlər"
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -55468,7 +55478,55 @@
         "costSet": "Ayı seç"
       }
     },
-    "forms": { "name": "Balans və mənfəət", "text": "Şirkətin nəyi var, kimə borcludur və il ərzində nə qazanıb.", "back": "Hesabatlar", "pdf": "PDF aç", "excel": "Excel yüklə", "which": "Hesabat", "tabs": {"balance": "Balans", "profit": "Mənfəət", "paper": "Çap vərəqi"}, "until": "Son ay", "empty": "Uçotda hələ heç nə yoxdur. İlk sənədlər keçiriləndə balans burada özü yaranacaq.", "title": {"balance": "Şirkətin {all} əmlakı var, {own} onun özünündür", "short": "Şirkətin {all} əmlakı var, borcu isə {own} çoxdur", "profit": "{full, select, yes {{year}-ci ildə şirkət {sum} qazandı} other {{year}-ci ilin əvvəlindən şirkət {sum} qazandı}}", "loss": "{full, select, yes {{year}-ci ildə şirkət {sum} itirdi} other {{year}-ci ilin əvvəlindən şirkət {sum} itirib}}"}, "sides": {"have": "Nəyimiz var", "whose": "Bu kimin puludur", "own": "Özümüzünkü", "owe": "Borcumuz"}, "none": "Yoxdur", "same": "dəyişməyib", "yearAgo": "il əvvəl {sum}", "result": "{year}-ci ilin hələ köçürülməmiş mənfəəti", "even": "Balans düz gəlir: iki tərəf qəpiyinə qədər bərabərdir.", "lines": {"10": "Proqramlar və lisenziyalar", "11": "Avadanlıq, maşın, bina", "17": "Bizə uzun müddətə borcludurlar", "20": "Anbardakı mal", "21": "Bizə borcludurlar", "22": "Bankda və kassada pul", "24": "Qabaqcadan ödənilib", "30": "Təsisçilərin qoyduğu pul", "33": "Ehtiyatlar", "34": "Şirkətin qazandığı", "40": "Uzunmüddətli kreditlər", "50": "Qısamüddətli kreditlər", "52": "Vergi borcu", "53": "Təchizatçılara və işçilərə borc", "54": "Müştərilərin avansı və başqa borclar"}, "profit": {"60": "Satdıq", "70": "Satılan mal bizə başa gəldi", "gross": "Malın üstündə qazandıq", "61": "Başqa gəlirlər", "71": "Satış xərcləri", "72": "Ofis və idarəetmə", "73": "Başqa xərclər", "62": "Bağlanmış işdən", "operating": "Xərclərdən sonra", "63": "Faizlər və məzənnə", "64": "Fövqəladə hallar", "81": "Asılı şirkətlərdən", "beforeTax": "Vergidən əvvəl", "90": "Mənfəət vergisi", "net": "Şirkətə qaldı"}, "tiles": {"more": "satış keçən ildən çoxdur", "fewer": "satış keçən ildən azdır", "goods": "hər 100 ₼ satışdan mala görə qalır", "left": "hər 100 ₼ satışdan şirkətə qalır"}, "unit": "Ölçü vahidi: manat", "press": "Rəqəmi basın: hansı hesablardan yığıldığı açılır.", "showEmpty": "Boş sətirləri də göstər", "hideEmpty": "Boş sətirləri gizlət", "steps": {"title": "{count, plural, one {Hesabata # addım qalıb} other {Hesabata # addım qalıb}}", "text": "Rəqəmlərə indi də baxmaq olar, amma onlar hələ dəyişə bilər.", "close": "Bağla", "save": "Yadda saxla", "sum": "Məbləği rəqəmlə yazın, məsələn 1200,50", "count": {"name": "Mənfəəti və vergini hesablamağa başlayın", "text": "Vergi hesablanmayınca xalis mənfəət də məlum olmur.", "go": "Mənfəət və vergi"}, "month": {"name": "{month} bağlayın", "again": "{month} yenidən bağlayın", "text": "Bundan sonra mənfəət və vergi yekunlaşır.", "go": "Ayı bağla"}, "capital": {"name": "Nizamnamə kapitalını yazın", "text": "{day} tarixinə şirkətin özünün {sum} vəsaiti olub. Onun nə qədərini təsisçilər qoyub?", "go": "Kapitalı yaz", "open": "Ayı açmaq", "nominal": "Nizamnamə kapitalı, ₼", "rest": "Qalan {sum} uçotdan əvvəl qazanılmış mənfəət kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "loss": "Çatmayan {sum} uçotdan əvvəlki zərər kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "save": "Uçota yaz"}, "before": {"name": "{year}-ci ilin rəqəmlərini yazın", "text": "Formada keçən il də olmalıdır, uçot isə burada sonra başlayıb.", "go": "Rəqəmləri yaz", "hint": "Rəqəmləri köhnə proqramın hesabatından götürün. Xərcləri mənfisiz yazın.", "balance": "Balans, 31 dekabr {year}", "profit": "Mənfəət və zərər", "nature": "Xərclər növlər üzrə (sair əməliyyat xərclərindən başqa)", "all": "Bütün sətirləri göstər", "addNature": "Xərcləri növlər üzrə də yaz", "moreAssets": "Aktivlər kapital və borclardan {sum} çoxdur. Tərəflər bərabər olmalıdır.", "moreSources": "Kapital və borclar aktivlərdən {sum} çoxdur. Tərəflər bərabər olmalıdır.", "none": "Həmin il şirkət hələ yox idi? Heç nə yazmadan yadda saxlayın."}, "earlier": {"name": "{year}-ci ilin uçotdan əvvəlki hissəsini yazın", "text": "Uçot {month} başlayıb. İlin əvvəlində qazanılan və xərclənən də hesabata düşməlidir."}, "details": {"name": "Formanın başlığını tamamlayın", "text": "Fəaliyyət sahəsi və mülkiyyət növü yazılmayıb.", "textBoth": "Əvvəl fəaliyyət sahəsini yazın. Sonra VÖEN, ünvan və imza edənlər də lazım olacaq.", "go": "Yaz", "activity": "Sahə (fəaliyyət növü)", "ownership": "Mülkiyyət növü", "email": "Elektron poçt (vacib deyil)", "empty": "Bu sahəni doldurun", "badEmail": "Poçt ünvanını yoxlayın"}, "signers": {"name": "Şirkətin kartını tamamlayın", "text": "VÖEN, ünvan, direktor və baş mühasib yazılmalıdır.", "go": "Kartı aç"}, "waiting": {"name": "{count, plural, one {# sənəd hesab gözləyir} other {# sənəd hesab gözləyir}}", "text": "Hesabı seçilməyənə qədər onlar hesabata düşmür.", "go": "Sənədlərə bax"}, "stray": {"name": "{count, plural, one {# hesab öz sətrini tapmadı} other {# hesab öz sətrini tapmadı}}", "go": "Hesablar planı"}, "edit": {"year": "{year}-ci ilin rəqəmlərini dəyiş", "earlier": "{year}-ci ilin əvvəlini dəyiş", "details": "Formanın başlığını dəyiş"}, "helper": {"name": "000 hesabında fərq qalıb", "text": "Kapital yazılandan sonra da {sum} qalır. Bu kapital deyil: ilkin qalıqlardan biri səhvdir və ya çatmır. Proqram fərqi özü heç yerə yazmır.", "go": "Yazılışlara bax"}}, "by": {"label": "Xərclərin təsnifatı", "function": "Funksiya üzrə", "nature": "Xarakter üzrə", "unknown": "İlin uçotdan əvvəlki hissəsi üzrə xərclərin növləri yazılmayıb. Onları «ilin əvvəli» addımında yazın."}, "set": "Bu iki hesabat tam dəst deyil. Tam dəstə pul vəsaitlərinin hərəkəti, kapitalda dəyişikliklər və izahlı qeydlər də daxildir. Şirkətiniz üçün nə lazım olduğunu mühasibdən dəqiqləşdirin.", "unnamed": "Kapital, hələ yazılmayıb", "prepaid": {"title": "Təchizatçılara artıq ödənilib", "text": "Bu pula mal və ya xidmət gələcəksə, avansdır. Pulu geri istəyirsinizsə, onların sizə borcudur. Aktivlərin cəmi dəyişmir.", "advance": "Avansdır", "refund": "Geri istəyirik", "noContract": "Müqaviləsiz"} }
+    "forms": { "name": "Balans və mənfəət", "text": "Şirkətin nəyi var, kimə borcludur və il ərzində nə qazanıb.", "back": "Hesabatlar", "pdf": "PDF aç", "excel": "Excel yüklə", "which": "Hesabat", "tabs": {"balance": "Balans", "profit": "Mənfəət", "paper": "Çap vərəqi"}, "until": "Son ay", "empty": "Uçotda hələ heç nə yoxdur. İlk sənədlər keçiriləndə balans burada özü yaranacaq.", "title": {"balance": "Şirkətin {all} əmlakı var, {own} onun özünündür", "short": "Şirkətin {all} əmlakı var, borcu isə {own} çoxdur", "profit": "{full, select, yes {{year}-ci ildə şirkət {sum} qazandı} other {{year}-ci ilin əvvəlindən şirkət {sum} qazandı}}", "loss": "{full, select, yes {{year}-ci ildə şirkət {sum} itirdi} other {{year}-ci ilin əvvəlindən şirkət {sum} itirib}}"}, "sides": {"have": "Nəyimiz var", "whose": "Bu kimin puludur", "own": "Özümüzünkü", "owe": "Borcumuz"}, "none": "Yoxdur", "same": "dəyişməyib", "yearAgo": "il əvvəl {sum}", "result": "{year}-ci ilin hələ köçürülməmiş mənfəəti", "even": "Balans düz gəlir: iki tərəf qəpiyinə qədər bərabərdir.", "lines": {"10": "Proqramlar və lisenziyalar", "11": "Avadanlıq, maşın, bina", "17": "Bizə uzun müddətə borcludurlar", "20": "Anbardakı mal", "21": "Bizə borcludurlar", "22": "Bankda və kassada pul", "24": "Qabaqcadan ödənilib", "30": "Təsisçilərin qoyduğu pul", "33": "Ehtiyatlar", "34": "Şirkətin qazandığı", "40": "Uzunmüddətli kreditlər", "50": "Qısamüddətli kreditlər", "52": "Vergi borcu", "53": "Təchizatçılara və işçilərə borc", "54": "Müştərilərin avansı və başqa borclar"}, "profit": {"60": "Satdıq", "70": "Satılan mal bizə başa gəldi", "gross": "Malın üstündə qazandıq", "61": "Başqa gəlirlər", "71": "Satış xərcləri", "72": "Ofis və idarəetmə", "73": "Başqa xərclər", "62": "Bağlanmış işdən", "operating": "Xərclərdən sonra", "63": "Faizlər və məzənnə", "64": "Fövqəladə hallar", "81": "Asılı şirkətlərdən", "beforeTax": "Vergidən əvvəl", "90": "Mənfəət vergisi", "net": "Şirkətə qaldı"}, "tiles": {"more": "satış keçən ildən çoxdur", "fewer": "satış keçən ildən azdır", "goods": "hər 100 ₼ satışdan mala görə qalır", "left": "hər 100 ₼ satışdan şirkətə qalır"}, "unit": "Ölçü vahidi: manat", "press": "Rəqəmi basın: hansı hesablardan yığıldığı açılır.", "showEmpty": "Boş sətirləri də göstər", "hideEmpty": "Boş sətirləri gizlət", "steps": {"title": "{count, plural, one {Hesabata # addım qalıb} other {Hesabata # addım qalıb}}", "text": "Rəqəmlərə indi də baxmaq olar, amma onlar hələ dəyişə bilər.", "close": "Bağla", "save": "Yadda saxla", "sum": "Məbləği rəqəmlə yazın, məsələn 1200,50", "count": {"name": "Mənfəəti və vergini hesablamağa başlayın", "text": "Vergi hesablanmayınca xalis mənfəət də məlum olmur.", "go": "Mənfəət və vergi"}, "month": {"name": "{month} bağlayın", "again": "{month} yenidən bağlayın", "text": "Bundan sonra mənfəət və vergi yekunlaşır.", "go": "Ayı bağla"}, "capital": {"name": "Nizamnamə kapitalını yazın", "text": "{day} tarixinə şirkətin özünün {sum} vəsaiti olub. Onun nə qədərini təsisçilər qoyub?", "go": "Kapitalı yaz", "open": "Ayı açmaq", "nominal": "Nizamnamə kapitalı, ₼", "rest": "Qalan {sum} uçotdan əvvəl qazanılmış mənfəət kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "loss": "Çatmayan {sum} uçotdan əvvəlki zərər kimi yazılacaq. Əvvəlcə köhnə balansla tutuşdurun.", "save": "Uçota yaz"}, "before": {"name": "{year}-ci ilin rəqəmlərini yazın", "text": "Formada keçən il də olmalıdır, uçot isə burada sonra başlayıb.", "go": "Rəqəmləri yaz", "hint": "Rəqəmləri köhnə proqramın hesabatından götürün. Xərcləri mənfisiz yazın.", "balance": "Balans, 31 dekabr {year}", "profit": "Mənfəət və zərər", "nature": "Xərclər növlər üzrə (sair əməliyyat xərclərindən başqa)", "all": "Bütün sətirləri göstər", "addNature": "Xərcləri növlər üzrə də yaz", "moreAssets": "Aktivlər kapital və borclardan {sum} çoxdur. Tərəflər bərabər olmalıdır.", "moreSources": "Kapital və borclar aktivlərdən {sum} çoxdur. Tərəflər bərabər olmalıdır.", "none": "Həmin il şirkət hələ yox idi? Heç nə yazmadan yadda saxlayın."}, "earlier": {"name": "{year}-ci ilin uçotdan əvvəlki hissəsini yazın", "text": "Uçot {month} başlayıb. İlin əvvəlində qazanılan və xərclənən də hesabata düşməlidir."}, "details": {"name": "Formanın başlığını tamamlayın", "text": "Fəaliyyət sahəsi və mülkiyyət növü yazılmayıb.", "textBoth": "Əvvəl fəaliyyət sahəsini yazın. Sonra VÖEN, ünvan və imza edənlər də lazım olacaq.", "go": "Yaz", "activity": "Sahə (fəaliyyət növü)", "ownership": "Mülkiyyət növü", "email": "Elektron poçt (vacib deyil)", "empty": "Bu sahəni doldurun", "badEmail": "Poçt ünvanını yoxlayın"}, "signers": {"name": "Şirkətin kartını tamamlayın", "text": "VÖEN, ünvan, direktor və baş mühasib yazılmalıdır.", "go": "Kartı aç"}, "waiting": {"name": "{count, plural, one {# sənəd hesab gözləyir} other {# sənəd hesab gözləyir}}", "text": "Hesabı seçilməyənə qədər onlar hesabata düşmür.", "go": "Sənədlərə bax"}, "stray": {"name": "{count, plural, one {# hesab öz sətrini tapmadı} other {# hesab öz sətrini tapmadı}}", "go": "Hesablar planı"}, "edit": {"year": "{year}-ci ilin rəqəmlərini dəyiş", "earlier": "{year}-ci ilin əvvəlini dəyiş", "details": "Formanın başlığını dəyiş"}, "helper": {"name": "000 hesabında fərq qalıb", "text": "Kapital yazılandan sonra da {sum} qalır. Bu kapital deyil: ilkin qalıqlardan biri səhvdir və ya çatmır. Proqram fərqi özü heç yerə yazmır.", "go": "Yazılışlara bax"}}, "by": {"label": "Xərclərin təsnifatı", "function": "Funksiya üzrə", "nature": "Xarakter üzrə", "unknown": "İlin uçotdan əvvəlki hissəsi üzrə xərclərin növləri yazılmayıb. Onları «ilin əvvəli» addımında yazın."}, "set": "Bu iki hesabat tam dəst deyil. Tam dəstə pul vəsaitlərinin hərəkəti, kapitalda dəyişikliklər və izahlı qeydlər də daxildir. Şirkətiniz üçün nə lazım olduğunu mühasibdən dəqiqləşdirin.", "unnamed": "Kapital, hələ yazılmayıb", "prepaid": {"title": "Təchizatçılara artıq ödənilib", "text": "Bu pula mal və ya xidmət gələcəksə, avansdır. Pulu geri istəyirsinizsə, onların sizə borcudur. Aktivlərin cəmi dəyişmir.", "advance": "Avansdır", "refund": "Geri istəyirik", "noContract": "Müqaviləsiz"} },
+    "mixed": {
+      "noWarehouse": "Anbar lazım deyil",
+      "noWarehouseText": "Sənəddə yalnız xidmət var",
+      "services": "Xidmətlər",
+      "service": "Xidmət",
+      "goods": "Mallar",
+      "noStock": "anbara toxunmur",
+      "newService": "Yeni xidmət",
+      "otherServices": "Başqa xidmətlər · {count}",
+      "name": "Xidmətin adı",
+      "nameHint": "Adı, məsələn: Təmir",
+      "price": "Qiymət",
+      "priceHint": "Qiymət, ₼",
+      "unit": "ədəd",
+      "add": "Əlavə et",
+      "where": "Bu xidmət hara yazılsın?",
+      "places": {
+        "goods": "Malın qiymətinə",
+        "sales": "Satış xərci",
+        "office": "Ofis xərci",
+        "workshop": "Sexin xərci",
+        "other": "Başqa hesab"
+      },
+      "advice": "Bu malı gətirmək üçün ödəmisinizsə, adətən malın qiymətinə əlavə edilir.",
+      "adviceKeeper": "Bu malı gətirmək üçündürsə, «Malın qiymətinə» basın. Başqa xərcdirsə, qaralama saxlayın: hesabı mühasib seçəcək.",
+      "accountantSaid": "Hesabı mühasib seçib.",
+      "becomesCost": "Bu ayın xərci olacaq: {account} {name}. Malın qiyməti dəyişmir.",
+      "divided": "{sum} mallar arasında bölünəcək:",
+      "needsPrices": "Malların qiymətini yazın: xidmət onlara görə bölünür.",
+      "byPrice": "Mallar arasında qiymətlərinə görə bölünəcək.",
+      "andMore": "və daha {count}",
+      "sayWhere": "Seçin: xidmət hara yazılsın",
+      "vatInside": "O cümlədən ƏDV",
+      "total": "Cəmi",
+      "change": "Xidmət nəyi dəyişəcək",
+      "incomeGrows": "Anbar dəyişmir, gəlir artır",
+      "costGrows": "Malların maya dəyəri artır",
+      "expenseGrows": "Xərc artır, anbar dəyişmir",
+      "chooseWhere": "Hara yazılacağını seçin",
+      "notSaid": "Seçin",
+      "toAccount": "Xərc hesabına",
+      "tabGoods": "Mallar · {count}",
+      "tabServices": "Xidmətlər · {count}",
+      "noServices": "Xidmət sətri yoxdur",
+      "done": "Xidmət satıldı",
+      "doneSale": "Mal və xidmət bir qaimədədir, müştəri ikisini bir ödənişlə bağlayır.",
+      "doneReceipt": "Mal və xidmətin borcu bir sənəddədir."
+    }
   },
   "erpSettings": {
     "month": "Ay",
@@ -60381,8 +60439,7 @@
       "differs": "Realizasiyanın cəmi {total}, {number} nömrəli hesabın cəmi {invoiceTotal}: fərq {difference}. Hesab dəyişmir.",
       "otherCurrency": "{number} nömrəli hesab {currency} valyutasındadır, sənəd isə manatla aparılır: məbləğlər müqayisə olunmur.",
       "left": {
-        "noItem": "Sənədə keçmədi: «{name}» — hesabın sətrində nomenklatura seçilməyib.",
-        "service": "Sənədə keçmədi: «{name}» — bu xidmətdir, «Mallar (qaimə)» yalnız mal götürür."
+        "noItem": "Sənədə keçmədi: «{name}» — hesabın sətrində nomenklatura seçilməyib."
       },
       "rest": "Hesab {number} üzrə {rest} ₼-lıq mal hələ göndərilməyib: onu növbəti satışla göndərərsiniz."
     },
@@ -60588,7 +60645,8 @@
       "contractNumber": "Müqavilənin nömrəsini yazın",
       "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz",
       "priceNeeded": "Qiymət lazımdır",
-      "rate": "Məzənnəni yazın, məsələn 1,7000"
+      "rate": "Məzənnəni yazın, məsələn 1,7000",
+      "costAccount": "Xidmətin hara yazılacağını seçin"
     },
     "list": {
       "sender": "Göndərən",
