@@ -9,13 +9,14 @@ import { readChart } from "@/lib/erp/chart-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { VAT_WRITEOFF_KIND, type DocumentState } from "@/lib/erp/documents"
+import { refuseWorking } from "@/lib/erp/landed-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { factOf, NO_MONEY, type MoneyLines } from "@/lib/erp/money-books"
 import type { ItemKind } from "@/lib/erp/nomenclature"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
 import { offsetCommands } from "@/lib/erp/vat-offset"
-import { WRITEOFF_PLACE, writeoffLines, writeoffPlaces, writeoffProblems, writeoffTotal, type WriteoffCommand, type WriteoffInput, type WriteoffLine } from "@/lib/erp/vat-writeoff"
+import { intoCost, WRITEOFF_PLACE, writeoffLines, writeoffPlaces, writeoffProblems, writeoffTotal, type BoughtLine, type WriteoffCommand, type WriteoffInput, type WriteoffLine } from "@/lib/erp/vat-writeoff"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -39,6 +40,7 @@ export interface WriteoffChoice {
 }
 export interface WriteoffCard {
   id: string | null; number: string; date: string; state: DocumentState | null; source: WriteoffSource
+  /** The VAT is a part of what was bought; no account stands then. */ vatInCost: boolean
   costAccount: string; costAccountName: string; articleId: string; comment: string; authorName: string
   lines: WriteoffLine[]; total: string; commands: WriteoffCommand[]; updatedAt: string
 }
@@ -101,16 +103,14 @@ export async function readNewWriteoff(orgId: string, sourceId: string): Promise<
   await ensureAccountRules(orgId)
   const now = await organizationNow(orgId)
   const { source, rows } = await readSource(prisma, orgId, sourceId, now)
-  const choice = await readWriteoffChoice(orgId)
-  const names = await accountNames(orgId, [choice.usual.account].filter(Boolean))
   return {
-    id: null, number: "", date: now, state: null, source, costAccount: choice.usual.account, costAccountName: names[choice.usual.account] ?? "", articleId: choice.usual.articleId, comment: "", authorName: "",
+    id: null, number: "", date: now, state: null, source, vatInCost: true, costAccount: "", costAccountName: "", articleId: "", comment: "", authorName: "",
     lines: rows, total: writeoffTotal(rows), commands: offsetCommands(null), updatedAt: "",
   }
 }
 
 interface Head {
-  id: string; number: string; date: Date; state: DocumentState; legalEntityId: string; counterpartyId: string; contractId: string; basedOnId: string; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
+  id: string; number: string; date: Date; state: DocumentState; legalEntityId: string; counterpartyId: string; contractId: string; basedOnId: string; vatInCost: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
   comment: string; authorId: string; updatedAt: Date; postingNo: number
 }
 const linesOf = async (db: Tx, orgId: string, documentId: string): Promise<WriteoffLine[]> =>
@@ -143,7 +143,7 @@ export async function readWriteoff(orgId: string, id: string): Promise<WriteoffC
     (head.authorId ? prisma.user.findFirst({ where: { organizationId: orgId, id: head.authorId }, select: { name: true } }) : null) as Promise<{ name: string | null } | null> | null,
   ])
   return {
-    id: head.id, number: head.number, date: wallClock(head.date), state: head.state, source, costAccount: head.costAccount ?? "", costAccountName: names[head.costAccount ?? ""] ?? "", articleId: head.otherIncomeId ?? head.costItemId ?? "",
+    id: head.id, number: head.number, date: wallClock(head.date), state: head.state, source, vatInCost: head.vatInCost, costAccount: head.costAccount ?? "", costAccountName: names[head.costAccount ?? ""] ?? "", articleId: head.otherIncomeId ?? head.costItemId ?? "",
     comment: head.comment, authorName: author?.name ?? "", lines, total: writeoffTotal(lines), commands: offsetCommands(head.state), updatedAt: head.updatedAt.toISOString(),
   }
 }
@@ -162,6 +162,26 @@ export function writeoffMoney(
   }
 }
 
+/** What the receipt brought, with the VAT of each line, and the expense a service was taken for. */
+async function boughtBy(db: Tx, orgId: string, receiptId: string): Promise<BoughtLine[]> {
+  const rows = (await db.$queryRaw`
+    SELECT l."itemId", COALESCE(p."erpKind", 'goods') AS "itemKind", l."vatRate", ROUND(l."vat", 2)::text AS "vat", CASE WHEN d."operation" = 'services' THEN COALESCE(l."costAccount", '') ELSE '' END AS "costAccount", COALESCE(l."costItemId", '') AS "costItemId"
+      FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId" LEFT JOIN "products" p ON p."organizationId" = l."organizationId" AND p."id" = l."itemId"
+     WHERE l."organizationId" = ${orgId} AND l."documentId" = ${receiptId} ORDER BY l."lineNo"`) as BoughtLine[]
+  return rows.map((row) => ({ ...row, vat: money(row.vat) }))
+}
+
+/** The same out of the register, and the VAT in what it was paid with: the goods become dearer by their shares, a service costs more (the rules of accounts, 12.14.4). */
+function costMoney(head: { legalEntityId: string; date: string; sourceId: string; counterpartyId: string; contractId: string }, lines: readonly WriteoffLine[], bought: readonly BoughtLine[]): MoneyLines {
+  const { legalEntityId, date, sourceId } = head
+  return {
+    ...writeoffMoney({ ...head, costAccount: "", articleId: "" }, lines),
+    facts: intoCost(lines, bought).map((one) => (one.costAccount
+      ? factOf({ legalEntityId, kind: "vat.writeoff", date, itemId: "", amount: one.amount, account: one.costAccount, costItemId: one.costItemId, placeAccount: one.vatAccount, vatRate: one.vatRate, contractId: head.contractId, settlementDocumentId: sourceId })
+      : factOf({ legalEntityId, kind: "vat.cost", date, itemId: one.itemId, layerId: sourceId, amount: one.amount, account: one.vatAccount, vatRate: one.vatRate, settlementDocumentId: sourceId }))),
+  }
+}
+
 interface Locked { state: DocumentState; updatedAt: Date; postingNo: number; date: Date }
 async function lockWriteoff(tx: Tx, orgId: string, id: string): Promise<Locked> {
   await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'")
@@ -176,34 +196,39 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as Head
   if (head.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
   const lines = await linesOf(tx, orgId, id)
-  const [problem] = writeoffProblems({ costAccount: head.costAccount, lines })
+  const [problem] = writeoffProblems({ vatInCost: head.vatInCost, costAccount: head.costAccount, lines })
   if (problem) throw new ErpRefusal("REQUIRED", 400, { field: problem.field, ...("line" in problem ? { line: problem.line } : {}) })
   const date = wallClock(head.date)
   await lockDebts(tx, orgId, [{ legalEntityId: head.legalEntityId, side: "supplier", counterpartyId: head.counterpartyId }])
-  const said = writeoffMoney({ legalEntityId: head.legalEntityId, date, sourceId: head.basedOnId, counterpartyId: head.counterpartyId, contractId: head.contractId, costAccount: head.costAccount as string, articleId: head.otherIncomeId ?? head.costItemId ?? "" }, lines)
-  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
+  const of = { legalEntityId: head.legalEntityId, date, sourceId: head.basedOnId, counterpartyId: head.counterpartyId, contractId: head.contractId }
+  if (head.vatInCost) await refuseWorking(tx, orgId, head.basedOnId)
+  const said = head.vatInCost ? costMoney(of, lines, await boughtBy(tx, orgId, head.basedOnId)) : writeoffMoney({ ...of, costAccount: head.costAccount as string, articleId: head.otherIncomeId ?? head.costItemId ?? "" }, lines)
+  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said, {
+    document: { id, kind: VAT_WRITEOFF_KIND, legalEntityId: head.legalEntityId, date, source: { id: head.basedOnId, day: "" } },
+    lines: said.facts.filter((one) => one.kind === "vat.cost").map((one) => ({ itemId: one.itemId, quantity: "0", amount: one.amount, account: "", costItemId: "" })),
+  })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
 }
 
 /** The accounts and the article a document names are ours, and the accounts are such as may stand there (rule P-14a). */
-async function placesOf(orgId: string, input: Pick<WriteoffInput, "costAccount" | "articleId" | "lines">): Promise<{ costAccount: string | null; costItemId: string | null; otherIncomeId: string | null }> {
+async function placesOf(orgId: string, input: Pick<WriteoffInput, "vatInCost" | "costAccount" | "articleId" | "lines">): Promise<{ vatInCost: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null }> {
   const chart = await readChart(orgId)
   const { costs, vat } = writeoffPlaces(chart)
   const wrong = input.lines.findIndex((line) => !vat.some((one) => one.code === line.vatAccount))
   if (wrong >= 0) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { account: input.lines[wrong].vatAccount, line: wrong + 1 })
-  if (!input.costAccount) return { costAccount: null, costItemId: null, otherIncomeId: null }
+  if (input.vatInCost || !input.costAccount) return { vatInCost: input.vatInCost, costAccount: null, costItemId: null, otherIncomeId: null }
   const account = costs.find((one) => one.code === input.costAccount)
   if (!account) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { account: input.costAccount })
   const list = articlesOf(account)
-  const none = { costAccount: account.code, costItemId: null, otherIncomeId: null }
+  const none = { vatInCost: false, costAccount: account.code, costItemId: null, otherIncomeId: null }
   if (!list || !input.articleId) return none
   const where = { where: { organizationId: orgId, id: input.articleId }, select: { id: true } }
   if (!(await (list === "costItems" ? prisma.erpCostItem.findFirst(where) : prisma.erpOtherIncomeExpense.findFirst(where)))) throw new ErpRefusal("COST_ITEM_NOT_FOUND", 404, { field: "articleId" })
   return list === "costItems" ? { ...none, costItemId: input.articleId } : { ...none, otherIncomeId: input.articleId }
 }
 
-const facts = (one: WriteoffCard) => ({ state: one.state, vat: one.total, account: one.costAccount, receipt: one.source.number })
+const facts = (one: WriteoffCard) => ({ state: one.state, vat: one.total, inCost: one.vatInCost, account: one.costAccount, receipt: one.source.number })
 
 export async function writeWriteoff(orgId: string, userId: string, input: WriteoffInput & { updatedAt?: string }, id?: string): Promise<WriteoffCard> {
   const before = await pressedBefore(orgId, input.key)

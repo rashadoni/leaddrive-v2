@@ -120,6 +120,15 @@ describe("«Balans və mənfəət»", () => {
     expect(window.location.search).toContain("report=profit")
   })
 
+  it("u4-D-16.1: a supplier paid too much stands under the advances, and a person says his money is asked back", async () => {
+    await open("ru")
+    await press(one("line-24")!.querySelector("button")!)
+    expect(text("prepaid-24")).toMatch(/Поставщикам заплатили лишнее.*Nümunə Taxta MMC.*400,00/)
+    expect([one("prepaid-advance")!.getAttribute("aria-pressed"), one("prepaid-refund")!.getAttribute("aria-pressed")]).toEqual(["true", "false"])
+    await press(one("prepaid-refund")!)
+    expect(calls.filter((call) => call.method === "POST").map((call) => call.body)).toEqual([{ action: "refund", legalEntityId: scene.view!.legalEntityId, month: "2026-12", counterpartyId: "wood", contractId: "c-wood", back: true }])
+  })
+
   it("u4-D-16.8: the printed sheet is in Azerbaijani with every line, whatever the language of the screen", async () => {
     await open("en")
     await press(inside("forms-report", "Printed sheet"))

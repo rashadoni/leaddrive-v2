@@ -24,7 +24,7 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   // `vat.restore` — taken once, it comes back: the goods of the invoice went back since (card 040, rule V-04).
   | "vat.offset" | "vat.restore"
   // «Списание НДС» (card 040a): the VAT of a receipt that will not be taken, off its account and onto the costs; `placeAccount` — the account it leaves.
-  | "vat.writeoff"
+  | "vat.writeoff" | "vat.cost"
   // What follows an invoice (card 040): of a buyer's return — its VAT and the money we owe him; of a return to a supplier — the goods through
   // «Претензии», their VAT, the debt that falls and the difference with the cost; of a correction — the advance and the VAT back in the budget.
   | "return.vat" | "return.vatExpense" | "return.owed" | "return.cost" | "return.supplierVat" | "return.debt" | "return.difference" | "return.advance" | "return.restore"

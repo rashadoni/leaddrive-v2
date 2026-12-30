@@ -14,6 +14,7 @@ import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import { monthEquation, type MonthFigures, type OffsetLine } from "@/lib/erp/vat-offset"
 import type { LandedCard, LandedHome, LandedPlace } from "@/lib/erp/landed"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
+import type { WriteoffCard } from "@/lib/erp/vat-writeoff-store"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
 
@@ -66,6 +67,8 @@ describe.skipIf(!databaseUrl)("customs and carriage in the cost of goods, on a r
   let accounts!: typeof import("@/app/api/v1/accounting/bank-accounts/route")
   let landed!: typeof import("@/app/api/v1/accounting/landed/route")
   let landedOne!: typeof import("@/app/api/v1/accounting/landed/[id]/route")
+  let writeoffs!: typeof import("@/app/api/v1/accounting/vat/writeoff/route")
+  let writeoffPress!: typeof import("@/app/api/v1/accounting/vat/writeoff/[id]/state/route")
   let landedPlace!: typeof import("@/app/api/v1/accounting/landed/place/route")
   let returns!: typeof import("@/app/api/v1/warehouse/returns/[kind]/route")
   let payments!: typeof import("@/app/api/v1/accounting/payments/[kind]/route")
@@ -184,6 +187,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     accounts = await import("@/app/api/v1/accounting/bank-accounts/route")
     landed = await import("@/app/api/v1/accounting/landed/route")
     landedOne = await import("@/app/api/v1/accounting/landed/[id]/route")
+    writeoffs = await import("@/app/api/v1/accounting/vat/writeoff/route")
+    writeoffPress = await import("@/app/api/v1/accounting/vat/writeoff/[id]/state/route")
     landedPlace = await import("@/app/api/v1/accounting/landed/place/route")
     returns = await import("@/app/api/v1/warehouse/returns/[kind]/route")
     payments = await import("@/app/api/v1/accounting/payments/[kind]/route")
@@ -322,6 +327,26 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Three are sold for good: 3/10 of the duty is theirs, seven keep the rest.
     expect([await batch(other, tea), await balance(y, "701.01", "2026-10-31")]).toEqual([["7.000", "420.00"], "180.00"])
     expect(await differs(y, { from: "2026-10-01", to: "2026-10-31" })).toEqual([])
+  })
+
+  it("u3-P-14a u4-D-14.6: VAT nobody takes is in what the goods cost — each by its own VAT, what was sold before by the closing of the month — and holds its invoice", async () => {
+    const x = await firm(), coffee = await item("Qəhvə"), sugar = await item("Şəkər")
+    const receipt = await bring(x, [{ itemId: coffee, quantity: "10", price: "118", vatRate: "18" }, { itemId: sugar, quantity: "4", price: "59", vatRate: "18" }] as Parameters<typeof bring>[1], "2026-10-05")
+    await sell(x, coffee, "4", "2026-10-07")
+    const lost = `${ACCOUNTING}/vat/writeoff`
+    const { document: card } = good<{ document: WriteoffCard }>(await call(writeoffs.GET(req(`${lost}?source=${receipt}`))))
+    const { document: done } = good<{ document: WriteoffCard }>(await call(writeoffs.POST(req(lost, "POST", { sourceId: receipt, date: "2026-10-10T12:00:00", vatInCost: true, lines: card.lines, post: true }))))
+    // 216,00 of VAT: 180,00 of the coffee, 36,00 of the sugar.
+    expect([await wrote(done.id!), await batch(receipt, coffee), await batch(receipt, sugar), await balance(x, "241.03", "2026-10-31")]).toEqual([["205.01 241.03 180.00", "205.01 241.03 36.00"], ["6.000", "780.00"], ["4.000", "236.00"], "0.00"])
+    const takeOff = () => call(unpost.POST(req(`${WAREHOUSE}/documents/receipt/${receipt}/unpost`, "POST", {}), ctx({ kind: "receipt", id: receipt })))
+    expect(await takeOff()).toMatchObject({ status: 409, body: { code: "VAT_ON_INVOICE", number: done.number } })
+    await close(x, "2026-10")
+    // Four of the ten were sold before it: 4/10 of 180,00 is theirs.
+    expect([(await operationOf(x, "2026-10"))!.state, await batch(receipt, coffee), await balance(x, "701.01", "2026-10-31")]).toEqual(["done", ["6.000", "708.00"], "472.00"])
+    expect(await differs(x, { from: "2026-10-01", to: "2026-10-31" })).toEqual([])
+    good(await call(writeoffPress.POST(req(`${lost}/${done.id}/state`, "POST", { action: "unpost" }), ctx({ id: done.id! }))))
+    await close(x, "2026-10")
+    expect([await batch(receipt, coffee), await batch(receipt, sugar), (await takeOff()).status]).toEqual([["6.000", "600.00"], ["4.000", "200.00"], 409])
   })
 
   it("u4-D-14.7: a paper is corrected in place and taken off; the invoice is not taken out of the books from under it", async () => {

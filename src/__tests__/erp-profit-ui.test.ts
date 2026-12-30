@@ -148,7 +148,7 @@ describe("«Mənfəət və vergi»", () => {
     await write("begin-rate", "двадцать"); await press("begin-go")
     expect([text("problem-rate"), sent()]).toEqual(["Впишите ставку числом от 0 до 100", []])
     await write("begin-rate", "20"); await choose("begin-from", "2026-06"); await write("begin-earlierProfit", "-300,50"); await write("begin-earlierTax", "0"); await press("begin-go")
-    expect(sent()).toEqual([["POST", PROFIT, { action: "begin", legalEntityId: "le1", month: "2026-06", rate: "20", retained: "342", earlierProfit: "-300.50", earlierTax: "0" }]])
+    expect(sent()).toEqual([["POST", PROFIT, { action: "begin", legalEntityId: "le1", month: "2026-06", rate: "20", retained: "343", earlierProfit: "-300.50", earlierTax: "0" }]])
     // Whoever only looks is told whose word it is; with every month closed for changes there is nothing to choose from.
     await again(); own = (call) => (call.method === "GET" ? ok({ ...SCENE.off, mayWrite: false }) : null); await show("2026-12", "ru")
     expect([text("begin-chief"), one("begin-go")]).toEqual(["Это включает главный бухгалтер.", null])

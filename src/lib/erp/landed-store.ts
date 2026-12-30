@@ -11,7 +11,7 @@ import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { createCounterparty } from "@/lib/erp/counterparties-store"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
-import { LANDED_KIND, type DocumentState } from "@/lib/erp/documents"
+import { LANDED_KIND, VAT_WRITEOFF_KIND, type DocumentState } from "@/lib/erp/documents"
 import { isForeign } from "@/lib/erp/currency"
 import {
   CUSTOMS_ACCOUNT, CUSTOMS_CONTRACT, CUSTOMS_NAME, dearer, IMPORT_VAT_ACCOUNT, landedProblems, landedSums, partFits, typedPercent, typedSum,
@@ -54,7 +54,7 @@ async function goodsOf(db: Tx, orgId: string, ids: readonly string[], without = 
     SELECT l."documentId", l."itemId", COALESCE(p."name", '') AS "name", COALESCE(p."unit", '') AS "unit", l."quantity"::text AS "quantity", l."amount"::text AS "amount", COALESCE(f."added", 0)::text AS "added", COALESCE(g."gone", 0)::text AS "gone"
       FROM (SELECT w."documentId", w."itemId", MIN(w."lineNo") AS "lineNo", SUM(w."quantity") AS "quantity", SUM(w."total" - CASE WHEN o."vatInCost" THEN 0 ELSE round(w."vat", 2) END) AS "amount" FROM "erp_document_lines" w JOIN "erp_documents" o ON o."organizationId" = w."organizationId" AND o."id" = w."documentId" WHERE w."organizationId" = ${orgId} AND w."documentId" IN (${names}) GROUP BY 1, 2) l
       LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = l."itemId"
-      LEFT JOIN (SELECT f."layerId", f."itemId", SUM(f."amount") AS "added" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" = ${LANDED_KIND}
+      LEFT JOIN (SELECT f."layerId", f."itemId", SUM(f."amount") AS "added" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" IN (${LANDED_KIND}, ${VAT_WRITEOFF_KIND})
                   WHERE f."organizationId" = ${orgId} AND f."layerId" IN (${names}) AND f."kind" IN ('purchase.goods', 'customs.cost') AND f."documentId" <> ${without} GROUP BY 1, 2) f ON f."layerId" = l."documentId" AND f."itemId" = l."itemId"
       LEFT JOIN (SELECT e."layerId", e."itemId", SUM(CASE WHEN e."direction" = 'out' THEN e."quantity" WHEN e."documentId" <> e."layerId" THEN -e."quantity" ELSE 0 END) AS "gone" FROM "wh_value_entries" e
                   WHERE e."organizationId" = ${orgId} AND e."layerId" IN (${names}) GROUP BY 1, 2) g ON g."layerId" = l."documentId" AND g."itemId" = l."itemId"
@@ -159,7 +159,7 @@ export async function readLandedHome(orgId: string, asked: { legalEntityId?: str
     sourcesOf(orgId, waiting), sourcesOf(orgId, lately.flatMap((id) => heads.find((one) => one.id === id) ?? [])),
     (lately.length ? prisma.$queryRaw`
       SELECT f."layerId", f."itemId", COALESCE(SUM(f."amount") FILTER (WHERE f."kind" = 'customs.cost'), 0)::text AS "duties", COALESCE(SUM(f."amount") FILTER (WHERE f."kind" = 'purchase.goods'), 0)::text AS "carriage"
-        FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" = ${LANDED_KIND}
+        FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."kind" IN (${LANDED_KIND}, ${VAT_WRITEOFF_KIND})
        WHERE f."organizationId" = ${orgId} AND f."layerId" IN (${Prisma.join(lately)}) AND f."kind" IN ('customs.cost', 'purchase.goods') GROUP BY 1, 2` : []) as Promise<{ layerId: string; itemId: string; duties: string; carriage: string }[]>,
     contracts.length ? (prisma.$queryRaw`
       SELECT "contractId", COALESCE(SUM(CASE "debtKind" WHEN 'debt' THEN "amount" ELSE -"amount" END), 0)::text AS "owed" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "contractId" IN (${Prisma.join(contracts.map((one) => one.id))}) GROUP BY 1` as Promise<{ contractId: string; owed: string }[]>) : [],
@@ -243,7 +243,7 @@ async function lockLanded(tx: Tx, orgId: string, id: string): Promise<Locked> {
 }
 
 /** A thing of this invoice works with us already: what it cost is said by its own document, and a paper that comes after does not reach it (rule D-14.7). */
-async function refuseWorking(tx: Tx, orgId: string, sourceId: string): Promise<void> {
+export async function refuseWorking(tx: Tx, orgId: string, sourceId: string): Promise<void> {
   const [row] = (await tx.$queryRaw`
     SELECT COALESCE(p."name", '') AS "name" FROM "erp_facts" f LEFT JOIN "products" p ON p."organizationId" = f."organizationId" AND p."id" = f."itemId"
      WHERE f."organizationId" = ${orgId} AND f."kind" = 'asset.taken' AND f."layerId" = ${sourceId} GROUP BY f."itemId", p."name" HAVING SUM(f."quantity") > 0 LIMIT 1`) as { name: string }[]
@@ -366,8 +366,8 @@ export async function pressLanded(orgId: string, userId: string, id: string, act
 
 /** The papers that stand on an invoice: it is not taken out of the books from under them (rule D-14.7). */
 export async function refuseUnderPapers(tx: Tx, orgId: string, documentId: string): Promise<void> {
-  const row: { number: string } | null = await tx.erpDocument.findFirst({ where: { organizationId: orgId, kind: LANDED_KIND, basedOnId: documentId, state: "posted" }, select: { number: true } })
-  if (row) throw new ErpRefusal("LANDED_ON_INVOICE", 409, { number: row.number })
+  const row: { number: string; kind: string } | null = await tx.erpDocument.findFirst({ where: { organizationId: orgId, basedOnId: documentId, state: "posted", OR: [{ kind: LANDED_KIND }, { kind: VAT_WRITEOFF_KIND, vatInCost: true }] }, select: { number: true, kind: true } })
+  if (row) throw new ErpRefusal(row.kind === LANDED_KIND ? "LANDED_ON_INVOICE" : "VAT_ON_INVOICE", 409, { number: row.number })
 }
 /** Whether an invoice is from abroad: it waits for its declaration. */
 export const waitsForCustoms = (source: Pick<LandedSource, "currency" | "papers">): boolean => isForeign(source.currency) && !source.papers.some((one) => one.way === "customs")

@@ -1,10 +1,10 @@
 /**
- * «Корректировка стоимости номенклатуры» of a month (ERP card 047k, rule D-14.6): customs and carriage that came after a part of the goods had been sold lie on what is left of the batch. The
+ * «Корректировка стоимости номенклатуры» of a month (ERP card 047k, rule D-14.6): customs, carriage and VAT nobody takes that came after a part of the goods had been sold lie on what is left of the batch. The
  * closing gives every part that left its own share — a sale, a write-off, what the workshop took — and leaves the rest where the goods are. By FIFO nothing else is adjusted.
  */
 import { Prisma } from "@prisma/client"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { LANDED_KIND, MONTH_OPERATION_KIND } from "@/lib/erp/documents"
+import { LANDED_KIND, MONTH_OPERATION_KIND, VAT_WRITEOFF_KIND } from "@/lib/erp/documents"
 import { lateShares } from "@/lib/erp/landed"
 import { factOf, NO_MONEY, type FactKind, type FactLine, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 import { closingMoment } from "@/lib/erp/month-close"
@@ -26,7 +26,7 @@ interface Gone { layerId: string; itemId: string; documentId: string; kind: Fact
 export async function readLateShares(db: Db, orgId: string, place: SharesPlace): Promise<MoneyLines> {
   const { legalEntityId, month } = place, end = Prisma.sql`${first(monthBy(month, 1))}::date`, date = closingMoment(month)
   const papers = (await db.$queryRaw`
-    SELECT DISTINCT e."layerId", e."itemId" FROM "wh_value_entries" e JOIN "erp_documents" d ON d."organizationId" = e."organizationId" AND d."id" = e."documentId" AND d."kind" = ${LANDED_KIND}
+    SELECT DISTINCT e."layerId", e."itemId" FROM "wh_value_entries" e JOIN "erp_documents" d ON d."organizationId" = e."organizationId" AND d."id" = e."documentId" AND d."kind" IN (${LANDED_KIND}, ${VAT_WRITEOFF_KIND})
      WHERE e."organizationId" = ${orgId} AND e."legalEntityId" = ${legalEntityId} AND e."date" >= ${first(month)}::date AND e."date" < ${end}
      GROUP BY e."layerId", e."itemId", e."documentId" HAVING SUM(e."amount") <> 0`) as { layerId: string; itemId: string }[]
   if (!papers.length) return NO_MONEY
@@ -57,7 +57,7 @@ export async function readLateShares(db: Db, orgId: string, place: SharesPlace):
     const said: { at: string; amount: string; left: string }[] = []
     for (const row of rows) {
       const sign = row.direction === "in" ? 1n : -1n
-      if (row.kind === LANDED_KIND && row.at.slice(0, 7) === month) said.push({ at: row.at, amount: row.amount, left: fromUnits(arrived ? left : came, SCALE.quantity) })
+      if ((row.kind === LANDED_KIND || row.kind === VAT_WRITEOFF_KIND) && row.at.slice(0, 7) === month) said.push({ at: row.at, amount: row.amount, left: fromUnits(arrived ? left : came, SCALE.quantity) })
       // A price that changed when nothing was left stays where the program leaves it (rule B-475): only what the papers put is taken away.
       if (!(row.kind === "receipt_correction" && arrived && left === 0n)) rest += sign * units(row.amount)
       left += sign * pieces(row.quantity)

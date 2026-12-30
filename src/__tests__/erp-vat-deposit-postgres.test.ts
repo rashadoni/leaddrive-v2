@@ -142,7 +142,7 @@ describe.skipIf(!databaseUrl)("the deposit account of the VAT and «Списан
 
   const offered = async (source: string) => good<{ document: WriteoffCard; choice: WriteoffChoice; toTake: string; mayWrite: boolean }>(await call(writeoffs.GET(req(`${ACCOUNTING}/vat/writeoff?source=${source}`))))
   const readOff = async (id: string) => good<{ document: WriteoffCard }>(await call(one.GET(req(`${ACCOUNTING}/vat/writeoff/${id}`), ctx({ id })))).document
-  const bodyOf = (card: WriteoffCard, more: object = {}) => ({ sourceId: card.source.id, date: card.date, costAccount: card.costAccount, articleId: card.articleId || null, lines: card.lines, post: true, ...more })
+  const bodyOf = (card: WriteoffCard, more: object = {}) => ({ sourceId: card.source.id, date: card.date, vatInCost: card.vatInCost, costAccount: card.costAccount || null, articleId: card.articleId || null, lines: card.lines, post: true, ...more })
   const sendOff = (card: WriteoffCard, more: object = {}) => call(writeoffs.POST(req(`${ACCOUNTING}/vat/writeoff`, "POST", bodyOf(card, more))))
   const written = async (card: WriteoffCard, more: object = {}) => good<{ document: WriteoffCard }>(await sendOff(card, more)).document
   const change = (card: WriteoffCard, more: object = {}) => call(one.PATCH(req(`${ACCOUNTING}/vat/writeoff/${card.id}`, "PATCH", { ...bodyOf(card), updatedAt: card.updatedAt, ...more }), ctx({ id: card.id! })))
@@ -402,14 +402,14 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const { document: card, choice } = await offered(mixed.id)
     // A row by the kind of value, each on the account its VAT waits on; without VAT there is nothing to write off.
     expect([card.lines.map(row), card.total, card.source.counterpartyName, card.source.number]).toEqual([[["goods", "241.03", "1000.00", "18", "180.00", ""], ["materials", "241.03", "500.00", "18", "90.00", ""]], "270.00", "LD Təchizatçı MMC", mixed.number])
-    // An act of services: its VAT waits on 241.04.
+    // An act of services: its VAT waits on 241.04 and goes to the expense the service was taken for.
     const services = await invoice("receipt", of, "2026-11-13", "500", { operation: "services", warehouseId: null, lines: [{ itemId: "repair", quantity: "1", price: "500", vatRate: "18", costAccount: "721.05" }] })
     const repaired = await written((await offered(services.id)).document, { date: "2026-11-25T12:00:00" })
-    expect([repaired.lines.map(row), await entries(repaired.id!)]).toEqual([[["services", "241.04", "500.00", "18", "90.00", ""]], [["731.10", "241.04", "90.00"]]])
+    expect([repaired.lines.map(row), await entries(repaired.id!)]).toEqual([[["services", "241.04", "500.00", "18", "90.00", ""]], [["721.05", "241.04", "90.00"]]])
     // The class 241 is not chosen, only the accounts under it.
     expect([choice.vat.some((one) => one.code === "241"), choice.vat.every((one) => one.code.startsWith("241.")), choice.vat.some((one) => one.code === "241.03")]).toEqual([false, true, true])
     const done = await written(card, { date: "2026-11-26T12:00:00" })
-    expect([done.number, done.total, await entries(done.id!)]).toEqual(["L300-000002", "270.00", [["731.10", "241.03", "270.00"]]])
+    expect([done.number, done.total, (await entries(done.id!)).sort()]).toEqual(["L300-000002", "270.00", [["201.01", "241.03", "90.00"], ["205.01", "241.03", "180.00"]]])
     // A person changes the row; what is left of the VAT is offered by the next document, with the day the invoice was paid.
     await paid("bank_out", of, "2026-11-27", lineOf(of, "1970", { invoice: mixed.id }))
     const half = good<{ document: WriteoffCard }>(await change(await readOff(done.id!), { lines: [{ ...card.lines[0], amount: "500", vat: "90" }], date: "2026-11-28T12:00:00" })).document
@@ -418,12 +418,16 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await change({ ...half, updatedAt: "2026-01-01T00:00:00.000Z" })).body.code).toBe("DOCUMENT_STALE")
   })
 
-  it("u3-P-14a: Дт 731.10 Кт 241.03 «Списан НДС» 1 800,00 with its article; the accountant puts another account of the sections 1, 2 and 7", async () => {
+  it("u3-P-14a: Дт 205.01 Кт 241.03 1 800,00 by itself, as the rules of accounts have it; Дт 731.10 with its article when a person says so; the accountant puts another account of the sections 1, 2 and 7", async () => {
     as("chief")
     const { of } = await place(), paper = await invoice("receipt", of, "2026-11-12", "10000")
     const { document: card, choice } = await offered(paper.id)
-    expect([card.lines.map(row), card.costAccount, choice.articles.otherIncomeExpenses.find((one) => one.id === card.articleId)?.name]).toEqual([[["goods", "241.03", "10000.00", "18", "1800.00", ""]], "731.10", "Təyin edilmiş ƏDV-nin digər xərclərə yazılması"])
-    const done = await written(card, { date: "2026-11-26T12:00:00" })
+    expect([card.lines.map(row), card.vatInCost, card.costAccount, choice.usual.account, choice.articles.otherIncomeExpenses.find((one) => one.id === choice.usual.articleId)?.name]).toEqual([[["goods", "241.03", "10000.00", "18", "1800.00", ""]], true, "", "731.10", "Təyin edilmiş ƏDV-nin digər xərclərə yazılması"])
+    const first = await written(card, { date: "2026-11-26T12:00:00" })
+    expect([await entries(first.id!), await register(first.id!)]).toEqual([[["205.01", "241.03", "1800.00"]], [[paper.id, "written", "10000.00", "1800.00"]]])
+    // The program before writes it to the costs: a person may still say so, and the price of the goods is what it was.
+    const usual = { vatInCost: false, costAccount: choice.usual.account, articleId: choice.usual.articleId }
+    const done = good<{ document: WriteoffCard }>(await change(await readOff(first.id!), usual)).document
     const told = await moves(done.id!)
     expect([told.entries.length, told.entries.map((entry) => [entry.kind, entry.debit.code, entry.credit.code, entry.amount])]).toEqual([1, [["vat.writeoff", "731.10", "241.03", "1800.00"]]])
     expect([told.entries[0].debit.about.map((one) => one.text), await register(done.id!)]).toEqual([["Təyin edilmiş ƏDV-nin digər xərclərə yazılması"], [[paper.id, "written", "10000.00", "1800.00"]]])
@@ -435,8 +439,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Without an account it is kept as a draft and not posted.
     const second = await invoice("receipt", of, "2026-11-13", "100")
     const fresh = (await offered(second.id)).document
-    expect(refusal(await sendOff(fresh, { costAccount: null, articleId: null }))).toEqual([400, "REQUIRED", "costAccount"])
-    expect((await written(fresh, { costAccount: null, articleId: null, post: false })).state).toBe("draft")
+    expect(refusal(await sendOff(fresh, { vatInCost: false, costAccount: null, articleId: null }))).toEqual([400, "REQUIRED", "costAccount"])
+    expect((await written(fresh, { vatInCost: false, costAccount: null, articleId: null, post: false })).state).toBe("draft")
   })
 
   it("one press makes one document, the marks are as everywhere, and it is of its organization and of who keeps the books", async () => {

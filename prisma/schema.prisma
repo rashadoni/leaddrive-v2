@@ -28656,6 +28656,23 @@ model ErpFormFigure {
   @@map("erp_form_figures")
 }
 
+/// What was paid to a supplier above what was due and is asked back: his debt in the balance, no advance (rule D-16.1).
+model ErpRefundDue {
+  organizationId String
+  legalEntityId  String
+  counterpartyId String
+  contractId     String
+  /// The first day of the month it is said from, and of the one it is no longer said from.
+  since          DateTime  @db.Date
+  until          DateTime? @db.Date
+  setById        String
+  setByName      String
+  setAt          DateTime  @default(now())
+
+  @@id([organizationId, legalEntityId, counterpartyId, contractId, since])
+  @@map("erp_refunds_due")
+}
+
 /// The closing that is going on: one of an organization at a time (ERP card 044).
 model ErpMonthRun {
   organizationId String

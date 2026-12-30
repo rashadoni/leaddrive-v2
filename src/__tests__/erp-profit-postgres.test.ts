@@ -311,6 +311,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     good(await say(x, { action: "change", month: "2026-10", rate: "5", retained: "343" }))
     await close(x, "2026-12")
     expect([await balance(x, "521.04.1", "2026-10-31"), await balance(x, "343", "2026-12-31"), await balance(x, "342", "2026-12-31")]).toEqual(["690.00", "-1690.00", "0.00"])
+    // As the rules of accounts have it (32.2, 32.5): the year is gathered on 341 and goes to 343; nothing is left on the way.
+    const year = await wrote((await operationOf(x, "2026-12"))!.document!.id)
+    expect([year.filter((one) => /34[1-3]/.test(one)), await balance(x, "341", "2026-12-31")]).toEqual([["341 343 1690.00", "801 341 1690.00"], "0.00"])
     // While its months are closed, the counting is not stopped; with none of them it is.
     expect(code(await say(x, { action: "stop" }))).toEqual([409, "PROFIT_MONTHS_CLOSED"])
     for (const month of ["2026-12", "2026-11", "2026-10"]) good(await call(monthRoute.POST(req(`${ACCOUNTING}/month`, "POST", { action: "cancel_month", legalEntityId: x.entity, month }))))

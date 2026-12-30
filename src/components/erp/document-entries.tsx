@@ -37,7 +37,7 @@ export const MINUS = "text-orange-800 dark:text-orange-300"
 const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
 const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset"] as const satisfies readonly EntryKind[]
 /** What follows an invoice (card 040): a return, a correction, and the offset of a month that gives the VAT back. */
-const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", "return.supplierVat", "return.difference", "return.debt", "return.advance", "return.restore", "vat.restore", "vat.writeoff"] as const satisfies readonly EntryKind[]
+const AFTER = ["return.vat", "return.vatExpense", "return.owed", "return.cost", "return.supplierVat", "return.difference", "return.debt", "return.advance", "return.restore", "vat.restore", "vat.writeoff", "vat.cost"] as const satisfies readonly EntryKind[]
 /** What an organization began with (card 042): the debts, their VAT, the money, the budget. */
 const OPENED = ["opening.supplier", "opening.supplierAdvance", "opening.customer", "opening.customerAdvance", "opening.inputVat", "opening.splitVat", "opening.money", "opening.budget", "opening.budgetOver"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
@@ -55,7 +55,7 @@ const PICTURES: Record<EntryKind, string> = {
   "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
   "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
-  "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff",
+  "return.vat": "vat", "return.vatExpense": "vat", "return.owed": "accounting/refund", "return.cost": "transfer", "return.supplierVat": "vat", "return.difference": "cost", "return.debt": "party", "return.advance": "accounting/term", "return.restore": "accounting/tax", "vat.restore": "accounting/tax", "vat.writeoff": "writeoff", "vat.cost": "cost",
   "payment.accountable": "accounting/accountable", "receipt.accountable": "accounting/cash", "accountable.goods": "receive", "accountable.expense": "accounting/spent-other", "accountable.supplier": "accounting/spent-debt", "accountable.supplierAdvance": "accounting/spent-debt", "accountable.vat": "vat", "accountable.vatLost": "vat",
   "rate.moneyUp": "accounting/currency", "rate.moneyDown": "accounting/currency", "rate.debtUp": "accounting/currency", "rate.debtDown": "accounting/currency", "rate.advanceUp": "accounting/currency", "rate.advanceDown": "accounting/currency",
   "result.close": "accounting/profit", "result.before": "opening", "result.tax": "accounting/tax", "result.year": "reversal",
@@ -69,7 +69,7 @@ export const PLAIN_ACCOUNTS = {
   "241.03": "inputVat", "241.04": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
   "223.21": "bank", "531.21": "supplier", "243.21": "paidAhead", "222.02": "exchanging", "222.22": "exchanging", "611.08": "rateGain", "731.08": "rateLoss",
   "538.01": "customs", "241.05": "importVat",
-  "801": "result", "901": "profitTaxCost", "521.04.1": "profitTax", "341": "retained", "342": "retained", "343": "retained",
+  "801": "result", "901": "profitTaxCost", "521.04.1": "profitTax", "341": "yearProfit", "342": "retained", "343": "retained",
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "177.02.1": "claims", "701.05.1": "vatCost",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",

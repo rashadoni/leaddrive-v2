@@ -138,10 +138,10 @@ describe("«Принять отчёт»", () => {
     expect(text("report-title")).toBe("Elçin: на что ушли деньги?"); expect(text("report-about")).toBe("26 декабря выдали 500,00 ₼")
     expect((one("report-accept") as HTMLButtonElement).disabled).toBe(true)
     await press("add-expenses"); await press("spent-hotel"); await write("row-amount", "118"); await write("row-paper", "118"); await press("row-vat"); await press("place-sales"); await press("row-done")
-    expect(text("row-expenses")).toBe("Гостиницачек № 118 · Продаж · НДС 18,00 ₼ уйдёт в расход118,00 ₼")
+    expect(text("row-expenses")).toBe("Гостиницачек № 118 · Продаж · НДС 18,00 ₼ входит в стоимость118,00 ₼")
     await press("add-goods"); await write("report-goods-input", "qutu"); await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) }); await press("report-goods-item-box"); await write("row-quantity", "40"); await write("row-amount", "180"); await press("row-done")
     expect(text("row-goods")).toContain("Hədiyyə qutusu, 40"); expect(text("row-goods")).toContain("придёт на склад")
-    expect([text("report-spent"), text("report-left"), text("report-vat")]).toEqual(["потрачено 298,00 ₼", "202,00 ₼", "В том числе НДС 18,00 ₼ уйдёт в расход."])
+    expect([text("report-spent"), text("report-left"), text("report-vat")]).toEqual(["потрачено 298,00 ₼", "202,00 ₼", "В том числе НДС 18,00 ₼: он входит в стоимость купленного."])
     await press("report-accept")
     expect(sent()).toEqual([["POST", "/accountable/reports", expect.objectContaining({
       legalEntityId: "kofe", personId: "elchin", warehouseId: "main", post: true, rest: { to: "cash" }, debts: [],
