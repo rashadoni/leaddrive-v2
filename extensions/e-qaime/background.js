@@ -13,11 +13,20 @@ const DEFAULT_ORIGIN = "https://app.leaddrivecrm.org"
 /** «Refresh from e-Taxes» in LeadDrive asks for a reading; it waits this long for the sign-in. */
 const AUTO_SYNC_TTL_MS = 15 * 60 * 1000
 
+/**
+ * A company opens LeadDrive at <company>.leaddrivecrm.org or, since 2026-12-30, at <company>.leaddrive.app. The bare
+ * leaddrive.app and its www are the website, not the program: a visit there must not become the address invoices go to.
+ */
+function programHost(host) {
+  if (host === "leaddrivecrm.org" || host.endsWith(".leaddrivecrm.org")) return true
+  return host.endsWith(".leaddrive.app") && host !== "www.leaddrive.app"
+}
+
 function allowedOrigin(origin) {
   try {
     const url = new URL(origin)
     if (url.origin !== origin) return false
-    return url.protocol === "https:" && (url.hostname === "leaddrivecrm.org" || url.hostname.endsWith(".leaddrivecrm.org"))
+    return url.protocol === "https:" && programHost(url.hostname)
   } catch {
     return false
   }
