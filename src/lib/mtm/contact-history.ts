@@ -21,6 +21,8 @@ export const CONTACT_HISTORY_ACTIONS = [
   "CONTACT_CHANGE_REQUEST_DECISION",
   // A manager corrected the agent's request before deciding it (2026-12-29).
   "CONTACT_CHANGE_REQUEST_EDITED",
+  // A request sent before 2026-12-29 got its waiting doctor afterwards.
+  "CONTACT_CREATE_REQUEST_STARTED",
   "CONTACT_DICTIONARY_ASSIGNMENTS_UPDATE",
   "CONTACT_WORKPLACE_CREATE",
   "CONTACT_WORKPLACE_UPDATE",

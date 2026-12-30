@@ -3491,6 +3491,64 @@ pgDescribe("client categories on a real Postgres", () => {
       expect(told).toEqual({ title: "Həkim sorğuları gözləyir", message: "1 sorğu iki gündən çoxdur gözləyir, ən köhnəsi 3 gündür. Agentlər bu həkimlərə artıq vizit edir." })
       expect((await bypass(() => remindWaitingDoctorRequests(new Date(morning.getTime() + 3_600_000)))).told).toBe(0)
     })
+
+    it("requests sent before the change get their doctor once — the agent's who still works, the clinic still there", async () => {
+      const OLD = "org-old-doctor-requests"
+      const made = {} as Record<"agent" | "gone" | "clinic" | "lost" | "fresh" | "picked" | "goneAgent" | "lostClinic" | "decided", string>
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: OLD, name: OLD, slug: OLD } })
+        made.agent = (await prisma.mtmAgent.create({ data: { organizationId: OLD, name: "Fictiva Köhnəagent", role: "AGENT" }, select: { id: true } })).id
+        made.gone = (await prisma.mtmAgent.create({ data: { organizationId: OLD, name: "Fictiva Gedən", role: "AGENT", status: "INACTIVE" }, select: { id: true } })).id
+        made.clinic = (await prisma.mtmCustomer.create({ data: { organizationId: OLD, name: "Fictiva Köhnə Klinika", objectType: "CLINIC" }, select: { id: true } })).id
+        made.lost = (await prisma.mtmCustomer.create({ data: { organizationId: OLD, name: "Fictiva Silinmiş Klinika", objectType: "CLINIC", deletedAt: new Date() }, select: { id: true } })).id
+        const old = (key: string, data: Record<string, unknown>) => prisma.mtmContactCreateRequest.create({
+          data: { organizationId: OLD, idempotencyKey: key, requestHash: key, requestedByAgentId: made.agent, clinicName: "Fictiva Təzə Yer", submittedAt: new Date("2026-12-06T08:00:00.000Z"), ...data } as never,
+          select: { id: true },
+        }).then((row) => row.id)
+        made.fresh = await old("old-1", { displayName: "Köhnə Sorğuzadə", specialtyName: "Terapevt" })
+        made.picked = await old("old-2", { displayName: "Seçilmiş Klinikova", requestedCustomerId: made.clinic, clinicName: "Fictiva Köhnə Klinika" })
+        made.goneAgent = await old("old-3", { displayName: "Gedənin Həkimi", requestedByAgentId: made.gone })
+        made.lostClinic = await old("old-4", { displayName: "Yoxa Çıxan", requestedCustomerId: made.lost })
+        made.decided = await old("old-5", { displayName: "Artıq Rədd", status: "REJECTED" })
+      })
+      const { startOldDoctorRequests } = await import("@/lib/mtm/doctor-pending-backfill")
+      const outcomeOf = (report: Awaited<ReturnType<typeof startOldDoctorRequests>>) =>
+        Object.fromEntries(report.requests.map((row) => [row.requestId, row.outcome]))
+
+      // Counting writes nothing.
+      const counted = await startOldDoctorRequests({ organizationId: OLD, apply: false, limit: 100 })
+      expect(counted.waiting).toBe(4)
+      expect(outcomeOf(counted)).toEqual({ [made.fresh]: "would_start", [made.picked]: "would_start", [made.goneAgent]: "agent_gone", [made.lostClinic]: "clinic_gone" })
+      expect(await bypass(() => prisma.mtmContact.count({ where: { organizationId: OLD } }))).toBe(0)
+
+      const written = await startOldDoctorRequests({ organizationId: OLD, apply: true, limit: 100 })
+      expect(written.outcomes).toMatchObject({ started: 2, agent_gone: 1, clinic_gone: 1 })
+      const doctors = await bypass(() => prisma.mtmContact.findMany({
+        where: { organizationId: OLD },
+        orderBy: { displayName: "asc" },
+        select: {
+          displayName: true, pendingRequestId: true, source: true,
+          workplaces: { select: { customer: { select: { name: true, pendingRequestId: true } } } },
+          agentAssignments: { select: { agentId: true, role: true } },
+        },
+      }))
+      expect(doctors).toEqual([
+        { displayName: "Köhnə Sorğuzadə", pendingRequestId: made.fresh, source: "FIELD_PENDING", workplaces: [{ customer: { name: "Fictiva Təzə Yer", pendingRequestId: made.fresh } }], agentAssignments: [{ agentId: made.agent, role: "PRIMARY" }] },
+        { displayName: "Seçilmiş Klinikova", pendingRequestId: made.picked, source: "FIELD_PENDING", workplaces: [{ customer: { name: "Fictiva Köhnə Klinika", pendingRequestId: null } }], agentAssignments: [{ agentId: made.agent, role: "PRIMARY" }] },
+      ])
+      // The agent sees the clinic of each, and the requests still wait for the manager.
+      expect(await bypass(() => prisma.mtmCustomerAgentAssignment.count({ where: { organizationId: OLD, agentId: made.agent, deletedAt: null } }))).toBe(2)
+      expect(await bypass(() => prisma.mtmContactCreateRequest.count({ where: { organizationId: OLD, status: "SUBMITTED" } }))).toBe(4)
+      expect(await bypass(() => prisma.mtmAuditLog.count({ where: { organizationId: OLD, action: "CONTACT_CREATE_REQUEST_STARTED" } }))).toBe(2)
+
+      // Again: nothing a second time.
+      const again = await startOldDoctorRequests({ organizationId: OLD, apply: true, limit: 100 })
+      expect(again.outcomes.started).toBe(0)
+      expect(again.waiting).toBe(2)
+      expect(await bypass(() => prisma.mtmContact.count({ where: { organizationId: OLD } }))).toBe(2)
+      // Another organization's requests are not touched.
+      expect(await bypass(() => prisma.mtmContact.count({ where: { organizationId: ORG, pendingRequestId: { in: [made.fresh, made.picked] } } }))).toBe(0)
+    })
   })
 
   // Prod, 2026-12-13, owner's screenshot of «Delete Permanently» on a tenant
