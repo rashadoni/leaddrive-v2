@@ -44,6 +44,26 @@
     "date": "2026-12-30",
     "what": "step",
     "step": 7
+   },
+   {
+    "date": "2026-12-30",
+    "what": "done",
+    "rule": "u2-B-905"
+   },
+   {
+    "date": "2026-12-30",
+    "what": "done",
+    "rule": "u2-B-906"
+   },
+   {
+    "date": "2026-12-30",
+    "what": "done",
+    "rule": "u2-B-907"
+   },
+   {
+    "date": "2026-12-30",
+    "what": "done",
+    "rule": "u2-B-908"
    }
   ],
   "steps_done": [

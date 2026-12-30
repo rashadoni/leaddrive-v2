@@ -5320,7 +5320,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "12f657e3cdd4eb6a2142f6b5265366d715bd2064ae546b8a1b929e0576965dff",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "12f657e3cdd4eb6a2142f6b5265366d715bd2064ae546b8a1b929e0576965dff",
+    "date": "2026-12-30",
+    "card": "047p",
+    "branch": "erp/047p-services-in-sale-and-receipt",
+    "kind": "tests",
+    "tests": [
+     "goods and services in one document, on a real Postgres u2-B-905: a sale takes goods and services together: the goods leave the warehouse with their cost, the service is income alone, the debt is one",
+     "goods and services in one document, on a real Postgres u2-B-905: services alone are sold without a warehouse; with goods among them it is asked for",
+     "services beside the goods u2-B-905: a sale takes both on one step; the sheet has two parts, the stock moves for the goods alone",
+     "services beside the goods u2-B-905: services alone need no warehouse; a new one is written on the spot with its price"
+    ],
+    "run_id": "52844747106",
+    "sha": "b2da531c64722579129eec676037c39270397a27"
+   }
   },
   {
    "id": "B-906",
@@ -5331,7 +5346,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54d50f25e85726079b2ef38f10c9fc98c2342e4fae748dd97d4d9f68422a37d1",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "54d50f25e85726079b2ef38f10c9fc98c2342e4fae748dd97d4d9f68422a37d1",
+    "date": "2026-12-30",
+    "card": "047p",
+    "branch": "erp/047p-services-in-sale-and-receipt",
+    "kind": "tests",
+    "tests": [
+     "goods and services in one document, on a real Postgres u2-B-906: a service beside the goods of a supplier goes to the account a person names, its VAT waits apart, and one invoice makes one debt",
+     "goods and services in one document, on a real Postgres u2-B-906: whoever does not read the books corrects the quantity, and the places of the services stay",
+     "services beside the goods u2-B-906, u2-B-907: a receipt asks where each service goes; into the price — it says who gets how much"
+    ],
+    "run_id": "52844747106",
+    "sha": "b2da531c64722579129eec676037c39270397a27"
+   }
   },
   {
    "id": "B-907",
@@ -5342,7 +5371,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b40284db1d7d694ffbc8c4f1b91493c11fb0e3c4972980f1905ca0d0d9d0bca2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b40284db1d7d694ffbc8c4f1b91493c11fb0e3c4972980f1905ca0d0d9d0bca2",
+    "date": "2026-12-30",
+    "card": "047p",
+    "branch": "erp/047p-services-in-sale-and-receipt",
+    "kind": "tests",
+    "tests": [
+     "goods and services in one document, on a real Postgres u2-B-907: «Malın qiymətinə» divides the service between the goods by what they cost, to the kopeck, and what is sold takes its share",
+     "goods and services in one document, on a real Postgres u2-B-907: with the VAT in the cost the goods take the whole of the service; its VAT, written off later, goes after it",
+     "goods and services in one document, on a real Postgres u2-B-907: customs of the same invoice are divided by the goods alone, with the delivery already in them",
+     "services beside the goods u2-B-906, u2-B-907: a receipt asks where each service goes; into the price — it says who gets how much"
+    ],
+    "run_id": "52844747106",
+    "sha": "b2da531c64722579129eec676037c39270397a27"
+   }
   },
   {
    "id": "B-908",
@@ -5353,7 +5397,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c2fc356e822136975ad23a4d04dd7d62ba7e8255d418755509d72a3d245365be",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c2fc356e822136975ad23a4d04dd7d62ba7e8255d418755509d72a3d245365be",
+    "date": "2026-12-30",
+    "card": "047p",
+    "branch": "erp/047p-services-in-sale-and-receipt",
+    "kind": "tests",
+    "tests": [
+     "goods and services in one document, on a real Postgres u2-B-908: what follows the invoice is of the goods: a return does not offer the service, a sale made from the receipt does not sell it"
+    ],
+    "run_id": "52844747106",
+    "sha": "b2da531c64722579129eec676037c39270397a27"
+   }
   },
   {
    "id": "B-501",
