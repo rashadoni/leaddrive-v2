@@ -273,6 +273,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
 
     // An off-balance account stands alone or with another of its kind.
     expect(brief(await moves((await byHand("2026-02-10", [{ debit: "007", credit: null, amount: "40" }])).id))).toEqual([["manual", "007", "", "40.00"]])
+    // The VAT of sales has an account of currency under it and is written to itself all the same, as every sale does.
+    expect(brief(await moves((await byHand("2026-02-10", [{ debit: "211.01", credit: "217.АВ", amount: "40.50" }])).id))).toEqual([["manual", "211.01", "217.АВ", "40.50"]])
     const wrong = async (one: Line) => { const answer = await send({ lines: [{ debit: "731.10", credit: "223.01", amount: "1" }, one] }); return [answer.status, answer.body.code, answer.body.line, answer.body.field, answer.body.problem] }
     expect(await wrong({ debit: "731.10", credit: null, amount: "1" })).toEqual([400, "LINE_PROBLEM", 2, "credit", "required"])
     expect(await wrong({ debit: "205", credit: "223.01", amount: "1" })).toEqual([400, "LINE_PROBLEM", 2, "debit", "group"])

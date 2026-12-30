@@ -78,7 +78,7 @@ export function AssetNewPage({ filter }: { filter?: ReactNode }) {
   const percent = percentOf(terms.percent)
   const sums = way === "owned" ? sumsProblem(said, wear) : null
   const ready = Boolean(data && on && percent && name.trim() && (way === "owned" ? !sums : offer && said && Number(said) > 0))
-  const plan = useMemo(() => (each && wear && percent && on && Number(each) > 0 && Number(wear) <= Number(each) ? { cost: each, opened: wear, starts: firstWear(on), terms: [{ from: firstWear(on), method: terms.method, percent }] } : null), [each, wear, percent, on, terms.method])
+  const plan = useMemo(() => (each && wear && percent && on && Number(each) > 0 && Number(wear) <= Number(each) ? { cost: each, opened: wear, starts: firstWear(on, way), terms: [{ from: firstWear(on, way), method: terms.method, percent }] } : null), [each, wear, percent, on, way, terms.method])
   const wrong = (field: "name" | "cost" | "worn") => tried && (field === "name" ? !name.trim() : sums?.field === field)
   const save = async () => {
     setTried(true)

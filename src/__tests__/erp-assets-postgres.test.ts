@@ -207,7 +207,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await wrote(id)).toEqual(["111.04 113.02.3.1 75000.00"])
     // The VAT of what is bought to work with waits on an account of its own.
     expect([await balance(x, "111.04", "2024-01-31"), await balance(x, "113.02.3.1", "2024-01-31"), await balance(x, "241.01", "2024-01-31")]).toEqual(["75000.00", "0.00", "13500.00"])
-    expect(await card(id)).toMatchObject({ name: "Çatdırılma maşını", cost: "75000.00", worn: "0.00", left: "75000.00", responsible: "Elçin", starts: "2024-02", accounts: { cost: "111.04", wear: "112.01.4", expense: "721.05" } })
+    expect(await card(id)).toMatchObject({ name: "Çatdırılma maşını", cost: "75000.00", worn: "0.00", left: "75000.00", responsible: "Elçin", starts: "2024-01", accounts: { cost: "111.04", wear: "112.01.4", expense: "721.05" } })
     expect((await home(x)).waiting).toBe(0)
     // There is no second one on the warehouse; a day before the cost is kept has no cost to give.
     expect(code(await take(x, { itemId: lorry, date: "2024-01-16" }))).toEqual([409, "NEGATIVE_STOCK"])
@@ -224,12 +224,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(new Set((await home(x)).assets.map((one) => one.number)).size).toBe(3)
   })
 
-  it("u2-B-644, u2-B-645: the closing of a month writes the wear — from the month after, by the program's arithmetic", async () => {
+  it("u2-B-644, u2-B-645: the closing of a month writes the wear — from the month it was bought in, by the program's arithmetic", async () => {
     const x = await firm(), lorry = await item("Yük maşını"), welder = await item("Qaynaq aparatı")
     await buy(x, lorry, "1", "75000", "2023-12-20").catch(() => null)
     await buy(x, welder, "1", "1000", "2024-09-05")
     const id = good<{ ids: string[] }>(await owned(x, { name: "Yük maşını", kind: "vehicle", percent: "25", cost: "75 000", date: "2023-12-31" })).ids[0]
-    const small = await taken(take(x, { itemId: welder, date: "2024-09-17", name: "Qaynaq aparatı", kind: "machine", place: "making", percent: "25" }))
+    const small = await taken(take(x, { itemId: welder, date: "2024-10-17", name: "Qaynaq aparatı", kind: "machine", place: "making", percent: "25" }))
     expect(await states(x, "2024-01")).toMatchObject({ wear: "none" })
     await close(x, "2024-12")
     expect(await wrote(await paperOf(x, "2024-01", "wear"))).toEqual(["721.05 112.01.4 1562.50"])

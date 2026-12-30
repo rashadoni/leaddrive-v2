@@ -54576,7 +54576,7 @@
         "changed": "Something has changed: close the month again."
       },
       "monthNone": "Nothing wears out this month",
-      "monthNoneText": "A thing wears out from the month after it was taken into the books.",
+      "monthNoneText": "A thing wears out from the month it was taken into the books.",
       "written": "In the books",
       "closeMonth": "Close {month}",
       "eachThing": "Each thing",
