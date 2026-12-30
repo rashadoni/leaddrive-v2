@@ -44,9 +44,13 @@ export function brandOfHost(host: string | null | undefined): Brand {
   return isStaffDriveHost(host) ? "staffdrive" : "leaddrive"
 }
 
-/** The company's own address: what its administrator is told and what its letters link to. */
+/**
+ * The company's own address, as its administrator is told it: leaddrive.app since 2026-12-30, open to every company.
+ * An installation with a domain of its own keeps that one. `<company>.leaddrivecrm.org` keeps answering.
+ */
 export function companyAddress(slug: string, brand: Brand): string {
-  return `https://${slug}.${brand === "staffdrive" ? STAFFDRIVE_DOMAIN : BASE_DOMAIN()}`
+  const base = BASE_DOMAIN()
+  return `https://${slug}.${brand === "staffdrive" ? STAFFDRIVE_DOMAIN : base === "leaddrivecrm.org" ? LEADDRIVE_APP_DOMAIN : base}`
 }
 
 /**

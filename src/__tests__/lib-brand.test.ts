@@ -32,7 +32,7 @@ describe("whose address it is", () => {
     // Asked about one domain, it answers about that one.
     expect(getOrgSubdomain("numune.staffdrive.app", "leaddrivecrm.org")).toBeNull()
     expect(companyAddress("numune", "staffdrive")).toBe("https://numune.staffdrive.app")
-    expect(companyAddress("numune", "leaddrive")).toBe("https://numune.leaddrivecrm.org")
+    expect(companyAddress("numune", "leaddrive")).toBe("https://numune.leaddrive.app")
   })
 })
 
