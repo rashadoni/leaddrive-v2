@@ -49,12 +49,38 @@ describe("the downloadable extension", () => {
     expect(manifest.host_permissions).toEqual([
       "https://new.e-taxes.gov.az/*",
       "https://*.leaddrivecrm.org/*",
+      "https://*.leaddrive.app/*",
     ])
     const scripts = manifest.content_scripts.map((s: { matches: string[]; js: string[] }) => [s.matches, s.js])
     expect(scripts).toEqual([
       [["https://new.e-taxes.gov.az/*"], ["core.js", "etaxes.js"]],
-      [["https://*.leaddrivecrm.org/*"], ["leaddrive.js"]],
+      [["https://*.leaddrivecrm.org/*", "https://*.leaddrive.app/*"], ["leaddrive.js"]],
     ])
+  })
+
+  it("carries invoices to the address the company works at, on either domain", async () => {
+    type Listener = (message: unknown, sender: unknown, reply: (answer: unknown) => void) => boolean
+    let listener: Listener | null = null
+    const stored: Record<string, unknown> = {}
+    const asked: string[] = []
+    const chrome = {
+      storage: { local: { get: async () => ({ ...stored }), set: async (values: object) => void Object.assign(stored, values), remove: async () => undefined } },
+      runtime: { onMessage: { addListener: (heard: Listener) => { listener = heard } } },
+      action: { onClicked: { addListener: () => undefined } },
+    }
+    const fetched = async (url: string) => { asked.push(new URL(url).origin); return { ok: true, status: 200, json: async () => ({}) } }
+    new Function("chrome", "fetch", readFileSync(path.join(EXT, "background.js"), "utf8"))(chrome, fetched)
+
+    const opens = (origin: string) => listener!({ type: "leaddrive-origin" }, { tab: {}, origin }, () => undefined)
+    const session = () => new Promise((resolve) => listener!({ type: "ld-session" }, { tab: {}, url: "https://new.e-taxes.gov.az/etaxes/" }, resolve))
+    const goesTo = async (origin: string) => { opens(origin); await session(); return asked.at(-1) }
+
+    expect(await goesTo("https://numune.leaddrivecrm.org")).toBe("https://numune.leaddrivecrm.org")
+    expect(await goesTo("https://numune.leaddrive.app")).toBe("https://numune.leaddrive.app")
+    // The website and look-alikes change nothing: the last program address stays.
+    for (const other of ["https://leaddrive.app", "https://www.leaddrive.app", "http://numune.leaddrive.app", "https://numune-leaddrive.app", "https://numune.leaddrive.app.example.com"]) {
+      expect(await goesTo(other), other).toBe("https://numune.leaddrive.app")
+    }
   })
 
   it("the portal's pass stays in the portal's tab", () => {
