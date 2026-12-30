@@ -267,7 +267,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([await wrote(whole.id), await batch(whole.id, cement)]).toEqual([["205.01 531.01 1239.00"], ["10.000", "1239.00"]])
     const usual = await done(post(x, "receipt", [{ itemId: cement, quantity: "10", price: "100" }, { itemId: carriage, price: "50", intoPrice: true }], "2026-10-06"))
     const paper = good<{ document: WriteoffCard }>(await call(writeoffs.POST(req(`${ACCOUNTING}/vat/writeoff`, "POST", { sourceId: usual.id, date: "2026-10-20T10:00:00", vatInCost: true, lines: [{ itemKind: "goods", vatAccount: "241.03", vatRate: "18", amount: "1000.00", vat: "180.00" }, { itemKind: "services", vatAccount: "241.04", vatRate: "18", amount: "50.00", vat: "9.00" }], post: true })))).document
-    expect([await wrote(paper.id), await batch(usual.id, cement)]).toEqual([["205.01 241.03 180.00", "205.01 241.04 9.00"], ["10.000", "1239.00"]])
+    expect([await wrote(paper.id!), await batch(usual.id, cement)]).toEqual([["205.01 241.03 180.00", "205.01 241.04 9.00"], ["10.000", "1239.00"]])
     expect(await differs(x, month)).toEqual([])
   })
 
