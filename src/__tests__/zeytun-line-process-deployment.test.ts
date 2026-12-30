@@ -103,16 +103,7 @@ describe("nginx sends the station to the line's process, the web app as backup",
     }
   })
 
-  it("the installer includes the snippet once, in the TLS block, and restores on a failed nginx -t", () => {
-    const installer = readFileSync(join(ROOT, "scripts/nginx-install-station-routes.sh"), "utf8")
-    expect(installer).toContain('INCLUDE_LINE="    include snippets/leaddrive-station-routes.conf;"')
-    expect(installer).toContain("!done && $0 == anchor")
-    const check = installer.indexOf('if ! "$NGINX" -t')
-    const reload = installer.indexOf("systemctl reload nginx")
-    expect(check).toBeGreaterThan(0)
-    expect(installer.slice(check, reload)).toContain("restore")
-    expect(reload).toBeGreaterThan(check)
-  })
+  // The installer of these two files is run on production's own sites in nginx-web-fallback.test.ts.
 })
 
 const hasTools =
