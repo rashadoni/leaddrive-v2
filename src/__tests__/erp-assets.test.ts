@@ -18,9 +18,10 @@ describe("the wear of a thing", () => {
     expect(standing(lorry, "2025-12")).toEqual({ worn: "32812.50", left: "42187.50" })
   })
 
-  it("u2-B-644: taken in September, it wears from October, and the next year begins from what is left", () => {
-    expect(firstWear("2024-09-17")).toBe("2024-10")
-    expect(firstWear("2024-12-31")).toBe("2025-01")
+  it("u2-B-644: bought in September, it wears from September; one that was there before the books — from the month after the day of the balances; the next year begins from what is left", () => {
+    expect(firstWear("2024-09-17", "warehouse")).toBe("2024-09")
+    expect(firstWear("2024-12-31", "warehouse")).toBe("2024-12")
+    expect(firstWear("2024-12-31", "owned")).toBe("2025-01")
     const welder = thing("1000.00", "25", "2024-10")
     expect(wearByMonths(welder, "2024-12").map((one) => one.amount)).toEqual(["20.83", "20.83", "20.84"])
     expect(wearOfMonth(welder, "2025-01")).toBe("19.53")

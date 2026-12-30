@@ -10,6 +10,7 @@ import {
   ASSET_ACCOUNTS, firstWear, LEAVE_ACCOUNT, percentOf, PLACE_ACCOUNTS, standing, sumOf, sumsProblem, WEAR_ARTICLE, wearOfMonth, yearsAhead,
   type AssetChange, type AssetInput, type AssetKind, type AssetLeave, type AssetPlace, type LeaveReason, type TermsInput, type WearMethod, type WearOf, type WearYear,
 } from "@/lib/erp/assets"
+import { monthBy } from "@/lib/erp/vat-offset"
 import { closedFor } from "@/lib/erp/change-ban-store"
 import { readChart } from "@/lib/erp/chart-store"
 import { layersAt, readCostFrom, type CostedLine } from "@/lib/erp/cost-store"
@@ -58,7 +59,7 @@ async function readThings(db: Db, orgId: string, where: { legalEntityId?: string
   })
 }
 const wearFrom = (thing: Thing): WearOf => ({
-  cost: money(thing.row.cost), opened: money(thing.row.openedWear), starts: firstWear(wallClock(thing.taken.date)), left: thing.left ? monthOf(thing.left.date) : null,
+  cost: money(thing.row.cost), opened: money(thing.row.openedWear), /* The month its first terms were written from: a thing taken in before the rule changed keeps its own. */ starts: monthOf(thing.terms[0].fromMonth), left: thing.left ? monthOf(thing.left.date) : null,
   terms: thing.terms.map((one) => ({ from: monthOf(one.fromMonth), method: one.method, percent: String(one.percent) })),
 })
 const termOn = (thing: Thing, month: string): TermRow => thing.terms.reduce((found, one) => (monthOf(one.fromMonth) <= month ? one : found), thing.terms[0])
@@ -161,7 +162,7 @@ export async function postAssetAgain(orgId: string, userId: string, documentId: 
 export async function moveOwnedThings(tx: Db, orgId: string, userId: string, legalEntityId: string, moment: string, now: string): Promise<void> {
   for (const thing of (await readThings(tx, orgId, { legalEntityId })).filter((one) => one.taken.operation === "owned" && wallClock(one.taken.date) !== moment)) {
     if (thing.left && wallClock(thing.left.date) <= moment) throw new ErpRefusal("ASSET_LEFT_EARLIER", 409, { name: thing.row.name })
-    const year = Number(moment.slice(0, 4)), starts = firstWear(moment)
+    const year = Number(moment.slice(0, 4)), starts = firstWear(moment, "owned")
     const number = thing.taken.date.getUTCFullYear() === year ? thing.taken.number : await nextNumber(tx, orgId, legalEntityId, ASSET_IN_KIND, year)
     await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: thing.row.id }, data: { date: asWallClock(moment), number, numberYear: year } })
     // The first terms stand from the first month of wear, wherever it goes; later ones that would fall before it go.
@@ -211,7 +212,7 @@ async function entityOf(orgId: string, asked?: string): Promise<{ entities: { id
 async function nextWear(orgId: string, legalEntityId: string, now: string, things: readonly Thing[]): Promise<string> {
   const last: { month: Date } | null = await prisma.erpMonthOperation.findFirst({ where: { organizationId: orgId, legalEntityId, operation: "wear", state: "done" }, select: { month: true }, orderBy: { month: "desc" } })
   const current = now.slice(0, 7), starts = things.map((one) => wearFrom(one).starts).sort()[0] ?? current
-  const after = last ? firstWear(`${monthOf(last.month)}-01`) : starts
+  const after = last ? monthBy(monthOf(last.month), 1) : starts
   return after < current ? after : current
 }
 const lineOf = (thing: Thing, written: bigint, month: string): AssetLine => {
@@ -334,7 +335,7 @@ export async function readWearMonth(orgId: string, asked: { legalEntityId?: stri
   const total = rows.reduce((sum, one) => sum + units(one.amount), 0n)
   const written = (await prisma.$queryRaw`
     SELECT f."documentId", SUM(f."amount")::text AS "amount" FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId" AND d."legalEntityId" = ${id}
-     WHERE f."organizationId" = ${orgId} AND f."kind" = 'asset.wear' AND f."date" >= ${first(month)} AND f."date" < ${first(firstWear(`${month}-01`))} GROUP BY 1 HAVING SUM(f."amount") <> 0`) as { documentId: string; amount: string }[]
+     WHERE f."organizationId" = ${orgId} AND f."kind" = 'asset.wear' AND f."date" >= ${first(month)} AND f."date" < ${first(monthBy(month, 1))} GROUP BY 1 HAVING SUM(f."amount") <> 0`) as { documentId: string; amount: string }[]
   const books = written.reduce((sum, one) => sum + units(one.amount), 0n)
   const operation: { documentId: string | null } | null = await prisma.erpMonthOperation.findFirst({ where: { organizationId: orgId, legalEntityId: id, month: first(month), operation: "wear", state: "done" }, select: { documentId: true } })
   return {
@@ -355,7 +356,7 @@ export async function readAssetSheet(orgId: string, asked: { legalEntityId?: str
            SUM(CASE WHEN f."kind" IN ('asset.taken', 'asset.opening') THEN f."amount" ELSE 0 END)::text AS "came", SUM(CASE WHEN f."kind" IN ('asset.wear', 'asset.openingWear') THEN f."amount" ELSE 0 END)::text AS "worn",
            SUM(CASE WHEN f."kind" IN ('asset.wearOff', 'asset.rest', 'asset.back') THEN f."amount" ELSE 0 END)::text AS "went", SUM(CASE WHEN f."kind" = 'asset.wearOff' THEN f."amount" ELSE 0 END)::text AS "wornOff"
       FROM "erp_facts" f JOIN "erp_documents" d ON d."organizationId" = f."organizationId" AND d."id" = f."documentId"
-     WHERE f."organizationId" = ${orgId} AND f."legalEntityId" = ${id} AND f."kind" LIKE 'asset.%' AND f."date" < ${first(firstWear(`${to}-01`))} GROUP BY 1, 2`) as { id: string; before: boolean; came: string; worn: string; went: string; wornOff: string }[]
+     WHERE f."organizationId" = ${orgId} AND f."legalEntityId" = ${id} AND f."kind" LIKE 'asset.%' AND f."date" < ${first(monthBy(to, 1))} GROUP BY 1, 2`) as { id: string; before: boolean; came: string; worn: string; went: string; wornOff: string }[]
   const names: { id: string; name: string }[] = await prisma.erpAsset.findMany({ where: { organizationId: orgId, legalEntityId: id }, select: { id: true, name: true } })
   const numbers: { id: string; number: string }[] = names.length ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: names.map((one) => one.id) } }, select: { id: true, number: true } }) : []
   type Sums = { cost: bigint; worn: bigint; came: bigint; add: bigint; went: bigint; off: bigint }
@@ -427,7 +428,7 @@ export async function takeAsset(orgId: string, userId: string, input: AssetInput
         const row: AssetRow = await tx.erpAsset.create({
           data: { organizationId: orgId, id: head.id, legalEntityId: input.legalEntityId, name: cards > 1 ? `${input.name} ${index + 1}` : input.name, kind: input.kind, responsible: input.responsible, itemId: input.source === "warehouse" ? input.itemId : null, quantity: String(each), cost, openedWear: worn, costAccount: accounts.cost, wearAccount: accounts.wear },
         })
-        await tx.erpAssetTerm.create({ data: { organizationId: orgId, assetId: head.id, fromMonth: first(firstWear(moment)), ...terms, authorId: userId } })
+        await tx.erpAssetTerm.create({ data: { organizationId: orgId, assetId: head.id, fromMonth: first(firstWear(moment, input.source)), ...terms, authorId: userId } })
         await bringTaken(tx, orgId, userId, { row, taken: head }, now)
         if (index === 0) await keepReceipt(tx, orgId, input.key, head.id, "post", head.postingNo)
         made.push(head.id)

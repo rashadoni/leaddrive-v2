@@ -119,7 +119,7 @@ describe("«Поставить на учёт»", () => {
     expect(one("asset-save")).toBeNull()
     await press("asset-offer-item-pack")
     expect([(one("asset-name") as HTMLInputElement).value, one("asset-kind-machine")!.getAttribute("aria-pressed")]).toEqual(["Qablaşdırma dəzgahı", "true"])
-    expect(text("asset-plan-month")).toBe("Ayda 53,33 ₼, 2027 yanvardan"); expect(text("year-2027")).toBe("2 560 ₼2027")
+    expect(text("asset-plan-month")).toBe("Ayda 53,33 ₼, 2026 dekabrdan"); expect(text("year-2027")).toBe("2 517 ₼2027")
     expect(text("asset-save")).toBe("Uçota al: 3 200 ₼")
     await press("asset-place-office"); await press("asset-save")
     const [[method, path, body]] = sent()
