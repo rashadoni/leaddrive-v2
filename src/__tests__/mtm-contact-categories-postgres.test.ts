@@ -3464,6 +3464,11 @@ pgDescribe("client categories on a real Postgres", () => {
       // After the merge above she is already his.
       expect(found.data.doctors).toEqual([expect.objectContaining({ id: ids.base, exact: true, mine: true, clinics: ["Fictiva Mərkəz Klinikası"] })])
       expect(found.data.doctors[0]).not.toHaveProperty("phone")
+      // Route Field 3.18.0 asks under /api/v1 (its call passes 1 as the version): the same answer there.
+      const { POST: similarV1 } = await import("@/app/api/v1/mtm/mobile/route-field/contact-create-requests/similar/route")
+      const askedV1 = await similarV1(send("POST", "/api/v1/mtm/mobile/route-field/contact-create-requests/similar", { displayName: "Gülnarə Bazova", specialtyName: "Nevroloq" }))
+      expect(askedV1.status).toBe(200)
+      expect((await askedV1.json()).data.doctors).toEqual(found.data.doctors)
       // A doctor of the base he does not have yet.
       const stranger = await bypass(() => prisma.mtmContact.create({ data: { organizationId: ORG, firstName: "Səbinə", lastName: "Özgəova", displayName: "Səbinə Özgəova", type: "DOCTOR" }, select: { id: true } }))
       // Named, but not like what he typed: refused.
