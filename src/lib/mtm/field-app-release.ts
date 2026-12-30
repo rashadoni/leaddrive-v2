@@ -32,7 +32,7 @@ export const FIELD_APP_STORE_URL = "https://play.google.com/store/apps/details?i
  */
 export const FIELD_APP_PLAY_RELEASE: { versionName: string; versionCode: number } | null = {
   versionName: "3.18.1",
-  versionCode: 2236,
+  versionCode: 2239,
 }
 
 export type FieldAppRelease = {
