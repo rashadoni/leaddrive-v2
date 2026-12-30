@@ -188,6 +188,10 @@ function stubServer() {
       gps: { recordedAt: new Date(Date.now() - 20 * 60_000).toISOString(), freshness: "ONLINE" },
     } })
     if (path === "/api/v1/mtm/contacts/views") return json({ success: true, data: { views: [] } })
+    // «Müştərilər rəqəmlərlə» asks the same address 250 ms later: answered with the list, it threw whenever the answer came before the test ended.
+    if (path === "/api/v1/mtm/contacts" && params.get("breakdown") === "1") {
+      return json({ success: true, data: { total: clients.length, specialties: [], agents: [], areas: [], without: { specialty: 0, agent: 0, area: 0 }, areasCapped: false } })
+    }
     if (path === "/api/v1/mtm/contacts") {
       const owner = params.get("ownerAgentId")
       const notOf = params.get("notAgentId")
@@ -784,6 +788,7 @@ describe("the Clients page after the explorer learned about sections", () => {
     expect(calls.some((call) => call.url.startsWith("/api/v1/mtm/contacts/views"))).toBe(true)
     expect(listCalls()[0].get("ownerAgentId")).toBeNull()
     expect(navigation.replace).toHaveBeenCalled()
+    await until(() => container.querySelector("[data-testid='mtm-contact-breakdown-total']") !== null, "the clients in figures")
   })
 })
 

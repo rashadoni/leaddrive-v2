@@ -398,7 +398,7 @@ describe("what the client sees at each address (src/lib/brand.ts)", () => {
   it("draws both menus of a client with sales and Personnel", async () => {
     await card({ plan: "enterprise", features: ["crm", "sales", "personnel"], modules: { crm: true, sales: true, personnel: true } })
     expect(shownAddresses()).toEqual(["leaddrive", "staffdrive"])
-    expect(link()).toBe("https://numune.leaddrivecrm.org")
+    expect(link()).toBe("https://numune.leaddrive.app")
     expect(menu()).toEqual(expect.arrayContaining(["Sales", "Personnel"]))
     await click(one("address", "staffdrive"))
     expect(link()).toBe("https://numune.staffdrive.app")
