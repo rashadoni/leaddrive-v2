@@ -747,13 +747,19 @@ describe.skipIf(!scratch)("e-qaimə on a real Postgres under row-level security"
       later(1)
       // One that was here only changed its status; an old one somebody loads now is no news; a cancelled one neither.
       await importPost(json("POST", "/api/finance/e-qaime/import", { own, invoices: [fresh("61"), fresh("62"), fresh("63", { issuedAt: "2026-01-10T06:00:00.000Z" }), fresh("64", { status: "cancelled" }), incoming({ status: "approved" })] }))
+      // The database stamps a row by the real clock, whatever this suite's is: each row gets the moment it has in the story.
+      const brought = { organizationId: ORG, portalId: { in: ["61", "62", "63", "64"] } }
+      await bypass(async () => {
+        await app.eQaimeInvoice.updateMany({ where: { organizationId: ORG }, data: { createdAt: new Date("2026-11-01T00:00:00Z") } })
+        expect((await app.eQaimeInvoice.updateMany({ where: brought, data: { createdAt: new Date() } })).count).toBe(4)
+      })
       expect((await tell({ step: "end", id: mine.id, outcome: "done" })).data).toEqual({ fresh: 2 })
       expect((await tell({ step: "end", id: mine.id, outcome: "done" })).data).toEqual({ fresh: 0 })
       expect((await bell("user-manager")).map((one) => one.title)).toEqual([expect.stringContaining("2")])
       expect(await bell("user-admin")).toEqual([])
       const now = await view()
       expect(now).toMatchObject({ state: "reading", last: { day: "2026-12-31", minute: 705 }, next: { day: "2026-12-31", minute: 720 }, ribbon: { marks: [{ at: 705, count: 2 }] } })
-      expect(now.fresh.length).toBeGreaterThanOrEqual(2)
+      expect(now.fresh.map((one: { minute: number }) => one.minute)).toEqual([706, 706, 706])
       expect((await tell({ step: "ask", ownVoen: OURS })).data).toMatchObject({ due: false, keep: true })
     })
 
