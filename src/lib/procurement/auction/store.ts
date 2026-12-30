@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email"
 import { formatDate } from "@/lib/format-date"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { buyerOf } from "@/lib/procurement/company"
+import { askForAuctionContract, contractStandings } from "@/lib/procurement/contracts"
 import { insertOrder } from "@/lib/procurement/create-order"
 import { inquiryLang } from "@/lib/procurement/inquiry/rules"
 import { InquiryRefusal, askSuppliers, linkOf, type AskedSupplier } from "@/lib/procurement/inquiry/store"
@@ -101,6 +102,7 @@ export async function changeAuction(orgId: string, userId: string, id: string, a
   logAudit(orgId, act.act, "procurement_auction", id, auctionNumber(done.auction.seq), { newValue: { reason, ...(act.act === "decide" ? { invite: act.inviteId } : {}) }, userId })
   const invites: Invite[] = await prisma.supplierInquiryInvite.findMany({ where: { organizationId: orgId, inquiryId: done.auction.inquiryId, declinedAt: null, ...(act.act === "decide" ? { id: { in: done.bidders } } : {}) } })
   await Promise.all(invites.map((invite) => writeAboutAuction(done.auction, invite, act.act === "cancel" ? "cancelled" : invite.id === done.auction.winnerInviteId ? "won" : "lost", { reason: act.act === "cancel" ? reason : null, actorId: userId })))
+  if (done.order) await askForAuctionContract(orgId, id)
   return done.order ? { order: done.order } : {}
 }
 
@@ -136,7 +138,7 @@ export async function readAuction(orgId: string, id: string, who: { write: boole
   const start = table.length ? Math.min(...table.map((one) => one.first)) : null, lang = inquiryLang(inquiry.lang)
   return {
     ...row, ...(who.sums ? {} : { best: null }), now: now.toISOString(), inquiryId: auction.inquiryId, stepPct: Number(auction.stepPct), extendMinutes: auction.extendMinutes, extended: auction.extended, saved: who.sums && start !== null ? Math.round((start - table[0].total) * 100) / 100 : null,
-    createdBy: person(auction.createdById), closedBy: person(auction.closedById), closedAt: auction.closedAt?.toISOString() ?? null, reason: auction.reason, order: order ? { id: order.id, number: procurementNumber("order", order.seq) } : null,
+    createdBy: person(auction.createdById), closedBy: person(auction.closedById), closedAt: auction.closedAt?.toISOString() ?? null, reason: auction.reason, order: order ? { id: order.id, number: procurementNumber("order", order.seq) } : null, contract: auction.orderId ? (await contractStandings(orgId, [`auction:${id}`])).get(`auction:${id}`) ?? null : null,
     items: items.map((one) => ({ name: one.name, quantity: Number(one.quantity), unit: one.unit })),
     suppliers: invites.map((one) => { const place = table.findIndex((own) => own.inviteId === one.id), own = table[place]; return { inviteId: one.id, supplierId: one.supplierId, name: nameOf(one.id), email: one.email, phone: one.phone, opened: one.openedAt !== null, declined: one.declinedAt !== null, link: who.write && who.sums ? linkOf(one.token, lang) : null, total: who.sums && own ? own.total : null, first: who.sums && own ? own.first : null, bids: own?.count ?? 0, place: own ? place + 1 : null, won: auction.winnerInviteId === one.id, block: blocks.get(one.supplierId) ?? null } }).sort((a, b) => (a.place ?? 999) - (b.place ?? 999)),
     history: who.sums ? bids.map((one) => ({ at: one.createdAt.toISOString(), total: Number(one.total), name: nameOf(one.inviteId) })) : [],

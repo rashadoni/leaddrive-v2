@@ -95,7 +95,7 @@ export function totalRows(
     { label: w.subtotal, amount: t.subtotal, bold: false },
     { label: w.vat, amount: t.vatAmount, bold: false },
     { label: totalLabel, amount: t.totalAmount, bold: true },
-  ]
+  ].filter((row) => row.label)
 }
 
 /** The next number of this kind in this contract: Əlavə №1, №2…; Akt №1, №2… */
@@ -257,6 +257,8 @@ export interface DocumentFacts {
   /** The invoice an act closes. */
   invoiceNumber: string | null
   vatRate: number
+  /** A purchase: the supplier's prices are named with every tax inside, so no VAT row stands under them. */
+  taxesInside?: boolean
 }
 
 export function docDate(date: Date): string {
@@ -265,7 +267,16 @@ export function docDate(date: Date): string {
 
 const vatPercent = (rate: number) => `${round2(rate * 100)}%`
 
+const TAXES_INSIDE: Record<DocLang, string> = {
+  az: "Qiymətlərə qanunvericiliklə nəzərdə tutulmuş bütün vergilər daxildir. Protokol müqavilənin ayrılmaz hissəsidir və Tərəflərin imzaladığı andan qüvvəyə minir.",
+  ru: "В цены включены все налоги, предусмотренные законодательством. Протокол является неотъемлемой частью договора и вступает в силу с момента подписания Сторонами.",
+  en: "Prices include every tax required by law. This protocol is an integral part of the agreement and enters into force when signed by the Parties.",
+}
 export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWords {
+  const words = plainWords(facts, lang)
+  return facts.taxesInside && facts.kind === "price_protocol" ? { ...words, closing: TAXES_INSIDE[lang], subtotal: "", vat: "" } : words
+}
+function plainWords(facts: DocumentFacts, lang: DocLang): DocumentWords {
   const d = docDate(facts.documentDate)
   const cd = docDate(facts.contractDate)
   const period = facts.validFrom || facts.validTo ? `${facts.validFrom ? docDate(facts.validFrom) : "…"} — ${facts.validTo ? docDate(facts.validTo) : "…"}` : ""

@@ -17,6 +17,8 @@ import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { supplierBlocks } from "@/lib/procurement/supplier-card/block"
 import { auctionHolds } from "@/lib/procurement/auction/running"
+import { askForTenderContracts, contractStandings, takeBackContracts, tenderKey, type ContractStanding } from "@/lib/procurement/contracts"
+import { readAskedQuestions, type Answers, type AskedQuestion } from "@/lib/procurement/questions"
 import { tenderLetter, type TenderLetterKind } from "./letter"
 import { awardProblem, isUnsealed, rankLot, stageNow, tenderNumber, tenderProblem, type AwardAsked, type LotRow, type TenderBid, type TenderCriterion, type TenderLot, type TenderStage } from "./rules"
 import { unsealOffer } from "./seal"
@@ -29,6 +31,7 @@ const DAY = 86_400_000
 const zoneOf = (settings: unknown) => organizationTimezone(settings) ?? "Asia/Baku"
 export const lotsOf = (tender: { lots: unknown }) => tender.lots as TenderLot[]
 export const criteriaOf = (tender: { criteria: unknown }) => tender.criteria as TenderCriterion[]
+export const askedOf = (tender: { questions: unknown }) => tender.questions as AskedQuestion[]
 export const tenderEvent = (tx: Tx | typeof prisma, tender: { id: string; organizationId: string }, kind: string, actorId: string | null, data?: Record<string, unknown>, at?: Date) =>
   tx.procurementTenderEvent.create({ data: { organizationId: tender.organizationId, tenderId: tender.id, kind, actorId, ...(data ? { data: data as Prisma.InputJsonValue } : {}), ...(at ? { createdAt: at } : {}) } })
 
@@ -38,12 +41,14 @@ export function tenderFrom(settings: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null
 }
 
-export interface NewTender { requestId: string; title: string; lots: TenderLot[]; criteria: TenderCriterion[]; pauseDays: number; suppliers: AskedSupplier[]; dueDay: string; message?: string | null; lang?: unknown }
+export interface NewTender { requestId: string; title: string; lots: TenderLot[]; criteria: TenderCriterion[]; questions?: unknown; pauseDays: number; suppliers: AskedSupplier[]; dueDay: string; message?: string | null; lang?: unknown }
 export async function createTender(orgId: string, userId: string, input: NewTender, now = new Date()): Promise<{ id: string; invited: number; emailed: number }> {
   const items: { id: string }[] = await prisma.purchaseRequestItem.findMany({ where: { organizationId: orgId, requestId: input.requestId }, select: { id: true } })
   if (!items.length) throw new InquiryRefusal("NOT_FOUND", 404)
   const problem = tenderProblem(input.lots, input.criteria, items.map((one) => one.id))
   if (problem) throw new InquiryRefusal(problem, 400)
+  const asked = readAskedQuestions(input.questions ?? [])
+  if (!asked) throw new InquiryRefusal("QUESTIONS", 400)
   if (input.suppliers.length < 2) throw new InquiryRefusal("TWO_SUPPLIERS", 400)
   const currency = await resolveOrgDefaultCurrency(orgId)
   let id = ""
@@ -52,7 +57,7 @@ export async function createTender(orgId: string, userId: string, input: NewTend
     if (auction) throw new InquiryRefusal("AUCTION_RUNS", 409)
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`procurement-tender:${orgId}`})::bigint)`
     const seq = ((await tx.procurementTender.aggregate({ where: { organizationId: orgId }, _max: { seq: true } }))._max.seq ?? 0) + 1
-    const tender = await tx.procurementTender.create({ data: { organizationId: orgId, inquiryId, requestId: input.requestId, seq, title: input.title.trim(), lots: input.lots as unknown as Prisma.InputJsonValue, criteria: input.criteria as unknown as Prisma.InputJsonValue, currency, pauseDays: input.pauseDays, createdById: userId, createdAt: now } })
+    const tender = await tx.procurementTender.create({ data: { organizationId: orgId, inquiryId, requestId: input.requestId, seq, title: input.title.trim(), lots: input.lots as unknown as Prisma.InputJsonValue, criteria: input.criteria as unknown as Prisma.InputJsonValue, questions: asked as unknown as Prisma.InputJsonValue, currency, pauseDays: input.pauseDays, createdById: userId, createdAt: now } })
     id = tender.id
     await tenderEvent(tx, tender, "created", userId, { suppliers: input.suppliers.length, dueAt: dueAt.toISOString() }, now)
   } } })
@@ -120,6 +125,8 @@ export async function changeTender(orgId: string, userId: string, id: string, ac
   const run = async (tx: Tx): Promise<{ orders?: string[] }> => {
     const { tender, dueAt, stage } = await held(tx, orgId, id, now)
     const note = (kind: string, data?: Record<string, unknown>) => tenderEvent(tx, tender, kind, userId, data, now)
+    // The contract the decision has asked for goes with it; one that people already work on does not.
+    const noContract = async (reason: string) => { if (stage === "decided" && !(await takeBackContracts(tx, orgId, "tender", id, { userId, reason, now }))) throw new InquiryRefusal("CONTRACT_GOES", 409) }
     switch (act.act) {
       case "extend": {
         at(stage, "collecting")
@@ -206,6 +213,7 @@ export async function changeTender(orgId: string, userId: string, id: string, ac
       case "withdraw": {
         at(stage, "decided")
         const reason = need(act.reason)
+        await noContract(reason)
         await tx.procurementTenderAward.deleteMany({ where: { tenderId: id, organizationId: orgId } })
         await tx.procurementTender.update({ where: { id }, data: { stage: "opened", decidedAt: null, decidedById: null, pauseUntil: null } })
         await note("withdrawn", { reason })
@@ -243,6 +251,7 @@ export async function changeTender(orgId: string, userId: string, id: string, ac
       case "cancel": {
         at(stage, "collecting", "waiting", "empty", "opened", "decided")
         const reason = need(act.reason)
+        await noContract(reason)
         await tx.procurementTenderAward.deleteMany({ where: { tenderId: id, organizationId: orgId } })
         await tx.supplierInquiry.updateMany({ where: { id: tender.inquiryId, status: "open" }, data: { status: "cancelled", closedAt: now } })
         await tx.procurementTender.update({ where: { id }, data: { stage: "cancelled", cancelledAt: now, cancelReason: reason, decidedAt: null, decidedById: null, pauseUntil: null } })
@@ -255,6 +264,8 @@ export async function changeTender(orgId: string, userId: string, id: string, ac
   const out = await prisma.$transaction(run, { timeout: 30_000 })
   if (act.act !== "stars") logAudit(orgId, "update", "procurement_tender", id, act.act, { newValue: act, userId })
   if (letters) await (letters as () => Promise<unknown>)()
+  // Without a pause the decision is final at once; with one the job asks when it is over (lib/procurement/contracts.ts).
+  if (act.act === "decide" || act.act === "order") await askForTenderContracts(orgId, id, now)
   return out
 }
 
@@ -290,13 +301,14 @@ export interface TenderCard {
   id: string; inquiryId: string; number: string; title: string; stage: TenderStage; dueAt: string; createdAt: string; createdBy: string | null; message: string | null; currency: string; pauseDays: number; pauseUntil: string | null; pauseOver: boolean
   openedAt: string | null; openedBy: string | null; decidedAt: string | null; decidedBy: string | null; cancelReason: string | null
   request: { id: string; number: string; title: string }
-  lots: { id: string; name: string; items: { id: string; name: string; quantity: number; unit: string | null }[]; rows: LotRow[]; award: { bidId: string | null; supplier: string | null; reason: string | null; order: { id: string; number: string } | null } | null }[]
+  lots: { id: string; name: string; items: { id: string; name: string; quantity: number; unit: string | null }[]; rows: LotRow[]; award: { bidId: string | null; supplier: string | null; reason: string | null; order: { id: string; number: string } | null; contract: ContractStanding | null } | null }[]
+  asked: AskedQuestion[]
   criteria: TenderCriterion[]
   invites: InquiryCard["invites"]
   questions: { id: string; question: string | null; answer: string | null; at: string }[]
   files: { id: string; name: string; size: number }[]
   /** Only after the opening. */
-  bids: { id: string; supplier: string; seal: string; sealedAt: string; times: number; currency: string; leadTimeDays: number | null; validUntil: string | null; terms: string | null; note: string | null; contactName: string | null; items: Offer["items"]; out: { reason: string; by: string | null } | null; files: { id: string; name: string; size: number }[]; stars: { criterionId: string; mine: number | null; average: number | null; people: number }[] }[]
+  bids: { id: string; supplier: string; seal: string; sealedAt: string; times: number; currency: string; leadTimeDays: number | null; validUntil: string | null; terms: string | null; note: string | null; contactName: string | null; items: Offer["items"]; answers: Answers; out: { reason: string; by: string | null } | null; files: { id: string; name: string; size: number }[]; stars: { criterionId: string; mine: number | null; average: number | null; people: number }[] }[]
   events: { id: string; kind: string; by: string | null; at: string; data: Record<string, unknown> | null }[]
 }
 type FileRow = { id: string; originalName: string; fileSize: number; inviteId: string | null }
@@ -321,16 +333,17 @@ export async function readTender(orgId: string, id: string, who: { userId: strin
     prisma.user.findMany({ where: { organizationId: orgId, id: { in: [...new Set([tender.createdById, tender.openedById, tender.decidedById, ...events.map((one) => one.actorId), ...bids.map((bid) => bid.outById)].filter((one): one is string => Boolean(one)))] } }, select: { id: true, name: true, email: true } }) as Promise<{ id: string; name: string | null; email: string }[]>,
     prisma.purchaseOrder.findMany({ where: { organizationId: orgId, id: { in: awards.flatMap((one) => one.orderId ?? []) } }, select: { id: true, seq: true } }) as Promise<{ id: string; seq: number }[]>,
   ])
+  const contracts = seen ? await contractStandings(orgId, bids.map((bid) => tenderKey(id, names.get(bid.inviteId)?.supplierId ?? ""))) : new Map<string, ContractStanding>()
   const person = (one: string | null) => { const found = people.find((row) => row.id === one); return found ? found.name || found.email : null }
   const lang = inquiryLang(inquiry.lang), iso = (value: Date | null) => value?.toISOString() ?? null, criteria = criteriaOf(tender)
   return {
     id, inquiryId: tender.inquiryId, number: tenderNumber(tender.seq), title: tender.title, stage, dueAt: inquiry.dueAt.toISOString(), createdAt: tender.createdAt.toISOString(), createdBy: person(tender.createdById), message: inquiry.message, currency: tender.currency, pauseDays: tender.pauseDays, pauseUntil: iso(tender.pauseUntil), pauseOver: tender.pauseUntil !== null && tender.pauseUntil.getTime() <= now.getTime(),
     openedAt: iso(tender.openedAt), openedBy: person(tender.openedById), decidedAt: iso(tender.decidedAt), decidedBy: person(tender.decidedById), cancelReason: tender.cancelReason,
-    request: { id: request.id, number: procurementNumber("request", request.seq), title: request.title }, criteria,
+    request: { id: request.id, number: procurementNumber("request", request.seq), title: request.title }, criteria, asked: askedOf(tender),
     lots: lotsOf(tender).map((lot) => {
       const award = awards.find((one) => one.lotId === lot.id), bid = bids.find((one) => one.id === award?.bidId), order = orders.find((one) => one.id === award?.orderId)
       return { id: lot.id, name: lot.name, rows: rows.get(lot.id) ?? [], items: lot.itemIds.flatMap((itemId) => { const item = request.items.find((one: { id: string }) => one.id === itemId); return item ? [{ id: item.id, name: item.name, quantity: Number(item.quantity), unit: item.unit }] : [] }),
-        award: award ? { bidId: award.bidId, supplier: bid ? names.get(bid.inviteId)?.name ?? "—" : null, reason: award.reason, order: order ? { id: order.id, number: procurementNumber("order", order.seq) } : null } : null }
+        award: award ? { bidId: award.bidId, supplier: bid ? names.get(bid.inviteId)?.name ?? "—" : null, reason: award.reason, order: order ? { id: order.id, number: procurementNumber("order", order.seq) } : null, contract: (bid && contracts.get(tenderKey(id, names.get(bid.inviteId)!.supplierId))) || null } : null }
     }),
     invites: invites.map((invite) => ({ id: invite.id, supplier: { id: invite.supplierId, name: names.get(invite.id)?.name ?? "—" }, state: inviteState(invite), email: invite.email, phone: invite.phone, declineReason: invite.declineReason, remindedAt: iso(invite.remindedAt), openedAt: iso(invite.openedAt), answeredAt: iso(invite.answeredAt), declinedAt: iso(invite.declinedAt), contactName: null, files: [],
       // Once an envelope lies here, whoever holds the link could put another in its place: it is the supplier's alone.
@@ -338,7 +351,7 @@ export async function readTender(orgId: string, id: string, who: { userId: strin
     questions: questions.map((one) => ({ id: one.id, question: one.question, answer: one.answer, at: one.askedAt.toISOString() })),
     files: files.filter((file) => !file.inviteId).map(fileCard),
     bids: bids.map((bid) => { const offer = bid.offer as unknown as Offer; return {
-      id: bid.id, supplier: names.get(bid.inviteId)?.name ?? "—", seal: bid.seal, sealedAt: bid.sealedAt.toISOString(), times: bid.times, currency: offer.currency, leadTimeDays: offer.leadTimeDays, validUntil: offer.validUntil, terms: offer.terms, note: offer.note, contactName: offer.contactName, items: offer.items,
+      id: bid.id, supplier: names.get(bid.inviteId)?.name ?? "—", seal: bid.seal, sealedAt: bid.sealedAt.toISOString(), times: bid.times, currency: offer.currency, leadTimeDays: offer.leadTimeDays, validUntil: offer.validUntil, terms: offer.terms, note: offer.note, contactName: offer.contactName, items: offer.items, answers: offer.answers ?? {},
       out: bid.outAt ? { reason: bid.outReason!, by: person(bid.outById) } : null, files: files.filter((file) => file.inviteId === bid.inviteId).map(fileCard),
       stars: criteria.filter((one) => one.kind === "people").map((one) => { const given = scores.filter((score) => score.bidId === bid.id && score.criterionId === one.id); return { criterionId: one.id, mine: given.find((score) => score.personId === who.userId)?.stars ?? null, average: given.length ? Math.round((given.reduce((all, score) => all + score.stars, 0) / given.length) * 10) / 10 : null, people: given.length } }),
     } }),

@@ -83,6 +83,7 @@ const entityUrls: Record<string, string> = {
   procurement_tender: "/procurement/tenders",
   procurement_supplier: "/procurement/suppliers",
   procurement_auction: "/procurement/auctions",
+  procurement_info: "/procurement/info",
   purchase_request: "/procurement/requests",
   production_order: "/manufacturing/orders",
   call_quality_dispute: "/voip/insights",
@@ -112,6 +113,7 @@ function getEntityUrl(type?: string, id?: string) {
   if (type === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
   if (type === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
   if (type === "production_stage") return "/manufacturing/my-work"
+  if (type === "contract_request") return "/contracts/request"
   if (!type || !id) return null
   const base = entityUrls[type]
   return base ? `${base}/${id}` : null

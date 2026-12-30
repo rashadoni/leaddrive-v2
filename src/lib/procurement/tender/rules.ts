@@ -3,6 +3,7 @@
  * routes count and decide by these functions. Price and time are counted by the program, the rest is judged by people in stars.
  */
 import type { Offer } from "@/lib/procurement/inquiry/rules"
+import type { AskedQuestion } from "@/lib/procurement/questions"
 
 export const TENDER_STAGES = ["collecting", "waiting", "empty", "opened", "decided", "done", "cancelled"] as const
 export type TenderStage = (typeof TENDER_STAGES)[number]
@@ -91,6 +92,8 @@ export interface TenderForSupplier {
   number: string; title: string; stage: TenderStage
   lots: { name: string; itemIds: string[] }[]
   criteria: { name: string; weight: number; kind: CriterionKind }[]
+  /** What every supplier answers in the envelope besides the price. */
+  asked: AskedQuestion[]
   questions: { id: string; question: string | null; answer: string | null; at: string; own: boolean }[]
   /** That an answer lies here, with the fingerprint of the letter; the prices are not shown to whoever holds the link. */
   sealed: { at: string; seal: string; times: number } | null

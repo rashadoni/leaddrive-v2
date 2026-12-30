@@ -149,6 +149,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   taskMentionNotice: [[notices.taskMentionNotice({ author: "Kamran", task: "TSK-7", words: "AC-12" }), ["Kamran", "TSK-7", "AC-12"]]],
   recurringTaskFailedNotice: [[notices.recurringTaskFailedNotice({ title: "AC-12" }), ["AC-12"]]],
   territoryCompanyNotice: [[notices.territoryCompanyNotice({ company: "Nur", territory: "R-1" }), ["Nur", "R-1"]]],
+  moduleContractNotice: [[notices.moduleContractNotice({ source: "TN-0001", party: "P-1", contract: "C-1" }), ["TN-0001", "P-1", "C-1"]], [notices.moduleContractNotice({ source: "TN-0001", party: "P-1", contract: null }), ["TN-0001", "P-1"]]],
   contractRequestNotice: [[notices.contractRequestNotice({ name: "F-1" }), ["F-1"]]],
   orderReturnNotice: [[notices.orderReturnNotice({ rma: "RMA-1", order: "O-1" }), ["RMA-1", "O-1"]]],
   orderShippedNotice: [[notices.orderShippedNotice({ order: "O-1" }), ["O-1"]]],

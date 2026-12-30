@@ -3,6 +3,7 @@
  * the lowest total by at least a step until the time is over; a new leader in the last minutes prolongs it. Pure: the card, the
  * supplier's page and the server count here.
  */
+import type { ContractStanding } from "@/lib/clm/contract-requests"
 import type { SupplierBlock } from "@/lib/procurement/supplier-card/rules"
 
 export type AuctionStage = "before" | "running" | "ended" | "empty" | "decided" | "cancelled"
@@ -64,7 +65,7 @@ export interface AuctionForSupplier {
 }
 export interface AuctionRow { id: string; number: string; title: string; stage: AuctionStage; startAt: string; endsAt: string; asked: number; bidders: number; best: number | null; currency: string; request: { id: string; number: string } }
 export interface AuctionCard extends AuctionRow {
-  now: string; inquiryId: string; stepPct: number; extendMinutes: number; extended: number; saved: number | null; createdBy: string | null; closedBy: string | null; closedAt: string | null; reason: string | null; order: { id: string; number: string } | null
+  now: string; inquiryId: string; stepPct: number; extendMinutes: number; extended: number; saved: number | null; createdBy: string | null; closedBy: string | null; closedAt: string | null; reason: string | null; order: { id: string; number: string } | null; contract: ContractStanding | null
   items: { name: string; quantity: number; unit: string | null }[]
   suppliers: { inviteId: string; supplierId: string; name: string; email: string | null; phone: string | null; opened: boolean; declined: boolean; link: string | null; total: number | null; first: number | null; bids: number; place: number | null; won: boolean; block: SupplierBlock | null }[]
   history: { at: string; total: number; name: string }[]

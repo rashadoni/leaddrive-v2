@@ -79,6 +79,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   company:        "core",
   ticket:         "tickets",
   contract:       "contracts",
+  contract_request: "contracts",
   campaign:       "campaigns",
   invoice:        "invoices",
   // An act of reconciliation a customer answered (src/lib/invoices/reconcile).
@@ -148,6 +149,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   procurement_tender: "procurement",
   procurement_supplier: "procurement",
   procurement_auction: "procurement",
+  procurement_info: "procurement",
   purchase_request: "purchase-requests",
   // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
   // worker's own list, where its two buttons are.
@@ -282,6 +284,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "ticket.comment",   entityType: "ticket" },
     { kind: "campaign.sent",    entityType: "campaign" },
     // CLM — Contract lifecycle events (Contracts Control section, gated by contracts module)
+    { kind: "contract.requested",          entityType: "contract" },
     { kind: "contract.approval_requested", entityType: "contract" },
     { kind: "contract.approved",           entityType: "contract" },
     { kind: "contract.signed",             entityType: "contract" },
@@ -370,6 +373,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.tender.question",         entityType: "procurement_tender" },
     { kind: "procurement.tender.pause_over",       entityType: "procurement_tender" },
     { kind: "procurement.auction.ended",           entityType: "procurement_auction" },
+    { kind: "procurement.info.answered",           entityType: "procurement_info" },
+    { kind: "procurement.info.ended",              entityType: "procurement_info" },
     { kind: "procurement.paper.sent",              entityType: "procurement_supplier" },
     { kind: "procurement.paper.expiring",          entityType: "procurement_supplier" },
     { kind: "procurement.supplier.confirmed",          entityType: "purchase_order" },

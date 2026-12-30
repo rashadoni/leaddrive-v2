@@ -207,6 +207,7 @@ export default function ContractDetailPage() {
   const tDocs = useTranslations("contractDocuments")
   const ts = useTranslations("contracts.simple")
   const tPack = useTranslations("contractPack")
+  const ti = useTranslations("contractInbox")
   const td = useTranslations("contractDeadlines")
   // «Сроки и обязательства»: what the section's line says while it is closed.
   const [deadlines, setDeadlines] = useState<DeadlinesSummary | null>(null)
@@ -814,7 +815,9 @@ export default function ContractDetailPage() {
   // Invoices are the Finance module's, the company card the CRM's (audit 2026-12-03, «договоры без других модулей»):
   // an organization with Contracts alone is not offered «Выставить счёт», money it never invoices, or a dead link.
   const orgModules = useOrgModules()
-  const canInvoice = isFinanceUser && orgModules.has("finance")
+  // By a contract of buying we pay: nothing is invoiced by it (src/lib/clm/contract-requests.ts).
+  const buying = contract?.side === "buy"
+  const canInvoice = isFinanceUser && orgModules.has("finance") && !buying
   const companyCardOpens = orgModules.has("crm") // the CRM's company and contact cards; else «Контрагенты»
 
   const fetchPos = async () => {
@@ -1464,7 +1467,7 @@ export default function ContractDetailPage() {
     canInvoice,
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
     deadline: deadlines?.urgent ?? null,
-    documents: chainSummary === null ? null : chainSummary.advance ? "advance" : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
+    documents: chainSummary === null ? null : buying ? "some" : chainSummary.advance ? "advance" : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
     hasText: Boolean(contract.renderedBody?.trim()),
     protocolToSign: Boolean(chainSummary?.protocolToSign),
     terminationOffer: Boolean(contract.terminationOffer),
@@ -1767,6 +1770,12 @@ export default function ContractDetailPage() {
                   was auto-spawned from an accepted Quote. Renders as a
                   small chip below the contract number so it's discoverable
                   without dominating the header. */}
+              {(buying || contract.origin) && !contract.spawnedFromQuoteId && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm" data-testid="contract-origin">
+                  {buying && <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-900 dark:bg-sky-500/20 dark:text-sky-200">{ti("side.buy")}</span>}
+                  {contract.origin?.href && <Link href={contract.origin.href} className="font-semibold text-orange-800 underline-offset-4 hover:underline dark:text-orange-300">{ti("from", { source: ti(`source.${contract.origin.source}` as never), number: contract.origin.number })}</Link>}
+                </p>
+              )}
               {contract.spawnedFromQuoteId && (
                 <Link
                   href={`/quotes/${contract.spawnedFromQuoteId}`}

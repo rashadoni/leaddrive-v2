@@ -14,6 +14,7 @@ const schema = z.object({
   requestId: id, title: z.string().trim().min(1).max(200), pauseDays: z.number().int().min(0).max(30),
   lots: z.array(z.object({ id, name: z.string().trim().min(1).max(120), itemIds: z.array(id).min(1).max(200) }).strict()).min(1).max(50),
   criteria: z.array(z.object({ id, kind: z.enum(["price", "lead", "people"]), name: z.string().trim().min(1).max(120), weight: z.number().int().min(1).max(100) }).strict()).min(1).max(8),
+  questions: z.array(z.object({ text: z.string().max(500), kind: z.enum(["yes_no", "text"]), must: z.boolean() }).strict()).max(30).optional(),
   suppliers: z.array(z.object({ supplierId: id, email: z.string().max(200).nullable().optional(), phone: z.string().max(60).nullable().optional() }).strict()).min(1).max(30),
   dueDay: z.string().max(10), message: z.string().max(2000).nullable().optional(), lang: z.enum(["az", "ru", "en"]).optional(),
 }).strict()

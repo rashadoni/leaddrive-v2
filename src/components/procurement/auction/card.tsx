@@ -11,6 +11,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { waDigits } from "@/components/procurement/request-card/invite-tile"
 import { TENDERS_ADDRESS, TenderRefusal } from "@/components/procurement/tender/parts"
 import { MoreActions } from "@/components/record-actions/record-actions"
+import { ContractLine } from "@/components/procurement/contract-line"
 import { Block, HERO, LIGHT, QUIET, sumText, useCardDays } from "@/components/record-card/look"
 import { Button } from "@/components/ui/button"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
@@ -99,6 +100,7 @@ function Live({ card, load, back, refusal }: { card: Answer; load: () => void; b
         ))}</ol>
       </Block>
       <div className="grid items-start gap-4 @[900px]:grid-cols-2">
+        {stage === "decided" && card.contract && <Block title={t("contract")}><ContractLine contract={card.contract} party={card.suppliers.find((one) => one.won)?.name ?? null} /></Block>}
         {card.history.length > 0 && <Block title={t("history")} testId="auction-history"><ol className="grid gap-2.5">{[...card.history].reverse().slice(0, 30).map((one, index) => <li key={index} className="flex items-baseline justify-between gap-3 border-l-2 pl-3"><span className="min-w-0"><b className="block leading-snug [overflow-wrap:anywhere]">{one.name}</b><span className="text-sm text-muted-foreground">{moment(one.at)}</span></span><b className="shrink-0 tabular-nums">{money(one.total)}</b></li>)}</ol></Block>}
         <Block title={t("what")}><ul className="divide-y">{card.items.map((one, index) => <li key={index} className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0"><span className="[overflow-wrap:anywhere]">{one.name}</span><b className="shrink-0 tabular-nums">{one.quantity} {one.unit ?? ""}</b></li>)}</ul></Block>
       </div>

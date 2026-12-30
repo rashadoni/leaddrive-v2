@@ -177,6 +177,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "procurement/orders/[id]": "pending",
   "procurement/budgets/[id]": "pending",
   "procurement/tenders/[id]": "pending",
+  "procurement/info/[id]": "pending",
   "procurement/suppliers/[id]": "pending",
   "procurement/auctions/[id]": "pending",
   "manufacturing/orders/[id]": "pending",

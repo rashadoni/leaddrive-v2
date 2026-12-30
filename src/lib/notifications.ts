@@ -83,6 +83,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "company": return `/companies/${entityId}`
     case "deal":    return `/deals/${entityId}`
     case "ticket":   return `/tickets/${entityId}`
+    case "contract_request": return "/contracts/request"
     case "contract": return `/contracts/${entityId}`
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
@@ -104,6 +105,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "phone_order":      return `/orders/${entityId}`
     case "procurement_tender": return `/procurement/tenders/${entityId}`
     case "procurement_auction": return `/procurement/auctions/${entityId}`
+    case "procurement_info": return `/procurement/info/${entityId}`
     case "procurement_supplier": return `/procurement/suppliers/${entityId}`
     case "purchase_order":   return `/procurement/orders/${entityId}`
     case "purchase_request": return `/procurement/requests/${entityId}`

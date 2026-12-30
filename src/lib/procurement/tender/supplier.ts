@@ -6,7 +6,7 @@ import type { AnswerOutcome, Invite } from "@/lib/procurement/inquiry/supplier-p
 import { notifyProcurement } from "@/lib/procurement/notify"
 import { isUnsealed, stageNow, tenderNumber, type TenderForSupplier } from "./rules"
 import { sealOffer } from "./seal"
-import { criteriaOf, lotsOf, tenderEvent, writeToAll } from "./store"
+import { askedOf, criteriaOf, lotsOf, tenderEvent, writeToAll } from "./store"
 
 const MAX_QUESTIONS = 10
 type Tx = Prisma.TransactionClient
@@ -74,7 +74,7 @@ export async function tenderForSupplier(invite: Invite, now: Date): Promise<{ vi
   return {
     offer: bid && isUnsealed(stage) ? (bid.offer as unknown as Offer) : null,
     view: {
-      number: tenderNumber(tender.seq), title: tender.title, stage, lots: lotsOf(tender).map((lot) => ({ name: lot.name, itemIds: lot.itemIds })), criteria: criteriaOf(tender).map(({ name, weight, kind }) => ({ name, weight, kind })),
+      number: tenderNumber(tender.seq), title: tender.title, stage, lots: lotsOf(tender).map((lot) => ({ name: lot.name, itemIds: lot.itemIds })), criteria: criteriaOf(tender).map(({ name, weight, kind }) => ({ name, weight, kind })), asked: askedOf(tender),
       questions: questions.map((one) => ({ id: one.id, question: one.question, answer: one.answer, at: one.askedAt.toISOString(), own: one.inviteId === invite.id })),
       sealed: bid ? { at: bid.sealedAt.toISOString(), seal: bid.seal, times: bid.times } : null,
       result: bid && decided ? (won.length ? "won" : "lost") : null, wonLots: won.map((one) => lotsOf(tender).find((lot) => lot.id === one.lotId)!.name),

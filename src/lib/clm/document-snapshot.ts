@@ -36,6 +36,7 @@ export type DocumentSnapshotV1 = {
   counterparty: { name: string; director: string | null }
   invoiceNumber: string | null
   vatRate: number
+  taxesInside?: true
 }
 
 const iso = (date: Date) => date.toISOString()
@@ -56,6 +57,7 @@ export function documentSnapshot(facts: DocumentFacts): DocumentSnapshotV1 {
     counterparty: { name: facts.counterparty.name, director: facts.counterparty.director },
     invoiceNumber: facts.invoiceNumber,
     vatRate: facts.vatRate,
+    ...(facts.taxesInside ? { taxesInside: true as const } : {}),
   }
 }
 
@@ -109,6 +111,7 @@ export function readDocumentSnapshot(value: unknown): DocumentFacts | null {
     counterparty,
     invoiceNumber: value.invoiceNumber,
     vatRate: value.vatRate,
+    ...(value.taxesInside === true ? { taxesInside: true } : {}),
   }
 }
 

@@ -1,4 +1,52 @@
 {
+  "contractInbox": {
+    "title": "Bölmələrdən gələn müqavilələr",
+    "text": "Tender, auksion, sifariş və ya təklif müqavilə istəyəndə bura düşür. Rekvizitlər tamdırsa, qaralama özü yaranır.",
+    "waiting": "Sizi gözləyir",
+    "made": "Cavablandırılıb",
+    "dropped": "Lazım deyil",
+    "none": "Hələ heç bir bölmə müqavilə istəməyib.",
+    "failed": "Sorğular açılmadı.",
+    "again": "Yenidən",
+    "lacks": "Çatmır",
+    "ready": "Hər şey yerindədir, qaralama yaradılmayıb.",
+    "fill": "Doldur və yarat",
+    "retry": "Yenidən yoxla",
+    "drop": "Müqavilə lazım deyil",
+    "dropWhy": "Səbəb",
+    "dropYes": "Təsdiqlə",
+    "no": "Bağla",
+    "madeNow": "Müqavilənin qaralaması yarandı",
+    "stillLacks": "Hələ çatmır",
+    "open": "Müqaviləni aç",
+    "strip": "{count, plural, one {# bölmə sorğusu müqavilə gözləyir} other {# bölmə sorğusu müqavilə gözləyir}}",
+    "look": "Bax",
+    "from": "{source} {number}",
+    "done": "Bu sorğunun müqaviləsi artıq var.",
+    "side": {
+      "buy": "Satınalma müqaviləsi",
+      "sell": "Satış müqaviləsi"
+    },
+    "source": {
+      "tender": "Tender",
+      "auction": "Auksion",
+      "order": "Sifariş",
+      "quote": "Kommersiya təklifi"
+    },
+    "lack": {
+      "our_name": "bizim ad",
+      "our_voen": "bizim VÖEN",
+      "our_represented": "bizim tərəfdən imzalayan",
+      "our_intro": "bizim rekvizitlər",
+      "counterparty_name": "şirkətin kartı",
+      "counterparty_voen": "{party}: VÖEN",
+      "counterparty_represented": "{party}: direktor",
+      "counterparty_intro": "{party}: rekvizitlər",
+      "counterparty_email": "{party}: e-poçt",
+      "other": "şablonun sualı"
+    },
+    "fillOur": "Rekvizitlərimiz"
+  },
   "reportSteps": {
     "called": {
       "assignedTo": "Məsul şəxs",
@@ -522,6 +570,7 @@
     "saved": "Saxlanıldı"
   },
   "navDesc": {
+    "procurementInfo": "Almazdan əvvəl təchizatçılara suallar",
     "warehouseStockReport": "Seçilmiş günə hansı anbarda nə var",
     "warehouseTurnoverReport": "Dövr ərzində nə gəlib, nə gedib, nə qalıb",
     "warehouseNegativeReport": "Qalığı sıfırdan aşağı düşən mallar",
@@ -1039,6 +1088,7 @@
     }
   },
   "nav": {
+    "procurementInfo": "Məlumat sorğuları",
     "warehouseStockReport": "Malların qalıqları",
     "warehouseTurnoverReport": "Anbarlarda mallar üzrə cədvəl",
     "warehouseNegativeReport": "Mənfi qalıqların nəzarəti",
@@ -35806,6 +35856,9 @@
       "Warehouse": "Sifariş veriləsi mal"
     },
     "kinds": {
+      "procurement_info_ended": "Məlumat sorğusu bitdi",
+      "procurement_info_answered": "Məlumat sorğusuna cavab gəldi",
+      "contract_requested": "Başqa bölmə müqavilə istəyir",
       "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
       "social_weekly_report": "Brendlər haqqında həftəlik hesabat hazırdır",
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
@@ -43505,6 +43558,146 @@
     "memoryForgetFailed": "Yaddaşı silmək alınmadı. Bir az sonra yenidən cəhd edin."
   },
   "procurement": {
+    "askFirst": {
+      "name": "Əvvəlcə sual ver",
+      "text": "Qiymətdən əvvəl kimin nə edə bildiyini öyrən"
+    },
+    "info": {
+      "title": "Məlumat sorğuları",
+      "about": "Almazdan əvvəl təchizatçılara sual verin: qiymətsiz, tələsmədən",
+      "new": "Yeni sorğu",
+      "failed": "Açılmadı.",
+      "missing": "Belə sorğu yoxdur.",
+      "again": "Yenidən",
+      "no": "Bağla",
+      "first": {
+        "title": "Kimin nə edə bildiyini əvvəlcədən öyrənin",
+        "text": "Nə alacağınızı hələ dəqiq bilmirsiniz? Bir neçə sual göndərin. Cavablar yan-yana duracaq, uyğun gələnlərlə birbaşa tender keçirəcəksiniz.",
+        "ask": {
+          "name": "Soruşun",
+          "text": "Sualları seçin, təchizatçıları qeyd edin"
+        },
+        "read": {
+          "name": "Oxuyun",
+          "text": "Hər sualın altında hamının cavabı"
+        },
+        "next": {
+          "name": "Davam edin",
+          "text": "Uyğun gələnlərlə tender keçirin"
+        }
+      },
+      "shelf": {
+        "open": "Cavab gözlənilir",
+        "ended": "Bitib"
+      },
+      "state": {
+        "open": "Gedir",
+        "ended": "Bitib"
+      },
+      "questionsCount": "{count, plural, one {# sual} other {# sual}}",
+      "until": "Son tarix: {when}",
+      "fitsCount": "{count, plural, one {# təchizatçı uyğundur} other {# təchizatçı uyğundur}}",
+      "toChoose": "Kim uyğundur? Seçin",
+      "answered": "{all} təchizatçıdan {count} cavab verib",
+      "hero": {
+        "open": "Cavab gözləyirik",
+        "all": "Hamı cavab verdi",
+        "ended": "Cavablar yığıldı",
+        "nobody": "Heç kim cavab vermədi"
+      },
+      "heroText": {
+        "open": "Son tarix: {when}. Susana özümüz xatırladırıq.",
+        "all": "Oxuyun, uyğun gələnləri qeyd edin.",
+        "ended": "Oxuyun, uyğun gələnləri qeyd edin və tenderə keçin.",
+        "nobody": "Vaxtı uzadın və ya zəng edin: bəlkə məktubu görməyiblər."
+      },
+      "act": {
+        "tender": "{count, plural, one {# təchizatçı ilə tender keçir} other {# təchizatçı ilə tender keçir}}",
+        "extend": "Vaxtı uzat",
+        "add": "Təchizatçı əlavə et"
+      },
+      "done": {
+        "extend": "Vaxt uzadıldı",
+        "add": "Məktublar göndərildi"
+      },
+      "addYes": "Göndər",
+      "answers": "Cavablar",
+      "who": "Kim uyğundur?",
+      "whoText": "Qeyd etdikləriniz tenderə çağırılacaq",
+      "fits": "Uyğundur",
+      "fitsNot": "Uyğun deyil",
+      "said": "Nə cavab verdilər?",
+      "aboutTitle": "Nə yazmışıq?",
+      "asked": "Kimdən soruşmuşuq?",
+      "whatsapp": "Salam! «{title}» üzrə sizə bir neçə sualımız var. Son tarix: {day}. Cavab üçün link: {link}",
+      "form": {
+        "title": "Təchizatçılara sual verin",
+        "step": {
+          "what": "Nə soruşuruq",
+          "whom": "Kimdən və nə vaxt",
+          "check": "Yoxla"
+        },
+        "name": "Mövzu nədir?",
+        "nameHint": "Məsələn: ofis üçün kondisionerlər",
+        "about": "Bir-iki söz (vacib deyil)",
+        "aboutHint": "Nə planlaşdırırsınız, harada, təxminən nə qədər",
+        "questions": "Suallar",
+        "until": "Cavabı nə vaxtadək gözləyək?",
+        "needTitle": "Mövzunu yazın.",
+        "needQuestion": "Heç olmasa bir sual seçin.",
+        "needSupplier": "Heç olmasa bir təchizatçı seçin.",
+        "send": "Göndər",
+        "say": {
+          "mail": "Məktub gedəcək: {count}{hand, plural, =0 {} other {, linki özünüz göndərəcəksiniz: #}}",
+          "questions": "{count, plural, one {# sual} other {# sual}}, cavab {day} gününün sonunadək",
+          "noPrice": "Qiymət soruşulmur"
+        }
+      },
+      "refused": {
+        "QUESTIONS": "Sualları yoxlayın: hər biri fərqli olmalıdır.",
+        "DUE_PASSED": "Bu gün və ya sonrakı günü seçin.",
+        "DUE_EARLIER": "Yeni tarix indikindən sonra olmalıdır.",
+        "ALREADY_ASKED": "Seçdiklərinizdən artıq soruşulub."
+      }
+    },
+    "contract": {
+      "title": "Müqavilə",
+      "none": "Bu sifarişin müqaviləsi yoxdur",
+      "make": "Müqavilə hazırla",
+      "waits": "Müqavilə rekvizit gözləyir",
+      "lacks": "Çatmır",
+      "look": "Baxın və yaradın",
+      "dropped": "Müqavilə lazım deyil",
+      "failed": "Alınmadı. Yenidən cəhd edin."
+    },
+    "questions": {
+      "pick": "Hazır suallardan seçin",
+      "own": "Öz sualınız",
+      "ownHint": "Məsələn: nasazlıq olsa, neçə saata gəlirsiniz?",
+      "add": "Əlavə et",
+      "must": "Cavab vacibdir",
+      "remove": "«{text}» sualını sil",
+      "kind": {
+        "text": "Sözlə cavab",
+        "yes_no": "Bəli / Xeyr"
+      },
+      "yes": "Bəli",
+      "no": "Xeyr",
+      "silent": "Cavab yoxdur",
+      "nobody": "Hələ cavab yoxdur.",
+      "yesOf": "«Bəli» deyən: {all} təchizatçıdan {yes}",
+      "ready": {
+        "warranty": "Zəmanət verirsiniz?",
+        "delivery": "Çatdırılma qiymətə daxildir?",
+        "dealer": "Rəsmi distribütorsunuz?",
+        "vat": "ƏDV ödəyicisiniz?",
+        "service": "Öz servisiniz var?",
+        "maker": "İstehsalçı və ölkə hansıdır?",
+        "start": "Nə vaxt başlaya bilərsiniz?",
+        "minimum": "Ən az sifariş nə qədərdir?",
+        "similar": "Oxşar işi kimə görmüsünüz?"
+      }
+    },
     "suppliers": {
       "title": "Təchizatçılar",
       "subtitle": "Alış etdiyiniz şirkətlər. Onlar müştərilərinizdən ayrı saxlanılır.",
@@ -44176,6 +44369,7 @@
       "empty": "Bu dövrdə təchizatçı sifarişi yoxdur."
     },
     "inquiry": {
+      "stateSaid": "Cavab verib",
       "title": "Qiymət sorğusu",
       "firstText": "Təchizatçılar qiyməti özləri yazsınlar: hərəsinə öz linki gedir, qeydiyyat lazım deyil. Yazdıqları burada yan-yana görünür.",
       "first": {
@@ -44626,6 +44820,8 @@
       }
     },
     "tenders": {
+      "asksSealed": "Cavablar qiymətlə birlikdə zərfdədir, açılanda görünəcək.",
+      "asks": "Təchizatçılara suallarımız",
       "title": "Tenderlər",
       "about": "Təchizatçılar qiyməti qapalı zərfdə göndərir",
       "new": "Yeni tender",
@@ -44826,6 +45022,8 @@
         "cancelled": "Tender ləğv edildi"
       },
       "refused": {
+        "CONTRACT_GOES": "Bu qərarın müqaviləsi artıq işdədir. Əvvəlcə onu «Müqavilələr»də ləğv edin.",
+        "QUESTIONS": "Sualları yoxlayın: hər biri fərqli olmalıdır.",
         "REASON_NEEDED": "Səbəbi yazın.",
         "STAGE": "Tender artıq başqa mərhələdədir. Səhifəni yeniləyin.",
         "DUE_EARLIER": "Yeni tarix indikindən sonra olmalıdır.",
@@ -44853,6 +45051,7 @@
         "SUPPLIER_NOT_APPROVED": "Qalib hələ təsdiqlənməyib. Əvvəl kartında təsdiqləyin."
       },
       "form": {
+        "askText": "Qiymətdən başqa nə bilmək istəyirsiniz? Cavablar zərfin içində gəlir və açılandan sonra yan-yana görünür. Sual vacib deyil.",
         "title": "Yeni tender",
         "pick": "Nə alırıq?",
         "pickText": "Tender satınalma sorğusundan yaranır: mallar və miqdar oradan gəlir.",
@@ -44880,6 +45079,7 @@
         "messageHint": "Çatdırılma yeri, zəmanət, nümunə tələbi…",
         "send": "Tenderi elan et",
         "step": {
+          "ask": "Nə soruşuruq",
           "what": "Nə",
           "how": "Necə seçirik",
           "whom": "Kim və nə vaxt",
@@ -44924,6 +45124,8 @@
           "people": "Ulduzları siz verirsiniz"
         },
         "say": {
+          "noQuestions": "Əlavə sual yoxdur",
+          "questions": "{count, plural, one {# suala} other {# suala}} cavab veriləcək",
           "mail": "{hand, plural, =0 {{count} məktub indi gedəcək} other {{count} məktub indi gedəcək, # link sizdə qalacaq}}",
           "sealed": "{day} gününün sonunadək qiymətləri heç kim görməyəcək",
           "lots": "{count, plural, =1 {Bir qalib olacaq} other {# hissə: hər birinin öz qalibi}}",
@@ -45170,6 +45372,7 @@
       }
     },
     "auctions": {
+      "contract": "Müqavilə",
       "back": "Tenderlər",
       "missing": "Bu auksion tapılmadı.",
       "failed": "Auksion açılmadı.",
@@ -56237,6 +56440,7 @@
     "openPage": "«Bizim rekvizitlər» səhifəsində"
   },
   "contractWizard": {
+    "errRequestDone": "Bu sorğunun müqaviləsi artıq var.",
     "lookupCheck": "Doldur və yoxla",
     "lookupCheckHint": "Şirkəti vergi orqanının açıq reyestrində tapır — ad, hüquqi ünvan, direktor — və yoxlayır: fəaliyyət, ƏDV, riskli siyahı, 12 ayda dəyişikliklər, vergi borcu. Şirkət artıq CRM-dədirsə, bank rekvizitləri də gələcək.",
     "signerMade": "İmzalayan — {name}",

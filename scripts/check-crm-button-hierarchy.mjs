@@ -16,6 +16,8 @@ const publicSurfaces = [
   'src/components/procurement/supplier/supplier-offer.tsx',
   'src/components/procurement/supplier/supplier-order.tsx',
   'src/components/procurement/supplier/supplier-papers.tsx',
+  'src/components/procurement/supplier/supplier-info.tsx',
+  'src/components/procurement/supplier/asked-form.tsx',
   'src/components/procurement/supplier/auction-room.tsx',
   'src/components/procurement/supplier/kit.tsx',
   'src/components/procurement/supplier/tender-parts.tsx',

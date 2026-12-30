@@ -10,6 +10,8 @@ import { ArrowLeft, Check, Download, Loader2, Mail, Paperclip, Pencil, Phone, Ro
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { FILE_MAX_BYTES, OFFER_CURRENCIES, typedPrice, type InquiryLang, type SupplierOfferView } from "@/lib/procurement/inquiry/rules"
+import type { Answers } from "@/lib/procurement/questions"
+import { AskedForm, AskedSummary, firstLacking, pointAt } from "./asked-form"
 import { AuctionRoom } from "./auction-room"
 import { WORDS } from "./offer-words"
 import { TenderQuestions, TenderRules } from "./tender-parts"
@@ -18,8 +20,8 @@ import { Card, Choice, HERO, INPUT, LINK, MAIN, PAGE, PLAIN, Picture, Problem, c
 
 type Load = { state: "loading" } | { state: "invalid" } | { state: "failed" } | { state: "ok"; view: SupplierOfferView }
 interface Line { price: string; quantity: string; none: boolean; note: string; open: "" | "quantity" | "note" }
-interface Draft { lines: Record<string, Line>; currency: string; lead: string; pay: string; valid: string; name: string; note: string }
-type Wrong = { code: keyof (typeof WORDS)["az"]["refused"] | "STAFF"; itemId?: string }
+interface Draft { lines: Record<string, Line>; currency: string; lead: string; pay: string; valid: string; name: string; note: string; answers: Answers }
+type Wrong = { code: keyof (typeof WORDS)["az"]["refused"] | "STAFF" | "ANSWER"; itemId?: string }
 
 const LANGS: InquiryLang[] = ["az", "ru", "en"]
 const shift = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
@@ -28,7 +30,7 @@ const draftOf = (view: SupplierOfferView): Draft => ({
     const given = view.answer?.items.find((one) => one.requestItemId === item.id)
     return [item.id, { price: given ? String(given.unitPrice) : "", quantity: String(given?.quantity ?? item.quantity), none: Boolean(view.answer && !given), note: given?.note ?? "", open: "" as const }]
   })),
-  currency: view.currency, lead: view.answer?.leadTimeDays?.toString() ?? "", pay: view.answer?.terms ?? "", valid: view.answer?.validUntil ?? "", name: view.answer?.contactName ?? "", note: view.answer?.note ?? "",
+  currency: view.currency, lead: view.answer?.leadTimeDays?.toString() ?? "", pay: view.answer?.terms ?? "", valid: view.answer?.validUntil ?? "", name: view.answer?.contactName ?? "", note: view.answer?.note ?? "", answers: view.answer?.answers ?? {},
 })
 
 export function SupplierOffer({ token, initialLang }: { token: string; initialLang: InquiryLang | null }) {
@@ -81,7 +83,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     if (wrong?.itemId === id) setWrong(null)
     change({ lines: { ...draft.lines, [id]: { ...draft.lines[id], ...part } } })
   }
-  const why = (code: Wrong["code"]) => (code === "STAFF" ? tw.STAFF : w.refused[code])
+  const why = (code: Wrong["code"]) => (code === "STAFF" ? tw.STAFF : code === "ANSWER" ? "" : w.refused[code])
   const day = useCallback((value: string) => formatDate(new Date(`${value.slice(0, 10)}T12:00:00Z`), lang, { day: "numeric", month: "long", timeZone: "UTC" }), [lang])
 
   const sums = useMemo(() => {
@@ -98,6 +100,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
 
   const point = (problem: Wrong) => {
     setWrong(problem)
+    if (problem.code === "ANSWER") { pointAt(problem.itemId!); return }
     const id = problem.itemId ? `line-${problem.itemId}` : problem.code === "LEAD" ? "lead" : problem.code === "VALID" ? "valid" : problem.code === "NO_PRICE" && view ? `line-${view.items[0]?.id}` : "send"
     const element = document.getElementById(id)
     element?.scrollIntoView?.({ behavior: "smooth", block: "center" })
@@ -114,17 +117,19 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
     if (sums.filled === 0) { point({ code: "NO_PRICE" }); return }
     if (draft.lead.trim() && !/^\d{1,4}$/.test(draft.lead.trim())) { point({ code: "LEAD" }); return }
     if (draft.valid && draft.valid < view.today) { point({ code: "VALID" }); return }
+    const lacking = view.tender ? firstLacking(view.tender.asked, draft.answers) : null
+    if (lacking) { point({ code: "ANSWER", itemId: lacking }); return }
     setBusy("send"); setWrong(null)
     try {
       const res = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "answer", currency: draft.currency, leadTimeDays: draft.lead.trim() ? Number(draft.lead) : null, validUntil: draft.valid || null, terms: draft.pay || null, note: draft.note || null, contactName: draft.name || null,
+          action: "answer", currency: draft.currency, leadTimeDays: draft.lead.trim() ? Number(draft.lead) : null, validUntil: draft.valid || null, terms: draft.pay || null, note: draft.note || null, contactName: draft.name || null, ...(view.tender?.asked.length ? { answers: draft.answers } : {}),
           items: view.items.filter((item) => !draft.lines[item.id].none && draft.lines[item.id].price.trim()).map((item) => ({ requestItemId: item.id, unitPrice: draft.lines[item.id].price, quantity: draft.lines[item.id].quantity, note: draft.lines[item.id].note || null })),
         }),
       })
       const out = (await res.json().catch(() => ({}))) as { code?: string; itemId?: string }
-      if (!res.ok) { point({ code: out.code && (out.code in w.refused || out.code === "STAFF") ? (out.code as Wrong["code"]) : "FAILED", itemId: out.itemId }); if (res.status === 409) void read(); return }
+      if (!res.ok) { point({ code: out.code && (out.code in w.refused || out.code === "STAFF" || out.code === "ANSWER") ? (out.code as Wrong["code"]) : "FAILED", itemId: out.itemId }); if (res.status === 409) void read(); return }
       try { sessionStorage.removeItem(kept) } catch { /* nothing kept */ }
       await read()
       setMode("sent")
@@ -253,6 +258,7 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
           </Card>
         )}
         {(!open || mode === "sent") && summary}
+        {tender && tender.asked.length > 0 && view.answer?.answers && <AskedSummary questions={tender.asked} answers={view.answer.answers} lang={lang} />}
         {tender && open && mode === "form" && <TenderRules tender={tender} lang={lang} until={until} />}
 
         {view.files.length > 0 && (
@@ -302,6 +308,8 @@ export function SupplierOffer({ token, initialLang }: { token: string; initialLa
               })}
             </ul>
           </Card>
+
+          {tender && tender.asked.length > 0 && <AskedForm questions={tender.asked} answers={draft.answers} onChange={(answers) => { if (wrong?.code === "ANSWER") setWrong(null); change({ answers }) }} lang={lang} wrong={wrong?.code === "ANSWER" ? wrong.itemId ?? null : null} />}
 
           <Card picture="accounting/term" title={w.terms} text={w.termsText} testId="offer-terms">
             <fieldset id="lead" className="grid gap-2"><legend className="mb-2 font-bold">{w.lead}</legend>

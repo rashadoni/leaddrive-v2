@@ -19,7 +19,7 @@ export default function ProcurementTendersHelpAz() {
 
       <HelpSection title="Addım-addım">
         <HelpStep n={1}>
-          <p>Sorğunu açın və <HelpKey>Tender keçir</HelpKey> basın. Dörd suala cavab verin: nə, necə seçirik, kim və nə vaxt, yoxla.</p>
+          <p>Sorğunu açın və <HelpKey>Tender keçir</HelpKey> basın. Beş addım var: nə, necə seçirik, nə soruşuruq, kim və nə vaxt, yoxla. «Nə soruşuruq»da qiymətdən başqa bilmək istədiklərinizi yazın: zəmanət, çatdırılma, təcrübə.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Sonda nə olacağı yazılır: neçə məktub gedəcək, zərflər nə vaxt açılacaq.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -36,7 +36,7 @@ export default function ProcurementTendersHelpAz() {
         </HelpStep>
         <HelpStep n={5}>
           <p>Gözləmə bitəndə <HelpKey>Sifarişləri yarat</HelpKey> basın.</p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Hər qalib üçün bir sifariş yaranır və adi qaydada təsdiqə gedir.</HelpCallout>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Hər qalib üçün bir sifariş yaranır və adi qaydada təsdiqə gedir. Müqavilənin qaralaması «Müqavilələr»də özü yaranır; rekvizit çatmırsa, hansı olduğu yazılır.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

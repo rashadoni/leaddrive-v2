@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { BLOCK, Picture, Pill, StepsBar } from "@/components/erp/work-parts"
 import { localDay } from "@/components/record-card/look"
 import { EMAIL, SupplierPick, type Chosen } from "@/components/procurement/request-card/supplier-pick"
+import { QuestionsEditor, type NewQuestion } from "@/components/procurement/info/questions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -20,14 +21,15 @@ import { TENDERS_ADDRESS, Weights, colourOf, tenderRequest, useTenderRefusal } f
 
 interface RequestItem { id: string; name: string; quantity: string; unit: string | null }
 interface Request { id: string; number: string; title: string; status: string; items: RequestItem[] }
-type Step = "what" | "how" | "whom" | "check"
-const STEPS: Step[] = ["what", "how", "whom", "check"]
+type Step = "what" | "how" | "ask" | "whom" | "check"
+const STEPS: Step[] = ["what", "how", "ask", "whom", "check"]
 const CHOICE = "rounded-2xl border-2 p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const lit = (on: boolean) => (on ? "border-primary bg-primary/10" : "border-transparent bg-muted/60 hover:border-border")
 
 export function NewTender() {
   const t = useTranslations("procurement.tenders"), tf = useTranslations("procurement.tenders.form"), ta = useTranslations("procurement.ask"), locale = useLocale(), router = useRouter(), refusal = useTenderRefusal()
-  const asked = useSearchParams()?.get("request") ?? ""
+  const params = useSearchParams(), asked = params?.get("request") ?? "", brought = params?.get("suppliers") ?? ""
+  const [questions, setQuestions] = useState<NewQuestion[]>([])
   const [requestId, setRequestId] = useState(asked), [list, setList] = useState<Request[] | null>(null), [request, setRequest] = useState<Request | null>(null), [failed, setFailed] = useState(false)
   const [step, setStep] = useState<Step>("what"), [reached, setReached] = useState(0)
   const [title, setTitle] = useState(""), [split, setSplit] = useState<"one" | "each" | "own">("one"), [group, setGroup] = useState<Record<string, number>>({}), [names, setNames] = useState<Record<number, string>>({})
@@ -41,6 +43,12 @@ export function NewTender() {
     if (requestId) { tenderRequest<Request>(`requests/${requestId}`).then((one) => { setRequest(one); setTitle((now) => now || one.title) }, () => setFailed(true)); return }
     tenderRequest<{ requests: Request[] }>("requests?status=open").then((out) => setList(out.requests), () => setFailed(true))
   }, [requestId])
+
+  // From an information request: the suppliers who answered well are chosen already.
+  useEffect(() => {
+    const wanted = brought.split(",").filter(Boolean)
+    if (wanted.length) tenderRequest<{ suppliers: { id: string; email: string | null }[] }>("suppliers?limit=200").then((out) => setChosen((now) => (Object.keys(now).length ? now : Object.fromEntries(out.suppliers.filter((one) => wanted.includes(one.id)).map((one) => [one.id, one.email ?? ""])))), () => {})
+  }, [brought])
 
   const items = useMemo(() => request?.items ?? [], [request])
   const lots: TenderLot[] = useMemo(() => {
@@ -69,7 +77,7 @@ export function NewTender() {
     for (const one of STEPS) { const said = wrong(one); if (said) { setStep(one); setProblem(said); return } }
     setBusy(true); setProblem("")
     try {
-      const made = await tenderRequest<{ id: string; invited: number; emailed: number }>("tenders", "POST", { requestId, title: title.trim(), lots, criteria, pauseDays, suppliers: ids.map((id) => ({ supplierId: id, email: chosen[id].trim() || null })), dueDay, message: message.trim() || null, lang })
+      const made = await tenderRequest<{ id: string; invited: number; emailed: number }>("tenders", "POST", { requestId, title: title.trim(), lots, criteria, questions, pauseDays, suppliers: ids.map((id) => ({ supplierId: id, email: chosen[id].trim() || null })), dueDay, message: message.trim() || null, lang })
       toast.success(made.emailed === made.invited ? ta("done", { count: made.invited }) : ta("donePart", { mailed: made.emailed, hand: made.invited - made.emailed }))
       router.push(`${TENDERS_ADDRESS}/${made.id}`)
     } catch (error) { setProblem(refusal(error)); setBusy(false) }
@@ -109,6 +117,7 @@ export function NewTender() {
             <div className="flex flex-wrap items-center gap-2.5">{!criteria.some((one) => one.kind === "lead") && <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setCriteria([...criteria, { ...named("lead"), weight: 10 }])}><Plus className="mr-1.5 size-4" />{tf("criterion.lead")}</Button>}{criteria.length < 8 && <Button type="button" variant="outline" className="h-11 rounded-xl" data-testid="tender-add-criterion" onClick={() => setCriteria([...criteria, { ...named("quality"), id: `own-${Math.max(0, ...criteria.map((one) => Number(/^own-(\d+)$/.exec(one.id)?.[1] ?? 0))) + 1}`, weight: 10 }])}><Plus className="mr-1.5 size-4" />{tf("addCriterion")}</Button>}<b className={cn("ml-auto text-lg tabular-nums", total !== 100 && "text-red-700 dark:text-red-300")} data-testid="tender-total">{tf("sum", { sum: total })}</b></div>
           </div>}
         </div>}
+        {step === "ask" && <div className="grid gap-3" data-testid="tender-questions-step"><p className="max-w-[70ch] text-muted-foreground">{tf("askText")}</p><QuestionsEditor questions={questions} onChange={(value) => { setProblem(""); setQuestions(value) }} /></div>}
         {step === "whom" && <div className="grid gap-6">
           <SupplierPick chosen={chosen} onChange={(value) => { setChosen(value); setProblem("") }} onAdding={setAdding} />
           <div><p className="mb-2 font-semibold">{tf("until")}</p><div className="flex flex-wrap gap-2">{[3, 7, 14, 21].map((days) => <Pill key={days} on={dueDay === localDay(days)} onPress={() => { setDueDay(localDay(days)); setProblem("") }} testId={`tender-due-${days}`}>{ta("inDays", { count: days })}</Pill>)}<Input type="date" className="h-10 w-auto rounded-xl" min={localDay()} aria-label={ta("otherDay")} value={dueDay} onChange={(event) => setDueDay(event.target.value)} /></div></div>
@@ -116,7 +125,7 @@ export function NewTender() {
         </div>}
         {step === "check" && <div className="grid gap-5" data-testid="tender-check">
           <div className="grid gap-2.5 @[640px]:grid-cols-2">
-            {([["documents/mail", tf("say.mail", { count: byMail.length, hand: ids.length - byMail.length })], ["documents/sealed", tf("say.sealed", { day: day(dueDay) })], ["documents/signed", tf("say.lots", { count: lots.length })], ["documents/deadline", pauseDays ? tf("say.pause", { count: pauseDays }) : tf("say.noPause")]] as const).map(([picture, text]) => <p key={picture} className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3.5 font-semibold"><Picture name={picture} size="sm" />{text}</p>)}
+            {([["documents/mail", tf("say.mail", { count: byMail.length, hand: ids.length - byMail.length })], ["documents/sealed", tf("say.sealed", { day: day(dueDay) })], ["documents/signed", tf("say.lots", { count: lots.length })], ["documents/question", questions.length ? tf("say.questions", { count: questions.length }) : tf("say.noQuestions")], ["documents/deadline", pauseDays ? tf("say.pause", { count: pauseDays }) : tf("say.noPause")]] as const).map(([picture, text]) => <p key={picture} className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3.5 font-semibold"><Picture name={picture} size="sm" />{text}</p>)}
           </div>
           <Weights criteria={criteria} />
           <label className="grid gap-1.5 font-semibold">{ta("message")}<Textarea className="min-h-24 rounded-xl text-base font-normal" maxLength={2000} placeholder={tf("messageHint")} value={message} onChange={(event) => setMessage(event.target.value)} /></label>

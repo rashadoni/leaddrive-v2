@@ -143,6 +143,7 @@ export async function computeContractAnalytics(
         }
       : {}
 
+  // Money is counted over the contracts we are paid by; a contract of buying is in none of its sums.
   const now = new Date()
   const thirtyDaysAhead = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
 
@@ -162,14 +163,14 @@ export async function computeContractAnalytics(
   ] = await Promise.all([
     // 1. Total value of live contracts (Prisma _sum → Decimal — safe)
     prisma.contract.aggregate({
-      where: { organizationId: orgId, status: { in: LIVE_STATUSES }, ...dateFilter },
+      where: { organizationId: orgId, side: "sell", status: { in: LIVE_STATUSES }, ...dateFilter },
       _sum: { valueAmount: true },
       _count: { id: true },
     }),
 
     // 2. Live contracts with startDate + endDate + valueAmount for MRR calc
     prisma.contract.findMany({
-      where: { organizationId: orgId, status: { in: LIVE_STATUSES } },
+      where: { organizationId: orgId, side: "sell", status: { in: LIVE_STATUSES } },
       select: { startDate: true, endDate: true, valueAmount: true, currency: true },
     }),
 
@@ -212,7 +213,7 @@ export async function computeContractAnalytics(
     // 8. by-type: count + value for live contracts, per currency
     prisma.contract.groupBy({
       by: ["type", "currency"],
-      where: { organizationId: orgId, status: { in: LIVE_STATUSES } },
+      where: { organizationId: orgId, side: "sell", status: { in: LIVE_STATUSES } },
       _count: { id: true },
       _sum: { valueAmount: true },
       orderBy: { _count: { id: "desc" } },
@@ -248,7 +249,7 @@ export async function computeContractAnalytics(
     // 12. Live value per currency — the same contracts as (1)
     prisma.contract.groupBy({
       by: ["currency"],
-      where: { organizationId: orgId, status: { in: LIVE_STATUSES }, ...dateFilter },
+      where: { organizationId: orgId, side: "sell", status: { in: LIVE_STATUSES }, ...dateFilter },
       _sum: { valueAmount: true },
       _count: { id: true },
     }),

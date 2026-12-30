@@ -14,6 +14,7 @@ import { notifyProcurement } from "@/lib/procurement/notify"
 import { openProcurementFile, removeProcurementFiles, storeProcurementFile, type IncomingFile } from "@/lib/procurement/files"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { askInTender, isOpenedTender, sealAnswer, takeBack, tenderForSupplier } from "@/lib/procurement/tender/supplier"
+import { readAnswers, type AskedQuestion } from "@/lib/procurement/questions"
 import { fileCard } from "./store"
 import { MAX_FILES, TOKEN_SHAPE, inquiryLang, inquiryState, readOffer, type OfferProblem, type SupplierOfferView } from "./rules"
 
@@ -105,7 +106,11 @@ export async function answerInquiry(token: string, body: unknown, now = new Date
     if (!read.ok) return read
     const { offer } = read
     if (invite.inquiry.kind === "auction") return { ok: false, code: "INVALID" }
-    if (invite.inquiry.kind === "sealed") return sealAnswer(invite, offer, now)
+    if (invite.inquiry.kind === "sealed") {
+      const { questions } = await prisma.procurementTender.findUniqueOrThrow({ where: { inquiryId: invite.inquiryId }, select: { questions: true } })
+      const said = readAnswers(questions as unknown as AskedQuestion[], (body as { answers?: unknown } | null)?.answers)
+      return said.ok ? sealAnswer(invite, { ...offer, answers: said.answers }, now) : { ok: false, code: "ANSWER", itemId: said.questionId }
+    }
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<AnswerOutcome & { changed?: boolean }> => {
       // The end of the asking and the answer meet at the row of the asking: an answer is either in time or refused.
       const rows = await tx.$queryRaw<{ status: string; dueAt: Date }[]>`SELECT "status", "dueAt" FROM "supplier_inquiries" WHERE "id" = ${invite.inquiryId} FOR UPDATE`

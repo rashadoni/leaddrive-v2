@@ -11,6 +11,8 @@ import { ArrowLeft, Ban, CalendarClock, Check, FileDown, Loader2, Lock, MailOpen
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { Badge, Pill } from "@/components/erp/work-parts"
+import { ContractLine } from "@/components/procurement/contract-line"
+import { AnswersSideBySide } from "@/components/procurement/info/questions"
 import { InviteTile } from "@/components/procurement/request-card/invite-tile"
 import { MoreActions } from "@/components/record-actions/record-actions"
 import { Block, HERO, LIGHT, QUIET, localDay, sumText, useCardDays } from "@/components/record-card/look"
@@ -117,9 +119,12 @@ export function TenderCardPage({ id }: { id: string }) {
           <ul className="grid gap-3 @[760px]:grid-cols-2 @[1100px]:grid-cols-3">{lot.rows.map((row) => <Envelope key={row.bidId} row={row} card={card} chosen={stage === "opened" ? judged && pickOf(lot.id).bidId === row.bidId : lot.award?.bidId === row.bidId} choosing={judging && judged && mayWrite && !row.whyNot} onChoose={() => pick(lot.id, { bidId: row.bidId })} />)}</ul>
           {!lot.rows.length && <p className="text-muted-foreground">{t("noPrices")}</p>}
           {judging && judged && mayWrite && <div className="mt-3 grid gap-2.5"><div><Pill on={pickOf(lot.id).bidId === null} onPress={() => pick(lot.id, { bidId: null })} testId={`tender-nobody-${lot.id}`}>{t("nobody")}</Pill></div>{needsReason(lot.id) && <Input className="h-12 max-w-xl rounded-xl text-base" maxLength={2000} placeholder={t(pickOf(lot.id).bidId === null ? "whyNobody" : "whyNotBest")} aria-label={t(pickOf(lot.id).bidId === null ? "whyNobody" : "whyNotBest")} value={pickOf(lot.id).reason} onChange={(event) => pick(lot.id, { reason: event.target.value })} data-testid={`tender-why-${lot.id}`} />}</div>}
+          {lot.award?.bidId && (stage === "done" || card.pauseOver || lot.award.contract) && <div className="mt-3"><ContractLine contract={lot.award.contract} party={lot.award.supplier} /></div>}
           {lot.award && (lot.award.bidId === null || lot.award.reason) && <p className="mt-3 rounded-xl bg-muted/60 p-3 text-sm [overflow-wrap:anywhere]">{lot.award.bidId === null && <b>{t("nobody")}. </b>}{t("reason")}: {lot.award.reason}</p>}
         </Block>
       ))}
+
+      {card.asked.length > 0 && <Block title={t("asks")} testId="tender-asked">{seen ? <AnswersSideBySide questions={card.asked} suppliers={card.bids.filter((bid) => !bid.out).map((bid) => ({ id: bid.id, name: bid.supplier, answers: bid.answers }))} /> : <><p className="-mt-1 mb-3 text-sm text-muted-foreground">{t("asksSealed")}</p><ol className="grid gap-1.5">{card.asked.map((one, index) => <li key={one.id} className="[overflow-wrap:anywhere]">{index + 1}. {one.text}</li>)}</ol></>}</Block>}
 
       {seen && (
         <Block title={t("bids")} testId="tender-bids">

@@ -1,4 +1,52 @@
 {
+  "contractInbox": {
+    "title": "Contracts other sections ask for",
+    "text": "A tender, an auction, an order or a quote comes here when it needs a contract. With complete requisites the draft is made by itself.",
+    "waiting": "Waiting for you",
+    "made": "Settled",
+    "dropped": "Not needed",
+    "none": "No section has asked for a contract yet.",
+    "failed": "The requests did not open.",
+    "again": "Again",
+    "lacks": "Missing",
+    "ready": "Everything is in place, but there is no draft.",
+    "fill": "Fill in and create",
+    "retry": "Check again",
+    "drop": "No contract is needed",
+    "dropWhy": "Reason",
+    "dropYes": "Confirm",
+    "no": "Close",
+    "madeNow": "The draft contract is made",
+    "stillLacks": "Still missing",
+    "open": "Open the contract",
+    "strip": "{count, plural, one {# request from another section waits for a contract} other {# requests from other sections wait for a contract}}",
+    "look": "Look",
+    "from": "{source} {number}",
+    "done": "This request already has its contract.",
+    "side": {
+      "buy": "Purchase contract",
+      "sell": "Sales contract"
+    },
+    "source": {
+      "tender": "Tender",
+      "auction": "Auction",
+      "order": "Order",
+      "quote": "Quote"
+    },
+    "lack": {
+      "our_name": "our name",
+      "our_voen": "our VÖEN",
+      "our_represented": "who signs for us",
+      "our_intro": "our requisites",
+      "counterparty_name": "the company's card",
+      "counterparty_voen": "{party}: VÖEN",
+      "counterparty_represented": "{party}: director",
+      "counterparty_intro": "{party}: requisites",
+      "counterparty_email": "{party}: e-mail",
+      "other": "a question of the template"
+    },
+    "fillOur": "Our requisites"
+  },
   "reportSteps": {
     "called": {
       "assignedTo": "Responsible",
@@ -522,6 +570,7 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "procurementInfo": "Questions to suppliers before a purchase",
     "warehouseStockReport": "What each warehouse holds on a chosen day",
     "warehouseTurnoverReport": "What came, left and stayed over a period",
     "warehouseNegativeReport": "Items whose stock went below zero",
@@ -1039,6 +1088,7 @@
     }
   },
   "nav": {
+    "procurementInfo": "Information requests",
     "warehouseStockReport": "Stock on hand",
     "warehouseTurnoverReport": "Stock movement by warehouse",
     "warehouseNegativeReport": "Negative stock control",
@@ -35810,6 +35860,9 @@
       "Warehouse": "Goods that have to be ordered"
     },
     "kinds": {
+      "procurement_info_ended": "An information request is over",
+      "procurement_info_answered": "An answer to an information request",
+      "contract_requested": "Another section asks for a contract",
       "social_complaint": "A new unhappy post about a brand",
       "social_weekly_report": "The weekly report on the brands is ready",
       "call_quality_weekly_report": "The weekly report on calls is ready",
@@ -43509,6 +43562,146 @@
     "memoryForgetFailed": "The memory could not be erased. Try again a little later."
   },
   "procurement": {
+    "askFirst": {
+      "name": "Ask first",
+      "text": "Find out who can do what before the prices"
+    },
+    "info": {
+      "title": "Information requests",
+      "about": "Ask suppliers before you buy: no prices, no hurry",
+      "new": "New request",
+      "failed": "It did not open.",
+      "missing": "There is no such request.",
+      "again": "Again",
+      "no": "Close",
+      "first": {
+        "title": "Find out in advance who can do what",
+        "text": "Not sure yet what exactly to buy? Send a few questions. The answers stand side by side, and with those who fit you go straight to a tender.",
+        "ask": {
+          "name": "Ask",
+          "text": "Pick the questions, mark the suppliers"
+        },
+        "read": {
+          "name": "Read",
+          "text": "Everybody's answer under each question"
+        },
+        "next": {
+          "name": "Go on",
+          "text": "Hold a tender with those who fit"
+        }
+      },
+      "shelf": {
+        "open": "Waiting for answers",
+        "ended": "Over"
+      },
+      "state": {
+        "open": "Running",
+        "ended": "Over"
+      },
+      "questionsCount": "{count, plural, one {# question} other {# questions}}",
+      "until": "Due: {when}",
+      "fitsCount": "{count, plural, one {# supplier fits} other {# suppliers fit}}",
+      "toChoose": "Who fits? Choose",
+      "answered": "{count} of {all} answered",
+      "hero": {
+        "open": "Waiting for answers",
+        "all": "Everybody has answered",
+        "ended": "The answers are in",
+        "nobody": "Nobody answered"
+      },
+      "heroText": {
+        "open": "Due: {when}. We remind the silent ones ourselves.",
+        "all": "Read them and mark who fits.",
+        "ended": "Read them, mark who fits and go on to a tender.",
+        "nobody": "Give more time or call: they may have missed the letter."
+      },
+      "act": {
+        "tender": "{count, plural, one {Tender with # supplier} other {Tender with # suppliers}}",
+        "extend": "More time",
+        "add": "Add a supplier"
+      },
+      "done": {
+        "extend": "The time is extended",
+        "add": "The letters are sent"
+      },
+      "addYes": "Send",
+      "answers": "Answers",
+      "who": "Who fits?",
+      "whoText": "Those you mark are invited to the tender",
+      "fits": "Fits",
+      "fitsNot": "Does not fit",
+      "said": "What did they answer?",
+      "aboutTitle": "What did we write?",
+      "asked": "Whom did we ask?",
+      "whatsapp": "Hello! We have a few questions for you about “{title}”. Due: {day}. The link to answer: {link}",
+      "form": {
+        "title": "Ask the suppliers",
+        "step": {
+          "what": "What we ask",
+          "whom": "Whom and until when",
+          "check": "Check"
+        },
+        "name": "What is it about?",
+        "nameHint": "For example: air conditioners for the office",
+        "about": "A word or two (not required)",
+        "aboutHint": "What you plan, where, roughly how much",
+        "questions": "Questions",
+        "until": "Until when do we wait?",
+        "needTitle": "Write what it is about.",
+        "needQuestion": "Pick at least one question.",
+        "needSupplier": "Pick at least one supplier.",
+        "send": "Send",
+        "say": {
+          "mail": "Letters to go: {count}{hand, plural, =0 {} other {, links you send yourself: #}}",
+          "questions": "{count, plural, one {# question} other {# questions}}, answers until the end of {day}",
+          "noPrice": "No price is asked"
+        }
+      },
+      "refused": {
+        "QUESTIONS": "Check the questions: they must not repeat.",
+        "DUE_PASSED": "Pick today or a later day.",
+        "DUE_EARLIER": "The new day must be later than the present one.",
+        "ALREADY_ASKED": "Those you picked have been asked already."
+      }
+    },
+    "contract": {
+      "title": "Contract",
+      "none": "This order has no contract",
+      "make": "Prepare the contract",
+      "waits": "The contract waits for requisites",
+      "lacks": "Missing",
+      "look": "Look and create it",
+      "dropped": "No contract is needed",
+      "failed": "It did not work. Try again."
+    },
+    "questions": {
+      "pick": "Pick from the ready ones",
+      "own": "Your own question",
+      "ownHint": "For example: how soon do you come when something breaks?",
+      "add": "Add",
+      "must": "An answer is needed",
+      "remove": "Remove the question “{text}”",
+      "kind": {
+        "text": "In words",
+        "yes_no": "Yes / No"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "silent": "No answer",
+      "nobody": "No answers yet.",
+      "yesOf": "Said yes: {yes} of {all}",
+      "ready": {
+        "warranty": "Do you give a warranty?",
+        "delivery": "Is delivery included in the price?",
+        "dealer": "Are you an official distributor?",
+        "vat": "Do you pay VAT?",
+        "service": "Do you have your own service?",
+        "maker": "Who is the maker and from which country?",
+        "start": "When can you start?",
+        "minimum": "What is the smallest order?",
+        "similar": "For whom have you done similar work?"
+      }
+    },
     "suppliers": {
       "title": "Suppliers",
       "subtitle": "Companies you buy from. They are kept apart from your clients.",
@@ -44180,6 +44373,7 @@
       "empty": "No purchase orders in this period."
     },
     "inquiry": {
+      "stateSaid": "Answered",
       "title": "Asking for prices",
       "firstText": "Let the suppliers write their prices themselves: each gets a link of their own, no registration needed. The answers stand here side by side.",
       "first": {
@@ -44630,6 +44824,8 @@
       }
     },
     "tenders": {
+      "asksSealed": "The answers lie in the envelope with the price and open with it.",
+      "asks": "Our questions to the suppliers",
       "title": "Tenders",
       "about": "Suppliers send prices in sealed envelopes",
       "new": "New tender",
@@ -44830,6 +45026,8 @@
         "cancelled": "The tender was cancelled"
       },
       "refused": {
+        "CONTRACT_GOES": "The contract of this decision is already under way. Cancel it in Contracts first.",
+        "QUESTIONS": "Check the questions: they must not repeat.",
         "REASON_NEEDED": "Write the reason.",
         "STAGE": "The tender is at another stage by now. Reload the page.",
         "DUE_EARLIER": "The new day must be later than the present one.",
@@ -44857,6 +45055,7 @@
         "SUPPLIER_NOT_APPROVED": "The winner is not approved yet. Approve them on their card first."
       },
       "form": {
+        "askText": "What do you want to know besides the price? The answers come inside the envelope and stand side by side after the opening. Questions are not required.",
         "title": "New tender",
         "pick": "What do we buy?",
         "pickText": "A tender is made from a request: the goods and quantities come from it.",
@@ -44884,6 +45083,7 @@
         "messageHint": "Place of delivery, warranty, a sample…",
         "send": "Announce the tender",
         "step": {
+          "ask": "What we ask",
           "what": "What",
           "how": "How",
           "whom": "Whom and when",
@@ -44928,6 +45128,8 @@
           "people": "You give the stars"
         },
         "say": {
+          "noQuestions": "No further questions",
+          "questions": "{count, plural, one {# question is answered} other {# questions are answered}}",
           "mail": "{hand, plural, =0 {Letters now: {count}} other {Letters now: {count}, links to send yourself: #}}",
           "sealed": "Nobody sees the prices until the end of {day}",
           "lots": "{count, plural, =1 {There is one winner} other {# parts, each with its winner}}",
@@ -45174,6 +45376,7 @@
       }
     },
     "auctions": {
+      "contract": "Contract",
       "back": "Tenders",
       "missing": "This auction was not found.",
       "failed": "The auction did not open.",
@@ -56241,6 +56444,7 @@
     "openPage": "on the «Our details» page"
   },
   "contractWizard": {
+    "errRequestDone": "This request already has its contract.",
     "lookupCheck": "Fill and check",
     "lookupCheckHint": "Finds the company in the tax service's open registry — name, legal address, director — and checks it: active, VAT, the risky list, changes in 12 months, tax debt. If the CRM already has the company, its bank details come too.",
     "signerMade": "The signer is {name}",

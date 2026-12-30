@@ -87,6 +87,7 @@ import {
 import { contentHashOf } from "@/lib/clm/create-contract-draft"
 import { returnToDraftForReapproval } from "@/lib/clm/contract-safety"
 import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
+import { holdContractRequest, openContractRequest } from "@/lib/clm/contract-request-row"
 import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 const COMPANY_SELECT = {
@@ -105,7 +106,7 @@ const COMPANY_SELECT = {
   bankCorrAccount: true,
 } as const
 
-async function loadOurSide(orgId: string) {
+export async function loadOurSide(orgId: string) {
   const [organization, accounts] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }),
     prisma.bankAccount.findMany({
@@ -316,7 +317,10 @@ export async function contractWizardStart(req: Pick<NextRequest, "url">, { orgId
       : null
     if (editedId && !edited) return NextResponse.json({ error: "Contract not found" }, { status: 404 })
     // An edited contract's side is its own: its company, else its person; its deal only lends the link.
-    const companyId = edited ? edited.companyId : params.get("company")
+    // `?request=<id>` — what another module asked a contract for (src/lib/clm/contract-requests.ts).
+    const asked = !edited && params.get("request") ? await openContractRequest(prisma, orgId, params.get("request")!) : null
+    if (!edited && params.get("request") && !asked) return NextResponse.json({ error: "Request not found" }, { status: 404 })
+    const companyId = edited ? edited.companyId : (asked?.companyId ?? params.get("company"))
     const contactId = edited ? (edited.companyId ? null : edited.contactId) : params.get("contact")
     const dealId = edited ? edited.dealId : params.get("deal")
     const now = today()
@@ -396,6 +400,7 @@ export async function contractWizardStart(req: Pick<NextRequest, "url">, { orgId
           : null,
         company: companyCard ? { ...companyCard, bank: readBank(companyCard) } : null,
         person: personData,
+        request: asked,
         edit: edited ? await editContext(orgId, edited, templates, lang) : null,
       },
     })
@@ -505,11 +510,13 @@ const bodySchema = z.object({
   /** «Hazırkı mətn»: the text stays as it is, only the terms and the parties change. */
   keepText: z.boolean().default(false),
   notes: z.string().max(5000).nullable().optional(),
+  /** The request of another module this contract answers: the contract takes its side and stands on it. */
+  requestId: z.string().max(64).nullable().optional(),
 })
 
 /** A save that found the contract other than the steps were opened with. */
 class EditConflict extends Error {
-  constructor(readonly code: "STALE_CONTRACT" | "SIGNED_USE_AMENDMENT" | "CONTRACT_NOT_EDITABLE") {
+  constructor(readonly code: "STALE_CONTRACT" | "SIGNED_USE_AMENDMENT" | "CONTRACT_NOT_EDITABLE" | "REQUEST_DONE") {
     super(code)
   }
 }
@@ -1061,8 +1068,13 @@ export async function contractWizardAnswer(body: unknown, { orgId, userId, role 
     }
 
     const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // One request — one contract, whoever makes it first: the module's own job or a person.
+      const asked = input.requestId ? await holdContractRequest(tx, orgId, input.requestId) : null
+      if (input.requestId && !asked) throw new EditConflict("REQUEST_DONE")
       const party = await writeParty(tx)
       const contract = await createContractDraft(tx, {
+        ...(asked ? { side: asked.side } : {}),
+        notes: input.notes?.trim() || null,
         organizationId: orgId,
         userId,
         // The text may name this number, so it is saved as it is: a number someone
@@ -1090,6 +1102,7 @@ export async function contractWizardAnswer(body: unknown, { orgId, userId, role 
       const protocol = parts
         ? await writePartsProtocol(tx, { orgId, contractId: contract.id, userId: userId ?? null, parts, date, endDate, currency, ownProducts, protocolId: null, number: 1 })
         : null
+      if (asked) await tx.contractRequest.update({ where: { id: asked.id }, data: { contractId: contract.id, lacks: [] } })
       return { contract, company: party.company, contact: party.contact, protocol }
     })
     void dispatchCollectedCommandEffects(contactEffects)
@@ -1113,6 +1126,7 @@ export async function contractWizardAnswer(body: unknown, { orgId, userId, role 
       { status: 201 },
     )
   } catch (e) {
+    if (e instanceof EditConflict) return NextResponse.json({ error: e.code, code: e.code }, { status: 409 })
     if (e instanceof CrmCommandError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status })
     if (isContractNumberTaken(e)) {
       return NextResponse.json({ error: "CONTRACT_NUMBER_TAKEN", code: "CONTRACT_NUMBER_TAKEN" }, { status: 409 })

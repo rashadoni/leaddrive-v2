@@ -1307,6 +1307,20 @@ export function contractRequestNotice(form: { name: string }): NoticeText {
   })
 }
 
+/** Another module asked for a contract: it is made, or a requisite is lacking (src/lib/clm/contract-requests.ts). */
+export function moduleContractNotice(input: { source: string; party: string; contract: string | null }): NoticeText {
+  const { source, party, contract } = input
+  return say(contract ? {
+    az: { title: `Müqavilənin qaralaması hazırdır: ${contract}`, message: `${party}. ${source} üzrə özü yaradılıb: baxın və imzaya göndərin.` },
+    ru: { title: `Черновик договора готов: ${contract}`, message: `${party}. Создан сам по ${source}: проверьте и отправьте на подпись.` },
+    en: { title: `The draft contract is ready: ${contract}`, message: `${party}. Made by itself for ${source}: check it and send it for signature.` },
+  } : {
+    az: { title: `Müqavilə gözləyir: ${party}`, message: `${source} üzrə müqavilə lazımdır, amma rekvizit çatmır. Açın və doldurun.` },
+    ru: { title: `Ждёт договор: ${party}`, message: `Нужен договор по ${source}, но не хватает реквизита. Откройте и заполните.` },
+    en: { title: `A contract is waiting: ${party}`, message: `${source} needs a contract, but a requisite is missing. Open it and fill it in.` },
+  })
+}
+
 // ── Orders and the industry modules ────────────────────────────────────────
 
 export function orderReturnNotice(input: { rma: string; order: string }): NoticeText {

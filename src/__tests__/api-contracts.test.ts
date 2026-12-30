@@ -18,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
     deal: { findFirst: vi.fn() },
     contact: { findFirst: vi.fn() },
     contractTag: { count: vi.fn() },
+    contractRequest: { findFirst: vi.fn(async () => null) },
     auditLog: { findMany: vi.fn(), create: vi.fn() },
     $transaction: vi.fn(),
   },

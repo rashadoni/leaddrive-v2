@@ -51,6 +51,9 @@ export interface ContractDraftInput {
   autoRenew?: { months: number; noticeDays: number } | null
   /** What «Новый договор» was answered: the contract's edit opens with it (src/lib/clm/contract-wizard-edit.ts). */
   wizardAnswers?: WizardAnswers | null
+  /** Whose contract it is: `buy` — we pay by it (contract-requests.ts). */
+  side?: "sell" | "buy"
+  notes?: string | null
 }
 
 export async function createContractDraft(tx: Prisma.TransactionClient, input: ContractDraftInput) {
@@ -76,6 +79,8 @@ export async function createContractDraft(tx: Prisma.TransactionClient, input: C
       ...(input.autoRenew && input.endDate
         ? { autoRenew: true, autoRenewMonths: input.autoRenew.months, autoRenewNoticeDays: input.autoRenew.noticeDays }
         : {}),
+      ...(input.side ? { side: input.side } : {}),
+      ...(input.notes ? { notes: input.notes } : {}),
       ...(input.userId ? { createdBy: input.userId } : {}),
       ...(input.wizardAnswers ? { wizardAnswers: input.wizardAnswers as unknown as Prisma.InputJsonValue } : {}),
     },
