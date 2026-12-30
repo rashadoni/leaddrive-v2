@@ -1,7 +1,7 @@
 /**
  * What «Məhsul üzrə qazanc» of «Analytics» reads (rules — lib/reports/product-profit): the revenue and the cost of goods sold,
  * from the facts of the posted documents. Every version of a document is in them with its storno, so what comes out is
- * what is in force. Nothing is written.
+ * what is in force. Nothing is written. A service has no cost of its own in the books, so it is not among the products.
  *
  * The revenue is without VAT whichever way the sale was posted: with the VAT split off it stands so already; not split, the
  * VAT is its own fact of the same document (`sale.vat`, of a return — `return.vatExpense`) and is taken off. The books tell
@@ -31,6 +31,6 @@ export async function readProductProfit(orgId: string, period: ProfitPeriod, tod
          GROUP BY f."documentId", f."itemId"
       ) s
       LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = s."itemId"
-     WHERE s."quantity" <> 0 OR s."revenue" <> 0 OR s."cost" <> 0`) as Record<keyof SoldRow, string>[]
+     WHERE (s."quantity" <> 0 OR s."revenue" <> 0 OR s."cost" <> 0) AND p."erpKind" IS DISTINCT FROM 'services'`) as Record<keyof SoldRow, string>[]
   return profitReport(rows.map((row) => ({ ...row, quantity: Number(row.quantity), revenue: Number(row.revenue), costed: Number(row.costed), cost: Number(row.cost) })), days, BOOK_CURRENCY)
 }

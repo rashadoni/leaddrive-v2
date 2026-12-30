@@ -19,9 +19,9 @@ export interface InvoiceLineSource { productId: string | null; name: string; qua
 export interface InvoiceSource { includeVat: boolean; taxRate: number; subtotal: string; discountAmount: string; items: InvoiceLineSource[] }
 export interface CatalogItem { name: string; unit: string; kind: string | null }
 
-export interface FilledLine { itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate }
-/** A line of the invoice the operation «Товары (накладная)» does not take: without an item of «Номенклатура», or a service. */
-export interface LeftLine { name: string; reason: "noItem" | "service" }
+export interface FilledLine { itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate; /** Nothing leaves the warehouse for it (rule B-905). */ service?: boolean }
+/** A line of the invoice the sale does not take: it has no item of «Номенклатура». */
+export interface LeftLine { name: string; reason: "noItem" }
 
 const PERCENT_SCALE = 6
 /** A float as the invoice holds it, as an exact decimal: 12.5 → «12.500000». */
@@ -57,10 +57,9 @@ export function saleFromInvoice(invoice: InvoiceSource, catalog: ReadonlyMap<str
   for (const line of invoice.items) {
     const item = line.productId ? catalog.get(line.productId) : undefined
     if (!line.productId || !item) { left.push({ name: line.name, reason: "noItem" }); continue }
-    if (item.kind === "services") { left.push({ name: line.name, reason: "service" }); continue }
     lines.push({
       itemId: line.productId, itemName: item.name, unit: item.unit, quantity: exact(line.quantity, SCALE.quantity),
-      price: salePrice(line, invoice), vatRate: rateOf(line, invoice),
+      price: salePrice(line, invoice), vatRate: rateOf(line, invoice), ...(item.kind === "services" ? { service: true } : {}),
     })
   }
   return { priceMode: "on_top", lines, left }

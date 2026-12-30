@@ -20,6 +20,7 @@ import { heldDebts, invoiceInCurrency, type CurrencyInvoiceLine } from "@/lib/er
 import { rateFor } from "@/lib/erp/currency-rates-store"
 import { standingInCurrency } from "@/lib/erp/currency-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
+import { divided } from "@/lib/erp/landed"
 import { lastPrices, readCostFrom, readDocumentCost, unitCosts, type DocumentCost } from "@/lib/erp/cost-store"
 import { takeAdvances, type AdvanceMode, type TakenAdvance } from "@/lib/erp/advance-offset"
 import { advancesAt, NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney, type AdvancesTaken } from "@/lib/erp/money-books"
@@ -45,7 +46,7 @@ import {
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
-  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, figuresOf, hasSums, incomingNumberOf, isServices, LINE_FORM, linesLimit, OPERATION_KINDS,
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, figuresOf, hasSums, incomingNumberOf, isServices, LINE_FORM, linesLimit, MIXED_KINDS, OPERATION_KINDS,
   POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY, WITHOUT_MOVES,
   type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
 } from "@/lib/erp/documents"
@@ -71,6 +72,9 @@ export interface DocumentLine extends Omit<LineFigures, "vatEntry"> {
   costAccount: string
   costItemId: string
   costItemName: string
+  /** A service: nothing comes to the warehouse or leaves it (card 047p); of a receipt — its cost lies in the price of the goods beside it. */
+  service: boolean
+  intoPrice: boolean
   /** Of a receipt in currency (card 047j): the price and the sum as they were typed; the others are them in manats. */
   currencyPrice?: string
   currencyAmount?: string
@@ -200,7 +204,7 @@ async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<strin
   return new Map(rows.map((row) => [row.id, { name: row.name, unit: row.unit ?? "", kind: row.erpKind }]))
 }
 
-interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null; currencyPrice?: string; currencyAmount?: string }
+interface CountedLine extends LineFigures { itemId: string; intoPrice: boolean; warehouseId: string | null; accounted: string | null; account: string | null; currencyPrice?: string; currencyAmount?: string }
 
 /** The rate an item stands with in a new line: its own — or «ƏDV-siz» in a sale of a company that pays no VAT on this day (rule A-13). */
 async function ratesFor(orgId: string, kind: DocumentKind, legalEntityId: string, itemIds: readonly string[], day: string): Promise<Map<string, VatRate>> {
@@ -233,9 +237,9 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
   return input.lines.map((line, index) => {
     const item = items.get(line.itemId)
     if (!item) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "unknown" })
-    // The tab «Товары» of a stock document takes goods, the tab «Услуги» of a «Поступление» — services (rules B-404, CH-09).
+    // «Услуги (акт)» takes services alone; an invoice of goods — goods and the services that came with them (rules CH-09, B-905, B-906); a document of the warehouse itself — goods.
     if (isServices(kind, input.operation) && item.kind !== "services") throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "notService" })
-    if (item.kind === "services" && !isServices(kind, input.operation)) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "service" })
+    if (item.kind === "services" && !MIXED_KINDS.includes(kind)) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "service" })
     // The stock is kept by warehouses: a line of the opening stock without one is refused (rule A-81).
     if (ownWarehouse && !(line.warehouseId && warehouses.has(line.warehouseId))) {
       throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "warehouseId", problem: line.warehouseId ? "unknown" : "required" })
@@ -256,7 +260,7 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
       if (held === null) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "accounted", problem: "quantity" })
       accounted = fromUnits(toUnits(held, SCALE.quantity), SCALE.quantity)
     }
-    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null, accounted, account }
+    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null, accounted, account, intoPrice: kind === "receipt" && item.kind === "services" && !isServices(kind, input.operation) && line.intoPrice === true }
   })
 }
 
@@ -273,6 +277,15 @@ async function stockAccounts(orgId: string, legalEntityId: string, day: string, 
  */
 async function costsOf(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, id?: string): Promise<{ head: CostPlace; lines: CostPlace[] }> {
   const none: CostPlace = { costAccount: null, costItemId: null }
+  if (kind === "receipt" && !isServices(kind, input.operation)) {
+    // Of a service beside the goods only a person says where it goes: no account stands there by itself (rule B-906).
+    const asked = input.lines.map((line) => (line.intoPrice || !line.costAccount ? null : line))
+    if (!asked.some(Boolean)) return { head: none, lines: input.lines.map(() => none) }
+    const choice = await readPolicyChoice(orgId, "services", input.legalEntityId, date.slice(0, 10))
+    const lines: CostPlace[] = []
+    for (const line of asked) lines.push(line ? (await placesOf(orgId, choice, [line]))[0] : none)
+    return { head: none, lines }
+  }
   const services = isServices(kind, input.operation)
   if (!namesAccount(kind) && !services) return { head: none, lines: [] }
   const before = id ? await readDocument(orgId, kind, id) : null
@@ -351,7 +364,7 @@ async function warehouseNames(orgId: string, warehouseIds: readonly string[]): P
 const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[], costs: readonly CostPlace[]) => lines.map((line, index) => ({
   organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
   quantity: line.quantity, price: line.priceKept ?? line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
-  warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}), ...(line.currencyPrice === undefined ? {} : { currencyPrice: line.currencyPrice, currencyAmount: line.currencyAmount }),
+  warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}), intoPrice: line.intoPrice, ...(line.currencyPrice === undefined ? {} : { currencyPrice: line.currencyPrice, currencyAmount: line.currencyAmount }),
 }))
 
 // Reading
@@ -367,13 +380,13 @@ interface HeadRow {
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
   quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown; accountedQuantity: unknown
-  stockAccount: string | null; costAccount: string | null; costItemId: string | null; currencyPrice: unknown; currencyAmount: unknown
+  stockAccount: string | null; costAccount: string | null; costItemId: string | null; currencyPrice: unknown; currencyAmount: unknown; intoPrice: boolean
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
 /** A line without its VAT, both to the kopeck: what its goods cost. */
 const netOf = (line: { total: unknown; vat: unknown }, /** The VAT stays in it (rule A-13). */ whole = false) => fromUnits(toUnits(String(line.total), SCALE.money) - (whole ? 0n : toUnits(decimal(line.vat, SCALE.lineVat), SCALE.money)), SCALE.money)
 
-function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>, warehouses: Map<string, string> = new Map(), costItems: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
+function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string; kind?: string | null }>, warehouses: Map<string, string> = new Map(), costItems: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
   return rows.map((row) => {
     const vat = decimal(row.vat, SCALE.lineVat)
     return {
@@ -382,7 +395,7 @@ function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; un
       vatRate: row.vatRate as VatRate, vat, vatEntry: decimal(vat, SCALE.money), total: decimal(row.total, SCALE.money),
       warehouseId: row.warehouseId, warehouseName: row.warehouseId ? warehouses.get(row.warehouseId) ?? "" : "",
       accounted: row.accountedQuantity === null || row.accountedQuantity === undefined ? null : decimal(row.accountedQuantity, SCALE.quantity),
-      account: row.stockAccount ?? "", costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? "", costItemName: row.costItemId ? costItems.get(row.costItemId) ?? "" : "",
+      account: row.stockAccount ?? "", costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? "", costItemName: row.costItemId ? costItems.get(row.costItemId) ?? "" : "", service: items.get(row.itemId)?.kind === "services", intoPrice: row.intoPrice === true,
       ...(row.currencyPrice === null || row.currencyPrice === undefined ? {} : { currencyPrice: decimal(row.currencyPrice, SCALE.price), currencyAmount: decimal(row.currencyAmount, SCALE.money) }),
     }
   })
@@ -625,7 +638,6 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   // «Поле «Договор» не заполнено» (rule A-59): the debt stands on a contract, be it «Без договора».
   if (WITH_COUNTERPARTY.includes(kind) && !head.contractId) throw new ErpRefusal("REQUIRED", 400, { field: "contractId" })
   const services = isServices(kind, head.operation as Operation | null)
-  if (!ownWarehouse && !services && !head.warehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
   if (kind === "transfer" && !head.toWarehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "toWarehouseId" })
   if (WITHOUT_MOVES.includes(kind)) {
     await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", updatedAt: new Date() } })
@@ -637,11 +649,15 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
   // What was paid for it in the CRM before is an advance of the buyer first (rule CH-08).
   if (kind === "sale" && head.invoiceId) await refuseUntakenPayments(tx, orgId, head.invoiceId)
-  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vatRate: string; vat: unknown; total: unknown; costAccount: string | null; costItemId: string | null; currencyAmount: unknown }[] = await tx.erpDocumentLine.findMany({
+  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vatRate: string; vat: unknown; total: unknown; costAccount: string | null; costItemId: string | null; intoPrice: boolean; currencyAmount: unknown }[] = await tx.erpDocumentLine.findMany({
     where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" },
-    select: { itemId: true, quantity: true, warehouseId: true, vatRate: true, vat: true, total: true, costAccount: true, costItemId: true, currencyAmount: true },
+    select: { itemId: true, quantity: true, warehouseId: true, vatRate: true, vat: true, total: true, costAccount: true, costItemId: true, intoPrice: true, currencyAmount: true },
   })
   const date = wallClock(head.date)
+  const ofService = MIXED_KINDS.includes(kind) ? await servicesAmong(tx, orgId, lines.map((line) => line.itemId)) : new Set<string>()
+  const isGoods = (line: { itemId: string }) => !ofService.has(line.itemId)
+  // Services alone leave no warehouse (rule B-905).
+  if (!ownWarehouse && !services && !head.warehouseId && !(lines.length && !lines.some(isGoods))) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
   // «Цена» of what was found (rule B-112): without one the goods would be sold as if they cost nothing.
   if (kind === "surplus" && carriesCost(await readCostFrom(tx, orgId), kind, date)) {
     const free = lines.filter((line) => toUnits(String(line.total), SCALE.money) <= 0n).map((line) => line.itemId)
@@ -649,7 +665,14 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   }
   // «Поступление услуг без строк» is not written any more: a service has its line and its cost (rule CH-09).
   if (services && !lines.length) throw new ErpRefusal("REQUIRED", 400, { field: "lines" })
+  // Where a service beside the goods goes is asked, never guessed; into the price — of goods that have one (rules B-906, B-907).
+  if (kind === "receipt" && !services) {
+    const unsaid = lines.findIndex((line) => !isGoods(line) && !line.intoPrice && !line.costAccount)
+    if (unsaid >= 0) throw new ErpRefusal("LINE_PROBLEM", 400, { line: unsaid + 1, field: "costAccount", problem: "required" })
+  }
+  const shares = kind === "receipt" && !services ? sharesOf(lines, (line) => isGoods(line), (line) => netOf(line, head.vatInCost)) : null
   const wanted: StockLine[] = services ? [] : lines.flatMap((line, index) => {
+    if (!isGoods(line)) return []
     const move = {
       legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
       date, direction, quantity: decimal(line.quantity, SCALE.quantity), lineNo: index + 1,
@@ -659,14 +682,15 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   // «Поступление» says the goods, their VAT, the debt and «начислено» in the same transaction, «Реализация» its revenue,
   // its VAT and the customer's debt, by the policy of its own day (rules P-01, P-02, R-01, D-1.2, C-01, C-01a, C-03, A-16).
   const party = head.counterpartyId && head.contractId ? { id, legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, contractId: head.contractId, date } : null
-  const summed = lines.map((line) => ({
+  const summed = lines.map((line, index) => ({
     itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), vatRate: line.vatRate, total: decimal(line.total, SCALE.money), vatEntry: decimal(decimal(line.vat, SCALE.lineVat), SCALE.money),
-    ...(services ? { cost: { account: line.costAccount ?? "", costItemId: line.costItemId ?? "" } } : {}),
+    ...(services || (kind === "receipt" && !isGoods(line) && !line.intoPrice) ? { cost: { account: line.costAccount ?? "", costItemId: line.costItemId ?? "" } } : {}),
+    ...(line.intoPrice ? { intoGoods: true } : {}), ...(shares?.[index] ? { extra: shares[index] } : {}),
   }))
   const side = kind === "receipt" ? "supplier" : "customer"
   const foreign = kind === "receipt" && isForeign(head.currency)
   const advances = party && hasTerm(kind) && !foreign ? await advancesOf(tx, orgId, side, { ...party, number: head.number }, head.advanceMode, fromUnits(summed.reduce((sum, line) => sum + toUnits(line.total, SCALE.money), 0n), SCALE.money)) : undefined
-  const money = party && foreign ? await receiptInCurrency(tx, orgId, head, party, summed.map((line, index) => ({ itemId: line.itemId, amount: line.total, currencyAmount: decimal(lines[index].currencyAmount, SCALE.money), cost: line.cost })))
+  const money = party && foreign ? await receiptInCurrency(tx, orgId, head, party, withServicesInside(summed.map((line, index) => ({ itemId: line.itemId, amount: line.total, currencyAmount: decimal(lines[index].currencyAmount, SCALE.money), cost: line.cost })), lines, isGoods))
     : party && kind === "receipt" ? purchaseMoney(party, summed, advances, head.vatInCost)
     : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)), advances)
       : NO_MONEY
@@ -679,11 +703,30 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now, money, {
     document: { id, kind, legalEntityId: head.legalEntityId, date },
     // Without VAT: «Сумма» of a receipt less its VAT, «Сумма» of what was found, «Стоимость» of the opening stock.
-    lines: services ? [] : lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line, head.vatInCost), ...placeOf(line) })),
+    lines: services ? [] : lines.flatMap((line, index) => (isGoods(line) ? [{ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: added([netOf(line, head.vatInCost), shares?.[index] ?? "0"]), ...placeOf(line) }] : [])),
   })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   if (kind === "receipt") await syncOrderOfReceipt(tx, orgId, id, userId)
   return postingNo
+}
+
+async function servicesAmong(db: Tx, orgId: string, itemIds: readonly string[]): Promise<Set<string>> {
+  const rows: { id: string }[] = itemIds.length ? await db.product.findMany({ where: { organizationId: orgId, id: { in: [...new Set(itemIds)] }, erpKind: "services" }, select: { id: true } }) : []
+  return new Set(rows.map((row) => row.id))
+}
+/** What the services «Malın qiymətinə» put on each line of goods, by what the goods cost (rule B-907); null — there are none. */
+function sharesOf<L extends { intoPrice: boolean }>(lines: readonly L[], isGoods: (line: L) => boolean, worth: (line: L) => string): (string | null)[] | null {
+  const inside = lines.filter((line) => line.intoPrice)
+  if (!/[1-9]/.test(added(inside.map(worth)))) return null
+  const goods = lines.filter(isGoods), parts = divided(added(inside.map(worth)), goods.map((line) => ({ quantity: "0", amount: worth(line) })), "sum")
+  if (!parts) throw new ErpRefusal("LINE_PROBLEM", 400, { line: lines.findIndex((line) => line.intoPrice) + 1, field: "intoPrice", problem: "noGoods" })
+  return lines.map((line) => (isGoods(line) ? parts[goods.indexOf(line)] : null))
+}
+/** The same of a receipt in currency: the goods take the service in manats and in its currency, and the service is no line of its own. */
+function withServicesInside(money: readonly CurrencyInvoiceLine[], lines: readonly { itemId: string; intoPrice: boolean }[], isGoods: (line: { itemId: string }) => boolean): CurrencyInvoiceLine[] {
+  const both = money.map((line, index) => ({ ...line, intoPrice: lines[index].intoPrice }))
+  const manats = sharesOf(both, isGoods, (line) => line.amount), own = sharesOf(both, isGoods, (line) => line.currencyAmount)
+  return both.flatMap(({ intoPrice, ...line }, index) => (intoPrice ? [] : [{ ...line, amount: added([line.amount, manats?.[index] ?? "0"]), currencyAmount: added([line.currencyAmount, own?.[index] ?? "0"]) }]))
 }
 
 /** A receipt in currency: the advances it takes are the ones paid in it, and each of them comes to the rate of the receipt first (rules D-13.3, D-13.4). */
@@ -735,6 +778,18 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
   return postingNo
 }
 
+/** Where each service of the receipt goes, when the one who writes it did not say: as it stood (rule B-906). */
+async function keepPlaces<T extends DocumentInput>(orgId: string, input: T, id: string): Promise<T> {
+  if (input.lines.every((line) => line.costAccount !== undefined || line.intoPrice !== undefined)) return input
+  const { lines: stood } = await readDocument(orgId, "receipt", id), taken = new Set<number>()
+  return { ...input, lines: input.lines.map((line) => {
+    const at = stood.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
+    if (at >= 0) taken.add(at)
+    if (at < 0 || !stood[at].service || line.costAccount !== undefined || line.intoPrice !== undefined) return line
+    return { ...line, intoPrice: stood[at].intoPrice, costAccount: stood[at].costAccount || null, costItemId: stood[at].costItemId || null }
+  }) }
+}
+
 /**
  * What someone who sees no sums wrote, with the sums the document has: a line keeps its item's price as it stood, a new
  * line takes the card's, and one without either waits for the accountant at zero.
@@ -783,7 +838,8 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const asked = { ...said, operation }
   const services = isServices(kind, operation)
   const received = kind === "receipt" && !id && asked.eqaimeId ? { id: asked.eqaimeId, ...(await answersFor(orgId, asked.eqaimeId)) } : null
-  const input = seesSums ? asked : await keepSums(orgId, kind, asked, id, received?.expected)
+  const placed = kind === "receipt" && !services && id ? await keepPlaces(orgId, asked, id) : asked
+  const input = seesSums ? placed : await keepSums(orgId, kind, placed, id, received?.expected)
   const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   if (input.warehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.warehouseId }, select: { id: true } }))) {
@@ -1010,13 +1066,15 @@ export async function createBasedOn(orgId: string, userId: string, kind: Documen
       lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity })),
     }, undefined, source.id)
   }
+  // What came with the goods stays with them: a carriage is neither moved nor sold on.
+  const goods = source.lines.filter((line) => !line.service)
   // A sale takes the item's own price; a transfer the price the goods came at.
   const prices = target === "sale"
-    ? await salePrices(orgId, [...new Set(source.lines.map((line) => line.itemId))], {})
+    ? await salePrices(orgId, [...new Set(goods.map((line) => line.itemId))], {})
     : new Map<string, string>()
   return writeDocument(orgId, userId, target, {
     legalEntityId: source.legalEntityId, priceMode: source.priceMode, comment: "", warehouseId: source.warehouseId,
-    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: target === "sale" ? prices.get(line.itemId) ?? "0" : line.price, vatRate: line.vatRate })),
+    lines: goods.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: target === "sale" ? prices.get(line.itemId) ?? "0" : line.price, vatRate: line.vatRate })),
   }, undefined, source.id)
 }
 

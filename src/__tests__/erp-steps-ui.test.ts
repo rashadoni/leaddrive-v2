@@ -164,7 +164,7 @@ describe("a receipt in three steps", () => {
     await press("party-supplier")
     await press("step-next")
     await press("step-next")
-    expect(text("problem-goods")).toBe("Heç olmasa bir mala basın")
+    expect(text("problem-goods")).toBe("Heç olmasa bir mala və ya xidmətə basın")
     await press("goods-bean")
     await press("step-next")
     await press("step-draft")

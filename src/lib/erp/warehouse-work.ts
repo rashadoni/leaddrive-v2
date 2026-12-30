@@ -11,7 +11,7 @@ export interface DocumentGlance {
   id: string; kind: StockKind; number: string; date: string; state: DocumentState
   counterpartyName: string; warehouseName: string; toWarehouseName: string
   /** The first names of its goods, and how many lines there are in all. */
-  items: string[]; count: number
+  items: string[]; count: number; /** So many of them are services (card 047p). */ services?: number
   /** null — the document has no sums. */
   total: string | null
   /** A posted receipt or sale without «Накладная №» (rule E-03). */

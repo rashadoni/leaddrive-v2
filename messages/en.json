@@ -47054,11 +47054,13 @@
       "customer_return": "{party} brought back {count, plural, one {# item} other {# items}}",
       "supplier_return": "{count, plural, one {# item} other {# items}} returned to {party}",
       "receipt_correction": "{party}: the price changed",
-      "production": "From the workshop: {count, plural, one {# item} other {# items}}"
+      "production": "From the workshop: {count, plural, one {# item} other {# items}}",
+      "saleServices": "{party}: a service sold",
+      "receiptServices": "{party} provided a service"
     },
     "kinds": {
       "receipt": {
-        "means": "A supplier brought goods: the stock goes up.",
+        "means": "A supplier brought goods: the stock will grow. Enter a service such as delivery here too.",
         "title": "Receiving goods",
         "edit": "Correcting the receipt",
         "step": {
@@ -47067,14 +47069,14 @@
         },
         "who": "Who brought the goods?",
         "where": "Which warehouse do they go to?",
-        "what": "What came? Press an item",
+        "what": "What is on the invoice? Press the goods or a service",
         "last": "Last time: {day}, {count, plural, one {# item} other {# items}}",
         "done": "The goods are in stock",
         "another": "Another receipt"
       },
       "sale": {
-        "means": "Goods go to a customer: the stock goes down.",
-        "title": "Selling goods",
+        "means": "Goods and services go to the customer: the stock of the goods falls, a service does not touch it.",
+        "title": "Selling goods and services",
         "edit": "Correcting the sale",
         "step": {
           "who": "To whom",
@@ -47082,7 +47084,7 @@
         },
         "who": "Who are we selling to?",
         "where": "Which warehouse do they leave?",
-        "what": "What is sold? Press an item",
+        "what": "What are we selling? Press the goods or a service",
         "last": "Last time: {day}, {total} ₼",
         "done": "Sold, the goods have left the warehouse",
         "another": "Another sale"
@@ -47352,7 +47354,7 @@
       "whyPrice": "Found goods have no papers: the program puts the price of the last purchase, and you can change it. Without a price it would show extra profit when they are sold.",
       "services": "Service",
       "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”.",
-      "isService": "Is it a service, not goods?",
+      "isService": "No goods, only a service?",
       "toService": "Record a service",
       "whoServed": "Who provided the service?",
       "postIn": "Post · {sum}",
@@ -47368,7 +47370,12 @@
         "back": "Put it back into the price",
         "sale": "Your company pays no VAT: there is none on the customer’s invoice.",
         "tick": "Include VAT in the cost"
-      }
+      },
+      "goodsTitle": "Goods",
+      "whichService": "Which service are we selling?",
+      "noWarehouseNeeded": "not needed",
+      "intoPrice": "into the price of the goods",
+      "noLines": "Press at least one item or service"
     },
     "paper": {
       "buyer": "Buyer:",
@@ -47384,7 +47391,10 @@
       "contract": "Contract:",
       "due": "Payment due:",
       "emptyService": "Choose a service: its line will appear here.",
-      "inManats": "In manats"
+      "inManats": "In manats",
+      "notNeeded": "not needed",
+      "goods": "Goods",
+      "services": "Services"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -55474,7 +55484,55 @@
         "costSet": "Choose the month"
       }
     },
-    "forms": { "name": "Balance and profit", "text": "What the company has, whom it owes and what it earned in the year.", "back": "Reports", "pdf": "Open PDF", "excel": "Download Excel", "which": "Report", "tabs": {"balance": "Balance", "profit": "Profit", "paper": "Printed sheet"}, "until": "Up to", "empty": "There is nothing in the books yet. Once the first documents are posted, the balance sheet will form here by itself.", "title": {"balance": "The company has {all}, of which {own} is its own", "short": "The company has {all} and owes {own} more than that", "profit": "{full, select, yes {In {year} the company earned {sum}} other {Since the start of {year} the company has earned {sum}}}", "loss": "{full, select, yes {In {year} the company lost {sum}} other {Since the start of {year} the company has lost {sum}}}"}, "sides": {"have": "What we have", "whose": "Whose money it is", "own": "Our own", "owe": "What we owe"}, "none": "None", "same": "unchanged", "yearAgo": "a year ago {sum}", "result": "Profit of {year} not carried over yet", "even": "The balance sheet agrees: both sides are equal to the kopeck.", "lines": {"10": "Software and licences", "11": "Equipment, vehicles, buildings", "17": "Owed to us for long", "20": "Goods in the warehouse", "21": "Owed to us", "22": "Money in bank and cash", "24": "Paid in advance", "30": "Put in by the founders", "33": "Reserves", "34": "Earned by the company", "40": "Long-term loans", "50": "Short-term loans", "52": "Taxes owed", "53": "Owed to suppliers and staff", "54": "Customers' advances and other debts"}, "profit": {"60": "Sold", "70": "What the sold goods cost us", "gross": "Earned on the goods", "61": "Other income", "71": "Selling costs", "72": "Office and management", "73": "Other costs", "62": "From a closed line of business", "operating": "After the costs", "63": "Interest and exchange", "64": "Extraordinary", "81": "From associates", "beforeTax": "Before tax", "90": "Profit tax", "net": "Left to the company"}, "tiles": {"more": "sales above last year", "fewer": "sales below last year", "goods": "is left on the goods of every 100 ₼ sold", "left": "is left to the company of every 100 ₼ sold"}, "unit": "In manats", "press": "Press a figure to see the accounts it is made of.", "showEmpty": "Show empty lines too", "hideEmpty": "Hide empty lines", "steps": {"title": "{count, plural, one {# step left before the report is ready} other {# steps left before the report is ready}}", "text": "You can look at the figures now, but they may still change.", "close": "Close", "save": "Save", "sum": "Write the sum in figures, for example 1200.50", "count": {"name": "Start counting profit and tax", "text": "Until the tax is counted, the net profit is not known.", "go": "Profit and tax"}, "month": {"name": "Close {month}", "again": "Close {month} again", "text": "After that the profit and the tax are final.", "go": "Close the month"}, "capital": {"name": "Name the share capital", "text": "On {day} the company had {sum} of its own. How much of it did the founders put in?", "go": "Enter the capital", "open": "Open the month", "nominal": "Share capital, ₼", "rest": "The other {sum} will be written as profit earned before the books. Compare it with the old balance sheet first.", "loss": "The missing {sum} will be written as a loss before the books. Compare it with the old balance sheet first.", "save": "Write into the books"}, "before": {"name": "Enter the figures of {year}", "text": "The form needs last year too, and the books here began later.", "go": "Enter the figures", "hint": "Take the figures from the report of the previous program. Write expenses without a minus.", "balance": "Balance sheet, 31 December {year}", "profit": "Profit and loss", "nature": "Expenses by nature (without other operating expenses)", "all": "Show all lines", "addNature": "Enter expenses by nature too", "moreAssets": "Assets exceed equity and debts by {sum}. The sides must be equal.", "moreSources": "Equity and debts exceed assets by {sum}. The sides must be equal.", "none": "The company did not exist then? Save without entering anything."}, "earlier": {"name": "Enter the part of {year} before the books", "text": "The books began in {month}. What was earned and spent earlier in the year must be in the report too."}, "details": {"name": "Complete the head of the form", "text": "The line of business and the form of ownership are missing.", "textBoth": "First enter the line of business. Then the VÖEN, the address and the signatories will be needed.", "go": "Enter", "activity": "Line of business", "ownership": "Form of ownership", "email": "E-mail (optional)", "empty": "Fill in this field", "badEmail": "Check the e-mail address"}, "signers": {"name": "Complete the organization's card", "text": "The VÖEN, the address, the director and the chief accountant are needed.", "go": "Open the card"}, "waiting": {"name": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}", "text": "Until the account is chosen they are not in the report.", "go": "Open the documents"}, "stray": {"name": "{count, plural, one {# account has no line} other {# accounts have no line}}", "go": "Chart of accounts"}, "edit": {"year": "Change the figures of {year}", "earlier": "Change the start of {year}", "details": "Change the head of the form"}, "helper": {"name": "A difference is left on account 000", "text": "{sum} is left after the capital was written. It is not capital: one of the opening balances is wrong or missing. The program writes the difference nowhere by itself.", "go": "See the entries"}}, "by": {"label": "How expenses are shown", "function": "By function", "nature": "By nature", "unknown": "The kinds of expenses before the books are not entered. Enter them in the step on the start of the year."}, "set": "These two reports are not the full set. It also has the cash flows, the changes in equity and the notes. Ask your accountant what your company needs.", "unnamed": "Capital, not written yet", "prepaid": {"title": "Suppliers were paid too much", "text": "If goods or a service will come for this money, it is an advance. If you ask for it back, it is their debt to you. Total assets do not change.", "advance": "It is an advance", "refund": "We ask it back", "noContract": "No contract"} }
+    "forms": { "name": "Balance and profit", "text": "What the company has, whom it owes and what it earned in the year.", "back": "Reports", "pdf": "Open PDF", "excel": "Download Excel", "which": "Report", "tabs": {"balance": "Balance", "profit": "Profit", "paper": "Printed sheet"}, "until": "Up to", "empty": "There is nothing in the books yet. Once the first documents are posted, the balance sheet will form here by itself.", "title": {"balance": "The company has {all}, of which {own} is its own", "short": "The company has {all} and owes {own} more than that", "profit": "{full, select, yes {In {year} the company earned {sum}} other {Since the start of {year} the company has earned {sum}}}", "loss": "{full, select, yes {In {year} the company lost {sum}} other {Since the start of {year} the company has lost {sum}}}"}, "sides": {"have": "What we have", "whose": "Whose money it is", "own": "Our own", "owe": "What we owe"}, "none": "None", "same": "unchanged", "yearAgo": "a year ago {sum}", "result": "Profit of {year} not carried over yet", "even": "The balance sheet agrees: both sides are equal to the kopeck.", "lines": {"10": "Software and licences", "11": "Equipment, vehicles, buildings", "17": "Owed to us for long", "20": "Goods in the warehouse", "21": "Owed to us", "22": "Money in bank and cash", "24": "Paid in advance", "30": "Put in by the founders", "33": "Reserves", "34": "Earned by the company", "40": "Long-term loans", "50": "Short-term loans", "52": "Taxes owed", "53": "Owed to suppliers and staff", "54": "Customers' advances and other debts"}, "profit": {"60": "Sold", "70": "What the sold goods cost us", "gross": "Earned on the goods", "61": "Other income", "71": "Selling costs", "72": "Office and management", "73": "Other costs", "62": "From a closed line of business", "operating": "After the costs", "63": "Interest and exchange", "64": "Extraordinary", "81": "From associates", "beforeTax": "Before tax", "90": "Profit tax", "net": "Left to the company"}, "tiles": {"more": "sales above last year", "fewer": "sales below last year", "goods": "is left on the goods of every 100 ₼ sold", "left": "is left to the company of every 100 ₼ sold"}, "unit": "In manats", "press": "Press a figure to see the accounts it is made of.", "showEmpty": "Show empty lines too", "hideEmpty": "Hide empty lines", "steps": {"title": "{count, plural, one {# step left before the report is ready} other {# steps left before the report is ready}}", "text": "You can look at the figures now, but they may still change.", "close": "Close", "save": "Save", "sum": "Write the sum in figures, for example 1200.50", "count": {"name": "Start counting profit and tax", "text": "Until the tax is counted, the net profit is not known.", "go": "Profit and tax"}, "month": {"name": "Close {month}", "again": "Close {month} again", "text": "After that the profit and the tax are final.", "go": "Close the month"}, "capital": {"name": "Name the share capital", "text": "On {day} the company had {sum} of its own. How much of it did the founders put in?", "go": "Enter the capital", "open": "Open the month", "nominal": "Share capital, ₼", "rest": "The other {sum} will be written as profit earned before the books. Compare it with the old balance sheet first.", "loss": "The missing {sum} will be written as a loss before the books. Compare it with the old balance sheet first.", "save": "Write into the books"}, "before": {"name": "Enter the figures of {year}", "text": "The form needs last year too, and the books here began later.", "go": "Enter the figures", "hint": "Take the figures from the report of the previous program. Write expenses without a minus.", "balance": "Balance sheet, 31 December {year}", "profit": "Profit and loss", "nature": "Expenses by nature (without other operating expenses)", "all": "Show all lines", "addNature": "Enter expenses by nature too", "moreAssets": "Assets exceed equity and debts by {sum}. The sides must be equal.", "moreSources": "Equity and debts exceed assets by {sum}. The sides must be equal.", "none": "The company did not exist then? Save without entering anything."}, "earlier": {"name": "Enter the part of {year} before the books", "text": "The books began in {month}. What was earned and spent earlier in the year must be in the report too."}, "details": {"name": "Complete the head of the form", "text": "The line of business and the form of ownership are missing.", "textBoth": "First enter the line of business. Then the VÖEN, the address and the signatories will be needed.", "go": "Enter", "activity": "Line of business", "ownership": "Form of ownership", "email": "E-mail (optional)", "empty": "Fill in this field", "badEmail": "Check the e-mail address"}, "signers": {"name": "Complete the organization's card", "text": "The VÖEN, the address, the director and the chief accountant are needed.", "go": "Open the card"}, "waiting": {"name": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}", "text": "Until the account is chosen they are not in the report.", "go": "Open the documents"}, "stray": {"name": "{count, plural, one {# account has no line} other {# accounts have no line}}", "go": "Chart of accounts"}, "edit": {"year": "Change the figures of {year}", "earlier": "Change the start of {year}", "details": "Change the head of the form"}, "helper": {"name": "A difference is left on account 000", "text": "{sum} is left after the capital was written. It is not capital: one of the opening balances is wrong or missing. The program writes the difference nowhere by itself.", "go": "See the entries"}}, "by": {"label": "How expenses are shown", "function": "By function", "nature": "By nature", "unknown": "The kinds of expenses before the books are not entered. Enter them in the step on the start of the year."}, "set": "These two reports are not the full set. It also has the cash flows, the changes in equity and the notes. Ask your accountant what your company needs.", "unnamed": "Capital, not written yet", "prepaid": {"title": "Suppliers were paid too much", "text": "If goods or a service will come for this money, it is an advance. If you ask for it back, it is their debt to you. Total assets do not change.", "advance": "It is an advance", "refund": "We ask it back", "noContract": "No contract"} },
+    "mixed": {
+      "noWarehouse": "No warehouse needed",
+      "noWarehouseText": "Only services in this document",
+      "services": "Services",
+      "service": "Service",
+      "goods": "Goods",
+      "noStock": "does not touch the stock",
+      "newService": "New service",
+      "otherServices": "Other services · {count}",
+      "name": "Name of the service",
+      "nameHint": "Name, for example: Repair",
+      "price": "Price",
+      "priceHint": "Price, ₼",
+      "unit": "pcs",
+      "add": "Add",
+      "where": "Where does this service go?",
+      "places": {
+        "goods": "Into the price of the goods",
+        "sales": "Selling expense",
+        "office": "Office expense",
+        "workshop": "Workshop expense",
+        "other": "Another account"
+      },
+      "advice": "If you paid it to bring these goods, it is usually added to their price.",
+      "adviceKeeper": "If it was for bringing these goods, press “Into the price of the goods”. If it is another expense, save a draft: the accountant will choose the account.",
+      "accountantSaid": "The accountant has chosen the account.",
+      "becomesCost": "It becomes an expense of this month: {account} {name}. The price of the goods stays.",
+      "divided": "{sum} is divided between the goods:",
+      "needsPrices": "Enter the prices of the goods: the service is divided by them.",
+      "byPrice": "It is divided between the goods by their price.",
+      "andMore": "and {count} more",
+      "sayWhere": "Choose where the service goes",
+      "vatInside": "Including VAT",
+      "total": "Total",
+      "change": "What the service changes",
+      "incomeGrows": "The stock stays, the income grows",
+      "costGrows": "The cost of the goods grows",
+      "expenseGrows": "The expense grows, the stock stays",
+      "chooseWhere": "Choose where it goes",
+      "notSaid": "Choose",
+      "toAccount": "To an expense account",
+      "tabGoods": "Goods · {count}",
+      "tabServices": "Services · {count}",
+      "noServices": "No services yet",
+      "done": "The service is sold",
+      "doneSale": "Goods and services are on one invoice, the customer pays for both at once.",
+      "doneReceipt": "The debt for goods and services stands in one document."
+    }
   },
   "erpSettings": {
     "month": "Month",
@@ -60387,8 +60445,7 @@
       "differs": "The sale comes to {total}, invoice {number} to {invoiceTotal}: the difference is {difference}. The invoice does not change.",
       "otherCurrency": "Invoice {number} is in {currency}, and the document is kept in manats: the sums are not compared.",
       "left": {
-        "noItem": "Not taken into the document: “{name}” — the invoice line names no item.",
-        "service": "Not taken into the document: “{name}” — it is a service, and “Goods (invoice)” takes goods only."
+        "noItem": "Not taken into the document: “{name}” — the invoice line names no item."
       },
       "rest": "Goods for {rest} ₼ of invoice {number} are not shipped yet: the next sale will take them."
     },
@@ -60594,7 +60651,8 @@
       "contractNumber": "Write the number of the contract",
       "contractTo": "The last day cannot be before the date of the contract",
       "priceNeeded": "A price is needed",
-      "rate": "Write the rate, for example 1.7000"
+      "rate": "Write the rate, for example 1.7000",
+      "costAccount": "Choose where the service goes"
     },
     "list": {
       "sender": "From",

@@ -228,7 +228,14 @@ export const documentLineSchema = z.object({
   /** «Счёт затрат» and its cost item of a line of «Требование-накладная» (rule A-46a) or of a service (CH-09); left out — they stay as they are. */
   costAccount: z.string().trim().max(40).nullable().optional(),
   costItemId: z.string().trim().max(64).nullable().optional(),
+  /** «Malın qiymətinə» of a service in one receipt with the goods (rule B-907); left out — it stays as it is. */
+  intoPrice: z.boolean().optional(),
 }).strict()
+
+/** The documents whose lines may be goods and services together (rules B-905, B-906): one invoice, one debt. */
+export const MIXED_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
+/** Nothing in it comes to a warehouse or leaves one: services alone (rule B-905). */
+export const onlyServices = (kind: DocumentKind, lines: readonly { service?: boolean }[]): boolean => MIXED_KINDS.includes(kind) && lines.length > 0 && lines.every((line) => line.service === true)
 
 export interface LineEntry { quantity: string | number; price?: string | number; amount?: string | number; vatRate?: VatRate; cost?: string | number }
 /**

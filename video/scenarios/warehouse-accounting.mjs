@@ -58,6 +58,7 @@ const SAVE = { az: "Yadda saxla", ru: "Сохранить", en: "Save" };
 const PARTY = (name) => `${tid("usual-parties")} button:has-text('${name}')`;
 const PLACE = (name) => `${tid("warehouse-cards")} button:has-text('${name}')`;
 const GOODS = (name) => `${tid("goods-cards")} button:has-text('${name}')`;
+const SERVICE = (name) => `${tid("service-cards")} button:has-text('${name}')`;
 const SHELF = (name) => `${tid("count-cards")} article:has-text('${name}')`;
 const STOCK = (name) => `${tid("stock-cards")} button:has-text('${name}')`;
 const PLACE_CARD = (name) => `${tid("place-cards")} [data-testid^='place-card-']:has-text('${name}')`;
@@ -225,6 +226,12 @@ export default {
         do: async (p, l, h) => { await count(p, h, "line-quantity-1", "30", 0.16); await count(p, h, "line-quantity-2", "40", 0.3); await p.keyboard.press("Tab"); await h.holdUntil(0.5); await h.moveTo([tid("document-paper")]); await h.holdUntil(0.76); await h.moveTo([tid("stock-change")]); },
       },
       {
+        voice: v("Həmin qaimədə çatdırılma da var? «Xidmətlər»də ona basırıq və iyirmi manat yazırıq. Proqram soruşur: bu xidmət hara yazılsın? Malı gətirmək üçün ödəmişiksə, «Malın qiymətinə» seçirik. Aşağıda hər mala nə qədər düşdüyü yazılır.",
+          "В той же накладной есть и доставка? В «Услугах» нажимаем на неё и пишем двадцать манатов. Программа спрашивает: куда записать эту услугу? Если платили за привоз товара, выбираем «В цену товара». Ниже написано, сколько пришлось на каждый товар.",
+          "Is there a delivery on the same invoice? Under Services we press it and write twenty manats. The program asks: where does this service go? If we paid for bringing these goods, we choose Into the price of the goods. Below you see how much each item took."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, SERVICE("Çatdırılma")); await type(p, h, tid("line-price-3"), "20", 0.32); await p.keyboard.press("Tab"); await h.holdUntil(0.46); await show(p, h, tid("service-where-3")); await h.holdUntil(0.72); await press(p, h, tid("where-3-goods")); await h.holdUntil(0.84); await h.moveTo([tid("where-says-3")]); },
+      },
+      {
         voice: v("Üçüncü addım yoxlamadır: kimdən, hansı anbara, nə qədər. Səhv görsəniz, yanındakı «Dəyiş» sizi o yerə qaytarır. Təchizatçının qiymətində ƏDV artıq varsa, «Qiymətin içində» seçin.",
           "Третий шаг — проверка: от кого, на какой склад, сколько. Увидели ошибку — «Изменить» рядом вернёт вас на это место. Если НДС уже сидит в цене поставщика, выберите «Внутри цены».",
           "The third step is the check: from whom, to which warehouse, how much. If you see a mistake, Change beside it takes you back there. If the supplier's price already has VAT in it, choose Inside the price."),
@@ -289,6 +296,12 @@ export default {
           "А если по ошибке написать двести? Программа сразу говорит: на складе девяносто три, не хватает ста семи. Продать то, чего нет, нельзя. Исправляем: десять кофе, четыре масла.",
           "What if we type two hundred by mistake? The program says at once: there are ninety-three, a hundred and seven are missing. You cannot sell what is not there. We correct it: ten of coffee, four of oil."),
         do: async (p, l, h) => { await count(p, h, "line-quantity-1", "200", 0.12); await waitFor(p, tid("line-short-1")); await h.holdUntil(0.32); await show(p, h, tid("line-short-1")); await h.holdUntil(0.72); await count(p, h, "line-quantity-1", "10", 0.82); await count(p, h, "line-quantity-2", "4", 0.93); await p.keyboard.press("Tab"); },
+      },
+      {
+        voice: v("Otelə çatdırılma da satırıq: «Xidmətlər»də ona basırıq. Xidmət anbara toxunmur, amma həmin sənədə və həmin qaiməyə düşür. Aşağıda mallar, xidmətlər və ƏDV ayrıca görünür. Yalnız xidmət satsaydıq, birinci addımda «Anbar lazım deyil» seçərdik.",
+          "Отелю продаём и доставку: нажимаем на неё в «Услугах». Услуга склада не касается, но попадает в тот же документ и в ту же накладную. Ниже отдельно видны товары, услуги и НДС. Если бы продавали только услугу, на первом шаге выбрали бы «Склад не нужен».",
+          "We also sell the hotel a delivery: we press it under Services. A service does not touch the stock, but it goes into the same document and the same invoice. Below, the goods, the services and the VAT stand apart. If we sold only a service, we would choose No warehouse needed at the first step."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, SERVICE("Çatdırılma")); await h.holdUntil(0.34); await show(p, h, tid("service-row-3")); await h.holdUntil(0.54); await show(p, h, tid("mixed-totals")); await h.holdUntil(0.78); await show(p, h, `${tid("step-who")}`); },
       },
       {
         voice: v("Yoxlayırıq: kimə, hansı anbardan, nə qədər. Sağda anbarda qalacaq miqdar görünür. Hər şey düzdür, «Keçir» basırıq.",

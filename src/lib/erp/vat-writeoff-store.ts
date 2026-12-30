@@ -16,6 +16,7 @@ import type { ItemKind } from "@/lib/erp/nomenclature"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
 import { offsetCommands } from "@/lib/erp/vat-offset"
+import { divided } from "@/lib/erp/landed"
 import { intoCost, WRITEOFF_PLACE, writeoffLines, writeoffPlaces, writeoffProblems, writeoffTotal, type BoughtLine, type WriteoffCommand, type WriteoffInput, type WriteoffLine } from "@/lib/erp/vat-writeoff"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -165,10 +166,15 @@ export function writeoffMoney(
 /** What the receipt brought, with the VAT of each line, and the expense a service was taken for. */
 async function boughtBy(db: Tx, orgId: string, receiptId: string): Promise<BoughtLine[]> {
   const rows = (await db.$queryRaw`
-    SELECT l."itemId", COALESCE(p."erpKind", 'goods') AS "itemKind", l."vatRate", ROUND(l."vat", 2)::text AS "vat", CASE WHEN d."operation" = 'services' THEN COALESCE(l."costAccount", '') ELSE '' END AS "costAccount", COALESCE(l."costItemId", '') AS "costItemId"
+    SELECT l."itemId", COALESCE(p."erpKind", 'goods') AS "itemKind", l."vatRate", ROUND(l."vat", 2)::text AS "vat", COALESCE(l."costAccount", '') AS "costAccount", COALESCE(l."costItemId", '') AS "costItemId", l."intoPrice", (l."total" - ROUND(l."vat", 2))::text AS "net"
       FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId" LEFT JOIN "products" p ON p."organizationId" = l."organizationId" AND p."id" = l."itemId"
-     WHERE l."organizationId" = ${orgId} AND l."documentId" = ${receiptId} ORDER BY l."lineNo"`) as BoughtLine[]
-  return rows.map((row) => ({ ...row, vat: money(row.vat) }))
+     WHERE l."organizationId" = ${orgId} AND l."documentId" = ${receiptId} ORDER BY l."lineNo"`) as (BoughtLine & { intoPrice: boolean; net: string })[]
+  const goods = rows.filter((row) => row.itemKind !== "services")
+  return rows.flatMap(({ intoPrice, net: _net, ...row }): BoughtLine[] => {
+    const parts = intoPrice ? divided(money(row.vat), goods.map((one) => ({ quantity: "0", amount: money(one.net) })), "sum") : null
+    // The VAT of a service that lies in the price of the goods goes after it (rule B-907).
+    return parts ? goods.map((one, index) => ({ ...row, itemId: one.itemId, vat: parts[index] })) : [{ ...row, vat: money(row.vat) }]
+  })
 }
 
 /** The same out of the register, and the VAT in what it was paid with: the goods become dearer by their shares, a service costs more (the rules of accounts, 12.14.4). */
