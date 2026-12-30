@@ -4,6 +4,7 @@
  * never told, and what the base keeps. The real routes and the real job.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { saidToPeople } from "./helpers/said-to-people"
 import { BUYER, OTHER, answer, buildDatabase, call, dropDatabase, personId, scratchDatabase, seedCompanies, sessionOf } from "./helpers/procurement-db"
 
 const scratch = scratchDatabase("procurement_auctions")
@@ -72,7 +73,7 @@ describe.skipIf(!scratch)("a reverse auction on a real Postgres", () => {
     const live = await read(id)
     expect(live).toMatchObject({ stage: "running", best: 850.5, saved: 149.5, suppliers: [{ name: "Alfa MMC", place: 1, first: 1000 }, { name: "Beta MMC", place: 2, total: 900 }, { name: "Qamma MMC", place: null, bids: 0 }] })
     expect((await act(id, { act: "decide", inviteId: live.suppliers[0].inviteId })).body.code).toBe("STAGE")
-    as("sales"); const blind = await read(id); if (blind) { expect(blind).toMatchObject({ best: null, saved: null, history: [] }); expect(JSON.stringify(blind)).not.toMatch(/850|900|supplier\/offer/) }
+    as("sales"); const blind = await read(id); if (blind) { expect(blind).toMatchObject({ best: null, saved: null, history: [] }); expect(saidToPeople(blind)).not.toMatch(/850|900|supplier\/offer/) }
     as("admin", OTHER); expect(await read(id)).toBeUndefined(); as("procurement")
 
     // A new leader in the last minutes prolongs it; somebody who does not lead does not.

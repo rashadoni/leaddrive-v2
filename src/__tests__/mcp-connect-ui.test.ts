@@ -111,6 +111,19 @@ describe("the administrator's page", () => {
     expect(sent[2]).toBe("DELETE /api/v1/settings/mcp-connect/connections/c1")
   })
 
+  it.each(["az", "ru", "en"])("leads to Claude's connectors and gives the employee the steps up to the first question (%s)", async (locale) => {
+    const state = { opened: true, enabled: true, write: false, modules: [], address: "https://app.leaddrivecrm.org/api/mcp", connections: [] }
+    vi.stubGlobal("fetch", vi.fn(async () => answer(200, { data: state })))
+    const written: string[] = []
+    vi.stubGlobal("navigator", { clipboard: { writeText: async (text: string) => { written.push(text) } } })
+    await show(createElement(McpConnectSettings), locale)
+    expect(document.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.href).toBe("https://claude.ai/customize/connectors")
+    await press(button(texts(locale).mcpConnect.settings.copyGuide))
+    for (const word of [state.address, "Add custom connector", texts(locale).mcpConnect.consent.allow, "«+»", "Plugins"]) expect(written[0]).toContain(word)
+    expect(page()).toContain(texts(locale).mcpConnect.settings.copied)
+    expect(page()).not.toContain("mcpConnect.")
+  })
+
   it("offers no switch to a company it is not open for", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer(200, { data: { opened: false, enabled: false, address: "", connections: [] } })))
     await show(createElement(McpConnectSettings))

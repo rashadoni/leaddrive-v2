@@ -145,17 +145,19 @@ function PlainBalance({ view }: { view: FormsView }) {
   const locale = formLocale(useLocale())
   const now = view.balance.now!, before = view.balance.before
   const [open, setOpen] = useState<string | null>(null)
+  // What the company had on the first day is its own before anybody says how much of it the founders put in: every sum here counts it.
+  const unnamed = view.capital?.sum ?? "0", withUnnamed = (sum: string) => (Number(sum) + Number(unnamed)).toFixed(2)
   const totals = balanceTotals(now), even = nothing(unevenBy(now))
   const lines = Object.keys(now).filter((line) => !nothing(now[line]) || (before && !nothing(before[line] ?? null))).sort((a, b) => Number(now[b]) - Number(now[a]))
   const sides = { have: lines.filter((line) => line < "30"), own: lines.filter((line) => line >= "30" && line < "40"), owe: lines.filter((line) => line >= "40") }
   const name = (line: string) => (t.has(`lines.${line}`) ? t(`lines.${line}` as "lines.20") : lineName(line, locale))
   // A bar holds only what is above nothing: a loss, or an account overdrawn, is told by its number.
-  const bar = (of: readonly string[], label: string, sum: string, id: string) => {
-    const above = of.filter((line) => Number(now[line]) > 0), all = above.reduce((every, line) => every + Number(now[line]), 0) || 1
+  const bar = (of: readonly string[], label: string, sum: string, id: string, more = 0) => {
+    const above = of.filter((line) => Number(now[line]) > 0), all = above.reduce((every, line) => every + Number(now[line]), more) || 1
     return (
       <div data-testid={id}>
         <div className="mb-1.5 flex justify-between gap-3 font-bold"><span>{label}</span><span className="whitespace-nowrap tabular-nums">{manat(sum)}</span></div>
-        <div className="flex h-9 gap-0.5 overflow-hidden rounded-xl" aria-hidden>{above.map((line) => <span key={line} title={name(line)} style={{ width: `${(Number(now[line]) / all) * 100}%`, background: colourOf(line) }} />)}</div>
+        <div className="flex h-9 gap-0.5 overflow-hidden rounded-xl" aria-hidden>{more > 0 && <span title={t("unnamed")} style={{ width: `${(more / all) * 100}%`, background: "#a9d8ba" }} />}{above.map((line) => <span key={line} title={name(line)} style={{ width: `${(Number(now[line]) / all) * 100}%`, background: colourOf(line) }} />)}</div>
       </div>
     )
   }
@@ -183,14 +185,14 @@ function PlainBalance({ view }: { view: FormsView }) {
     </div>
   )
   const card = (key: "have" | "own" | "owe", sum: string) => (
-    <section className={BLOCK} data-testid={`side-${key}`}><div className="mb-1.5 flex items-baseline justify-between gap-3"><h2 className="text-xl font-extrabold leading-snug">{t(`sides.${key}`)}</h2><b className="whitespace-nowrap text-xl font-extrabold tabular-nums">{manat(sum)}</b></div>{rows(sides[key], key === "owe")}{key === "own" && view.capital && <p className="flex items-baseline justify-between gap-3 border-t py-3 leading-snug text-muted-foreground" data-testid="own-unnamed"><span>{t("unnamed")}</span><b className="whitespace-nowrap tabular-nums">{figure(view.capital.sum)}</b></p>}</section>
+    <section className={BLOCK} data-testid={`side-${key}`}><div className="mb-1.5 flex items-baseline justify-between gap-3"><h2 className="text-xl font-extrabold leading-snug">{t(`sides.${key}`)}</h2><b className="whitespace-nowrap text-xl font-extrabold tabular-nums">{manat(sum)}</b></div>{(key !== "own" || !view.capital || sides.own.length > 0) && rows(sides[key], key === "owe")}{key === "own" && view.capital && <p className={cn("flex items-center gap-3 py-3 pr-7", sides.own.length > 0 && "border-t")} data-testid="own-unnamed"><span className="size-3.5 shrink-0 rounded" style={{ background: "#a9d8ba" }} aria-hidden /><span className="min-w-0 flex-1 break-words font-bold leading-snug">{t("unnamed")}</span><b className="whitespace-nowrap text-lg font-extrabold tabular-nums">{figure(view.capital.sum)}</b></p>}</section>
   )
   return (
     <>
-      <section className={cn(BLOCK, "space-y-3.5")}>{bar(sides.have, t("sides.have"), totals.assets, "bar-have")}{bar([...sides.own, ...sides.owe], t("sides.whose"), totals.sources, "bar-whose")}</section>
+      <section className={cn(BLOCK, "space-y-3.5")}>{bar(sides.have, t("sides.have"), totals.assets, "bar-have")}{bar([...sides.own, ...sides.owe], t("sides.whose"), withUnnamed(totals.sources), "bar-whose", Math.max(0, Number(unnamed)))}</section>
       <div className="grid gap-4 @[52rem]:grid-cols-2">
         {card("have", totals.assets)}
-        <div className="grid gap-4 @[52rem]:grid-rows-[auto_1fr]">{card("own", totals.own)}{card("owe", totals.debts)}</div>
+        <div className="grid gap-4 @[52rem]:grid-rows-[auto_1fr]">{card("own", withUnnamed(totals.own))}{card("owe", totals.debts)}</div>
       </div>
       {even && <p className="flex items-center gap-3 rounded-2xl bg-emerald-600/10 px-4 py-3.5 font-bold leading-snug text-emerald-800 dark:text-emerald-300" data-testid="forms-even"><Check className="size-5 shrink-0" aria-hidden />{t("even")}</p>}
     </>

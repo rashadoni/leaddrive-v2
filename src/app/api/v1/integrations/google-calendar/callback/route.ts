@@ -1,4 +1,4 @@
-import { handOverToStartingAddress, programOrigin } from "@/lib/oauth-starting-address"
+import { programOrigin } from "@/lib/oauth-starting-address"
 import type { Prisma } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server"
 // One API, not `import { google } from "googleapis"`: the root entry declares
@@ -12,8 +12,6 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 
 export async function GET(req: NextRequest) {
-  const home = handOverToStartingAddress(req)
-  if (home) return home
   const { searchParams } = new URL(req.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")

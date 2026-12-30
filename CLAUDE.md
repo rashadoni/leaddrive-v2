@@ -1504,8 +1504,8 @@ than 0x1fffffe8 characters», `get-dmmf`), места было на восемь
 - **Письмо ведёт на адрес компании** — `companyAppUrl(orgId)`; письма о входе — `src/lib/emails/account-letter.ts`, три языка.
 - **`<компания>.leaddrive.app` — тот же LeadDrive** (2026-12-29, владелец: «он увидит, что открылся другой сайт»): вход, переходы и письмо о пароле
   остаются на нём (`ownDomainOfHost`). Meta, Google и TikTok знают только leaddrivecrm.org: их ответ приходит туда и сразу передаётся
-  на адрес, где человек начал (`oauth-starting-address.ts`). **Новое подключение с возвратом — через `startingHost` и
-  `handOverToStartingAddress`**, иначе там «нет сессии». Кому адрес уже открыт без перехода, решает правило в зоне leaddrive.app в Cloudflare.
+  на адрес, где человек начал (`oauth-starting-address.ts`). **Новое подключение с возвратом — `startingHost` в
+  state и адрес возврата в `CALLBACK`**: передаёт `proxy.ts`, до проверки входа, иначе человек увидит страницу входа. Кому адрес уже открыт без перехода, решает правило в зоне leaddrive.app в Cloudflare.
 - Адреса держит одна запись `*` в зоне staffdrive.app в Cloudflare (на прод, SSL «Full»); заводить адрес клиенту не нужно. Сам
   `staffdrive.app` и `www` — продающий сайт, отдельный воркер.
 - Стерегут `lib-brand.test.ts`, `staffdrive-sign-in-cookie.test.ts` (настоящий вход Auth.js), случаи в `lib-middleware.test.ts` и `sidebar-module-icons-ui.test.ts`.

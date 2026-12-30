@@ -1,4 +1,3 @@
-import { handOverToStartingAddress } from "@/lib/oauth-starting-address"
 import crypto from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { getOrgId } from "@/lib/api-auth"
@@ -35,8 +34,6 @@ function verifyState(value: string): { orgId: string; ts: number } | null {
 }
 
 export async function GET(request: NextRequest) {
-  const home = handOverToStartingAddress(request)
-  if (home) return home
   const authCode = request.nextUrl.searchParams.get("auth_code") || request.nextUrl.searchParams.get("code")
   const stateParam = request.nextUrl.searchParams.get("state")
   if (!authCode || !stateParam) return errorRedirect(request, "tiktok_business_missing_code")

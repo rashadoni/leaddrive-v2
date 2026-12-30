@@ -5,7 +5,7 @@ import { signCalendarState, readCalendarState } from "@/lib/calendar/oauth-state
 import { isSignupReturnOrigin } from "@/lib/whatsapp-signup-window"
 import { isOriginAllowed } from "@/lib/widget-cors"
 
-vi.mock("@/lib/api-auth", () => ({ getOrgId: async () => null }))
+vi.mock("@/lib/auth", () => ({ auth: (callback: unknown) => callback }))
 
 const at = (host: string, path = "/") => new NextRequest(`https://${host}${path}`, { headers: { host } })
 const social = (extra: object) => Buffer.from(`${JSON.stringify({ orgId: "o1", state: "s", ts: 1, ...extra })}.abc123`).toString("base64url")
@@ -35,10 +35,23 @@ describe("an account connected from <company>.leaddrive.app", () => {
     expect(handOverToStartingAddress(back(state))?.headers.get("location")).toContain("https://numune.leaddrive.app/")
     vi.unstubAllEnvs()
   })
-  it.each(["facebook", "instagram", "tiktok", "youtube", "twitter", "tiktok-business"])("%s hands over before it asks for a session", async (name) => {
-    const { GET } = await import(`@/app/api/v1/social/oauth/${name}/callback/route`)
-    const answer = await GET(back(social({ home: "numune.leaddrive.app" })))
-    expect(answer.headers.get("location")).toMatch(/^https:\/\/numune\.leaddrive\.app\/api\/v1\/social\/oauth\//)
+  // Live on 2026-12-29 the route handed over and nobody reached it: without a session the proxy answered with /login.
+  it.each(["social/oauth/facebook", "social/oauth/instagram", "social/oauth/tiktok", "social/oauth/youtube", "social/oauth/twitter", "social/oauth/tiktok-business", "integrations/google-calendar", "integrations/outlook-calendar"])("the real proxy hands %s over before it asks for a session", async (name) => {
+    const { default: proxy } = await import("@/proxy")
+    const ask = async (state: string, host = "app.leaddrivecrm.org") => {
+      const req = at(host, `/api/v1/${name}/callback?code=c&state=${state}`)
+      ;(req as unknown as { auth: null }).auth = null
+      return (await (proxy as unknown as (r: NextRequest) => Promise<Response>)(req)).headers.get("location")
+    }
+    const state = social({ home: "numune.leaddrive.app" })
+    expect(await ask(state)).toBe(`https://numune.leaddrive.app/api/v1/${name}/callback?code=c&state=${state}`)
+    // Started on leaddrivecrm.org, or already home: the sign-in decides, as ever.
+    expect(await ask(social({}))).toContain("/login")
+    expect(await ask(state, "numune.leaddrive.app")).toContain("https://numune.leaddrive.app/login")
+  })
+  it("touches no other page that carries a state", () => {
+    const state = social({ home: "numune.leaddrive.app" })
+    for (const path of ["/mcp/authorize", "/api/v1/social/oauth/facebook/start", "/api/v1/deals"]) expect(handOverToStartingAddress(at("app.leaddrivecrm.org", `${path}?state=${state}`))).toBeNull()
   })
   it("lets the WhatsApp window and the chat preview answer it", () => {
     expect(isSignupReturnOrigin("https://numune.leaddrive.app", "https://app.leaddrivecrm.org")).toBe(true)

@@ -2,13 +2,14 @@
 /**
  * The shelves of «Nümunə Ticarət MMC» for four films of video/scenarios/shelf.mjs.
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/shelf-film-seed.mjs <http://localhost:port> shelf|kept|dearer|buying
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/shelf-film-seed.mjs <http://localhost:port> shelf|kept|dearer|buying|limits
  *
  *   shelf — «warehouse-supply» and «warehouse-labels»: a busy last week, so two kinds of goods run out before new ones could arrive and a third has a day left;
  *           one is asked for already. Coffee and tea have their barcodes, the olive oil has none.
  *   kept  — «warehouse-reserved»: the same week, and some of the tea and the honey is promised to two customers; the black tea has come.
  *   dearer — «warehouse-prices»: the coffee has come again and costs more than before; its selling prices are still the old ones.
  *   buying — «procurement-suppliers» (video/scenarios/suppliers.mjs): the two companies it buys from are among its suppliers, nothing else is added.
+ *   limits — «procurement-settings» (video/scenarios/approval-limits.mjs): the same two and fourteen orders sent for approval; there is no rule yet, and nobody has the role «Maliyyə».
  *
  * Run after `warehouse-film-seed.mjs <address> month`, on the same stand and before its database is saved. Everything goes through the application's own API; only
  * the module is switched on in the database. Local stands only.
@@ -19,7 +20,7 @@ const [base = "", stage = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw new Error("DATABASE_URL must be a local database");
-if (!["shelf", "kept", "dearer", "buying"].includes(stage)) throw new Error("shelf, kept, dearer or buying");
+if (!["shelf", "kept", "dearer", "buying", "limits"].includes(stage)) throw new Error("shelf, kept, dearer, buying or limits");
 const SLUG = "numune-ticaret", EMAIL = "anbar@numune.example";
 
 const jar = new Map();
@@ -52,9 +53,14 @@ const { csrfToken } = await (await send("/api/auth/csrf")).json();
 const signed = await send("/api/auth/callback/credentials", { method: "POST", form: { csrfToken, email: EMAIL, password, organizationSlug: SLUG, redirect: "false", json: "true" } });
 if (signed.status >= 400) throw new Error(`sign-in ${signed.status}`);
 
-if (stage === "buying") {
+if (stage === "buying" || stage === "limits") {
   const suppliers = [["Kofe İdxal MMC", "1402233441", "Aytac Nümunəli", "+994 12 555 11 21", "kofe@numune.example"], ["Çay Evi MMC", "1604455661", "Samir Nümunəli", "+994 12 555 11 23", "cay@numune.example"]];
-  for (const [name, voen, director, phone, email] of suppliers) await api("POST", "/api/v1/procurement/suppliers", { name, voen, director, phone, email, city: "Bakı" });
+  const made = [];
+  for (const [name, voen, director, phone, email] of suppliers) made.push((await api("POST", "/api/v1/procurement/suppliers", { name, voen, director, phone, email, city: "Bakı" })).id);
+  if (stage === "limits") for (const [at, total] of [180, 240, 320, 410, 560, 640, 780, 950, 1250, 1480, 1900, 2350, 3600, 6200].entries()) {
+    const order = await api("POST", "/api/v1/procurement/orders", { supplierId: made[at % 2], currency: "AZN", items: [{ name: at % 2 ? "Qara çay 100 q" : "Qəhvə dənəli 1 kq", quantity: 10, unitPrice: total / 10 }] });
+    await api("POST", `/api/v1/procurement/orders/${order.id}/actions`, { action: "submit" });
+  }
   console.log(JSON.stringify({ organization: SLUG, stage, suppliers: suppliers.length }));
   process.exit(0);
 }
