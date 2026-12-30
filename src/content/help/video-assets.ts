@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261230-finance-names"
+const HELP_VIDEO_ASSET_VERSION = "20261230-procurement-ask"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -406,11 +406,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-settings", routes: ["/finance/settings"], helpSlugs: ["finance-settings"] },
   // «Təchizat», filmed 2026-12-30 on the example company of «Anbar» (docs/module-plans/procurement-merge.md, stage 7.3); the panel, the
   // first of the menu, plays the whole way.
-  { slug: "procurement-panel", routes: ["/procurement"], tour: true, more: ["procurement", "procurement-orders", "procurement-tenders", "procurement-auctions", "procurement-budgets", "procurement-suppliers", "procurement-supplier-card"] },
+  { slug: "procurement-panel", routes: ["/procurement"], tour: true, more: ["procurement", "procurement-orders", "procurement-info", "procurement-tenders", "procurement-auctions", "procurement-budgets", "procurement-suppliers", "procurement-supplier-card"] },
   { slug: "procurement", routes: ["/procurement/requests", "/procurement/requests/*"], helpSlugs: ["procurement-requests"] },
   { slug: "procurement-orders", routes: ["/procurement/orders", "/procurement/orders/*"] },
   { slug: "procurement-budgets", routes: ["/procurement/budgets", "/procurement/budgets/*"] },
-  { slug: "procurement-tenders", routes: ["/procurement/tenders", "/procurement/tenders/*"], more: ["procurement-auctions"] },
+  { slug: "procurement-info", routes: ["/procurement/info", "/procurement/info/*"], more: ["procurement-tenders"] },
+  { slug: "procurement-tenders", routes: ["/procurement/tenders", "/procurement/tenders/*"], more: ["procurement-auctions", "procurement-info"] },
   { slug: "procurement-auctions", routes: ["/procurement/auctions/*"], more: ["procurement-tenders"] },
   { slug: "procurement-suppliers", routes: ["/procurement/suppliers"], more: ["procurement-supplier-card"] },
   { slug: "procurement-supplier-card", routes: ["/procurement/suppliers/*"], more: ["procurement-suppliers"] },
@@ -705,6 +706,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "procurement-supplier-card": "Procurement · Supplier Card",
   "procurement-suppliers": "Procurement · Suppliers",
   "procurement-tenders": "Procurement · Tenders",
+  "procurement-info": "Procurement · Ask before you buy",
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
   "signatures-everyone": "Templates & a Copy for Everyone",
@@ -909,7 +911,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup", "/procurement/info"]
+const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1113,6 +1115,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   // «Təchizat» by the names of its menu (owner 2026-12-29: «Procurement · Suppliers» on an Azerbaijani screen).
   "procurement-panel": { az: "Panel: günə nədən başlamaq", ru: "Панель: с чего начать день" },
   "procurement-budgets": { az: "Şöbələrin büdcəsi", ru: "Бюджеты отделов" },
+  "procurement-info": { az: "Almazdan əvvəl sual verin", ru: "Спросите до закупки" },
   "procurement-tenders": { az: "Tender: qiymətlər qapalı zərfdə", ru: "Тендер: цены в закрытых конвертах" },
   "procurement-auctions": { az: "Auksion: qiymət gözünüzün qabağında düşür", ru: "Аукцион: цена падает на глазах" },
   "procurement-supplier-card": { az: "Təchizatçının kartı", ru: "Карточка поставщика" },
