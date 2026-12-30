@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-29"
+  "exported": "2026-12-30"
  },
  "rules": [
   {
@@ -5310,6 +5310,50 @@
     "run_id": "52439920035",
     "sha": "ac46a8a0c401f952feb4a23543bfc62bc948747f"
    }
+  },
+  {
+   "id": "B-905",
+   "slug": "u2-B-905",
+   "title": "Услуга в продаже",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "12f657e3cdd4eb6a2142f6b5265366d715bd2064ae546b8a1b929e0576965dff",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-906",
+   "slug": "u2-B-906",
+   "title": "Услуга вместе с товаром в поступлении",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "54d50f25e85726079b2ef38f10c9fc98c2342e4fae748dd97d4d9f68422a37d1",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-907",
+   "slug": "u2-B-907",
+   "title": "Доставка в цену товара",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "b40284db1d7d694ffbc8c4f1b91493c11fb0e3c4972980f1905ca0d0d9d0bca2",
+   "status": "in_progress"
+  },
+  {
+   "id": "B-908",
+   "slug": "u2-B-908",
+   "title": "Что следует за таким документом",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "c2fc356e822136975ad23a4d04dd7d62ba7e8255d418755509d72a3d245365be",
+   "status": "in_progress"
   },
   {
    "id": "B-501",

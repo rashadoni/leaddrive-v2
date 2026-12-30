@@ -1450,6 +1450,24 @@
    "steps": 9
   },
   {
+   "number": "047p",
+   "slice": 5,
+   "slug": "services-in-sale-and-receipt",
+   "title": "Услуга в продаже и вместе с товаром в приходе",
+   "kind": "work",
+   "after": [
+    "047o"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u2-B-905",
+    "u2-B-906",
+    "u2-B-907",
+    "u2-B-908"
+   ],
+   "steps": 9
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1495,7 +1513,8 @@
     "047l",
     "047m",
     "047n",
-    "047o"
+    "047o",
+    "047p"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1526,7 +1545,8 @@
     "047l",
     "047m",
     "047n",
-    "047o"
+    "047o",
+    "047p"
    ],
    "parallel_ok": false,
    "rules": [],
