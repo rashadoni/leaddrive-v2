@@ -51,8 +51,10 @@ export type OperationInput = z.infer<typeof operationSchema>
 
 /** An account as the form of an «Операция» needs it. */
 export interface OperationAccount { code: string; name: string; kind: AccountKind; quantity: boolean; offBalance: boolean; about: string[]; /** Other accounts stand under it: nothing is written to it itself. */ group: boolean }
+/** Has an account under it and is written to all the same: the VAT of sales stands on it, the one under it is for currency. */
+const WRITTEN_GROUPS: readonly string[] = ["217.АВ"]
 export const operationAccount = (account: ChartAccount, groups: ReadonlySet<string>): OperationAccount => ({
-  code: account.code, name: account.name, kind: account.kind, quantity: account.quantity, offBalance: account.offBalance, about: account.subkonto.map((one) => one.kind), group: groups.has(account.code),
+  code: account.code, name: account.name, kind: account.kind, quantity: account.quantity, offBalance: account.offBalance, about: account.subkonto.map((one) => one.kind), group: groups.has(account.code) && !WRITTEN_GROUPS.includes(account.code),
 })
 
 export type LineField = "debit" | "credit" | "amount" | "debitQuantity" | "creditQuantity"
