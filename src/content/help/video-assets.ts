@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261230-supply-lessons"
+const HELP_VIDEO_ASSET_VERSION = "20261230-accounting-forms"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -365,6 +365,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
       "accounting-month-open",
       "accounting-compare",
       "accounting-profit",
+      "accounting-forms",
       "accounting-express",
       "accounting-people",
       "accounting-policy",
@@ -397,6 +398,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "accounting-currency", routes: ["/accounting/currency", "/accounting/currency/*"] },
   { slug: "accounting-landed", routes: ["/accounting/landed", "/accounting/landed/*"] },
   { slug: "accounting-profit", routes: ["/accounting/profit", "/accounting/profit/*"] },
+  { slug: "accounting-forms", routes: ["/accounting/reports/forms"] },
   { slug: "accounting-vat-deposit", routes: [] },
   { slug: "accounting-no-vat", routes: [] },
   { slug: "profitability", routes: ["/profitability"] },
@@ -582,6 +584,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "accounting-currency": "Foreign Currency",
   "accounting-landed": "Customs and Delivery in the Price",
   "accounting-profit": "Profit and Its Tax",
+  "accounting-forms": "Balance Sheet and Profit",
   "accounting-vat-deposit": "One Payment, Two Accounts: the VAT Deposit",
   "accounting-no-vat": "A Company That Pays No VAT",
   "deal-naming": "Deal Code and Name",
@@ -906,7 +909,7 @@ export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLoc
 }
 
 /** Screens whose film is not recorded yet: the film of the section around them would be offered under their name. Taken out with the film. */
-const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup", "/accounting/reports/forms"]
+const PATHS_AWAITING_A_FILM: readonly string[] = ["/mtm/setup"]
 function isHelpVideoPathBlocked(pathname: string) {
   return PATHS_AWAITING_A_FILM.some((path) => pathname === path || pathname.startsWith(`${path}/`)) || HELP_VIDEO_ENTRIES.some(
     (entry) =>
@@ -1093,6 +1096,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "accounting-currency": { az: "Valyuta", ru: "Валюта" },
   "accounting-landed": { az: "Gömrük və daşınma malın qiymətində", ru: "Таможня и доставка в цене товара" },
   "accounting-profit": { az: "Mənfəət və vergi", ru: "Прибыль и налог" },
+  "accounting-forms": { az: "Balans və mənfəət", ru: "Баланс и прибыль" },
   "accounting-vat-deposit": { az: "Bir ödəniş, iki hesab: ƏDV depoziti", ru: "Один платёж, два счёта: депозит НДС" },
   "accounting-no-vat": { az: "ƏDV ödəməyən şirkət", ru: "Компания, которая НДС не платит" },
   finance: { az: "Maliyyə paneli", ru: "Панель финансов" },
