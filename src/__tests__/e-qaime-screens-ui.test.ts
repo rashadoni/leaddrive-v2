@@ -259,3 +259,60 @@ it("purchases and sales: against the same days before, whose price moved and wha
   await click(at("side-sold"))
   expect(text("sums-net")).toBe("4 200,00 ₼")
 })
+
+describe("«Qaimələr özü yenilənir»", () => {
+  const turnedOn = { on: true, every: 15 as const, from: 9, to: 18, days: "work" as const, people: ["u-1"], push: true }
+  it("off until one press, and whoever pressed hears of the new ones", async () => {
+    await list()
+    expect([at("auto-band")!.dataset.state, text("auto-title"), at("auto-line")]).toEqual(["off", "Qaimələr özü yenilənmir", null])
+    await click(at("auto-on"))
+    expect(house.state.sent).toEqual([["PUT", "/api/finance/e-qaime/auto", turnedOn]])
+    expect(at("auto-band")!.dataset.state).toBe("signin")
+    // Nothing can read by itself without the extension: the steps open at once.
+    expect(at("install-steps")).toBeTruthy()
+  })
+  it("says when it read, shows the day and marks what came", async () => {
+    Object.assign(house.state, { auto: turnedOn, readings: [{ minute: 615, fresh: 1 }, { minute: 705, fresh: 2 }], came: [{ id: "i10733", minute: 705 }] })
+    await list()
+    expect(text("auto-text")).toBe("Axırıncı dəfə oxunub: 11:45. Növbəti: 12:00. Bu gün 1 yeni qaimə gəlib.")
+    expect([...document.querySelectorAll('[data-testid="auto-mark"]')].map((one) => one.textContent)).toEqual(["+1", "+2"])
+    expect(document.querySelectorAll('[data-tick="missed"]')).toHaveLength(0)
+    expect(at("row-new", row("i10733")!)!.textContent).toBe("Yeni, 11:45")
+    expect(document.querySelectorAll('[data-testid="row-new"]')).toHaveLength(1)
+  })
+  it("calls for the sign-in with one button that opens the portal", async () => {
+    document.documentElement.setAttribute("data-leaddrive-eqaime", E_QAIME_EXTENSION_VERSION)
+    const asked = vi.spyOn(window, "postMessage")
+    Object.assign(house.state, { auto: turnedOn, readings: [{ minute: 615, fresh: 0 }] })
+    await list()
+    expect([at("auto-band")!.dataset.state, text("auto-signin")]).toEqual(["stopped", "Yenidən daxil ol"])
+    expect(document.querySelectorAll('[data-tick="missed"]').length).toBeGreaterThan(0)
+    await click(at("auto-signin"))
+    expect(asked.mock.calls.at(-1)?.[0]).toEqual({ source: "leaddrive-crm", type: "eqaime-open-portal" })
+  })
+  it("the settings say how the day will go, and are sent as chosen", async () => {
+    Object.assign(house.state, { auto: turnedOn, readings: [{ minute: 705, fresh: 0 }] })
+    await list()
+    await click(at("auto-settings"))
+    expect(text("auto-day")).toContain("gün ərzində 37 dəfə")
+    await click(document.querySelector('[data-choice="60"]'))
+    await click(at("auto-to-minus"))
+    await click(document.querySelectorAll<HTMLElement>('[data-testid="auto-person"]')[1])
+    await click(at("auto-push"))
+    expect(text("auto-day")).toContain("gün ərzində 9 dəfə")
+    expect(text("auto-day")).toContain("Aygün Nəcəfova, Rauf Quliyev")
+    house.state.refuse = { status: 400, body: { code: "PERSON_UNKNOWN" } }
+    await click(at("auto-save"))
+    expect(said.list.at(-1)).toContain("artıq Maliyyəni görmür")
+    house.state.refuse = null
+    await click(at("auto-save"))
+    expect(house.state.sent.at(-1)![2]).toEqual({ ...turnedOn, every: 60, to: 17, people: ["u-1", "u-2"], push: false })
+    expect(at("auto-panel")).toBeNull()
+  })
+  it("who only reads sees how it stands and no button", async () => {
+    state.role = "viewer"
+    Object.assign(house.state, { auto: turnedOn, readings: [{ minute: 615, fresh: 0 }] })
+    await list()
+    expect(at("auto-band")!.querySelectorAll("button")).toHaveLength(0)
+  })
+})

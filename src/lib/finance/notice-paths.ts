@@ -11,6 +11,8 @@ export const FINANCE_NOTICE_PATHS = {
   cash_forecast: "/finance/forecast",
   /** An envelope of «Ayrılmış pul» that will not be full by its day (src/lib/finance/envelopes/notice.ts). */
   fund: "/finance/funds",
+  /** New invoices from the tax portal (src/lib/finance/e-qaime-auto). */
+  e_qaime: "/finance/e-qaime",
 } as const
 
 export type FinanceNoticeEntity = keyof typeof FINANCE_NOTICE_PATHS

@@ -9,6 +9,8 @@ import type { EQaimeBoard, EQaimeCard, EQaimeRow } from "@/lib/finance/e-qaime-b
 import { eQaimeRisks, stateOf } from "@/lib/finance/e-qaime-risks"
 import type { StoredTaxCheck } from "@/lib/clm/counterparty-check-store"
 import type { PayRow } from "@/lib/finance/pay/board"
+import { AUTO_OFF, autoState, nextReading, ribbonOf, type AutoSettings } from "@/lib/finance/e-qaime-auto/rules"
+import type { AutoView } from "@/lib/finance/e-qaime-auto/store"
 
 export const TODAY = "2026-12-28"
 const OWN = { voen: "1700987651", name: "Nümunə Reklam MMC" }
@@ -59,7 +61,7 @@ export function printingHouse() {
     check("1701200318", "2026-12-20"), check("1701200426", TODAY, { debt: { amount: 1840, asOf: "2026-12-27" } }), check("1701200642", "2026-12-20"), check("1701200868", "2026-11-02"),
     check("1701200976", "2026-12-20", { changes: [{ field: "director", date: "2026-10-05" }] }), check("1701100021", "2026-12-21"),
   ].map((one) => [one.voen, one]))
-  const state = { empty: false, companies: [OWN], invoices, sent: [] as [method: string, path: string, body: unknown][], refuse: null as null | { status: number; body: object } }
+  const state = { empty: false, companies: [OWN], invoices, sent: [] as [method: string, path: string, body: unknown][], refuse: null as null | { status: number; body: object }, auto: AUTO_OFF as AutoSettings, readings: [] as { day?: string; minute: number; fresh: number }[], came: [] as { id: string; minute: number }[] }
 
   const riskOf = (voen: string | null) => stateOf(checks.get(voen ?? "") ?? null).state
   const row = (one: Invoice): EQaimeRow => {
@@ -110,10 +112,25 @@ export function printingHouse() {
   const analysis = (query: URLSearchParams) => { const period = readPeriod(query.get("period"), TODAY); return { ...analyseEQaime(state.invoices, period, TODAY), period, capped: false } }
   const risks = () => ({ ...eQaimeRisks(state.invoices, state.companies, checks, new Date(`${TODAY}T09:00:00Z`)), capped: false })
 
+  const AT = 11 * 60 + 47
+  const autoView = (): AutoView => {
+    const clock = { day: TODAY, minute: AT, weekday: 1 }
+    const last = state.readings.at(-1)
+    const spot = last ? { day: last.day ?? TODAY, minute: last.minute } : null
+    return {
+      settings: state.auto, state: autoState(state.auto, clock, spot), last: spot, next: nextReading(state.auto, clock, spot), today: TODAY, ribbon: ribbonOf(state.auto, clock, state.readings.filter((one) => !one.day)),
+      fresh: state.came, people: [{ id: "u-1", name: "Aygün Nəcəfova", role: "manager" }, { id: "u-2", name: "Rauf Quliyev", role: "admin" }],
+    }
+  }
+
   /** What the route answers: [status, body]. */
   function answer(method: string, address: string, body?: Record<string, unknown>): [number, object] {
     const url = new URL(address, "http://localhost")
     const path = url.pathname.replace("/api/finance/e-qaime", "")
+    if (path === "/auto") {
+      if (method === "PUT") { state.sent.push([method, url.pathname, body]); if (state.refuse) return [state.refuse.status, state.refuse.body]; state.auto = body as unknown as AutoSettings }
+      return [200, { data: autoView() }]
+    }
     if (method === "GET") {
       const data = path === "" ? board(url.searchParams) : path === "/analysis" ? analysis(url.searchParams) : path === "/risks" ? risks() : card(path.slice(1))
       return data ? [200, { data }] : [404, { code: "NOT_FOUND" }]
