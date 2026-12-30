@@ -14,6 +14,7 @@ import { ArrowLeft, FileInput, Loader2, CheckCircle, Inbox } from "lucide-react"
 import Link from "next/link"
 import { PageDescription } from "@/components/page-description"
 import { HelpButton } from "@/components/help/help-button"
+import { ModuleRequests } from "@/components/contracts/module-requests"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -282,7 +283,7 @@ export default function ContractRequestPage() {
   // ─── Page header ──────────────────────────────────────────────────────────
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
           <Link href="/contracts" aria-label={tc("backToContracts")}><ArrowLeft className="h-4 w-4" /></Link>
@@ -296,6 +297,9 @@ export default function ContractRequestPage() {
           <PageDescription text={t("description")} />
         </div>
       </div>
+
+      {/* What other modules asked a contract for (src/lib/clm/contract-requests.ts); below — what people ask by a form. */}
+      <ModuleRequests />
 
       {/* Tab strip — only shown when the user can also see the queue */}
       {isQueueViewer && (

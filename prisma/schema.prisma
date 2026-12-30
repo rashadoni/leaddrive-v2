@@ -2071,6 +2071,8 @@ model Contract {
    * | renewed | expired | terminated | rejected | cancelled
    */
   status         String       @default("draft")
+  /// sell — we are paid by it; buy — we pay: nobody is invoiced by it (src/lib/clm/contract-requests.ts).
+  side           String       @default("sell")
   startDate      DateTime?
   endDate        DateTime?
   valueAmount    Decimal?     @db.Decimal(18, 4)
@@ -26939,6 +26941,7 @@ model ProcurementFile {
   quoteId        String?
   orderId        String?
   paperId        String?
+  infoInviteId   String?
   fileName       String   @unique
   originalName   String
   fileSize       Int
@@ -26951,6 +26954,7 @@ model ProcurementFile {
   @@index([organizationId, inviteId])
   @@index([organizationId, quoteId])
   @@index([organizationId, orderId])
+  @@index([organizationId, infoInviteId])
   @@index([organizationId, paperId])
   @@map("procurement_files")
 }
@@ -27073,6 +27077,8 @@ model ProcurementTender {
   stage          String    @default("collecting")
   lots           Json
   criteria       Json
+  /// What the suppliers are asked besides the price; their answers lie in the envelope.
+  questions      Json      @default("[]")
   currency       String
   pauseDays      Int       @default(3)
   openedAt       DateTime?
@@ -29638,4 +29644,89 @@ model ErpEqaimeEntry {
   @@id([organizationId, id])
   @@index([organizationId, documentId, createdAt(sort: Desc)], map: "erp_eqaime_entries_document_idx")
   @@map("erp_eqaime_entries")
+}
+
+/// Another module asks «Müqavilələr» for a contract (src/lib/clm/contract-requests.ts): a tender's winner, an auction, an order, an
+/// accepted quote. `lacks` — what kept the draft from being made by itself.
+model ContractRequest {
+  id             String    @id @default(cuid())
+  organizationId String
+  source         String
+  sourceId       String
+  /// One thing asks for one contract, however many times it is asked.
+  sourceKey      String
+  sourceNumber   String
+  side           String
+  title          String
+  companyId      String?
+  partyName      String?
+  amount         Decimal?  @db.Decimal(18, 2)
+  currency       String
+  draft          Json      @default("{}")
+  lacks          Json      @default("[]")
+  contractId     String?
+  droppedAt      DateTime?
+  droppedById    String?
+  dropReason     String?
+  requestedById  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, sourceKey])
+  @@index([organizationId, createdAt])
+  @@index([contractId])
+  @@map("contract_requests")
+}
+
+/// Questions to suppliers before a purchase: no prices, no request needed yet (src/lib/procurement/info).
+model ProcurementInfoRequest {
+  id             String    @id @default(cuid())
+  organizationId String
+  seq            Int
+  title          String
+  about          String?
+  questions      Json
+  requestId      String?
+  lang           String    @default("az")
+  /// open | closed
+  status         String    @default("open")
+  dueAt          DateTime
+  closedAt       DateTime?
+  allAnsweredAt  DateTime?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  invites ProcurementInfoInvite[]
+
+  @@unique([organizationId, seq])
+  @@index([status, dueAt])
+  @@map("procurement_info_requests")
+}
+
+model ProcurementInfoInvite {
+  id             String                 @id @default(cuid())
+  organizationId String
+  infoId         String
+  info           ProcurementInfoRequest @relation(fields: [infoId], references: [id], onDelete: Cascade)
+  supplierId     String
+  /// The right to read these questions and to answer them: 64 hex.
+  token          String                 @unique
+  email          String?
+  phone          String?
+  emailedAt      DateTime?
+  emailFailedAt  DateTime?
+  openedAt       DateTime?
+  answeredAt     DateTime?
+  answers        Json?
+  contactName    String?
+  declinedAt     DateTime?
+  declineReason  String?
+  remindedAt     DateTime?
+  reminders      Int                    @default(0)
+  /// The company's own word: this supplier fits, or does not.
+  fits           Boolean?
+  createdAt      DateTime               @default(now())
+
+  @@unique([infoId, supplierId])
+  @@map("procurement_info_invites")
 }

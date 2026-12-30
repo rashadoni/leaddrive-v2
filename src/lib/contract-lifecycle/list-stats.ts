@@ -22,6 +22,8 @@ export type ContractListRow = {
   autoRenewStoppedAt?: string | null
   /** A termination is recorded: the contract ends on that day, whatever its last day says. */
   terminationDate?: string | null
+  /** `buy` — we pay by it. */
+  side?: string | null
 }
 
 /** One currency's figures of the live contracts — currencies are never added together (no rates). */
@@ -66,7 +68,9 @@ export function contractRenewalMark(contract: ContractListRow): "auto" | "stoppe
 }
 
 export function contractListStats(contracts: readonly ContractListRow[], now: number = Date.now()) {
-  const live = contracts.filter(isContractLive)
+  const inForce = contracts.filter(isContractLive)
+  // What we pay is not what we are paid: the money of a contract of buying stands in none of the sums.
+  const live = inForce.filter((contract) => contract.side !== "buy")
   const totalValue = live.reduce((sum, contract) => sum + (contract.valueAmount || 0), 0)
   const mrr = live.reduce((sum, contract) => {
     if (!contract.valueAmount || !contract.startDate || !contract.endDate) return sum
@@ -95,7 +99,7 @@ export function contractListStats(contracts: readonly ContractListRow[], now: nu
     .sort((a, b) => (a.currency === "AZN" ? -1 : b.currency === "AZN" ? 1 : b.total - a.total))
   return {
     byCurrency,
-    activeCount: live.length,
+    activeCount: inForce.length,
     totalValue,
     avgValue: live.length > 0 ? Math.round(totalValue / live.length) : 0,
     mrr,

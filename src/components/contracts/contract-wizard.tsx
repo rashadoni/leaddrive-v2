@@ -106,6 +106,8 @@ interface Context {
   company?: DealCompany | null
   /** The private person it was opened for (`?contact=`, or a deal's contact when the deal has no company). */
   person?: PersonCard | null
+  /** What another module asked a contract for (`?request=`, src/lib/clm/contract-requests.ts). */
+  request?: { id: string; sourceNumber: string; side: "sell" | "buy"; title: string; amount: number | null; currency: string; draft: { starter: string | null; typed: Record<string, string | number | boolean>; parts: ContractPartsInput | null; months: number | null; notes: string | null } } | null
   /** The contract being edited (`?contract=`), with everything it already has. */
   edit?: EditContext | null
 }
@@ -219,6 +221,7 @@ export function ContractWizard({
   companyId: forCompany = null,
   contactId: forContact = null,
   templateId: forTemplate = null,
+  requestId = null,
   contractId = null,
 }: {
   dealId: string | null
@@ -226,6 +229,8 @@ export function ContractWizard({
   contactId?: string | null
   /** `?template=<id>` — «Новый договор по шаблону» right after the template is saved: it is chosen already. */
   templateId?: string | null
+  /** `?request=<id>` — another module asked for this contract: its goods, sum and other side stand already. */
+  requestId?: string | null
   /** The contract being edited: the same steps, opened with what it has (contract-wizard-edit.ts). */
   contractId?: string | null
 }) {
@@ -307,6 +312,7 @@ export function ContractWizard({
       ...(dealId ? { deal: dealId } : {}),
       ...(forCompany ? { company: forCompany } : {}),
       ...(forContact ? { contact: forContact } : {}),
+      ...(requestId ? { request: requestId } : {}),
       lang,
     })
     fetch(`/api/v1/contracts/wizard?${query.toString()}`)
@@ -318,7 +324,7 @@ export function ContractWizard({
         setOurBank((prev) => (prev && data.ourBanks.some((b) => b.id === prev) ? prev : data.ourBanks[0]?.id ?? ""))
       })
       .catch(() => {})
-  }, [contractId, dealId, forCompany, forContact, lang])
+  }, [contractId, dealId, forCompany, forContact, requestId, lang])
 
   /**
    * The steps opened with the contract being edited: its template (or its text kept), its other side as the text
@@ -381,6 +387,7 @@ export function ContractWizard({
       ...(dealId ? { deal: dealId } : {}),
       ...(forCompany ? { company: forCompany } : {}),
       ...(forContact ? { contact: forContact } : {}),
+      ...(requestId ? { request: requestId } : {}),
       lang,
     })
     fetch(`/api/v1/contracts/wizard?${query.toString()}`)
@@ -403,7 +410,14 @@ export function ContractWizard({
         setOurBank(data.ourBanks[0]?.id ?? "")
         setNumber(data.suggestedNumber ?? "")
         setDate(data.today ?? new Date().toISOString().slice(0, 10))
-        setCurrency(data.deal?.currency ?? data.defaultCurrency ?? "AZN")
+        setCurrency(data.request?.currency ?? data.deal?.currency ?? data.defaultCurrency ?? "AZN")
+        if (data.request) {
+          const { draft, amount: asked } = data.request, own = data.starters?.some((x) => x.key === draft.starter) ? `${STARTER_PREFIX}${draft.starter}` : data.templates.find((x) => x.ready?.key === draft.starter)?.id
+          if (own) setTemplateId(own)
+          setTyped(draft.typed)
+          if (draft.parts) { setPayMode("parts"); setParts(partsDraftOf(draft.parts)) } else if (asked !== null) setAmount(String(asked))
+          if (draft.months) { setEndDate(endOfTerm(data.today ?? new Date().toISOString().slice(0, 10), draft.months)); setEndTouched(true) }
+        }
         if (data.deal?.valueAmount !== null && data.deal?.valueAmount !== undefined) setAmount(String(data.deal.valueAmount))
         const company = data.deal?.company ?? data.company ?? null
         if (company) {
@@ -427,7 +441,7 @@ export function ContractWizard({
     }
     // Loaded once for a deal and a language. Not on `t`: a new translator must not
     // load the start again and put the number, the dates and the template back.
-  }, [contractId, dealId, forCompany, forContact, forTemplate, lang])
+  }, [contractId, dealId, forCompany, forContact, forTemplate, requestId, lang])
 
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
@@ -562,6 +576,7 @@ export function ContractWizard({
         ...(payMode === "parts" && parts ? { parts: partsInputOf(parts) } : {}),
       },
       dealId: ctx?.deal?.id ?? null,
+      ...(ctx?.request ? { requestId: ctx.request.id, title: ctx.request.title.slice(0, 255), notes: ctx.request.draft.notes } : {}),
       ...(kind === "person"
         ? {
             companyId: null,
@@ -603,6 +618,8 @@ export function ContractWizard({
           ? t("errDate")
           : code === "CONTRACT_NUMBER_TAKEN"
             ? t("errNumberTaken")
+            : code === "REQUEST_DONE"
+              ? t("errRequestDone")
             : code === "TEMPLATE_INVALID"
               ? t("errTemplate")
               : code === "PERSON_FIN_REQUIRED"
@@ -1904,11 +1921,13 @@ export function ContractWizardScreen({
   companyId = null,
   contactId = null,
   templateId = null,
+  requestId = null,
 }: {
   dealId: string | null
   companyId?: string | null
   contactId?: string | null
   templateId?: string | null
+  requestId?: string | null
 }) {
   const t = useTranslations("contractWizard")
   return (
@@ -1927,7 +1946,7 @@ export function ContractWizardScreen({
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
-      <ContractWizard dealId={dealId} companyId={companyId} contactId={contactId} templateId={templateId} />
+      <ContractWizard dealId={dealId} companyId={companyId} contactId={contactId} templateId={templateId} requestId={requestId} />
     </div>
   )
 }

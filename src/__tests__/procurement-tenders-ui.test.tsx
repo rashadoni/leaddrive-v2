@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Stage 4 of docs/module-plans/procurement-merge.md on the screen: the points of a tender, the four questions of a new one, its card before and after the opening, and the supplier's sealed page. The real components and words; the server is `fetch`. */
+/** Stage 4 of docs/module-plans/procurement-merge.md on the screen: the points of a tender, the five steps of a new one, its card before and after the opening, and the supplier's sealed page. The real components and words; the server is `fetch`. */
 import { act } from "react"
 import { NextIntlClientProvider } from "next-intl"
 import { cleanup, fireEvent, render } from "./helpers/dom"
@@ -74,7 +74,7 @@ const card = (over: object = {}) => ({
   id: "t1", inquiryId: "q1", number: "TN-0001", title: "Ofis mebeli", stage: "collecting", dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), createdAt: "2027-01-01T08:00:00Z", createdBy: "Aynur", message: null, currency: "AZN", pauseDays: 3, pauseUntil: null, pauseOver: false, openedAt: null, openedBy: null, decidedAt: null, decidedBy: null, cancelReason: null,
   request: { id: "r1", number: "PR-0007", title: "Ofis" }, criteria: CRITERIA, lots: [{ id: "lot-1", name: "Stullar", items: [{ id: "i1", name: "Stul", quantity: 10, unit: "ədəd" }], rows: [], award: null }],
   invites: ["Alfa", "Beta"].map((name, index) => ({ id: name, supplier: { id: name, name }, state: index ? "sent" : "answered", email: "a@b.example", phone: null, link: index ? "https://x/1" : null, openedAt: null, answeredAt: index ? null : "2027-01-02T08:00:00Z", declinedAt: null, declineReason: null, contactName: null, remindedAt: null, files: [] })),
-  questions: [{ id: "qq", question: "Çatdırılma daxildir?", answer: null, at: "2027-01-02T08:00:00Z" }], files: [], bids: [], events: [{ id: "e", kind: "bid", by: null, at: "2027-01-02T08:00:00Z", data: { supplier: "Alfa", seal: "AAAA-BBBB" } }], mayWrite: true, mayJudge: true, sums: true, ...over,
+  questions: [{ id: "qq", question: "Çatdırılma daxildir?", answer: null, at: "2027-01-02T08:00:00Z" }], files: [], asked: [], bids: [], events: [{ id: "e", kind: "bid", by: null, at: "2027-01-02T08:00:00Z", data: { supplier: "Alfa", seal: "AAAA-BBBB" } }], mayWrite: true, mayJudge: true, sums: true, ...over,
 })
 const opened = (stars: { bidId: string; criterionId: string; stars: number }[]) => {
   const rows = rankLot(LOT, NEEDED, CRITERIA, [bidder("Alfa", offer(50)), bidder("Beta", offer(60))], stars)
@@ -83,13 +83,14 @@ const opened = (stars: { bidId: string; criterionId: string; stars: number }[]) 
 }
 
 describe("the screens of a tender", () => {
-  it("makes a tender by four questions", async () => {
+  it("makes a tender by five steps, asking what no price says", async () => {
     answers = (url, method) => method === "POST" ? { data: { id: "t9", invited: 2, emailed: 2 } } : url.includes("suppliers") ? { data: { suppliers: ["s1", "s2"].map((id) => ({ id, name: id, email: `${id}@x.example` })) } } : { data: { id: "r1", number: "PR-0007", title: "Ofis mebeli", status: "submitted", items: [{ id: "i1", name: "Stul", quantity: "10", unit: "ədəd" }, { id: "i2", name: "Masa", quantity: "4", unit: null }] } }
     await show(<NewTender />)
     await press("tender-split-each"); await press("tender-next")
     await press("tender-preset-good"); await press("tender-tune"); await press("tender-add-criterion"); await press("tender-next")
     expect(get("tender-problem").textContent).toContain("110%")
     await press("tender-preset-quick"); await press("tender-next")
+    await press("question-ready-warranty"); await press("tender-next")
     await press("ask-supplier-s1"); await press("tender-next"); expect(get("tender-problem").textContent).toContain("iki təchizatçı")
     await press("ask-supplier-s2"); await press("tender-next")
     expect(get("tender-check").textContent).toMatch(/2 məktub.*2 hissə/)
@@ -122,7 +123,7 @@ describe("the screens of a tender", () => {
     const until = new Date(Date.now() + 3 * 86_400_000).toISOString()
     let sealed: object | null = null
     const view = () => ({ state: "open", number: "PR-0007", buyer: { name: "«Nümunə» MMC", phone: null, email: null, person: null }, supplier: "Alfa", lang: "az", message: null, dueAt: until, neededBy: null, today: new Date().toLocaleDateString("en-CA"), currency: "AZN", items: [{ id: "i1", name: "Stul", quantity: 10, unit: "ədəd", note: null }], files: [], ownFiles: [], answer: null, declined: null, ordered: false,
-      tender: { number: "TN-0001", title: "Ofis mebeli", stage: "collecting", lots: [{ name: "Stullar", itemIds: ["i1"] }], criteria: CRITERIA, questions: [], sealed, result: null, wonLots: [] } })
+      tender: { number: "TN-0001", title: "Ofis mebeli", stage: "collecting", lots: [{ name: "Stullar", itemIds: ["i1"] }], criteria: CRITERIA, questions: [], asked: [], sealed, result: null, wonLots: [] } })
     answers = (_url, method, body) => { if (method === "GET") return { data: view() }; if ((body as { action: string }).action === "answer") sealed = { at: new Date().toISOString(), seal: "AB12-CD34", times: 1 }; return {} }
     await show(<SupplierOffer token={"a".repeat(64)} initialLang={null} />)
     expect(get("offer-sealed").textContent).toContain("heç kim görmür"); expect(get("offer-criteria").textContent).toMatch(/Qiymət60%/)

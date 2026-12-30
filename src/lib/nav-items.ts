@@ -28,7 +28,7 @@ import {
   Ticket, BookOpen, Percent, PieChart, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
-  FolderKanban, Gavel, Wallet, Banknote, MapPin, Route, Camera, AlertTriangle,
+  FolderKanban, Gavel, MessageCircleQuestion, Wallet, Banknote, MapPin, Route, Camera, AlertTriangle,
   ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
@@ -466,6 +466,7 @@ export const navItems: NavItem[] = [
   // module, off unless a tenant is given it.
   { module: "procurement", href: "/procurement", icon: LayoutDashboard, tKey: "procurementPanel", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/requests", icon: ClipboardList, tKey: "procurementRequests", group: "Procurement", permissionScope: "purchase-requests" },
+  { module: "procurement", href: "/procurement/info", icon: MessageCircleQuestion, tKey: "procurementInfo", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/tenders", icon: Gavel, tKey: "procurementTenders", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/orders", icon: PackageCheck, tKey: "procurementOrders", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/suppliers", icon: Truck, tKey: "procurementSuppliers", group: "Procurement", permissionScope: "procurement" },

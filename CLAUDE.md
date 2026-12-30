@@ -4077,6 +4077,13 @@ has expired», и об этом не сказал никто: нашли слу�
   делает заказ по заявке мимо её тендера или аукциона, спрашивает `saleOfRequest`.**
 - **«Panel»** (этап 7, `/procurement`, `procurement/panel`): «ждёт вас» — только то, что этот человек вправе сделать сам; новое дело — в `WaitKind` (`rules.ts`, `store.ts`), рисунок и три языка. Экономия — против среднего из целых
   предложений на тот же товар в той же валюте (`savingOf`), и рядом сказано, сколько заказов сравнили. Списки заявок и заказов — плитками, полку открывает `?tab=`.
+- **Договор просит раздел, а делает «Müqavilələr»** (2026-12-30, владелец: «должны быть взаимосвязаны с модулем договоры куда будут поступать запросы из других
+  модулей»): дверь одна, `askForContract` (`src/lib/clm/contract-requests.ts`), одна просьба на `sourceKey`. Реквизиты полные — черновик создаётся сам, иначе строка
+  называет, чего не хватает (`/contracts/request`, `/contracts/new?request=`). Закупки ходят туда только через `procurement/contracts.ts`: тендер — после паузы, аукцион — с
+  решением, заказ — кнопкой. **Новый раздел, которому нужен договор, зовёт её же.** Отозвали решение — черновик отменяется; ушёл дальше черновика — 409 `CONTRACT_GOES`.
+- **`Contract.side = "buy"` — платим мы**: счета, задача финансов, долг и суммы списка такие договоры не берут. Новое чтение денег договоров смотрит на `side`.
+- **«Məlumat sorğuları» (RFI)** (`procurement/info`, `/supplier/info/<токен>`): вопросы без цен, ответы видны сразу. Вопросы тендера — те же (`questions.ts`), но их ответы
+  лежат в конверте с ценой. Тесты — `procurement-contracts-postgres.test.ts`, `procurement-info-ui.test.tsx`.
 - **Уроки раздела** (восемь, az/ru/en, 2026-12-30) сняты на компании «Склада»: пример — `procurement-film-seed.mjs`, сценарии — `video/scenarios/procurement.mjs`; страница
   поставщика в кадре настоящая. Экран «Təchizat» изменился — его урок переснимается. Выключение Leadprocure — `docs/module-plans/leadprocure-shutdown.md`, только словом владельца.
 - Стерегут `procurement-panel-postgres.test.ts`, `procurement-auctions-postgres.test.ts`, `procurement-supplier-card-postgres.test.ts`, `procurement-tenders-postgres.test.ts`, `procurement-budgets-postgres.test.ts`, `procurement-inquiries-postgres.test.ts` и `procurement-order-papers-postgres.test.ts` (гейт «Procurement database gate»), `erp-purchase-order-receipt-postgres.test.ts`, `supplier-order-link-ui.test.tsx`, `supplier-offer-page-ui.test.tsx`.

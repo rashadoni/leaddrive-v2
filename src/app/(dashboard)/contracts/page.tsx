@@ -9,6 +9,7 @@ import { formatDate as formatDateIntl } from "@/lib/format-date"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DataTable } from "@/components/data-table"
+import { ModuleRequestsStrip } from "@/components/contracts/module-requests"
 import { ColorStatCard } from "@/components/color-stat-card"
 import Link from "next/link"
 import { contractEditHref } from "@/lib/clm/contract-edit-href"
@@ -65,6 +66,8 @@ interface Contract {
   contactId?: string
   contact?: { id: string; fullName?: string; name?: string } | null
   type?: string
+  /** `buy` — we pay by it. */
+  side?: string
   status: string
   startDate?: string
   endDate?: string
@@ -154,6 +157,7 @@ export default function ContractsPage() {
   const listReads = useRef(0)
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const ts = useTranslations("contracts.simple")
+  const ti = useTranslations("contractInbox")
   const { simple, canEdit: canEditView, save: saveView } = useContractsSimpleView()
   const [viewOpen, setViewOpen] = useState(false)
   /** One search for the table and for the phone's own search box (DataTable `searchValue`). */
@@ -713,7 +717,7 @@ export default function ContractsPage() {
     {
       key: "title", label: t("name"), sortable: true,
       render: (item: any) => (
-        <span className="font-medium text-foreground line-clamp-2 max-w-[280px]" title={item.title}>{item.title}</span>
+        <span className="block max-w-[280px]"><span className="font-medium text-foreground line-clamp-2" title={item.title}>{item.title}</span>{item.side === "buy" && <span className="mt-0.5 inline-flex rounded-full bg-sky-100 px-2 text-xs font-semibold text-sky-900 dark:bg-sky-500/20 dark:text-sky-200">{ti("side.buy")}</span>}</span>
       ),
     },
     {
@@ -966,7 +970,7 @@ export default function ContractsPage() {
           </span>
         </div>
         <div className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {[item.company?.name, item.contractNumber ? `№ ${item.contractNumber}` : null].filter(Boolean).join(" · ")}
+          {[item.side === "buy" ? ti("side.buy") : null, item.company?.name, item.contractNumber ? `№ ${item.contractNumber}` : null].filter(Boolean).join(" · ")}
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <span className="text-sm font-bold tabular-nums">
@@ -1102,6 +1106,8 @@ export default function ContractsPage() {
           </>
         }
       />
+      {/* Another section waits for a contract (src/lib/clm/contract-requests.ts). */}
+      <ModuleRequestsStrip />
       {/* «Помощник настройки»: the company's own details and bank account, which every contract prints. An offer, not a gate. */}
       <SetupHelperInvite home="contracts" quiet />
 

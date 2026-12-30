@@ -19,7 +19,7 @@ export default function ProcurementTendersHelpRu() {
 
       <HelpSection title="По шагам">
         <HelpStep n={1}>
-          <p>Откройте заявку и нажмите <HelpKey>Провести тендер</HelpKey>. Ответьте на четыре вопроса: что, как выбираем, кто и когда, проверка.</p>
+          <p>Откройте заявку и нажмите <HelpKey>Провести тендер</HelpKey>. Шагов пять: что, как выбираем, что спросим, кто и когда, проверка. В «Что спросим» напишите, что важно кроме цены: гарантия, доставка, опыт.</p>
           <HelpCallout kind="see" label="Что вы увидите">В конце написано, что будет: сколько писем уйдёт и когда вскроют конверты.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -36,7 +36,7 @@ export default function ProcurementTendersHelpRu() {
         </HelpStep>
         <HelpStep n={5}>
           <p>Когда пауза закончится, нажмите <HelpKey>Создать заказы</HelpKey>.</p>
-          <HelpCallout kind="see" label="Что вы увидите">На каждого победителя — один заказ, дальше он согласуется как обычно.</HelpCallout>
+          <HelpCallout kind="see" label="Что вы увидите">На каждого победителя — один заказ, дальше он согласуется как обычно. Черновик договора сам появляется в «Договорах»; если не хватает реквизита, там написано какого.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

@@ -122,6 +122,7 @@ export const CONTRACT_FOR_DOCUMENTS_SELECT = {
   endDate: true,
   signedAt: true,
   createdAt: true,
+  side: true,
   company: { select: { name: true, director: true } },
   // a contract with a private person (owner 2026-12-02) names them, and they sign for themselves
   contact: { select: { fullName: true } },
@@ -139,6 +140,8 @@ export interface FactsContract {
   createdAt: Date
   company: { name: string; director: string | null } | null
   contact: { fullName: string } | null
+  /** `buy` — we pay by it. */
+  side?: string
 }
 
 export interface InvoiceSettingsRead {
@@ -190,5 +193,6 @@ export function documentFacts(
         : { name: "—", director: null },
     invoiceNumber: doc.invoice?.invoiceNumber ?? null,
     vatRate: toNumber(doc.vatRate) ?? 0,
+    ...(contract.side === "buy" && !toNumber(doc.vatRate) ? { taxesInside: true } : {}),
   }
 }

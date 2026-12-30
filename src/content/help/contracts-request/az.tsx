@@ -30,6 +30,10 @@ export default function ContractsRequestHelpAz() {
         yalnız sizin təşkilatınıza aiddir.
       </HelpScenario>
 
+      <HelpSection title="Bölmələrdən gələn müqavilələr">
+        <p>Tender, auksion, sifariş və ya qəbul edilmiş təklif müqavilə istəyəndə səhifənin yuxarısında görünür. Rekvizitlər tamdırsa, qaralama özü yaranır. Çatmayan rekvizit adı ilə yazılır: <HelpKey>Doldur və yarat</HelpKey> basın, mal, məbləğ və qarşı tərəf artıq yerindədir. Satınalma müqaviləsi üzrə hesab-faktura yazılmır: orada ödəyən bizik.</p>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda fayl-giriş ikonası ilə <HelpKey>Müqavilə sorğusu</HelpKey> adı, altında isə «Formanı

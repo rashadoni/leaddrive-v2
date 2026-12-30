@@ -31,6 +31,10 @@ export default function ContractsRequestHelpEn() {
         organization only.
       </HelpScenario>
 
+      <HelpSection title="Contracts other sections ask for">
+        <p>When a tender, an auction, an order or an accepted quote needs a contract, it stands at the top of the page. With complete requisites the draft is made by itself. A missing requisite is named: press <HelpKey>Fill in and create</HelpKey>, the goods, the sum and the other side are already there. No invoice is made by a purchase contract: we are the ones who pay.</p>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows the title <HelpKey>Request a Contract</HelpKey> with a file-input icon, and

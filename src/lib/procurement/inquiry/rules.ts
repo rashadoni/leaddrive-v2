@@ -2,6 +2,7 @@
  * «Kimdən qiymət istəyək?» (docs/module-plans/procurement-merge.md, stage 1): how an asking of prices stands, how each supplier
  * stands in it and what an answer must hold. Pure: the card, the supplier's page, the routes and the reminders read it here.
  */
+import type { Answers } from "@/lib/procurement/questions"
 import type { AuctionForSupplier } from "@/lib/procurement/auction/rules"
 import type { TenderForSupplier } from "@/lib/procurement/tender/rules"
 
@@ -61,8 +62,10 @@ export interface Offer {
   terms: string | null
   note: string | null
   items: { requestItemId: string; quantity: number; unitPrice: number; note: string | null }[]
+  /** What the tender asked besides the price, by the question's id (lib/procurement/questions.ts). */
+  answers?: Answers
 }
-export type OfferProblem = "NO_PRICE" | "PRICE" | "QUANTITY" | "CURRENCY" | "LEAD" | "VALID" | "LINE"
+export type OfferProblem = "ANSWER" | "NO_PRICE" | "PRICE" | "QUANTITY" | "CURRENCY" | "LEAD" | "VALID" | "LINE"
 export type OfferRead = { ok: true; offer: Offer } | { ok: false; code: OfferProblem; itemId?: string }
 
 const words = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null)

@@ -10,7 +10,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, Ban, ChevronRight, Gavel, Timer, PackageCheck, RotateCw, Trash2 } from "lucide-react"
+import { ArrowLeft, Ban, ChevronRight, Gavel, MessageCircleQuestion, Timer, PackageCheck, RotateCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
@@ -34,6 +34,7 @@ export default function PurchaseRequestPage() {
   const router = useRouter()
   const t = useTranslations("procurement.requestCard")
   const td = useTranslations("procurement.requestDetail")
+  const tq = useTranslations("procurement.askFirst")
   const tc = useTranslations("procurement.common")
   const locale = useLocale()
   const { day } = useCardDays()
@@ -139,6 +140,7 @@ export default function PurchaseRequestPage() {
           <MoreActions
             className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3"
             items={[
+              ...(may.purchase && isOpen(data.status) ? [{ id: "info", icon: <MessageCircleQuestion />, label: tq("name"), sub: tq("text"), testId: "request-more-info", onClick: () => router.push(`/procurement/info/new?request=${data.id}`) }] : []),
               ...(may.purchase && isOpen(data.status) && !acts.includes("close") ? [{ id: "close", icon: <PackageCheck />, label: t("closeRequest"), sub: t("closeSub"), testId: "request-more-close", onClick: () => setAsking({ kind: "close" }) }] : []),
               ...(may.request && ["submitted", "in_progress"].includes(data.status) ? [{ id: "cancel", icon: <Ban />, label: td("cancelRequest"), sub: t("cancelSub"), danger: true, testId: "request-more-cancel", onClick: () => setAsking({ kind: "cancel" }) }] : []),
               ...(may.request && data.status === "draft" ? [{ id: "delete", icon: <Trash2 />, label: td("delete"), sub: t("deleteSub"), danger: true, testId: "request-more-delete", onClick: () => setDeleteOpen(true) }] : []),

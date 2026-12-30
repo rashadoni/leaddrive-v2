@@ -27,6 +27,7 @@ import { organizationHasModule } from "@/lib/org-module-check"
 import { effectiveHiddenModules } from "@/lib/user-module-access"
 import { makeDocumentPack, packDefaults } from "@/lib/clm/document-pack-server"
 import { makeAdvanceInvoice } from "@/lib/clm/contract-parts-server"
+import { isPurchaseContract } from "@/lib/clm/contract-requests"
 import { PACK_MAX_LINES, packChoice, packProblem } from "@/lib/clm/document-pack"
 
 type Params = { params: Promise<{ id: string }> }
@@ -75,6 +76,8 @@ const bodySchema = z.object({
 export const POST = withRlsAuth("contracts", "write", async (req, auth, { params }: Params) => {
   const { id: contractId } = await params
   const raw = await req.json().catch(() => null)
+  // By a contract of buying we pay: its prices came with it, and there is nobody to invoice (src/lib/clm/contract-requests.ts).
+  if (await isPurchaseContract(auth.orgId, contractId)) return NextResponse.json({ error: "PURCHASE_CONTRACT", code: "PURCHASE_CONTRACT" }, { status: 409 })
   if (raw && typeof raw === "object" && (raw as { advance?: unknown }).advance === true) {
     // A finance action: never from the field app's token (see create-invoice).
     if (getMobileAuth(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })

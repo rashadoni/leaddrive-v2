@@ -39,7 +39,7 @@ export const dueText = (dueAt: Date, zone: string, lang: InquiryLang) =>
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-async function takeSuppliers(orgId: string, asked: readonly AskedSupplier[]) {
+export async function takeSuppliers(orgId: string, asked: readonly AskedSupplier[]) {
   if (asked.length === 0) throw new InquiryRefusal("NO_SUPPLIER", 400)
   if (asked.length > MAX_SUPPLIERS) throw new InquiryRefusal("TOO_MANY_SUPPLIERS", 400)
   const ids = [...new Set(asked.map((one) => one.supplierId))]

@@ -51,12 +51,13 @@ export function paymentTermsOf(days: number): { paymentTerms: string; paymentTer
   return { paymentTerms: "custom", paymentTermsDays: days }
 }
 
-const CONTRACT_SELECT = { id: true, title: true, contractNumber: true, companyId: true, dealId: true, contactId: true, currency: true, status: true, createdBy: true } as const
-type ContractRow = { id: string; title: string; contractNumber: string; companyId: string | null; dealId: string | null; contactId: string | null; currency: string; status: string; createdBy: string | null }
+const CONTRACT_SELECT = { id: true, title: true, contractNumber: true, companyId: true, dealId: true, contactId: true, currency: true, status: true, side: true, createdBy: true } as const
+type ContractRow = { id: string; title: string; contractNumber: string; companyId: string | null; dealId: string | null; contactId: string | null; currency: string; status: string; side: string; createdBy: string | null }
 
 export type StageInvoiceRefusal =
   | "NOT_FOUND"
   | "CONTRACT_NOT_IN_FORCE"
+  | "PURCHASE_CONTRACT"
   | "PROTOCOL_NOT_SIGNED"
   | "STAGE_INVOICED"
   | "NEEDS_ACT"
@@ -135,6 +136,7 @@ export async function invoiceStage(
 ): Promise<{ ok: true; invoice: { id: string; invoiceNumber: string }; amount: number } | { ok: false; code: StageInvoiceRefusal }> {
   const contract: ContractRow | null = await prisma.contract.findFirst({ where: { id: input.contractId, organizationId: orgId }, select: CONTRACT_SELECT })
   if (!contract) return { ok: false, code: "NOT_FOUND" }
+  if (contract.side === "buy") return { ok: false, code: "PURCHASE_CONTRACT" }
   if (invoiceRefusal(contract.status)) return { ok: false, code: "CONTRACT_NOT_IN_FORCE" }
   const doc = await prisma.contractDocument.findFirst({
     where: { id: input.documentId, contractId: contract.id, organizationId: orgId, kind: "price_protocol" },
@@ -266,7 +268,8 @@ export async function issueMonthlyContractInvoices(orgId: string, now: Date): Pr
       organizationId: orgId,
       kind: "price_protocol",
       status: { not: "cancelled" },
-      contract: { status: { in: BILLED_CONTRACT_STATUSES } },
+      // A contract of buying owes us nothing.
+      contract: { status: { in: BILLED_CONTRACT_STATUSES }, side: "sell" },
     },
     select: {
       id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, signedAt: true,

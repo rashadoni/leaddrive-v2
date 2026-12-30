@@ -12,6 +12,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
 import { SIGNED_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
 import { TERMINATION_COPY_PURPOSE, TERMINABLE_STATUSES, terminationOfferOf } from "@/lib/clm/contract-closing"
+import { originOfContract } from "@/lib/clm/contract-requests"
 import { letterNumber } from "@/lib/clm/contract-letters"
 import { releaseRenewalSource } from "@/lib/clm/contract-renewal"
 import {
@@ -152,7 +153,10 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
       : null
     const autoRenewStoppedByName = autoRenewStopper?.name || autoRenewStopper?.email || null
 
-    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing, autoRenewStoppedByName, terminationOffer } })
+    // Which module asked for it (src/lib/clm/contract-requests.ts): a tender, an auction, an order.
+    const origin = await originOfContract(orgId, id)
+
+    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing, autoRenewStoppedByName, terminationOffer, origin } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

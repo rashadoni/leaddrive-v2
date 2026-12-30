@@ -19,6 +19,7 @@ import { quoteToProtocol, type AcceptedQuoteLine } from "@/lib/cpq/quote-to-prot
 import { suggestContractNumber } from "@/lib/clm/contract-number"
 import { freeContractNumber } from "@/lib/clm/contract-safety"
 import { documentTotals, lineAmount } from "@/lib/clm/contract-documents"
+import { recordMadeContract } from "@/lib/clm/contract-request-row"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
 type NumIn = number | string | { toString(): string } | null | undefined
@@ -130,8 +131,10 @@ export async function spawnContractFromQuote(tx: Prisma.TransactionClient, input
       startDate: protocol.validFrom,
       ...(protocol.endDate ? { endDate: protocol.endDate } : {}),
     },
-    select: { id: true, contractNumber: true },
+    select: { id: true, contractNumber: true, title: true },
   })
+  // «Müqavilələr» shows where the contract came from, as it does for every module that asks for one.
+  await recordMadeContract(tx, orgId, { source: "quote", sourceId: quote.id, sourceKey: `quote:${quote.id}`, sourceNumber: quote.quoteNumber, side: "sell", title: created.title, companyId, partyName: customerName, amount: Number(input.rolledTotalAmount) || null, currency: quote.currency, contractId: created.id, requestedById: input.userId })
   if (protocol.lines.length > 0) {
     await tx.contractDocument.create({
       data: {

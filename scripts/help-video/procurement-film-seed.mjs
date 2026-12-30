@@ -47,7 +47,7 @@ function person() {
 }
 const db = await makeScriptPrisma();
 const org = await db.organization.findFirstOrThrow({ where: { slug: SLUG }, select: { id: true, modules: true, features: true, settings: true } });
-await db.organization.update({ where: { id: org.id }, data: { modules: { ...org.modules, procurement: true }, features: [...new Set([...org.features, "procurement"])], settings: { ...org.settings, procurement: { ...org.settings?.procurement, tenderFrom: 5000 } } } });
+await db.organization.update({ where: { id: org.id }, data: { modules: { ...org.modules, procurement: true, contracts: true }, features: [...new Set([...org.features, "procurement", "contracts"])], settings: { ...org.settings, invoice: { signerName: "Elvin Nümunəli", signerTitle: "Direktor", ...org.settings?.invoice }, procurement: { ...org.settings?.procurement, tenderFrom: 5000 } } } });
 
 const rauf = person(), elvin = person(), stranger = person();
 await rauf.signIn("anbar@numune.example"); await elvin.signIn("elvin@numune.example");
@@ -118,10 +118,16 @@ const cups = await request(elvin, "Kağız stəkan və qapaq", [["Kağız stəka
 const furniture = await request(elvin, "İkinci mağazanın avadanlığı", [["Kassa masası", 2, "ədəd"], ["Divar rəfi", 12, "ədəd"], ["Soyuducu vitrin", 1, "ədəd"]], { departmentId: departments.shop, category: "Avadanlıq" });
 const shelves = await request(rauf, "Anbar rəfləri", [["Metal rəf 2 m", 30, "ədəd"], ["Quraşdırma", 1, "iş"]], { departmentId: departments.store, category: "Avadanlıq" });
 const criteria = [{ id: "price", kind: "price", name: "Qiymət", weight: 60 }, { id: "lead", kind: "lead", name: "Müddət", weight: 15 }, { id: "quality", kind: "people", name: "Keyfiyyət", weight: 25 }];
-const tender = await api("POST", `${P}/tenders`, { requestId: shelves.id, title: "Anbar rəfləri", lots: [{ id: "lot-1", name: "Anbar rəfləri", itemIds: shelves.items.map((one) => one.id) }], criteria, pauseDays: 0, suppliers: asked("steel", "shop", "packs"), dueDay: today(5), lang: "az" });
+const tender = await api("POST", `${P}/tenders`, { requestId: shelves.id, title: "Anbar rəfləri", lots: [{ id: "lot-1", name: "Anbar rəfləri", itemIds: shelves.items.map((one) => one.id) }], criteria, pauseDays: 0, suppliers: asked("steel", "shop", "packs"), dueDay: today(5), lang: "az",
+  questions: [{ text: "Zəmanət verirsiniz?", kind: "yes_no", must: true }, { text: "Oxşar işi kimə görmüsünüz?", kind: "text", must: true }] });
 const tenderLinks = await linksOf(shelves.id);
-await answer(tenderLinks("steel"), shelves, [148, 420], { leadTimeDays: 10 }); await answer(tenderLinks("shop"), shelves, [139, 600], { leadTimeDays: 21 }); await answer(tenderLinks("packs"), shelves, [171, 300], { leadTimeDays: 7 });
+await answer(tenderLinks("steel"), shelves, [148, 420], { leadTimeDays: 10, answers: { q1: "yes", q2: "İki anbar, bir mağaza" } }); await answer(tenderLinks("shop"), shelves, [139, 600], { leadTimeDays: 21, answers: { q1: "no", q2: "Üç mağaza" } }); await answer(tenderLinks("packs"), shelves, [171, 300], { leadTimeDays: 7, answers: { q1: "yes", q2: "Hələ olmayıb" } });
 await db.supplierInquiry.updateMany({ where: { requestId: shelves.id }, data: { dueAt: ago(0.01) } });
+
+// Questions before a purchase: one asking has its answers.
+const freezers = await api("POST", `${P}/info`, { title: "Soyuducu vitrinlər", about: "İkinci mağaza üçün üç vitrin planlaşdırırıq.", questions: [{ text: "Zəmanət verirsiniz?", kind: "yes_no", must: true }, { text: "Öz servisiniz var?", kind: "yes_no", must: true }, { text: "Nə vaxt başlaya bilərsiniz?", kind: "text", must: true }], suppliers: asked("shop", "steel", "packs"), dueDay: today(5), lang: "az" });
+const infoTokens = Object.fromEntries((await db.procurementInfoInvite.findMany({ where: { infoId: freezers.id }, select: { supplierId: true, token: true } })).map((one) => [one.supplierId, one.token]));
+for (const [key, q1, q2, q3] of [["shop", "yes", "yes", "On gündən sonra"], ["steel", "yes", "no", "Fevralda"], ["packs", "no", "no", "Bir aydan sonra"]]) await stranger.api("POST", `/api/v1/public/supplier-info/${infoTokens[suppliers[key]]}`, { action: "answer", answers: { q1, q2, q3 }, contactName: null });
 
 // Auctions: one runs for the whole film, one is over and waits for a decision.
 const auctionOf = async (own, title, minutes, ...keys) => (await api("POST", `${P}/auctions`, { requestId: own.id, title, startAt: null, minutes, stepPct: 1, suppliers: asked(...keys), lang: "az" })).id;
@@ -149,7 +155,7 @@ await api("PATCH", `${P}/suppliers/${suppliers.packs}`, { act: "agree_price", na
 await api("PATCH", `${P}/suppliers/${suppliers.coffee}`, { act: "decide", decision: "approved", reason: "Üç ildir işləyirik" });
 
 mkdirSync(folder, { recursive: true });
-const kept = { suppliers, cups, furniture, sugar, tender: tender.id, live, over, coffee, papers: papers.papersToken, liveTokens: { coffee: liveLinks("coffee"), tea: liveLinks("tea"), packs: liveLinks("packs") } };
+const kept = { suppliers, cups, furniture, sugar, tender: tender.id, info: freezers.id, live, over, coffee, papers: papers.papersToken, liveTokens: { coffee: liveLinks("coffee"), tea: liveLinks("tea"), packs: liveLinks("packs") } };
 writeFileSync(join(folder, "procurement.json"), JSON.stringify(kept, null, 2));
 const panel = await api("GET", `${P}/panel`);
 console.log(JSON.stringify({ organization: SLUG, waits: panel.waits.map((one) => [one.kind, one.count]), spent: panel.money.spent, saved: panel.money.saved, live, over, tender: tender.id }));

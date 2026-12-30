@@ -2,6 +2,7 @@
  * How a supplier order stands and what to do with it now. The words and the buttons of the card follow from here
  * (`order-hero.tsx`); a new state or a new button belongs in this file. The statuses themselves — `lib/procurement/order-status.ts`.
  */
+import type { ContractStanding } from "@/lib/clm/contract-requests"
 import type { SupplierBlock } from "@/lib/procurement/supplier-card/rules"
 import type { Hint } from "@/components/procurement/budget/purpose"
 import { CANCELLABLE_STATUSES, CLOSED_STATUSES, EDITABLE_STATUSES, MANUAL_TRANSITIONS, RECEIVABLE_STATUSES, type PurchaseOrderStatus } from "@/lib/procurement/order-status"
@@ -24,6 +25,8 @@ export interface OrderDetail {
   supplier: { id: string; name: string; email: string | null; phone: string | null }
   /** Why the company will not order from this supplier. */
   supplierBlock?: SupplierBlock | null
+  /** Its contract in «Müqavilələr», or that of the tender it came from (lib/procurement/contracts.ts). */
+  contract?: ContractStanding | null
   qualityMark?: number | null; qualityNote?: string | null
   /** This person approved an earlier step and somebody else can take this one. */
   anotherPerson?: boolean

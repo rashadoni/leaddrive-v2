@@ -19,7 +19,7 @@ export default function ProcurementTendersHelpEn() {
 
       <HelpSection title="Step by step">
         <HelpStep n={1}>
-          <p>Open the request and press <HelpKey>Run a tender</HelpKey>. Answer four questions: what, how, whom and when, check.</p>
+          <p>Open the request and press <HelpKey>Run a tender</HelpKey>. There are five steps: what, how we choose, what we ask, whom and when, check. In “What we ask” write what matters besides the price: warranty, delivery, experience.</p>
           <HelpCallout kind="see" label="What you will see">At the end it says what will happen: how many letters go and when the envelopes open.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -36,7 +36,7 @@ export default function ProcurementTendersHelpEn() {
         </HelpStep>
         <HelpStep n={5}>
           <p>When the pause is over press <HelpKey>Make the orders</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">One order for each winner; it is then approved as usual.</HelpCallout>
+          <HelpCallout kind="see" label="What you will see">One order for each winner; it is then approved as usual. The draft contract appears in Contracts by itself; if a requisite is missing, it says which.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

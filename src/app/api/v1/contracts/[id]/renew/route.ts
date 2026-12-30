@@ -54,7 +54,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
       const source = await tx.contract.findFirst({
         where: { id, organizationId: orgId },
         select: {
-          id: true, contractNumber: true, title: true, type: true, status: true, currency: true, valueAmount: true,
+          id: true, contractNumber: true, title: true, type: true, side: true, status: true, currency: true, valueAmount: true,
           companyId: true, dealId: true, contactId: true, templateId: true, templateVersion: true,
           renderedBody: true, bodyHtml: true,
           // The clause «renews by itself» is in the text the renewal copies (contract-auto-renewal.ts).
@@ -76,6 +76,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         numberGenerated: true,
         title: source.title,
         type: source.type ?? "other",
+        ...(source.side === "buy" ? { side: "buy" as const } : {}),
         renderedBody: source.renderedBody ?? "",
         templateId: source.templateId,
         templateVersion: source.templateVersion,

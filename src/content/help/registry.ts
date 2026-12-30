@@ -26,6 +26,7 @@ export type HelpSlug =
   | "procurement-orders"
   | "procurement-panel"
   | "procurement-tenders"
+  | "procurement-info"
   | "procurement-budgets"
   | "procurement-suppliers"
   | "procurement-reports"
@@ -434,6 +435,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./procurement-budgets/en")),
       ru: lazy(() => import("./procurement-budgets/ru")),
       az: lazy(() => import("./procurement-budgets/az")),
+    },
+  },
+  "procurement-info": {
+    title: { en: "Information requests", ru: "Запросы информации", az: "Məlumat sorğuları" },
+    subtitle: {
+      en: "Questions to suppliers before a purchase, answers side by side.",
+      ru: "Вопросы поставщикам до закупки, ответы рядом.",
+      az: "Almazdan əvvəl təchizatçılara suallar, cavablar yan-yana.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-info/en")),
+      ru: lazy(() => import("./procurement-info/ru")),
+      az: lazy(() => import("./procurement-info/az")),
     },
   },
   "procurement-tenders": {

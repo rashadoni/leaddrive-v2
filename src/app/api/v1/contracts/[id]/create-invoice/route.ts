@@ -106,11 +106,14 @@ export async function POST(
         valueAmount: true,
         currency: true,
         status: true,
+        side: true,
       },
     })
     if (!contract) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
+    // By a contract of buying we pay: there is nobody to invoice (src/lib/clm/contract-requests.ts).
+    if (contract.side === "buy") return NextResponse.json({ error: "PURCHASE_CONTRACT", code: "PURCHASE_CONTRACT" }, { status: 409 })
     // A contract that never took effect is not invoiced (src/lib/clm/contract-money.ts).
     const refusal = invoiceRefusal(contract.status)
     if (refusal) {

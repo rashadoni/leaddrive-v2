@@ -98,6 +98,7 @@ const notificationEntityUrls: Record<string, string> = {
   procurement_tender: "/procurement/tenders",
   procurement_supplier: "/procurement/suppliers",
   procurement_auction: "/procurement/auctions",
+  procurement_info: "/procurement/info",
   purchase_request: "/procurement/requests",
   production_order: "/manufacturing/orders",
 }
@@ -106,6 +107,7 @@ const notificationEntityUrls: Record<string, string> = {
 const notificationListUrls: Record<string, string> = {
   [ATTENDANCE_REMINDER_ENTITY]: ATTENDANCE_REMINDER_URL,
   production_stage: "/manufacturing/my-work",
+  contract_request: "/contracts/request",
   [MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY]: MTM_LOCATION_REQUEST_NOTIFICATION_URL,
   [MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL,
   [MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,

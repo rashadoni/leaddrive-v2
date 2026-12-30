@@ -28,11 +28,15 @@ export const waDigits = (phone: string | null): string | null => {
   return digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? digits : null
 }
 
-export function InviteTile({ inquiryId, invite, live, seesPrices, words, onChanged }: { inquiryId: string; invite: Invite; /** The asking still runs and this person may write to them. */ live: boolean; seesPrices: boolean; /** What goes to WhatsApp with the link. */ words: (link: string) => string; onChanged: () => void }) {
+export function InviteTile({ inquiryId, invite, live, seesPrices, words, onChanged, onWrite }: { inquiryId: string; invite: Invite; /** The asking still runs and this person may write to them. */ live: boolean; seesPrices: boolean; /** What goes to WhatsApp with the link. */ words: (link: string) => string; onChanged: () => void; /** A letter goes by another door than an asking of prices. */ onWrite?: (email?: string) => Promise<unknown> }) {
   const t = useTranslations("procurement.inquiry"), { moment } = useCardDays()
   const [busy, setBusy] = useState(false), [mail, setMail] = useState<string | null>(null)
   const remind = async (email?: string) => {
     setBusy(true)
+    if (onWrite) {
+      try { await onWrite(email); toast.success(t(email === undefined ? "reminded" : "mailed")); setMail(null) } catch (error) { const code = (error as { code?: string }).code ?? ""; toast.error(t(`refused.${REFUSED.includes(code) ? code : "other"}` as never)) } finally { setBusy(false); onChanged() }
+      return
+    }
     try {
       const res = await fetch(`/api/v1/procurement/inquiries/${inquiryId}/invites/${invite.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(email === undefined ? {} : { email }) })
       const out = (await res.json().catch(() => ({}))) as { code?: string }
@@ -53,7 +57,7 @@ export function InviteTile({ inquiryId, invite, live, seesPrices, words, onChang
     <li data-testid={`invite-${invite.id}`} data-state={invite.state} className="grid content-start gap-3 rounded-2xl border p-3.5">
       <div className="flex items-start gap-3">
         <Badge name={invite.supplier.name} round />
-        <div className="min-w-0 flex-1"><b className="block leading-snug [overflow-wrap:anywhere]">{invite.supplier.name}</b><span className={cn("mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", LOOK[invite.state])}>{invite.state === "answered" && <Check className="h-3.5 w-3.5" aria-hidden />}{invite.state === "declined" && <X className="h-3.5 w-3.5" aria-hidden />}{t(`state.${invite.state}`)}</span></div>
+        <div className="min-w-0 flex-1"><b className="block leading-snug [overflow-wrap:anywhere]">{invite.supplier.name}</b><span className={cn("mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", LOOK[invite.state])}>{invite.state === "answered" && <Check className="h-3.5 w-3.5" aria-hidden />}{invite.state === "declined" && <X className="h-3.5 w-3.5" aria-hidden />}{invite.state === "answered" && onWrite ? t("stateSaid") : t(`state.${invite.state}`)}</span></div>
       </div>
       {note && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{note}</p>}
       {seesPrices && invite.files.map((file) => <a key={file.id} href={`/api/v1/procurement/files/${file.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"><Paperclip className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{file.name}</span></a>)}

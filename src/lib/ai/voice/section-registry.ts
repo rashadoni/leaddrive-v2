@@ -354,6 +354,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   procurement: "surface",
   // Counted, not rows of one table; and a tender's prices are nobody's before its hour.
   procurement_tenders: "surface",
+  procurement_info: "surface",
   procurement_budgets: "surface",
   procurement_suppliers: "surface",
   procurement_settings: "config",

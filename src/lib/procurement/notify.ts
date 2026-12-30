@@ -29,7 +29,8 @@ export type ProcurementEvent =
   | { kind: "supplier.other_day"; number: string; supplier: string; date: string }
   | { kind: "tender.ended"; number: string; answered: number; asked: number }
   | { kind: "tender.question" | "tender.pause_over"; number: string; title: string }
-  | { kind: "auction.ended"; number: string; answered: number; asked: number }
+  | { kind: "auction.ended" | "info.ended"; number: string; answered: number; asked: number }
+  | { kind: "info.answered"; number: string; supplier: string; waits: number }
   | { kind: "paper.sent"; supplier: string }
   | { kind: "paper.expiring"; supplier: string; date: string }
   | { kind: "deal.changed"; number: string; deal: string; change: string }
@@ -97,6 +98,10 @@ function words(lang: Lang, event: ProcurementEvent): { title: string; message: s
       return event.answered
         ? { type: "success", title: pick(`Аукцион ${event.number} закончился`, `${event.number} auksionu bitdi`, `Auction ${event.number} is over`), message: pick(`Участвовали: ${event.answered} из ${event.asked}. Выберите победителя`, `${event.asked} təchizatçıdan ${event.answered} iştirak edib. Qalibi seçin`, `${event.answered} of ${event.asked} took part. Choose the winner`) }
         : { type: "warning", title: pick(`Аукцион ${event.number}: никто не пришёл`, `${event.number} auksionu: heç kim gəlmədi`, `Auction ${event.number}: nobody came`), message: pick("Позовите других или запросите цены", "Başqalarını çağırın və ya qiymət istəyin", "Invite others or ask for prices") }
+    case "info.answered":
+      return { type: "success", title: pick(`${event.supplier} ответил на вопросы`, `${event.supplier} suallara cavab verdi`, `${event.supplier} answered the questions`), message: event.waits ? pick(`${event.number}: ждём ещё ${event.waits}`, `${event.number}: daha ${event.waits} cavab gözlənilir`, `${event.number}: ${event.waits} more to come`) : pick(`${event.number}: ответили все`, `${event.number}: hamı cavab verdi`, `${event.number}: everybody has answered`) }
+    case "info.ended":
+      return { type: event.answered ? "success" : "warning", title: pick(`Запрос информации ${event.number} закончился`, `${event.number} məlumat sorğusu bitdi`, `Information request ${event.number} is over`), message: pick(`Ответили: ${event.answered} из ${event.asked}`, `Cavab verən: ${event.asked} təchizatçıdan ${event.answered}`, `Answered: ${event.answered} of ${event.asked}`) }
     case "paper.sent":
       return { type: "success", title: pick(`${event.supplier} прислал документы`, `${event.supplier} sənədlərini göndərdi`, `${event.supplier} sent their papers`), message: pick("Посмотрите их и примите решение", "Baxın və qərar verin", "Look at them and decide") }
     case "paper.expiring":
@@ -116,7 +121,7 @@ export async function notifyProcurement(input: {
   /** Never notified about their own action. */
   actorId?: string | null
   event: ProcurementEvent
-  entityType: "purchase_request" | "purchase_order" | "procurement_tender" | "procurement_supplier" | "procurement_auction"
+  entityType: "purchase_request" | "purchase_order" | "procurement_tender" | "procurement_supplier" | "procurement_auction" | "procurement_info"
   entityId: string
 }): Promise<void> {
   const ids = [...new Set([...input.recipients].filter((id): id is string => !!id && id !== input.actorId))]
