@@ -66557,6 +66557,8 @@
       "waitsText": "<b>{sum}</b> in all. {days, plural, =0 {All came today.} one {The oldest has waited # day.} other {The oldest has waited # days.}}",
       "calm": "Every invoice is answered",
       "calmText": "New ones will show here. To refresh the list, just sign in to e-Taxes.",
+      "none": "No invoices on the portal",
+      "noneText": "We read your account and it holds no invoices yet. The first one will show here as soon as it comes.",
       "answer": "Answer on e-Taxes",
       "refresh": "Refresh",
       "refreshFrom": "Refresh from e-Taxes",

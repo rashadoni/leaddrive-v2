@@ -66553,6 +66553,8 @@
       "waitsText": "Cəmi <b>{sum}</b>. {days, plural, =0 {Hamısı bu gün gəlib.} other {Ən köhnəsi # gün gözləyir.}}",
       "calm": "Cavab gözləyən qaimə yoxdur",
       "calmText": "Yeni qaimələr burada görünəcək. Yeniləmək üçün e-Taxes-ə daxil olmaq kifayətdir.",
+      "none": "Portalda qaimə yoxdur",
+      "noneText": "Kabinetinizi oxuduq, hələ heç bir qaimə yoxdur. Gələn kimi burada görünəcək.",
       "answer": "e-Taxes-də cavab ver",
       "refresh": "Yenilə",
       "refreshFrom": "e-Taxes-dən yenilə",

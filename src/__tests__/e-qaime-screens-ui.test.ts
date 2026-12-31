@@ -158,6 +158,15 @@ describe("the extension", () => {
     window.removeEventListener("leaddrive:open-help-video", opened)
     expect(opened.mock.results.map((one) => one.value)).toEqual(["finance-e-qaime-install"])
   })
+  it("a cabinet that was read and holds nothing is not asked to install again, and can be left to refresh by itself", async () => {
+    Object.assign(house.state, { empty: true, readings: [{ minute: 677, fresh: 0 }] })
+    await list()
+    expect(at("first-day")).toBeNull()
+    expect(text("hero-title")).toBe("Portalda qaimə yoxdur")
+    expect(text("auto-text")).toContain("11:17")
+    await click(at("auto-on"))
+    expect(house.state.sent.at(-1)![2]).toMatchObject({ on: true })
+  })
   it("«Yenilə» opens the portal where it is installed, and the steps where it is not", async () => {
     const asked = vi.spyOn(window, "postMessage")
     await list()
