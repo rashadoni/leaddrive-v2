@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-30"
+  "exported": "2026-12-31"
  },
  "rules": [
   {
@@ -12995,6 +12995,50 @@
     "run_id": "52454133065",
     "sha": "56f3d922f4c0e5e2b3d7285332e054a5b1213d5b"
    }
+  },
+  {
+   "id": "D-13.10",
+   "slug": "u4-D-13.10",
+   "title": "Деньги в валюте на начало",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "a1f88bbfe2e0e80dedf18cb2f6e1bf9f6f5b14c0a7df912b5e6fe34bf74a4e99",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.11",
+   "slug": "u4-D-13.11",
+   "title": "Долги и авансы поставщикам в валюте на начало",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "70621e150fe03810a924c1c12eb5c75d90532980944c577814f01a69da1e7d96",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.12",
+   "slug": "u4-D-13.12",
+   "title": "Манаты не по курсу",
+   "mark": "as_1c",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "05746fcf8464c04d4c8d563571008e66ffcfc1a8c6f26052b77c840a66b64f2d",
+   "status": "not_started"
+  },
+  {
+   "id": "D-13.13",
+   "slug": "u4-D-13.13",
+   "title": "Excel, смена дня и границы",
+   "mark": "addition",
+   "slice": 5,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "f6cbade8e34dea198365200b8c2efdef404bbbea0a081eed0fcf1e12d1d5e746",
+   "status": "not_started"
   },
   {
    "id": "D-14.1",

@@ -1468,6 +1468,24 @@
    "steps": 9
   },
   {
+   "number": "047q",
+   "slice": 5,
+   "slug": "opening-balances-in-currency",
+   "title": "Остатки на начало в валюте",
+   "kind": "work",
+   "after": [
+    "047p"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u4-D-13.10",
+    "u4-D-13.11",
+    "u4-D-13.12",
+    "u4-D-13.13"
+   ],
+   "steps": 8
+  },
+  {
    "number": "048",
    "slice": 5,
    "slug": "express-check-and-1c-reconciliation",
@@ -1514,7 +1532,8 @@
     "047m",
     "047n",
     "047o",
-    "047p"
+    "047p",
+    "047q"
    ],
    "parallel_ok": false,
    "rules": [],
@@ -1546,7 +1565,8 @@
     "047m",
     "047n",
     "047o",
-    "047p"
+    "047p",
+    "047q"
    ],
    "parallel_ok": false,
    "rules": [],
