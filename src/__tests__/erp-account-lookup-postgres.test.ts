@@ -70,11 +70,12 @@ describe.skipIf(!adminUrl)("the accounts of the ledger, found once for a stretch
   let db: PrismaClient
 
   beforeAll(async () => {
-    const after = definition("acc_reflection_live"), before = definition("acc_reflection_live", THIS)
+    // Two versions of one day are compared; the latest one, whatever it has learned since, is only asked how often it calls the rules.
+    const after = definition("acc_reflection_live", `${THIS}~`), before = definition("acc_reflection_live", THIS)
     expect(after).not.toBe(before)
     const spoiled = after.replaceAll("s.since <= ", "s.since < ")
     sql(adminUrl!, `CREATE DATABASE "${name}"`)
-    sql(url, [TABLES, ...["acc_program_account", "acc_split_vat_account", "acc_in_currency", "acc_account_for"].map((one) => definition(one)), as(before, "acc_before"), as(after, "acc_after"), as(spoiled, "acc_spoiled"), filled(kindsOf(after))].join("\n"))
+    sql(url, [TABLES, ...["acc_program_account", "acc_split_vat_account", "acc_in_currency", "acc_account_for"].map((one) => definition(one)), as(before, "acc_before"), as(after, "acc_after"), as(spoiled, "acc_spoiled"), as(definition("acc_reflection_live"), "acc_now"), filled(kindsOf(after))].join("\n"))
     db = new PrismaClient<Prisma.PrismaClientOptions>({ datasources: { db: { url } } })
   }, 180_000)
   afterAll(async () => {
@@ -113,7 +114,7 @@ describe.skipIf(!adminUrl)("the accounts of the ledger, found once for a stretch
     const calls = await db.$transaction(async (tx) => {
       await tx.$executeRawUnsafe("SET LOCAL track_functions = 'all'")
       // The company whose rules never change: ten roles, a few kinds of goods and places of money, three organizations.
-      await tx.$queryRawUnsafe(`SELECT count(*) FROM acc_after('o3', ${ALL})`)
+      await tx.$queryRawUnsafe(`SELECT count(*) FROM acc_now('o3', ${ALL})`)
       return tx.$queryRawUnsafe<{ calls: number }[]>("SELECT calls::int AS calls FROM pg_stat_xact_user_functions WHERE funcname = 'acc_account_for'")
     }, { timeout: 30_000 })
     expect(calls[0].calls).toBeGreaterThan(0)
