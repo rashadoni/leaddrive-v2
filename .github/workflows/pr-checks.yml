@@ -348,6 +348,7 @@ jobs:
           node --test scripts/backup/evidence-main-window.test.mjs
           node --test scripts/backup/wal-archive-contract.test.mjs
           node --test scripts/backup/host-health-contract.test.mjs
+          node --test scripts/ops/web-ports.test.mjs
           node --test scripts/backup/uploads-offsite-contract.test.mjs
           node --test scripts/backup/release-artifact-contract.test.mjs
           node --test scripts/backup/systemd-unit-install-contract.test.mjs

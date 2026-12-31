@@ -41,11 +41,13 @@ import {
   probeProgram,
 } from './host-health-watch.mjs';
 import {
+  CLOUDFLARE_RANGES,
   DANGEROUS_PORTS,
   DOORS_PROGRAM,
   OPEN_PORTS,
   assessDoors,
   knockPorts,
+  newCloudflareRanges,
   openAddresses,
   publicPort,
   unexpectedListeners,
@@ -826,4 +828,35 @@ test('the site answering by the address of the server is a warning', () => {
 test('no port is both expected and dangerous, and the installer ships the module', () => {
   for (const port of DANGEROUS_PORTS.keys()) assert.ok(!OPEN_PORTS.has(port), String(port));
   assert.match(readFileSync('scripts/backup/install-host-watch.sh', 'utf8'), /open-doors\.mjs" "\$dest\/open-doors\.mjs"/);
+});
+
+test('the web ports answering this box mean the network is open again', () => {
+  const [problem, ...rest] = assessDoors(listening(PROD_LISTENERS), { ...NOTHING_OPEN, answering: new Set([80, 443]) });
+  assert.deepEqual(rest, []);
+  assert.equal(problem.critical, false);
+  assert.match(problem.text, /порты сайта \(80, 443\) снова открыты всем/);
+});
+
+test('an address Cloudflare has begun to use is an alarm; a list that cannot be read is not', async () => {
+  const lists = await serve((request, response) => {
+    response.writeHead(request.url === '/down' ? 503 : 200);
+    response.end(request.url === '/v4' ? '173.245.48.0/20\n203.0.113.0/24\n' : '2400:cb00::/32\n');
+  });
+  try {
+    const newRanges = await newCloudflareRanges([`${lists.base}/v4`, `${lists.base}/v6`]);
+    assert.deepEqual(newRanges, ['203.0.113.0/24']);
+    const [problem] = assessDoors(null, { ...NOTHING_OPEN, newRanges });
+    assert.equal(problem.critical, true);
+    assert.match(problem.text, /203\.0\.113\.0\/24/);
+    assert.deepEqual(await newCloudflareRanges([`${lists.base}/down`]), []);
+  } finally {
+    await lists.close();
+  }
+  assert.deepEqual(await newCloudflareRanges(['http://127.0.0.1:1/']), []);
+});
+
+test('the watch, nginx and the firewall know the same Cloudflare', () => {
+  const nginx = [...readFileSync('ops/nginx/leaddrive-cloudflare-edge.conf', 'utf8').matchAll(/^\s+([0-9a-f:.]+\/\d+) 1;$/gm)].map(([, range]) => range);
+  assert.ok(nginx.length >= 15);
+  assert.deepEqual([...CLOUDFLARE_RANGES].sort(), nginx.sort());
 });
