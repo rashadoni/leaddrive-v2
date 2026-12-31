@@ -646,8 +646,9 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     const expenses = await import("@/app/api/finance/bank/expenses/route")
     const look = async () => (await read(expenses.GET(req("/api/finance/bank/expenses")))).data
     const say = (key: string, answer: string | null) => read(expenses.PUT(req("/api/finance/bank/expenses", "PUT", { key, answer })))
-    // Months are counted back from today's: the route reads the real clock.
-    const now = new Date()
+    // Months are counted back from today's: the route reads the real clock, by the company's day. In Baku the month begins four
+    // hours before it does in UTC: on 31 December after 20:00 UTC the last month here was already two months old (2026-12-31).
+    const now = new Date(Date.now() + 4 * 3_600_000)
     const ago = (months: number, day: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, day)).toISOString().slice(2, 10).replace(/-/g, "")
     const moves: Array<[string, "C" | "D", string, string, string]> = [7, 6, 5, 4, 3, 2, 1].flatMap((months): Array<[string, "C" | "D", string, string, string]> => [
       [ago(months, 5), "D", "89,00", `F${months}`, "/NAME/Foto Stok Pro/REMI/Abune"], [ago(months, 7), "D", months === 1 ? "177,00" : "130,00", `N${months}`, "/NAME/Suret Net MMC/REMI/Internet"],
