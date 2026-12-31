@@ -185,14 +185,14 @@ export function DocumentSheet({ work, title, extra, looks }: {
                 <ul className="absolute right-0 z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="based-on-menu">
                   {(commands.includes("basedOn") ? card.basedOn : []).map((target) => (
                     <li key={target}>
-                      <button type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => { setBasedOpen(false); void basedOn(target) }} data-testid={`based-on-${target}`}>
+                      <button type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setBasedOpen(false); void basedOn(target) }} data-testid={`based-on-${target}`}>
                         {t(`kinds.${target}`)}
                       </button>
                     </li>
                   ))}
-                  {payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
-                  {writesOff && <li><Link href={writeoffOf(card.id)} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid="based-on-vat_writeoff">{t("kinds.vat_writeoff")}</Link></li>}
-                  {returns.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
+                  {payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
+                  {writesOff && <li><Link href={writeoffOf(card.id)} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" data-testid="based-on-vat_writeoff">{t("kinds.vat_writeoff")}</Link></li>}
+                  {returns.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
                 </ul>
               )}
             </div>

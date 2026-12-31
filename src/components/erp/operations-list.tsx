@@ -165,7 +165,7 @@ function JournalTable({ journal, query, filter }: { journal: Journal; query: str
         {mayWrite && (
           <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCreating(false) }}>
             <Button onClick={() => setCreating((open) => !open)} aria-expanded={creating} aria-haspopup="menu" data-testid="command-create"><Plus className="size-4" aria-hidden /> {words("commands.create")} <ChevronDown className="size-4" aria-hidden /></Button>
-            {creating && <ul role="menu" className="absolute left-0 z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="create-menu">{(["manual", "reversal"] as const).map((type) => <li key={type} role="none"><Link role="menuitem" href={`${NEW[type]}${query}`} className="block rounded-md px-3 py-2 text-sm hover:bg-accent" data-testid={`create-${type}`}>{t(`types.${type}`)}</Link></li>)}</ul>}
+            {creating && <ul role="menu" className="absolute left-0 z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="create-menu">{(["manual", "reversal"] as const).map((type) => <li key={type} role="none"><Link role="menuitem" href={`${NEW[type]}${query}`} className="block rounded-md px-3 py-2 text-sm hover:bg-muted" data-testid={`create-${type}`}>{t(`types.${type}`)}</Link></li>)}</ul>}
           </div>
         )}
         <Button variant="outline" disabled={!stands} onClick={() => one && router.push(entriesAddress(one.id))} data-testid="command-entries"><NotebookText className="size-4" aria-hidden /> {words("commands.entries")}</Button>

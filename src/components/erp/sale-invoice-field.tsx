@@ -54,7 +54,7 @@ export function InvoiceField({ chosen, counterpartyId, disabled, onPick }: {
           <span className="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
             {sum(chosen)}
             {!disabled && (
-              <button type="button" className="rounded p-0.5 hover:bg-accent" onClick={() => onPick(null)} title={t("invoice.clear")} data-testid="document-invoice-clear">
+              <button type="button" className="rounded p-0.5 hover:bg-muted" onClick={() => onPick(null)} title={t("invoice.clear")} data-testid="document-invoice-clear">
                 <X className="size-4" aria-hidden /><span className="sr-only">{t("invoice.clear")}</span>
               </button>
             )}
@@ -69,7 +69,7 @@ export function InvoiceField({ chosen, counterpartyId, disabled, onPick }: {
               {found.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t("lines.nothingFound")}</li>}
               {found.map((invoice) => (
                 <li key={invoice.id}>
-                  <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" onClick={() => { onPick(invoice); setOpen(false); setQuery("") }} data-invoice={invoice.id}>
+                  <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { onPick(invoice); setOpen(false); setQuery("") }} data-invoice={invoice.id}>
                     <span className="font-medium">{t("invoice.named", { number: invoice.number, date: day(invoice.date) })}</span>
                     <span className="ml-1 text-muted-foreground tabular-nums">· {sum(invoice)}</span>
                     {!counterpartyId && invoice.counterpartyName ? <span className="block text-xs text-muted-foreground">{invoice.counterpartyName}</span> : null}

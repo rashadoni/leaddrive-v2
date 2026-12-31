@@ -59,7 +59,7 @@ export function RateNote({ work, row, className }: { work: OpeningWork; row: Dra
   if (rate === undefined) return null
   if (rate === null) return <p className={cn("text-sm text-muted-foreground", className)} data-testid="rate-note">{t("noRate")}</p>
   const line = work.lineOf(row), difference = isSum(line.currencyAmount) && isSum(line.amount) ? rateDifference(line, rate) : "0.00"
-  if (isZero(difference)) return <p className={cn("text-sm tabular-nums text-muted-foreground", className)} data-testid="rate-note">{t("rate", { currency: signOf(row.currency), rate: rateText(rate) })}</p>
+  if (isZero(difference)) return <p className={cn("text-sm tabular-nums text-muted-foreground", className)} data-testid="rate-note">{t(work.rateByHand(row.currency) ? "rateByHand" : "rate", { currency: signOf(row.currency), rate: rateText(rate) })}</p>
   return (
     <p className={cn("rounded-xl bg-primary/8 px-3.5 py-2.5 text-sm leading-snug", className)} data-testid="rate-difference">
       {t("difference", { sum: manat(added([line.amount, difference])), difference: manat(difference.replace("-", "")) })}{" "}

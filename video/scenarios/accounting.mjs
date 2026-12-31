@@ -62,8 +62,8 @@ export default {
       {
         ready: tid("cash-sum"),
         voice: v("Bank çıxarışındakı qalığı və kassadakı pulu yazırıq. Aşağıda proqram uçota nə yazacağını əvvəlcədən göstərir. «Qalıqları yaz» basırıq.",
-          "Пишем остаток из выписки банка и деньги в кассе. Ниже программа заранее показывает, что запишет в учёт. Нажимаем «Записать остатки».",
-          "We type the balance from the bank statement and the money in the cash desk. Below, the program shows beforehand what it will write in the books. We press Write the balances."),
+          "Пишем остаток из выписки банка и деньги в кассе. Ниже программа заранее показывает, что запишет в учёт. Нажимаем «Внести остатки».",
+          "We type the balance from the bank statement and the money in the cash desk. Below, the program shows beforehand what it will write in the books. We press Enter the balances."),
         do: async (p, l, h) => { await type(p, h, `${tid("opening-money")} [data-testid^='bank-'][data-testid$='-sum'] >> nth=0`, "24000", 0.2); await type(p, h, tid("cash-sum"), "350", 0.36); await h.holdUntil(0.48); await show(p, h, tid("opening-writes")); await h.holdUntil(0.88); await press(p, h, tid("opening-post")); },
       },
       {

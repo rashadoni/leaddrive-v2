@@ -60,7 +60,7 @@ function ItemChoice({ chosen, onChoose }: { chosen: Named | null; onChoose: (ite
           {found.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t("settings.nothingFound")}</li>}
           {found.map((item) => (
             <li key={item.id}>
-              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" onClick={() => { onChoose({ id: item.id, name: item.name }); setQuery(""); setFound(null) }}>{item.name}</button>
+              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { onChoose({ id: item.id, name: item.name }); setQuery(""); setFound(null) }}>{item.name}</button>
             </li>
           ))}
         </ul>

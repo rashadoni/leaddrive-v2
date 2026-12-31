@@ -72,7 +72,7 @@ export function ReturnSheet({ work, looks, onWrite }: { work: ReturnWork; looks:
         {posted && books && <Button asChild variant="outline"><Link href={entriesAddress(saved!.id)} data-testid="command-entries"><NotebookText className="size-4" aria-hidden /> {words("commands.entries")}</Link></Button>}
         {saved && !marked && goods && <PrintCommand kind={kind} id={saved.id} />}
         {payments.length > 0 && <span className="relative inline-flex"><Button variant="outline" aria-expanded={based} onClick={() => setBased((before) => !before)} data-testid="command-basedOn">{words("commands.basedOn")} <ChevronDown className="size-4" aria-hidden /></Button>
-          {based && <ul className="absolute right-0 top-full z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="based-on-menu">{payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{words(`kinds.${one.kind}`)}</Link></li>)}</ul>}</span>}
+          {based && <ul className="absolute right-0 top-full z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="based-on-menu">{payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" data-testid={`based-on-${one.kind}`}>{words(`kinds.${one.kind}`)}</Link></li>)}</ul>}</span>}
       </div>
     )}>
       <div className="flex flex-wrap items-center justify-between gap-3">{saved ? <Tag tone={posted ? "good" : marked ? "bad" : "plain"}>{words(`states.${saved.state}`)}</Tag> : <span />}{looks}</div>

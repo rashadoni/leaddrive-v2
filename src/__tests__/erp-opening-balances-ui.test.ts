@@ -411,14 +411,14 @@ describe("the other sections", () => {
 
 describe("the balances in foreign currency (card 047q)", () => {
   const USD = { id: "usd-firm", name: "Dollar hesabı", number: "AZ77AIIB38060019447300939902", kind: "settlement", currency: "USD" }
-  const RATES: Record<string, string | null> = { USD: "1.700000", EUR: "1.990000", GBP: null }
+  const RATES: Record<string, string | null> = { USD: "1.700000", CNY: "0.240000", EUR: "1.990000", GBP: null }
   const rated = (more: Parameters<typeof books>[0] = {}) => books({ ...more, answer: (call) => {
     const own = more?.answer?.(call)
     if (own) return own
     const url = new URL(call.url, "http://localhost")
     if (url.pathname !== `${API}/currency/rates`) return null
     const rate = RATES[url.searchParams.get("currency")!]
-    return ok({ rate: rate && { rate, day: "2026-12-31", source: "bank" } })
+    return ok({ rate: rate && { rate, day: "2026-12-31", source: url.searchParams.get("currency") === "CNY" ? "hand" : "bank" } })
   } })
   const money = () => { const start = blank("money"); return { ...start, choice: { ...start.choice, bankAccounts: [...start.choice.bankAccounts, USD], bankAccountCodes: { ...start.choice.bankAccountCodes, [USD.id]: "223.21" } } } }
   const inside = (id: string, field: string) => at(id).querySelector<HTMLInputElement>(`[data-testid="${field}"]`)!
@@ -466,6 +466,9 @@ describe("the balances in foreign currency (card 047q)", () => {
     await press("debt-currency-GBP")
     await press("opening-post")
     expect([plain("rate-note"), plain("problem-manats")]).toEqual(["Bu günün məzənnəsi tapılmadı: manatla məbləği özünüz yazın.", "Manatla məbləği yazın"])
+    // A rate a person wrote is not called the bank's.
+    await press("debt-currency-CNY")
+    expect(plain("rate-note")).toBe("1 ¥ = 0,2400 ₼, əl ilə yazılıb")
   })
 
   it("u4-D-13.12: what a new rate would do is pulled by hand: a dearer dollar makes the debt dearer, and nothing is written", async () => {

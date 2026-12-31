@@ -43,7 +43,7 @@ export function ItemPicker({ kind, organization = "", counterpartyId = "", servi
           {found.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t("lines.nothingFound")}</li>}
           {found.map((item) => (
             <li key={item.id}>
-              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
                 onClick={() => { onPick(item); setQuery(item.name); setFound(null) }}>
                 {item.name}{item.unit ? <span className="ml-1 text-muted-foreground">· {item.unit}</span> : null}
               </button>
@@ -88,7 +88,7 @@ export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = tr
           {found.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t("lines.nothingFound")}</li>}
           {found.map((party) => (
             <li key={party.id}>
-              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
                 onClick={() => { onPick(party); setQuery(keeps ? party.name : ""); setFound(null) }}>
                 {party.name}{party.voen ? <span className="ml-1 text-muted-foreground tabular-nums">· {party.voen}</span> : null}
               </button>

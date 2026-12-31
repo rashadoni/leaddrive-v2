@@ -52711,7 +52711,8 @@
           "gain": "Məzənnədən gəlir",
           "loss": "Məzənnədən itki",
           "itself": "Proqram bunu ay bağlananda özü yazacaq."
-        }
+        },
+        "rateByHand": "1 {currency} = {rate} ₼, əl ilə yazılıb"
       }
     },
     "monthClose": {

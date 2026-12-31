@@ -74,7 +74,7 @@ export function SavedDialogs({ work, kept, open, onClose }: { work: LedgerWork; 
               <ul className="divide-y rounded-lg border" data-testid="settings-list">
                 {kept.saved.map((one) => (
                   <li key={one.id} className="flex items-center gap-2 px-2 py-1">
-                    <button type="button" className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-accent" onClick={() => { onClose(); work.form({ settings: one.settings }) }} data-testid={`settings-${one.id}`}><b className="block break-words font-medium">{one.name}</b><span className="block text-xs text-muted-foreground">{one.mine ? t("mine") : one.authorName}</span></button>
+                    <button type="button" className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-muted" onClick={() => { onClose(); work.form({ settings: one.settings }) }} data-testid={`settings-${one.id}`}><b className="block break-words font-medium">{one.name}</b><span className="block text-xs text-muted-foreground">{one.mine ? t("mine") : one.authorName}</span></button>
                     {one.mine && kept.may && <Button type="button" variant="ghost" size="icon" className="size-9" disabled={kept.busy} onClick={() => void kept.remove(one)} title={t("remove")} data-testid={`settings-${one.id}-remove`}><Trash2 className="size-4" aria-hidden /><span className="sr-only">{t("remove")}</span></Button>}
                   </li>
                 ))}
