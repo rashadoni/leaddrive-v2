@@ -46,7 +46,9 @@ vi.mock("sonner", () => { const say = (text: string, options?: { action?: { labe
 import { BankBoard } from "@/components/finance/bank/bank-board"
 
 const w = az.bankBoard
-const recent = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+/** A day of another year is written with its year: the page is read on the day its answers are of. */
+const NOW = new Date("2026-12-28T08:00:00.000Z")
+const recent = new Date(NOW.getTime() - 86_400_000).toISOString().slice(0, 10)
 const line = (id: string, over: Partial<BankLine> = {}): BankLine => ({
   id, bankAccountId: "a1", bookedAt: "2026-12-28", direction: "in", amount: 1000, currency: "AZN", counterpartyName: `Şirkət ${id}`, counterpartyTaxId: null, counterpartyAccount: null, purpose: `Təyinat ${id}`, bankReference: null,
   status: "new", outcome: null, category: null, decidedAt: null, decidedWith: null, sure: false, remembered: null, suggestions: [], ...over,
@@ -85,6 +87,7 @@ let refuse: { path: string; code: string } | null
 const pushState = window.history.pushState.bind(window.history)
 const replaceState = window.history.replaceState.bind(window.history)
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   pushState(null, "", "/finance/bank")
   window.history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("address")) }
@@ -108,6 +111,7 @@ beforeEach(() => {
   document.body.appendChild(container)
 })
 afterEach(async () => {
+  vi.useRealTimers()
   await act(async () => { root.unmount() })
   container.remove()
   document.body.innerHTML = ""

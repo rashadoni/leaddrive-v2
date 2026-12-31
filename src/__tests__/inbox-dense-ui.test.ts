@@ -52,10 +52,11 @@ import InboxV2Page from "@/app/(dashboard)/inbox/page"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+/** A day of another year is written with its year: the page is read on the day its answers are of. */
+const NOW = new Date("2026-12-28T08:00:00.000Z")
 /** 10:00 on the local calendar day `daysAgo` before today. */
 const localAt = (daysAgo: number, hour = 10, minute = 0) => {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour, minute)
+  return new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - daysAgo, hour, minute)
 }
 const iso = (d: Date) => d.toISOString()
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
@@ -104,6 +105,7 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW })
   analytics = "real"
   requested.length = 0
   Element.prototype.scrollIntoView = () => {}
@@ -140,6 +142,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   act(() => root.unmount())
   container.remove()
   vi.unstubAllGlobals()

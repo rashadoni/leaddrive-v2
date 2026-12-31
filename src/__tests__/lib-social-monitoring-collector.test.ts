@@ -2284,7 +2284,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,
@@ -2350,7 +2350,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,
@@ -2405,7 +2405,7 @@ describe("social monitoring manual run", () => {
     const proof = {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-      expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+      expiresAt: new Date("2099-01-01T00:00:00.000Z"),
       readAllowed: true,
       exportAllowed: true,
       replyAllowed: false,
@@ -2472,7 +2472,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,
@@ -2547,7 +2547,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,
@@ -2750,7 +2750,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,
@@ -2807,7 +2807,7 @@ describe("social monitoring manual run", () => {
       capabilityProof: {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00.000Z"),
-        expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
         readAllowed: true,
         exportAllowed: true,
         replyAllowed: false,

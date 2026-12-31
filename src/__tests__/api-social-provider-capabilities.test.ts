@@ -86,7 +86,7 @@ describe("provider capability proofs", () => {
       replyAllowed: true,
       aiProcessingAllowed: true,
       exportAllowed: true,
-      expiresAt: "2027-01-01T00:00:00Z",
+      expiresAt: "2099-01-01T00:00:00Z",
     }), context)
 
     expect(result.status).toBe(400)
@@ -104,7 +104,7 @@ describe("provider capability proofs", () => {
       replyAllowed: false,
       aiProcessingAllowed: true,
       exportAllowed: true,
-      expiresAt: "2027-01-01T00:00:00Z",
+      expiresAt: "2099-01-01T00:00:00Z",
     }), context)
 
     expect(result.status).toBe(200)
