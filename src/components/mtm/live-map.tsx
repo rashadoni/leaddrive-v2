@@ -10,6 +10,7 @@ import Link from "next/link"
 import { CartoBasemap } from "./carto-basemap"
 import { formatDateTime, formatTime } from "@/lib/format-date"
 import { calculateDistance } from "@/lib/geo-utils"
+import { framedOnLiveMap } from "@/lib/mtm/live-map-frame"
 import { liveMapTrailSegments, outlineCrossesItself, type LiveMapTrails } from "@/lib/mtm/live-map-trails"
 import { clusterLiveMapClients, liveMapClientColor, type LiveMapClient, type LiveMapClientNode } from "@/lib/mtm/live-map-clients"
 import { liveMapAgentMarker, liveMapMarkerGlides } from "@/lib/mtm/live-map-agent-marker"
@@ -437,7 +438,8 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold, everyoneTurn }: {
       ? (focusedAgent ? [focusedAgent] : [])
       : agents
     const points: L.LatLngTuple[] = [
-      ...framedAgents.map((a) => [a.latitude, a.longitude] as L.LatLngTuple),
+      // An old point across the world does not zoom the team out (live-map-frame.ts).
+      ...(focusedAgent ? framedAgents : framedOnLiveMap(framedAgents)).map((a) => [a.latitude, a.longitude] as L.LatLngTuple),
       ...plannedRoute.map((s) => [s.latitude, s.longitude] as L.LatLngTuple),
     ].filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng))
     const focusMode = Boolean(focusAgentId && plannedRoute.length > 0)

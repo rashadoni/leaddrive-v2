@@ -95,6 +95,22 @@ describe("an employee pressed in the list is shown up close", () => {
   })
 })
 
+describe("an old point across the world", () => {
+  // Owner, 2026-12-31: «почему показывает мир и кто там 2 в америке».
+  const OLD: LiveMapAgent = { ...agent("reviewer", 39.24, -123.15), freshness: "STALE", isOnline: false }
+  const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  it("does not zoom the team out, at the start and on «Все сотрудники»; a press on his name still flies to him", async () => {
+    const map = (more: object) => draw(createElement(MtmLiveMap, { agents: [...TEAM, OLD], focusAgentId: null, ...more }))
+    await map({}); await wait()
+    expect(framedEveryone()).toBe(1)
+    await map({ everyoneTurn: 1 })
+    expect(framedEveryone()).toBe(2)
+    expect(leaflet.calls.some(([name, value]) => name === "fitBounds" && JSON.stringify(value).includes("-123.15"))).toBe(false)
+    await map({ everyoneTurn: 1, focusAgentId: "reviewer" })
+    expect(leaflet.calls.some(([name, value]) => name === "flyTo" && JSON.stringify(value).includes("-123.15"))).toBe(true)
+  })
+})
+
 describe("back to the whole team on the live map", () => {
   it("frames everyone again when the selected employee is left", async () => {
     await drawMap(null); await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
