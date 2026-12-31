@@ -2249,7 +2249,7 @@ jobs:
         # patch belongs to the workflow running the build (github.sha, the
         # main head this dispatch was admitted from), not to the commit being
         # built; every main commit since the 2026-09-09 baseline pins next
-        # 16.2.11, so it applies to any admitted resume target. Taken before
+        # 16.2.11 or 16.4.x, and the script knows both, so it applies to any admitted resume target. Taken before
         # any repository code runs, and without a persisted credential.
         uses: actions/checkout@v6
         with:
