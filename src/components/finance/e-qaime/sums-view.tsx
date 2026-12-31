@@ -6,7 +6,7 @@ import { PANEL } from "@/components/invoices/board/kit"
 import { useEQaimeAnalysis } from "@/lib/finance/hooks"
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
-import { Periods, Side } from "./invoices-view"
+import { Periods, Side, TOOLS } from "./invoices-view"
 import { TONE, useEQaimeWords } from "./kit"
 
 const OUT = "bg-[#f58a3c] dark:bg-[#f29a58]"
@@ -18,13 +18,13 @@ export function SumsView({ own, period, periods, today, side, onSide, onPeriod }
   const { t, money, price, percent, quantity, day, locale } = words
   const { data, isError } = useEQaimeAnalysis(period, own ?? "")
   const top = (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className={cn(TOOLS, "justify-between p-3 @[760px]:px-4")}>
       <Side label={t("view.sums")} value={side} onPick={onSide} options={(["bought", "sold"] as const).map((id) => ({ id, label: t(`sums.${id}`) }))} />
       <Periods periods={periods} value={period} today={today} onPick={onPeriod} />
     </div>
   )
-  if (isError && !data) return <div className="grid gap-3.5">{top}<p role="alert" className={cn(PANEL, "py-12 text-center text-red-700 dark:text-red-400")}>{t("failed")}</p></div>
-  if (!data) return <div className="grid gap-3.5">{top}<div role="status" aria-label={t("loading")} className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>
+  if (isError && !data) return <div className="grid gap-3.5"><div className={PANEL}>{top}</div><p role="alert" className={cn(PANEL, "py-12 text-center text-red-700 dark:text-red-400")}>{t("failed")}</p></div>
+  if (!data) return <div className="grid gap-3.5"><div className={PANEL}>{top}</div><div role="status" aria-label={t("loading")} className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>
 
   const figures = data[side]
   const highest = Math.max(...data.months.map((one) => one[side]), 0.01)
@@ -39,8 +39,9 @@ export function SumsView({ own, period, periods, today, side, onSide, onPeriod }
   )
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5" data-testid="eqaime-sums">
-      {top}
-      <section className={cn(PANEL, "grid items-end gap-x-9 gap-y-5 p-4 @[760px]:p-5 @[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]")}>
+      <section className={PANEL}>
+        <div className="border-b">{top}</div>
+        <div className="grid items-end gap-x-9 gap-y-5 p-4 @[760px]:p-5 @[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
         <div>
           <p className="font-medium text-muted-foreground">{t(`sums.${side}In`, { period: words.period(period, today) })}</p>
           <p className="whitespace-nowrap text-[32px] font-bold leading-tight tracking-[-0.03em] tabular-nums @[760px]:text-[38px]" data-testid="sums-net">{money(figures.net)}</p>
@@ -57,6 +58,7 @@ export function SumsView({ own, period, periods, today, side, onSide, onPeriod }
               </div>
             )
           })}
+        </div>
         </div>
       </section>
       {side === "bought" && figures.count > 0 && (

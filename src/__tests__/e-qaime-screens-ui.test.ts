@@ -68,6 +68,7 @@ const at = (id: string, within: ParentNode = document) => within.querySelector<H
 const text = (id: string) => at(id)?.textContent?.replace(/\u00a0/g, " ") ?? ""
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-testid="eqaime-row"][data-id="${id}"]`)
 const click = async (element: HTMLElement | null, ms?: number) => { expect(element).toBeTruthy(); await act(async () => element!.click()); await settle(ms) }
+const pick = async (id: string, value: string) => { await act(async () => { const field = at(id) as HTMLSelectElement; field.value = value; field.dispatchEvent(new Event("change", { bubbles: true })) }); await settle() }
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="eqaime-row"]')].map((one) => [one.dataset.group, one.dataset.id])
 
 describe("the list", () => {
@@ -90,7 +91,7 @@ describe("the list", () => {
     expect(window.location.search).toBe("?side=outbox")
     expect(rows()).toEqual([["refused", "o10480"], ["sent", "o10003"], ["agreed", "o10816"]])
     await click(at("side-inbox"))
-    await click(at("period-2026-11"))
+    await pick("eqaime-period", "2026-11")
     expect(window.location.search).toBe("?period=2026-11")
     expect(rows()).toEqual([["done", "i10001"]])
     expect(at("eqaime-excel")!.getAttribute("href")).toContain("from=2026-11-01&to=2026-11-30")
