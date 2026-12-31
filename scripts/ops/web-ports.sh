@@ -25,6 +25,7 @@ HOOKS_DIR="${HOOKS_DIR:-/etc/letsencrypt/renewal-hooks}"
 SELF="${SELF:-/usr/local/sbin/leaddrive-web-ports}"
 ROLLBACK_SECONDS="${ROLLBACK_SECONDS:-300}"
 TIMER=leaddrive-web-ports-rollback
+CERT_TIMER=leaddrive-web-ports-certbot
 CF_NOTE='web: cloudflare'
 STATION_NOTE='web: phone station'
 CERT_NOTE='web: certbot, for a minute'
@@ -113,7 +114,12 @@ case "${1:-}" in
   close) close ;;
   keep) keep ;;
   rollback) rollback "${2:-}" ;;
-  certbot-open) open_to_all || ufw allow 80/tcp comment "$CERT_NOTE" ;;
+  # The timer is for a renewal that is cut short: then certbot does not run its post hook (seen on 2026-12-31).
+  certbot-open)
+    if ! open_to_all; then
+      systemd-run --quiet --unit="$CERT_TIMER" --on-active=900 "$SELF" certbot-shut || log 'no timer to shut port 80 after an interrupted renewal'
+      ufw allow 80/tcp comment "$CERT_NOTE"
+    fi ;;
   # Only while the site is closed: a server put back to the old rules keeps its port 80.
   certbot-shut) text="$(rules)"; if grep -qF "comment '$CERT_NOTE'" <<<"$text"; then ufw delete allow 80/tcp; fi ;;
   *) sed -n '9,16p' "$0"; exit 64 ;;

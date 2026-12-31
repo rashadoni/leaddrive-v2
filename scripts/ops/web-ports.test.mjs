@@ -118,6 +118,7 @@ test('a certificate opens port 80 for its minute, and only that', () => {
   const closed = s.rules();
   assert.equal(s.run('certbot-open').status, 0);
   assert.match(s.rules(), /^ufw allow 80\/tcp comment 'web: certbot, for a minute'$/m);
+  assert.match(s.read('state/timer'), /web-ports-certbot\n--on-active=900\n[^]*certbot-shut/, 'a renewal cut short is shut by a timer');
   assert.equal(s.run('certbot-shut').status, 0);
   assert.equal(s.rules(), closed);
   assert.deepEqual([readdirSync(path.join(s.root, 'hooks/pre')), readdirSync(path.join(s.root, 'hooks/post'))], [['leaddrive-web-ports.sh'], ['leaddrive-web-ports.sh']]);
