@@ -130,8 +130,46 @@ def build(source, bridge):
             latency("zeytun_live_auth", self.call_id, status="fallback")
         return refused
 
+    def _pharmacy_live_chain(self):
+        # Owner, 2026-12-31: our own voice service for the calls the CRM lists. None is the
+        # provider - every other call, and this one once the service has failed it.
+        bridge = getattr(self, "pharmacy_bridge", None)
+        try:
+            return bridge.live_chain() if bridge is not None else None
+        except Exception:
+            return None
+
+    def _pharmacy_live_chain_refused(self, reason):
+        bridge = getattr(self, "pharmacy_bridge", None)
+        try:
+            refused = bridge is not None and bridge.live_chain_refused()
+        except Exception:
+            return False
+        if refused:
+            with self.state_lock:
+                # The service's own handle: the provider would refuse it.
+                self.resumption_handle = None
+                self.resumption_currently_available = False
+            latency("zeytun_live_chain", self.call_id, status="fallback", reason=reason)
+        return refused
+
+    def _pharmacy_open_chain(self, deadline):
+        """A socket at our own service, or None: it answers within a moment or the call is the provider's."""
+        chain = self._pharmacy_live_chain()
+        if chain is None:
+            return None
+        until = time.monotonic() + ZEYTUN_CHAIN_OPEN_SECONDS
+        try:
+            return zeytun_watch_chain(RealtimeWebSocket(
+                chain["host"], "/live", {"Authorization": "Bearer " + chain["pass"]},
+                port=chain["port"], cert_sha256=chain["cert"],
+                handshake_deadline=until if deadline is None else min(until, float(deadline))))
+        except Exception as error:
+            self._pharmacy_live_chain_refused(type(error).__name__)
+            return None
+
     def _pharmacy_take_early(self, early):
-        if self._pharmacy_live_token():
+        if self._pharmacy_live_chain() or self._pharmacy_live_token():
             # The early socket was opened on the station's key before the CRM answered:
             # this call's conversation belongs on the token.
             self._pharmacy_drop_early(early)
@@ -399,13 +437,15 @@ def build(source, bridge):
             except Exception:
                 # The provider opened the socket for the CRM's token and refused the
                 # session: the call goes on, on the station's own key.
-                if not self._pharmacy_live_token_refused():
+                if not (self._pharmacy_live_chain_refused("setup") or self._pharmacy_live_token_refused()):
                     raise
                 ws.close()
                 ws = None
                 ws = self._open_gemini_websocket()
                 self._await_setup(ws)
-            if self._pharmacy_live_token():
+            if self._pharmacy_live_chain():
+                latency("zeytun_live_chain", self.call_id, status="open")
+            elif self._pharmacy_live_token():
                 latency("zeytun_live_auth", self.call_id, status="token")
             self._pharmacy_await_kill_switch(early)
         except Exception:
@@ -415,10 +455,24 @@ def build(source, bridge):
             raise
         self.setup_complete = True
 ''')
+    replace('''                replacement = self._open_gemini_websocket(
+                    timeout_seconds=remaining,
+                    deadline=deadline,
+                )
+''', '''                # A session of our own service that fell silent is replaced at the provider.
+                self._pharmacy_live_chain_refused("silent")
+                replacement = self._open_gemini_websocket(
+                    timeout_seconds=remaining,
+                    deadline=deadline,
+                )
+''')
     # Owner, 2026-11-23: Live on the organization's own key. With a token of the CRM's the
     # socket is the provider's token endpoint; the token is never logged, like the key.
     replace('''        path = self.GEMINI_PATH + "?key=" + urllib.parse.quote(GEMINI_KEY, safe="")
-''', '''        own_key_path = self.GEMINI_PATH + "?key=" + urllib.parse.quote(GEMINI_KEY, safe="")
+''', '''        chain_ws = self._pharmacy_open_chain(deadline)
+        if chain_ws is not None:
+            return chain_ws
+        own_key_path = self.GEMINI_PATH + "?key=" + urllib.parse.quote(GEMINI_KEY, safe="")
         live_token = self._pharmacy_live_token()
         path = (self.GEMINI_PATH + "Constrained?access_token=" + urllib.parse.quote(live_token, safe="")
                 if live_token else own_key_path)
@@ -690,6 +744,10 @@ def build(source, bridge):
 ''')
     replace('    def _setup_event(self, resume_handle=None):\n', '''    def _pharmacy_resume(self, error_type, failed_ws):
         """Resume a dropped pharmacy session by its handle; False leaves recovery to the core."""
+        if self._pharmacy_live_chain_refused(error_type):
+            # Our own service dropped the call: the provider takes it from the conversation the
+            # station holds, at once, with no second try at the service.
+            return False
         with self.reconnect_lock:
             with self.gemini_event_lock:
                 with self.control_send_lock:

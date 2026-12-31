@@ -151,7 +151,7 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(self.bridge.live_token_refused())
 
     def test_the_station_says_it_can_take_a_token_on_every_request(self):
-        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1, speech-lite-1")
+        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1")
         seen = {}
 
         class Opened:
@@ -163,7 +163,55 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(bridge_module.ZEYTUN_HTTP, "open", lambda req, timeout: Opened(req, timeout)):
             bridge_module.zeytun_post_json(URL, "t" * 48, {"action": "session", "callId": CALL}, 2)
-        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1, speech-lite-1")
+        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1")
+
+    # Owner, 2026-12-31: the calls the CRM lists go to our own voice service first.
+    CHAIN = {"host": "voice.example.test", "port": 8444, "certSha256": "ab" * 32, "pass": CALL + ".1799999999." + "cd" * 32}
+    LINE = {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": "Test greeting", "maxSeconds": 60}
+
+    def test_a_listed_call_opens_at_our_own_service_and_is_given_up_once(self):
+        bridge = self.opened_with({**self.LINE, "liveChain": self.CHAIN})
+        self.assertEqual(bridge.open()["prompt"], "Test rules")
+        chain = bridge.live_chain()
+        self.assertEqual((chain["host"], chain["port"], chain["cert"], chain["pass"]),
+                         (self.CHAIN["host"], 8444, "ab" * 32, self.CHAIN["pass"]))
+        self.assertTrue(bridge.live_chain_refused())
+        self.assertIsNone(bridge.live_chain())
+        self.assertFalse(bridge.live_chain_refused())
+
+    def test_a_service_named_wrongly_is_dropped_and_the_call_is_the_providers(self):
+        for change in ({"host": "a/b"}, {"host": ""}, {"port": "8444"}, {"port": 80}, {"port": True}, {"certSha256": "ab"},
+                       {"certSha256": ""}, {"pass": "x"}, {"pass": self.CHAIN["pass"] + "\r\nX: y"}, {"more": 1}):
+            bridge = self.opened_with({**self.LINE, "liveChain": {**self.CHAIN, **change}})
+            self.assertEqual(bridge.open()["prompt"], "Test rules", repr(change))
+            self.assertIsNone(bridge.live_chain(), repr(change))
+        bridge = self.opened_with(dict(self.LINE))
+        bridge.open()
+        self.assertIsNone(bridge.live_chain())
+        self.assertFalse(bridge.live_chain_refused())
+
+    def chain_socket(self, messages=()):
+        cut = threading.Event()
+        queue = list(messages)
+        ws = SimpleNamespace(socket=SimpleNamespace(shutdown=lambda how: cut.set()), send_json=lambda value: None,
+                             receive_message=lambda deadline=None: queue.pop(0), close=lambda: None)
+        return bridge_module.zeytun_watch_chain(ws, seconds=0.3, sleep=lambda _s: time.sleep(0.02)), cut
+
+    def test_a_service_that_stays_silent_after_a_phrase_is_cut(self):
+        ws, cut = self.chain_socket([None])
+        self.assertFalse(cut.wait(0.5), "silence before any phrase is not a fault")
+        ws.send_json({"realtimeInput": {"activityEnd": {}}})
+        ws.receive_message()  # the socket's idle turn, not a word
+        self.assertTrue(cut.wait(2))
+
+    def test_a_service_that_answers_is_left_alone(self):
+        ws, cut = self.chain_socket([{"serverContent": {"inputTranscription": {"text": "salam"}}}])
+        ws.send_json({"realtimeInput": {"activityEnd": {}}})
+        ws.receive_message()
+        self.assertFalse(cut.wait(0.6))
+        ws.send_json({"realtimeInput": {"activityEnd": {}}})
+        ws.close()
+        self.assertFalse(cut.wait(0.6), "a closed socket is watched no more")
 
     # Owner, 2026-11-30: an organization's own Google Cloud project for the call's voice.
     SPEECH_TOKEN = {"project": "client-project-1", "token": "ya29.c." + "A1b2-C3_d4" * 40}

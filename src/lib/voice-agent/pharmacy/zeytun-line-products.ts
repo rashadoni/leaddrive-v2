@@ -90,11 +90,17 @@ function choose(spoken: string, sources: LineProductSources, taken: ReadonlySet<
 }
 
 /** The lines with a product in each the catalog can answer; the same array when nothing was missing one. */
+/**
+ * «… — dəqiqləşdirin»: our own voice service (station-live-chain.ts) asked which variant the pharmacy meant and got no
+ * answer. Choosing one here would put a product nobody confirmed into the order; the manager reads the pharmacy's words.
+ */
+export const UNDECIDED_LINE = /(?<!\p{L})dəqiqləşdirin(?!\p{L})/u
+
 export function lineProducts<T extends LineProduct>(lines: readonly T[], sources: LineProductSources): { lines: T[]; filled: number } {
   const taken = new Set(lines.flatMap((line) => (line.externalId ? [line.externalId] : [])))
   let filled = 0
   const out = lines.map((line) => {
-    if (line.externalId) return line
+    if (line.externalId || UNDECIDED_LINE.test(line.spoken)) return line
     const brand = nameWords(line.spoken)[0]
     const read = brand ? (sources.read ?? []).filter((row) => nameWords(row.name)[0] && same(brand, nameWords(row.name)[0])) : []
     // The reader's product of that name, when the list has that name once.

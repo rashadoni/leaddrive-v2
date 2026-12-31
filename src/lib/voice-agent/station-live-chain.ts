@@ -1,0 +1,91 @@
+/**
+ * Our own voice service for the order line (owner, 2026-12-31: «заменяй тогда,
+ * мне понравилась пробная схема»). It hears with a model of ours, keeps the
+ * order in code and speaks the station's Gemini Live protocol, so the station
+ * opens a call's session there instead of at Google.
+ *
+ * Which calls: only those whose caller is listed in a private file beside the
+ * line's grant, `zeytun-live-chain.json`:
+ *
+ *   { "host": "voice.example", "port": 8444, "certSha256": "<64 hex>",
+ *     "secret": "<32+ characters>", "phones": ["+994…"] }
+ *
+ * No file, a file of another shape, a caller not listed, any failure: nothing
+ * is added to the session and the call runs on Google exactly as before. The
+ * station falls back to Google by itself when the service does not answer.
+ *
+ * The secret stays here and at the service: the station is handed a pass for
+ * this one call, valid as long as the longest call.
+ */
+import { createHmac } from "node:crypto"
+import { dirname, join } from "node:path"
+
+import { prisma } from "@/lib/prisma"
+import { runWithRlsBypass } from "@/lib/rls-context"
+
+import { readPrivate } from "./pharmacy/zeytun-private-file"
+
+/** What a station says, among its capabilities, when it can open a session at our service. */
+export const STATION_LIVE_CHAIN_CAPABILITY = "live-chain-1"
+export const LIVE_CHAIN_FILE = "zeytun-live-chain.json"
+export const LIVE_CHAIN_PASS_MS = 20 * 60_000
+
+export type StationLiveChain = { host: string; port: number; certSha256: string; pass: string }
+export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] }
+
+const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/
+const PHONE = /^\+[1-9]\d{7,14}$/
+const PHONES_MAX = 50
+
+export function parseLiveChain(raw: unknown): LiveChainConfig | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const { host, port, certSha256, secret, phones } = raw as Record<string, unknown>
+  if (typeof host !== "string" || !HOST.test(host)) return null
+  if (typeof port !== "number" || !Number.isInteger(port) || port < 1024 || port > 65535) return null
+  if (typeof certSha256 !== "string" || !/^[0-9a-f]{64}$/.test(certSha256)) return null
+  if (typeof secret !== "string" || secret.length < 32 || secret.length > 256) return null
+  if (!Array.isArray(phones) || phones.length > PHONES_MAX || !phones.every((phone) => typeof phone === "string" && PHONE.test(phone))) return null
+  return { host, port, certSha256, secret, phones: phones as string[] }
+}
+
+/** `<call>.<until, seconds>.<signature>` — the service checks it with the same secret. */
+export function liveChainPass(secret: string, callId: string, now: number): string {
+  const signed = `${callId.toLowerCase()}.${Math.floor((now + LIVE_CHAIN_PASS_MS) / 1000)}`
+  return `${signed}.${createHmac("sha256", secret).update(`live-chain-1.${signed}`).digest("hex")}`
+}
+
+export type LiveChainDependencies = {
+  config: () => Promise<unknown>
+  /** The number the call came from, or null when the call is not known or is not one inbound call. */
+  callerOf: (callId: string) => Promise<string | null>
+  now: () => number
+}
+
+const defaults: LiveChainDependencies = {
+  async config() {
+    const grant = process.env.ZEYTUN_INBOUND_PILOT_FILE
+    return grant ? readPrivate(join(dirname(grant), LIVE_CHAIN_FILE), 8192) : null
+  },
+  async callerOf(callId) {
+    const rows: Array<{ fromNumber: string | null }> = await runWithRlsBypass(async () => await prisma.callLog.findMany({
+      where: { provider: "asterisk", providerCallId: callId, direction: "inbound" }, select: { fromNumber: true }, take: 2,
+    }))
+    return rows.length === 1 ? rows[0].fromNumber : null
+  },
+  now: () => Date.now(),
+}
+
+/** The service for this call, or null — the ordinary call. Never throws. */
+export function createStationLiveChain(dependencies: LiveChainDependencies = defaults) {
+  return async (callId: string): Promise<StationLiveChain | null> => {
+    try {
+      const config = parseLiveChain(await dependencies.config())
+      if (!config?.phones.length) return null
+      const caller = await dependencies.callerOf(callId)
+      if (!caller || !config.phones.includes(caller)) return null
+      return { host: config.host, port: config.port, certSha256: config.certSha256, pass: liveChainPass(config.secret, callId, dependencies.now()) }
+    } catch {
+      return null
+    }
+  }
+}

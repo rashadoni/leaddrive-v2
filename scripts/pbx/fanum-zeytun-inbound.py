@@ -17,6 +17,7 @@ import json
 import math
 import os
 import re
+import socket
 import ssl
 import struct
 import threading
@@ -1789,8 +1790,62 @@ ZEYTUN_SPEECH_TOKEN_CAPABILITY = "speech-token-1"
 # says so; a CRM sends that model only then, since a core without it would take a model it does
 # not know as no voice at all and the call would speak with the model's own.
 ZEYTUN_FAST_SPEECH_CAPABILITY = "speech-lite-1"
+# Owner, 2026-12-31: a call the CRM lists goes to our own voice service, which speaks the Live
+# protocol. The session's answer names it (`liveChain`: host, port, certificate, a pass for this
+# call); a station that says so here opens Live there first, and at the provider when it fails.
+ZEYTUN_LIVE_CHAIN_CAPABILITY = "live-chain-1"
+# TCP, TLS and the upgrade together; the caller is waiting for the greeting meanwhile.
+ZEYTUN_CHAIN_OPEN_SECONDS = 1.5
 ZEYTUN_STATION_CAPS = (ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
-                       + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY + ", " + ZEYTUN_FAST_SPEECH_CAPABILITY)
+                       + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY + ", " + ZEYTUN_FAST_SPEECH_CAPABILITY
+                       + ", " + ZEYTUN_LIVE_CHAIN_CAPABILITY)
+
+
+# Our own service answers every phrase with something - the words it heard, if nothing else. This long
+# without a word after a phrase and it is stuck: its socket is cut, and the call goes to the provider.
+ZEYTUN_CHAIN_SILENCE_SECONDS = 4.0
+
+
+def zeytun_watch_chain(ws, seconds=ZEYTUN_CHAIN_SILENCE_SECONDS, clock=time.monotonic, sleep=time.sleep):
+    """Cuts the socket of our own voice service when a caller's phrase stays unanswered."""
+    waiting = {"since": None, "done": False}
+    send, receive, close = ws.send_json, ws.receive_message, ws.close
+
+    def send_json(value, *args, **kwargs):
+        result = send(value, *args, **kwargs)
+        if isinstance(value, dict) and isinstance(value.get("realtimeInput"), dict):
+            if "activityEnd" in value["realtimeInput"]:
+                waiting["since"] = clock()
+            elif "activityStart" in value["realtimeInput"]:
+                waiting["since"] = None
+        return result
+
+    def receive_message(*args, **kwargs):
+        message = receive(*args, **kwargs)
+        if message is not None:  # None is the socket's own idle turn, not a word from the service
+            waiting["since"] = None
+        return message
+
+    def finish(*args, **kwargs):
+        waiting["done"] = True
+        return close(*args, **kwargs)
+
+    def watch():
+        while not waiting["done"]:
+            since = waiting["since"]
+            if since is not None and clock() - since >= seconds:
+                waiting["done"] = True
+                try:
+                    # Wakes the reader with an end of file; the core's own recovery takes it from there.
+                    ws.socket.shutdown(socket.SHUT_RDWR)
+                except Exception:
+                    pass
+                return
+            sleep(0.2)
+
+    ws.send_json, ws.receive_message, ws.close = send_json, receive_message, finish
+    threading.Thread(target=watch, name="zeytun-chain-watch", daemon=True).start()
+    return ws
 
 
 def zeytun_post_json(url, token, body, timeout):
@@ -2554,6 +2609,39 @@ class ZeytunInboundBridge:
                     self.speech_own = (project, token)
         return {key: item for key, item in value.items() if key != "speechToken"}
 
+    CHAIN_HOST = re.compile(r"^(?=.{1,253}$)[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+    CHAIN_PASS = re.compile(r"^[0-9a-f-]{36}\.[0-9]{10}\.[0-9a-f]{64}$")
+
+    def take_live_chain(self, value):
+        """A session answer without its `liveChain`; the service is kept when every part of it
+        is what it should be. The rest of the answer is read exactly as before."""
+        if not isinstance(value, dict) or "liveChain" not in value:
+            return value
+        chain = value["liveChain"]
+        if isinstance(chain, dict) and set(chain) == {"host", "port", "certSha256", "pass"}:
+            host, port, cert, call_pass = chain["host"], chain["port"], chain["certSha256"], chain["pass"]
+            if (isinstance(host, str) and self.CHAIN_HOST.match(host) and type(port) is int and 1024 <= port <= 65535
+                    and isinstance(cert, str) and re.fullmatch(r"[0-9a-f]{64}", cert)
+                    and isinstance(call_pass, str) and self.CHAIN_PASS.match(call_pass)):
+                with self.lock:
+                    self.chain = {"host": host, "port": port, "cert": cert, "pass": call_pass, "refused": False}
+        return {key: item for key, item in value.items() if key != "liveChain"}
+
+    def live_chain(self):
+        """Our own voice service for this call; None — the provider."""
+        chain = self.__dict__.get("chain")
+        return chain if chain and not chain["refused"] else None
+
+    def live_chain_refused(self):
+        """The service failed once: the rest of the call belongs to the provider. True when
+        there was a service to give up."""
+        with self.lock:
+            chain = self.__dict__.get("chain")
+            if not chain or chain["refused"]:
+                return False
+            chain["refused"] = True
+        return True
+
     def speech_token(self):
         """The organization's own project and the CRM's token for this call's voice; None —
         the station's own account."""
@@ -2581,7 +2669,8 @@ class ZeytunInboundBridge:
 
     def open(self):
         try:
-            value = self.take_speech_token(self.take_live_token(self.request({"action": "session", "callId": self.call_id})))
+            value = self.take_live_chain(self.take_speech_token(self.take_live_token(
+                self.request({"action": "session", "callId": self.call_id}))))
             if value == {"enabled": False}:
                 return None
             if value == {"enabled": False, "status": "awaiting_answered"}:
@@ -2589,7 +2678,8 @@ class ZeytunInboundBridge:
                     raise ValueError()
                 # Exactly one new authorization after the lifecycle ACK. A
                 # closed/revoked/still-unanswered call stops; no AAC fallback.
-                value = self.take_speech_token(self.take_live_token(self.request({"action": "session", "callId": self.call_id})))
+                value = self.take_live_chain(self.take_speech_token(self.take_live_token(
+                self.request({"action": "session", "callId": self.call_id}))))
             if (not isinstance(value, dict) or value.get("enabled") is not True
                     or value.get("variant") not in ("pharmacy_inbound_preview", self.AGENT_VARIANT)):
                 raise ValueError()
