@@ -69,11 +69,14 @@ export function EQaimeBoardPage() {
 
   const range = month ? periodDays(month) : null
   const excel = `/api/finance/e-qaime/export?${eQaimeQuery({ ...(search ? { q: search } : range ?? {}), own, direction })}`
-  const first = !!data && !data.lastSync
 
-  // «Qaimələr özü yenilənir»: known once something was read at all.
+  // A cabinet read to its end may hold no invoice at all: it is read, and «installing» it once more would be a dead end.
+  const autoAsked = useAuto(!!data)
+  const auto = autoAsked.data
+  const unread = !!data && !data.lastSync
+  const wondering = unread && autoAsked.isPending
+  const first = unread && !wondering && !auto?.last
   const me = (useSession().data?.user as { id?: string } | undefined)?.id
-  const auto = useAuto(!!data && !first).data
   const saving = useSaveAuto()
   const [settings, setSettings] = useState(false)
   const turnOn = () => {
@@ -107,7 +110,7 @@ export function EQaimeBoardPage() {
         <Button asChild variant="ghost" className="h-11 !rounded-xl px-3 text-[15px]"><Link href="/finance" data-testid="eqaime-back"><ArrowLeft aria-hidden />{t("back")}</Link></Button>
         <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight">{t("title")}<HelpButton slug="finance-e-qaime" variant="label" /></h1>
         <Button variant="ghost" className="h-11 !rounded-xl text-[15px] max-[420px]:px-1.5" aria-expanded={guide} data-testid="eqaime-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>
-        {data && !first && view === "invoices" && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><a href={excel} download title={t("excelText")} data-testid="eqaime-excel"><Download aria-hidden />Excel</a></Button>}
+        {data && !unread && view === "invoices" && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><a href={excel} download title={t("excelText")} data-testid="eqaime-excel"><Download aria-hidden />Excel</a></Button>}
       </header>
       {guide && (
         <section className={cn(PANEL, "grid gap-x-8 gap-y-3 p-5 @[760px]:grid-cols-3")} data-testid="eqaime-guide-text">
@@ -116,7 +119,7 @@ export function EQaimeBoardPage() {
       )}
 
       {isError && !data && <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{t("failed")}<Button variant="outline" size="sm" onClick={() => void refetch()}>{t("again")}</Button></p>}
-      {!data && !isError && <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-64 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>}
+      {((!data && !isError) || wondering) && <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-64 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>}
 
       {data && canWrite && version && isOlderExtension(version) && <OldExtension version={version} />}
       {/* Sales can be sent before anything was read from the portal. */}
@@ -126,7 +129,7 @@ export function EQaimeBoardPage() {
         <ToSendView canWrite={canWrite} />
       </>}
       {first && !sending && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
-      {data && !first && !sending && <>
+      {data && !first && !wondering && !sending && <>
         <EQaimeHero data={data} canWrite={canWrite} onSide={(id) => { forget(); go({ view: null, period: null, side: id === "outbox" ? id : null }) }} onChecks={() => go({ view: "checks" })} onRefresh={refresh}
           band={auto && <AutoBand view={auto} canWrite={canWrite} open={settings} busy={saving.isPending} onRead={refresh} onTurnOn={turnOn} onSettings={() => setSettings(!settings)} />} />
         {settings && auto && canWrite && <AutoSettingsPanel view={auto} busy={saving.isPending} onSave={async (next) => { await saving.mutateAsync(next) }} onClose={() => setSettings(false)} />}

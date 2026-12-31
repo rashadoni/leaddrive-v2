@@ -30,8 +30,8 @@ export function EQaimeHero({ data, canWrite, onSide, onChecks, onRefresh, band }
       <div className="grid gap-5 p-4 @[760px]:gap-7 @[760px]:p-7 @[860px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="flex flex-col items-start justify-center gap-2">
           {lastSync && <p className="grid grid-cols-[9px_minmax(0,1fr)] items-baseline gap-2.5 text-[14.5px] font-medium text-[#dcc9ba]"><i aria-hidden className="h-[9px] w-[9px] rounded-full bg-[#6fd39d]" /><span data-testid="hero-read">{t("hero.read", { when: moment(lastSync.at) })}{lastSync.by && `, ${lastSync.by}`}</span></p>}
-          <h2 className="text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="hero-title">{waiting.count > 0 ? t("hero.waits", { count: waiting.count }) : t("hero.calm")}</h2>
-          <p className="max-w-[56ch] text-pretty text-[#dcc9ba]">{waiting.count > 0 ? t.rich("hero.waitsText", { sum: money(waiting.sum), days: waiting.days, b: (chunk) => <b className="font-semibold text-[#fff8f2]">{chunk}</b> }) : t("hero.calmText")}</p>
+          <h2 className="text-balance text-[27px] font-bold leading-[1.14] tracking-tight @[760px]:text-[32px]" data-testid="hero-title">{waiting.count > 0 ? t("hero.waits", { count: waiting.count }) : t(lastSync ? "hero.calm" : "hero.none")}</h2>
+          <p className="max-w-[56ch] text-pretty text-[#dcc9ba]">{waiting.count > 0 ? t.rich("hero.waitsText", { sum: money(waiting.sum), days: waiting.days, b: (chunk) => <b className="font-semibold text-[#fff8f2]">{chunk}</b> }) : t(lastSync ? "hero.calmText" : "hero.noneText")}</p>
           {/* Who only reads has nothing to answer or to bring in. */}
           {canWrite && <div className="mt-2 flex w-full flex-wrap gap-2.5">
             {waiting.count > 0 && <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="hero-answer"><ExternalLink aria-hidden />{t("hero.answer")}</a>}

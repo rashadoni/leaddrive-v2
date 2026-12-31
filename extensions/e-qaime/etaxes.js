@@ -554,7 +554,7 @@
     <style>
       :host, * { box-sizing: border-box; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
       .pill { display:flex; align-items:center; gap:8px; border:0; border-radius:999px; padding:10px 16px; background:#EA580C; color:#fff; font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.18); }
-      .pill img { width:20px; height:20px; border-radius:5px; background:#fff; }
+      .pill svg { flex:none; }
       .card { width:380px; background:#fff; color:#1b2433; border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.25); padding:16px; font-size:13px; line-height:1.45; }
       .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
       .head b { font-size:15px; }
@@ -564,6 +564,9 @@
       .warn { background:#fff7ed; color:#9a3412; border-radius:8px; padding:8px 10px; margin:8px 0; }
       .ok { background:#f0fdf4; color:#166534; border-radius:8px; padding:8px 10px; margin:8px 0; }
       .row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+      .dates { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin:4px 0 10px; }
+      .dates label { display:grid; gap:3px; }
+      .dates input { min-width:0; width:100%; }
       input[type=date] { border:1px solid #d1d5db; border-radius:8px; padding:5px 8px; font-size:13px; }
       label.check { display:flex; align-items:center; gap:6px; }
       .go { width:100%; border:0; border-radius:10px; padding:10px; background:#EA580C; color:#fff; font-size:14px; font-weight:700; cursor:pointer; margin-top:6px; }
@@ -572,7 +575,7 @@
       .status { margin-top:10px; min-height:18px; }
       .hidden { display:none !important; }
     </style>
-    <button class="pill" part="pill"><img alt="" src="${chrome.runtime.getURL("icons/icon32.png")}"><span class="pill-text"></span></button>
+    <button class="pill" part="pill"><svg aria-hidden="true" width="24" height="17" viewBox="-306 150 1090 724"><path fill="#FFD9BF" d="M-206 418.5H160l81-81H-125zM-256 552.5H26l81-81H-175zM-305 686.5h197l81-81h-197z"/><path fill="#fff" fill-rule="evenodd" d="M370 160h50a352 352 0 0 1 0 704H220V440zM420 292a220 220 0 0 1 0 440z"/></svg><span class="pill-text"></span></button>
     <div class="card hidden">
       <div class="head"><b class="title"></b><button class="x close"></button></div>
       <div class="line portal muted"></div>
@@ -586,9 +589,10 @@
         <button class="go send-sign"></button>
       </div>
       <div class="form">
-        <div class="row"><span class="period-label"></span>
-          <span class="muted from-label"></span><input type="date" class="from">
-          <span class="muted to-label"></span><input type="date" class="to"></div>
+        <div class="line"><b class="period-label"></b></div>
+        <div class="dates">
+          <label><span class="muted from-label"></span><input type="date" class="from"></label>
+          <label><span class="muted to-label"></span><input type="date" class="to"></label></div>
         <div class="row">
           <label class="check"><input type="checkbox" class="dir-inbox" checked><span class="inbox-label"></span></label>
           <label class="check"><input type="checkbox" class="dir-outbox" checked><span class="outbox-label"></span></label>
@@ -729,7 +733,8 @@
       } else if (answer && answer.json && answer.json.autoSync) {
         openPanel()
         await refreshHeader()
-        if (leaddriveReady) start()
+        // It may have begun by itself in the same second: a second «start» would stop it.
+        if (leaddriveReady && !running) start()
       }
     }
   }
