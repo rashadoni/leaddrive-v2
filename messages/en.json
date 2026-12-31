@@ -52279,12 +52279,17 @@
             "vatText": "In the month of the payment {sum} goes to the offset.",
             "vatPlain": "In the month of the payment it goes to the offset, if «VAT is not taken off yet» is on.",
             "advance": "The advance goes to the receipt",
-            "advanceText": "Receive goods from {party}, and {sum} comes off the debt."
+            "advanceText": "Receive goods from {party}, and {sum} comes off the debt.",
+            "payCurrency": "It closes the debt of that very invoice, in its own currency.",
+            "abroad": "VAT is not asked for",
+            "abroadText": "VAT on imports is paid at the customs; the supplier's debt has none."
           },
           "writes": {
             "debts": "Debt to suppliers",
             "advances": "Our advances",
-            "vat": "VAT to take off"
+            "vat": "VAT to take off",
+            "debtsCurrency": "Debts in currency",
+            "advancesCurrency": "Advances we gave in currency"
           }
         },
         "customers": {
@@ -52350,12 +52355,15 @@
         "writes": {
           "bank": "Money in the bank",
           "deposit": "VAT deposit account",
-          "cash": "Money in the cash desk"
+          "cash": "Money in the cash desk",
+          "currency": "Currency in the bank"
         },
         "problems": {
           "number": "Type a number, for example 1,200.50",
           "amount": "Type the amount"
-        }
+        },
+        "onAccount": "On the account",
+        "byRate": "The program counts the manats at the day's rate. If the previous program has another sum, enter it."
       },
       "budget": {
         "title": "How much do we owe the budget?",
@@ -52456,7 +52464,10 @@
           "place": "Where the money is",
           "sum": "Amount",
           "budgetKind": "Kind of payment",
-          "way": "Debt or overpayment"
+          "way": "Debt or overpayment",
+          "currency": "Currency",
+          "currencyAmount": "Amount (currency)",
+          "rate": "Rate"
         },
         "total": {
           "debit": "Total Dr",
@@ -52683,6 +52694,28 @@
         },
         "balancesTodo": "Enter the balances",
         "checkedTodo": "Check the balances"
+      },
+      "currency": {
+        "which": "What currency is the debt in?",
+        "others": "Other currencies",
+        "inBooks": "In the books, manats",
+        "rate": "1 {currency} = {rate} ₼, Central Bank",
+        "noRate": "The rate of this day was not found: enter the sum in manats yourself.",
+        "difference": "At the day's rate it would be {sum}. The difference of {difference} goes to the exchange difference when the month is closed.",
+        "apply": "Use the rate",
+        "ofThem": "of them",
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount",
+          "manats": "Type the amount in manats"
+        },
+        "change": {
+          "title": "What if the rate changes by the end of the month?",
+          "text": "Pull and see how our money and debts change in manats.",
+          "gain": "Gain on the rate",
+          "loss": "Loss on the rate",
+          "itself": "The program writes this by itself when the month is closed."
+        }
       }
     },
     "monthClose": {
@@ -56079,7 +56112,8 @@
       "GROUP_NOT_FOUND": "This group is no longer in the list.",
       "RATE_NEEDED": "There is no rate for this day. Press “Write my own” on the page “Foreign currency”.",
       "CONTRACT_CURRENCY": "This contract is in another currency: it cannot be settled here.",
-      "CONTRACT_CURRENCY_USED": "This contract has documents, so its currency stays. Add a new contract."
+      "CONTRACT_CURRENCY_USED": "This contract has documents, so its currency stays. Add a new contract.",
+      "OPENING_MANATS_ONLY": "A balance in currency is entered only for a bank account and a supplier."
     }
   },
   "dealFiles": {
@@ -59751,7 +59785,9 @@
         "onlyManats": "Only manat accounts for now",
         "unknownParty": "There is no such company among the counterparties",
         "unknownDebtKind": "Write «debt» or «advance»",
-        "yesOrNo": "Write «yes» or «no»"
+        "yesOrNo": "Write «yes» or «no»",
+        "unknownCurrency": "No such currency: write USD, EUR",
+        "buyerInManats": "A buyer's balance is in manats only"
       },
       "missingColumns": "The table has no required columns: {columns}"
     },

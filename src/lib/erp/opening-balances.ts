@@ -7,6 +7,7 @@
 import { z } from "zod"
 import { groupCodes } from "@/lib/erp/account-rules"
 import type { ChartAccount } from "@/lib/erp/chart"
+import { CURRENCIES } from "@/lib/erp/currency"
 import { MAX_AMOUNT, SCALE, fromUnits, readNumber, toUnits } from "@/lib/erp/document-math"
 import { DOCUMENT_LIMITS, type DocumentState } from "@/lib/erp/documents"
 import { ITEM_KINDS, type ItemKind } from "@/lib/erp/nomenclature"
@@ -90,15 +91,17 @@ export interface OpeningLine {
   amount: string; vat: string
   place: "cash" | "bank" | "owed" | "overpaid" | null; bankAccountId: string | null; budgetKind: BudgetKind | null
   takesPaymentId: string | null
+  /** What the balance is in, "" — manats, and how much of it (card 047q, rules D-13.10, D-13.11); `amount` stays in manats, by the rate or as the previous program had it. */
+  currency: string; currencyAmount: string
   /** Said by the simple look alone: the VAT of this row has a row of its own in the section of the VAT. */
   vatWaits?: boolean
 }
 export const NEW_LINE: OpeningLine = {
   settlementDocumentId: null, debtKind: null, counterpartyId: null, contractId: null, paperNumber: "", paperDate: null, vatKind: null, includesVat: false, wholeVat: false,
-  itemKind: null, vatAccount: null, vatRate: null, amount: "0.00", vat: "0.00", place: null, bankAccountId: null, budgetKind: null, takesPaymentId: null,
+  itemKind: null, vatAccount: null, vatRate: null, amount: "0.00", vat: "0.00", place: null, bankAccountId: null, budgetKind: null, takesPaymentId: null, currency: "", currencyAmount: "0.00",
 }
 
-export type LineField = "counterpartyId" | "contractId" | "amount" | "vat" | "paperNumber" | "paperDate" | "vatKind" | "vatAccount" | "itemKind" | "bankAccountId" | "place"
+export type LineField = "counterpartyId" | "contractId" | "amount" | "currencyAmount" | "vat" | "paperNumber" | "paperDate" | "vatKind" | "vatAccount" | "itemKind" | "bankAccountId" | "place"
 export type LineProblem = { line: number; field: LineField; problem: "required" | "later" | "twice" | "whole" }
 /** What keeps the document of a section from being posted, row by row. `on` — the day of the balances: a paper of a later day is no debt of that day. */
 export function openingProblems(section: OpeningSection, lines: readonly OpeningLine[], on: string): LineProblem[] {
@@ -108,18 +111,21 @@ export function openingProblems(section: OpeningSection, lines: readonly Opening
     const need = (field: LineField, there: unknown): LineProblem[] => (there ? [] : [{ line: row, field, problem: "required" }])
     const problems: LineProblem[] = []
     if (WITH_SETTLEMENT.includes(section)) problems.push(...need("counterpartyId", line.counterpartyId), ...(line.counterpartyId ? need("contractId", line.contractId) : []))
+    // Without the sum in currency its manats are not asked for too.
+    const noCurrency = Boolean(line.currency) && units(line.currencyAmount) === 0n
+    if (noCurrency) problems.push({ line: row, field: "currencyAmount", problem: "required" })
     if (line.paperDate && line.paperDate > on) problems.push({ line: row, field: "paperDate", problem: "later" })
     switch (section) {
       case "suppliers": case "customers":
         // «Вид списания оплаты» is asked of every row, as in the program (rule A-83).
-        problems.push(...need("vatKind", line.vatKind), ...need("amount", units(line.amount) > 0n))
+        problems.push(...need("vatKind", line.vatKind), ...need("amount", units(line.amount) > 0n || noCurrency))
         break
       case "vat": problems.push(...need("itemKind", line.itemKind), ...need("vatAccount", line.vatAccount), ...need("vat", units(line.vat) > 0n)); break
       case "advances_vat": problems.push(...need("vatAccount", line.vatAccount), ...need("amount", units(line.amount) > 0n)); break
       // Without the number and the day of the invoice the program does not post it (rule A-85).
       case "sales_vat": problems.push(...need("itemKind", line.itemKind), ...need("paperNumber", line.paperNumber), ...need("paperDate", line.paperDate), ...need("amount", units(line.amount) > 0n)); break
       case "money": {
-        problems.push(...need("place", line.place), ...(line.place === "bank" ? need("bankAccountId", line.bankAccountId) : []), ...need("amount", units(line.amount) > 0n))
+        problems.push(...need("place", line.place), ...(line.place === "bank" ? need("bankAccountId", line.bankAccountId) : []), ...need("amount", units(line.amount) > 0n || noCurrency))
         const place = `${line.place}|${line.bankAccountId ?? ""}`
         if (line.place && seen.has(place)) problems.push({ line: row, field: "place", problem: "twice" })
         seen.add(place)
@@ -134,6 +140,10 @@ export function openingProblems(section: OpeningSection, lines: readonly Opening
 /** The sum of a section as the tiles and the button say it: of the VAT — the VAT itself. */
 export const lineSum = (section: OpeningSection, line: Pick<OpeningLine, "amount" | "vat">): string => (section === "vat" || section === "advances_vat" ? line.vat : line.amount)
 export const sectionTotal = (section: OpeningSection, lines: readonly Pick<OpeningLine, "amount" | "vat">[]): string => text(lines.reduce((sum, line) => sum + units(lineSum(section, line)), 0n))
+/** How much of each currency stands in the rows, the usual ones first; manats are not among them. */
+export function currencyTotals(lines: readonly Pick<OpeningLine, "currency" | "currencyAmount">[]): { currency: string; sum: string }[] {
+  return CURRENCIES.flatMap((currency) => { const own = lines.filter((line) => line.currency === currency); return own.length ? [{ currency, sum: totalOf(own.map((line) => line.currencyAmount)) }] : [] })
+}
 export const totalOf = (sums: readonly string[]): string => text(sums.reduce((sum, one) => sum + units(one), 0n))
 
 /**
@@ -216,7 +226,7 @@ export const openingLineSchema = z.object({
   paperNumber: z.string().trim().max(40).default(""), paperDate: day.nullable().default(null), vatKind: z.enum(VAT_KINDS).nullable().default(null), includesVat: z.boolean().default(false), wholeVat: z.boolean().default(false),
   itemKind: z.enum(ITEM_KINDS).nullable().default(null), vatAccount: z.string().trim().min(1).max(40).nullable().default(null), vatRate: z.enum(["18", "0", "none"]).nullable().default(null),
   amount: sum, vat: sum.default("0"), place: z.enum(["cash", "bank", "owed", "overpaid"]).nullable().default(null), bankAccountId: id.nullable().default(null), budgetKind: z.enum(BUDGET_KINDS).nullable().default(null),
-  takesPaymentId: id.nullable().default(null), vatWaits: z.boolean().optional(),
+  takesPaymentId: id.nullable().default(null), currency: z.enum(["", ...CURRENCIES]).default(""), currencyAmount: sum.default("0"), vatWaits: z.boolean().optional(),
 }).strict().refine((line) => !(line.includesVat && line.wholeVat))
 export const openingSchema = z.object({
   legalEntityId: id, comment: z.string().max(DOCUMENT_LIMITS.comment).default(""), lines: z.array(openingLineSchema).max(DOCUMENT_LIMITS.openingLines),

@@ -28550,6 +28550,9 @@ model ErpOpeningLine {
   budgetKind           String?
   /// The payment of the CRM taken before the books began (rule CH-08).
   takesPaymentId       String?
+  /// Card 047q: how much of which currency it is; "" — manats. `amount` stays in manats.
+  currency             String    @default("")
+  currencyAmount       Decimal   @default(0) @db.Decimal(18, 2)
 
   @@id([organizationId, documentId, lineNo])
   @@index([organizationId, settlementDocumentId], map: "erp_opening_lines_settlement_idx")

@@ -48,6 +48,11 @@ export function inManats(amount: string, rate: string): string {
   const half = 10n ** BigInt(RATE_SCALE) / 2n
   return money(product < 0n ? -((-product + half) / (2n * half)) : (product + half) / (2n * half))
 }
+/** The rate a sum in the books stands at: its manats for one unit; null — there is nothing of it. */
+export const fromCurrency = (item: { amount: string; currencyAmount: string }): string | null => {
+  const [own, manats] = [units(item.currencyAmount), units(item.amount)]
+  return own > 0n && manats > 0n ? fromUnits((manats * 10n ** BigInt(RATE_SCALE) * 2n + own) / (2n * own), RATE_SCALE) : null
+}
 /** The lines of one document in manats: together they make its whole sum by the rate, whatever each is rounded to. */
 export function partsInManats(amounts: readonly string[], rate: string): string[] {
   let [sum, said] = [0n, 0n]

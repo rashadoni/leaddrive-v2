@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Pencil } from "lucide-react"
 import { BackTo } from "@/components/erp/asset-parts"
 import { CurrencyForm } from "@/components/erp/currency-form"
-import { currencyAddress, CurrencySign, rateText, sumIn } from "@/components/erp/currency-parts"
+import { currencyAddress, CurrencySign, rateText, shortNumber, sumIn } from "@/components/erp/currency-parts"
 import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { pressKey } from "@/components/erp/document-state"
 import { GO, manat } from "@/components/erp/payment-parts"
@@ -87,7 +87,7 @@ export function CurrencyPaymentPage({ id }: { id: string }) {
         <div className="space-y-4">
           {payment.repaid.length > 0 && (
             <section className={BLOCK} data-testid="currency-repaid"><h2 className="mb-1 text-xl font-extrabold leading-snug">{t("whatItPaid")}</h2>
-              <ul className="divide-y">{payment.repaid.map((one) => <li key={`${one.documentId}-${one.debtKind}`} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5"><b className="min-w-0 break-words font-bold">{one.debtKind === "advance" ? t("aheadText") : t("invoiceOf", { number: one.number.replace(/^.*?-?0*(\d+)$/, "$1"), day: day(one.date) })}</b><span className="text-right"><b className="block whitespace-nowrap tabular-nums">{sumIn(one.currencyAmount, payment.currency)}</b><span className="block whitespace-nowrap text-sm tabular-nums text-muted-foreground">{manat(one.amount)}</span></span></li>)}</ul></section>
+              <ul className="divide-y">{payment.repaid.map((one) => <li key={`${one.documentId}-${one.debtKind}`} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5"><b className="min-w-0 break-words font-bold">{one.debtKind === "advance" ? t("aheadText") : t("invoiceOf", { number: shortNumber(one.number), day: day(one.date) })}</b><span className="text-right"><b className="block whitespace-nowrap tabular-nums">{sumIn(one.currencyAmount, payment.currency)}</b><span className="block whitespace-nowrap text-sm tabular-nums text-muted-foreground">{manat(one.amount)}</span></span></li>)}</ul></section>
           )}
           {posted && (!isZero(payment.difference.gain) || !isZero(payment.difference.loss)) && (
             <section className={BLOCK} data-testid="currency-difference"><h2 className="mb-3 text-xl font-extrabold leading-snug">{t(exchange ? "whatBankDid" : "whatRateDidHere")}</h2>

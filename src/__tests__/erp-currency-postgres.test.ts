@@ -7,12 +7,16 @@ import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
+import ExcelJS from "exceljs"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { ERP_BOOK_TABLES, erpMigrations } from "./helpers/erp-books"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import type { CurrencyBoard, CurrencyPaymentCard, CurrencyPlace } from "@/lib/erp/currency"
 import type { MonthClose, MonthProgress } from "@/lib/erp/month-close-store"
+import type { OpeningLine, OpeningSection } from "@/lib/erp/opening-balances"
+import type { OpeningCard, OpeningChoice } from "@/lib/erp/opening-balances-store"
+import type { DebtRow } from "@/lib/erp/opening-debts"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
 
@@ -90,6 +94,9 @@ describe.skipIf(!databaseUrl)("foreign currency in the books, on a real Postgres
   let monthRoute!: typeof import("@/app/api/v1/accounting/month/route")
   let operations!: typeof import("@/app/api/v1/accounting/operations/route")
   let entries!: typeof import("@/lib/erp/entries-store")
+  let opening!: typeof import("@/app/api/v1/accounting/opening/route")
+  let section!: typeof import("@/app/api/v1/accounting/opening/[section]/route")
+  let openingFile!: typeof import("@/app/api/v1/accounting/opening/file/route")
   let runtime = ""
   let logs = ""
   let schemaFolder = ""
@@ -208,6 +215,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     monthRoute = await import("@/app/api/v1/accounting/month/route")
     operations = await import("@/app/api/v1/accounting/operations/route")
     entries = await import("@/lib/erp/entries-store")
+    opening = await import("@/app/api/v1/accounting/opening/route")
+    section = await import("@/app/api/v1/accounting/opening/[section]/route")
+    openingFile = await import("@/app/api/v1/accounting/opening/file/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, plan: "enterprise", settings: { language: "az", timezone: "Asia/Baku" }, modules: { crm: true, sales: true, finance: true, accounting: true, warehouse: true } } })
@@ -436,5 +446,109 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("admin", OTHER)
     expect((await call(currencyPayment.GET(req(`${MONEY}/payments/${card.id}`), ctx({ id: card.id })))).status).toBe(404)
     expect(good<CurrencyBoard>(await call(board.GET(req(MONEY)))).money).toEqual([])
+  })
+
+  // «Остатки на начало в валюте» (ERP card 047q): the evening of 31 October, when a euro was 1,88 and a dollar 1,70.
+  const EVE = "2026-10-31"
+  const setDay = async (x: Firm, day = EVE) => good(await call(opening.PUT(req(`${ACCOUNTING}/opening`, "PUT", { legalEntityId: x.entity, openingOn: day }))))
+  const began = async () => { const x = await firm(); await setDay(x); return x }
+  const readOf = async (x: Firm, of: OpeningSection) => good<{ document: OpeningCard; choice: OpeningChoice }>(await call(section.GET(req(`${ACCOUNTING}/opening/${of}?organization=${x.entity}`), ctx({ section: of }))))
+  const enter = async (x: Firm, of: OpeningSection, lines: Partial<OpeningLine>[]) => call(section.PUT(req(`${ACCOUNTING}/opening/${of}`, "PUT", { legalEntityId: x.entity, post: true, lines, updatedAt: (await readOf(x, of)).document.updatedAt }), ctx({ section: of })))
+  const entered = async (x: Firm, of: OpeningSection, lines: Partial<OpeningLine>[]) => good<{ document: OpeningCard }>(await enter(x, of, lines)).document
+  const owed = (x: Firm, currencyAmount: string, amount: string, more: Partial<OpeningLine> = {}): Partial<OpeningLine> => ({ debtKind: "debt", counterpartyId: x.party, vatKind: "exempt", currency: "EUR", currencyAmount, amount, ...more })
+  const refused = ({ status, body }: { status: number; body: { code: string; line?: number; field?: string } }) => [status, body.code, body.line, body.field]
+
+  it("u4-D-13.10: money of an account in euros is entered in euros and in manats; the account says the currency, whatever a row says", async () => {
+    const x = await began()
+    const { choice } = await readOf(x, "money")
+    expect(choice.bankAccounts.map((one) => [one.id, one.currency])).toEqual([[x.manats, ""], [x.euros, "EUR"]])
+    expect(choice.bankAccountCodes).toEqual({ [x.manats]: "223.01", [x.euros]: "223.21" })
+    expect(refused(await enter(x, "money", [{ place: "bank", bankAccountId: x.euros, amount: "1880" }]))).toEqual([400, "OPENING_ROW", 1, "currencyAmount"])
+    expect(refused(await enter(x, "money", [{ place: "bank", bankAccountId: x.euros, currencyAmount: "1000", amount: "" }]))).toEqual([400, "OPENING_ROW", 1, "amount"])
+    const card = await entered(x, "money", [{ place: "bank", bankAccountId: x.manats, amount: "500", currency: "USD", currencyAmount: "3" }, { place: "bank", bankAccountId: x.euros, currencyAmount: "1000", amount: "1880" }, { place: "cash", amount: "20", currency: "EUR", currencyAmount: "10" }])
+    expect(card.lines.map((one) => [one.currency, one.currencyAmount, one.amount])).toEqual([["", "0.00", "500.00"], ["EUR", "1000.00", "1880.00"], ["", "0.00", "20.00"]])
+    expect(card.total).toBe("2400.00")
+    expect(await wrote(card.id!)).toEqual(["221.01 000 20.00", "223.01 000 500.00", "223.21 000 1880.00"])
+    expect((await held(x)).money).toEqual(["1000.00", "1880.00"])
+    const page = await look(x)
+    expect(page.money).toEqual([expect.objectContaining({ bankAccountId: x.euros, currencyAmount: "1000.00", amount: "1880.00" })])
+    // Written again as it stands, it moves nothing.
+    await entered(x, "money", card.lines.map(({ counterpartyName: _a, contractName: _b, cardNumber: _c, used: _d, ...line }) => line))
+    expect((await held(x)).money).toEqual(["1000.00", "1880.00"])
+  })
+
+  it("u4-D-13.11: a debt and an advance in euros stand under a contract in euros and are paid in euros; there is no VAT in them", async () => {
+    const x = await began(), coffee = await item("Qəhvə")
+    const card = await entered(x, "suppliers", [owed(x, "500", "940", { paperNumber: "GT-207", paperDate: "2026-10-04", includesVat: true, vatKind: "vat18", vatWaits: true }), owed(x, "200", "376", { debtKind: "advance" }), { debtKind: "debt", counterpartyId: x.party, vatKind: "exempt", amount: "118" }])
+    expect(card.lines.map((one) => [one.contractId === x.contract, one.currency, one.currencyAmount, one.vatKind, one.includesVat, one.vatWaits])).toEqual([[true, "EUR", "500.00", "exempt", false, false], [true, "EUR", "200.00", "exempt", false, false], [false, "", "0.00", "exempt", false, false]])
+    expect(await wrote(card.id!)).toEqual(["000 531.01 118.00", "000 531.21 940.00", "243.21 000 376.00"])
+    expect((await readOf(x, "vat")).document.lines).toEqual([])
+    // The advance goes to the first goods from there, and the rest of both invoices is paid in euros: the invoice of before the books is known by its own number.
+    await paid(buyEuros(x, "2026-11-02", "2000", "3800"))
+    await brought(bring(x, [{ itemId: coffee, quantity: "1", price: "300" }], "2026-11-03"))
+    expect((await look(x)).debts.map((one) => [one.number, one.currencyAmount, one.debtKind])).toEqual([["GT-207", "500.00", "debt"], [expect.stringMatching(/-\d{6}$/), "100.00", "debt"]])
+    const payment = await paid(paySupplier(x, "2026-11-20", "600"))
+    expect(payment.repaid.map((one) => [one.number.endsWith("GT-207"), one.currencyAmount, one.amount])).toEqual([[true, "500.00", "1000.00"], [false, "100.00", "200.00"]])
+    expect((await held(x)).debt).toEqual(["0.00", "0.00"])
+    // What is being paid is not taken away.
+    expect(refused(await enter(x, "suppliers", []))).toEqual([409, "OPENING_ROW_USED", undefined, undefined])
+  })
+
+  it("u4-D-13.11: without a contract in the currency one is made by itself; of two a person chooses, and a contract of another currency does not do", async () => {
+    const x = await began()
+    const first = await entered(x, "suppliers", [owed(x, "100", "170", { currency: "USD" }), owed(x, "50", "85", { currency: "USD" })])
+    expect([first.lines[0].contractName, first.lines[0].contractId === first.lines[1].contractId]).toEqual(["Müqavilə, USD", true])
+    expect(refused(await enter(x, "suppliers", [owed(x, "100", "170", { currency: "USD", contractId: x.contract })])).slice(0, 2)).toEqual([409, "CONTRACT_CURRENCY"])
+    good(await agree(x, "EUR"))
+    expect(refused(await enter(x, "suppliers", [owed(x, "100", "188")]))).toEqual([400, "OPENING_ROW", 1, "contractId"])
+    expect((await entered(x, "suppliers", [owed(x, "100", "188", { contractId: x.contract })])).total).toBe("188.00")
+  })
+
+  it("u4-D-13.12: manats of the previous program are taken as they are, and the closing of the first month writes what they differ by", async () => {
+    const x = await began()
+    // By the rate it would be 940,00 and 1 880,00.
+    const money = await entered(x, "money", [{ place: "bank", bankAccountId: x.euros, currencyAmount: "1000", amount: "1900" }])
+    const debts = await entered(x, "suppliers", [owed(x, "500", "935.5"), owed(x, "200", "380", { debtKind: "advance" })])
+    expect([await wrote(money.id!), await wrote(debts.id!)]).toEqual([["223.21 000 1900.00"], ["000 531.21 935.50", "243.21 000 380.00"]])
+    await close(x, "2026-11")
+    const rate = await operationOf(x, "2026-11")
+    expect(rate?.state).toBe("done")
+    // On 30 November a euro is 1,95: 1 000 are 1 950, a debt of 500 is 975, an advance of 200 is 390.
+    expect(await held(x)).toEqual({ money: ["1000.00", "1950.00"], debt: ["300.00", "585.00"] })
+    expect([await balance(x, "223.21", "2026-11-30"), await balance(x, "531.21", "2026-11-30"), await balance(x, "243.21", "2026-11-30")]).toEqual(["1950.00", "-975.00", "390.00"])
+    expect([await balance(x, "611.08", "2026-11-30"), await balance(x, "731.08", "2026-11-30")]).toEqual(["-60.00", "39.50"])
+    // The balances changed after the closing: the month asks to be closed again.
+    await entered(x, "money", [{ place: "bank", bankAccountId: x.euros, currencyAmount: "1000", amount: "1880" }])
+    expect((await operationOf(x, "2026-11"))?.state).not.toBe("done")
+  })
+
+  it("u4-D-13.13: another day brings the manats that stood by the rate to the new one and leaves the written ones; buyers and the cash desk know manats alone", async () => {
+    // A case above wrote a rate of that evening by hand.
+    good(await writeRate("EUR", EVE, null))
+    const x = await began()
+    await entered(x, "suppliers", [owed(x, "500", "940"), owed(x, "100", "190")])
+    await setDay(x, "2026-11-30")
+    expect((await readOf(x, "suppliers")).document.lines.map((one) => one.amount)).toEqual(["975.00", "190.00"])
+    expect((await held(x)).debt).toEqual(["600.00", "1165.00"])
+    expect(refused(await enter(x, "customers", [owed(x, "100", "188")]))).toEqual([409, "OPENING_MANATS_ONLY", 1, undefined])
+    expect((await enter(x, "suppliers", [owed(x, "100", "188", { currency: "XXX" })])).status).toBe(400)
+  })
+
+  it("u4-D-13.13: the table of debts takes a currency by its code or its sign; without manats they are counted by the rate, and a buyer has none", async () => {
+    const x = await began(), name = (await rows((db) => db.company.findFirst({ where: { id: x.party } })) as { name: string }).name
+    const send = async (of: string, lines: string[][]) => {
+      const book = new ExcelJS.Workbook(), sheet = book.addWorksheet("x")
+      sheet.addRow(["Kontragent", "Borc və ya avans", "Sənədin nömrəsi", "Qalıq", "ƏDV 18% daxildir", "Valyuta", "Məbləğ (valyuta)"])
+      for (const line of lines) sheet.addRow(line)
+      const form = new FormData()
+      form.set("file", new File([new Uint8Array(await book.xlsx.writeBuffer())], "debts.xlsx"))
+      form.set("section", of)
+      return good<{ lines: DebtRow[]; bad: { row: number; problems: { column: string; problem: string }[] }[] }>(await call(openingFile.POST(new NextRequest(`${ACCOUNTING}/opening/file`, { method: "POST", body: form }))))
+    }
+    const table = [[name, "borc", "GT-1", "", "bəli", "eur", "1 200,50"], [name, "avans", "", "170", "", "$", "100"], [name, "borc", "7", "118", "bəli", "AZN", ""], [name, "borc", "8", "", "", "EUR", ""], [name, "borc", "9", "10", "", "dinar", "5"], [name, "borc", "10", "", "", "", ""]]
+    const read = await send("suppliers", table)
+    expect(read.lines.map((one) => [one.debtKind, one.currency, one.currencyAmount, one.amount, one.includesVat])).toEqual([["debt", "EUR", "1200.50", "", false], ["advance", "USD", "100.00", "170.00", false], ["debt", "", "", "118.00", true]])
+    expect(read.bad.map((one) => [one.row, one.problems[0].column, one.problems[0].problem])).toEqual([[5, "Məbləğ (valyuta)", "required"], [6, "Valyuta", "unknownCurrency"], [7, "Qalıq", "required"]])
+    expect((await send("customers", table.slice(0, 1))).bad[0].problems).toEqual([{ column: "Valyuta", problem: "buyerInManats" }])
   })
 })

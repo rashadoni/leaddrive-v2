@@ -22,6 +22,8 @@ export const newCurrencyAddress = (operation: string, organization?: string, mor
 
 /** «1 452,27 €»; manats — «₼». */
 export const sumIn = (sum: string, currency: string) => `${formatFigure(sum, SCALE.money).replace("-", "−").replace(/ /g, "\u00a0")}\u00a0${signOf(currency)}`
+/** «NT00-000015» is «15» to a person; the number of a supplier's own invoice stays as he wrote it. */
+export const shortNumber = (number: string) => number.replace(/^\S{2,8}-(?=\d{6}$)0*(\d+)$/, "$1")
 /** «1,9876»: a rate as a person writes it, at least four places. */
 export const rateText = (rate: string) => { const [whole, places = ""] = shortRate(rate).split("."); return `${whole},${places.padEnd(4, "0")}` }
 

@@ -9,9 +9,11 @@ import { useTranslations } from "next-intl"
 import { Plus, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
+import { CurrencySums, CurrencyTags, RateChange, RateNote, RowCurrency } from "@/components/erp/opening-currency"
 import { OpeningLoad } from "@/components/erp/opening-load"
 import { BackToOpening, Next, Page, SectionFoot, SectionHead, StateTag, unbroken, useWholeDay, Writes } from "@/components/erp/opening-parts"
 import { asksVat, newRow, typed, vatModeOf, type DraftRow, type OpeningWork, type VatMode } from "@/components/erp/opening-state"
+import { sumIn } from "@/components/erp/currency-parts"
 import { GO, manat } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
 import { erpRequest, warehouseRequest } from "@/components/erp/request"
@@ -20,8 +22,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import type { Contract } from "@/lib/erp/contracts"
-import { ADVANCES_VAT_ACCOUNT, HELPER_ACCOUNT, type DebtKind } from "@/lib/erp/opening-balances"
+import { accountInCurrency } from "@/lib/erp/currency"
+import { ADVANCES_VAT_ACCOUNT, HELPER_ACCOUNT, totalOf, type DebtKind } from "@/lib/erp/opening-balances"
 import type { WaitingPayment } from "@/lib/erp/opening-balances-store"
 import { cn } from "@/lib/utils"
 
@@ -52,6 +56,10 @@ export function OpeningDebts({ work, looks, file, card, onSaved }: { work: Openi
   const first = group("debt")[0]
   const vatRow = work.linesOf("debt").find((one) => one.row.vatWaits && isSum(one.line.vat))
   const { accounts } = choice
+  const inCurrency = work.linesOf("debt").find((one) => one.line.currency && isSum(one.line.currencyAmount)), foreign = rows.some((row) => row.currency)
+  const sumOf = (kind: DebtKind, currency: boolean) => totalOf(work.linesOf(kind).filter((one) => Boolean(one.line.currency) === currency).map((one) => one.line.amount))
+  const ahead = work.linesOf("advance")[0]?.line
+  const given = ahead ? unbroken(ahead.currency ? sumIn(ahead.currencyAmount, ahead.currency) : manat(ahead.amount)) : ""
   return (
     <Page>
       <BackToOpening organization={work.legalEntityId} />
@@ -71,19 +79,22 @@ export function OpeningDebts({ work, looks, file, card, onSaved }: { work: Openi
           )}
           {!suppliers && editable && <CrmPayments work={work} />}
           <SectionFoot work={work} onSaved={onSaved} label={isSum(totals.debts) ? t("post", { sum: unbroken(manat(totals.debts)) }) : t("postPlain")}
-            total={<><span className="text-muted-foreground">{t(`${side}.total`)}</span><b className="whitespace-nowrap text-3xl font-extrabold tabular-nums" data-testid="total-debts">{manat(totals.debts)}</b></>} />
+            total={<><span className="text-muted-foreground">{t(`${side}.total`)}</span><b className="whitespace-nowrap text-3xl font-extrabold tabular-nums" data-testid="total-debts">{manat(totals.debts)}</b><CurrencyTags lines={work.linesOf("debt").map((one) => one.line)} /></>} />
         </section>
         <div className="grid gap-4">
           <Next steps={suppliers ? [
-            { id: "pay", picture: "bank", from: "accounting", name: t("suppliers.next.pay"), text: first?.paperNumber ? t("suppliers.next.payText", { number: first.paperNumber }) : t("suppliers.next.payPlain") },
-            { id: "vat", picture: "vat", name: t("suppliers.next.vat"), text: vatRow ? t("suppliers.next.vatText", { sum: unbroken(manat(vatRow.line.vat)) }) : t("suppliers.next.vatPlain") },
-            ...(advances.length ? [{ id: "advance", picture: "receive", name: t("suppliers.next.advance"), text: t("suppliers.next.advanceText", { party: advances[0].counterpartyName || "—", sum: unbroken(manat(work.linesOf("advance")[0].line.amount)) }) }] : []),
+            { id: "pay", picture: "bank", from: "accounting", name: t("suppliers.next.pay"), text: inCurrency ? t("suppliers.next.payCurrency") : first?.paperNumber ? t("suppliers.next.payText", { number: first.paperNumber }) : t("suppliers.next.payPlain") },
+            ...(foreign ? [{ id: "currency", picture: "vat", name: t("suppliers.next.abroad"), text: t("suppliers.next.abroadText") }] : []),
+            ...(foreign && !vatRow ? [] : [{ id: "vat", picture: "vat", name: t("suppliers.next.vat"), text: vatRow ? t("suppliers.next.vatText", { sum: unbroken(manat(vatRow.line.vat)) }) : t("suppliers.next.vatPlain") }]),
+            ...(advances.length ? [{ id: "advance", picture: "receive", name: t("suppliers.next.advance"), text: t("suppliers.next.advanceText", { party: advances[0].counterpartyName || "—", sum: given }) }] : []),
           ] : [
             { id: "pay", picture: "receive", name: t("customers.next.pay"), text: t("customers.next.payText") },
             { id: "advance", picture: "own", name: t("customers.next.advance"), text: advances[0]?.counterpartyName ? t("customers.next.advanceText", { party: advances[0].counterpartyName, sum: unbroken(manat(work.linesOf("advance")[0].line.amount)) }) : t("customers.next.advancePlain") },
           ]} />
+          <RateChange work={work} nameOf={(row) => row.counterpartyName || t("nobody")} />
           <Writes rows={suppliers ? [
-            { id: "debts", name: t("suppliers.writes.debts"), sum: totals.debts, debit: HELPER_ACCOUNT, credit: accounts.supplier }, { id: "advances", name: t("suppliers.writes.advances"), sum: totals.advances, debit: accounts.advanceOut, credit: HELPER_ACCOUNT },
+            { id: "debts", name: t("suppliers.writes.debts"), sum: sumOf("debt", false), debit: HELPER_ACCOUNT, credit: accounts.supplier }, { id: "debts-currency", name: t("suppliers.writes.debtsCurrency"), sum: sumOf("debt", true), debit: HELPER_ACCOUNT, credit: accountInCurrency(accounts.supplier, "USD") },
+            { id: "advances", name: t("suppliers.writes.advances"), sum: sumOf("advance", false), debit: accounts.advanceOut, credit: HELPER_ACCOUNT }, { id: "advances-currency", name: t("suppliers.writes.advancesCurrency"), sum: sumOf("advance", true), debit: accountInCurrency(accounts.advanceOut, "USD"), credit: HELPER_ACCOUNT },
             { id: "vat", name: t("suppliers.writes.vat"), sum: totals.vat, debit: choice.inputVat.goods, credit: HELPER_ACCOUNT },
           ] : [
             { id: "debts", name: t("customers.writes.debts"), sum: totals.debts, debit: accounts.customer, credit: HELPER_ACCOUNT }, { id: "advances", name: t("customers.writes.advances"), sum: totals.advances, debit: HELPER_ACCOUNT, credit: accounts.advanceIn },
@@ -104,7 +115,7 @@ function DebtRow({ work, row, card, open, onOpen }: { work: OpeningWork; row: Dr
   const suppliers = work.section === "suppliers"
   const mode = vatModeOf(row)
   const vat = work.vatOfRow(row)
-  const waits = asksVat(work.section, row.debtKind) && mode !== "none"
+  const waits = !row.currency && asksVat(work.section, row.debtKind) && mode !== "none"
   const [who, contract, amount, date] = [wrongOf(row.key, "counterpartyId"), wrongOf(row.key, "contractId"), wrongOf(row.key, "amount"), wrongOf(row.key, "paperDate")]
   const opened = open || Boolean(who || contract || date)
   const id = `row-${row.key}`
@@ -114,9 +125,11 @@ function DebtRow({ work, row, card, open, onOpen }: { work: OpeningWork; row: Dr
       <div className="min-w-0">
         <b className="block break-words leading-snug" data-testid="debt-party">{row.counterpartyName || t("nobody")}</b><span className="block break-words text-sm leading-snug text-muted-foreground" data-testid="debt-paper">{paper(row)}</span>
         {editable && !opened && <button type="button" onClick={() => onOpen(true)} className={cn("mt-0.5 min-h-7 text-sm font-semibold hover:underline", GO)} data-testid="debt-edit">{t("edit")}</button>}
+        {suppliers && editable && <RowCurrency row={row} disabled={row.used} onPick={(currency) => work.setCurrency(row, currency)} />}
         {row.used && <span className="mt-0.5 block text-sm text-muted-foreground" data-testid="debt-used">{t("used")}</span>}
       </div>
       {editable && !row.used ? <Button size="icon" variant="ghost" className="size-9 @[40rem]:col-start-5 @[40rem]:row-start-1 @[40rem]:mt-6" aria-label={t("remove")} title={t("remove")} onClick={() => work.remove(row.key)} data-testid="debt-remove"><X className="size-4" aria-hidden /></Button> : <span className="@[40rem]:col-start-5 @[40rem]:row-start-1" />}
+      {row.currency ? <CurrencySums work={work} row={row} id={id} label={t(row.debtKind === "advance" ? "advanceSum" : "leftToPay")} disabled={!editable} className="col-span-3 @[40rem]:col-span-2 @[40rem]:col-start-3" /> : (
       <div className="col-span-3 grid grid-cols-2 gap-x-3 @[40rem]:contents"><div className="min-w-0">
         <Label htmlFor={`${id}-amount`} className="text-[0.82rem] font-normal text-muted-foreground">{t(row.debtKind === "advance" ? "advanceSum" : suppliers ? "leftToPay" : "leftToGet")}</Label>
         <Input id={`${id}-amount`} value={row.amount} inputMode="decimal" maxLength={20} autoComplete="off" disabled={!editable || Boolean(row.takesPaymentId)} onChange={(event) => work.change(row.key, { amount: event.target.value })} className={cn("mt-1 h-11 rounded-xl text-right font-bold tabular-nums", amount && PROBLEM_FIELD)} data-testid="debt-amount" />
@@ -127,7 +140,8 @@ function DebtRow({ work, row, card, open, onOpen }: { work: OpeningWork; row: Dr
         <select id={`${id}-vat`} value={mode} disabled={!editable} onChange={(event) => work.setVat(row, event.target.value as VatMode)} className="mt-1 h-11 w-full rounded-xl border border-input bg-card px-2.5 text-right font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60" data-testid="debt-vat">
           <option value="inside">{mode === "inside" && isSum(vat) ? typed(vat) : t("vat18Plain")}</option><option value="none">{t("vatNone")}</option>{mode === "whole" && <option value="whole">{t("vatWhole")}</option>}
         </select>
-      </div></div>
+      </div></div>)}
+      {row.currency && <RateNote work={work} row={row} className="col-span-full @[40rem]:col-start-2" />}
       {waits && (
         <label className="col-span-3 flex min-h-8 cursor-pointer items-center gap-2.5 text-[0.95rem] font-semibold leading-snug @[40rem]:col-span-2 @[40rem]:col-start-3">
           <Switch checked={row.vatWaits === true} disabled={!editable} onCheckedChange={(on) => work.change(row.key, { vatWaits: on, vatSaid: true })} data-testid="debt-waits" /> {t(suppliers ? "vatWaits" : "vatInBudget")}
@@ -164,7 +178,7 @@ export function useContractsOf(side: "supplier" | "customer", organization: stri
 function ContractChoice({ work, row }: { work: OpeningWork; row: DraftRow }) {
   const t = useTranslations("erpWork.opening.debts")
   const contracts = useContractsOf(work.section === "suppliers" ? "supplier" : "customer", work.legalEntityId, row.counterpartyId)
-  const open = (contracts ?? []).filter((one) => !one.closed || one.id === row.contractId)
+  const open = (contracts ?? []).filter((one) => (one.currency ?? BOOKS_CURRENCY) === (row.currency || BOOKS_CURRENCY) && (!one.closed || one.id === row.contractId))
   const wrong = work.wrongOf(row.key, "contractId")
   if (open.length < 2 && !wrong) return null
   return (

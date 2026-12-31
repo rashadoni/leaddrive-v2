@@ -52275,12 +52275,17 @@
             "vatText": "Ödədiyiniz ay {sum} siyahıya düşəcək.",
             "vatPlain": "«ƏDV hələ əvəzləşməyib» işarələnibsə, ödədiyiniz ay siyahıya düşəcək.",
             "advance": "Avans mədaxilə keçəcək",
-            "advanceText": "{party} mal gətirəndə {sum} borcdan çıxılacaq."
+            "advanceText": "{party} mal gətirəndə {sum} borcdan çıxılacaq.",
+            "payCurrency": "Borc məhz həmin qaimə üzrə, öz valyutası ilə bağlanacaq.",
+            "abroad": "ƏDV soruşulmur",
+            "abroadText": "İdxalın ƏDV-si gömrükdə ödənilir, təchizatçının borcunda yoxdur."
           },
           "writes": {
             "debts": "Təchizatçılara borc",
             "advances": "Verdiyimiz avanslar",
-            "vat": "Əvəzləşməmiş ƏDV"
+            "vat": "Əvəzləşməmiş ƏDV",
+            "debtsCurrency": "Valyutada borc",
+            "advancesCurrency": "Valyutada verdiyimiz avanslar"
           }
         },
         "customers": {
@@ -52346,12 +52351,15 @@
         "writes": {
           "bank": "Bankdakı pul",
           "deposit": "ƏDV-nin depozit hesabı",
-          "cash": "Kassadakı pul"
+          "cash": "Kassadakı pul",
+          "currency": "Bankdakı valyuta"
         },
         "problems": {
           "number": "Rəqəm yazın, məsələn 1 200,50",
           "amount": "Məbləği yazın"
-        }
+        },
+        "onAccount": "Hesabda",
+        "byRate": "Manatı günün məzənnəsi ilə proqram hesablayır. Köhnə proqramda başqa məbləğdirsə, onu yazın."
       },
       "budget": {
         "title": "Büdcəyə nə qədər borcumuz var?",
@@ -52452,7 +52460,10 @@
           "place": "Pulun yeri",
           "sum": "Məbləğ",
           "budgetKind": "Büdcəyə ödəniş növü",
-          "way": "Borc və ya artıq ödəniş"
+          "way": "Borc və ya artıq ödəniş",
+          "currency": "Valyuta",
+          "currencyAmount": "Məbləğ (valyuta)",
+          "rate": "Məzənnə"
         },
         "total": {
           "debit": "Yekun Dt",
@@ -52679,6 +52690,28 @@
         },
         "balancesTodo": "Qalıqları yazın",
         "checkedTodo": "Qalıqları yoxlayın"
+      },
+      "currency": {
+        "which": "Hansı valyutada borcdur?",
+        "others": "Başqa valyutalar",
+        "inBooks": "Uçotda manatla",
+        "rate": "1 {currency} = {rate} ₼, Mərkəzi Bank",
+        "noRate": "Bu günün məzənnəsi tapılmadı: manatla məbləği özünüz yazın.",
+        "difference": "Günün məzənnəsi ilə {sum} olardı. {difference} fərq ay bağlananda «Məzənnə fərqi»nə düşəcək.",
+        "apply": "Məzənnə ilə yaz",
+        "ofThem": "onlardan",
+        "problems": {
+          "number": "Rəqəm yazın, məsələn 1 200,50",
+          "amount": "Məbləği yazın",
+          "manats": "Manatla məbləği yazın"
+        },
+        "change": {
+          "title": "Ayın sonunda məzənnə dəyişsə?",
+          "text": "Çəkin və baxın: pulumuz və borcumuz manatla necə dəyişir.",
+          "gain": "Məzənnədən gəlir",
+          "loss": "Məzənnədən itki",
+          "itself": "Proqram bunu ay bağlananda özü yazacaq."
+        }
       }
     },
     "monthClose": {
@@ -56075,7 +56108,8 @@
       "GROUP_NOT_FOUND": "Bu qrup artıq siyahıda yoxdur.",
       "RATE_NEEDED": "Bu günə məzənnə yoxdur. «Valyuta» səhifəsində «Əllə yaz» basın.",
       "CONTRACT_CURRENCY": "Bu müqavilə başqa valyutadadır: burada onunla hesablaşmaq olmaz.",
-      "CONTRACT_CURRENCY_USED": "Bu müqavilə ilə sənəd var, valyutası dəyişmir. Yeni müqavilə əlavə edin."
+      "CONTRACT_CURRENCY_USED": "Bu müqavilə ilə sənəd var, valyutası dəyişmir. Yeni müqavilə əlavə edin.",
+      "OPENING_MANATS_ONLY": "Valyutada qalıq yalnız bank hesabı və təchizatçı üçün yazılır."
     }
   },
   "dealFiles": {
@@ -59747,7 +59781,9 @@
         "onlyManats": "Hələlik yalnız manat hesabları",
         "unknownParty": "Kontragentlər arasında belə şirkət yoxdur",
         "unknownDebtKind": "«borc» və ya «avans» yazın",
-        "yesOrNo": "«bəli» və ya «xeyr» yazın"
+        "yesOrNo": "«bəli» və ya «xeyr» yazın",
+        "unknownCurrency": "Belə valyuta yoxdur: USD, EUR kimi yazın",
+        "buyerInManats": "Alıcı üçün qalıq yalnız manatladır"
       },
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },

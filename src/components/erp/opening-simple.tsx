@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { CurrencySums, CurrencyTags, RateChange, RateNote } from "@/components/erp/opening-currency"
 import { usePaperName } from "@/components/erp/opening-debts"
 import { BackToOpening, Failed, Next, Page, SectionFoot, SectionHead, StateTag, unbroken, useWholeDay, Waiting, Writes } from "@/components/erp/opening-parts"
 import { newRow, sectionPage, useSectionStart, type DraftRow, type OpeningWork } from "@/components/erp/opening-state"
@@ -41,26 +42,41 @@ export function OpeningMoney({ work, looks, onSaved }: { work: OpeningWork; look
     const row = rowOf(place, bankAccountId)
     if (!text.trim()) { if (row) work.remove(row.key) } else if (row) work.change(row.key, { amount: text }); else work.add(newRow("money", { place, bankAccountId, amount: text }))
   }
+  const foreign = choice.bankAccounts.filter((one) => one.currency)
+  /** An account in currency: how much is on it, and its manats. Its row appears with the first number. */
+  const inCurrency = (one: (typeof foreign)[number]) => {
+    const row = rowOf("bank", one.id) ?? newRow("money", { key: `account-${one.id}`, bankAccountId: one.id, currency: one.currency }), there = rows.includes(row)
+    const typing = (text: string) => { if (!there) work.add({ ...row, currencyAmount: text }); else if (!text.trim()) work.remove(row.key); else work.typeCurrency(row, text) }
+    return (
+      <li key={one.id} className="flex flex-wrap items-start gap-x-4 gap-y-2.5 py-3.5" data-testid={`bank-${one.id}`}>
+        <Picture name="bank" from="accounting" /><span className="min-w-0 flex-1 basis-36"><b className="block break-words leading-snug">{one.name || t("bank")}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[one.currency, shortAccount(one.number)].filter(Boolean).join(" · ")}</span></span>
+        <CurrencySums work={work} row={row} id={`account-${one.id}`} label={t("onAccount")} disabled={!editable} onCurrency={typing} className="w-full sm:w-[22rem]" />
+        <RateNote work={work} row={row} className="w-full sm:pl-16" />
+      </li>
+    )
+  }
   const line = (place: "cash" | "bank", bankAccountId: string | null, name: string, text: string, picture: string) => {
     const row = rowOf(place, bankAccountId)
     const wrong = row ? work.wrongOf(row.key, "amount") : null
     return <PlaceRow key={bankAccountId ?? "cash"} picture={picture} name={name} text={text} value={row?.amount ?? ""} disabled={!editable} invalid={wrong ? t(wrong.problem === "number" ? "problems.number" : "problems.amount") : ""} onType={(typing) => type(place, bankAccountId, typing)} testId={bankAccountId ? `bank-${bankAccountId}` : "cash"} />
   }
-  const sumOf = (kind: "cash" | "settlement" | "vat_deposit") => totalOf(rows.filter((row) => (kind === "cash" ? row.place === "cash" : row.place === "bank" && (choice.bankAccounts.find((one) => one.id === row.bankAccountId)?.kind === "vat_deposit") === (kind === "vat_deposit"))).map((row) => readSum(row.amount) ?? "0"))
-  const codeOf = (deposit: boolean) => { const one = choice.bankAccounts.find((account) => (account.kind === "vat_deposit") === deposit); return one ? choice.bankAccountCodes[one.id] ?? "" : "" }
+  const sumOf = (kind: "cash" | "settlement" | "vat_deposit") => totalOf(rows.filter((row) => (kind === "cash" ? row.place === "cash" : row.place === "bank" && !row.currency && (choice.bankAccounts.find((one) => one.id === row.bankAccountId)?.kind === "vat_deposit") === (kind === "vat_deposit"))).map((row) => readSum(row.amount) ?? "0"))
+  const codeOf = (deposit: boolean) => { const one = choice.bankAccounts.find((account) => !account.currency && (account.kind === "vat_deposit") === deposit); return one ? choice.bankAccountCodes[one.id] ?? "" : "" }
   return (
     <Page>
       <BackToOpening organization={work.legalEntityId} />
       <div className={LAY}>
         <section className={cn(BLOCK, "space-y-4")} data-testid="opening-money">
           <SectionHead picture="bank" from="accounting" title={t("title")} text={`${wholeDay(work.openingOn)} · ${t("text")}`} looks={looks} tag={<StateTag work={work} />} guide="openingMoney" />
-          <ul className="divide-y border-t">{choice.bankAccounts.map((one) => line("bank", one.id, one.name || t("bank"), [t(one.kind === "vat_deposit" ? "deposit" : "account"), shortAccount(one.number)].filter(Boolean).join(" · "), one.kind === "vat_deposit" ? "vatacc" : "bank"))}{line("cash", null, t("cash"), t("cashText"), "cash")}</ul>
+          {foreign.length > 0 && <p className="text-sm leading-snug text-muted-foreground" data-testid="currency-hint">{t("byRate")}</p>}
+          <ul className="divide-y border-t">{choice.bankAccounts.map((one) => one.currency ? inCurrency(one) : line("bank", one.id, one.name || t("bank"), [t(one.kind === "vat_deposit" ? "deposit" : "account"), shortAccount(one.number)].filter(Boolean).join(" · "), one.kind === "vat_deposit" ? "vatacc" : "bank"))}{line("cash", null, t("cash"), t("cashText"), "cash")}</ul>
           <p className="text-sm text-muted-foreground">{t(choice.bankAccounts.length ? "more" : "none")} <Link href="/accounting/settings/money" className={cn("font-semibold hover:underline", GO)} data-testid="money-accounts">{t("addAccount")}</Link></p>
-          <SectionFoot work={work} onSaved={onSaved} label={isSum(totals.all) ? t("post", { sum: unbroken(manat(totals.all)) }) : t("postPlain")} total={<Total name={t("total")} sum={totals.all} />} />
+          <SectionFoot work={work} onSaved={onSaved} label={isSum(totals.all) ? t("post", { sum: unbroken(manat(totals.all)) }) : t("postPlain")} total={<><Total name={t("total")} sum={totals.all} /><CurrencyTags lines={work.lines} /></>} />
         </section>
         <div className="grid gap-4">
+          <RateChange work={work} nameOf={(row) => choice.bankAccounts.find((one) => one.id === row.bankAccountId)?.name || t("bank")} />
           <Next steps={[{ id: "journal", picture: "bank", from: "accounting", name: t("next.journal"), text: t("next.journalText") }, { id: "check", picture: "count", name: t("next.check"), text: t("next.checkText") }]} />
-          <Writes rows={[{ id: "bank", name: t("writes.bank"), sum: sumOf("settlement"), debit: codeOf(false), credit: HELPER_ACCOUNT }, { id: "deposit", name: t("writes.deposit"), sum: sumOf("vat_deposit"), debit: codeOf(true), credit: HELPER_ACCOUNT }, { id: "cash", name: t("writes.cash"), sum: sumOf("cash"), debit: choice.accounts.cash, credit: HELPER_ACCOUNT }]} />
+          <Writes rows={[{ id: "bank", name: t("writes.bank"), sum: sumOf("settlement"), debit: codeOf(false), credit: HELPER_ACCOUNT }, { id: "currency", name: t("writes.currency"), sum: totalOf(work.lines.filter((one) => one.currency).map((one) => one.amount)), debit: choice.bankAccountCodes[foreign[0]?.id ?? ""] ?? "", credit: HELPER_ACCOUNT }, { id: "deposit", name: t("writes.deposit"), sum: sumOf("vat_deposit"), debit: codeOf(true), credit: HELPER_ACCOUNT }, { id: "cash", name: t("writes.cash"), sum: sumOf("cash"), debit: choice.accounts.cash, credit: HELPER_ACCOUNT }]} />
         </div>
       </div>
     </Page>

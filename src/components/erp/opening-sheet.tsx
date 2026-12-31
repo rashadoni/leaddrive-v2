@@ -11,6 +11,7 @@ import { Check, Loader2, NotebookText, Plus, Save, Trash2, Undo2, X } from "luci
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
+import { rateText } from "@/components/erp/currency-parts"
 import { useContractsOf } from "@/components/erp/opening-debts"
 import { OpeningLoad } from "@/components/erp/opening-load"
 import { homePage, newRow, typed, useSectionStart, type DraftRow, type OpeningWork } from "@/components/erp/opening-state"
@@ -20,6 +21,8 @@ import { Tag } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
+import { CURRENCIES, fromCurrency } from "@/lib/erp/currency"
 import { VAT_RATES } from "@/lib/erp/document-math"
 import { DOCUMENT_LIMITS, documentDateText } from "@/lib/erp/documents"
 import { ITEM_KINDS, type ItemKind } from "@/lib/erp/nomenclature"
@@ -33,15 +36,15 @@ const DEBTS_OF: Partial<Record<OpeningSection, { section: "suppliers" | "custome
 const SELECT = "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-60"
 const TH = "px-3 py-2 align-bottom"
 const TD = "px-3 py-2 align-top"
-type Column = "account" | "counterparty" | "contract" | "settlement" | "paperNumber" | "paperDate" | "vatKind" | "debit" | "credit" | "includesVat" | "wholeVat" | "itemKind" | "vatAccount" | "net" | "vatRate" | "vat" | "advance" | "advanceVat" | "place" | "sum" | "budgetKind" | "way"
+type Column = "account" | "counterparty" | "contract" | "settlement" | "paperNumber" | "paperDate" | "vatKind" | "debit" | "credit" | "includesVat" | "wholeVat" | "itemKind" | "vatAccount" | "net" | "vatRate" | "vat" | "advance" | "advanceVat" | "place" | "currency" | "currencyAmount" | "rate" | "sum" | "budgetKind" | "way"
 const PARTY: readonly Column[] = ["counterparty", "contract", "settlement", "paperNumber", "paperDate"]
 const COLUMNS: Readonly<Record<OpeningSection, readonly Column[]>> = {
-  suppliers: ["account", ...PARTY, "vatKind", "debit", "credit", "includesVat", "wholeVat"], customers: ["account", ...PARTY, "vatKind", "debit", "credit", "includesVat", "wholeVat"],
+  suppliers: ["account", ...PARTY, "vatKind", "currency", "currencyAmount", "rate", "debit", "credit", "includesVat", "wholeVat"], customers: ["account", ...PARTY, "vatKind", "debit", "credit", "includesVat", "wholeVat"],
   vat: [...PARTY, "itemKind", "vatAccount", "net", "vatRate", "vat"], advances_vat: [...PARTY, "vatAccount", "advance", "advanceVat"], sales_vat: [...PARTY, "itemKind", "net", "vatRate", "vat"],
-  money: ["account", "place", "sum"], budget: ["account", "budgetKind", "way", "sum"],
+  money: ["account", "place", "currency", "currencyAmount", "rate", "sum"], budget: ["account", "budgetKind", "way", "sum"],
 }
-const RIGHT: ReadonlySet<Column> = new Set(["debit", "credit", "net", "vat", "advance", "advanceVat", "sum"])
-const WIDE: Partial<Record<Column, string>> = { counterparty: "min-w-52", contract: "min-w-44", settlement: "min-w-52", paperNumber: "min-w-28", vatKind: "min-w-44", itemKind: "min-w-36", vatAccount: "min-w-28", vatRate: "min-w-28", place: "min-w-56", budgetKind: "min-w-44", way: "min-w-36" }
+const RIGHT: ReadonlySet<Column> = new Set(["currencyAmount", "rate", "debit", "credit", "net", "vat", "advance", "advanceVat", "sum"])
+const WIDE: Partial<Record<Column, string>> = { counterparty: "min-w-52", contract: "min-w-44", settlement: "min-w-52", paperNumber: "min-w-28", vatKind: "min-w-44", itemKind: "min-w-36", vatAccount: "min-w-28", vatRate: "min-w-28", place: "min-w-56", currency: "min-w-24", budgetKind: "min-w-44", way: "min-w-36" }
 
 export function OpeningSheet({ work, looks, card, onSaved }: { work: OpeningWork; looks: ReactNode; card: string; onSaved: () => void }) {
   const t = useTranslations("erpWork.opening")
@@ -118,8 +121,10 @@ function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; 
   const sum = (field: "amount" | "vat", label: Column, testId: string, onType?: (text: string) => Partial<DraftRow>, disabled = false) => (
     <><Input value={row[field]} inputMode="decimal" maxLength={20} autoComplete="off" disabled={!editable || fixed || disabled} aria-label={s(`columns.${label}`)} onChange={(event) => change(onType?.(event.target.value) ?? { [field]: event.target.value })} className={cn("ml-auto h-9 w-32 text-right tabular-nums", bad(field))} data-testid={`sheet-${testId}-${no}`} />{problem(field)}</>
   )
+  /** The manats of a row in currency follow the rate until a person writes his own. */
+  const manats = (label: Column, testId: string) => !row.currency ? sum("amount", label, testId) : <><Input value={work.manatsOf(row)} inputMode="decimal" maxLength={20} autoComplete="off" disabled={!editable} aria-label={s(`columns.${label}`)} onChange={(event) => work.typeManats(row, event.target.value)} className={cn("ml-auto h-9 w-32 text-right tabular-nums", bad("amount"))} data-testid={`sheet-${testId}-${no}`} />{problem("amount")}</>
   const accountOf = () => {
-    if (section === "suppliers") return row.debtKind === "advance" ? choice.accounts.advanceOut : choice.accounts.supplier
+    if (section === "suppliers") return work.accountOfRow(row)
     if (section === "customers") return row.debtKind === "advance" ? choice.accounts.advanceIn : choice.accounts.customer
     if (section === "budget") return BUDGET_ACCOUNT
     return row.place === "cash" ? choice.accounts.cash : row.bankAccountId ? choice.bankAccountCodes[row.bankAccountId] ?? "" : ""
@@ -136,7 +141,7 @@ function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; 
     })
   }
   const tick = (field: "includesVat" | "wholeVat") => (
-    <input type="checkbox" checked={row[field]} disabled={!editable} aria-label={s(`columns.${field}`)} onChange={(event) => change({ includesVat: false, wholeVat: false, [field]: event.target.checked })} className="mt-2.5 size-4 accent-primary" data-testid={`sheet-${field}-${no}`} />
+    <input type="checkbox" checked={row[field]} disabled={!editable || Boolean(row.currency)} aria-label={s(`columns.${field}`)} onChange={(event) => change({ includesVat: false, wholeVat: false, [field]: event.target.checked })} className="mt-2.5 size-4 accent-primary" data-testid={`sheet-${field}-${no}`} />
   )
   const cell = (column: Column): ReactNode => {
     switch (column) {
@@ -151,8 +156,8 @@ function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; 
       ); return <span className="inline-block break-words pt-2 text-muted-foreground tabular-nums">{row.cardNumber || s("cardLater")}</span>
       case "paperNumber": return <><Input value={row.paperNumber} maxLength={40} autoComplete="off" disabled={!editable} aria-label={s("columns.paperNumber")} onChange={(event) => change({ paperNumber: event.target.value })} className={cn("h-9", bad("paperNumber"))} data-testid={`sheet-paperNumber-${no}`} />{problem("paperNumber")}</>
       case "paperDate": return <><Input type="date" value={row.paperDate ?? ""} max={work.openingOn} disabled={!editable} aria-label={s("columns.paperDate")} onChange={(event) => change({ paperDate: event.target.value || null })} className={cn("h-9 w-40 tabular-nums", bad("paperDate"))} data-testid={`sheet-paperDate-${no}`} />{problem("paperDate")}</>
-      case "vatKind": return <><select value={row.vatKind ?? ""} disabled={!editable} aria-label={s("columns.vatKind")} onChange={(event) => change({ vatKind: (event.target.value || null) as VatKind | null })} className={cn(SELECT, bad("vatKind"))} data-testid={`sheet-vatKind-${no}`}><option value="" />{VAT_KINDS.map((one) => <option key={one} value={one}>{s(`vatKinds.${one}`)}</option>)}</select>{problem("vatKind")}</>
-      case "debit": case "credit": return side === column ? sum("amount", column, column) : <span className="block pt-2 text-right text-muted-foreground">—</span>
+      case "vatKind": return <><select value={row.vatKind ?? ""} disabled={!editable || Boolean(row.currency)} aria-label={s("columns.vatKind")} onChange={(event) => change({ vatKind: (event.target.value || null) as VatKind | null })} className={cn(SELECT, bad("vatKind"))} data-testid={`sheet-vatKind-${no}`}><option value="" />{VAT_KINDS.map((one) => <option key={one} value={one}>{s(`vatKinds.${one}`)}</option>)}</select>{problem("vatKind")}</>
+      case "debit": case "credit": return side === column ? manats(column, column) : <span className="block pt-2 text-right text-muted-foreground">—</span>
       case "includesVat": case "wholeVat": return tick(column)
       case "itemKind": return <><select value={row.itemKind ?? ""} disabled={!editable} aria-label={s("columns.itemKind")} onChange={(event) => { const itemKind = event.target.value as ItemKind; change({ itemKind, ...(section === "vat" ? { vatAccount: choice.inputVat[itemKind] ?? row.vatAccount } : {}) }) }} className={cn(SELECT, bad("itemKind"))} data-testid={`sheet-itemKind-${no}`}>{!row.itemKind && <option value="" />}{ITEM_KINDS.map((one) => <option key={one} value={one}>{kinds(`${one}.name`)}</option>)}</select>{problem("itemKind")}</>
       case "vatAccount":
@@ -163,8 +168,12 @@ function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; 
       case "vat": return sum("vat", column, "vat")
       case "advance": return sum("amount", column, "advance")
       case "advanceVat": return <span className="block pt-2 text-right tabular-nums" data-testid={`sheet-advanceVat-${no}`}>{typed(work.vatOfRow(row)) || "0,00"}</span>
-      case "place": return <><select value={row.place === "cash" ? "cash" : row.bankAccountId ?? ""} disabled={!editable} aria-label={s("columns.place")} onChange={(event) => change(event.target.value === "cash" ? { place: "cash", bankAccountId: null } : { place: "bank", bankAccountId: event.target.value || null })} className={cn(SELECT, bad("place"), bad("bankAccountId"))} data-testid={`sheet-place-${no}`}><option value="" />{choice.bankAccounts.map((one) => <option key={one.id} value={one.id}>{[one.name, one.number].filter(Boolean).join(" · ")}</option>)}<option value="cash">{s("cash")}</option></select>{problem("bankAccountId") ?? problem("place")}</>
-      case "sum": return sum("amount", column, "sum")
+      case "place": return <><select value={row.place === "cash" ? "cash" : row.bankAccountId ?? ""} disabled={!editable} aria-label={s("columns.place")} onChange={(event) => { const currency = choice.bankAccounts.find((one) => one.id === event.target.value)?.currency ?? ""; change({ place: event.target.value === "cash" ? "cash" : "bank", bankAccountId: event.target.value === "cash" ? null : event.target.value || null, ...(currency === row.currency ? {} : { currency, currencyAmount: "", own: undefined }) }) }} className={cn(SELECT, bad("place"), bad("bankAccountId"))} data-testid={`sheet-place-${no}`}><option value="" />{choice.bankAccounts.map((one) => <option key={one.id} value={one.id}>{[one.name, one.number].filter(Boolean).join(" · ")}</option>)}<option value="cash">{s("cash")}</option></select>{problem("bankAccountId") ?? problem("place")}</>
+      case "sum": return manats(column, "sum")
+      case "currency": return section === "money" ? <span className="inline-block pt-2" data-testid={`sheet-currency-${no}`}>{row.currency || BOOKS_CURRENCY}</span>
+        : <select value={row.currency} disabled={!editable || row.used} aria-label={s("columns.currency")} onChange={(event) => work.setCurrency(row, event.target.value)} className={SELECT} data-testid={`sheet-currency-${no}`}><option value="">{BOOKS_CURRENCY}</option>{CURRENCIES.map((one) => <option key={one} value={one}>{one}</option>)}</select>
+      case "currencyAmount": return row.currency ? <><Input value={row.currencyAmount} inputMode="decimal" maxLength={20} autoComplete="off" disabled={!editable} aria-label={s("columns.currencyAmount")} onChange={(event) => work.typeCurrency(row, event.target.value)} className={cn("ml-auto h-9 w-32 text-right tabular-nums", bad("currencyAmount"))} data-testid={`sheet-currencyAmount-${no}`} />{problem("currencyAmount")}</> : <span className="block pt-2 text-right text-muted-foreground">—</span>
+      case "rate": { const rate = row.currency ? fromCurrency(work.lineOf(row)) : null; return <span className="block pt-2 text-right tabular-nums text-muted-foreground" data-testid={`sheet-rate-${no}`}>{rate ? rateText(rate).slice(0, 7) : "—"}</span> }
       case "budgetKind": return <select value={row.budgetKind ?? "tax"} disabled={!editable} aria-label={s("columns.budgetKind")} onChange={(event) => change({ budgetKind: event.target.value as BudgetKind })} className={SELECT} data-testid={`sheet-budgetKind-${no}`}>{BUDGET_KINDS.map((one) => <option key={one} value={one}>{s(`budgetKinds.${one}`)}</option>)}</select>
       case "way": return <select value={row.place === "overpaid" ? "overpaid" : "owed"} disabled={!editable} aria-label={s("columns.way")} onChange={(event) => change({ place: event.target.value as "owed" | "overpaid" })} className={SELECT} data-testid={`sheet-way-${no}`}>{(["owed", "overpaid"] as const).map((one) => <option key={one} value={one}>{s(`ways.${one}`)}</option>)}</select>
     }
@@ -182,7 +191,7 @@ function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; 
 function Contract({ work, row, no, className }: { work: OpeningWork; row: DraftRow; no: number; className: string }) {
   const s = useTranslations("erpWork.opening.sheet")
   const contracts = useContractsOf(sideOfSection(work.section), work.legalEntityId, row.counterpartyId)
-  const open = (contracts ?? []).filter((one) => !one.closed || one.id === row.contractId)
+  const open = (contracts ?? []).filter((one) => (one.currency ?? BOOKS_CURRENCY) === (row.currency || BOOKS_CURRENCY) && (!one.closed || one.id === row.contractId))
   return (
     <select value={row.contractId ?? ""} disabled={!work.editable || row.used || !row.counterpartyId} aria-label={s("columns.contract")} onChange={(event) => work.change(row.key, { contractId: event.target.value || null })} className={cn(SELECT, className)} data-testid={`sheet-contract-${no}`}>
       <option value="">{row.counterpartyId && contracts && !open.length ? s("noContract") : ""}</option>{!contracts && row.contractId && <option value={row.contractId}>{row.contractName}</option>}{open.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
