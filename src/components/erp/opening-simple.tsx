@@ -51,7 +51,7 @@ export function OpeningMoney({ work, looks, onSaved }: { work: OpeningWork; look
       <li key={one.id} className="flex flex-wrap items-start gap-x-4 gap-y-2.5 py-3.5" data-testid={`bank-${one.id}`}>
         <Picture name="bank" from="accounting" /><span className="min-w-0 flex-1 basis-36"><b className="block break-words leading-snug">{one.name || t("bank")}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[one.currency, shortAccount(one.number)].filter(Boolean).join(" · ")}</span></span>
         <CurrencySums work={work} row={row} id={`account-${one.id}`} label={t("onAccount")} disabled={!editable} onCurrency={typing} className="w-full sm:w-[22rem]" />
-        <RateNote work={work} row={row} className="w-full sm:pl-16" />
+        <RateNote work={work} row={row} className="w-full sm:ml-17 sm:w-[calc(100%-4.25rem)]" />
       </li>
     )
   }

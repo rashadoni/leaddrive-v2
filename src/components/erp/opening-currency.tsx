@@ -24,7 +24,7 @@ export function RowCurrency({ row, disabled, onPick }: { row: Pick<DraftRow, "cu
   const t = useTranslations("erpWork.opening.currency")
   const [all, setAll] = useState(false)
   const shown = [...SHOWN, ...CURRENCIES.filter((one) => !SHOWN.includes(one) && (all || one === row.currency))]
-  const button = "h-9 min-w-11 rounded-xl border px-2.5 text-sm font-extrabold disabled:opacity-60"
+  const button = "h-9 min-w-10 rounded-xl border px-2.5 text-sm font-extrabold disabled:opacity-60"
   return (
     <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("which")} data-testid="debt-currency">
       {shown.map((one) => <button key={one || "AZN"} type="button" disabled={disabled} aria-pressed={row.currency === one} aria-label={one || "AZN"} title={one || "AZN"} onClick={() => { if (one !== row.currency) onPick(one) }} className={cn(button, row.currency === one ? cn("border-primary bg-primary/8", GO) : "bg-card hover:bg-muted")} data-testid={`debt-currency-${one || "AZN"}`}>{signOf(one || "AZN")}</button>)}
