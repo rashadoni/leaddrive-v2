@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
   // Avoid advertising the framework on every public response. Error handling
   // and observability must not rely on an unauthenticated technology banner.
   poweredByHeader: false,
+  // From 16.3 on `next dev` writes its own rules for coding agents into AGENTS.md. That file is ours.
+  agentRules: false,
   // Build-memory: the custom webpack hook below disables Next's default build
   // worker unless it is opted back in explicitly. Keep server, edge and client
   // compilation in disposable sequential workers so one compiler graph cannot

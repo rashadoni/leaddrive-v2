@@ -89,7 +89,14 @@ const count = (text: string, needle: string) => text.split(needle).length - 1
 
 describe("patch-next-build-worker-trace", () => {
   it("is written for the Next this repository installs", () => {
-    expect(INSTALLED_VERSION).toMatch(/^16\.2\.\d+$/)
+    expect(INSTALLED_VERSION).toMatch(/^16\.4\.\d+$/)
+  })
+
+  it("still takes the 16.2 of an older main commit a release may resume", () => {
+    const copy = project({ version: "16.2.11" })
+    const run = patch(copy.root)
+    expect(run.status, run.out).toBe(0)
+    expect(copy.read(LAUNCHER)).toContain("shouldSaveTraceEvents: false")
   })
 
   it("finds the installed Next unpatched — the patch runs only in CI build jobs", () => {

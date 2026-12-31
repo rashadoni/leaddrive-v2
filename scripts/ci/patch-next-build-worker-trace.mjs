@@ -62,7 +62,8 @@
  *     a mark are now written once and shared, and lists are kept for the routes
  *     only; the .nft.json files come out the same.
  *
- * It refuses (exit 1) unless the installed Next is 16.2.x, the line it
+ * It refuses (exit 1) unless the installed Next is 16.2.x or 16.4.x (deploy.yml may
+ * resume an older main commit, and those pin 16.2.11), the line it
  * changes occurs exactly once, and the worker still uses that flag the way
  * described above. A second run says "already patched" and exits 0.
  *
@@ -83,10 +84,10 @@ import { createRequire } from "node:module"
 import path from "node:path"
 
 const NAME = "patch-next-build-worker-trace"
-const SUPPORTED_VERSION = /^16\.2\.\d+$/
+const SUPPORTED_VERSION = /^16\.[24]\.\d+$/
 const MARKER = "/* leaddrive: scripts/ci/patch-next-build-worker-trace.mjs */"
 
-// The worker launch in webpackBuildWithWorker, exactly as Next 16.2.11 ships it.
+// The worker launch in webpackBuildWithWorker, exactly as Next 16.2.11 and 16.4.6 ship it.
 const NEEDLE = [
   "                defaultParentSpanId: nextBuildSpan == null ? void 0 : nextBuildSpan.getId(),",
   "                shouldSaveTraceEvents: true",
@@ -196,7 +197,7 @@ const nextDir = path.dirname(packageJson)
 const { version } = JSON.parse(readFileSync(packageJson, "utf8"))
 if (!SUPPORTED_VERSION.test(String(version))) {
   refuse(
-    `installed next is ${version} (${nextDir}); this patch was written for 16.2.x. ` +
+    `installed next is ${version} (${nextDir}); this patch was written for 16.2.x and 16.4.x. ` +
       "Read the new dist/build/webpack-build/index.js and impl.js, check whether the worker " +
       "still returns debugTraceEvents over IPC, and update or retire this script.",
   )

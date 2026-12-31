@@ -217,7 +217,7 @@ target aborts the release; retired targets are never accepted or migrated.
   how long each compiler's result is («server compiler: its result is N characters
   of 536870888»), and a result that does not fit fails the build at once instead
   of hanging it. The script refuses
-  any Next other than 16.2.x and any file where the line is not there exactly
+  any Next other than 16.2.x and 16.4.x and any file where the line is not there exactly
   once — after a Next upgrade, re-read the worker code and update it.
   `scripts/ci/test-event-platform-assets.mjs` fails CI for a cold build whose
   patch step is missing, has its own `if:`, may fail (`continue-on-error`,
