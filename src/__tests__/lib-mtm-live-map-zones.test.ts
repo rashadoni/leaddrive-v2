@@ -343,7 +343,8 @@ describe("what a request may say about a zone", () => {
     // Nothing to change is not a change.
     expect(change({})).toEqual(["custom"])
     // Half a shape is not dropped and answered with success: it is refused.
-    expect(change({ radiusMeters: 500 })).toEqual(["unrecognized_keys"])
+    // From zod 4.5 an unknown key no longer hides the other reasons: there is nothing to change either.
+    expect(change({ radiusMeters: 500 })).toEqual(["unrecognized_keys", "custom"])
     expect(change({ name: "Круг", polygon: outline.polygon })).toEqual(["unrecognized_keys"])
     expect(MapZoneUpdateSchema.safeParse({ kind: "CIRCLE", centerLatitude: 40.4, centerLongitude: 49.85 }).success).toBe(false)
     expect(MapZoneUpdateSchema.safeParse({ kind: "POLYGON", polygon: { type: "Polygon", coordinates: [BOW_TIE] } }).success).toBe(false)
