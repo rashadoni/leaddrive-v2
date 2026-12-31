@@ -57,7 +57,8 @@ describe("Meta App Review public contract", () => {
       ).dataDeletion
       const text = Object.values(deletion).join(" ")
       expect(text).toContain("30")
-      expect(text).toContain("400")
+      // The copies are pruned at 30 days (docs/BACKUP_RUNBOOK.md); the 400-day tiers never ran.
+      expect(text).not.toContain("400")
       expect(text).not.toMatch(/Meta callback/i)
       expect(text).not.toMatch(/Close Account/i)
     }

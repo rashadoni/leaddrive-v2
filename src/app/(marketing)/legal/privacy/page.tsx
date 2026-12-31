@@ -80,6 +80,12 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
                 <li>{t("p5_l7")}</li>
                 <li>{t("p5_l8")}</li>
                 <li>{t("p5_l9")}</li>
+                <li>{t("p5_l10")}</li>
+                <li>{t("p5_l11")}</li>
+                <li>{t("p5_l12")}</li>
+                <li>{t("p5_l13")}</li>
+                <li>{t("p5_l14")}</li>
+                <li>{t("p5_l15")}</li>
               </ul>
               <p className="mt-3">{t("p5_note")}</p>
             </section>
@@ -98,9 +104,9 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
                 <li>{t("p7_l3")}</li>
                 <li>{t("p7_l4")}</li>
               </ul>
-              {/* Object Lock holds backups immutable for up to 400 days, so
-                  "we delete immediately" was a promise the system cannot keep.
-                  Stating the real window is both honest and easier to defend. */}
+              {/* A backup cannot be edited record by record, so "we delete
+                  immediately" is a promise the system cannot keep. The window
+                  is the one the copies are really pruned by (docs/BACKUP_RUNBOOK.md). */}
               <p className="mt-3">{t("p7_note")}</p>
             </section>
 

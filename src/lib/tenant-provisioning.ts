@@ -10,11 +10,7 @@ import crypto from "crypto"
 import fs from "fs"
 import path from "path"
 import { deleteDnsRecord, isCloudflareConfigured } from "@/lib/cloudflare-dns"
-import { removeAllBillFiles } from "@/lib/finance/bill-files"
-import { removeAllAnswerFiles } from "@/lib/invoices/answer-files"
-import { removeAllProcurementFiles } from "@/lib/procurement/files"
-import { removeAllReceiptPhotos } from "@/lib/loyalty/campaign/photos"
-import { removeAllStatementFiles } from "@/lib/finance/bank-statement/files"
+import { collectTenantNamedFiles, removeTenantFiles, type TenantFileClient, type TenantNamedFile } from "@/lib/tenant-files"
 import { ADDON_MODULES, withRequiredModules } from "@/lib/modules"
 import { WORKFORCE_DEFAULT_PROFILE_VERSION } from "@/lib/workforce/default-profile"
 import type { Prisma, TenantProvisioningStep } from "@prisma/client"
@@ -648,68 +644,6 @@ function isWorkforceRetentionTriggerError(error: unknown): boolean {
   return /Workforce .*(?:cannot be (?:deleted|DELETE)|append-only|immutable)|published definition cannot be deleted/i.test(error.message)
 }
 
-/** Upload subdirectories a tenant's own files can live in. Deliberately a fixed
- *  list rather than "everything under uploads": avatars and shared assets are
- *  not tenant content, and a purge must never be able to walk outside these. */
-const TENANT_UPLOAD_DIRS = ["contracts", "contract-images", "tasks", "deal-files", "discussion-files", "production-drawings", "mtm-photos", "inbox", "e-qaime"] as const
-
-/**
- * File names owned by one tenant, gathered under the Organization row lock and
- * before the cascade removes the rows that name them. Enumeration fails closed:
- * deleting the DB identity without a complete byte manifest would make a retry
- * unable to discover the orphaned files.
- */
-async function collectTenantFileNames(
-  orgId: string,
-  client: Pick<Prisma.TransactionClient, "contractFile" | "taskAttachment" | "dealFile" | "teamMessageFile" | "mtmDocument" | "eQaimeInvoice" | "productionSpec" | "productionOrder">,
-): Promise<string[]> {
-  const [contractFiles, taskAttachments, dealFiles, discussionFiles, mtmDocuments, eQaimePdfs, specDrawings, orderDrawings] = await Promise.all([
-    client.contractFile.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
-    client.taskAttachment.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
-    client.dealFile.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
-    client.teamMessageFile.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
-    client.mtmDocument.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
-    client.eQaimeInvoice.findMany({ where: { organizationId: orgId, pdfFile: { not: null } }, select: { pdfFile: true } }),
-    client.productionSpec.findMany({ where: { organizationId: orgId, drawingFile: { not: null } }, select: { drawingFile: true } }),
-    client.productionOrder.findMany({ where: { organizationId: orgId, drawingFile: { not: null } }, select: { drawingFile: true } }),
-  ])
-  return [...new Set(
-    [...contractFiles, ...taskAttachments, ...dealFiles, ...discussionFiles, ...mtmDocuments, ...eQaimePdfs.map((row) => ({ fileName: row.pdfFile })), ...[...specDrawings, ...orderDrawings].map((row) => ({ fileName: row.drawingFile }))]
-      .map((row) => row.fileName)
-      .filter((name): name is string => Boolean(name)),
-  )]
-}
-
-/**
- * Remove those files from disk.
- *
- * basename() is not decoration: a stored name is tenant-influenced input, and
- * without it a crafted "../../" name would make the purge delete outside the
- * uploads tree. A missing file is not an error — it may have been cleaned up
- * already, and the purge must finish either way.
- */
-async function deleteTenantFiles(fileNames: string[]): Promise<void> {
-  if (fileNames.length === 0) return
-  const { unlink } = await import("node:fs/promises")
-  const path = await import("node:path")
-  const { runtimePublicUploadsRoot } = await import("@/lib/runtime-paths")
-  const root = runtimePublicUploadsRoot()
-  let removed = 0
-  for (const raw of fileNames) {
-    const safe = path.basename(raw)
-    if (!safe || safe === "." || safe === "..") continue
-    for (const dir of TENANT_UPLOAD_DIRS) {
-      try {
-        await unlink(path.join(root, dir, safe))
-        removed++
-      } catch {
-        // absent here, or already gone — try the next directory
-      }
-    }
-  }
-  console.log(`[TENANT] Removed ${removed} file(s) of ${fileNames.length} recorded name(s)`)
-}
-
 /**
  * Permanently delete a tenant. One that has a history of worked time is refused
  * unless the caller says the platform administrator agreed to erase that history
@@ -722,7 +656,7 @@ export async function hardDeleteTenant(
   { eraseWorkHistory = false }: { eraseWorkHistory?: boolean } = {},
 ): Promise<void> {
   let org: { id: string; slug: string; name: string }
-  let fileNames: string[] = []
+  let files: TenantNamedFile[] = []
 
   try {
     const deletion = await prisma.$transaction(
@@ -740,7 +674,7 @@ export async function hardDeleteTenant(
         if (!eraseWorkHistory) await assertTenantWorkforceRetentionClear(orgId, tx)
         // The parent lock prevents new child FKs while this complete manifest
         // is collected; the names stay available for byte deletion after commit.
-        const lockedFileNames = await collectTenantFileNames(orgId, tx)
+        const lockedFiles = await collectTenantNamedFiles(orgId, tx as unknown as TenantFileClient)
         // Immutable audit history, canonical event history and the ERP books
         // (their tables come with later cards, scripts/erp/README.md) require a
         // visible, transaction-local declaration that this is the nested FK
@@ -751,11 +685,11 @@ export async function hardDeleteTenant(
         await tx.$executeRawUnsafe(`SET LOCAL app.erp_ledger_purge = 'on'`)
         if (eraseWorkHistory) await tx.$executeRawUnsafe(`SET LOCAL app.work_history_purge = 'on'`)
         await tx.organization.delete({ where: { id: orgId } })
-        return { existing, lockedFileNames }
+        return { existing, lockedFiles }
       },
       { timeout: 120_000, maxWait: 10_000 },
     )
-    fileNames = deletion.lockedFileNames
+    files = deletion.lockedFiles
     org = deletion.existing
   } catch (error) {
     if (isWorkforceRetentionTriggerError(error)) throw new WorkforceRetentionBlockedError()
@@ -772,22 +706,11 @@ export async function hardDeleteTenant(
     }
   }
 
-  // Files on disk. The database cascade cannot reach these: contract documents,
-  // task attachments and MTM photos live on the filesystem and the rows only
-  // hold a name. Without this a deleted tenant's contracts stay readable on the
-  // server, so "all data deleted" would be untrue however many foreign keys the
-  // schema gains (ISMS-12 §4).
-  //
-  // Collected BEFORE the cascade, deleted AFTER it: once the rows are gone
-  // there is nothing left to tell us which files were theirs, and deleting
-  // first would strand the rows if the transaction rolled back.
-  await deleteTenantFiles(fileNames)
-  // Supplier bills stand in a private directory of the organization's own: it goes whole.
-  await removeAllBillFiles(orgId).catch((error) => console.error(`[TENANT] bill files of ${orgId}:`, error))
-  await removeAllProcurementFiles(orgId).catch((error) => console.error(`[TENANT] procurement files of ${orgId}:`, error))
-  await removeAllAnswerFiles(orgId).catch((error) => console.error(`[TENANT] invoice answers of ${orgId}:`, error))
-  await removeAllStatementFiles(orgId).catch((error) => console.error(`[TENANT] bank statements of ${orgId}:`, error))
-  await removeAllReceiptPhotos(orgId).catch((error) => console.error(`[TENANT] receipt photos of ${orgId}:`, error))
+  // The database cascade cannot reach the disk. Without this a deleted tenant's
+  // documents would stay on the server, so "all data deleted" would be untrue
+  // however many foreign keys the schema gains (ISMS-12 §4).
+  const removed = await removeTenantFiles(orgId, files)
+  console.log(`[TENANT] Files of ${orgId}: ${removed.files} by name, ${removed.directories} directories, ${removed.failed} failed`)
 
   // Remove from registry
   removeFromRegistry(org.slug)

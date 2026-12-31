@@ -1,6 +1,6 @@
 /** The statement files as the bank gave them: sealed with the organization's key, `bank-statements/<org>/<hex>.<ext>`. */
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
@@ -32,5 +32,3 @@ export const readStatementFileBytes = async (orgId: string, key: string): Promis
 export async function removeStatementFiles(orgId: string, keys: readonly string[]): Promise<void> {
   await Promise.all(keys.map((key) => unlink(pathOf(orgId, key)).catch(() => undefined)))
 }
-
-export const removeAllStatementFiles = (orgId: string): Promise<void> => rm(directoryOf(orgId), { recursive: true, force: true })

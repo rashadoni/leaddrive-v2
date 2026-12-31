@@ -45,9 +45,10 @@ describe.each(LOCALES)("privacy policy — %s", locale => {
   it("names every subprocessor that receives personal data", () => {
     const listed = [
       p.p5_l1, p.p5_l2, p.p5_l3, p.p5_l4, p.p5_l5,
-      p.p5_l6, p.p5_l7, p.p5_l8, p.p5_l9,
+      p.p5_l6, p.p5_l7, p.p5_l8, p.p5_l9, p.p5_l10,
+      p.p5_l11, p.p5_l12, p.p5_l13, p.p5_l14, p.p5_l15,
     ].join(" ")
-    for (const provider of ["Contabo", "Cloudflare", "Meta", "Anthropic", "OpenAI", "Google", "Sentry"]) {
+    for (const provider of ["Contabo", "Cloudflare", "Meta", "Anthropic", "OpenAI", "Google", "Sentry", "Backblaze", "Resend", "Apify", "Telegram", "TikTok", "TypeSafe", "DocuSign", "OpenStreetMap"]) {
       expect(listed, `${provider} receives personal data and must be named`).toContain(provider)
     }
   })
@@ -71,28 +72,26 @@ describe.each(LOCALES)("privacy policy — %s", locale => {
     expect(p.p7_note).toMatch(/30/)
   })
 
-  it("does not claim a backup protection that production does not run", () => {
-    // F-13, second pass — verified on production 2026-09-20.
+  it("says of the backups what they are, and no more", () => {
+    // F-13, third pass. In September 2026 the policy had to say "not encrypted, removed by an operator": that was what
+    // ran. It changed in October and November, and was checked on 2026-12-31 on the copies themselves: every nightly
+    // dump on the second host is an age file sealed to the owner's key, that night's was in Backblaze, and the daily
+    // prune had just removed the ones of 1 December (docs/BACKUP_RUNBOOK.md, «Срок хранения — 30 дней везде»).
     //
-    // The policy used to promise "encrypted backups under immutable retention … up to 400 days …
-    // destroyed automatically". The repository does contain that path
-    // (`scripts/backup/postgres-backup.sh`: age encryption, S3 Object Lock in COMPLIANCE mode,
-    // 16/63/400-day tiers) — but it was NOT running: `leaddrive-postgres-backup.timer` was disabled
-    // and inactive, and its last attempt on 2026-09-07 failed on the restore canary. What actually
-    // ran was an unencrypted `pg_dump` rsynced to a second host with no automatic pruning.
-    //
-    // So this guard is not about wording. Before anyone restores the stronger sentence, the timer
-    // has to be enabled, green, and uploading under Object Lock — otherwise the policy goes back to
-    // describing a control that is switched off, which is precisely the finding F-13 was raised for.
-    // p5_l2 is included deliberately: the subprocessor list made the same promise in a second
-    // place, attributed to Hetzner in Helsinki. Hetzner was decommissioned in September 2026 and
-    // holds nothing; the offsite copies sit on a second Contabo host (verified 2026-09-20 by
-    // finding them there). A policy claim is only as true as its least-checked sentence.
-    const backupClaims = `${p.p4} ${p.p7_note} ${p.p5_l2}`
-    expect(backupClaims).not.toMatch(/encrypted backups|зашифрованные резервные|şifrəli backup/i)
-    expect(backupClaims).not.toMatch(/immutable retention|неизменяемы в течение срока|dəyişdirilməzdir/i)
-    expect(backupClaims).not.toMatch(/destroyed automatically|уничтожаются автоматически|avtomatik məhv/i)
+    // Object Lock and the 400-day tiers of `scripts/backup/postgres-backup.sh` still do not run. Before anyone claims
+    // them, that timer has to be enabled and green — a policy claim is only as true as its least-checked sentence.
+    const deletion = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")).dataDeletion.p4 as string
+    const backupClaims = `${p.p4} ${p.p7_note} ${p.p5_l2} ${p.p5_l10} ${deletion}`
+    expect(p.p4).toMatch(/backups are encrypted|копии базы шифруются|nüsxələri .*şifrələnir/i)
+    expect(p.p5_l2).toMatch(/30/)
+    expect(backupClaims).not.toMatch(/not (?:themselves|separately) encrypted, held|дампы PostgreSQL|dump-larıdır/i)
+    expect(backupClaims).not.toMatch(/immutable|неизменяем|dəyişdirilməz/i)
     expect(backupClaims).not.toMatch(/\b400\b/)
+  })
+
+  it("says which data is not separately encrypted", () => {
+    expect(p.p4).toMatch(/invoice records .*not separately encrypted|записи счетов .*не шифруются|hesab-faktura qeydləri .*şifrələnmir/i)
+    expect(p.p4).toMatch(/disk is not separately encrypted|диск отдельно не зашифрован|diski ayrıca şifrələnmir/i)
   })
 
   it("does not name a subprocessor that no longer processes anything", () => {
@@ -101,7 +100,8 @@ describe.each(LOCALES)("privacy policy — %s", locale => {
     // of their data.
     const allSubprocessors = [
       p.p5_l1, p.p5_l2, p.p5_l3, p.p5_l4, p.p5_l5,
-      p.p5_l6, p.p5_l7, p.p5_l8, p.p5_l9,
+      p.p5_l6, p.p5_l7, p.p5_l8, p.p5_l9, p.p5_l10,
+      p.p5_l11, p.p5_l12, p.p5_l13, p.p5_l14, p.p5_l15,
     ].join(" ")
     expect(allSubprocessors).not.toMatch(/Hetzner/i)
     expect(allSubprocessors).not.toMatch(/Helsinki|Хельсинки/i)
@@ -140,7 +140,7 @@ describe.each(LOCALES)("the e-qaimə Chrome extension — %s", locale => {
 describe("the privacy page renders the corrected sections", () => {
   const page = readFileSync("src/app/(marketing)/legal/privacy/page.tsx", "utf8")
 
-  it.each(["p5_l1", "p5_l5", "p5_l7", "p5_l9", "p5_note", "p7_note"])(
+  it.each([...Array.from({ length: 15 }, (_, index) => `p5_l${index + 1}`), "p5_note", "p7_note"])(
     "renders %s — a translated key nothing displays is not a disclosure",
     key => {
       expect(page).toContain(`t("${key}")`)

@@ -3,7 +3,7 @@
  * private directory and handed out only inside the CRM, by the invoice's own route. The page never gives a file back.
  */
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
@@ -51,6 +51,3 @@ export const openAnswerFile = async (orgId: string, key: string): Promise<Buffer
 export async function removeAnswerFiles(orgId: string, keys: readonly string[]): Promise<void> {
   await Promise.all(keys.map((key) => unlink(pathOf(orgId, key)).catch(() => undefined)))
 }
-
-/** Every such file of an organization that has been deleted for good. */
-export const removeAllAnswerFiles = (orgId: string): Promise<void> => rm(directoryOf(orgId), { recursive: true, force: true })

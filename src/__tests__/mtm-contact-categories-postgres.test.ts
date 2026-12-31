@@ -29,8 +29,8 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createRequire } from "node:module"
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -3628,6 +3628,35 @@ pgDescribe("client categories on a real Postgres", () => {
       await erase("tenant-goes")
       expect(await left("tenant-goes")).toEqual(NOTHING)
       expect(await left("tenant-stays")).toEqual(before)
+    })
+
+    it("takes its files off the disk, whoever knew them: the directory or only the row", async () => {
+      // The runtime guard refuses /tmp, as it should in production.
+      const runtime = mkdtempSync(path.join(homedir(), ".tenant-files-test-"))
+      const logs = mkdtempSync(path.join(homedir(), ".tenant-files-logs-"))
+      const before = { LEADDRIVE_RUNTIME_DIR: process.env.LEADDRIVE_RUNTIME_DIR, LEADDRIVE_LOG_DIR: process.env.LEADDRIVE_LOG_DIR }
+      Object.assign(process.env, { LEADDRIVE_RUNTIME_DIR: runtime, LEADDRIVE_LOG_DIR: logs })
+      const file = (...parts: string[]) => path.join(runtime, "uploads", ...parts)
+      const put = (...parts: string[]) => { mkdirSync(path.dirname(file(...parts)), { recursive: true }); writeFileSync(file(...parts), "x") }
+      try {
+        for (const id of ["tenant-files-go", "tenant-files-stay"]) {
+          await tenant(id)
+          await bypass(async () => {
+            await prisma.mtmPhoto.create({ data: { organizationId: id, agentId: `${id}-agent`, url: `/uploads/mtm-photos/${id}.jpg` } })
+            await prisma.bookingPage.create({ data: { organizationId: id, slug: id, title: "Saç kəsimi", weekly: {}, photoUrl: `/uploads/booking-photos/${id}.png` } })
+          })
+          put("mtm-photos", `${id}.jpg`)
+          put("booking-photos", `${id}.png`)
+          put("employee-files", id, "passport.pdf")
+        }
+        await erase("tenant-files-go")
+        const there = (id: string) => [file("mtm-photos", `${id}.jpg`), file("booking-photos", `${id}.png`), file("employee-files", id, "passport.pdf")].map((name) => existsSync(name))
+        expect(there("tenant-files-go")).toEqual([false, false, false])
+        expect(there("tenant-files-stay")).toEqual([true, true, true])
+      } finally {
+        for (const [name, value] of Object.entries(before)) if (value === undefined) delete process.env[name]; else process.env[name] = value
+        for (const folder of [runtime, logs]) rmSync(folder, { recursive: true, force: true })
+      }
     })
 
     it("still tells the phones about a task deleted in a living organization, and still holds its team history", async () => {
