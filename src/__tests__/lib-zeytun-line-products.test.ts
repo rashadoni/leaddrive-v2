@@ -51,6 +51,12 @@ describe("a line of the order that names a sold product carries it", () => {
     expect(ids([line("Ketonal gel"), line("Ketonal ampula")], { read, usual: [["ketonal-gel-50"]] })).toEqual(["ketonal-gel-50", "ketonal-amp"])
   })
 
+  it("fills in nothing where our own voice service asked for the variant and got no answer (stand, 2026-12-31)", () => {
+    // «flukonazol 50 — 10» was given another strength than the pharmacy asked for, though the caller had chosen none.
+    const read = [{ name: "Smekta", externalId: "smekta" }]
+    expect(ids([line("Smekta 10 qutu — dəqiqləşdirin"), line("Ketonal ampula 5 qutu")], { read })).toEqual([null, "ketonal-amp"])
+  })
+
   it("leaves in words a name, a form or a strength the catalog does not sell — never another product in its place", () => {
     expect(ids([line("Ferson 5 qutu"), line("Nurofen poroşok 3 qutu"), line("Ketonal 999 mq 1 qutu"), line("süpozitoriya 2 dənə"), line("10 qutu")]))
       .toEqual([null, null, null, null, null])
