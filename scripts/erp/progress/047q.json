@@ -39,6 +39,45 @@
     "date": "2026-12-31",
     "what": "step",
     "step": 6
+   },
+   {
+    "date": "2026-12-31",
+    "what": "done",
+    "rule": "u4-D-13.10"
+   },
+   {
+    "date": "2026-12-31",
+    "what": "done",
+    "rule": "u4-D-13.11"
+   },
+   {
+    "date": "2026-12-31",
+    "what": "done",
+    "rule": "u4-D-13.12"
+   },
+   {
+    "date": "2026-12-31",
+    "what": "done",
+    "rule": "u4-D-13.13"
+   },
+   {
+    "date": "2026-12-31",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-31",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-31",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-31",
+    "what": "close",
+    "branch": "erp/047q-opening-balances-in-currency"
    }
   ],
   "steps_done": [
@@ -47,7 +86,39 @@
    3,
    4,
    5,
-   6
-  ]
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-31",
+   "branch": "erp/047q-opening-balances-in-currency",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u4-D-13.10",
+    "u4-D-13.11",
+    "u4-D-13.12",
+    "u4-D-13.13"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-31",
+   "branch": "erp/047q-opening-balances-in-currency"
+  }
  }
 }

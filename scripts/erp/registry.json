@@ -13005,7 +13005,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a1f88bbfe2e0e80dedf18cb2f6e1bf9f6f5b14c0a7df912b5e6fe34bf74a4e99",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "a1f88bbfe2e0e80dedf18cb2f6e1bf9f6f5b14c0a7df912b5e6fe34bf74a4e99",
+    "date": "2026-12-31",
+    "card": "047q",
+    "branch": "erp/047q-opening-balances-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.10: money of an account in euros is entered in euros and in manats; the account says the currency, whatever a row says",
+     "the balances in foreign currency (card 047q) u4-D-13.10: an account in dollars asks for the dollars; the manats stand by the rate until a person writes his own"
+    ],
+    "run_id": "52922686321",
+    "sha": "38d7999b8192f19fd1b32be4e29c56f069fd1a35"
+   }
   },
   {
    "id": "D-13.11",
@@ -13016,7 +13029,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "70621e150fe03810a924c1c12eb5c75d90532980944c577814f01a69da1e7d96",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "70621e150fe03810a924c1c12eb5c75d90532980944c577814f01a69da1e7d96",
+    "date": "2026-12-31",
+    "card": "047q",
+    "branch": "erp/047q-opening-balances-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.11: a debt and an advance in euros stand under a contract in euros and are paid in euros; there is no VAT in them",
+     "foreign currency in the books, on a real Postgres u4-D-13.11: without a contract in the currency one is made by itself; of two a person chooses, and a contract of another currency does not do",
+     "the balances in foreign currency (card 047q) u4-D-13.11: one press puts a debt in dollars: no VAT is asked, the manats follow, the accounts are those of currency"
+    ],
+    "run_id": "52922686321",
+    "sha": "38d7999b8192f19fd1b32be4e29c56f069fd1a35"
+   }
   },
   {
    "id": "D-13.12",
@@ -13027,7 +13054,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "05746fcf8464c04d4c8d563571008e66ffcfc1a8c6f26052b77c840a66b64f2d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "05746fcf8464c04d4c8d563571008e66ffcfc1a8c6f26052b77c840a66b64f2d",
+    "date": "2026-12-31",
+    "card": "047q",
+    "branch": "erp/047q-opening-balances-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.12: manats of the previous program are taken as they are, and the closing of the first month writes what they differ by",
+     "the balances in foreign currency (card 047q) u4-D-13.12: what a new rate would do is pulled by hand: a dearer dollar makes the debt dearer, and nothing is written"
+    ],
+    "run_id": "52922686321",
+    "sha": "38d7999b8192f19fd1b32be4e29c56f069fd1a35"
+   }
   },
   {
    "id": "D-13.13",
@@ -13038,7 +13078,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f6cbade8e34dea198365200b8c2efdef404bbbea0a081eed0fcf1e12d1d5e746",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f6cbade8e34dea198365200b8c2efdef404bbbea0a081eed0fcf1e12d1d5e746",
+    "date": "2026-12-31",
+    "card": "047q",
+    "branch": "erp/047q-opening-balances-in-currency",
+    "kind": "tests",
+    "tests": [
+     "foreign currency in the books, on a real Postgres u4-D-13.13: another day brings the manats that stood by the rate to the new one and leaves the written ones; buyers and the cash desk know manats alon",
+     "foreign currency in the books, on a real Postgres u4-D-13.13: the table of debts takes a currency by its code or its sign; without manats they are counted by the rate, and a buyer has none"
+    ],
+    "run_id": "52922686321",
+    "sha": "38d7999b8192f19fd1b32be4e29c56f069fd1a35"
+   }
   },
   {
    "id": "D-14.1",
