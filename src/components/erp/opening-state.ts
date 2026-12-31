@@ -113,17 +113,17 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
   const setVat = (row: DraftRow, mode: VatMode) => change(row.key, { includesVat: mode === "inside", wholeVat: mode === "whole", vatKind: mode === "none" ? "exempt" : "vat18", ...(asksVat(section, row.debtKind) ? { vatWaits: mode !== "none", vatSaid: true } : {}) })
 
   // Currency (card 047q): the rate of the day of the balances is asked once for each that stands here.
-  const [rates, setRates] = useState<Record<string, string | null>>({})
+  const [rates, setRates] = useState<Record<string, { rate: string; source: "bank" | "hand" } | null>>({})
   const inUse = [...new Set([...rows.map((row) => row.currency), ...(section === "money" ? choice.bankAccounts.map((one) => one.currency ?? "") : [])])].filter(Boolean).sort().join(",")
   useEffect(() => {
     let live = true
     for (const currency of inUse ? inUse.split(",") : []) {
-      const say = (rate: string | null) => { if (live) setRates((before) => ({ ...before, [currency]: rate })) }
-      erpRequest<{ rate: { rate: string } | null }>(`/currency/rates?currency=${currency}&day=${openingOn}`).then((answer) => say(answer.rate?.rate ?? null)).catch(() => say(null))
+      const say = (rate: { rate: string; source: "bank" | "hand" } | null) => { if (live) setRates((before) => ({ ...before, [currency]: rate })) }
+      erpRequest<{ rate: { rate: string; source: "bank" | "hand" } | null }>(`/currency/rates?currency=${currency}&day=${openingOn}`).then((answer) => say(answer.rate)).catch(() => say(null))
     }
     return () => { live = false }
   }, [inUse, openingOn])
-  const worth = useCallback((row: DraftRow): string | null => { const rate = rates[row.currency], sum = readSum(row.currencyAmount); return rate && sum && isSum(sum) ? inManats(sum, rate) : null }, [rates])
+  const worth = useCallback((row: DraftRow): string | null => { const rate = rates[row.currency]?.rate, sum = readSum(row.currencyAmount); return rate && sum && isSum(sum) ? inManats(sum, rate) : null }, [rates])
   /** Manats a person wrote, or the previous program had: other than the rate says. */
   const isOwn = useCallback((row: DraftRow): boolean => row.own ?? (row.amount.trim() !== "" && readSum(row.amount) !== worth(row)), [worth])
   const manatsOf = useCallback((row: DraftRow): string => { if (!row.currency || isOwn(row)) return row.amount; const sum = worth(row); return sum ? typed(sum) : "" }, [isOwn, worth])
@@ -200,7 +200,7 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
   return {
     start, document, choice, section, openingOn, legalEntityId, posted, rows, comment, wrong, failed, busy, dirty, totals, editable: mayWrite, commands: mayWrite ? document.commands : [],
     setComment: (text: string) => { touched(); setComment(text) }, change, add, remove, setVat, setCurrency, typeCurrency, typeManats, byRate, manatsOf,
-    /** The rate of a currency on the day of the balances: undefined — still asked, null — not known. */ rateOf: (currency: string): string | null | undefined => rates[currency],
+    /** The rate of a currency on the day of the balances: undefined — still asked, null — not known. */ rateOf: (currency: string): string | null | undefined => (rates[currency] === undefined ? undefined : rates[currency]?.rate ?? null), rateByHand: (currency: string) => rates[currency]?.source === "hand",
     lineOf: (row: DraftRow) => read.find((one) => one.row.key === row.key)?.line ?? { ...row, amount: "0.00", vat: "0.00", currencyAmount: "0.00" }, lines: read.map((one) => one.line),
     accountOfRow: (row: DraftRow): string => accountInCurrency(row.debtKind === "advance" ? choice.accounts.advanceOut : choice.accounts.supplier, row.currency),
     vatOfRow, linesOf, write, press,

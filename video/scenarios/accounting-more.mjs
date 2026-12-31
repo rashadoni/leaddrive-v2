@@ -397,8 +397,8 @@ export default {
       },
       {
         voice: v("Yanda sürüngəc var. Onu çəkin və baxın: məzənnə dəyişsə, pulunuz manatla nə qədər artar və ya azalar. Bu, yalnız baxmaq üçündür, heç nə yazılmır. İndi isə «Qalıqları yaz» basırıq.",
-          "Рядом есть ползунок. Потяните его и посмотрите: если курс изменится, на сколько ваших денег в манатах станет больше или меньше. Это только посмотреть, ничего не записывается. А теперь нажимаем «Записать остатки».",
-          "Beside it there is a slider. Pull it and see how much more or less your money would be in manats if the rate changed. It is only to look, nothing is written. And now we press Write the balances."),
+          "Рядом есть ползунок. Потяните его и посмотрите: если курс изменится, на сколько ваших денег в манатах станет больше или меньше. Это только посмотреть, ничего не записывается. А теперь нажимаем «Внести остатки».",
+          "Beside it there is a slider. Pull it and see how much more or less your money would be in manats if the rate changed. It is only to look, nothing is written. And now we press Enter the balances."),
         do: async (p, l, h) => {
           await show(p, h, tid("change-range")); await h.holdUntil(0.24);
           for (const [value, until] of [["3", 0.32], ["7", 0.4], ["-4", 0.52], ["0", 0.62]]) { await p.locator(tid("change-range")).fill(value).catch(() => missing("change-range")); await h.holdUntil(until); }
@@ -409,7 +409,7 @@ export default {
         ready: tid("opening-state"),
         voice: v("Sonra borclar. Qaimə əlavə edirik, təchizatçını seçirik, invoysun nömrəsini və məbləği yazırıq: iki min dörd yüz. Bu, manat deyil, dollardır, ona görə adın altında dollar işarəsini basırıq.",
           "Потом долги. Добавляем накладную, выбираем поставщика, пишем номер инвойса и сумму: две тысячи четыреста. Это не манаты, а доллары, поэтому под именем нажимаем значок доллара.",
-          "Then the debts. We add an invoice, choose the supplier, type the invoice number and the sum: two thousand four hundred. These are dollars, not manats, so we press the dollar sign under the name."),
+          "Then the debts. We add an invoice, find the supplier by name and choose it, then type what stands on the invoice: its number and the sum we still owe, two thousand four hundred. These are dollars, not manats, so we press the dollar sign under the name."),
         do: async (p, l, h) => {
           await press(p, h, tid("opening-back")); await waitFor(p, tid("open-suppliers")); await press(p, h, tid("open-suppliers")); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
           await type(p, h, tid("document-counterparty"), "Anadolu", 0.42); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Anadolu Makina') >> nth=0`);

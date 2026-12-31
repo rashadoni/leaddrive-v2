@@ -43,7 +43,7 @@ export function FillMenu({ fillings, busy }: { fillings: readonly Filling[]; bus
         <ul className="absolute left-0 z-30 mt-1 min-w-64 rounded-lg border bg-popover p-1 shadow-md" data-testid="fill-menu">
           {fillings.map((one) => (
             <li key={one.key}>
-              <button type="button" disabled={Boolean(one.needs)} className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+              <button type="button" disabled={Boolean(one.needs)} className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
                 onClick={() => { setOpen(false); if (one.asks) setAsking(one.key); else one.onFill() }} data-testid={`fill-${one.key}`}>
                 {one.label}
                 {one.needs && <span className="block text-xs text-muted-foreground">{one.needs}</span>}

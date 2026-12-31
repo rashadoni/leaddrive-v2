@@ -52715,7 +52715,8 @@
           "gain": "Gain on the rate",
           "loss": "Loss on the rate",
           "itself": "The program writes this by itself when the month is closed."
-        }
+        },
+        "rateByHand": "1 {currency} = {rate} ₼, entered by hand"
       }
     },
     "monthClose": {
