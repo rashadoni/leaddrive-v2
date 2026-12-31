@@ -2,20 +2,21 @@
 // (host-health-watch.mjs). Owner, 2026-12-31: many changes a day go through AI sessions, one of them may open
 // a port or put a file where anybody can read it, and he wants to hear of it before a stranger finds it.
 //
-// Three questions:
+// The questions:
 //   * which ports answer a stranger. A list of the usual suspects is not enough — the port nobody thought of is
 //     the one that gets opened — so production is also asked what it listens on, and every listener that is
 //     neither loopback nor expected is then knocked on from here. One that listens on every address while the
 //     firewall still holds it is a warning: a single firewall rule is all that keeps it shut.
 //   * whether a file with secrets or the code is served. The BODY decides, not the status: our sites answer an
 //     unknown address with a page of their own, and a page is not a leak. What was found is never printed.
-//   * whether the site answers past Cloudflare, by the server's own address (ops/nginx/leaddrive-cloudflare-edge*).
+//   * whether the web ports are still shut to everybody but Cloudflare and the phone station (scripts/ops/web-ports.sh),
+//     and whether the site answers past Cloudflare (ops/nginx/leaddrive-cloudflare-edge*).
 //
 // It only knocks: a TCP connection is opened and closed, nothing is sent into it. UDP is not looked at.
 import net from 'node:net'
 import https from 'node:https'
 
-// What is open on purpose. A new public service is added here in the pull request that opens it.
+// What listens on purpose. 80 and 443 are for Cloudflare and the phone station only. A new public service is added here in the pull request that opens it.
 export const OPEN_PORTS = new Map([
   [22, 'вход на сервер'],
   [80, 'сайт'],
@@ -32,6 +33,16 @@ export const DANGEROUS_PORTS = new Map([
   [6432, 'база данных'], [8080, 'служебный порт'], [8088, 'управление Asterisk'], [8095, 'посредник звонков'], [8096, 'посредник звонков'],
   [9200, 'Elasticsearch'], [9229, 'отладка Node.js'], [11211, 'Memcached'], [27017, 'база MongoDB'],
 ])
+
+/** Expected to listen, and never to answer this box: it is neither Cloudflare nor the phone station. */
+export const CLOUDFLARE_ONLY_PORTS = [80, 443]
+
+// The ranges the firewall and nginx let in; the test keeps this list equal to ops/nginx/leaddrive-cloudflare-edge.conf.
+export const CLOUDFLARE_RANGES = [
+  '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20',
+  '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+  '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+]
 
 const APP = 'https://app.leaddrivecrm.org'
 const SECRETS = ['/.env', '/.env.production', '/.env.local', '/.git/config', '/.git/HEAD']
@@ -83,7 +94,7 @@ function knock(host, port, timeoutMs) {
  * Which of `ports` answer from here. Null when not even `control`, a port that is always open, answers: then this
  * box cannot see production, and «nothing is open» would be a guess.
  */
-export async function knockPorts(host, ports, { control = 443, timeoutMs = 3_000 } = {}) {
+export async function knockPorts(host, ports, { control = 22, timeoutMs = 3_000 } = {}) {
   const [seen, ...answers] = await Promise.all([control, ...ports].map((port) => knock(host, port, timeoutMs)))
   return seen ? new Set(ports.filter((_, index) => answers[index])) : null
 }
@@ -145,11 +156,24 @@ export function answersPastCloudflare(host, { port = 443, name = new URL(APP).ho
   })
 }
 
+/** Ranges Cloudflare has begun to use and we do not let in; empty when its list could not be read. */
+export async function newCloudflareRanges(urls = ['https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6'], known = CLOUDFLARE_RANGES) {
+  try {
+    const lists = await Promise.all(urls.map(async (url) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(6_000) })
+      return response.ok ? (await response.text()).split(/\s+/).filter((line) => /^[0-9a-f:.]+\/\d+$/i.test(line)) : []
+    }))
+    return lists.flat().filter((range) => !known.includes(range))
+  } catch {
+    return []
+  }
+}
+
 /** Everything looked at from this box. `probe` is null when production did not answer over ssh. */
 export async function lookAtDoors(host, probe) {
-  const ports = [...new Set([...DANGEROUS_PORTS.keys(), ...unexpectedListeners(probe).keys()])]
-  const [answering, addresses, pastCloudflare] = await Promise.all([knockPorts(host, ports), openAddresses(), answersPastCloudflare(host)])
-  return { answering, addresses, pastCloudflare }
+  const ports = [...new Set([...CLOUDFLARE_ONLY_PORTS, ...DANGEROUS_PORTS.keys(), ...unexpectedListeners(probe).keys()])]
+  const [answering, addresses, pastCloudflare, newRanges] = await Promise.all([knockPorts(host, ports), openAddresses(), answersPastCloudflare(host), newCloudflareRanges()])
+  return { answering, addresses, pastCloudflare, newRanges }
 }
 
 const TELL = 'Перешлите это сообщение в сессию Claude'
@@ -178,6 +202,13 @@ export function assessDoors(probe, seen) {
   if (seen.addresses.open.length) {
     const { open } = seen.addresses
     problems.push({ key: 'files', critical: true, text: `закрытое читается без входа: ${open.slice(0, 5).join(', ')}${open.length > 5 ? ` и ещё ${open.length - 5}` : ''}. ${TELL}` })
+  }
+  const web = CLOUDFLARE_ONLY_PORTS.filter((port) => seen.answering?.has(port))
+  if (web.length) {
+    problems.push({ key: 'web-open', critical: false, text: `порты сайта (${web.join(', ')}) снова открыты всем, а не только Cloudflare и станции. ${TELL}` })
+  }
+  if (seen.newRanges?.length) {
+    problems.push({ key: 'cloudflare-ranges', critical: true, text: `Cloudflare начал работать с новых адресов (${seen.newRanges.slice(0, 3).join(', ')}), а сервер их не пускает: сайт может не открываться у части людей. ${TELL}` })
   }
   if (seen.pastCloudflare) {
     problems.push({ key: 'past-cloudflare', critical: false, text: `сайт отвечает по адресу сервера мимо Cloudflare: его защиту можно обойти. ${TELL}` })

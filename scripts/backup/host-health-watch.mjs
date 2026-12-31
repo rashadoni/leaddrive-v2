@@ -22,7 +22,7 @@
 // pass before it speaks: one bad network minute from this box pages nobody.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { DOORS_PROGRAM, OPEN_PORTS, assessDoors, lookAtDoors } from './open-doors.mjs'
+import { CLOUDFLARE_ONLY_PORTS, DOORS_PROGRAM, OPEN_PORTS, assessDoors, lookAtDoors } from './open-doors.mjs'
 import { REMIND_MS, decide, isBoxOffline, run } from './watch-delivery.mjs'
 
 const PROD_HOST = process.env.LD_HOST_WATCH_HOST ?? 'root@13.140.132.245'
@@ -631,7 +631,7 @@ async function main() {
       const offsite = read.probe?.offsite?.offsite === 'present'
         ? `, копия файлов клиентов свежая${Number(read.probe.offsite.offsite_pending) > 0 ? ` (в очереди ${read.probe.offsite.offsite_pending})` : ''}`
         : ''
-      console.log(`страница ${(page.ms / 1000).toFixed(2)} с, бэкапы и диск в порядке${offsite}; наружу открыты только ${[...OPEN_PORTS.keys()].join(', ')}, закрытых адресов проверено ${doors.addresses.answered} из ${doors.addresses.asked}`)
+      console.log(`страница ${(page.ms / 1000).toFixed(2)} с, бэкапы и диск в порядке${offsite}; наружу открыты только ${[...OPEN_PORTS.keys()].filter((port) => !CLOUDFLARE_ONLY_PORTS.includes(port)).join(' и ')} (сайт — через Cloudflare), закрытых адресов проверено ${doors.addresses.answered} из ${doors.addresses.asked}`)
     } else {
       for (const h of held) console.log(`${h.key}: ${h.detail} — ${h.text}`)
     }
