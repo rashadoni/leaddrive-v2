@@ -170,6 +170,8 @@ if (more === "reported") {
     reported[key] = deal.id;
   }
   reported.late = of("tea", "sent")[0].id;
+  // Ordered before it was due, not today: the page writes both days side by side.
+  await db.purchaseOrder.update({ where: { id: reported.late }, data: { createdAt: ago(9), submittedAt: ago(9.2), approvedAt: ago(9), sentAt: ago(9) } });
 }
 
 mkdirSync(folder, { recursive: true });
