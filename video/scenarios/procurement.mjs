@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lift, press, quoted, show, v, visible, waitFor, write } from "./events-surveys.mjs";
+import { button, lift, press, quoted, show, v, visible, waitFor, write } from "./events-surveys.mjs";
 
 const T = (id) => `[data-testid='${id}']`;
 const example = () => JSON.parse(readFileSync(join(process.env.FILM_DIR ?? "", "procurement.json"), "utf8"));
@@ -26,6 +26,8 @@ const inCrm = (p, path) => p.evaluate((url) => fetch(url).then((res) => res.json
 const linksOf = async (p, requestId) => { const { inquiries } = await inCrm(p, `/api/v1/procurement/requests/${requestId}/inquiries`); return (id) => inquiries[0].invites.find((one) => (one.supplier?.id ?? one.supplierId) === id).link; };
 const tokenOf = (link) => new URL(link).pathname.split("/").at(-1);
 const toastGone = (p) => p.locator("[data-sonner-toast]").first().waitFor({ state: "hidden", timeout: 6000 }).catch(() => {});
+/** «Təchizat hesabatları»: the six figures and the three tables, in their order on the page. */
+const KPI = (n) => `main div[class*='xl:grid-cols-6'] > div >> nth=${n}`, PART = (n) => `main section:nth-of-type(${n + 1})`;
 const pick = (id) => T(`ask-supplier-${id}`);
 let link = "";
 
@@ -269,6 +271,37 @@ export default {
         do: async (p, l, h) => { await lift(p, h, T("supplier-prices")); await h.holdUntil(0.3); await show(p, h, T("price-Karton qutu")); await h.holdUntil(0.6); await press(p, h, T("price-more-Karton qutu")); await h.holdUntil(0.8); await show(p, h, T("price-order")); } },
       { voice: v("Sonda qərar: təsdiqləyirik. Hər sənəd hazır deyilsə, proqram səbəbi soruşur. Bağladığınız təchizatçıya isə nə sifariş, nə qiymət sorğusu getməz, səbəbi kartda qalar.", "В конце решение: одобряем. Если готовы не все документы, программа спросит причину. А закрытому поставщику не уйдёт ни заказ, ни запрос цены, и причина останется в карточке.", "At the end comes the decision: we approve. If some papers are missing, the program asks why. A supplier you close gets neither an order nor a price request, and the reason stays on the card."),
         do: async (p, l, h) => { await press(p, h, T("supplier-act-approve")); await waitFor(p, T("supplier-ask-yes")); await write(p, h, T("supplier-why"), v("Bank rekvizitləri bu həftə gəlir", "Реквизиты придут на этой неделе", "The bank details come this week")[l], 0.5); await h.holdUntil(0.56); await press(p, h, T("supplier-ask-yes")); await show(p, h, T("supplier-state")); } },
+    ],
+  },
+
+  "procurement-reports": {
+    route: "/procurement/reports", title: v("Təchizat hesabatları: pul, vaxt, marja", "Отчёты по закупкам: деньги, сроки, маржа", "Purchasing reports: money, time, margin"), posterAfterScene: 1,
+    scenes: [
+      { ready: KPI(0),
+        voice: v("Rəhbər soruşur: təchizata nə qədər pul getdi, kim vaxtında gətirir? Cavab bu səhifədədir. Başlanğıc tarixini yarım il əvvələ çəkirik və «Göstər» basırıq.",
+          "Руководитель спрашивает: сколько ушло на закупки и кто привозит вовремя? Ответ на этой странице. Ставим начало на полгода назад и нажимаем «Показать».",
+          "The manager asks: how much went on buying, and who delivers on time? The answer is on this page. We move the start half a year back and press «Show»."),
+        do: async (p, l, h) => { await h.holdUntil(0.5); await show(p, h, "#report-from"); await h.holdUntil(0.66); await p.locator("#report-from").fill(new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10)); await h.holdUntil(0.84); await press(p, h, button(l, "procurement.reports.show")); await h.sleep(900); await waitFor(p, KPI(0)); } },
+      { voice: v("Yuxarıda qısa cavab var: neçə sifariş, təsdiqlənmiş xərc, vaxtında gələnlərin faizi və orta gecikmə. Yanında indi gecikən sifarişlər, bir də təsdiqin neçə saat çəkdiyi.",
+          "Сверху короткий ответ: сколько заказов, согласованный расход, доля привезённого вовремя и среднее опоздание. Рядом заказы, которые опаздывают сейчас, и сколько часов длится согласование.",
+          "At the top is the short answer: how many orders, the approved spend, the share delivered on time and the average delay. Next to them are the orders late now and how many hours an approval takes."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, KPI(0)); await h.holdUntil(0.25); await show(p, h, KPI(1)); await h.holdUntil(0.38); await show(p, h, KPI(2)); await h.holdUntil(0.52); await show(p, h, KPI(3)); await h.holdUntil(0.66); await show(p, h, KPI(4)); await h.holdUntil(0.84); await show(p, h, KPI(5)); } },
+      { voice: v("Birinci cədvəl təchizatçılardır. Ən çox pul gedən yuxarıda durur. Qəhvə təchizatçısı hər dəfə vaxtında gətirib. Çay təchizatçısı isə gecikir, neçə gün gecikdiyi də yazılıb. Danışığa bu rəqəmlə gedin.",
+          "Первая таблица — поставщики. Выше тот, кому ушло больше денег. Поставщик кофе каждый раз привозил вовремя. А поставщик чая опаздывает, и написано, на сколько дней. С этой цифрой и идите на переговоры.",
+          "The first table is the suppliers. Whoever got the most money stands higher. The coffee supplier was on time every time. The tea supplier runs late, and it says by how many days. Take that number to your next talk with them."),
+        do: async (p, l, h) => { const { suppliers } = example(), row = (id) => `${PART(0)} tr:has(a[href*='${id}'])`; await h.holdUntil(0.3); await show(p, h, `${row(suppliers.coffee)} td >> nth=0`); await h.holdUntil(0.42); await show(p, h, `${row(suppliers.coffee)} td >> nth=3`); await h.holdUntil(0.6); await show(p, h, `${row(suppliers.tea)} td >> nth=4`); await h.holdUntil(0.74); await show(p, h, `${row(suppliers.tea)} td >> nth=5`); } },
+      { voice: v("Mal müştəri sövdələşməsi üçün alınıbsa, marja da hesablanır: müştəri nə qədər ödəyir, mal bizə neçəyə başa gəlib, bizə nə qalır. Çay sövdələşməsi az qazandırır, növbəti dəfə qiyməti əvvəlcədən yoxlayarıq.",
+          "Если товар куплен под сделку клиента, считается и маржа: сколько платит клиент, во сколько обошёлся товар и что осталось нам. Сделка с чаем приносит мало, в следующий раз проверим цену заранее.",
+          "If the goods were bought for a customer's deal, the margin is counted too: what the customer pays, what the goods cost us and what is left. The tea deal earns little, so next time we check the price beforehand."),
+        do: async (p, l, h) => { const { reported } = example(), cell = (id, n) => `${PART(1)} tr:has(a[href*='${id}']) td >> nth=${n}`; await h.holdUntil(0.28); await show(p, h, cell(reported.good, 1)); await h.holdUntil(0.4); await show(p, h, cell(reported.good, 2)); await h.holdUntil(0.52); await show(p, h, cell(reported.good, 3)); await h.holdUntil(0.66); await show(p, h, cell(reported.thin, 3)); } },
+      { voice: v("Ən aşağıda dövrün bütün sifarişləri var. Gecikən dərhal görünür, nömrəsinə bassanız, kartı açılar.",
+          "В самом низу все заказы за период. Опаздывающий сразу видно, а нажмёте на номер — откроется его карточка.",
+          "At the bottom are all the orders of the period. A late one is seen at once, and pressing its number opens its card."),
+        do: async (p, l, h) => { const { reported } = example(), row = `${PART(2)} tr:has(a[href*='${reported.late}'])`; await h.holdUntil(0.4); await show(p, h, `${row} td >> nth=3`); await h.holdUntil(0.68); await show(p, h, `${row} a`); } },
+      { voice: v("Hesabatı rəhbərə göndərmək üçün «Excel» və ya «PDF» basın. Faylda seçdiyiniz dövrün eyni rəqəmləri olur.",
+          "Чтобы отправить отчёт руководителю, нажмите «Excel» или «PDF». В файле будут те же цифры за выбранный период.",
+          "To send the report to the manager, press «Excel» or «PDF». The file has the same numbers for the period you chose."),
+        do: async (p, l, h) => { await p.locator("#report-from").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" })).catch(() => {}); await h.sleep(900); await h.holdUntil(0.34); await show(p, h, "main a[href*='format=xlsx']"); await h.holdUntil(0.5); await show(p, h, "main a[href*='format=pdf']"); } },
     ],
   },
 };

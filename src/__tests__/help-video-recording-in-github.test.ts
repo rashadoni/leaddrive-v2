@@ -393,6 +393,9 @@ describe("who films what", () => {
     // «Təsdiq limitləri» (2026-12-29): the same two and three months of orders, no rule yet.
     expect([sectionOf("procurement-settings"), said("--more", "procurement-settings"), filmPlan("procurement-suppliers procurement-settings", "az").include.length]).toEqual(["warehouse", "limits", 2])
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain("|invoice-shipment|procurement(-[a-z-]+)?|accounting(")
+    // «Təchizat hesabatları» (2026-12-31): the company of the section, with goods that came late and two sales to count the margin of.
+    expect([sectionOf("procurement-reports"), said("--more", "procurement-reports"), filmPlan("procurement-panel procurement-reports", "az").include.length]).toEqual(["warehouse", "reported", 2])
+    expect(all).toContain("procurement-reports")
     // Its company keeps books, and their functions come from the migrations, not from the schema: without them the first payment of the example fails (2026-12-29).
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toMatch(/" \$LESSONS " != \*" personnel-wages "\* \]\] \|\| DATABASE_URL="\$db" node scripts\/help-video\/warehouse-film-db\.mjs/)
     expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).toContain('shelf|kept|dearer|buying|limits) node scripts/help-video/shelf-film-seed.mjs "$SITE" "$more"')

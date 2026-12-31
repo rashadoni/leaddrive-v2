@@ -2,7 +2,7 @@
 /**
  * The buying of «Nümunə Ticarət MMC» for the films of «Təchizat» (video/scenarios/procurement.mjs).
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/procurement-film-seed.mjs <http://localhost:port>
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/procurement-film-seed.mjs <http://localhost:port> [reported]
  *
  * Run after `warehouse-film-seed.mjs <address> month`, before the database is saved. Suppliers, requests, answers, tenders and orders
  * go through the application's own API, a supplier's words through the supplier's own page, without the sign-in. Written to the
@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeScriptPrisma } from "../_rls.mjs";
 
-const [base = ""] = process.argv.slice(2);
+const [base = "", more = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "", folder = process.env.FILM_DIR || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw new Error("DATABASE_URL must be a local database");
@@ -156,8 +156,24 @@ for (const [index, paper] of wanted.slice(0, 2).entries()) {
 await api("PATCH", `${P}/suppliers/${suppliers.packs}`, { act: "agree_price", name: "Karton qutu", unit: "ədəd", price: 0.62, currency: "AZN", validUntil: today(90) });
 await api("PATCH", `${P}/suppliers/${suppliers.coffee}`, { act: "decide", decision: "approved", reason: "Üç ildir işləyirik" });
 
+// «Təchizat hesabatları»: what a report is read for — goods that came late, hours an approval took, and two sales the goods were bought for.
+const reported = {};
+if (more === "reported") {
+  const orders = await db.purchaseOrder.findMany({ where: { organizationId: org.id }, orderBy: { seq: "asc" }, select: { id: true, supplierId: true, status: true, approvedAt: true, expectedDeliveryAt: true } });
+  const of = (key, status = "received") => orders.filter((one) => one.supplierId === suppliers[key] && one.status === status);
+  for (const [index, one] of orders.filter((row) => row.approvedAt).entries()) await db.purchaseOrder.update({ where: { id: one.id }, data: { submittedAt: new Date(one.approvedAt.getTime() - [3, 6, 2, 9, 5][index % 5] * 3_600_000) } });
+  for (const [one, days] of [[of("tea")[1], 4], [of("tea")[2], 3], [of("packs")[1], 1]]) await db.purchaseOrder.update({ where: { id: one.id }, data: { receivedAt: new Date(one.expectedDeliveryAt.getTime() + days * 86_400_000) } });
+  for (const [key, name, line, sum, bought] of [["good", "Yeni kafe üçün qəhvə", "Qəhvə və avadanlıq", 3200, of("coffee").at(-1)], ["thin", "Otel üçün çay", "Çay dəsti", 1290, of("tea").at(-1)]]) {
+    const deal = await db.deal.create({ data: { organizationId: org.id, name, currency: "AZN", valueAmount: sum } });
+    await db.dealLineItem.create({ data: { organizationId: org.id, dealId: deal.id, name: line, quantity: 1, unitPrice: sum } });
+    await db.purchaseOrder.update({ where: { id: bought.id }, data: { dealId: deal.id } });
+    reported[key] = deal.id;
+  }
+  reported.late = of("tea", "sent")[0].id;
+}
+
 mkdirSync(folder, { recursive: true });
-const kept = { suppliers, cups, furniture, sugar, tender: tender.id, info: freezers.id, live, over, coffee, papers: papers.papersToken, liveTokens: { coffee: liveLinks("coffee"), tea: liveLinks("tea"), packs: liveLinks("packs") } };
+const kept = { reported, suppliers, cups, furniture, sugar, tender: tender.id, info: freezers.id, live, over, coffee, papers: papers.papersToken, liveTokens: { coffee: liveLinks("coffee"), tea: liveLinks("tea"), packs: liveLinks("packs") } };
 writeFileSync(join(folder, "procurement.json"), JSON.stringify(kept, null, 2));
 const panel = await api("GET", `${P}/panel`);
 console.log(JSON.stringify({ organization: SLUG, waits: panel.waits.map((one) => [one.kind, one.count]), spent: panel.money.spent, saved: panel.money.saved, live, over, tender: tender.id }));
