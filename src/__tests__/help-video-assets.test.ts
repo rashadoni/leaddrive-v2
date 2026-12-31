@@ -279,7 +279,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
       ])
       // The way a company goes: the balances, the work, the month, and the rules and the accounts it goes by at the end.
       expect(films("/accounting", locale)).toEqual([
-        "accounting", "accounting-start", "accounting-receive", "accounting-landed", "accounting-bank", "accounting-statement",
+        "accounting", "accounting-start", "accounting-opening-currency", "accounting-receive", "accounting-landed", "accounting-bank", "accounting-statement",
         "accounting-accountable", "accounting-currency", "accounting-debts", "accounting-returns", "accounting-entries", "accounting-assets",
         "personnel-wages", "accounting-reports", "accounting-eqaime", "accounting-vat", "accounting-vat-deposit", "accounting-month",
         "warehouse-output-cost", "accounting-month-open", "accounting-compare", "accounting-profit", "accounting-forms", "accounting-express", "accounting-people",
@@ -332,7 +332,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
     expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
     // The deposit account and the company without VAT have no screens of their own: their films stand beside the payment, the VAT and the policy.
-    for (const [path, film] of [["/accounting/bank", "accounting-vat-deposit"], ["/accounting/vat", "accounting-vat-deposit"], ["/accounting/settings/policy", "accounting-no-vat"]] as const) {
+    for (const [path, film] of [["/accounting/settings/opening", "accounting-opening-currency"], ["/accounting/bank", "accounting-vat-deposit"], ["/accounting/vat", "accounting-vat-deposit"], ["/accounting/settings/policy", "accounting-no-vat"]] as const) {
       for (const locale of LOCALES) expect(films(path, locale), `${path} ${locale}`).toContain(film)
     }
   })
@@ -510,10 +510,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261231-services-beside-goods",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261231-opening-currency",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261231-services-beside-goods",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261231-opening-currency",
     )
   })
 
