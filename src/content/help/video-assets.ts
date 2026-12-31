@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261231-services-beside-goods"
+const HELP_VIDEO_ASSET_VERSION = "20261231-opening-currency"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -347,6 +347,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
     // The order of an accountant's first month: the balances, every day's work, the month, the settings.
     more: [
       "accounting-start",
+      "accounting-opening-currency",
       "accounting-receive",
       "accounting-landed",
       "accounting-bank",
@@ -376,7 +377,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
     ],
   },
   // Filmed on three months of made-up books (scripts/help-video/accounting-film-seed.mjs), 2026-12-28.
-  { slug: "accounting-start", routes: ["/accounting/settings/opening", "/accounting/settings/opening/*"] },
+  { slug: "accounting-start", routes: ["/accounting/settings/opening", "/accounting/settings/opening/*"], more: ["accounting-opening-currency"] },
+  { slug: "accounting-opening-currency", routes: [] },
   { slug: "accounting-receive", routes: ["/warehouse/eqaime", "/warehouse/eqaime/*"] },
   { slug: "accounting-bank", routes: ["/accounting/bank", "/accounting/bank/*", "/accounting/cash", "/accounting/cash/*"], more: ["accounting-vat-deposit"] },
   { slug: "accounting-statement", routes: ["/accounting/bank/statement"] },
@@ -562,6 +564,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "accounting-chart": "Chart of Accounts",
   "accounting-eqaime": "E-qaimə Numbers",
   "accounting-start": "Moving From the Previous Program: Opening Balances",
+  "accounting-opening-currency": "Opening Balances in Currency",
   "accounting-receive": "Receiving Goods by the e-Invoice",
   "accounting-bank": "Money In, Money Out",
   "accounting-statement": "Load the Bank Statement",
@@ -1076,6 +1079,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "accounting-chart": { az: "Hesablar planı", ru: "План счетов" },
   "accounting-eqaime": { az: "E-qaimə nömrələri", ru: "Номера e-qaimə" },
   "accounting-start": { az: "Köhnə proqramdan keçid: başlanğıc qalıqlar", ru: "Переход с прежней программы: остатки на начало" },
+  "accounting-opening-currency": { az: "Valyutada başlanğıc qalıqlar", ru: "Остатки на начало в валюте" },
   "accounting-bank": { az: "Pul gəldi, pul getdi", ru: "Деньги пришли, деньги ушли" },
   "accounting-statement": { az: "Bank çıxarışını yüklə", ru: "Загрузить выписку банка" },
   "accounting-debts": { az: "Debitor və kreditor borcları", ru: "Дебиторская и кредиторская задолженность" },
