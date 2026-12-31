@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261231-opening-currency"
+const HELP_VIDEO_ASSET_VERSION = "20261231-procurement-reports"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -410,7 +410,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "finance-settings", routes: ["/finance/settings"], helpSlugs: ["finance-settings"] },
   // «Təchizat», filmed 2026-12-30 on the example company of «Anbar» (docs/module-plans/procurement-merge.md, stage 7.3); the panel, the
   // first of the menu, plays the whole way.
-  { slug: "procurement-panel", routes: ["/procurement"], tour: true, more: ["procurement", "procurement-orders", "procurement-info", "procurement-tenders", "procurement-auctions", "procurement-budgets", "procurement-suppliers", "procurement-supplier-card"] },
+  { slug: "procurement-panel", routes: ["/procurement"], tour: true, more: ["procurement", "procurement-orders", "procurement-info", "procurement-tenders", "procurement-auctions", "procurement-budgets", "procurement-suppliers", "procurement-supplier-card", "procurement-reports"] },
   { slug: "procurement", routes: ["/procurement/requests", "/procurement/requests/*"], helpSlugs: ["procurement-requests"] },
   { slug: "procurement-orders", routes: ["/procurement/orders", "/procurement/orders/*"] },
   { slug: "procurement-budgets", routes: ["/procurement/budgets", "/procurement/budgets/*"] },
