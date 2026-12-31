@@ -22,6 +22,7 @@
 // pass before it speaks: one bad network minute from this box pages nobody.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { DOORS_PROGRAM, OPEN_PORTS, assessDoors, lookAtDoors } from './open-doors.mjs'
 import { REMIND_MS, decide, isBoxOffline, run } from './watch-delivery.mjs'
 
 const PROD_HOST = process.env.LD_HOST_WATCH_HOST ?? 'root@13.140.132.245'
@@ -196,6 +197,8 @@ export function probeProgram(jobs = WATCHED_JOBS, mounts = WATCHED_MOUNTS, backu
     `for mount in ${mounts.join(' ')}; do`,
     '  df -P -- "$mount" 2>/dev/null | awk -v m="$mount" \'NR==2 {printf "disk=%s fs=%s total=%s avail=%s\\n", m, $1, $2, $4}\'',
     'done',
+    // What the server listens on, and whether its firewall is up (open-doors.mjs).
+    ...DOORS_PROGRAM,
     // Sizes only when asked (once an hour): du walks every file.
     ...(sizeDirs.length
       ? [
@@ -217,7 +220,7 @@ function splitFound(value) {
 }
 
 export function parseProbe(text) {
-  const out = { now: NaN, jobs: new Map(), disks: [], files: new Map(), backupDir: '', newest: null, offsite: {}, sizes: new Map(), waKeys: null }
+  const out = { now: NaN, jobs: new Map(), disks: [], files: new Map(), backupDir: '', newest: null, offsite: {}, sizes: new Map(), waKeys: null, listeners: [], firewall: '' }
   for (const line of text.split('\n')) {
     if (!line.trim()) continue
     const fields = Object.fromEntries(
@@ -231,6 +234,8 @@ export function parseProbe(text) {
     )
     if (fields.now !== undefined) out.now = Number(fields.now) * 1000
     else if (fields.wakeys !== undefined) out.waKeys = fields
+    else if (fields.listen !== undefined) out.listeners.push({ listen: fields.listen, by: fields.by })
+    else if (fields.firewall !== undefined) out.firewall = fields.firewall
     else if (fields.unit !== undefined) out.jobs.set(fields.unit, fields)
     else if (fields.disk !== undefined) out.disks.push(fields)
     else if (fields.size !== undefined) {
@@ -573,7 +578,7 @@ async function main() {
     if (existsSync(stamp) && Date.now() - Number(readFileSync(stamp, 'utf8')) < 6 * 3600_000) return
     const { code } = await run(notify, [
       `${prefix}⚠️ Сторож прода сам сломался`,
-      'Проверка страницы, бэкапов и диска не смогла выполниться, поэтому эти тревоги сейчас не придут. Перешли это сообщение в сессию Claude.',
+      'Проверка страницы, бэкапов, диска, портов и закрытых файлов не смогла выполниться, поэтому эти тревоги сейчас не придут. Перешли это сообщение в сессию Claude.',
     ], SSH_TIMEOUT_MS)
     if (code === 0) writeFileSync(stamp, String(Date.now()))
     return
@@ -596,8 +601,11 @@ async function main() {
     return
   }
 
+  const doors = await lookAtDoors(PROD_HOST.replace(/^.*@/, ''), read.probe ?? null)
+
   const problems = [
     ...assessPage(page),
+    ...assessDoors(read.probe ?? null, doors),
     ...(read.error
       ? [{ key: 'unreachable', critical: true, text: `не удалось прочитать состояние прода по ssh: ${read.error}` }]
       : [...assessJobs(read.probe), ...assessBackupFiles(read.probe), ...assessUploadsOffsite(read.probe), ...assessDisks(read.probe), ...assessDeployBackups(read.probe), ...assessWhatsAppKeys(read.probe)]),
@@ -616,14 +624,14 @@ async function main() {
   }
   if (recovered) {
     console.log('прод снова в порядке')
-    if (!dryRun) await run(notify, [`${prefix}✅ Прод снова в порядке`, 'Страница, бэкапы и диск снова в норме.'], SSH_TIMEOUT_MS)
+    if (!dryRun) await run(notify, [`${prefix}✅ Прод снова в порядке`, 'Страница, бэкапы, диск, порты и закрытые файлы в норме.'], SSH_TIMEOUT_MS)
   }
   if (!sends.length && !recovered) {
     if (!problems.length) {
       const offsite = read.probe?.offsite?.offsite === 'present'
         ? `, копия файлов клиентов свежая${Number(read.probe.offsite.offsite_pending) > 0 ? ` (в очереди ${read.probe.offsite.offsite_pending})` : ''}`
         : ''
-      console.log(`страница ${(page.ms / 1000).toFixed(2)} с, бэкапы и диск в порядке${offsite}`)
+      console.log(`страница ${(page.ms / 1000).toFixed(2)} с, бэкапы и диск в порядке${offsite}; наружу открыты только ${[...OPEN_PORTS.keys()].join(', ')}, закрытых адресов проверено ${doors.addresses.answered} из ${doors.addresses.asked}`)
     } else {
       for (const h of held) console.log(`${h.key}: ${h.detail} — ${h.text}`)
     }

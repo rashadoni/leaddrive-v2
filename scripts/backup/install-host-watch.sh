@@ -6,7 +6,8 @@
 # others.
 #
 # It watches three things nothing watched before (docs/BACKUP_RUNBOOK.md): the
-# login page as a person reaches it, last night's backups, and free disk space.
+# login page as a person reaches it, last night's backups, and free disk space —
+# and, since 2026-12-31, the ports and files that must stay shut (open-doors.mjs).
 # Nothing is installed on production for this — the page is fetched over HTTPS
 # and the rest is one read-only ssh call.
 set -Eeuo pipefail
@@ -21,6 +22,7 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)
   || { echo "install-host-watch: Node.js 18+ needed" >&2; exit 1; }
 dest="$HOME/.local/share/ld-host-watch"
 install -D -m 0644 "$repo/scripts/backup/watch-delivery.mjs" "$dest/watch-delivery.mjs"
+install -D -m 0644 "$repo/scripts/backup/open-doors.mjs" "$dest/open-doors.mjs"
 install -D -m 0644 "$repo/scripts/backup/host-health-watch.mjs" "$dest/watch.mjs"
 units="$HOME/.config/systemd/user"; mkdir -p "$units"
 for unit in ld-host-watch.service ld-host-watch.timer ld-host-watch-failed.service; do
