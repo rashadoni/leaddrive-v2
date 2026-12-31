@@ -25,12 +25,15 @@ export interface ProcurementReport {
     orders: number
     committedByCurrency: Record<string, number>
     received: number
+    /** Received orders that had an expected day, and how many of them were in time. */
+    judged: number
+    onTime: number
     onTimePct: number | null
     averageDelayDays: number | null
     lateOpen: number
     averageApprovalHours: number | null
   }
-  orders: { id: string; number: string; supplier: string; deal: string | null; status: string; currency: string; total: number; createdAt: string; expectedDeliveryAt: string | null; receivedAt: string | null; delayDays: number | null; late: boolean }[]
+  orders: { id: string; number: string; supplierId: string; supplier: string; deal: string | null; status: string; currency: string; total: number; createdAt: string; expectedDeliveryAt: string | null; receivedAt: string | null; delayDays: number | null; late: boolean; /** By now, while the goods are still due; 0 — not late. */ lateDays: number }[]
   suppliers: { supplierId: string; supplier: string; currency: string; orders: number; spend: number; received: number; onTime: number; late: number; averageDelayDays: number | null }[]
   deals: { dealId: string; deal: string; currency: string; revenue: number; cost: number | null; margin: number | null; marginPct: number | null; otherCurrency: boolean }[]
 }
@@ -113,6 +116,8 @@ export async function procurementReport(orgId: string, from: Date, to: Date, now
       orders: orders.length,
       committedByCurrency,
       received: received.length,
+      judged: judged.length,
+      onTime: onTime.length,
       onTimePct: judged.length ? round1((onTime.length / judged.length) * 100) : null,
       averageDelayDays: delays.length ? round1(delays.reduce((a, b) => a + b, 0) / delays.length) : null,
       lateOpen: orders.filter((order) => isLate(order, now)).length,
@@ -121,6 +126,7 @@ export async function procurementReport(orgId: string, from: Date, to: Date, now
     orders: orders.map((order) => ({
       id: order.id,
       number: procurementNumber("order", order.seq),
+      supplierId: order.supplier.id,
       supplier: order.supplier.name,
       deal: order.deal?.name ?? null,
       status: order.status,
@@ -131,6 +137,7 @@ export async function procurementReport(orgId: string, from: Date, to: Date, now
       receivedAt: order.receivedAt?.toISOString() ?? null,
       delayDays: delayDays(order),
       late: isLate(order, now),
+      lateDays: isLate(order, now) ? dayNumber(now) - dayNumber(order.expectedDeliveryAt!) : 0,
     })),
     suppliers: [...suppliers.values()].map(({ delaySum, delayCount, ...row }) => ({ ...row, averageDelayDays: delayCount ? round1(delaySum / delayCount) : null })).sort((a, b) => b.spend - a.spend),
     deals: [...deals.values()].sort((a, b) => (b.margin ?? -Infinity) - (a.margin ?? -Infinity)),

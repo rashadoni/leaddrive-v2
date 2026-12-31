@@ -4100,6 +4100,9 @@ has expired», и об этом не сказал никто: нашли слу�
   называет, чего не хватает (`/contracts/request`, `/contracts/new?request=`). Закупки ходят туда только через `procurement/contracts.ts`: тендер — после паузы, аукцион — с
   решением, заказ — кнопкой. **Новый раздел, которому нужен договор, зовёт её же.** Отозвали решение — черновик отменяется; ушёл дальше черновика — 409 `CONTRACT_GOES`.
 - **`Contract.side = "buy"` — платим мы**: счета, задача финансов, долг и суммы списка такие договоры не берут. Новое чтение денег договоров смотрит на `side`.
+- **«Təchizat hesabatları»** (`/procurement/reports`, `components/procurement/reports`, 2026-12-31, макет `docs/mockups/procurement-reports` — «Давай, строй»): цифры и
+  файлы считает `reports.ts`, а полку заказа, «часто опаздывает» и «на что посмотреть» — чистые функции `reports-view.ts`; новое слово о заказах периода — туда.
+  Стережёт `procurement-reports-ui.test.tsx`.
 - **«Məlumat sorğuları» (RFI)** (`procurement/info`, `/supplier/info/<токен>`): вопросы без цен, ответы видны сразу. Вопросы тендера — те же (`questions.ts`), но их ответы
   лежат в конверте с ценой. Тесты — `procurement-contracts-postgres.test.ts`, `procurement-info-ui.test.tsx`.
 - **Уроки раздела** (восемь, az/ru/en, 2026-12-30) сняты на компании «Склада»: пример — `procurement-film-seed.mjs`, сценарии — `video/scenarios/procurement.mjs`; страница
