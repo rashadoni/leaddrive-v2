@@ -16,6 +16,13 @@ const W: Record<Lang, Record<string, string>> = {
   en: { title: "Purchasing report", period: "Period", orders: "Orders", suppliers: "Suppliers", deals: "Margin by deal", number: "No.", supplier: "Supplier", deal: "Deal", status: "Status", currency: "Currency", total: "Total", created: "Created", expected: "Due", received: "Received", delay: "Delay, days", count: "Orders", spend: "Spend", gotIn: "Received", onTime: "On time", late: "Late", avgDelay: "Avg delay, days", revenue: "Revenue", cost: "Cost", margin: "Margin", marginPct: "Margin, %", otherCurrency: "orders in another currency", kpiOrders: "Orders", kpiOnTime: "On time, %", kpiDelay: "Avg delay, days", kpiLate: "Late now", kpiApproval: "Approval, hours", kpiSpend: "Spend" },
 }
 
+/** The words of the screen (procurement.common.orderStatus): a file for the manager must not say «pending_approval». */
+const STATUS: Record<Lang, Record<string, string>> = {
+  ru: { draft: "Черновик", pending_approval: "На согласовании", approved: "Согласован", rejected: "Отклонён", sent: "Отправлен поставщику", in_production: "В производстве", in_transit: "В пути", partially_received: "Принят частично", received: "Принят", cancelled: "Отменён" },
+  az: { draft: "Qaralama", pending_approval: "Təsdiq gözləyir", approved: "Təsdiqlənib", rejected: "Rədd edilib", sent: "Təchizatçıya göndərilib", in_production: "İstehsaldadır", in_transit: "Yoldadır", partially_received: "Qismən qəbul edilib", received: "Qəbul edilib", cancelled: "Ləğv edilib" },
+  en: { draft: "Draft", pending_approval: "Awaiting approval", approved: "Approved", rejected: "Rejected", sent: "Sent to supplier", in_production: "In production", in_transit: "In transit", partially_received: "Partly received", received: "Received", cancelled: "Cancelled" },
+}
+
 export function reportLang(value: string | null | undefined): Lang {
   return value === "ru" || value === "en" ? value : "az"
 }
@@ -28,7 +35,7 @@ export function reportSheets(report: ProcurementReport, lang: Lang): SheetSpec[]
     {
       name: w.orders,
       headers: [w.number, w.supplier, w.deal, w.status, w.currency, w.total, w.created, w.expected, w.received, w.delay],
-      rows: report.orders.map((o) => [o.number, o.supplier, o.deal ?? "", o.status, o.currency, o.total, day(o.createdAt), day(o.expectedDeliveryAt), day(o.receivedAt), o.delayDays ?? ""]),
+      rows: report.orders.map((o) => [o.number, o.supplier, o.deal ?? "", STATUS[lang][o.status] ?? o.status, o.currency, o.total, day(o.createdAt), day(o.expectedDeliveryAt), day(o.receivedAt), o.delayDays ?? ""]),
     },
     {
       name: w.suppliers,

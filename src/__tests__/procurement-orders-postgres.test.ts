@@ -592,7 +592,7 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     as("finance")
     const report = await json(await reports.GET(request(`${API}/reports`, "GET")))
     expect(report.status).toBe(200)
-    expect(report.body.data.kpis).toMatchObject({ orders: 2, received: 2, onTimePct: 50, averageDelayDays: 1.5, lateOpen: 0, committedByCurrency: { AZN: 2440 } })
+    expect(report.body.data.kpis).toMatchObject({ orders: 2, received: 2, judged: 2, onTime: 1, onTimePct: 50, averageDelayDays: 1.5, lateOpen: 0, committedByCurrency: { AZN: 2440 } })
     expect(report.body.data.suppliers.map((row: { supplier: string; spend: number; onTime: number; late: number }) => [row.supplier, row.spend, row.onTime, row.late])).toEqual([
       ["Wood Workshop", 1800, 1, 0],
       ["Print House", 640, 0, 1],
