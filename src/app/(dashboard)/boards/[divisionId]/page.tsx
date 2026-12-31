@@ -44,6 +44,7 @@ import { applyTaskPatch, revertTaskPatch } from "@/lib/client/optimistic-task-pa
 import { quietReloader } from "@/lib/client/quiet-reload"
 import { boardStageLabels, resolveLaneKey } from "@/lib/tasks/board-columns"
 import { fetchAllBoardTasks } from "@/lib/tasks/fetch-board-tasks"
+import { fetchTaskOfList, listReads, mayHaveMadeAnother, putTask } from "@/lib/tasks/one-task-refresh"
 import { BOARD_VIEWS, DEFAULT_BOARD_VIEW, type BoardView } from "@/lib/tasks/board-view"
 import { BoardCalendar } from "@/components/boards/board-calendar"
 import { BoardMembersPanel } from "@/components/boards/board-members-panel"
@@ -306,9 +307,24 @@ function BoardInner() {
   // fetch-board-tasks.ts.
   const tasksRef = useRef<Task[]>([])
   useEffect(() => { tasksRef.current = tasks }, [tasks])
-  const reloader = useMemo(() => quietReloader(() => fetchAllBoardTasks<Task>(divisionId), setTasks), [divisionId])
+  const { reloader, reads } = useMemo(() => {
+    const reads = listReads<Task>()
+    const reloader = quietReloader(async () => {
+      const began = reads.begin()
+      return { began, all: await fetchAllBoardTasks<Task>(divisionId) }
+    }, ({ began, all }) => setTasks(reads.whole(began, all)))
+    return { reloader, reads }
+  }, [divisionId])
   const loadTasks = reloader.load
   const tracked = reloader.track
+  // The card changed one task: that one is read again, not the board (one-task-refresh.ts).
+  const refreshTask = useCallback(async (id: string) => {
+    const answer = await reads.one(id, () => fetchTaskOfList<Task>(`divisionId=${encodeURIComponent(divisionId)}`, id))
+    if (!answer || reloader.heldBack()) return
+    const before = tasksRef.current.find((x) => x.id === id)
+    setTasks((ts) => putTask(ts, id, answer.task))
+    if (mayHaveMadeAnother(before, answer.task)) await loadTasks()
+  }, [divisionId, reads, reloader, loadTasks])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -982,17 +998,17 @@ function BoardInner() {
       )}
 
       {/* Task detail modal — Jira-style: clicking a card opens the full task
-          detail/edit UI (shared <TaskDetailView>) over the board. Closing
-          refetches so edits (status, title, assignee, delete) reflect on the board. */}
+          detail/edit UI over the board. An edit, and closing, read that one task again. */}
       {openTaskId && (
         <TaskPanel
           taskId={openTaskId}
           columns={visibleColumns.map((c) => ({ key: c.mapsToStatus, label: c.label, columnKey: c.key }))}
           path={[divisions.find((d) => d.id === division?.parentDivisionId)?.name, division?.name].filter(Boolean).join(" / ")}
           canEdit={myRole !== "viewer"}
-          onClose={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
-          onMutated={() => loadTasks().catch(() => {})}
-          onOpenTask={(id) => setOpenTaskId(id)}
+          onClose={() => { setOpenTaskId(null); refreshTask(openTaskId).catch(() => {}); setReportsReloadKey((k) => k + 1) }}
+          onMutated={() => refreshTask(openTaskId).catch(() => {})}
+          // The copy «Dublikat yarat» made is a task this board has not seen yet.
+          onOpenTask={(id) => { refreshTask(id).catch(() => {}); setOpenTaskId(id) }}
         />
       )}
     </div>

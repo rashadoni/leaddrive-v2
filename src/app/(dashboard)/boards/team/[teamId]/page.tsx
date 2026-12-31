@@ -19,6 +19,7 @@ import { TeamTaskTypesEditor } from "@/components/boards/team-task-types-editor"
 import { TeamBoardsStrip, topBoardsOf, type TopBoard } from "@/components/boards/team-boards-strip"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
+import { fetchTaskOfList, listReads, mayHaveMadeAnother, putTask } from "@/lib/tasks/one-task-refresh"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
 import { useTaskInAddress } from "@/lib/tasks/task-in-address"
 import type { TeamDTO } from "@/lib/tasks/board-teams"
@@ -111,18 +112,30 @@ export default function TeamPage() {
 
   // Only the newest read is applied: an older answer must not undo an edit made after it began.
   const reads = useRef(0)
+  const single = useRef(listReads<TeamTask>())
+  const tasksRef = useRef(tasks)
+  useEffect(() => { tasksRef.current = tasks }, [tasks])
   const loadTasks = useCallback(async (quiet = false) => {
     const read = ++reads.current
+    const began = single.current.begin()
     if (!quiet) setLoading(true)
     try {
       const res = await fetch(`/api/v1/tasks?teamId=${encodeURIComponent(teamId)}&open=1&limit=${BOARD_TASKS_PAGE}`, { credentials: "include" })
       const json = res.ok ? await res.json() : null
-      if (read === reads.current) setTasks((json?.data?.tasks ?? []) as TeamTask[])
+      if (read === reads.current) setTasks(single.current.whole(began, (json?.data?.tasks ?? []) as TeamTask[]))
     } catch { /* the empty list says it */ } finally {
       if (read === reads.current) setLoading(false)
     }
   }, [teamId])
   useEffect(() => { void loadTasks() }, [loadTasks])
+  // The card changed one task: that one is read again, not the team's list (one-task-refresh.ts).
+  const refreshTask = useCallback(async (id: string) => {
+    const answer = await single.current.one(id, () => fetchTaskOfList<TeamTask>(`teamId=${encodeURIComponent(teamId)}&open=1`, id))
+    if (!answer) return
+    const before = tasksRef.current.find((x) => x.id === id)
+    setTasks((ts) => putTask(ts, id, answer.task))
+    if (mayHaveMadeAnother(before, answer.task)) await loadTasks(true)
+  }, [teamId, loadTasks])
 
   const statusLabels: Record<string, string> = {
     backlog: tTask("statusBacklog"), pending: tTask("statusTodo"), todo: tTask("statusTodo"),
@@ -259,9 +272,9 @@ export default function TeamPage() {
         <TaskPanel
           taskId={openTaskId}
           canEdit
-          onClose={() => { setOpenTaskId(null); void loadTasks(true) }}
-          onMutated={() => { void loadTasks(true) }}
-          onOpenTask={(id) => setOpenTaskId(id)}
+          onClose={() => { setOpenTaskId(null); refreshTask(openTaskId).catch(() => {}) }}
+          onMutated={() => { refreshTask(openTaskId).catch(() => {}) }}
+          onOpenTask={(id) => { refreshTask(id).catch(() => {}); setOpenTaskId(id) }}
         />
       )}
     </div>

@@ -30,5 +30,11 @@ export function quietReloader<T>(fetchFresh: () => Promise<T>, show: (fresh: T) 
     }
   }
 
-  return { load, track }
+  /** True while an edit is out: whatever was just read is not shown, and the last edit back loads again. */
+  function heldBack(): boolean {
+    if (inFlight > 0) missed = true
+    return inFlight > 0
+  }
+
+  return { load, track, heldBack }
 }

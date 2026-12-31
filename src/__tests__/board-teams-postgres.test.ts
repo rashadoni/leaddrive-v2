@@ -226,6 +226,27 @@ pgDescribe("board teams on a real Postgres", () => {
     expect(await teamTasks(traditional)).toEqual(["t-elvira", "t-shared"])
   })
 
+  it("one task of a list is read under the list's own filters and rights (one-task-refresh.ts)", async () => {
+    const one = async (scope: string, id: string) => {
+      const res = await call(tasks.GET(request("GET", `/api/v1/tasks?${scope}&taskId=${id}&limit=1`)))
+      expect(res.status).toBe(200)
+      expect(res.body.data.total).toBe(res.body.data.tasks.length)
+      return res.body.data.tasks.map((t: { id: string }) => t.id)
+    }
+    expect(await one(`divisionId=${BOARD_A}`, "t-elvira")).toEqual(["t-elvira"])
+    // Of another board, and finished on a page of open tasks: not of this list.
+    expect(await one(`divisionId=${BOARD_B}`, "t-elvira")).toEqual([])
+    expect(await one(`divisionId=${BOARD_A}`, "t-done")).toEqual(["t-done"])
+    expect(await one(`teamId=${traditional}&open=1`, "t-done")).toEqual([])
+    expect(await one(`divisionIds=${BOARD_A},${BOARD_B}`, "t-turkan")).toEqual(["t-turkan"])
+    // Naming a task opens nothing: Xayala is not on board B, and another company sees none of it.
+    as("xayala", "sales")
+    expect(await one(`divisionId=${BOARD_B}`, "t-turkan")).toEqual([])
+    expect(await one(`divisionIds=${BOARD_A},${BOARD_B}`, "t-turkan")).toEqual([])
+    as("outsider", "admin", OTHER_ORG)
+    expect(await one("divisionIds=", "t-elvira")).toEqual([])
+  })
+
   it("a team ticks its task types and links its boards; a task there reads the team's list", async () => {
     await bypass(async () => {
       await prisma.taskType.createMany({ data: [
