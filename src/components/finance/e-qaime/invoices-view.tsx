@@ -3,33 +3,44 @@
 /** «Qaimələr»: by what there is to do with them. A press on the name opens the invoice, the button does the one thing it waits for. */
 import { Fragment, useState } from "react"
 import Link from "next/link"
-import { Eye, Search } from "lucide-react"
+import { CalendarDays, ChevronDown, Eye, Search } from "lucide-react"
 import { rowClass, ROW_BUTTON } from "@/components/invoices/board/invoice-row"
 import { Face, FIELD, PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import type { EQaimeBoard, EQaimeRow } from "@/lib/finance/e-qaime-board-store"
 import { cn } from "@/lib/utils"
-import { Chip } from "../bank/money-feed"
 import { clockText } from "./auto-band"
 import { E_QAIME_PATH, invoiceState, LINK, PORTAL_URL, TONE, useEQaimeWords, WARM } from "./kit"
 import { PayBox } from "./pay-box"
 
 export function Side<Id extends string>({ options, value, label, onPick }: { options: readonly { id: Id; label: string; count?: number }[]; value: Id; label: string; onPick: (id: Id) => void }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
+    <div role="group" aria-label={label} className="flex w-full gap-1 rounded-[13px] bg-muted p-1 @[760px]:w-auto">
       {options.map((one) => (
         <button key={one.id} type="button" data-crm-color-role="toggle" data-testid={`side-${one.id}`} aria-pressed={value === one.id} onClick={() => onPick(one.id)}
-          className={cn("min-h-10 flex-auto rounded-[10px] px-3 text-[14.5px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", value === one.id ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
-        >{one.label}{one.count !== undefined && <b className="ml-1.5 font-semibold tabular-nums opacity-75">{one.count}</b>}</button>
+          className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-1.5 text-[13px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[440px]:px-3.5 @[440px]:text-[14.5px]", value === one.id ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
+        >{one.label}{one.count !== undefined && <b className="ml-1 font-semibold tabular-nums opacity-75 @[440px]:ml-1.5">{one.count}</b>}</button>
       ))}
     </div>
   )
 }
 
+/** One field, however many months there are: a row of them broke in two beside the switch and the search. */
 export function Periods({ periods, value, today, onPick }: { periods: readonly string[]; value: string | null; today: string; onPick: (id: string) => void }) {
   const { t, period } = useEQaimeWords()
-  return <div role="group" aria-label={t("periods")} className="flex flex-[1_1_300px] flex-wrap gap-2">{periods.map((id) => <Chip key={id} pressed={value === id} testId={`period-${id}`} onClick={() => onPick(id)}>{period(id, today)}</Chip>)}</div>
+  return (
+    <label className="relative flex shrink-0 items-center">
+      <CalendarDays className="pointer-events-none absolute left-3.5 h-[18px] w-[18px] text-muted-foreground" aria-hidden />
+      <select value={value ?? ""} aria-label={t("periods")} data-testid="eqaime-period" onChange={(event) => onPick(event.target.value)} className="min-h-11 cursor-pointer appearance-none rounded-xl border bg-card py-2 pl-10 pr-9 text-[15px] font-semibold text-foreground outline-none transition-colors hover:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring">
+        {periods.map((id) => <option key={id} value={id}>{period(id, today)}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" aria-hidden />
+    </label>
+  )
 }
+
+/** The line over a list or its figures: whose side on the left, when and what to look for on the right. */
+export const TOOLS = "flex flex-wrap items-center gap-2.5"
 
 export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, fresh = [], onType, onSide, onPeriod, onMore }: {
   data: EQaimeBoard
@@ -55,15 +66,18 @@ export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, fres
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5" aria-busy={busy}>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Side<"inbox" | "outbox" | "send"> label={t("view.invoices")} value={data.direction} onPick={onSide} options={[...(["inbox", "outbox"] as const).map((id) => ({ id, label: t(`side.${id}`), count: data.counts[id] })), ...(sendOn ? [{ id: "send" as const, label: t("side.send") }] : [])]} />
-        <Periods periods={data.periods} value={data.period} today={data.today} onPick={onPeriod} />
-        <label className={cn(FIELD, "flex items-center gap-2 py-0 focus-within:ring-2 focus-within:ring-ring @[760px]:max-w-[270px]")}>
-          <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
-          <input value={typed} onChange={(event) => onType(event.target.value)} data-testid="eqaime-search" placeholder={t("search")} aria-label={t("search")} className="min-h-10 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground" />
-        </label>
-      </div>
-      <section className={cn(PANEL, "px-1.5 pb-2.5 pt-1.5 @[760px]:px-2")} data-testid="eqaime-rows">
+      <section className={PANEL}>
+        <div className={cn(TOOLS, "border-b p-3 @[760px]:px-4")} data-testid="eqaime-tools">
+          <Side<"inbox" | "outbox" | "send"> label={t("view.invoices")} value={data.direction} onPick={onSide} options={[...(["inbox", "outbox"] as const).map((id) => ({ id, label: t(`side.${id}`), count: data.counts[id] })), ...(sendOn ? [{ id: "send" as const, label: t("side.send") }] : [])]} />
+          <div className="flex min-w-0 flex-[1_1_300px] gap-2.5 @[760px]:justify-end">
+            <Periods periods={data.periods} value={data.period} today={data.today} onPick={onPeriod} />
+            <label className={cn(FIELD, "flex min-w-0 items-center gap-2 py-0 focus-within:ring-2 focus-within:ring-ring @[760px]:max-w-[280px]")}>
+              <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
+              <input value={typed} onChange={(event) => onType(event.target.value)} data-testid="eqaime-search" placeholder={t("search")} aria-label={t("search")} className="min-h-10 w-full min-w-0 text-ellipsis bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
+            </label>
+          </div>
+        </div>
+        <div className="px-1.5 pb-2.5 @[760px]:px-2" data-testid="eqaime-rows">
         {nothing && <p className="px-4 py-12 text-center text-muted-foreground" data-testid="eqaime-none">{t(typed ? "nothingFound" : "nothingHere")}</p>}
         {shown.map((group) => (
           <Fragment key={group.id}>
@@ -77,6 +91,7 @@ export function InvoicesView({ data, typed, canWrite, busy, sendOn = false, fres
         ))}
         {off && !cancelled && <p className="flex flex-wrap items-center gap-x-3 px-3 pt-3 text-[14px] font-medium text-muted-foreground @[760px]:px-3.5" data-testid="cancelled">{t("cancelled", { count: off.count })}<button type="button" className={LINK} onClick={() => setCancelled(true)}>{t("show")}</button></p>}
         {data.capped && <p className="px-3 pt-3 text-[14px] text-muted-foreground">{t("capped")}</p>}
+        </div>
       </section>
     </div>
   )

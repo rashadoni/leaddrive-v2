@@ -82,6 +82,25 @@ export function EQaimeBoardPage() {
     saving.mutate({ ...auto.settings, on: true, people }, { onSuccess: () => { toast.success(t("auto.turnedOn")); if (!installed) setInstall(true) }, onError: () => { toast.error(t("refused.other")) } })
   }
 
+  /** The page's own three parts, as tabs on a line: the switch inside the list is another thing and looks like another. */
+  const tabs = (companies: readonly { voen: string; name: string }[]) => (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b">
+      <div role="tablist" aria-label={t("title")} className="-mb-px flex gap-5 @[600px]:gap-7">
+        {VIEWS.map((id) => (
+          <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => go({ view: id === "invoices" ? null : id })}
+            className={cn("min-h-11 whitespace-nowrap rounded-t-md border-b-[3px] text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[600px]:text-[17px]", view === id ? "border-orange-700 dark:border-orange-400" : "border-transparent text-muted-foreground hover:text-foreground")}
+          >{t(`view.${id}`)}</button>
+        ))}
+      </div>
+      {companies.length > 1 && (
+        <select value={own ?? ""} aria-label={t("company")} data-testid="eqaime-own" onChange={(event) => go({ own: event.target.value || null })} className={cn(fieldClass(), "mb-2 @[640px]:w-auto @[640px]:max-w-[340px]")}>
+          <option value="">{t("allCompanies")}</option>
+          {companies.map((company) => <option key={company.voen} value={company.voen}>{company.name}</option>)}
+        </select>
+      )}
+    </div>
+  )
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @container" data-testid="eqaime-board">
       <header className="flex flex-wrap items-center gap-2">
@@ -102,7 +121,8 @@ export function EQaimeBoardPage() {
       {data && canWrite && version && isOlderExtension(version) && <OldExtension version={version} />}
       {/* Sales can be sent before anything was read from the portal. */}
       {sending && <>
-        <Side label={t("view.invoices")} value="send" onPick={side} options={(["inbox", "outbox", "send"] as const).map((id) => ({ id, label: t(`side.${id}`), count: id === "send" ? undefined : data?.counts[id] }))} />
+        {data && !first && tabs([])}
+        <div className={cn(PANEL, "p-3 @[760px]:px-4")}><Side label={t("view.invoices")} value="send" onPick={side} options={(["inbox", "outbox", "send"] as const).map((id) => ({ id, label: t(`side.${id}`), count: id === "send" ? undefined : data?.counts[id] }))} /></div>
         <ToSendView canWrite={canWrite} />
       </>}
       {first && !sending && <><FirstDay installed={installed} canWrite={canWrite} onInstall={() => setInstall(true)} onRead={readPortal} />{install && <InstallSteps />}</>}
@@ -111,21 +131,7 @@ export function EQaimeBoardPage() {
           band={auto && <AutoBand view={auto} canWrite={canWrite} open={settings} busy={saving.isPending} onRead={refresh} onTurnOn={turnOn} onSettings={() => setSettings(!settings)} />} />
         {settings && auto && canWrite && <AutoSettingsPanel view={auto} busy={saving.isPending} onSave={async (next) => { await saving.mutateAsync(next) }} onClose={() => setSettings(false)} />}
         {install && !installed && <InstallSteps onClose={() => setInstall(false)} />}
-        <div className="flex flex-wrap items-center gap-3">
-          <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
-            {VIEWS.map((id) => (
-              <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => go({ view: id === "invoices" ? null : id })}
-                className={cn("min-h-10 flex-auto rounded-[10px] px-3 text-[14.5px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[420px]:px-1 max-[420px]:text-[13px] max-[420px]:tracking-tight sm:px-4", view === id ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
-              >{t(`view.${id}`)}</button>
-            ))}
-          </div>
-          {data.companies.length > 1 && (
-            <select value={own ?? ""} aria-label={t("company")} data-testid="eqaime-own" onChange={(event) => go({ own: event.target.value || null })} className={cn(fieldClass(), "@[640px]:w-auto @[640px]:max-w-[340px]")}>
-              <option value="">{t("allCompanies")}</option>
-              {data.companies.map((company) => <option key={company.voen} value={company.voen}>{company.name}</option>)}
-            </select>
-          )}
-        </div>
+        {tabs(data.companies)}
         {view === "checks" ? <ChecksView own={own} canWrite={canWrite} at={params?.get("voen") ?? null} />
           : view === "sums" ? <SumsView own={own} period={month} periods={data.periods} today={data.today} side={direction === "outbox" ? "sold" : "bought"} onSide={(what) => go({ side: what === "sold" ? "outbox" : null })} onPeriod={(id) => go({ period: id === data.month.id ? null : id })} />
           : <InvoicesView data={data} typed={typed} canWrite={canWrite} busy={isFetching} sendOn={sendOn} fresh={auto?.fresh} onType={setTyped} onSide={side} onPeriod={(id) => { forget(); go({ period: id === data.month.id ? null : id }) }} onMore={() => setLimit(limit + 100)} />}
