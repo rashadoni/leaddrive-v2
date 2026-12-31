@@ -3,7 +3,7 @@
  * bill's own route, to those who read «Finance» (/api/finance/payables/[id]/files/[fileId]).
  */
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
@@ -35,6 +35,3 @@ export const readBillFile = async (orgId: string, key: string): Promise<Buffer> 
 export async function removeBillFiles(orgId: string, keys: readonly string[]): Promise<void> {
   await Promise.all(keys.map((key) => unlink(pathOf(orgId, key)).catch(() => undefined)))
 }
-
-/** Every bill file of an organization that has been deleted for good. */
-export const removeAllBillFiles = (orgId: string): Promise<void> => rm(directoryOf(orgId), { recursive: true, force: true })

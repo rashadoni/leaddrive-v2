@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    organization: { findUnique: vi.fn(), delete: vi.fn() },
+    organization: { findUnique: vi.fn(), findMany: vi.fn(), delete: vi.fn() },
     mtmAgentWorkday: { count: vi.fn() },
     mtmAgentWorkdayEvent: { count: vi.fn() },
     mtmAgentLocation: { count: vi.fn() },
@@ -26,6 +26,10 @@ vi.mock("@/lib/prisma", () => ({
     dealFile: { findMany: vi.fn() },
     teamMessageFile: { findMany: vi.fn() },
     mtmDocument: { findMany: vi.fn() },
+    ticketAttachment: { findMany: vi.fn() },
+    mtmPhoto: { findMany: vi.fn() },
+    mtmAttendanceAttachment: { findMany: vi.fn() },
+    bookingPage: { findMany: vi.fn() },
     eQaimeInvoice: { findMany: vi.fn() },
     productionSpec: { findMany: vi.fn() },
     productionOrder: { findMany: vi.fn() },
@@ -40,7 +44,7 @@ import { prisma } from "@/lib/prisma"
 import { hardDeleteTenant, WorkforceRetentionBlockedError } from "@/lib/tenant-provisioning"
 
 type RetentionPrisma = {
-  organization: { findUnique: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> }
+  organization: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> }
   mtmAgentWorkday: { count: ReturnType<typeof vi.fn> }
   mtmAgentWorkdayEvent: { count: ReturnType<typeof vi.fn> }
   mtmAgentLocation: { count: ReturnType<typeof vi.fn> }
@@ -64,6 +68,10 @@ type RetentionPrisma = {
   dealFile: { findMany: ReturnType<typeof vi.fn> }
   teamMessageFile: { findMany: ReturnType<typeof vi.fn> }
   mtmDocument: { findMany: ReturnType<typeof vi.fn> }
+  ticketAttachment: { findMany: ReturnType<typeof vi.fn> }
+  mtmPhoto: { findMany: ReturnType<typeof vi.fn> }
+  mtmAttendanceAttachment: { findMany: ReturnType<typeof vi.fn> }
+  bookingPage: { findMany: ReturnType<typeof vi.fn> }
   eQaimeInvoice: { findMany: ReturnType<typeof vi.fn> }
   productionSpec: { findMany: ReturnType<typeof vi.fn> }
   productionOrder: { findMany: ReturnType<typeof vi.fn> }
@@ -103,6 +111,11 @@ beforeEach(() => {
   db.dealFile.findMany.mockResolvedValue([])
   db.teamMessageFile.findMany.mockResolvedValue([])
   db.mtmDocument.findMany.mockResolvedValue([])
+  db.ticketAttachment.findMany.mockResolvedValue([])
+  db.mtmPhoto.findMany.mockResolvedValue([])
+  db.mtmAttendanceAttachment.findMany.mockResolvedValue([])
+  db.bookingPage.findMany.mockResolvedValue([])
+  db.organization.findMany.mockResolvedValue([])
   db.eQaimeInvoice.findMany.mockResolvedValue([])
   db.productionSpec.findMany.mockResolvedValue([])
   db.productionOrder.findMany.mockResolvedValue([])

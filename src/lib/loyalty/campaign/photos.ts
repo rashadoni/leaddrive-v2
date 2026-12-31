@@ -49,4 +49,3 @@ export async function readReceiptPhoto(orgId: string, name: string): Promise<{ b
 }
 
 export const removeReceiptPhoto = (orgId: string, name: string): Promise<void> => rm(pathOf(orgId, name), { force: true })
-export const removeAllReceiptPhotos = (orgId: string): Promise<void> => rm(directoryOf(orgId), { recursive: true, force: true })

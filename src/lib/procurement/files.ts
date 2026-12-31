@@ -3,7 +3,7 @@
  * a private directory (`procurement-files/<orgId>/<hex>.<ext>`) and handed out only by the routes that know whose they are.
  */
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { openTenantFileBytes, sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
@@ -52,8 +52,6 @@ export const openProcurementFile = async (orgId: string, name: string): Promise<
 export async function removeProcurementFiles(orgId: string, names: readonly string[]): Promise<void> {
   await Promise.all(names.map((name) => unlink(pathOf(orgId, name)).catch(() => undefined)))
 }
-/** Every such file of an organization that has been deleted for good. */
-export const removeAllProcurementFiles = (orgId: string): Promise<void> => rm(directoryOf(orgId), { recursive: true, force: true })
 
 /** The file as an answer: always a download, never a page of ours. */
 export function fileResponse(row: { originalName: string; mimeType: string }, bytes: Buffer): Response {
