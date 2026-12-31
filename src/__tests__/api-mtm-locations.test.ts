@@ -32,7 +32,14 @@ vi.mock("@/lib/mtm/route-permissions", () => ({
   ) => actor.scopedAgentIds === null || actor.scopedAgentIds.includes(agentId),
 }))
 
+vi.mock("@/lib/mtm/newest-fixes", async () => {
+  const { prisma } = await import("@/lib/prisma")
+  const { newestFixesOfRoster } = await import("./mocks/newest-fixes")
+  return newestFixesOfRoster(() => prisma.mtmAgent.findMany as never)
+})
+
 import { GET, POST } from "@/app/api/v1/mtm/locations/route"
+import { readNewestFixes } from "@/lib/mtm/newest-fixes"
 import { prisma } from "@/lib/prisma"
 import { getOrgId, getSession, requireAuth } from "@/lib/api-auth"
 import { getMobileAuth, resolveMobileAuth } from "@/lib/mobile-auth"
@@ -366,12 +373,9 @@ describe("GET /api/v1/mtm/locations", () => {
         accuracy: 80,
       })
       const rosterQuery = vi.mocked(prisma.mtmAgent.findMany).mock.calls[0]?.[0] as any
-      expect(rosterQuery.select.locations).toMatchObject({ take: 5, orderBy: { recordedAt: "desc" } })
-      expect(rosterQuery.select.locations.where).toEqual({
-        latitude: { gte: -90, lte: 90 },
-        longitude: { gte: -180, lte: 180 },
-        OR: [{ accuracy: null }, { accuracy: { gte: 0, lte: 100 } }],
-      })
+      // The points are not a relation of the roster: Prisma would read every one of them (newest-fixes.ts).
+      expect(rosterQuery.select).not.toHaveProperty("locations")
+      expect(vi.mocked(readNewestFixes).mock.calls[0]?.[1]).toEqual({ organizationId: ORG, agentIds: ["agent-1"], take: 5, maxAccuracyMeters: 100 })
     } finally {
       vi.useRealTimers()
     }

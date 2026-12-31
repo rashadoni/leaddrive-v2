@@ -9,7 +9,6 @@ import {
   classifyGpsFreshness,
   explainMissingLocation,
   isLiveMapAdmissibleLocation,
-  liveMapAdmissibleLocationWhere,
   liveMapMaxAccuracyMeters,
   liveMapWorkdayOf,
   liveMapWorkdayRead,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/mtm/live-location"
 import { isLiveMapAgentPositionVisible, isLiveMapPositionVisible, isMtmPositionHeldByBreak, mtmFreshnessAcrossBreak } from "@/lib/mtm-types"
 import { readMtmLastBreakEnds } from "@/lib/mtm/live-break-ends"
+import { readNewestFixes, type NewestFix } from "@/lib/mtm/newest-fixes"
 import { readWorkdayStartPlaces } from "@/lib/mtm/workday-start-place"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { isValidTimezone } from "@/lib/timezone"
@@ -45,6 +45,8 @@ import {
 const MAX_FUTURE_LOCATION_SKEW_MS = 5 * 60 * 1000
 const MAX_WEB_LOCATION_AGE_MS = 5 * 60 * 1000
 const MAX_LIVE_ROSTER_SIZE = 500
+/** The newest one is the position; the others tell whether he moves. */
+const LIVE_FIXES = 5
 
 class LocationAgentUnavailableError extends Error {}
 
@@ -109,12 +111,11 @@ type AgentWithLocations = Prisma.MtmAgentGetPayload<{
     manager: { select: { name: true } }
     tags: true
     mapColor: true
-    locations: true
     workdays: { select: { id: true; status: true; workDate: true; startedAt: true; pausedAt: true; completedAt: true; totalPausedSeconds: true; startLatitude: true; startLongitude: true } }
   }
-}>
+}> & { locations: NewestFix[] }
 
-type AgentLocationRow = Prisma.MtmAgentLocationGetPayload<true>
+type AgentLocationRow = NewestFix
 
 type TodayRouteRow = Prisma.MtmRouteGetPayload<{
   select: { agentId: true; totalPoints: true; visitedPoints: true; status: true }
@@ -319,17 +320,6 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         // reach this handler — so they are read only for somebody who is
         // given them (notesReader above).
         ...(readsNotes ? MTM_AGENT_WEB_ONLY_SELECT : {}),
-        // The live marker is the newest admissible coordinate. Accuracy is a
-        // quality gate/metadata field, never a reason to replace a newer point
-        // with an older, prettier one. Defensive JS validation below also
-        // protects against legacy non-finite rows. The filter and the reading
-        // of the workdays are shared with the public answer of a «ссылка на
-        // местоположение» (src/lib/mtm/live-location.ts).
-        locations: {
-          where: liveMapAdmissibleLocationWhere(maxAccuracyMeters),
-          take: 5,
-          orderBy: { recordedAt: "desc" },
-        },
         ...(fieldSessionEnabled ? { workdays: {
           // Keep an unfinished prior-day shift visible. Calling it "not
           // started" would hide the exact anomaly the operator must resolve.
@@ -339,8 +329,16 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       },
     })
     const rosterTruncated = rosterCandidates.length > MAX_LIVE_ROSTER_SIZE
-    const agents = rosterCandidates.slice(0, MAX_LIVE_ROSTER_SIZE)
-    const returnedAgentIds = agents.map((agent: AgentWithLocations) => agent.id)
+    const roster = rosterCandidates.slice(0, MAX_LIVE_ROSTER_SIZE)
+    const returnedAgentIds: string[] = roster.map((agent: { id: string }) => agent.id)
+    // The live marker is the newest admissible coordinate. Accuracy is a
+    // quality gate/metadata field, never a reason to replace a newer point
+    // with an older, prettier one. Defensive JS validation below also
+    // protects against legacy non-finite rows. The filter and the reading
+    // of the workdays are those of the public answer of a «ссылка на
+    // местоположение» (src/lib/mtm/live-location.ts).
+    const fixesByAgent = await readNewestFixes(prisma, { organizationId: orgId, agentIds: returnedAgentIds, take: LIVE_FIXES, maxAccuracyMeters })
+    const agents = roster.map((agent: Omit<AgentWithLocations, "locations">) => ({ ...agent, locations: fixesByAgent.get(agent.id) ?? [] }))
     const scopedWhere = returnedAgentIds.length ? { agentId: { in: returnedAgentIds } } : { agentId: "__no_access__" }
 
     // Get today's route completion per agent. An agent can hold several

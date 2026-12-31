@@ -13,6 +13,12 @@ vi.mock("@/lib/mobile-auth", async () => {
 
 vi.mock("@/lib/mtm/territory-scope", () => ({ resolveAgentScope: vi.fn() }))
 
+vi.mock("@/lib/mtm/newest-fixes", async () => {
+  const { prisma } = await import("@/lib/prisma")
+  const { newestFixesOfRoster } = await import("./mocks/newest-fixes")
+  return newestFixesOfRoster(() => prisma.mtmAgent.findMany as never)
+})
+
 import { GET as ManagerLocations } from "@/app/api/v1/mtm/mobile/manager/locations/route"
 import { POST as MobileHeartbeat } from "@/app/api/v1/mtm/mobile/ping/route"
 import { resolveMobileAuth } from "@/lib/mobile-auth"

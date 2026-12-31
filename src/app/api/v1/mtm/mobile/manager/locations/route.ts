@@ -7,6 +7,7 @@ import { resolveAgentScope } from "@/lib/mtm/territory-scope"
 import { readMtmLastBreakEnds, type MtmBreakEndsWorkday } from "@/lib/mtm/live-break-ends"
 import { isMtmPositionHeldByBreak, mtmFreshnessAcrossBreak } from "@/lib/mtm-types"
 import { liveMtmMovement } from "@/lib/mtm/movement-mode"
+import { readNewestFixes } from "@/lib/mtm/newest-fixes"
 
 /**
  * How many of his newest fixes are read to tell a car in a jam from a walk
@@ -34,7 +35,6 @@ interface ManagerLocationRow {
   isOnline: boolean
   lastSeenAt: Date | null
   latestLocation?: LocationEvidence | null
-  locations: LocationEvidence[]
   workdays?: MtmBreakEndsWorkday[]
 }
 
@@ -63,24 +63,10 @@ export const GET = withMobileRls(async (req, auth) => {
       role: true,
       isOnline: true,
       lastSeenAt: true,
-      // Prefer the projection written with GPS ingestion. Keep the raw-table
-      // relation as a temporary fallback for pre-migration rows and rolling
+      // Prefer the projection written with GPS ingestion. The raw table (read
+      // below) stays a temporary fallback for pre-migration rows and rolling
       // deploys; it is read-only dual-read, never dual-write.
       latestLocation: {
-        select: {
-          latitude: true,
-          longitude: true,
-          accuracy: true,
-          speed: true,
-          heading: true,
-          battery: true,
-          isMoving: true,
-          recordedAt: true,
-        },
-      },
-      locations: {
-        take: MOVEMENT_FIXES,
-        orderBy: { recordedAt: "desc" },
         select: {
           latitude: true,
           longitude: true,
@@ -103,12 +89,15 @@ export const GET = withMobileRls(async (req, auth) => {
       },
     },
   })
+  const fixesByAgent = await readNewestFixes(prisma, { organizationId: auth.orgId, agentIds: agents.map((agent) => agent.id), take: MOVEMENT_FIXES })
   const generatedAt = new Date()
   const lastBreakEndByWorkday = await readMtmLastBreakEnds({
     organizationId: auth.orgId,
     workdays: agents.map((agent) => agent.workdays?.[0]),
   })
-  const locations = agents.map(({ locations: agentLocations, latestLocation, workdays, ...agent }) => {
+  const locations = agents.map(({ latestLocation, workdays, ...agent }) => {
+    // The agent's id stays out: a point goes to the phone as it always has.
+    const agentLocations: LocationEvidence[] = (fixesByAgent.get(agent.id) ?? []).map(({ agentId: _agentId, ...fix }) => fix)
     const rawLatestLocation = agentLocations[0] ?? null
     // During a rolling server upgrade an older process can still append raw
     // v1 GPS without the projection update. Choose the newest read-only
