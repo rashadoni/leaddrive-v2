@@ -408,7 +408,7 @@ export default {
       {
         ready: tid("opening-state"),
         voice: v("Sonra borclar. Qaimə əlavə edirik, təchizatçını seçirik, invoysun nömrəsini və məbləği yazırıq: iki min dörd yüz. Bu, manat deyil, dollardır, ona görə adın altında dollar işarəsini basırıq.",
-          "Потом долги. Добавляем накладную, выбираем поставщика, пишем номер инвойса и сумму: две тысячи четыреста. Это не манаты, а доллары, поэтому под именем нажимаем значок доллара.",
+          "Потом долги. Добавляем накладную, находим поставщика по названию и выбираем его. Дальше пишем то, что стоит в инвойсе: его номер и сумму, которую ещё осталось заплатить, две тысячи четыреста. Это не манаты, а доллары, поэтому под именем нажимаем значок доллара.",
           "Then the debts. We add an invoice, find the supplier by name and choose it, then type what stands on the invoice: its number and the sum we still owe, two thousand four hundred. These are dollars, not manats, so we press the dollar sign under the name."),
         do: async (p, l, h) => {
           await press(p, h, tid("opening-back")); await waitFor(p, tid("open-suppliers")); await press(p, h, tid("open-suppliers")); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
