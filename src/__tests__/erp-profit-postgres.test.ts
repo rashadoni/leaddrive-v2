@@ -201,7 +201,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([await operationOf(x, "2026-10"), await balance(x, "601.01.1", "2026-10-31"), await balance(x, "701.01", "2026-10-31")]).toEqual([undefined, "-1200.00", "600.00"])
     // What was earned is told all the same; the tax is not.
     const seen = await view(x, "2026-10")
-    expect([seen.settings, seen.tax, seen.ladder.sold, seen.ladder.cost, seen.ladder.profit, seen.mayBeginFrom[0]]).toEqual([null, null, "1200.00", "600.00", "600.00", "2026-10"])
+    expect([seen.settings, seen.tax, seen.ladder.sold, seen.ladder.cost, seen.ladder.profit]).toEqual([null, null, "1200.00", "600.00", "600.00"])
+    // The first offered is this year's first month with books, by the company's day; the months before it stay to be chosen (the books begin in October 2026).
+    const year = new Date(Date.now() + 4 * 3_600_000).getUTCFullYear()
+    expect([seen.mayBeginFrom[0], seen.mayBeginFrom.includes("2026-10")]).toEqual([year === 2026 ? "2026-10" : `${year}-01`, true])
     // A month before the books, one that has not come and a second beginning are refused; so is another person than the chief accountant.
     expect(code(await say(x, { action: "begin", month: "2026-09", rate: "20", retained: "342" }))).toEqual([400, "PROFIT_MONTH"])
     expect(code(await say(x, { action: "begin", month: "2096-01", rate: "20", retained: "342" }))).toEqual([400, "PROFIT_MONTH"])
