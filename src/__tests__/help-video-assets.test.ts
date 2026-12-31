@@ -187,7 +187,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
   it("the finance panel plays a customer's way in short and then every screen; the screens with an address play their own film", () => {
     // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы». Owner
     // 2026-12-29: «видео в этом разделе как бы повторяются… по функциям» — the supplier's way showed nothing of its own.
-    const path = ["finance", "finance-cycle-client", "invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-funds", "finance-e-qaime", "finance-e-qaime-install", "finance-forecast", "finance-what-if", "finance-letter", "finance-settings"]
+    const path = ["finance", "finance-cycle-client", "invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp", "finance-bills", "finance-payment-orders", "finance-bank", "finance-bank-many", "finance-expenses", "finance-funds", "finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-auto", "finance-forecast", "finance-what-if", "finance-letter", "finance-settings"]
     for (const locale of LOCALES) {
       const overview = getHelpVideoForPath("/finance", locale)!
       expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)
@@ -195,7 +195,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
     // Each of these opens with its own film, and the rest of the invoices' films stand beside it.
     for (const [at, slug] of Object.entries({ "/invoices/recurring": "finance-recurring", "/invoices/recurring/c-1": "finance-recurring", "/invoices/reconcile/act-1": "finance-reconcile", "/invoices/whatsapp": "finance-whatsapp" })) expect(getHelpVideoForPath(at, "az")?.slug, at).toBe(slug)
-    for (const [at, slugs] of Object.entries({ "/finance/e-qaime/send": ["finance-e-qaime-send"], "/invoices": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/whatsapp": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/reconcile/act-1": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/finance/funds": ["finance-funds"], "/finance/funds/new": ["finance-funds"], "/finance/e-qaime": ["finance-e-qaime", "finance-e-qaime-install"], "/finance/e-qaime/cmxqaime0001": ["finance-e-qaime", "finance-e-qaime-install"], "/finance/settings": ["finance-settings"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank", "finance-bank-many", "finance-expenses"] })) {
+    for (const [at, slugs] of Object.entries({ "/finance/e-qaime/send": ["finance-e-qaime-send"], "/invoices": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/whatsapp": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/invoices/reconcile/act-1": ["invoices", "finance-receivables", "finance-recurring", "finance-reconcile", "finance-whatsapp"], "/finance/funds": ["finance-funds"], "/finance/funds/new": ["finance-funds"], "/finance/e-qaime": ["finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-auto"], "/finance/e-qaime/cmxqaime0001": ["finance-e-qaime", "finance-e-qaime-install", "finance-e-qaime-auto"], "/finance/settings": ["finance-settings"], "/finance/pay": ["finance-bills", "finance-payment-orders"], "/finance/pay/bill-1": ["finance-bills", "finance-payment-orders"], "/finance/bank": ["finance-bank", "finance-bank-many", "finance-expenses"] })) {
       expect(getHelpVideoPlaylist(getHelpVideoForPath(at, "az")!, "az").map((film) => film.slug), at).toEqual(slugs)
     }
     expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Qısa icmal: hesabdan pula qədər")
@@ -510,10 +510,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261230-procurement-ask",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261231-e-qaime-auto",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261230-procurement-ask",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261231-e-qaime-auto",
     )
   })
 
