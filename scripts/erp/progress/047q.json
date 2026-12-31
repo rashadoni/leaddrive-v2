@@ -1,0 +1,15 @@
+{
+ "key": "047q",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/047q-opening-balances-in-currency",
+  "taken_at": "2026-12-31",
+  "history": [
+   {
+    "date": "2026-12-31",
+    "what": "take",
+    "branch": "erp/047q-opening-balances-in-currency"
+   }
+  ]
+ }
+}

@@ -13005,7 +13005,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a1f88bbfe2e0e80dedf18cb2f6e1bf9f6f5b14c0a7df912b5e6fe34bf74a4e99",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.11",
@@ -13016,7 +13016,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "70621e150fe03810a924c1c12eb5c75d90532980944c577814f01a69da1e7d96",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.12",
@@ -13027,7 +13027,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "05746fcf8464c04d4c8d563571008e66ffcfc1a8c6f26052b77c840a66b64f2d",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-13.13",
@@ -13038,7 +13038,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f6cbade8e34dea198365200b8c2efdef404bbbea0a081eed0fcf1e12d1d5e746",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "D-14.1",
