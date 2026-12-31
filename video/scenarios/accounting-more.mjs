@@ -369,4 +369,66 @@ export default {
       },
     ],
   },
+
+  // ── The balances in dollars (card 047q) ──────────────────────────────────
+  "accounting-opening-currency": {
+    route: "/accounting/settings/opening", title: v("Valyutada başlanğıc qalıqlar", "Остатки на начало в валюте", "Opening Balances in Currency"),
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: tid("opening-tiles"),
+        voice: v("Bankda dollarınız var, yaxud xarici təchizatçıya borclusunuz? Köhnə proqramdan keçəndə onları da buraya yazırıq. Əvvəlcə bankdakı pulu açırıq.",
+          "На счёте в банке лежат доллары, или вы должны поставщику за границей? При переходе с прежней программы это тоже записывают здесь. Сначала открываем деньги в банке.",
+          "Do you have dollars in the bank, or owe a supplier abroad? When you move from the previous program, that is written here too. First we open the money in the bank."),
+        do: async (p, l, h) => { await show(p, h, tid("open-suppliers")); await h.holdUntil(0.5); await show(p, h, tid("open-money")); await h.holdUntil(0.92); await press(p, h, tid("open-money")); },
+      },
+      {
+        ready: tid("currency-sums"),
+        voice: v("Dollar hesabının iki xanası var. Birinciyə hesabda neçə dollar olduğunu yazırıq: beş min. İkincini proqram özü doldurur: həmin günün məzənnəsi ilə bu, səkkiz min beş yüz manatdır.",
+          "У долларового счёта две ячейки. В первую пишем, сколько на счёте долларов: пять тысяч. Вторую программа заполняет сама: по курсу того дня это восемь тысяч пятьсот манатов.",
+          "The dollar account has two boxes. In the first we type how many dollars are on it: five thousand. The program fills in the second by itself: at the rate of that day it is eight thousand five hundred manats."),
+        do: async (p, l, h) => { await h.holdUntil(0.12); await type(p, h, tid("currency-amount"), "5000", 0.5); await h.holdUntil(0.6); await show(p, h, tid("manats-amount")); await h.holdUntil(0.96); },
+      },
+      {
+        voice: v("Köhnə proqramda manatla başqa məbləğ dura bilər. Onda onu yazın: məsələn, səkkiz min dörd yüz əlli. Aşağıda fərqin nə qədər olduğu dərhal görünür. Heç nəyi düzəltmək lazım deyil: ay bağlananda proqram onu özü məzənnə fərqinə yazacaq.",
+          "В прежней программе сумма в манатах может быть другой. Тогда впишите её: например, восемь тысяч четыреста пятьдесят. Ниже сразу видно, какая получилась разница. Исправлять ничего не нужно: при закрытии месяца программа сама запишет её в курсовую разницу.",
+          "The previous program may show another sum in manats. Then type that one: for example, eight thousand four hundred fifty. Below you see at once what the difference is. There is nothing to correct: when the month is closed, the program writes it off as an exchange difference by itself."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await type(p, h, tid("manats-amount"), "8450", 0.42); await h.holdUntil(0.5); await show(p, h, tid("rate-difference")); await h.holdUntil(0.95); },
+      },
+      {
+        voice: v("Yanda sürüngəc var. Onu çəkin və baxın: məzənnə dəyişsə, pulunuz manatla nə qədər artar və ya azalar. Bu, yalnız baxmaq üçündür, heç nə yazılmır. İndi isə «Qalıqları yaz» basırıq.",
+          "Рядом есть ползунок. Потяните его и посмотрите: если курс изменится, на сколько ваших денег в манатах станет больше или меньше. Это только посмотреть, ничего не записывается. А теперь нажимаем «Записать остатки».",
+          "Beside it there is a slider. Pull it and see how much more or less your money would be in manats if the rate changed. It is only to look, nothing is written. And now we press Write the balances."),
+        do: async (p, l, h) => {
+          await show(p, h, tid("change-range")); await h.holdUntil(0.24);
+          for (const [value, until] of [["3", 0.32], ["7", 0.4], ["-4", 0.52], ["0", 0.62]]) { await p.locator(tid("change-range")).fill(value).catch(() => missing("change-range")); await h.holdUntil(until); }
+          await h.holdUntil(0.84); await press(p, h, tid("opening-post")); await waitFor(p, tid("opening-state"));
+        },
+      },
+      {
+        ready: tid("opening-state"),
+        voice: v("Sonra borclar. Qaimə əlavə edirik, təchizatçını seçirik, invoysun nömrəsini və məbləği yazırıq: iki min dörd yüz. Bu, manat deyil, dollardır, ona görə adın altında dollar işarəsini basırıq.",
+          "Потом долги. Добавляем накладную, выбираем поставщика, пишем номер инвойса и сумму: две тысячи четыреста. Это не манаты, а доллары, поэтому под именем нажимаем значок доллара.",
+          "Then the debts. We add an invoice, choose the supplier, type the invoice number and the sum: two thousand four hundred. These are dollars, not manats, so we press the dollar sign under the name."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("opening-back")); await waitFor(p, tid("open-suppliers")); await press(p, h, tid("open-suppliers")); await waitFor(p, tid("add-debt")); await press(p, h, tid("add-debt"));
+          await type(p, h, tid("document-counterparty"), "Anadolu", 0.42); await waitFor(p, tid("counterparty-results"), 5000); await press(p, h, `${tid("counterparty-results")} :text('Anadolu Makina') >> nth=0`);
+          await type(p, h, tid("debt-number"), "AM-207", 0.6); await type(p, h, tid("debt-amount"), "2400", 0.74); await h.holdUntil(0.88); await press(p, h, tid("debt-currency-USD"));
+        },
+      },
+      {
+        ready: tid("manats-amount"),
+        voice: v("ƏDV xanası yox oldu: idxalın ƏDV-si gömrükdə ödənilir, təchizatçının borcunda yoxdur. Manatla məbləğ yenə məzənnə ilə özü durdu. Bu təchizatçı ilə dollarda müqavilə hələ yoxdursa, proqram onu özü yaradır. Yazırıq.",
+          "Ячейка с НДС исчезла: НДС за импорт платят на таможне, в долге поставщику его нет. Сумма в манатах снова встала по курсу сама. Если договора в долларах с этим поставщиком ещё нет, программа создаст его сама. Записываем.",
+          "The VAT box is gone: VAT on imports is paid at the customs, the supplier's debt has none. The sum in manats has again been filled in at the rate. If there is no contract in dollars with this supplier yet, the program makes one by itself. We write it."),
+        do: async (p, l, h) => { await h.holdUntil(0.14); await show(p, h, tid("next-currency")); await h.holdUntil(0.4); await show(p, h, tid("manats-amount")); await h.holdUntil(0.82); await press(p, h, tid("debt-done")); await press(p, h, tid("opening-post")); await waitFor(p, tid("opening-state")); },
+      },
+      {
+        voice: v("Hazırdır. Bundan sonra «Valyuta» səhifəsində hər şey bir yerdədir: neçə dollarınız var və kimə neçə dollar borclusunuz. Borcu elə buradan, dollarla ödəyirsiniz.",
+          "Готово. Дальше всё собрано на странице «Валюта»: сколько у вас долларов и кому сколько долларов вы должны. Отсюда же долг и платят, долларами.",
+          "Done. From now on everything is together on the Currency page: how many dollars you have and how many you owe to whom. You pay the debt from here too, in dollars."),
+        do: async (p, l, h) => { await go(p, "/accounting/currency", tid("currency-money")); await h.holdUntil(0.34); await show(p, h, tid("currency-money")); await h.holdUntil(0.6); await show(p, h, tid("currency-debts")); await h.holdUntil(0.96); },
+      },
+    ],
+  },
 };
