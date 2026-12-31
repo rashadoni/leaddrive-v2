@@ -383,6 +383,40 @@ pgDescribe("GPS recorded during a break on a real Postgres", () => {
     expect(byAgent[late.agentId]).toBeNull()
   })
 
+  // The live map read every point of a month for the five it needs (2026-12-31, newest-fixes.ts). The points are the same ones
+  // a relation with `take` gave — newest first, only those a marker may be drawn from — and the database reads no others.
+  it("reads the newest fixes of each employee, the ones the relation gave, and no more", async () => {
+    const { readNewestFixes } = await import("@/lib/mtm/newest-fixes")
+    const { liveMapAdmissibleLocationWhere } = await import("@/lib/mtm/live-location")
+    const { runWithTenant } = await import("@/lib/rls-context")
+    const [busy, vague, silent] = [await agentWithDay(null), await agentWithDay(null), await agentWithDay(null)]
+    const agentIds = [busy.agentId, vague.agentId, silent.agentId]
+    const point = (agentId: string, minute: number, more: Record<string, unknown> = {}) =>
+      ({ organizationId: ORG, agentId, latitude: 40 + minute / 10_000, longitude: 49.8, accuracy: 8, speed: 1.5, heading: 90, battery: 70, isMoving: minute % 2 === 0, recordedAt: at(minute), ...more })
+    await bypass(() => prisma.mtmAgentLocation.createMany({ data: [
+      ...Array.from({ length: 40 }, (_, i) => point(busy.agentId, i)),
+      // Not a position: too vague, off the globe. No accuracy at all is one.
+      point(vague.agentId, 30, { accuracy: 900 }), point(vague.agentId, 29, { latitude: 95 }), point(vague.agentId, 28, { accuracy: null, speed: null, heading: null, battery: null }), point(vague.agentId, 27),
+    ] }))
+
+    for (const [take, maxAccuracyMeters] of [[5, 100], [12, undefined]] as const) {
+      const related: Array<{ id: string; locations: object[] }> = await bypass(() => prisma.mtmAgent.findMany({
+        where: { id: { in: agentIds } },
+        select: { id: true, locations: {
+          ...(maxAccuracyMeters ? { where: liveMapAdmissibleLocationWhere(maxAccuracyMeters) } : {}), take, orderBy: { recordedAt: "desc" },
+          select: { agentId: true, latitude: true, longitude: true, accuracy: true, speed: true, heading: true, battery: true, isMoving: true, recordedAt: true },
+        } },
+      }))
+      const read = await runWithTenant(ORG, () => readNewestFixes(prisma, { organizationId: ORG, agentIds, take, maxAccuracyMeters }))
+      for (const { id, locations } of related) expect(read.get(id) ?? [], `${id}, ${take}`).toEqual(locations)
+      expect(read.get(busy.agentId)).toHaveLength(take)
+      expect(read.has(silent.agentId)).toBe(false)
+    }
+    expect((await runWithTenant(ORG, () => readNewestFixes(prisma, { organizationId: ORG, agentIds, take: 5, maxAccuracyMeters: 100 }))).get(vague.agentId)?.map((fix) => fix.recordedAt)).toEqual([at(28), at(27)])
+    // Named under another organization, an employee has no points.
+    expect((await bypass(() => readNewestFixes(prisma, { organizationId: "another-organization", agentIds, take: 5 }))).size).toBe(0)
+  })
+
   // Back from a short break the phone has not sent a fix yet, and the newest
   // stored point — fresh by the clock — is the one he left before it. The
   // roster reads the shift's journal for it (live-break-ends.ts) and calls
