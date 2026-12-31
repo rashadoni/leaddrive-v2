@@ -40,6 +40,16 @@ import {
   parseProbe,
   probeProgram,
 } from './host-health-watch.mjs';
+import {
+  DANGEROUS_PORTS,
+  DOORS_PROGRAM,
+  OPEN_PORTS,
+  assessDoors,
+  knockPorts,
+  openAddresses,
+  publicPort,
+  unexpectedListeners,
+} from './open-doors.mjs';
 import { decide } from './watch-delivery.mjs';
 
 const HOUR = 3600_000;
@@ -682,4 +692,138 @@ test('a check that stopped hearing from Meta is said, by production clock', () =
   assert.equal(stale.length, 1);
   assert.equal(stale[0].critical, false);
   assert.match(stale[0].text, new RegExp(`${WHATSAPP_KEYS_STALE_HOURS + 2} ч`));
+});
+
+// ---- Ports and files that must stay shut (open-doors.mjs) ----
+
+const NOTHING_OPEN = { answering: new Set(), addresses: { open: [], answered: 3, asked: 3 }, pastCloudflare: false };
+const PROD_LISTENERS = [
+  '0.0.0.0:22 sshd', '[::]:22 sshd', '0.0.0.0:80 nginx', '0.0.0.0:443 nginx', '0.0.0.0:5061 asterisk',
+  '127.0.0.1:3001 next-server', '127.0.0.1:5432 postgres', '[::1]:6379 redis-server', '127.0.0.53%lo:53 systemd-resolve',
+];
+const listening = (lines, firewall = 'on') => parseProbe([
+  ...lines.map((line) => `listen=${line.split(' ')[0]} by=${line.split(' ')[1] ?? ''}`), `firewall=${firewall}`,
+].join('\n'));
+
+test('production as it stands is silence: four public ports, the rest on loopback', () => {
+  assert.deepEqual(assessDoors(listening(PROD_LISTENERS), NOTHING_OPEN), []);
+});
+
+test('a port open to the internet is an alarm that names it', () => {
+  const [problem, ...rest] = assessDoors(listening([...PROD_LISTENERS, '0.0.0.0:5432 postgres']), { ...NOTHING_OPEN, answering: new Set([5432]) });
+  assert.deepEqual(rest, []);
+  assert.equal(problem.critical, true);
+  assert.match(problem.text, /порт 5432 \(база данных, postgres\) открыт для всего интернета/);
+});
+
+test('a port nobody listed is found because the server says what it listens on', () => {
+  const probe = listening([...PROD_LISTENERS, '*:7654 node']);
+  assert.deepEqual([...unexpectedListeners(probe)], [[7654, 'node']]);
+  const [held] = assessDoors(probe, NOTHING_OPEN);
+  assert.equal(held.critical, false, 'the firewall still holds it: a warning');
+  assert.match(held.text, /порт 7654 \(node\).*только фаервол/);
+  const [blind] = assessDoors(probe, { ...NOTHING_OPEN, answering: null });
+  assert.match(blind.text, /снаружи не удалось/);
+});
+
+test('a port that answers is an alarm even when production is silent over ssh', () => {
+  const [problem] = assessDoors(null, { ...NOTHING_OPEN, answering: new Set([6379]) });
+  assert.equal(problem.critical, true);
+  assert.match(problem.text, /6379 \(Redis\)/);
+});
+
+test('loopback and private addresses are not public, every address is', () => {
+  for (const shut of ['127.0.0.1:5432', '[::1]:5432', '127.0.0.54:53', '10.88.0.26:5432', '172.17.0.1:80', '192.168.1.2:80', '[fe80::1%eth0]:80', '[::ffff:127.0.0.1]:80']) {
+    assert.equal(publicPort(shut), null, shut);
+  }
+  for (const open of ['0.0.0.0:5432', '*:5432', '[::]:5432', '13.140.132.245:5432', '172.32.0.1:5432', '[2a02::1]:5432']) {
+    assert.equal(publicPort(open), 5432, open);
+  }
+});
+
+test('a firewall that is off is an alarm, and one that cannot be read is said', () => {
+  assert.equal(assessDoors(listening(PROD_LISTENERS, 'off'), NOTHING_OPEN)[0].critical, true);
+  assert.equal(assessDoors(listening(PROD_LISTENERS, 'unknown'), NOTHING_OPEN)[0].critical, false);
+  assert.match(assessDoors(listening([]), NOTHING_OPEN)[0].text, /не сказал, какие порты/);
+});
+
+test('the program sees a listener of a real system, and only one that is public', async () => {
+  const open = createServer(() => {}), shut = createServer(() => {});
+  await new Promise((resolve) => open.listen(0, '0.0.0.0', resolve));
+  await new Promise((resolve) => shut.listen(0, '127.0.0.1', resolve));
+  try {
+    const probe = parseProbe(execFileSync('bash', ['-c', DOORS_PROGRAM.join('\n')], { encoding: 'utf8' }));
+    const seen = unexpectedListeners(probe);
+    assert.ok(seen.has(open.address().port), 'the public listener is seen');
+    assert.match(seen.get(open.address().port), /node|MainThread/);
+    assert.ok(probe.listeners.some(({ listen }) => listen === `127.0.0.1:${shut.address().port}`));
+    assert.ok(!seen.has(shut.address().port), 'the loopback one is not');
+    assert.ok(['on', 'off', 'unknown'].includes(probe.firewall));
+  } finally {
+    open.close();
+    shut.close();
+  }
+});
+
+test('knocking tells an open port from a shut one, and claims nothing when it is blind', async () => {
+  const open = createServer(() => {}), gone = createServer(() => {});
+  await new Promise((resolve) => open.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => gone.listen(0, '127.0.0.1', resolve));
+  const port = open.address().port, shut = gone.address().port;
+  await new Promise((resolve) => gone.close(resolve));
+  try {
+    assert.deepEqual(await knockPorts('127.0.0.1', [port, shut], { control: port, timeoutMs: 1_000 }), new Set([port]));
+    assert.equal(await knockPorts('127.0.0.1', [port], { control: shut, timeoutMs: 1_000 }), null);
+  } finally {
+    open.close();
+  }
+});
+
+test('a closed file is judged by what comes back, and its contents are never told', async () => {
+  let sent = 0;
+  const answers = {
+    '/.env': [200, 'text/plain', 'NEXTAUTH_SECRET=do-not-print-me\n'],
+    '/page': [200, 'text/plain', '\n<!DOCTYPE html><html><body>Not found</body></html>'],
+    '/refused': [403, 'text/plain', 'NEXTAUTH_SECRET=x'],
+    '/empty': [200, 'text/plain', ''],
+    '/list/': [200, 'text/html', '<html>\n<head><title>Index of /list/</title></head></html>'],
+    '/api': [200, 'application/json', '{"success":true,"data":[]}'],
+  };
+  const site = await serve((request, response) => {
+    if (request.url === '/signin') { response.writeHead(307, { location: '/page' }); response.end(); return; }
+    if (request.url === '/dump.sql') {
+      response.writeHead(200);
+      const more = () => { while (!response.destroyed && sent < 500_000_000 && response.write('-- dump\n'.repeat(8_192))) sent += 65_536; };
+      response.on('drain', more);
+      more();
+      return;
+    }
+    const [status, type, body] = answers[request.url];
+    response.writeHead(status, { 'content-type': type });
+    response.end(body);
+  });
+  try {
+    const urls = ['/.env', '/page', '/refused', '/empty', '/list/', '/api', '/signin', '/dump.sql'].map((address) => site.base + address);
+    const addresses = await openAddresses([...urls, 'http://127.0.0.1:1/.env'], { timeoutMs: 3_000 });
+    assert.deepEqual(addresses.open, ['/.env', '/list/', '/api', '/dump.sql'].map((address) => site.base + address));
+    assert.equal(addresses.answered, 8, 'an address that does not answer is not counted as looked at');
+    assert.ok(sent < 50_000_000, 'only the beginning of a dump is read');
+    const [problem] = assessDoors(null, { ...NOTHING_OPEN, addresses });
+    assert.equal(problem.critical, true);
+    assert.match(problem.text, /\.env/);
+    assert.doesNotMatch(problem.text, /do-not-print-me/);
+  } finally {
+    await site.close();
+  }
+});
+
+test('the site answering by the address of the server is a warning', () => {
+  const [problem] = assessDoors(listening(PROD_LISTENERS), { ...NOTHING_OPEN, pastCloudflare: true });
+  assert.equal(problem.critical, false);
+  assert.match(problem.text, /мимо Cloudflare/);
+});
+
+test('no port is both expected and dangerous, and the installer ships the module', () => {
+  for (const port of DANGEROUS_PORTS.keys()) assert.ok(!OPEN_PORTS.has(port), String(port));
+  assert.match(readFileSync('scripts/backup/install-host-watch.sh', 'utf8'), /open-doors\.mjs" "\$dest\/open-doors\.mjs"/);
 });

@@ -552,6 +552,10 @@ from current main before staging» (`booking_artifact_admission=BLOCKED`), не
   (`backup_runtime_directory`, стережёт `server-deploy-runtime-backup.test.ts`).
 - **Ключи WhatsApp** (2026-12-22): сторож читает из базы прода, сколько ключей Meta перестала принимать
   (`assessWhatsAppKeys`; пишет их туда ежечасная проверка самой CRM — раздел «Ключ WhatsApp и шаблоны подписи»).
+- **Порты и закрытые файлы — `scripts/backup/open-doors.mjs`** (2026-12-31, владелец: «Поставить сторожа»; сеть при этом не
+  трогали). Стучится снаружи в опасные порты и во всё, что сам сервер слушает не на loopback, читает `.env`, `.git`, дампы и API без
+  входа на своих сайтах, спрашивает, включён ли фаервол и не отвечает ли сайт мимо Cloudflare. **Открываешь новый порт намеренно —
+  в `OPEN_PORTS` тем же PR**, новый секретный файл — в `CLOSED_ADDRESSES`. О файле судит тело ответа, а не код. UDP не смотрит.
 - **Новое условие, без которого прод нельзя считать здоровым, — в
   `WATCHED_JOBS` / `assessPage` / `assessDisks`**, и с тестом в
   `scripts/backup/host-health-contract.test.mjs` (гейт в `static-checks`).
@@ -4821,7 +4825,7 @@ kimi açıq qalmasın»; на проде 9 дней агента из 11 не з
 - **Новый блок `server` — с `include snippets/leaddrive-cloudflare-edge-guard.conf;`**, иначе он и есть обход. Новый путь для того, кто
   ходит мимо Cloudflare, — в `map` того же файла. Список сетей Cloudflare — тот же, что в `src/lib/request-ip.ts`.
 - **Свой домен клиента обязан идти через Cloudflare** (на 2026-12-13 ни один не направлен на прод).
-- Не сделано: подпись запросов Cloudflare (Authenticated Origin Pulls) и сторож, который скажет, что правило снято.
+- Не сделано: подпись запросов Cloudflare (Authenticated Origin Pulls). Что правило снято, скажет сторож прода (`open-doors.mjs`).
 - Стережёт `nginx-cloudflare-edge.test.ts`.
 
 ## Учётку администратора платформы не правит компания — `src/lib/platform-admin-protection.ts` (2026-12-13)
