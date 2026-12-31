@@ -50,6 +50,8 @@ export interface TaskListFilters {
   /** Tasks about one record — both or neither (the inbox panel's reminder card, 2026-11-15). */
   relatedType?: string
   relatedId?: string
+  /** One task of the list, under all its other filters and access rules (one-task-refresh.ts). */
+  taskId?: string
 }
 
 const dayParam = (value: string | null): Date | undefined =>
@@ -92,6 +94,7 @@ export function parseTaskListFilters(sp: URLSearchParams): TaskListFilters {
     teamId: sp.get("teamId") || "",
     relatedType: sp.get("relatedType") || "",
     relatedId: sp.get("relatedId") || "",
+    taskId: sp.get("taskId") || "",
   }
 }
 
@@ -139,6 +142,7 @@ export async function buildTaskListWhere(
       ],
     })
   }
+  if (f.taskId) and.push({ id: f.taskId })
   // «Mənim işlərim» narrows like search: AND-ed, so the access rules below
   // still decide what may be seen at all.
   if (f.mine) and.push(myBoardTasksWhere(userId, false))

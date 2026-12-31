@@ -31,6 +31,7 @@ import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 import { TaskSelectionBar } from "@/components/boards/task-selection-bar"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { fetchAllFolderTasks } from "@/lib/tasks/fetch-board-tasks"
+import { fetchTaskOfList, listReads, mayHaveMadeAnother, putTask } from "@/lib/tasks/one-task-refresh"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
 import { useTaskInAddress } from "@/lib/tasks/task-in-address"
 import { liveBoardsAnd } from "@/lib/tasks/board-archive"
@@ -127,10 +128,14 @@ export function DepartmentBoardView({ division, canManage = false, onChanged = (
   // undo an edit made after it began (CLAUDE.md, «Чтение списка отвечает за
   // момент своего НАЧАЛА»).
   const reads = useRef(0)
+  const single = useRef(listReads<DeptTask>())
+  const onScreen = useRef({ tasks, total })
+  useEffect(() => { onScreen.current = { tasks, total } }, [tasks, total])
   const loadTasks = useCallback(async (quiet = false) => {
     // Don't fetch/clear until sections have resolved (avoids an empty-state flash).
     if (sectionsLoading) return
     const read = ++reads.current
+    const began = single.current.begin()
     if (!quiet) setLoading(true)
     try {
       const ids = activeSectionIds
@@ -138,7 +143,7 @@ export function DepartmentBoardView({ division, canManage = false, onChanged = (
       if (!capped) {
         const all = await fetchAllFolderTasks<DeptTask>(ids)
         if (read !== reads.current) return
-        setTasks(all)
+        setTasks(single.current.whole(began, all))
         setTotal(all.length)
         return
       }
@@ -146,7 +151,7 @@ export function DepartmentBoardView({ division, canManage = false, onChanged = (
       if (res.ok && read === reads.current) {
         const j = await res.json()
         if (read !== reads.current) return
-        setTasks((j?.data?.tasks ?? []) as DeptTask[])
+        setTasks(single.current.whole(began, (j?.data?.tasks ?? []) as DeptTask[]))
         setTotal(typeof j?.data?.total === "number" ? j.data.total : (j?.data?.tasks?.length ?? 0))
       }
     } catch {
@@ -156,6 +161,18 @@ export function DepartmentBoardView({ division, canManage = false, onChanged = (
     }
   }, [activeSectionIds, sectionsLoading, capped])
   useEffect(() => { loadTasks() }, [loadTasks])
+  // The card changed one task: that one is read again, not the folder (one-task-refresh.ts).
+  const refreshTask = useCallback(async (id: string) => {
+    if (!activeSectionIds.length) return
+    const scope = `divisionIds=${encodeURIComponent(activeSectionIds.join(","))}`
+    const answer = await single.current.one(id, () => fetchTaskOfList<DeptTask>(scope, id))
+    if (!answer) return
+    const { tasks: shown, total: all } = onScreen.current
+    // A board cut at TASK_CAP cannot say which task comes in for one that left.
+    if (all > shown.length || mayHaveMadeAnother(shown.find((x) => x.id === id), answer.task)) { await loadTasks(true); return }
+    setTasks((ts) => putTask(ts, id, answer.task))
+    setTotal(putTask(shown, id, answer.task).length)
+  }, [activeSectionIds, loadTasks])
 
   // ── The list: the same table as a board's «Siyahı», across the sections ──
   const [listSelected, setListSelected] = useState<Set<string>>(new Set())
@@ -398,9 +415,9 @@ export function DepartmentBoardView({ division, canManage = false, onChanged = (
         <TaskPanel
           taskId={openTaskId}
           canEdit
-          onClose={() => { setOpenTaskId(null); loadTasks(true) }}
-          onMutated={() => loadTasks(true)}
-          onOpenTask={(id) => setOpenTaskId(id)}
+          onClose={() => { setOpenTaskId(null); refreshTask(openTaskId).catch(() => {}) }}
+          onMutated={() => { refreshTask(openTaskId).catch(() => {}) }}
+          onOpenTask={(id) => { refreshTask(id).catch(() => {}); setOpenTaskId(id) }}
         />
       )}
     </div>
