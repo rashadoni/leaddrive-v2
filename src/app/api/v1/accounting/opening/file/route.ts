@@ -14,12 +14,12 @@ export const GET = withRlsAuth("accounting", "write", () => answer(async () => n
 
 /** The filled table read into rows for the screen: nothing is written, the file is not kept. */
 export const POST = withRlsAuth("accounting", "write", (req, { orgId }) => answer(async () => {
-  const file = (await req.formData().catch(() => null))?.get("file")
+  const form = await req.formData().catch(() => null), file = form?.get("file")
   if (!(file instanceof File)) return refuse("INVALID", 400)
   if (file.size > MAX_BYTES) return refuse("FILE_TOO_BIG", 413, { maxBytes: MAX_BYTES })
   try {
     const table = await readTable(DEBT_TABLE, file.name, Buffer.from(await file.arrayBuffer()))
-    return ok({ ...(await readDebtFile(orgId, table.rows)), ignored: table.ignored })
+    return ok({ ...(await readDebtFile(orgId, table.rows, form?.get("section") === "customers" ? "customers" : "suppliers")), ignored: table.ignored })
   } catch (error) {
     if (error instanceof FileRefusal) return refuse(error.code, 400, error.more)
     throw error

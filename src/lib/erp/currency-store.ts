@@ -17,6 +17,7 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { factOf, NO_MONEY, type MoneyLines } from "@/lib/erp/money-books"
+import { SETTLEMENT_KIND } from "@/lib/erp/documents"
 import { cashItemOf } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { COUNTER_ACCOUNT, repayByLine, type RepayWay, type Standing } from "@/lib/erp/payments"
@@ -192,9 +193,9 @@ export async function readCurrencyPayment(orgId: string, id: string): Promise<Cu
     prisma.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } }) as Promise<LineRow[]>,
     prisma.$queryRaw`
       SELECT s."settlementDocumentId" AS "documentId", s."debtKind", ABS(SUM(s."currencyAmount"))::text AS "currencyAmount", (SELECT COALESCE(SUM(f."amount"), 0)::text FROM "erp_facts" f WHERE f."organizationId" = ${orgId} AND f."documentId" = ${id} AND f."settlementDocumentId" = s."settlementDocumentId"
-             AND f."kind" = CASE s."debtKind" WHEN 'debt' THEN 'payment.supplier' ELSE 'payment.supplierAdvance' END) AS "amount", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date"
+             AND f."kind" = CASE s."debtKind" WHEN 'debt' THEN 'payment.supplier' ELSE 'payment.supplierAdvance' END) AS "amount", CASE WHEN d."kind" = ${SETTLEMENT_KIND} AND d."paperNumber" <> '' THEN d."paperNumber" ELSE d."number" END AS "number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date"
         FROM "erp_settlements" s JOIN "erp_documents" d ON d."organizationId" = s."organizationId" AND d."id" = s."settlementDocumentId"
-       WHERE s."organizationId" = ${orgId} AND s."documentId" = ${id} GROUP BY 1, 2, d."number", d."date" HAVING SUM(s."currencyAmount") <> 0 ORDER BY d."date", d."number"` as Promise<{ documentId: string; debtKind: "debt" | "advance"; currencyAmount: string; amount: string; number: string; date: string }[]>,
+       WHERE s."organizationId" = ${orgId} AND s."documentId" = ${id} GROUP BY 1, 2, d."kind", d."paperNumber", d."number", d."date" HAVING SUM(s."currencyAmount") <> 0 ORDER BY d."date", d."number"` as Promise<{ documentId: string; debtKind: "debt" | "advance"; currencyAmount: string; amount: string; number: string; date: string }[]>,
     prisma.$queryRaw`SELECT "kind", SUM("amount")::text AS "amount" FROM "erp_facts" WHERE "organizationId" = ${orgId} AND "documentId" = ${id} AND ("kind" LIKE 'rate.%' OR "kind" IN ('exchange.gain', 'exchange.loss')) GROUP BY 1` as Promise<{ kind: string; amount: string }[]>,
   ])
   const contracts = await readContracts(orgId, { ids: rows.map((row) => row.contractId) })
@@ -239,14 +240,14 @@ export async function readCurrencyPlace(orgId: string, asked: { legalEntityId?: 
 async function shownDebts(orgId: string, debts: readonly HeldDebt[], contracts: readonly { id: string; name: string }[], rates: ReadonlyMap<string, string> | null): Promise<CurrencyDebt[]> {
   const open = debts.filter((one) => !isZero(one.currencyAmount))
   if (!open.length) return []
-  const [papers, parties]: [{ id: string; kind: string; number: string; dueDate: Date | null }[], { id: string; name: string }[]] = await Promise.all([
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: open.map((one) => one.documentId) } }, select: { id: true, kind: true, number: true, dueDate: true } }),
+  const [papers, parties]: [{ id: string; kind: string; number: string; paperNumber: string; dueDate: Date | null }[], { id: string; name: string }[]] = await Promise.all([
+    prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: open.map((one) => one.documentId) } }, select: { id: true, kind: true, number: true, paperNumber: true, dueDate: true } }),
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: open.map((one) => one.counterpartyId) } }, select: { id: true, name: true } }),
   ])
   return open.map((one) => {
     const paper = papers.find((other) => other.id === one.documentId), amount = money(one.amount), currencyAmount = money(one.currencyAmount), rate = rates?.get(one.currency)
     return {
-      documentId: one.documentId, kind: paper?.kind ?? "", number: paper?.number ?? "", date: one.date.slice(0, 19), dueDate: paper?.dueDate ? paper.dueDate.toISOString().slice(0, 10) : null, counterpartyId: one.counterpartyId,
+      documentId: one.documentId, kind: paper?.kind ?? "", /** What was owed before the books is known by its own number (card 042). */ number: (paper?.kind === SETTLEMENT_KIND && paper.paperNumber) || (paper?.number ?? ""), date: one.date.slice(0, 19), dueDate: paper?.dueDate ? paper.dueDate.toISOString().slice(0, 10) : null, counterpartyId: one.counterpartyId,
       counterpartyName: parties.find((other) => other.id === one.counterpartyId)?.name ?? "", contractId: one.contractId, contractName: contracts.find((other) => other.id === one.contractId)?.name ?? "", debtKind: one.debtKind,
       currency: one.currency, currencyAmount, amount, today: rate ? inManats(currencyAmount, rate) : amount,
     }

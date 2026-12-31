@@ -2,13 +2,14 @@
 /**
  * What the later films of «Mühasibat» need beyond the books of «Nümunə Ticarət MMC» (video/scenarios/accounting-more.mjs).
  *
- *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|novat|accountable|abroad|forms
+ *   FILM_SEED_PASSWORD=<password> node scripts/help-video/accounting-more-film-seed.mjs <http://localhost:port> assets|novat|accountable|abroad|dollars|forms
  *
  * Run after `accounting-film-seed.mjs`, on the same stand and before its database is saved:
  *   assets      — after `begin`: a van, a coffee mill, laptops and shelves that were there before the books, and a roaster that has just come by an invoice.
  *   novat       — after `begin`: a receipt and a sale begun and not posted, so that both forms offer whom they are with; nothing is in the books yet.
  *   accountable — after `books`: the driver holds money from the cash desk, the manager has spent more than she was given.
  *   abroad      — after `books`: an account in euros, a supplier abroad, his coffee and what is owed for it; the rates are written, a stand asks no bank.
+ *   dollars     — after `begin`: the day of the balances, an account in dollars and the rate of that day; a supplier abroad who has no contract yet.
  *   forms       — after `books`: the ban on changes is taken away, so that the share capital is written on the day of the first balances.
  *
  * Everybody is made up. Everything goes through the application's own API. Local stands only.
@@ -16,7 +17,7 @@
 const [base = "", stage = ""] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
 if (!/^http:\/\/localhost:\d+$/.test(base)) throw new Error("the stand's address: http://localhost:<port>");
-if (!["assets", "novat", "accountable", "abroad", "forms"].includes(stage)) throw new Error("assets, novat, accountable, abroad or forms");
+if (!["assets", "novat", "accountable", "abroad", "dollars", "forms"].includes(stage)) throw new Error("assets, novat, accountable, abroad, dollars or forms");
 
 const jar = new Map();
 async function send(path, { method = "GET", body, form } = {}) {
@@ -87,6 +88,13 @@ if (stage === "accountable") {
   await tell(nigar, day(7), { expenses: [{ spentOn: "office", name: "Kağız və qovluqlar", amount: "94.50", paper: "2206" }] });
   await give(elchin, "120", day(12), "Təmir");
   await tell(elchin, day(10), { expenses: [{ spentOn: "repair", name: "Qapının təmiri", amount: "120", paper: "318" }] });
+}
+
+if (stage === "dollars") {
+  await api("PUT", `${A}/opening`, { legalEntityId, openingOn: lastOf(1) });
+  await api("POST", `${A}/bank-accounts`, { legalEntityId, bankName: "Nümunə Bank ASC", accountNumber: "AZ66NUMN38060019787300938802", currency: "USD" });
+  for (const on of [lastOf(1), day(0)]) await api("PUT", `${A}/currency/rates`, { currency: "USD", day: on, rate: "1.7000" });
+  await api("POST", `${W}/counterparties`, { name: "Anadolu Makina A.Ş.", voen: "", phone: "" });
 }
 
 if (stage === "forms") await api("PUT", `${A}/ban`, { legalEntityId, section: "", scope: "all", until: null, reason: "Nizamnamə kapitalı yazılır" });

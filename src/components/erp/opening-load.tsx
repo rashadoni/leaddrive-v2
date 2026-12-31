@@ -40,12 +40,13 @@ export function OpeningLoad({ work, onClose }: { work: OpeningWork; onClose: () 
     if (!file) return
     const form = new FormData()
     form.set("file", file)
+    form.set("section", work.section)
     setBusy(true)
     setFailed("")
     setRead(null)
     try {
       const answer = await accountingUpload<{ lines: DebtRow[]; bad: BadRow[] }>("/opening/file", form)
-      if (answer.lines.length) work.add(...answer.lines.map(({ amount, includesVat, ...line }) => newRow(work.section, { ...line, amount: typed(amount), includesVat, vatKind: includesVat ? "vat18" : "exempt", ...(asksVat(work.section, line.debtKind) ? { vatWaits: includesVat } : {}) })))
+      if (answer.lines.length) work.add(...answer.lines.map(({ amount, includesVat, ...line }) => newRow(work.section, { ...line, amount: typed(amount), includesVat, vatKind: includesVat ? "vat18" : "exempt", currencyAmount: typed(line.currencyAmount), ...(asksVat(work.section, line.debtKind) ? { vatWaits: includesVat } : {}) })))
       setRead({ lines: answer.lines.length, bad: answer.bad })
     } catch (error) {
       const columns = error instanceof ErpError ? (error.more.columns as string[] | undefined) : undefined

@@ -7,6 +7,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { ensureAccountRules } from "@/lib/erp/account-rules-store"
 import { isVatExempt, vatHistories } from "@/lib/erp/accounting-settings-store"
 import { takeAdvances } from "@/lib/erp/advance-offset"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { createCounterparty } from "@/lib/erp/counterparties-store"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
@@ -293,7 +294,7 @@ export async function writeLanded(orgId: string, userId: string, input: LandedIn
   if (input.way === "customs") ({ counterpartyId, contractId } = await ensureBorder(orgId, userId, legalEntityId, input.counterpartyId))
   else if (counterpartyId) {
     if (!(await prisma.company.findFirst({ where: { organizationId: orgId, id: counterpartyId }, select: { id: true } }))) throw new ErpRefusal("COUNTERPARTY_NOT_FOUND", 404, { field: "counterpartyId" })
-    contractId = await contractFor(orgId, { kind: "supplier", legalEntityId, counterpartyId }, input.contractId, stood?.counterpartyId === counterpartyId ? stood.contractId : null, "manats")
+    contractId = await contractFor(orgId, { kind: "supplier", legalEntityId, counterpartyId }, input.contractId, stood?.counterpartyId === counterpartyId ? stood.contractId : null, BOOKS_CURRENCY)
   }
   const date = input.date ?? stood?.date ?? now, year = Number(date.slice(0, 4))
   // The customs are paid at once; a carrier waits as long as his contract, or the company's own terms, say.

@@ -74,7 +74,7 @@ export function Next({ steps }: { steps: readonly { id: string; picture: string;
   return (
     <Block title={t("next")} testId="opening-next">
       <ul className="divide-y">{steps.map((one) => (
-        <li key={one.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><Picture name={one.picture} from={one.from} size="sm" /><span className="min-w-0"><b className="block leading-snug">{one.name}</b><span className="block text-sm leading-snug text-muted-foreground">{one.text}</span></span></li>
+        <li key={one.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0" data-testid={`next-${one.id}`}><Picture name={one.picture} from={one.from} size="sm" /><span className="min-w-0"><b className="block leading-snug">{one.name}</b><span className="block text-sm leading-snug text-muted-foreground">{one.text}</span></span></li>
       ))}</ul>
     </Block>
   )

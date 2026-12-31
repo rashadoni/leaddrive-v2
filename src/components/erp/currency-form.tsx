@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl"
 import { Check, Loader2 } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { BackTo } from "@/components/erp/asset-parts"
-import { currencyAddress, currencyPaymentAddress, CurrencySign, rateText, sumIn } from "@/components/erp/currency-parts"
+import { currencyAddress, currencyPaymentAddress, CurrencySign, rateText, shortNumber, sumIn } from "@/components/erp/currency-parts"
 import { chosen, Question } from "@/components/erp/document-steps"
 import { GO, manat } from "@/components/erp/payment-parts"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
@@ -175,7 +175,7 @@ function Form({ place, operation, saved, asked, onOrganization, onSaved, onLeave
                   return (
                     <button key={one.documentId} type="button" aria-pressed={on} onClick={() => { setPicks(on ? picked.filter((other) => other.documentId !== one.documentId).map((other) => other.documentId) : [...picked.map((other) => other.documentId), one.documentId]); setTyped(false); setAmount("") }} className={cn(chosen(on), "flex-wrap")} data-testid={`invoice-${one.documentId}`}>
                       <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")} aria-hidden>{on && <Check className="size-4" />}</span>
-                      <span className="min-w-0 flex-1 basis-36"><b className="block break-words font-bold leading-snug">{t("invoiceOf", { number: one.number.replace(/^.*?-?0*(\d+)$/, "$1"), day: dayText(one.date) })}</b>{one.dueDate && <span className={cn("block text-sm", late ? "font-semibold text-red-700 dark:text-red-300" : "text-muted-foreground")}>{late ? t("was", { day: dayText(one.dueDate) }) : t("until", { day: dayText(one.dueDate) })}</span>}</span>
+                      <span className="min-w-0 flex-1 basis-36"><b className="block break-words font-bold leading-snug">{t("invoiceOf", { number: shortNumber(one.number), day: dayText(one.date) })}</b>{one.dueDate && <span className={cn("block text-sm", late ? "font-semibold text-red-700 dark:text-red-300" : "text-muted-foreground")}>{late ? t("was", { day: dayText(one.dueDate) }) : t("until", { day: dayText(one.dueDate) })}</span>}</span>
                       <b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{sumIn(one.currencyAmount, one.currency)}</b>
                     </button>
                   )

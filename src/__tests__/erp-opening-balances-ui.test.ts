@@ -286,7 +286,7 @@ describe("«Kimə borcumuz var?»", () => {
     respond = books()
     await section("suppliers", "ru")
     const head = [...at("opening-lines").querySelectorAll("th")].map((one) => one.textContent).filter(Boolean)
-    expect(head).toEqual(["N", "Счёт", "Контрагент", "Договор", "Документ расчётов", "Номер", "Дата", "Вид списания оплаты", "Сальдо Дт", "Сальдо Кт", "Сумма включает НДС (18 %)", "Это полная оплата НДС"])
+    expect(head).toEqual(["N", "Счёт", "Контрагент", "Договор", "Документ расчётов", "Номер", "Дата", "Вид списания оплаты", "Валюта", "Сумма (валюта)", "Курс", "Сальдо Дт", "Сальдо Кт", "Сумма включает НДС (18 %)", "Это полная оплата НДС"])
     expect([plain("sheet-account-1"), at<HTMLInputElement>("sheet-credit-1").value, find("sheet-debit-1"), plain("total-credit"), plain("total-debit")]).toEqual(["531.01", "11 800,00", null, "17 700,00", "0,00"])
     await press("sheet-add-advance")
     expect([plain("sheet-account-3"), find("sheet-credit-3"), Boolean(find("sheet-debit-3"))]).toEqual(["243.01", null, true])
@@ -407,4 +407,87 @@ describe("the other sections", () => {
       await again()
     }
   }, 60_000)
+})
+
+describe("the balances in foreign currency (card 047q)", () => {
+  const USD = { id: "usd-firm", name: "Dollar hesabı", number: "AZ77AIIB38060019447300939902", kind: "settlement", currency: "USD" }
+  const RATES: Record<string, string | null> = { USD: "1.700000", EUR: "1.990000", GBP: null }
+  const rated = (more: Parameters<typeof books>[0] = {}) => books({ ...more, answer: (call) => {
+    const own = more?.answer?.(call)
+    if (own) return own
+    const url = new URL(call.url, "http://localhost")
+    if (url.pathname !== `${API}/currency/rates`) return null
+    const rate = RATES[url.searchParams.get("currency")!]
+    return ok({ rate: rate && { rate, day: "2026-12-31", source: "bank" } })
+  } })
+  const money = () => { const start = blank("money"); return { ...start, choice: { ...start.choice, bankAccounts: [...start.choice.bankAccounts, USD], bankAccountCodes: { ...start.choice.bankAccountCodes, [USD.id]: "223.21" } } } }
+  const inside = (id: string, field: string) => at(id).querySelector<HTMLInputElement>(`[data-testid="${field}"]`)!
+  const typeIn = async (id: string, field: string, value: string) => { const el = inside(id, field); await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })) }); await settle(5) }
+  const lines = () => (sent("PUT")!.body as { lines: OpeningLine[] }).lines
+
+  it("u4-D-13.10: an account in dollars asks for the dollars; the manats stand by the rate until a person writes his own", async () => {
+    respond = rated({ start: { money: money() } })
+    await section("money")
+    expect(calls.filter((one) => one.url.includes("/currency/rates")).map((one) => one.url)).toEqual([`${API}/currency/rates?currency=USD&day=2026-12-31`])
+    await typeIn("bank-usd-firm", "currency-amount", "5000")
+    expect([inside("bank-usd-firm", "manats-amount").value, plain("rate-note"), plain("total-sum"), plain("currency-totals")]).toEqual(["8 500,00", "1 $ = 1,7000 ₼, Mərkəzi Bank", "8 500,00 ₼", "onlardan 5 000,00 $"])
+    expect(plain("writes-currency")).toBe("Bankdakı valyuta8 500,00223.21←000")
+    // What the previous program had: named, not evened.
+    await typeIn("bank-usd-firm", "manats-amount", "8 450")
+    expect(plain("rate-difference")).toBe("Günün məzənnəsi ilə 8 500,00 ₼ olardı. 50,00 ₼ fərq ay bağlananda «Məzənnə fərqi»nə düşəcək. Məzənnə ilə yaz")
+    await typeIn("bank-usd-firm", "currency-amount", "5100")
+    expect(inside("bank-usd-firm", "manats-amount").value).toBe("8 450")
+    await press("rate-apply")
+    expect(inside("bank-usd-firm", "manats-amount").value).toBe("8 670,00")
+    await press("opening-post")
+    expect(lines()).toMatchObject([{ place: "bank", bankAccountId: "usd-firm", currency: "USD", currencyAmount: "5100.00", amount: "8670.00" }])
+    // Emptied, the account has no row.
+    await typeIn("bank-usd-firm", "currency-amount", "")
+    expect([plain("total-sum"), find("rate-change")]).toEqual(["0,00 ₼", null])
+  })
+
+  it("u4-D-13.11: one press puts a debt in dollars: no VAT is asked, the manats follow, the accounts are those of currency", async () => {
+    respond = rated({ start: { suppliers: blank("suppliers") } })
+    await section("suppliers")
+    await press("add-debt")
+    await pickParty("bərə")
+    await nth("debt-amount", 0, "9500")
+    await press("debt-currency-USD")
+    expect([inside("debt-row", "currency-amount").value, inside("debt-row", "manats-amount").value, find("debt-vat"), find("debt-waits")]).toEqual(["9500", "16 150,00", null, null])
+    expect([plain("writes-debts-currency"), find("writes-debts"), find("writes-vat")]).toEqual(["Valyutada borc16 150,00000←531.21", null, null])
+    expect(plain("opening-next")).toContain("ƏDV soruşulmur")
+    await press("opening-post")
+    expect(lines()).toMatchObject([{ currency: "USD", currencyAmount: "9500.00", amount: "16150.00", vatKind: "exempt", includesVat: false, vatWaits: false, contractId: null }])
+    // Back in manats, the number stays and the VAT is inside again.
+    await press("debt-currency-AZN")
+    expect([at<HTMLInputElement>("debt-amount").value, at<HTMLSelectElement>("debt-vat").value]).toEqual(["9500", "inside"])
+    // A currency the bank says nothing of: the manats are asked for.
+    await press("debt-currency-more")
+    await press("debt-currency-GBP")
+    await press("opening-post")
+    expect([plain("rate-note"), plain("problem-manats")]).toEqual(["Bu günün məzənnəsi tapılmadı: manatla məbləği özünüz yazın.", "Manatla məbləği yazın"])
+  })
+
+  it("u4-D-13.12: what a new rate would do is pulled by hand: a dearer dollar makes the debt dearer, and nothing is written", async () => {
+    const one = { ...SCENE.sections.suppliers.document.lines[0], currency: "USD", currencyAmount: "9500.00", amount: "16235.00", vatKind: "exempt", includesVat: false, vatWaits: false }
+    respond = rated({ start: { suppliers: { ...SCENE.sections.suppliers, document: { ...SCENE.sections.suppliers.document, lines: [one] } } } })
+    await section("suppliers", "ru")
+    expect(plain("rate-difference")).toBe("По курсу дня было бы 16 150,00 ₼. Разница 85,00 ₼ уйдёт в «Курсовую разницу» при закрытии месяца. Записать по курсу")
+    // The manats written fall to the rate: that much is gained even if the rate stands.
+    expect(plain("change-total")).toBe("Доход от курса85,00 ₼")
+    await type("change-range", "10")
+    expect([plain("change-rate"), plain("change-total")]).toEqual(["1 $ = 1,8700 ₼", "Потеря на курсе1 530,00 ₼"])
+    expect([at<HTMLButtonElement>("opening-post").disabled, sent("PUT")]).toEqual([true, undefined])
+  })
+
+  it("the table has the currency, how much of it and the rate it stands at; the sums are the same", async () => {
+    sheet()
+    const contracts = [{ id: "k1", name: "1", closed: false, currency: "AZN" }, { id: "k2", name: "2", closed: false, currency: "USD" }]
+    respond = rated({ answer: (call) => (call.url.startsWith("/api/v1/warehouse/contracts") ? ok({ contracts }) : null) })
+    await section("suppliers", "ru")
+    await choose("sheet-currency-1", "USD")
+    expect([plain("sheet-account-1"), at<HTMLInputElement>("sheet-currencyAmount-1").value, at<HTMLInputElement>("sheet-credit-1").value, plain("sheet-rate-1"), plain("sheet-rate-2")]).toEqual(["531.21", "11 800,00", "20 060,00", "1,7000", "—"])
+    expect([[...at<HTMLSelectElement>("sheet-contract-1").options].map((one) => one.text), [...at<HTMLSelectElement>("sheet-contract-2").options].map((one) => one.text)]).toEqual([["", "2"], ["", "1"]])
+    expect([at<HTMLSelectElement>("sheet-vatKind-1").disabled, at<HTMLSelectElement>("sheet-vatKind-1").value, at<HTMLInputElement>("sheet-includesVat-1").checked]).toEqual([true, "exempt", false])
+  })
 })

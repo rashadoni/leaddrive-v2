@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { FieldProblem } from "@/components/contracts/field-problem"
-import { currencyPaymentAddress, CurrencySign, MoneyRow, newCurrencyAddress, rateText, sumIn } from "@/components/erp/currency-parts"
+import { currencyPaymentAddress, CurrencySign, MoneyRow, newCurrencyAddress, rateText, shortNumber, sumIn } from "@/components/erp/currency-parts"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GO, manat } from "@/components/erp/payment-parts"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
@@ -107,7 +107,7 @@ function Debt({ debt, today, organization, mayWrite }: { debt: CurrencyDebt; tod
   const t = useTranslations("erpWork.currency")
   const { day } = useDays(today, true)
   const left = debt.dueDate ? daysBetween(today, debt.dueDate) : null
-  const text = <>{t("invoiceOf", { number: debt.number.replace(/^.*?-?0*(\d+)$/, "$1"), day: day(debt.date) })}{left !== null && <> · {left < 0 ? <b className="font-semibold text-red-700 dark:text-red-300">{t("late", { days: -left })}</b> : t("until", { day: day(debt.dueDate!) })}</>}</>
+  const text = <>{t("invoiceOf", { number: shortNumber(debt.number), day: day(debt.date) })}{left !== null && <> · {left < 0 ? <b className="font-semibold text-red-700 dark:text-red-300">{t("late", { days: -left })}</b> : t("until", { day: day(debt.dueDate!) })}</>}</>
   return <MoneyRow currency={debt.currency} name={debt.counterpartyName} text={text} sum={sumIn(debt.currencyAmount, debt.currency)} manats={manat(debt.today)} testId={`debt-${debt.documentId}`}
     side={mayWrite && <Button asChild variant="outline" className="min-h-11 px-5 max-sm:w-full"><Link href={newCurrencyAddress("supplier_payment", organization, { invoice: debt.documentId })} data-testid={`pay-${debt.documentId}`}>{t("pay")}</Link></Button>} />
 }

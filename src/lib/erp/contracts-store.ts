@@ -117,8 +117,8 @@ async function contractUsed(orgId: string, contractId: string): Promise<boolean>
  * The contract that stands in a document (rule A-59): the one that was named, if it is of this organization, counterparty
  * and kind; not named — the one the document has while they are the same, otherwise the only open one, otherwise nothing.
  */
-export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null, /** A document that knows manats alone (card 047j). */ only?: "manats"): Promise<string | null> {
-  const all = await readContracts(orgId, place), contracts = only ? all.filter((one) => one.currency === BOOKS_CURRENCY) : all
+export async function contractFor(orgId: string, place: { kind: ContractKind; legalEntityId: string; counterpartyId: string }, asked: string | null | undefined, stood?: string | null, /** The currency the document is in, when it is not the contract that decides it (cards 047j, 047q). */ only?: string): Promise<string | null> {
+  const all = await readContracts(orgId, place), contracts = only ? all.filter((one) => one.currency === only) : all
   if (asked) {
     const named = all.find((one) => one.id === asked)
     if (!named) throw new ErpRefusal("CONTRACT_NOT_FOUND", 404, { field: "contractId" })

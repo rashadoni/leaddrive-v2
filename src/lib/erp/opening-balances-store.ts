@@ -13,6 +13,8 @@ import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import { readChart } from "@/lib/erp/chart-store"
 import { contractFor, createContract, readContracts } from "@/lib/erp/contracts-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
+import { accountInCurrency, inManats } from "@/lib/erp/currency"
+import { rateOn } from "@/lib/erp/currency-rates-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { countWaitingPayments, namedPayments, tiePayments } from "@/lib/erp/crm-invoice-store"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, nextNumbers, pressedBefore, wallClock } from "@/lib/erp/document-writes"
@@ -52,13 +54,13 @@ const headOf = (db: Tx, orgId: string, legalEntityId: string, section: OpeningSe
 
 interface LineRow {
   settlementDocumentId: string | null; debtKind: string | null; counterpartyId: string | null; contractId: string | null; paperNumber: string; paperDate: Date | null; vatKind: string | null; includesVat: boolean; wholeVat: boolean
-  itemKind: string | null; vatAccount: string | null; vatRate: string | null; amount: unknown; vat: unknown; place: string | null; bankAccountId: string | null; budgetKind: string | null; takesPaymentId: string | null
+  itemKind: string | null; vatAccount: string | null; vatRate: string | null; amount: unknown; vat: unknown; place: string | null; bankAccountId: string | null; budgetKind: string | null; takesPaymentId: string | null; currency: string; currencyAmount: unknown
 }
 const linesOf = async (db: Tx, orgId: string, documentId: string): Promise<OpeningLine[]> =>
   ((await db.erpOpeningLine.findMany({ where: { organizationId: orgId, documentId }, orderBy: { lineNo: "asc" } })) as LineRow[]).map((row) => ({
     settlementDocumentId: row.settlementDocumentId, debtKind: row.debtKind as DebtKind | null, counterpartyId: row.counterpartyId, contractId: row.contractId, paperNumber: row.paperNumber, paperDate: dayOf(row.paperDate),
     vatKind: row.vatKind as VatKind | null, includesVat: row.includesVat, wholeVat: row.wholeVat, itemKind: row.itemKind as ItemKind | null, vatAccount: row.vatAccount, vatRate: row.vatRate, amount: money(row.amount), vat: money(row.vat),
-    place: row.place as OpeningLine["place"], bankAccountId: row.bankAccountId, budgetKind: row.budgetKind as BudgetKind | null, takesPaymentId: row.takesPaymentId,
+    place: row.place as OpeningLine["place"], bankAccountId: row.bankAccountId, budgetKind: row.budgetKind as BudgetKind | null, takesPaymentId: row.takesPaymentId, currency: row.currency, currencyAmount: money(row.currencyAmount),
   }))
 
 /** A row with the names the screen says, the number of its card, and whether anything of the books stands on that card already. */
@@ -69,7 +71,7 @@ export interface OpeningCard {
 }
 /** What a row may name: our accounts of the organization, the accounts of the VAT of purchases, and the accounts the rules put to each side. */
 export interface OpeningChoice {
-  bankAccounts: { id: string; name: string; number: string; kind: string }[]
+  bankAccounts: { id: string; name: string; number: string; kind: string; /** "" — manats. */ currency: string }[]
   vatAccounts: { code: string; name: string }[]
   accounts: Record<"supplier" | "advanceOut" | "customer" | "advanceIn" | "cash", string>; bankAccountCodes: Record<string, string>; inputVat: Record<ItemKind, string>
 }
@@ -123,13 +125,12 @@ export async function readOpening(orgId: string, legalEntityId: string, section:
 }
 
 export async function readOpeningChoice(orgId: string, legalEntityId: string, day: string): Promise<OpeningChoice> {
-  const [rules, chart, banks] = [await readRulesInForce(orgId), await readChart(orgId), await readBankAccounts(orgId, legalEntityId)]
+  const [rules, chart, bankAccounts] = [await readRulesInForce(orgId), await readChart(orgId), await readBankAccounts(orgId, legalEntityId)]
   const code = (role: Parameters<typeof accountFor>[1]["role"], groupKey = "") => accountFor(rules, { role, legalEntityId, groupKey, day }).code ?? ""
-  const bankAccounts = banks.filter((one) => one.currency === BOOKS_CURRENCY)
   return {
-    bankAccounts: bankAccounts.map((one) => ({ id: one.id, name: one.bankName, number: one.accountNumber, kind: one.kind })), vatAccounts: writeoffPlaces(chart).vat.map(({ code: at, name }) => ({ code: at, name })),
+    bankAccounts: bankAccounts.map((one) => ({ id: one.id, name: one.bankName, number: one.accountNumber, kind: one.kind, currency: one.currency === BOOKS_CURRENCY ? "" : one.currency })), vatAccounts: writeoffPlaces(chart).vat.map(({ code: at, name }) => ({ code: at, name })),
     accounts: { supplier: code("supplier"), advanceOut: code("advanceOut"), customer: code("customer"), advanceIn: code("advanceIn"), cash: code("money", CASH_DESK) },
-    bankAccountCodes: Object.fromEntries(bankAccounts.map((one) => [one.id, code("money", one.id)])), inputVat: { goods: code("inputVat", "goods"), materials: code("inputVat", "materials"), services: code("inputVat", "services") },
+    bankAccountCodes: Object.fromEntries(bankAccounts.map((one) => [one.id, accountInCurrency(code("money", one.id), one.currency)])), inputVat: { goods: code("inputVat", "goods"), materials: code("inputVat", "materials"), services: code("inputVat", "services") },
   }
 }
 
@@ -199,9 +200,9 @@ export async function readOpeningHome(orgId: string, legalEntityId: string): Pro
 }
 
 /** The rows of a filled table for the screen (rule A-82): the companies of the CRM by their VÖEN or their name; nothing is written. */
-export async function readDebtFile(orgId: string, rows: readonly { row: number; values: Record<string, string> }[]) {
+export async function readDebtFile(orgId: string, rows: readonly { row: number; values: Record<string, string> }[], side: "suppliers" | "customers") {
   const parties: { id: string; name: string; voen: string | null }[] = await prisma.company.findMany({ where: { organizationId: orgId }, select: { id: true, name: true, voen: true } })
-  return debtRows(rows, parties.map((one) => ({ ...one, voen: one.voen ?? "" })))
+  return debtRows(rows, parties.map((one) => ({ ...one, voen: one.voen ?? "" })), side)
 }
 
 // Payments of the CRM taken before the books begin
@@ -226,6 +227,7 @@ async function checkTaken(orgId: string, lines: readonly OpeningLine[], openingO
 
 // What it says to the books
 
+const inCurrency = ({ currency, currencyAmount }: Pick<OpeningLine, "currency" | "currencyAmount">) => (currency ? { currency, currencyAmount } : {})
 /** The books of one section (rules A-79, A-81, A-83–A-86): each balance against 000; the VAT inside a debt stands with the settlements, the VAT to be taken in the register. */
 export function openingMoney(section: OpeningSection, head: { legalEntityId: string; date: string }, lines: readonly OpeningLine[]): MoneyLines {
   const { legalEntityId, date } = head
@@ -234,8 +236,8 @@ export function openingMoney(section: OpeningSection, head: { legalEntityId: str
   if (isDebtSection(section)) {
     return {
       ...NO_MONEY,
-      facts: lines.map((line) => fact(`opening.${side}${line.debtKind === "advance" ? "Advance" : ""}` as FactKind, line.amount, { contractId: line.contractId ?? "", settlementDocumentId: line.settlementDocumentId ?? "" })),
-      settlements: lines.map((line) => ({ legalEntityId, side, counterpartyId: line.counterpartyId ?? "", contractId: line.contractId ?? "", settlementDocumentId: line.settlementDocumentId ?? "", debtKind: line.debtKind ?? "debt", date, amount: line.amount })),
+      facts: lines.map((line) => fact(`opening.${side}${line.debtKind === "advance" ? "Advance" : ""}` as FactKind, line.amount, { contractId: line.contractId ?? "", settlementDocumentId: line.settlementDocumentId ?? "", ...inCurrency(line) })),
+      settlements: lines.map((line) => ({ legalEntityId, side, counterpartyId: line.counterpartyId ?? "", contractId: line.contractId ?? "", settlementDocumentId: line.settlementDocumentId ?? "", debtKind: line.debtKind ?? "debt", date, amount: line.amount, ...inCurrency(line) })),
       vat: lines.map((line): VatLine => {
         const { net, vat } = vatOfBalance(line)
         const event = line.debtKind === "advance" ? (side === "customer" ? "paid" : "settled") : "charged"
@@ -251,8 +253,8 @@ export function openingMoney(section: OpeningSection, head: { legalEntityId: str
     }
     case "advances_vat": return { ...NO_MONEY, facts: lines.filter((line) => units(line.vat) > 0n).map((line) => fact("opening.splitVat", line.vat, at(line))) }
     case "money": return {
-      ...NO_MONEY, facts: lines.map((line) => fact("opening.money", line.amount, { placeId: line.bankAccountId ?? CASH_DESK })),
-      cash: lines.map((line) => ({ legalEntityId, bankAccountId: line.bankAccountId ?? "", date, direction: "in", amount: line.amount })),
+      ...NO_MONEY, facts: lines.map((line) => fact("opening.money", line.amount, { placeId: line.bankAccountId ?? CASH_DESK, ...inCurrency(line) })),
+      cash: lines.map((line) => ({ legalEntityId, bankAccountId: line.bankAccountId ?? "", date, direction: "in", amount: line.amount, ...inCurrency(line) })),
     }
     case "budget": return { ...NO_MONEY, facts: lines.map((line) => fact(line.place === "overpaid" ? "opening.budgetOver" : "opening.budget", line.amount, { account: BUDGET_ACCOUNT, costItemId: line.budgetKind ?? "tax" })) }
     // «НДС по продажам» has no entries (rule A-85): the rows are kept, the books do not hear of them.
@@ -340,6 +342,8 @@ async function tieTaken(tx: Tx, orgId: string, documentId: string, lines: readon
   await tiePayments(tx, orgId, cards.map((one) => one.id), lines.flatMap((line) => (line.takesPaymentId && line.settlementDocumentId ? [{ paymentId: line.takesPaymentId, documentId: line.settlementDocumentId }] : [])))
 }
 
+/** «Без договора» is in manats alone: a debt in currency gets a contract in it, named by the currency until a person writes its number (rule D-13.11). */
+const contractInCurrency = (currency: string) => `Müqavilə, ${currency}`
 /** «Без договора» stands by itself where the counterparty has no contract, as in the program (28f); of two a person chooses. */
 async function contractsOf(orgId: string, userId: string, legalEntityId: string, section: OpeningSection, lines: readonly OpeningLine[]): Promise<OpeningLine[]> {
   if (!WITH_SETTLEMENT.includes(section)) return [...lines]
@@ -348,11 +352,12 @@ async function contractsOf(orgId: string, userId: string, legalEntityId: string,
   const made: OpeningLine[] = []
   for (const line of lines) {
     if (!line.counterpartyId) { made.push({ ...line, contractId: null }); continue }
-    const key = `${line.counterpartyId}|${line.contractId ?? ""}`
+    const currency = line.currency || BOOKS_CURRENCY
+    const key = `${line.counterpartyId}|${line.contractId ?? ""}|${currency}`
     if (!known.has(key)) {
       const place = { kind, legalEntityId, counterpartyId: line.counterpartyId }
-      let found = await contractFor(orgId, place, line.contractId, null, "manats")
-      if (!found && !(await readContracts(orgId, place)).some((one) => one.currency === BOOKS_CURRENCY)) found = (await createContract(orgId, userId, { ...place, without: true, number: "", date: null, name: "", validTo: null, closed: false, signed: false, dueSet: false, dueDays: 0 })).id
+      let found = await contractFor(orgId, place, line.contractId, null, currency)
+      if (!found && !(await readContracts(orgId, place)).some((one) => one.currency === currency)) found = (await createContract(orgId, userId, { ...place, ...(line.currency ? { without: false, currency, name: contractInCurrency(currency) } : { without: true, name: "" }), number: "", date: null, validTo: null, closed: false, signed: false, dueSet: false, dueDays: 0 })).id
       known.set(key, found)
     }
     made.push({ ...line, contractId: known.get(key) ?? null })
@@ -380,7 +385,12 @@ export async function writeOpening(orgId: string, userId: string, section: Openi
     if (section === "vat" && line.vatAccount && !vatAccounts.has(line.vatAccount)) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { ...at, account: line.vatAccount })
   })
   const invoiceOf = await checkTaken(orgId, section === "customers" ? input.lines : [], openingOn)
-  const lines = tidy(section, await contractsOf(orgId, userId, legalEntityId, section, input.lines))
+  const foreign = input.lines.findIndex((line) => line.currency)
+  if (foreign >= 0 && section !== "suppliers" && section !== "money") throw new ErpRefusal("OPENING_MANATS_ONLY", 409, { line: foreign + 1 })
+  // An account has one currency: whatever a row says, its money is in it.
+  const currencyOf = new Map(choice.bankAccounts.map((one) => [one.id, one.currency]))
+  const asked = section === "money" ? input.lines.map((line) => ({ ...line, currency: line.place === "bank" ? currencyOf.get(line.bankAccountId ?? "") ?? "" : "" })) : input.lines
+  const lines = tidy(section, await contractsOf(orgId, userId, legalEntityId, section, asked))
   const context: Context = { orgId, userId, legalEntityId, openingOn, now, invoiceOf }
   let id = ""
   try {
@@ -414,15 +424,18 @@ export async function writeOpening(orgId: string, userId: string, section: Openi
 const waits = (section: OpeningSection, line: OpeningLine) => (line.debtKind === (section === "suppliers" ? "debt" : "advance") ? line.vatWaits : undefined)
 /** Only what the section keeps: a column of another one does not stay in a row. */
 function tidy(section: OpeningSection, lines: readonly OpeningLine[]): OpeningLine[] {
-  const bare = { debtKind: null, vatKind: null, includesVat: false, wholeVat: false, itemKind: null, vatAccount: null, vatRate: null, vat: "0.00", place: null, bankAccountId: null, budgetKind: null, takesPaymentId: null } as const
+  const bare = { debtKind: null, vatKind: null, includesVat: false, wholeVat: false, itemKind: null, vatAccount: null, vatRate: null, vat: "0.00", place: null, bankAccountId: null, budgetKind: null, takesPaymentId: null, currency: "", currencyAmount: "0.00" } as const
   const nobody = { settlementDocumentId: null, counterpartyId: null, contractId: null, paperNumber: "", paperDate: null } as const
   return lines.map((line) => {
     const paper = { settlementDocumentId: line.settlementDocumentId, counterpartyId: line.counterpartyId, contractId: line.contractId, paperNumber: line.paperNumber, paperDate: line.paperDate, amount: line.amount }
+    const own = line.currency ? { currency: line.currency, currencyAmount: line.currencyAmount } : {}
     switch (section) {
-      case "suppliers": case "customers": return { ...bare, ...paper, debtKind: line.debtKind ?? "debt", vatKind: line.vatKind, includesVat: line.includesVat, wholeVat: line.wholeVat, takesPaymentId: section === "customers" ? line.takesPaymentId : null, ...(line.vatWaits === undefined ? {} : { vatWaits: line.vatWaits }) }
+      case "suppliers": case "customers": return { ...bare, ...paper, debtKind: line.debtKind ?? "debt", vatKind: line.vatKind, includesVat: line.includesVat, wholeVat: line.wholeVat, takesPaymentId: section === "customers" ? line.takesPaymentId : null, ...(line.vatWaits === undefined ? {} : { vatWaits: line.vatWaits }),
+        // From abroad there is no VAT on the invoice: it is paid at the customs.
+        ...(line.currency ? { ...own, vatKind: "exempt" as const, includesVat: false, wholeVat: false, vatWaits: false } : {}) }
       case "vat": case "sales_vat": return { ...bare, ...paper, itemKind: line.itemKind, vatAccount: section === "vat" ? line.vatAccount : null, vatRate: line.vatRate ?? "18", vat: line.vat }
       case "advances_vat": return { ...bare, ...paper, vatAccount: line.vatAccount, vatRate: "18", vat: vatOfBalance({ amount: line.amount, includesVat: true, wholeVat: false }).vat }
-      case "money": return { ...bare, ...nobody, amount: line.amount, place: line.place, bankAccountId: line.place === "bank" ? line.bankAccountId : null }
+      case "money": return { ...bare, ...nobody, amount: line.amount, place: line.place, bankAccountId: line.place === "bank" ? line.bankAccountId : null, ...own }
       case "budget": return { ...bare, ...nobody, amount: line.amount, place: line.place ?? "owed", budgetKind: line.budgetKind ?? "tax" }
     }
   })
@@ -469,6 +482,20 @@ async function invoicesOfTaken(tx: Tx, orgId: string, documentId: string): Promi
   return new Map(cards.map((one) => [one.takesPaymentId, one.invoiceId]))
 }
 
+/** Manats that stood by the rate of the day before stand by the rate of the new one; those a person wrote stay (rule D-13.13). Asked before the transaction: a rate may have to be fetched. */
+async function ratesOfDays(orgId: string, legalEntityId: string, before: string | null, after: string): Promise<(line: OpeningLine) => OpeningLine> {
+  const same = (line: OpeningLine) => line
+  if (!before || before === after) return same
+  const heads: { id: string }[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: OPENING_BALANCE_KIND, legalEntityId, state: { not: "marked" } }, select: { id: true } })
+  const used: { currency: string }[] = heads.length ? await prisma.erpOpeningLine.findMany({ where: { organizationId: orgId, documentId: { in: heads.map((one) => one.id) }, currency: { not: "" } }, distinct: ["currency"], select: { currency: true } }) : []
+  const rates = new Map<string, { was: string; now: string }>()
+  for (const { currency } of used) {
+    const [was, now] = [await rateOn(orgId, currency, before), await rateOn(orgId, currency, after)]
+    if (was && now) rates.set(currency, { was: was.rate, now: now.rate })
+  }
+  return (line) => { const rate = rates.get(line.currency); return rate && line.amount === inManats(line.currencyAmount, rate.was) ? { ...line, amount: inManats(line.currencyAmount, rate.now) } : line }
+}
+
 /**
  * «Дата ввода остатков» (rules A-77, A-77a, A-78): set once, or changed — and then every document of the balances goes to the new day, posted
  * ones with their entries, the goods with them. A paper of a day after the new one stops it: that day there was no such debt.
@@ -477,6 +504,7 @@ export async function writeOpeningDay(orgId: string, userId: string, legalEntity
   await ensureAccountRules(orgId)
   const [entity, now] = await Promise.all([entityOf(orgId, legalEntityId), organizationNow(orgId)])
   const before = dayOf(entity.openingOn)
+  const atNewRate = await ratesOfDays(orgId, legalEntityId, before, openingOn)
   await inTransaction(async (tx: Tx) => {
     await holdOpening(tx, orgId, legalEntityId)
     await tx.erpLegalEntity.updateMany({ where: { organizationId: orgId, id: legalEntityId }, data: { openingOn: asDay(openingOn), updatedAt: new Date() } })
@@ -486,7 +514,7 @@ export async function writeOpeningDay(orgId: string, userId: string, legalEntity
     // The debts before the VAT that names them.
     for (const head of heads.sort((a, b) => OPENING_SECTIONS.indexOf(a.operation as OpeningSection) - OPENING_SECTIONS.indexOf(b.operation as OpeningSection))) {
       if (head.numberYear !== year) await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: head.id }, data: { number: await nextNumber(tx, orgId, legalEntityId, OPENING_BALANCE_KIND, year), numberYear: year } })
-      await writeSection(tx, { ...context, invoiceOf: await invoicesOfTaken(tx, orgId, head.id) }, head.operation as OpeningSection, await linesOf(tx, orgId, head.id), { post: head.state === "posted" })
+      await writeSection(tx, { ...context, invoiceOf: await invoicesOfTaken(tx, orgId, head.id) }, head.operation as OpeningSection, (await linesOf(tx, orgId, head.id)).map(atNewRate), { post: head.state === "posted" })
     }
     const goods: { id: string }[] = await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: "opening", legalEntityId, state: { not: "marked" } }, select: { id: true }, orderBy: [{ date: "asc" }, { number: "asc" }] })
     for (const one of goods) await moveOpeningStock(tx, orgId, userId, one.id, openingMoment(openingOn), now)

@@ -230,7 +230,7 @@ const WAREHOUSE_KIND_WORDS: Record<WarehouseKind, readonly string[]> = {
 export const warehouseKindOfWord = (word: string): WarehouseKind | null =>
   !word.trim() ? "wholesale" : (Object.keys(WAREHOUSE_KIND_WORDS) as WarehouseKind[]).find((kind) => WAREHOUSE_KIND_WORDS[kind].some((one) => fold(one) === fold(word))) ?? null
 
-export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" | "unknownItem" | "service" | "unknownWarehouse" | "badNumber" | "unknownAccountKind" | "unknownOrganization" | "whichOrganization" | "badAccount" | "badDate" | "onlyManats" | "badBankCode" | "badSwift" | "unknownParty" | "unknownDebtKind" | "yesOrNo" }
+export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" | "unknownItem" | "service" | "unknownWarehouse" | "badNumber" | "unknownAccountKind" | "unknownOrganization" | "whichOrganization" | "badAccount" | "badDate" | "onlyManats" | "badBankCode" | "badSwift" | "unknownParty" | "unknownDebtKind" | "yesOrNo" | "unknownCurrency" | "buyerInManats" }
 export interface ReadRow { row: number; values: Record<string, string>; problems: RowProblem[] }
 
 /** Finds the column a header stands for: its 1C name or the same name in Russian or English. */

@@ -448,7 +448,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const book = new ExcelJS.Workbook()
     await book.xlsx.load(await blank.arrayBuffer())
     const sheet = book.worksheets[0]
-    expect((sheet.getRow(1).values as string[]).filter(Boolean)).toEqual(["Kontragent", "VÖEN", "Borc və ya avans", "Sənədin nömrəsi", "Sənədin tarixi", "Qalıq", "ƏDV 18% daxildir"])
+    expect((sheet.getRow(1).values as string[]).filter(Boolean)).toEqual(["Kontragent", "VÖEN", "Borc və ya avans", "Sənədin nömrəsi", "Sənədin tarixi", "Qalıq", "ƏDV 18% daxildir", "Valyuta", "Məbləğ (valyuta)"])
     if (sheet.rowCount > 1) sheet.spliceRows(2, sheet.rowCount - 1)
     for (const one of [["LD Fayl MMC", "", "borc", "214", "2025-11-12", "11 800,00", "bəli"], ["ld fayl mmc", "", "avans", "", "", 590.5, "xeyr"], ["Yoxdur MMC", "", "borc", "1", "", 10, "bəli"], ["LD Fayl MMC", "", "nə", "2", "", "abc", "bəlkə"]]) sheet.addRow(one)
     const form = new FormData()

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { pressKey } from "@/components/erp/document-state"
 import { isSum, readSum } from "@/components/erp/payment-state"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
+import { accountInCurrency, inManats } from "@/lib/erp/currency"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { OPENING_PAGE } from "@/lib/erp/documents"
 import {
@@ -70,11 +71,11 @@ export function useSectionStart(section: OpeningSection, organization: string) {
 }
 
 /** A row as it is typed. */
-export interface DraftRow extends Omit<ShownLine, "amount" | "vat"> { key: string; amount: string; vat: string; /** Several contracts stand, and the server asks which. */ asksContract?: boolean; /** A person answered about the VAT of this debt: it is said in the other look too. */ vatSaid?: boolean }
-const draftOf = (line: ShownLine): DraftRow => ({ ...line, key: pressKey(), amount: typed(line.amount), vat: typed(line.vat) })
+export interface DraftRow extends Omit<ShownLine, "amount" | "vat"> { key: string; amount: string; vat: string; /** Of a row in currency: its manats are a person's, not of the rate; left out — it is told by the sums. */ own?: boolean; /** Several contracts stand, and the server asks which. */ asksContract?: boolean; /** A person answered about the VAT of this debt: it is said in the other look too. */ vatSaid?: boolean }
+const draftOf = (line: ShownLine): DraftRow => ({ ...line, key: pressKey(), amount: typed(line.amount), vat: typed(line.vat), currency: line.currency ?? "", currencyAmount: typed(line.currencyAmount ?? "") })
 const NOBODY = { counterpartyName: "", contractName: "", cardNumber: "", used: false }
 export const newRow = (section: OpeningSection, more: Partial<DraftRow> = {}): DraftRow => ({
-  ...NEW_LINE, ...NOBODY, key: pressKey(), amount: "", vat: "",
+  ...NEW_LINE, ...NOBODY, key: pressKey(), amount: "", vat: "", currencyAmount: "",
   ...(isDebtSection(section) ? { debtKind: "debt" as const, vatKind: "vat18" as const } : {}), ...(section === "vat" || section === "sales_vat" ? { itemKind: "goods" as const, vatRate: "18" } : {}),
   ...(section === "advances_vat" ? { vatAccount: ADVANCES_VAT_ACCOUNT, vatRate: "18" } : {}), ...(section === "money" ? { place: "bank" as const } : {}), ...(section === "budget" ? { place: "owed" as const, budgetKind: "tax" as const } : {}), ...more,
 })
@@ -111,13 +112,37 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
   /** «В том числе НДС» of the simple look; the VAT that is inside is still to be taken until a person says it was. */
   const setVat = (row: DraftRow, mode: VatMode) => change(row.key, { includesVat: mode === "inside", wholeVat: mode === "whole", vatKind: mode === "none" ? "exempt" : "vat18", ...(asksVat(section, row.debtKind) ? { vatWaits: mode !== "none", vatSaid: true } : {}) })
 
+  // Currency (card 047q): the rate of the day of the balances is asked once for each that stands here.
+  const [rates, setRates] = useState<Record<string, string | null>>({})
+  const inUse = [...new Set([...rows.map((row) => row.currency), ...(section === "money" ? choice.bankAccounts.map((one) => one.currency ?? "") : [])])].filter(Boolean).sort().join(",")
+  useEffect(() => {
+    let live = true
+    for (const currency of inUse ? inUse.split(",") : []) {
+      const say = (rate: string | null) => { if (live) setRates((before) => ({ ...before, [currency]: rate })) }
+      erpRequest<{ rate: { rate: string } | null }>(`/currency/rates?currency=${currency}&day=${openingOn}`).then((answer) => say(answer.rate?.rate ?? null)).catch(() => say(null))
+    }
+    return () => { live = false }
+  }, [inUse, openingOn])
+  const worth = useCallback((row: DraftRow): string | null => { const rate = rates[row.currency], sum = readSum(row.currencyAmount); return rate && sum && isSum(sum) ? inManats(sum, rate) : null }, [rates])
+  /** Manats a person wrote, or the previous program had: other than the rate says. */
+  const isOwn = useCallback((row: DraftRow): boolean => row.own ?? (row.amount.trim() !== "" && readSum(row.amount) !== worth(row)), [worth])
+  const manatsOf = useCallback((row: DraftRow): string => { if (!row.currency || isOwn(row)) return row.amount; const sum = worth(row); return sum ? typed(sum) : "" }, [isOwn, worth])
+  const typeCurrency = (row: DraftRow, text: string) => change(row.key, { currencyAmount: text, own: isOwn(row), ...(isOwn(row) ? {} : { amount: "" }) })
+  const typeManats = (row: DraftRow, text: string) => change(row.key, { amount: text, own: true })
+  const byRate = (row: DraftRow) => change(row.key, { amount: "", own: false })
+  /** Another currency of a debt: the number stays, its manats follow the rate, the contract is of that currency, and from abroad there is no VAT. */
+  const setCurrency = (row: DraftRow, currency: string) => change(row.key, {
+    currency, contractId: null, contractName: "", asksContract: false, own: undefined, ...(currency ? { currencyAmount: row.currency ? row.currencyAmount : row.amount, amount: "", vatKind: "exempt", includesVat: false, wholeVat: false, vatWaits: false }
+      : { amount: row.currencyAmount, currencyAmount: "", vatKind: "vat18", includesVat: true, wholeVat: false, ...(asksVat(section, row.debtKind) ? { vatWaits: true } : {}) }),
+  })
+
   /** The rows as the books take them; a sum that is not a number is null and stops the press. */
   const read = useMemo(() => rows.map((row) => {
-    const amount = readSum(row.amount), vat = readSum(row.vat)
+    const amount = readSum(manatsOf(row)), vat = readSum(row.vat), inCurrency = row.currency ? readSum(row.currencyAmount) : "0.00"
     const sum = amount ?? "0.00"
     const own = isDebtSection(section) ? vatOfBalance({ ...row, amount: sum }).vat : section === "advances_vat" ? vatOfAdvance(sum) : vat ?? "0.00"
-    return { row, amount, vat, line: { ...row, amount: sum, vat: own } }
-  }), [rows, section])
+    return { row, amount, vat, inCurrency, line: { ...row, amount: sum, vat: own, currencyAmount: inCurrency ?? "0.00" } }
+  }), [manatsOf, rows, section])
   const vatOfRow = (row: DraftRow) => read.find((one) => one.row.key === row.key)?.line.vat ?? "0.00"
   const linesOf = (kind: DebtKind) => read.filter((one) => one.row.debtKind === kind)
   const totals = {
@@ -129,7 +154,7 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
     if (busy) return null
     // Nothing is written of nothing; rows taken away from what stands are.
     if (!rows.length && !document.id) { setFailed(problemText(new ErpError("OPENING_EMPTY", 400))); return null }
-    const numbers = read.flatMap(({ row, amount, vat }): Wrong[] => [...(amount === null ? [{ key: row.key, field: "amount" as const, problem: "number" as const }] : []), ...(vat === null ? [{ key: row.key, field: "vat" as const, problem: "number" as const }] : [])])
+    const numbers = read.flatMap(({ row, amount, vat, inCurrency }): Wrong[] => [...(inCurrency === null ? [{ key: row.key, field: "currencyAmount" as const, problem: "number" as const }] : []), ...(amount === null ? [{ key: row.key, field: "amount" as const, problem: "number" as const }] : []), ...(vat === null ? [{ key: row.key, field: "vat" as const, problem: "number" as const }] : [])])
     // A contract nobody chose is put by the server; of two it asks.
     const missing = how === "post" || posted ? openingProblems(section, read.map((one) => one.line), openingOn).filter((one) => one.field !== "contractId") : []
     const stops = [...numbers, ...missing.map((one): Wrong => ({ key: rows[one.line - 1].key, field: one.field, problem: one.problem }))]
@@ -139,9 +164,9 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
     setFailed("")
     key.current ??= pressKey()
     const lines = read.map(({ row, line }): OpeningLine => {
-      const { settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, place, bankAccountId, budgetKind, takesPaymentId } = row
+      const { settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, place, bankAccountId, budgetKind, takesPaymentId, currency } = row
       return {
-        settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, amount: line.amount, vat: line.vat, place, bankAccountId, budgetKind, takesPaymentId,
+        settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, amount: line.amount, vat: line.vat, place, bankAccountId, budgetKind, takesPaymentId, currency, currencyAmount: line.currencyAmount,
         ...((simple || row.vatSaid) && asksVat(section, debtKind) ? { vatWaits: row.vatWaits === true } : {}),
       }
     })
@@ -174,7 +199,11 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
   }
   return {
     start, document, choice, section, openingOn, legalEntityId, posted, rows, comment, wrong, failed, busy, dirty, totals, editable: mayWrite, commands: mayWrite ? document.commands : [],
-    setComment: (text: string) => { touched(); setComment(text) }, change, add, remove, setVat, vatOfRow, linesOf, write, press,
+    setComment: (text: string) => { touched(); setComment(text) }, change, add, remove, setVat, setCurrency, typeCurrency, typeManats, byRate, manatsOf,
+    /** The rate of a currency on the day of the balances: undefined — still asked, null — not known. */ rateOf: (currency: string): string | null | undefined => rates[currency],
+    lineOf: (row: DraftRow) => read.find((one) => one.row.key === row.key)?.line ?? { ...row, amount: "0.00", vat: "0.00", currencyAmount: "0.00" }, lines: read.map((one) => one.line),
+    accountOfRow: (row: DraftRow): string => accountInCurrency(row.debtKind === "advance" ? choice.accounts.advanceOut : choice.accounts.supplier, row.currency),
+    vatOfRow, linesOf, write, press,
     wrongOf: (row: string, field: LineField) => wrong.find((one) => one.key === row && one.field === field) ?? null,
     /** The VAT of a sum typed without it: 5 000,00 → 900,00 (rule A-83). */ vatOn: (net: string, rate: string | null) => typed(vatOn(readSum(net) ?? "0", rate ?? "none")),
   }
