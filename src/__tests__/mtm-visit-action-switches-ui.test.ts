@@ -405,12 +405,13 @@ describe("«Свои правила для групп»", () => {
     expect(container.querySelector('[data-testid="visit-special-rule-add"]')).toBeNull()
   })
 
-  it("names what a rule written elsewhere carries that this page never sets", async () => {
+  it("names what a rule written elsewhere carries that this page never sets, on its last day too", async () => {
     teams = [pharmacyTeam]
-    policies = [...policies, { ...groupRule("rule-api", pharmacyTeam), visitType: "AUDIT", priority: 50, effectiveTo: "2026-12-31T23:59:59.999Z" }]
+    const lastDay = new Date().toISOString().slice(0, 10)
+    policies = [...policies, { ...groupRule("rule-api", pharmacyTeam), visitType: "AUDIT", priority: 50, effectiveTo: `${lastDay}T23:59:59.999Z` }]
     await open()
     await openGroups()
-    expect(ruleRow("rule-api").textContent).toContain("Команда: Аптечная группа · тип визита: AUDIT · до 2026-12-31 · приоритет 50")
+    expect(ruleRow("rule-api").textContent).toContain(`Команда: Аптечная группа · тип визита: AUDIT · до ${lastDay} · приоритет 50`)
   })
 
   it("answers which rule one agent really gets at one institution", async () => {

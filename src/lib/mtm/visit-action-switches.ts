@@ -50,13 +50,18 @@ export interface VisitSwitchRule {
   actions: VisitSwitchAction[]
 }
 
+/** The settings page keeps the last day without its hour, and the rule is applied until that day is over. */
+function hasEnded(rule: VisitSwitchRule, now: Date): boolean {
+  if (!rule.effectiveTo) return false
+  const to = new Date(/^\d{4}-\d{2}-\d{2}$/.test(rule.effectiveTo) ? `${rule.effectiveTo}T23:59:59.999Z` : rule.effectiveTo).getTime()
+  return Number.isFinite(to) && to < now.getTime()
+}
+
 function inEffect(rule: VisitSwitchRule, now: Date): boolean {
   if (!rule.isActive) return false
   const from = new Date(rule.effectiveFrom).getTime()
   if (Number.isFinite(from) && from > now.getTime()) return false
-  if (!rule.effectiveTo) return true
-  const to = new Date(rule.effectiveTo).getTime()
-  return !Number.isFinite(to) || to >= now.getTime()
+  return !hasEnded(rule, now)
 }
 
 /**
@@ -85,12 +90,7 @@ export function specialVisitRuleCount(rules: readonly VisitSwitchRule[], now: Da
  */
 export function listedSpecialVisitRules<T extends VisitSwitchRule>(rules: readonly T[], now: Date = new Date()): T[] {
   const company = companyVisitRule(rules, now)
-  return rules.filter((rule) => {
-    if (rule === company || !rule.isActive) return false
-    if (!rule.effectiveTo) return true
-    const to = new Date(rule.effectiveTo).getTime()
-    return !Number.isFinite(to) || to >= now.getTime()
-  })
+  return rules.filter((rule) => rule !== company && rule.isActive && !hasEnded(rule, now))
 }
 
 /** The priority every rule written from the settings page gets. Among equals the resolver prefers a group's own rule. */
