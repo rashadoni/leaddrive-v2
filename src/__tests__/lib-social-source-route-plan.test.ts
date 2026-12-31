@@ -264,7 +264,7 @@ describe("deterministic social source route compiler", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-28T00:00:00Z"),
       sandboxVerifiedAt: null,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     }])
     vi.stubEnv("SOCIAL_BRIGHT_DATA_LIVE_ROUTING", "1")
 
@@ -335,7 +335,7 @@ describe("deterministic social source route compiler", () => {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-28T00:00:00Z"),
         sandboxVerifiedAt: new Date("2026-07-28T00:00:00Z"),
-        expiresAt: new Date("2027-01-01T00:00:00Z"),
+        expiresAt: new Date("2099-01-01T00:00:00Z"),
       },
       {
         id: "proof-bright",
@@ -354,7 +354,7 @@ describe("deterministic social source route compiler", () => {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-27T00:00:00Z"),
         sandboxVerifiedAt: null,
-        expiresAt: new Date("2027-01-01T00:00:00Z"),
+        expiresAt: new Date("2099-01-01T00:00:00Z"),
       },
     ])
 
@@ -514,7 +514,7 @@ describe("deterministic social source route compiler", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-01T00:00:00Z"),
       sandboxVerifiedAt: null,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     }])
     const withProof = await compileSourceRoutePlans(source({
       platform: "tiktok",
@@ -548,7 +548,7 @@ describe("deterministic social source route compiler", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-14T00:00:00Z"),
       sandboxVerifiedAt: null,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     }])
 
     vi.stubEnv("SOCIAL_BRIGHT_DATA_LIVE_ROUTING", "1")
@@ -595,7 +595,7 @@ describe("deterministic social source route compiler", () => {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-28T00:00:00Z"),
         sandboxVerifiedAt: null,
-        expiresAt: new Date("2027-01-01T00:00:00Z"),
+        expiresAt: new Date("2099-01-01T00:00:00Z"),
       },
       {
         id: "proof-bright",
@@ -614,7 +614,7 @@ describe("deterministic social source route compiler", () => {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-27T00:00:00Z"),
         sandboxVerifiedAt: null,
-        expiresAt: new Date("2027-01-01T00:00:00Z"),
+        expiresAt: new Date("2099-01-01T00:00:00Z"),
       },
     ])
 
@@ -657,7 +657,7 @@ describe("deterministic social source route compiler", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-14T00:00:00Z"),
       sandboxVerifiedAt: null,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     })))
 
     const plans = await compileSourceRoutePlans(source({
@@ -699,7 +699,7 @@ describe("deterministic social source route compiler", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-14T00:00:00Z"),
       sandboxVerifiedAt: null,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     }])
 
     const plans = await compileSourceRoutePlans(source({
@@ -750,7 +750,7 @@ describe("deterministic social source route compiler", () => {
         status: "VERIFIED",
         verifiedAt: new Date("2026-07-14T00:00:00Z"),
         sandboxVerifiedAt: null,
-        expiresAt: new Date("2027-01-01T00:00:00Z"),
+        expiresAt: new Date("2099-01-01T00:00:00Z"),
       })))
       vi.stubEnv("SOCIAL_BRIGHT_DATA_LIVE_ROUTING", "1")
 
@@ -1056,7 +1056,7 @@ describe("instagram business discovery routing", () => {
       status: "VERIFIED",
       verifiedAt: new Date("2026-07-22T00:00:00Z"),
       sandboxVerifiedAt: new Date("2026-07-22T00:00:00Z"),
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: new Date("2099-01-01T00:00:00Z"),
     }])
     const plans = await compileSourceRoutePlans(source({
       sourceType: "search_url",

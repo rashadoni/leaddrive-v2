@@ -81,7 +81,9 @@ let answers: Record<string, unknown>
 let sent: { method: string; path: string; body: unknown }[]
 let refuse: { path: string; status: number; body: Record<string, unknown> } | null
 const pushState = window.history.pushState.bind(window.history)
+// A day of another year is written with its year: the page is read on the day its answers are of.
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T08:00:00.000Z") })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   pushState(null, "", "/finance/pay")
   window.history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("address")) }
@@ -105,6 +107,7 @@ beforeEach(() => {
   root = createRoot(container)
 })
 afterEach(async () => {
+  vi.useRealTimers()
   await act(async () => root.unmount())
   container.remove()
   window.history.pushState = pushState

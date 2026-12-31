@@ -432,7 +432,7 @@ describe("POST /api/cron/revenue-recognition", () => {
     // Create a schedule with a future periodEnd — even though the query normally
     // would filter these out (periodEnd > now), we test that the calculator correctly
     // returns 0 for such a line if it somehow appears.
-    const futureEnd   = new Date("2026-12-31T23:59:59.000Z")
+    const futureEnd   = new Date("2099-12-31T23:59:59.000Z")
     const futureStart = new Date("2026-06-01T00:00:00.000Z")
 
     const sched = makeSchedule({

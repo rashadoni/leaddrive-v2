@@ -55,7 +55,10 @@ let page: Record<string, unknown>
 let sent: { method: string; path: string; body: Record<string, unknown> }[]
 let replies: Record<string, unknown>
 let refuse: { path: string; status: number; code: string } | null
+/** A day of another year is written with its year: the page is read on the day its answers are of. */
+const NOW = new Date("2026-12-28T08:00:00.000Z")
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   page = PAGE; sent = []; replies = {}; refuse = null; said.length = 0; session.data.user.role = "admin"
   rememberOrgCurrency("AZN")
@@ -169,7 +172,7 @@ const late = (id: string, over: Record<string, unknown> = {}) => ({ id, number: 
 
 describe("«remind the late ones»", () => {
   it("each goes its own way, who answered is not ticked, and the statuses come in", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now: NOW })
     replies["GET /api/v1/invoices/remind"] = { working: true, priceUsd: 0.0212, sentence: "x", rows: [late("a"), late("b"), late("c", { way: "email", why: "no_whatsapp" }), late("d", { answered: true }), late("e", { putOff: "2026-12-31" }), late("f", { putOff: "never" })] }
     replies["POST /api/v1/invoices/remind"] = { sent: 3, failed: [], reminders: [{ invoiceId: "a", reminderId: "r-a", way: "whatsapp" }, { invoiceId: "b", reminderId: "r-b", way: "whatsapp" }, { invoiceId: "c", reminderId: "r-c", way: "email" }] }
     replies["GET /api/v1/invoices/remind?ids=r-a,r-b"] = { statuses: [{ id: "r-a", status: "read", channel: "whatsapp" }, { id: "r-b", status: "sent", channel: "email" }] }

@@ -55,7 +55,10 @@ let root: Root
 let invoice: Record<string, unknown>
 let sent: Array<{ method: string; path: string; body: Record<string, unknown> | null }>
 let answer: (method: string, path: string) => { status: number; body: unknown } | null
+/** A day of another year is written with its year: the page is read on the day its answers are of. */
+const NOW = new Date("2026-12-28T08:00:00.000Z")
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   invoice = invoiceOf(); sent = []; answer = () => null; books = null; query = new URLSearchParams(); said.length = 0
   session.data.user.role = "admin"
@@ -77,6 +80,7 @@ beforeEach(() => {
   root = createRoot(container)
 })
 afterEach(async () => {
+  vi.useRealTimers()
   await act(async () => { root.unmount() })
   container.remove()
   vi.unstubAllGlobals()
