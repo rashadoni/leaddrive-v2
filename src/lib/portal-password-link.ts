@@ -103,7 +103,8 @@ export async function issuePortalPasswordLink(contact: PortalPasswordLinkContact
       ? buildReplyTo({ kind: "contact", id: contact.id })
       : orgSettings?.smtp?.replyTo || orgSettings?.smtp?.fromEmail
     const baseUrl = process.env.NEXTAUTH_URL || "https://app.leaddrivecrm.org"
-    const passwordUrl = `${baseUrl}/portal/set-password?token=${encodeURIComponent(token)}&mode=${mode === "reset" ? "reset" : "registration"}`
+    // After «#»: a browser does not send that part, so the token is in no server log.
+    const passwordUrl = `${baseUrl}/portal/set-password#token=${encodeURIComponent(token)}`
     const customerName = escapeHtml(contact.fullName)
     const safeOrganizationName = escapeHtml(organizationName)
     const reset = mode === "reset"

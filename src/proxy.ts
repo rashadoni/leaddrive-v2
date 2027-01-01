@@ -11,7 +11,7 @@ import { isMtmApiPath } from "@/lib/mtm/mobile-api-path"
 import { FIELD_TENANT_CAPABILITY_IDS, isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
 import { resolveTenantLandingPath } from "@/lib/tenant-landing"
 import { effectiveHiddenModules, hideableIdForUngatedApiPath } from "@/lib/user-module-access"
-import { clientIp } from "@/lib/request-ip"
+import { clientNetwork } from "@/lib/request-ip"
 import { isDemoRequestApiPath, withDemoRequestCors } from "@/lib/demo-request-cors"
 import { SESSION_EXPIRED_CODE } from "@/lib/session-expired"
 import { CROSS_TENANT_CODE } from "@/lib/cross-tenant-signal"
@@ -624,7 +624,7 @@ const authMiddleware = auth(async (req) => {
   // 10/min `auth:` bucket the fourth person in a minute was refused. Each route
   // keeps its own per-address and per-number limits; this is the flood ceiling.
   if (pathname.startsWith("/api/v1/mtm/mobile/auth") && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const key = `mobile-auth:${ip}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.mobileAuth)) {
       log429("mobile-auth", key, pathname)
@@ -637,7 +637,7 @@ const authMiddleware = auth(async (req) => {
 
   // Rate limit auth-related endpoints
   if (RATE_LIMITED_PATHS.some((p) => pathname.startsWith(p)) && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const key = `auth:${ip}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.public)) {
       log429("auth", key, pathname)
@@ -651,7 +651,7 @@ const authMiddleware = auth(async (req) => {
   // Public token-authed e-sign signing portal: rate-limit (the HMAC token is the
   // auth; brute-force/abuse defense) then fall through to the publicPaths bypass.
   if (pathname.startsWith("/api/v1/sign/")) {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const signKey = `sign:${ip}`
     if (!checkRateLimit(signKey, RATE_LIMIT_CONFIG.api)) {
       log429("sign", signKey, pathname)
@@ -670,7 +670,7 @@ const authMiddleware = auth(async (req) => {
   // from every open CRM tab — an office behind one address would exhaust the
   // 10/min public lead-form bucket, so they get their own, like CSP reports.
   if (pathname === WEB_VITALS_URI && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const webVitalsKey = `web-vitals:${ip}`
     if (!checkRateLimit(webVitalsKey, RATE_LIMIT_CONFIG.api)) {
       log429("web-vitals", webVitalsKey, pathname)
@@ -682,7 +682,7 @@ const authMiddleware = auth(async (req) => {
   // release breaks it for a whole office behind one address at once — its own bucket, so those
   // reports neither drown nor use up the 10/min public lead-form one.
   if (pathname === CLIENT_ERROR_URI && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const clientErrorKey = `client-error:${ip}`
     if (!checkRateLimit(clientErrorKey, RATE_LIMIT_CONFIG.api)) {
       log429("client-error", clientErrorKey, pathname)
@@ -691,7 +691,7 @@ const authMiddleware = auth(async (req) => {
   }
 
   if (pathname === CSP_REPORT_URI && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const cspReportKey = `csp-report:${ip}`
     if (!checkRateLimit(cspReportKey, RATE_LIMIT_CONFIG.api)) {
       log429("csp-report", cspReportKey, pathname)
@@ -703,7 +703,7 @@ const authMiddleware = auth(async (req) => {
   // its own — an office opens it from one address, and the 10/min lead-form bucket would refuse the fourth person.
   const kabinetApi = pathname.startsWith("/api/v1/public/kabinet/")
   if (kabinetApi) {
-    const key = `kabinet:${clientIp(req)}`
+    const key = `kabinet:${clientNetwork(req)}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.kabinet)) {
       log429("kabinet", key, pathname)
       return withCspHeaders(
@@ -716,7 +716,7 @@ const authMiddleware = auth(async (req) => {
   // «MCP Connect» (src/lib/mcp): the assistants' own servers call these without a session, and all their customers come
   // from a few addresses — so this is only a flood ceiling; the route limits each connection by itself.
   if (MCP_PUBLIC_PATHS.includes(pathname)) {
-    const key = `mcp:${clientIp(req)}`
+    const key = `mcp:${clientNetwork(req)}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.mcp)) {
       log429("mcp", key, pathname)
       return withCspHeaders(NextResponse.json({ error: "Too many requests" }, { status: 429 }), nonce)
@@ -730,7 +730,7 @@ const authMiddleware = auth(async (req) => {
       || pathname === "/api/v1/demo-request")
     && req.method === "POST"
   ) {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
 
     // A guided demo emits lifecycle events while the prospect navigates. Give
     // each capability link its own API-sized bucket so normal interaction (or
@@ -801,7 +801,7 @@ const authMiddleware = auth(async (req) => {
   // Rate limit public API GET endpoints before the public-path bypass below;
   // otherwise enumeration requests return early without consuming a bucket.
   if (pathname.startsWith("/api/v1/public/") && !kabinetApi && req.method === "GET") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const isDemoAccess = pathname.startsWith("/api/v1/public/demo-access/")
     // The answer behind a «ссылка на местоположение». Its token is the whole
     // secret, exactly as a demo link's is: it gets a bucket of its own keyed
@@ -929,7 +929,7 @@ const authMiddleware = auth(async (req) => {
   // fast. IP-keyed because the session JWT isn't easily decoded at
   // middleware layer; ai bucket = 20 req/min.
   if (/^\/api\/v1\/calls\/[^/]+\/(transcribe|analyze)\b/.test(pathname) && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const key = `ai-calls:${ip}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.ai)) {
       log429("ai-calls", key, pathname)
@@ -960,7 +960,7 @@ const authMiddleware = auth(async (req) => {
     }
   }
   if (pathname === "/api/v1/public/cobrowse/signal" && req.method === "POST") {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     const key = `cobrowse-sig-cust:${ip}`
     if (!checkRateLimit(key, RATE_LIMIT_CONFIG.cobrowseSignal)) {
       log429("cobrowse-signal", key, pathname)
@@ -1073,7 +1073,7 @@ const authMiddleware = auth(async (req) => {
     pathname === APIFY_WEBHOOK_PATH ||
     FACEBOOK_NATIVE_WORKER_PATHS.has(pathname)
   if (isWebhookSource) {
-    const ip = clientIp(req)
+    const ip = clientNetwork(req)
     let namespace = "other"
     let webhookLimit = RATE_LIMIT_CONFIG.webhook
     if (pathname.startsWith("/api/v1/webhooks/")) {

@@ -180,7 +180,8 @@ async function sendFirstPasswordLink(orgId: string, email: string, ip: string, m
 
     // Build verification URL
     const baseUrl = process.env.NEXTAUTH_URL || "https://app.leaddrivecrm.org"
-    const verifyUrl = `${baseUrl}/portal/set-password?token=${token}`
+    // After «#»: a browser does not send that part, so the token is in no server log.
+    const verifyUrl = `${baseUrl}/portal/set-password#token=${token}`
 
     // Build a deliverability-friendly email: both text + html, Reply-To pointing at
     // a human address (taken from org settings if configured), List-Unsubscribe
