@@ -980,6 +980,11 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
     const callConvIds = Array.from(new Set(conversations.flatMap((c: ThreadCallTarget) => threadCallConversationIds(c))))
     // What an employee said on a recorded call is for the team's lead and for that employee (lib/calls/access).
     const callViewer = { role: auth.role as Role, userId: auth.userId }
+    // The list only links to what was said. The words themselves were more than half of its answer.
+    const listedCall = <T extends Parameters<typeof exposeCallForClient>[0]>(row: T) => {
+      const { transcription, ...call } = exposeCallForClient(row, callViewer)
+      return { ...call, hasTranscription: Boolean(transcription) }
+    }
     if (callConvIds.length > 0) {
       const callRows = await prisma.callLog.findMany({
         where: { organizationId: orgId, conversationId: { in: callConvIds } },
@@ -1008,7 +1013,7 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
           ...STAFF_CALL_MARK,
         },
       })
-      const safeCallRows = callRows.map((row: (typeof callRows)[number]) => exposeCallForClient(row, callViewer))
+      const safeCallRows = callRows.map((row: (typeof callRows)[number]) => listedCall(row))
       type ConversationWithCalls = { socialConversationId?: string | null; callLogs?: typeof safeCallRows }
       const callsByConversation = new Map<string, typeof safeCallRows>()
       for (const call of safeCallRows) {
@@ -1066,10 +1071,10 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
             ...STAFF_CALL_MARK,
           },
         })
-        const callsByContact = new Map<string, Array<ReturnType<typeof exposeCallForClient>>>()
+        const callsByContact = new Map<string, Array<ReturnType<typeof listedCall>>>()
         for (const row of contactCallRows ?? []) {
           const arr = callsByContact.get(row.contactId as string) ?? []
-          arr.push(exposeCallForClient(row, callViewer))
+          arr.push(listedCall(row))
           callsByContact.set(row.contactId as string, arr)
         }
         if (callsByContact.size > 0) {

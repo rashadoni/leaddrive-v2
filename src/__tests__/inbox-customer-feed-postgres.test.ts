@@ -129,7 +129,7 @@ type Thread = {
   socialConversationId: string | null
   messages: Array<{ id: string; channelType: string; conversationId: string | null }>
   threadConversations: Array<{ key: string; id: string; platform: string; status?: string; contactLinked?: boolean }>
-  callLogs?: Array<{ id: string }>
+  callLogs?: Array<{ id: string; hasTranscription?: boolean }>
 }
 
 ;(scratch ? describe : describe.skip)("one customer, one feed — on a real Postgres", () => {
@@ -226,7 +226,7 @@ type Thread = {
       })
       // A phone call with Anar that belongs to no conversation (the shop line).
       await prisma.callLog.create({
-        data: { id: CALL, organizationId: ORG, contactId: ANAR, direction: "inbound", fromNumber: "+994501112233", toNumber: "+994121234567", status: "completed", duration: 72, provider: "voip", createdAt: at(20) },
+        data: { id: CALL, organizationId: ORG, contactId: ANAR, direction: "inbound", fromNumber: "+994501112233", toNumber: "+994121234567", status: "completed", duration: 72, provider: "voip", transcription: "Müştəri: Salam", createdAt: at(20) },
       })
     })
   }, 300_000)
@@ -254,6 +254,10 @@ type Thread = {
     expect(instagram.contactId).toBeNull()
     // The calls of the customer that sit on no conversation are in his feed.
     expect(anar.callLogs?.map((c) => c.id)).toContain(CALL)
+    // The list says that the call was written down, not what was said: those words were most of its weight.
+    const listedCall = anar.callLogs!.find((c) => c.id === CALL)!
+    expect(listedCall).toMatchObject({ hasTranscription: true })
+    expect(listedCall).not.toHaveProperty("transcription")
   })
 
   it("suggests the customer a number from the chat belongs to — only when it belongs to exactly one", async () => {
@@ -318,6 +322,7 @@ type Thread = {
     const full = await (await history.GET(request(`/api/v1/inbox/thread?contactId=${ANAR}`), undefined as never)).json()
     expect(full.data.messages.map((m: { id: string }) => m.id)).toEqual(["m-ig-3", "m-wa-2", "m-wa-1", "m-ig-2", "m-ig-1"])
     expect(full.data.callLogs.map((c: { id: string }) => c.id)).toEqual([CALL])
+    expect(full.data.callLogs[0].transcription).toBe("Müştəri: Salam")
     expect([...full.data.conversationIds].sort()).toEqual([CONV_IG, CONV_WA].sort())
 
     // A seller the admin hid the Instagram page from reads only the WhatsApp part.

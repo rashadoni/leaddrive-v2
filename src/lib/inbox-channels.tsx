@@ -146,6 +146,8 @@ export interface InboxCallLog {
   hasRecording?: boolean
   recordingPlaybackUrl?: string | null
   transcription?: string | null
+  /** The list says only that there is one; the words are read where they are shown. */
+  hasTranscription?: boolean
   insightsAt?: string | null
   notes?: string | null
   providerOutcome?: string | null
