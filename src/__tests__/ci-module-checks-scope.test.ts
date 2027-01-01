@@ -6,7 +6,8 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { NIGHTLY, nothingToDo, verdict } from "../../scripts/ci/nightly-module-checks.mjs"
+import { NIGHTLY, NIGHT_ONLY, nothingToDo, verdict } from "../../scripts/ci/nightly-module-checks.mjs"
+import { nightMessage } from "../../scripts/ci/nightly-report.mjs"
 import { canNoLongerShip } from "../../scripts/ci/stop-superseded-deploys.mjs"
 
 const DIR = join(process.cwd(), ".github/workflows")
@@ -36,7 +37,7 @@ const files = readdirSync(DIR).filter((file) => file.endsWith(".yml"))
 
 describe("which checks a pull request starts", () => {
   it("no module check starts from a file every change touches", () => {
-    expect(pullRequestPaths(read("loyalty-e2e.yml"))).toContain("src/lib/loyalty/**")
+    expect(pullRequestPaths(read("identity-crm-auth-e2e.yml"))).toContain("src/lib/identity/**")
     const found = files.flatMap((file) =>
       pullRequestPaths(read(file))
         .filter((path) => shared.paths.includes(path) && !shared.exceptions[file]?.[path])
@@ -47,8 +48,15 @@ describe("which checks a pull request starts", () => {
 
   it("every browser or database check of a module also runs at night", () => {
     const modules = files.filter((file) => pullRequestPaths(read(file)).length > 0 && /playwright install/.test(read(file)))
-    expect(modules.length).toBeGreaterThan(5)
+    expect(modules).toContain("identity-crm-auth-e2e.yml")
     expect(modules.filter((file) => !(file in NIGHTLY))).toEqual([])
+  })
+
+  it("a night-only check is in the night's list and does not start on a pull request", () => {
+    for (const file of NIGHT_ONLY) {
+      expect(Object.keys(NIGHTLY)).toContain(file)
+      expect(eventBlock(read(file), "pull_request"), file).toBeNull()
+    }
   })
 
   it("the night can start each of its checks: started by hand, with every input it requires", () => {
@@ -122,5 +130,26 @@ describe("stopping a deploy a newer push replaced", () => {
 
   it("knows the build by the name deploy.yml gives it", () => {
     expect(read("deploy.yml")).toContain("name: Production build & publish artifact")
+  })
+})
+
+describe("what the morning says about the night", () => {
+  const log = (lines: string[]) => lines.map((line) => `2027-01-01T05:00:00.0000000Z ${line}`).join("\n")
+
+  it("names every red check with its run", () => {
+    const text = nightMessage({
+      run: { status: "completed", conclusion: "failure", html_url: "https://night" },
+      log: log(["boards-e2e.yml: success", "##[error]loyalty-e2e.yml: failure https://run/1", "##[error]Process completed with exit code 1."]),
+    })
+    expect(text).toContain("loyalty-e2e.yml: failure https://run/1")
+    expect(text).not.toContain("boards-e2e")
+    expect(text).not.toContain("exit code")
+  })
+
+  it("is silent after a green night, and speaks when the night is red without names or did not finish", () => {
+    expect(nightMessage({ run: { status: "completed", conclusion: "success", html_url: "u" }, log: "" })).toBeNull()
+    expect(nightMessage({ run: { status: "completed", conclusion: "failure", html_url: "https://night" }, log: "" })).toContain("https://night")
+    expect(nightMessage({ run: { status: "in_progress", conclusion: null, html_url: "https://night" }, log: "" })).toContain("https://night")
+    expect(nightMessage({ run: null, log: "" })).toMatch(/не запускал/)
   })
 })

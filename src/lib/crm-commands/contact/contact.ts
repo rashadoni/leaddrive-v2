@@ -10,6 +10,7 @@ import { checkContactLimit } from "@/lib/plan-limits"
 import { trackContactEvent } from "@/lib/contact-events"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { applyAutoEarn } from "@/lib/loyalty"
+import { isOtherMailbox, managesPortalAccess, portalAfterEmailChange } from "@/lib/portal-access"
 import { checkOwnFieldsPatch, mergeOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
@@ -198,6 +199,12 @@ export async function updateContactCommand(
   const { expectedUpdatedAt, ...requested } = parsed.data
   const changes: Omit<UpdateContactCommandInput, "expectedUpdatedAt"> = { ...requested }
   if (changes.companyId === "") changes.companyId = null
+  // The form sends the switch with every save; only an administrator moves it, as in «Portal users».
+  if (!managesPortalAccess(actor.role) && "portalAccessEnabled" in requested) {
+    if (Object.keys(requested).length === 1) throw forbiddenError("Only an administrator changes portal access")
+    delete changes.portalAccessEnabled
+    delete requested.portalAccessEnabled
+  }
   const data = await writableContactFields(actor, changes as Record<string, unknown>) as typeof changes
   if (actor.source === "voice" && Object.keys(data).length === 0) throw validationError("No writable fields")
   await checkCompany(actor, db, data.companyId)
@@ -213,15 +220,24 @@ export async function updateContactCommand(
   const ownFields = sentOwnFields && before
     ? await checkOwnFieldsPatch(db, orgId, "contact", { existing: before.customFields, patch: sentOwnFields, role: actor.role })
     : null
+  // A new e-mail is a new owner of the portal account: the old sign-in goes in the same statement (src/lib/portal-access.ts).
+  const mail = data.email === undefined
+    ? null
+    : await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { email: true, portalAccessEnabled: true } })
+  if (data.email !== undefined && !mail) throw notFoundError("Not found")
+  const portal = mail ? portalAfterEmailChange(mail.email, data.email, managesPortalAccess(actor.role)) : {}
+  const portalClosed = Boolean(mail?.portalAccessEnabled && isOtherMailbox(mail.email, data.email))
   const write = async (tx: Pick<Prisma.TransactionClient, "contact" | "$executeRaw">) => {
     const written = await tx.contact.updateMany({
       where: {
         id: contactId,
         organizationId: orgId,
         ...(expectedDate ? { updatedAt: expectedDate } : {}),
+        // What was decided about the portal was decided about this e-mail.
+        ...(mail ? { email: mail.email } : {}),
       },
       // Own fields are written by the statement after this one; the row's version moves with them.
-      data: { ...columns, ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}) },
+      data: { ...columns, ...portal, ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}) },
     })
     if (written.count > 0 && ownFields) await mergeOwnFields(tx, "contact", orgId, contactId, ownFields)
     return written
@@ -229,7 +245,7 @@ export async function updateContactCommand(
   // Two statements only when own fields change, and then together or not at all.
   const result = ownFields && !execution?.transaction ? await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx)) : await write(db)
   if (result.count === 0) {
-    if (expectedDate) {
+    if (expectedDate || mail) {
       const exists = await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { id: true } })
       if (exists) throw staleWriteError()
     }
@@ -245,6 +261,7 @@ export async function updateContactCommand(
       ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
       newValue: {
         ...sentColumns,
+        ...(portalClosed ? { portalCredentialsRevoked: true, ...("portalAccessEnabled" in portal ? { portalAccessEnabled: false } : {}) } : {}),
         ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
       },
       ...(actor.userId ? { userId: actor.userId } : {}),

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { PortalEmailNotice } from "@/components/contacts/portal-email-notice"
 import { BirthdayInput, birthdayDraft, birthdayOf, type BirthdayDraft } from "@/components/contacts/birthday-input"
 import { birthdayToIso, readBirthday } from "@/lib/contacts/birthday"
 
@@ -26,6 +27,7 @@ export interface EditableContact {
   brand?: string
   category?: string
   isActive: boolean
+  portalAccessEnabled?: boolean
   companyId?: string
   company?: { id: string; name: string }
 }
@@ -101,6 +103,7 @@ export function ContactEditDialog({ contact, orgId, isEditable, onClose, onSaved
           <div>
             <Label htmlFor="contact-edit-email" className="text-sm font-medium">{tc("email")}</Label>
             <Input id="contact-edit-email" value={data.email} onChange={(e) => set({ email: e.target.value })} disabled={!isEditable("email")} className="mt-1" />
+            <PortalEmailNotice portalAccessEnabled={contact.portalAccessEnabled} before={contact.email} after={data.email} />
           </div>
           <div>
             <Label htmlFor="contact-edit-phone" className="text-sm font-medium">{tc("phone")}</Label>

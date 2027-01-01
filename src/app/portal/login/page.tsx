@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +9,6 @@ import { Input } from "@/components/ui/input"
 import { Eye, EyeOff } from "lucide-react"
 
 export default function PortalLoginPage() {
-  const router = useRouter()
   const t = useTranslations("portal")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -33,7 +31,9 @@ export default function PortalLoginPage() {
       if (!res.ok) throw new Error(json.error || "Login failed")
 
       localStorage.setItem("portal-user", JSON.stringify(json.data))
-      router.push("/portal/tickets")
+      // A whole page load: this page is given only the portal's own words, and the
+      // root layout keeps them on a client-side move, so the next page showed keys.
+      window.location.assign("/portal/tickets")
     } catch (err: any) {
       setError(err.message)
     } finally {

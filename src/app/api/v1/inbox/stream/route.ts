@@ -75,9 +75,12 @@ export const GET = withRlsAuth("inbox", "read", async (req, { orgId }) => {
       // server-side poll loop never leaks past the connection.
       req.signal.addEventListener("abort", cleanup)
 
-      // Baseline the signature WITHOUT pushing (client already has initial data).
+      // Baseline the signature WITHOUT pushing (client already has initial data, and
+      // `latestMs` lets it see whether that data is older than this baseline).
+      let latestMs: number | null = null
       try {
         const snap = await snapshot(orgId)
+        latestMs = snap.latestMs
         sig = nextInboxSignal(null, snap).signature
       } catch {
         /* first snapshot failed — the poll below will retry and re-baseline */
@@ -86,7 +89,7 @@ export const GET = withRlsAuth("inbox", "read", async (req, { orgId }) => {
       // If the client aborted during that await, the intervals must NOT be armed.
       if (closed) return
 
-      safeEnqueue(sseFrame({ type: "connected" }, "connected"))
+      safeEnqueue(sseFrame({ type: "connected", latestMs }, "connected"))
 
       poll = setInterval(async () => {
         if (closed) return

@@ -10,8 +10,6 @@ export const NIGHTLY = {
   "contracts-e2e.yml": {},
   // Five people: the test itself still works. The climb to 200 is started by hand.
   "crowd-load-test.yml": { steps: "5", seconds: "300" },
-  "event-platform-broker.yml": {},
-  "event-platform-cdc.yml": {},
   "hrm-tenant-capability-ui.yml": { head_sha: "sha" },
   "identity-crm-auth-e2e.yml": {},
   "identity-snapshot-contract.yml": {},
@@ -20,6 +18,17 @@ export const NIGHTLY = {
   "platform-admin-e2e.yml": {},
   "social-monitoring-queue-e2e.yml": {},
 }
+
+/** Checks that run at night only (owner, 2027-01-01: «весь список»). Signing in stays on the pull request too. */
+export const NIGHT_ONLY = [
+  "boards-e2e.yml",
+  "booking-role-sandbox.yml",
+  "contracts-e2e.yml",
+  "hrm-tenant-capability-ui.yml",
+  "loyalty-e2e.yml",
+  "mtm-attendance-e2e.yml",
+  "social-monitoring-queue-e2e.yml",
+]
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

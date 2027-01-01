@@ -5,6 +5,7 @@ import importlib.util
 import tempfile
 import json
 import os
+import re
 from pathlib import Path
 import textwrap
 import threading
@@ -579,7 +580,7 @@ class TransportTests(unittest.TestCase):
     def test_a_cancel_the_crm_took_stops_every_later_save_of_the_call(self):
         bridge, requests = self.cancel_bridge(lambda body: {"status": "cancelled", "say": self.CANCEL_PHRASE})
         self.assertEqual(bridge._save_order({"lines": [{"quantity": 1, "unit": "qutu", "spoken": "x"}]})["status"], "saved")
-        self.answer_cancel(bridge, "Bəli.")
+        self.answer_cancel(bridge, "Bəli, ləğv edin.")
         self.assertEqual(self.cancel(bridge, {}), {"status": "cancelled", "say": self.CANCEL_PHRASE})
         # Numbered after the saves: the CRM ignores any older save that arrives late.
         self.assertEqual(requests[-1], {"action": "cancel", "callId": CALL, "seq": 2})
@@ -622,13 +623,53 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(self.cancel(bridge, key="c-yes"), {"status": "cancelled", "say": self.CANCEL_PHRASE})
         self.assertEqual([r["action"] for r in requests], ["session", "cancel"])
 
+    def test_a_plain_yes_is_asked_about_once_more(self):
+        # Line stand 2027-01-01, the phrases of call 38331a33: a near-silent click was recognized as «sifarişi ləğv
+        # edin», and the caller's «Bəli» about a product cancelled the whole order.
+        bridge_class = bridge_module.ZeytunInboundBridge
+        asked = {"status": "ask_again", "say": bridge_class.CANCEL_ASK_AGAIN}
+        cancelled = {"status": "cancelled", "say": self.CANCEL_PHRASE}
+        def line():
+            return self.cancel_bridge(lambda body: {"status": "cancelled", "say": self.CANCEL_PHRASE})
+        # The second question is itself CANCEL_QUESTION, so its answer is followed like the first one's.
+        self.assertIn(bridge_class.CANCEL_QUESTION, bridge_class.CANCEL_ASK_AGAIN.lower())
+        for key, second in enumerate(["Bəli, ləğv edin.", "Bəli.", "Да, отмените"]):
+            bridge, requests = line()
+            self.answer_cancel(bridge, "Bəli.")
+            self.assertEqual(self.cancel(bridge, key="a-%d" % key), asked)
+            self.assertEqual([r["action"] for r in requests], ["session"])
+            self.answer_cancel(bridge, second, asked=bridge_class.CANCEL_ASK_AGAIN)
+            self.assertEqual(self.cancel(bridge, key="b-%d" % key), cancelled, second)
+        # The caller goes on ordering: the order stays, and a later plain yes is a first yes again.
+        for key, second in enumerate(["iki qutu", "Yox, yox!", ""]):
+            bridge, requests = line()
+            self.answer_cancel(bridge, "Bəli.")
+            self.assertEqual(self.cancel(bridge, key="c-%d" % key), asked)
+            self.answer_cancel(bridge, *([second] if second else []), asked=bridge_class.CANCEL_ASK_AGAIN)
+            self.assertEqual(self.cancel(bridge, key="d-%d" % key), {"status": "not_confirmed"}, second)
+            self.answer_cancel(bridge, "Bəli.")
+            self.assertEqual(self.cancel(bridge, key="e-%d" % key), asked)
+            self.assertEqual([r["action"] for r in requests], ["session"])
+        # Called again without a new question: no answer, nothing cancelled.
+        bridge, requests = line()
+        self.answer_cancel(bridge, "Bəli.")
+        self.assertEqual(self.cancel(bridge, key="f-1"), asked)
+        self.assertEqual(self.cancel(bridge, key="f-2"), {"status": "not_confirmed"})
+        # An old first yes does not count.
+        self.answer_cancel(bridge, "Bəli.")
+        self.assertEqual(self.cancel(bridge, key="g-1"), asked)
+        bridge.cancel_yes_at -= bridge_class.CANCEL_AGAIN_SECONDS + 1
+        self.answer_cancel(bridge, "Bəli.")
+        self.assertEqual(self.cancel(bridge, key="g-2"), asked)
+        self.assertEqual([r["action"] for r in requests], ["session"])
+
     def test_the_question_is_followed_across_pieces_and_tool_waits_for_late_words(self):
         bridge, requests = self.cancel_bridge(lambda body: {"status": "cancelled", "say": self.CANCEL_PHRASE})
         bridge.handle({"serverContent": {"outputTranscription": {"text": "Sifarişi ləğv"}}}, lambda body: None, lambda: True)
         bridge.handle({"serverContent": {"outputTranscription": {"text": " edək?"}}}, lambda body: None, lambda: True)
         bridge.handle({"serverContent": {"turnComplete": True}}, lambda body: None, lambda: True)
         later = threading.Timer(0.3, lambda: bridge.handle(
-            {"serverContent": {"inputTranscription": {"text": "Hə."}}}, lambda body: None, lambda: True))
+            {"serverContent": {"inputTranscription": {"text": "Hə, ləğv edin."}}}, lambda body: None, lambda: True))
         later.start()
         self.assertEqual(self.cancel(bridge), {"status": "cancelled", "say": self.CANCEL_PHRASE})
         later.join()
@@ -1937,7 +1978,7 @@ class OrderSpoolTests(unittest.TestCase):
         self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "queued"})
         self.assertEqual(self.kept(), [CALL + ".json"])
         self.crm = lambda body: {"status": "cancelled", "say": "Sifarişiniz ləğv olundu."}
-        TransportTests.answer_cancel(self.bridge, "Bəli")
+        TransportTests.answer_cancel(self.bridge, "Bəli, ləğv edin")
         self.assertEqual(self.bridge.cancel_order()["status"], "cancelled")
         self.assertEqual(self.kept(), [])
         self.now += 11
@@ -1948,7 +1989,7 @@ class OrderSpoolTests(unittest.TestCase):
         self.bridge.cancel_phrase = "Sifarişiniz ləğv olundu."
         self.crm = self.silent
         self.bridge._save_order({"lines": self.LINE})
-        TransportTests.answer_cancel(self.bridge, "Bəli")
+        TransportTests.answer_cancel(self.bridge, "Bəli, ləğv edin")
         self.assertEqual(self.bridge.cancel_order(), {"status": "not_cancelled"})
         self.assertEqual(self.kept(), [CALL + ".json"])
 
@@ -4919,8 +4960,9 @@ class ResumeTests(unittest.TestCase):
         session_class = next(node for node in ast.parse(generated).body
                              if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
         methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef)
-                   and node.name in ("_open_gemini_websocket", "_pharmacy_live_token", "_pharmacy_live_token_refused")]
-        self.assertEqual(len(methods), 3)
+                   and node.name in ("_open_gemini_websocket", "_pharmacy_live_token", "_pharmacy_live_token_refused",
+                                     "_pharmacy_open_chain", "_pharmacy_live_chain", "_pharmacy_live_chain_refused")]
+        self.assertEqual(len(methods), 6)
         opened, logged, refuse = [], [], []
 
         class Socket:
@@ -5044,6 +5086,7 @@ class ResumeTests(unittest.TestCase):
             obj._cancel_timer = lambda timer: None
             obj._start_resume_progress_watchdog = lambda ws, owed_response, expected_progress_version=None: obj.watchdog.append(
                 (ws, owed_response, expected_progress_version))
+            obj._pharmacy_live_chain_refused = lambda reason: False  # a call at the provider, not at our own service
             obj.resume = lambda: scope["_pharmacy_resume"](obj, "EOFError", failed)
             return obj, failed
 
@@ -5079,6 +5122,11 @@ class ResumeTests(unittest.TestCase):
         self.assertTrue(obj.resume())
         self.assertEqual(obj.sent, [])
         self.assertEqual(logged[-1][1]["discarded_bytes"], 640)
+        # Our own service dropped the call: no second try there, the core's recovery opens the provider at once.
+        obj, _ = session()
+        obj._pharmacy_live_chain_refused = lambda reason: reason == "EOFError"
+        self.assertFalse(obj.resume())
+        self.assertEqual((obj.opened, obj.sent), ([], []))
         # No handle, or refused past the window: the core's own recovery runs.
         obj, failed = session(handle=None)
         self.assertFalse(obj.resume())
@@ -5470,6 +5518,9 @@ class ArtifactTests(unittest.TestCase):
             "min(GEMINI_LIVE_FRESH_RECOVERY_MAX_PHASE_SECONDS, GEMINI_LIVE_FRESH_RECOVERY_FIRST_AUDIO_TIMEOUT_SECONDS)",
             "min(GEMINI_LIVE_FRESH_RECOVERY_MAX_PHASE_SECONDS, 5.0 if self.pharmacy_preview else GEMINI_LIVE_FRESH_RECOVERY_FIRST_AUDIO_TIMEOUT_SECONDS)", 1)
         self.assertEqual(recover.count("5.0 if self.pharmacy_preview"), 2)
+        # Owner, 2026-12-31: a session of our own voice service that fell silent is replaced at the provider.
+        opening = re.search(r"^( *)replacement = self\._open_gemini_websocket\(", recover, re.M)
+        recover = recover[:opening.start()] + opening[1] + "self._pharmacy_live_chain_refused('silent')\n" + recover[opening.start():]
         self.assertEqual(ast.dump(ast.parse(recover).body[0]), ast.dump(new_methods["_fresh_recover_gemini"]))
         differences.discard("_fresh_recover_gemini")
         # Owner, 2026-11-23: Live on an organization's own key. Only the socket's address
@@ -5477,6 +5528,7 @@ class ArtifactTests(unittest.TestCase):
         # one retry on the station's own key; the timeouts stay the core's.
         opened = textwrap.dedent(ast.get_source_segment(text, old_methods["_open_gemini_websocket"], padded=True)).replace(
             '    path = self.GEMINI_PATH + "?key=" + urllib.parse.quote(GEMINI_KEY, safe="")\n',
+            '    chain_ws = self._pharmacy_open_chain(deadline)\n    if chain_ws is not None:\n        return chain_ws\n'
             '    own_key_path = self.GEMINI_PATH + "?key=" + urllib.parse.quote(GEMINI_KEY, safe="")\n'
             '    live_token = self._pharmacy_live_token()\n'
             '    path = (self.GEMINI_PATH + "Constrained?access_token=" + urllib.parse.quote(live_token, safe="")\n'
@@ -5537,7 +5589,8 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked",
             "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary",
             "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing", "_pharmacy_decide_after_closing",
-            "_pharmacy_reopen_closing", "_pharmacy_closing_overdue"})
+            "_pharmacy_reopen_closing", "_pharmacy_closing_overdue",
+            "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_open_chain"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
@@ -5663,7 +5716,8 @@ class ArtifactTests(unittest.TestCase):
         def early():
             return {"lock": threading.Lock(), "ws": None, "closed": False, "thread": None, "kill": None, "kill_error": None}
         sock = Socket()
-        session = SimpleNamespace(call_id="c", _open_gemini_websocket=lambda: sock, pharmacy_bridge=None)
+        session = SimpleNamespace(call_id="c", _open_gemini_websocket=lambda: sock, pharmacy_bridge=None,
+                                  _pharmacy_live_chain=lambda: None)
         for name in early_names:
             setattr(session, name, (lambda f: lambda *a: f(session, *a))(scope[name]))
         state = early()
@@ -5679,6 +5733,14 @@ class ArtifactTests(unittest.TestCase):
         self.assertTrue(late.closed)
         # Without the early socket the core opens its own, as before.
         self.assertIsNone(session._pharmacy_take_early(early()))
+        # Owner, 2026-12-31: a call the CRM lists for our own voice service does not talk on it either.
+        on_key, state = Socket(), early()
+        session._open_gemini_websocket = lambda: on_key
+        session._pharmacy_open_early(state)
+        session._pharmacy_live_chain = lambda: {"host": "voice.example"}
+        self.assertIsNone(session._pharmacy_take_early(state))
+        self.assertTrue(on_key.closed)
+        session._pharmacy_live_chain = lambda: None
         # Owner, 2026-11-23: a call with the CRM's token does not talk on the socket that was
         # opened early on the station's key: that one is closed, and the core opens the token's.
         own = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {

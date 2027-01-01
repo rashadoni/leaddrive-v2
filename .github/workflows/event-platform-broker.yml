@@ -1,28 +1,7 @@
 name: Event platform broker driver
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'ops/event-platform/driver/**'
-      - 'ops/event-platform/test/**'
-      - 'scripts/event-platform/test-broker-driver.ts'
-      - 'scripts/event-platform/test-broker-postgres.ts'
-      - 'scripts/event-platform/fixtures/**'
-      - 'scripts/event-platform/test-stack*'
-      - 'src/lib/event-platform/**'
-      - 'src/__tests__/event-platform-fund-shadow-postgres.test.ts'
-      - 'src/__tests__/event-platform-fund-shadow-fixture.test.ts'
-      - 'src/__tests__/fixtures/fund-shadow-postgres.ts'
-      - 'src/__tests__/event-platform-broker-fixture.test.ts'
-      - 'src/__tests__/event-platform-worker-process.test.ts'
-      - 'src/__tests__/event-platform-worker-session.test.ts'
-      - 'src/__tests__/event-platform-worker-admission.test.ts'
-      - 'src/__tests__/event-platform-worker-artifact.test.ts'
-      - 'scripts/ci/fixtures/fund-shadow/**'
-      - 'scripts/ci/test-event-platform-migrations.mjs'
-      - '.github/workflows/event-platform-broker.yml'
+  # By hand only (owner, 2027-01-01): Kafka was taken down on 2026-11-02, so nothing that runs depends on this.
   workflow_dispatch: {}
 
 permissions:
