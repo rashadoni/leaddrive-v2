@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Роли и доступ — макет</title>
+<style>
+:root{--bg:#faf7f4;--card:#fff;--ink:#2b211b;--soft:#7a6a5f;--line:#ebe2da;--dark:#2b1f18;--hot:#ea580c;--none:#efe9e3;--view:#fde9b8;--edit:#fdc894;--full:#b9e4c2;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #fdba74;outline-offset:2px}
+main{max-width:1320px;margin:0 auto;padding:26px 22px 120px}
+h1{font-size:30px;margin:0;letter-spacing:-.02em}h2{font-size:21px;margin:0}
+.sub{color:var(--soft);margin:4px 0 0}
+.top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.cta{background:var(--hot);color:#fff;border-radius:12px;padding:12px 18px;font-weight:650;min-height:46px}
+.ghost{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-weight:600;min-height:46px}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:22px 0}
+.role{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;text-align:left;display:grid;gap:3px;min-height:112px;align-content:start}
+.role:hover{border-color:#f5b98c}.role[aria-pressed=true]{border-color:var(--hot);box-shadow:0 6px 20px #ea580c22}
+.role .ico{font-size:25px}.role b{font-size:16.5px}.role small{color:var(--soft);font-size:13.5px}
+.role.add{border-style:dashed;color:var(--hot);place-content:center;justify-items:center;text-align:center}
+.tag{font-size:12px;background:#ffedd5;color:#9a3412;border-radius:99px;padding:2px 8px;justify-self:start}
+.tabs{display:inline-flex;background:#f0e8e1;border-radius:12px;padding:4px}.tabs button{padding:9px 16px;border-radius:9px;font-weight:600}.tabs [aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #0001}
+.hero{background:var(--dark);color:#fff;border-radius:20px;padding:22px;display:flex;gap:18px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:14px 0}
+.hero p{margin:6px 0 0;color:#e6d8cd;max-width:720px}.faces{display:flex}.faces span{width:38px;height:38px;border-radius:50%;background:#f0c9a8;color:#5b3212;display:grid;place-items:center;font-weight:700;margin-left:-8px;border:2px solid var(--dark);font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.mod{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;padding:6px 16px}
+.mod header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap}.mod header div{display:flex;gap:10px;align-items:center;font-weight:700;font-size:17px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row small{display:block;color:var(--soft);font-size:13.5px}
+.seg{display:inline-grid;grid-template-columns:repeat(4,92px);background:#f6f1ec;border-radius:11px;padding:3px}
+.seg button{min-height:40px;border-radius:8px;font-size:14px;font-weight:600;color:var(--soft)}
+.seg button:hover{background:#fff}.seg [aria-pressed=true]{color:var(--ink)}
+.seg .none[aria-pressed=true]{background:#ddd3ca}.seg .view[aria-pressed=true]{background:var(--view)}.seg .edit[aria-pressed=true]{background:var(--edit)}.seg .full[aria-pressed=true]{background:var(--full)}
+.changed{font-size:12px;color:var(--hot);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 14px}.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 14px;font-size:14.5px;min-height:42px}.chip[aria-pressed=true]{background:#fee2e2;border-color:#fca5a5;color:#991b1b;font-weight:600}
+.chip.scope[aria-pressed=true]{background:#ffedd5;border-color:#fdba74;color:#9a3412}
+.side{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;position:sticky;top:14px}
+.side ul{list-style:none;padding:0;margin:10px 0 0}.side li{padding:7px 10px;border-radius:9px;display:flex;gap:9px;align-items:center}.side li.off{color:#c3b6ab;text-decoration:line-through}.side li em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--soft)}
+table{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed}th{font-size:13.5px;font-weight:650;padding:6px 2px;vertical-align:bottom;position:sticky;top:0;background:var(--bg);z-index:2}th:first-child,td:first-child{text-align:left;width:190px;padding-left:4px}td{text-align:center}
+.cell{width:100%;min-height:42px;border-radius:9px;font-size:13px;font-weight:600}.cell.none{background:var(--none);color:#a39488}.cell.view{background:var(--view)}.cell.edit{background:var(--edit)}.cell.full{background:var(--full)}.cell:hover{outline:2px solid var(--hot)}.cell:disabled{opacity:.6;cursor:default;outline:0}
+.grp td{font-weight:700;padding-top:12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--soft);font-size:14px;margin:12px 0}.legend i{display:inline-block;width:16px;height:16px;border-radius:5px;vertical-align:-3px;margin-right:6px}
+.bar{position:fixed;inset:auto 0 0 0;background:var(--dark);color:#fff;padding:14px 22px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:5}.bar[hidden]{display:none}.bar .ghost{background:transparent;border-color:#6b574a;color:#fff}
+dialog{border:0;border-radius:20px;padding:24px;width:min(760px,94vw);color:var(--ink)}dialog::backdrop{background:#2b1f1899}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin:16px 0}
+label{font-weight:650}input[type=text]{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
+.note{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 14px;font-size:14.5px;margin:0 0 18px}
+@media(max-width:520px){.roles{grid-template-columns:1fr 1fr}.role{min-height:104px}.bar{padding:10px}.bar .ghost,.bar .cta{padding:10px 12px}}
+@media(max-width:900px){.two{grid-template-columns:1fr}.side{position:static}.seg{grid-template-columns:repeat(4,1fr);width:100%}.row{grid-template-columns:1fr}table{display:none}.only{display:block!important}}
+.only{display:none}
+</style></head><body><main>
+<p class="note"><b>Макет.</b> Всё нажимается, ничего не сохраняется. Люди выдуманы.</p>
+<div class="top"><div><h1>Роли и доступ</h1><p class="sub">Выберите роль и нажмите, что ей можно. Справа сразу видно, каким станет меню.</p></div><button class="cta" id="new">+ Новая роль</button></div>
+<section class="roles" id="roles" aria-label="Роли"></section>
+<div class="tabs"><button id="t1" aria-pressed="true">Одна роль</button><button id="t2" aria-pressed="false">Сравнить все роли</button></div>
+<div id="view"></div>
+</main>
+<div class="bar" id="bar" hidden><span id="count"></span><button class="ghost" id="undo">Вернуть как было</button><button class="cta" id="save">Сохранить</button></div>
+<dialog id="dlg"></dialog>
+<script>
+const LV=[["none","Нет"],["view","Смотрит"],["edit","Меняет"],["full","Всё"]],N={none:0,view:1,edit:2,full:3},WORD=Object.fromEntries(LV);
+const MODS=[["👥","Клиенты",[["companies","Компании","карточки клиентов и поставщиков"],["contacts","Контакты","люди, телефоны, почта"]]],
+["💼","Продажи",[["deals","Сделки","воронка и суммы"],["leads","Лиды","новые обращения"],["offers","Предложения","КП клиентам"]]],
+["📄","Договоры",[["contracts","Договоры","тексты, подпись, сроки"]]],
+["💰","Финансы",[["invoices","Счета клиентам","что нам должны"],["finance","Банк и платежи","что платим мы"],["accounting","Бухгалтерия","проводки, НДС, отчёты"]]],
+["📦","Склад и закупки",[["warehouse","Склад","приход, расход, остатки"],["procurement","Закупки","заявки и заказы"]]],
+["🧑‍💼","Кадры",[["personnel","Kadr uçotu","люди, табель, отпуска"],["pay","Зарплаты","оклады и расчёт месяца"]]],
+["💬","Общение",[["inbox","Входящие","WhatsApp, Instagram, почта"],["tickets","Обращения","поддержка клиентов"],["campaigns","Рассылки","письма и сообщения"]]],
+["✅","Работа",[["boards","Доски и задачи","планы команды"],["reports","Отчёты","цифры компании"]]]];
+const KEYS=MODS.flatMap(m=>m[2].map(r=>r[0]));
+const mk=(s,d="none")=>Object.fromEntries(KEYS.map(k=>[k,d])).constructor.assign(Object.fromEntries(KEYS.map(k=>[k,d])),Object.fromEntries(Object.entries(s).flatMap(([l,ks])=>ks.split(" ").map(k=>[k,l]))));
+const R=(id,ico,name,about,people,acc,o={})=>({id,ico,name,about,people,acc,hide:o.hide||[],scope:o.scope||"all",lock:o.lock,fresh:o.fresh});
+let roles=[
+R("admin","🛡️","Администратор","всё, включая настройки",["РР"],mk({},"full"),{lock:1}),
+R("manager","⭐","Руководитель","ведёт отделы, видит цифры",["АМ","ЛК"],mk({full:"companies contacts deals leads procurement boards",edit:"offers contracts invoices finance inbox tickets campaigns",view:"warehouse accounting reports"})),
+R("sales","💼","Продавец","свои клиенты и сделки",["СН","ОГ","ТВ"],mk({full:"deals",edit:"companies contacts leads offers inbox boards",view:"contracts invoices tickets campaigns procurement reports"}),{scope:"own"}),
+R("support","🎧","Поддержка","отвечает на обращения",["НА"],mk({full:"tickets",edit:"contacts inbox boards",view:"companies deals contracts invoices reports"}),{hide:["value"]}),
+R("finance","💰","Финансист","счета и платежи",["ЭМ"],mk({full:"invoices finance",view:"companies contacts contracts deals accounting reports",edit:"boards"})),
+R("procurement","🛒","Закупщик","заявки и поставщики",["ФИ"],mk({full:"procurement",edit:"companies boards",view:"warehouse"})),
+R("accountant","🧮","Бухгалтер","учёт, НДС, зарплата",["ГР"],mk({full:"accounting",edit:"invoices finance warehouse pay boards",view:"companies contracts procurement personnel reports"}),{fresh:1}),
+R("hr","🧑‍💼","Кадровик","люди, табель, отпуска",["ЗБ"],mk({full:"personnel",edit:"pay boards"}),{fresh:1}),
+R("stock","📦","Кладовщик","приход и расход, без цен",["ИМ","КА"],mk({edit:"warehouse boards",view:"procurement"}),{fresh:1,hide:["cost"]}),
+R("marketing","📣","Маркетолог","рассылки и обращения из сети",["ЛА"],mk({full:"campaigns",edit:"leads inbox boards",view:"companies contacts reports"}),{fresh:1,hide:["phone"]}),
+R("viewer","👁️","Наблюдатель","только смотрит",[],mk({none:"pay"},"view"))];
+const TPL=[["🧾","Кассир","касса и чеки",{edit:"invoices boards",view:"contacts"}],["⚖️","Юрист","договоры и подпись",{full:"contracts",view:"companies contacts deals",edit:"boards"}],["🚚","Логист","склад и доставка",{edit:"warehouse procurement boards",view:"companies"}],["📊","Аналитик","смотрит цифры",{view:"companies deals leads invoices reports campaigns",edit:"boards"}],["🧑‍🎓","Стажёр","минимум доступа",{view:"companies contacts",edit:"boards"}],["✨","С чистого листа","всё закрыто",{}]];
+const FIELDS=[["phone","Телефоны клиентов"],["email","Почта клиентов"],["value","Суммы сделок"],["cost","Закупочные цены"],["voen","VÖEN"]];
+let cur="accountant",mode=1,base=JSON.stringify(roles);const $=s=>document.querySelector(s),role=()=>roles.find(r=>r.id===cur),old=id=>JSON.parse(base).find(r=>r.id===id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function changes(){let n=0;for(const r of roles){const o=old(r.id);if(!o){n++;continue}for(const k of KEYS)if(o.acc[k]!==r.acc[k])n++;if(o.scope!==r.scope)n++;n+=FIELDS.filter(([f])=>o.hide.includes(f)!==r.hide.includes(f)).length}return n}
+function sentence(r){if(r.lock)return"Может всё. Эту роль изменить нельзя, чтобы компания не осталась без хозяина.";const by=l=>MODS.flatMap(m=>m[2]).filter(x=>r.acc[x[0]]===l).map(x=>x[1]);const p=[];if(by("full").length)p.push("Полностью ведёт: "+by("full").join(", "));if(by("edit").length)p.push("добавляет и меняет: "+by("edit").join(", "));if(by("view").length)p.push("только смотрит: "+by("view").join(", "));return p.length?p.join("; ")+".":"Пока не видит ничего. Нажмите ниже, что открыть."}
+function draw(){
+ $("#roles").innerHTML=roles.map(r=>`<button class="role" data-role="${r.id}" aria-pressed="${r.id===cur&&mode===1}"><span class="ico">${r.ico}</span><b>${esc(r.name)}</b><small>${esc(r.about)}</small><small>${r.people.length?r.people.length+" чел.":"никого"}</small>${r.fresh?'<span class="tag">новая</span>':""}</button>`).join("")+`<button class="role add" data-new><span class="ico">+</span><b>Своя роль</b><small>из образца за минуту</small></button>`;
+ $("#t1").setAttribute("aria-pressed",mode===1);$("#t2").setAttribute("aria-pressed",mode===2);
+ const r=role();
+ $("#view").innerHTML=mode===1?`<section class="hero"><div><h2>${r.ico} ${esc(r.name)}</h2><p>${sentence(r)}</p></div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="faces">${r.people.map(p=>`<span>${p}</span>`).join("")}</span><button class="ghost" style="color:var(--ink)" data-people>Кому дать эту роль</button></div></section>
+ <div class="two"><div>${MODS.map(([i,n,rows],mi)=>`<section class="mod"><header><div><span>${i}</span>${n}</div>${r.lock||rows.length<2?"":`<span>${LV.map(([l,w])=>`<button class="ghost" style="min-height:36px;padding:5px 10px;font-size:13px" data-all="${mi}:${l}">${l==="none"?"Закрыть всё":l==="view"?"Всё смотреть":l==="edit"?"":"Открыть всё"}</button>`).filter(x=>!x.includes("></button>")).join(" ")}</span>`}</header>${rows.map(([k,t,d])=>`<div class="row"><div>${t} ${old(r.id)&&old(r.id).acc[k]!==r.acc[k]?'<span class="changed">изменено</span>':""}<small>${d}</small></div><div class="seg" role="group" aria-label="${t}">${LV.map(([l,w])=>`<button class="${l}" data-set="${k}:${l}" aria-pressed="${r.acc[k]===l}" ${r.lock?"disabled":""}>${w}</button>`).join("")}</div></div>`).join("")}</section>`).join("")}
+ ${r.lock?"":`<section class="mod"><header><div>🔎 Чьи записи видит</div></header><div class="chips">${[["own","Только свои"],["team","Своей команды"],["all","Всей компании"]].map(([s,w])=>`<button class="chip scope" data-scope="${s}" aria-pressed="${r.scope===s}">${w}</button>`).join("")}</div></section>
+ <section class="mod"><header><div>🙈 Что скрыть даже в открытых разделах</div></header><div class="chips">${FIELDS.map(([f,w])=>`<button class="chip" data-hide="${f}" aria-pressed="${r.hide.includes(f)}">${r.hide.includes(f)?"Скрыто: ":""}${w}</button>`).join("")}</div></section>`}</div>
+ <aside class="side"><b>Меню этого человека</b><p class="sub" style="font-size:14px">Меняется сразу, пока вы нажимаете.</p><ul>${MODS.map(([i,n,rows])=>{const top=rows.map(x=>r.acc[x[0]]).sort((a,b)=>N[b]-N[a])[0];return`<li class="${top==="none"?"off":""}"><span>${i}</span>${n}<em>${top==="none"?"":WORD[top].toLowerCase()}</em></li>`}).join("")}</ul></aside></div>`
+ :`<div class="legend">${LV.map(([l,w])=>`<span><i style="background:var(--${l})"></i>${w}</span>`).join("")}<span>Нажмите на клетку, чтобы поменять.</span></div><p class="only note">Сравнение удобнее на большом экране. На телефоне откройте «Одна роль».</p><table><thead><tr><th>Раздел</th>${roles.map(x=>`<th>${x.ico}<br>${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${MODS.map(([i,n,rows])=>`<tr class="grp"><td colspan="${roles.length+1}">${i} ${n}</td></tr>`+rows.map(([k,t])=>`<tr><td>${t}</td>${roles.map(x=>`<td><button class="cell ${x.acc[k]}" data-cell="${x.id}:${k}" ${x.lock?"disabled":""} aria-label="${esc(x.name)}, ${t}: ${WORD[x.acc[k]]}">${WORD[x.acc[k]]}</button></td>`).join("")}</tr>`).join("")).join("")}</tbody></table>`;
+ const c=changes();$("#bar").hidden=!c;$("#count").textContent="Изменений: "+c;
+}
+function wizard(){let pick=0;const d=$("#dlg");const show=()=>{d.innerHTML=`<h2>Новая роль</h2><p class="sub">Выберите, на кого она похожа. Потом поправите нажатием.</p><div class="tpl">${TPL.map(([i,n,a],x)=>`<button class="role" data-t="${x}" aria-pressed="${x===pick}"><span class="ico">${i}</span><b>${n}</b><small>${a}</small></button>`).join("")}</div><label>Как назвать<input type="text" id="nm" maxlength="40" value="${pick===5?"":TPL[pick][1]}" placeholder="Например: Старший продавец"></label><p id="er" style="color:#b91c1c;min-height:24px;margin:6px 0"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="ghost" data-x>Отмена</button><button class="cta" data-ok>Создать роль</button></div>`};show();d.showModal();
+ d.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.t){pick=+b.dataset.t;show()}else if("x"in b.dataset)d.close();else if("ok"in b.dataset){const n=$("#nm").value.trim();if(!n){$("#er").textContent="Напишите название роли.";return}if(roles.some(r=>r.name.toLowerCase()===n.toLowerCase())){$("#er").textContent="Такая роль уже есть.";return}const id="r"+Date.now();roles.push(R(id,TPL[pick][0],n,TPL[pick][2],[],mk(TPL[pick][3]),{fresh:1}));cur=id;mode=1;d.close();draw()}}}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.closest("dialog"))return;const d=b.dataset,r=role();
+ if(d.role){cur=d.role;mode=1}else if("new"in d||b.id==="new")return wizard();else if(b.id==="t1")mode=1;else if(b.id==="t2")mode=2;
+ else if(d.set){const[k,l]=d.set.split(":");r.acc[k]=l}else if(d.all){const[m,l]=d.all.split(":");MODS[m][2].forEach(x=>r.acc[x[0]]=l)}
+ else if(d.scope)r.scope=d.scope;else if(d.hide)r.hide=r.hide.includes(d.hide)?r.hide.filter(x=>x!==d.hide):[...r.hide,d.hide];
+ else if(d.cell){const[i,k]=d.cell.split(":"),x=roles.find(y=>y.id===i);x.acc[k]=LV[(N[x.acc[k]]+1)%4][0]}
+ else if(b.id==="undo"){roles=JSON.parse(base);if(!role())cur="accountant"}else if(b.id==="save")base=JSON.stringify(roles);
+ else if("people"in d){const g=$("#dlg");g.innerHTML=`<h2>Кому дать роль «${esc(r.name)}»</h2><p class="sub">В программе здесь список сотрудников. Нажали на человека, и роль сменилась.</p><p style="text-align:right"><button class="cta" onclick="this.closest('dialog').close()">Понятно</button></p>`;g.onclick=null;g.showModal();return}
+ const at=b.dataset.set||b.dataset.cell||b.dataset.hide||b.dataset.scope;const sel=b.dataset.set?`[data-set="${at}"]`:b.dataset.cell?`[data-cell="${at}"]`:b.dataset.hide?`[data-hide="${at}"]`:b.dataset.scope?`[data-scope="${at}"]`:null;draw();if(sel)$(sel)?.focus({preventScroll:true})});
+draw();
+</script></body></html>
