@@ -3,7 +3,7 @@
  * pictures of their own; docs/mockups/menu-section-tiles). Recorded on an invented company that has every module and nothing
  * in it yet (scripts/help-video/personnel-film-seed.mjs modules): the film shows the menu, not the records.
  */
-import { press, show, v, waitFor, write } from "./events-surveys.mjs";
+import { v, visible, waitFor, write } from "./events-surveys.mjs";
 
 const WALL = ".mw-screen";
 const OPEN = "[data-tour-id='app-launcher']";
@@ -13,6 +13,18 @@ const SECTION = (href) => `${PANEL} a[href='${href}']`;
 const SEARCH = `${WALL} input[type='search']`;
 const FOUND = `${WALL} [data-testid='module-wall-results']`;
 const CHIP = `${WALL} [data-testid='module-wall-shortcuts'] a`;
+/** The cursor comes to a tile only when the wall has stopped moving: a smooth scroll under it left it beside the tile (rehearsal of 2027-01-01). */
+const settle = async (p, h, selector) => {
+  const moves = await p.locator(selector).first().evaluate((el) => {
+    const box = el.getBoundingClientRect(); if (box.top > 90 && box.bottom < innerHeight - 20) return false;
+    el.scrollIntoView({ block: "center", behavior: "smooth" }); return true;
+  }, null, { timeout: 4000 }).catch(() => false);
+  await h.sleep(moves ? 950 : 120);
+  if (await visible(p, selector)) return true;
+  console.log(`    ! not on the screen: ${selector}`); return false;
+};
+const show = async (p, h, selector) => { if (await settle(p, h, selector)) await h.moveTo([selector]); };
+const press = async (p, h, selector) => { if (await settle(p, h, selector)) await h.click([selector]); };
 /** What is typed: in Azerbaijani without the letters an ordinary keyboard has not. */
 const WORD = v("muqavile", "договор", "contract");
 
@@ -41,7 +53,7 @@ export default {
           "Modula basın, bölmələri dərhal altında açılacaq. Məsələn, «Mühasibat uçotu». İndi hər bölmə də şəkilli plitkadır: adı və nə üçün olduğu yazılıb.",
           "Нажмите на модуль, и его разделы откроются сразу под ним. Например, «Бухгалтерия». Каждый раздел — тоже плитка с рисунком: написано название и для чего он нужен.",
           "Press a module and its sections open right below it. Accounting, for example. Every section is a tile with a picture too: it says the name and what the section is for."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, MODULE("accounting")); await waitFor(p, SECTION("/accounting/bank")); await h.holdUntil(0.55); await show(p, h, SECTION("/accounting/bank")); await h.holdUntil(0.8); await show(p, h, SECTION("/accounting/vat")); },
+        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, MODULE("accounting")); await waitFor(p, SECTION("/accounting/bank")); await h.sleep(900); await h.holdUntil(0.55); await show(p, h, SECTION("/accounting/bank")); await h.holdUntil(0.8); await show(p, h, SECTION("/accounting/vat")); },
       },
       {
         voice: v(
@@ -71,7 +83,7 @@ export default {
           "The general settings of the company are at the very bottom. We press «All settings»: users, channels, security. They are the same tiles."),
         do: async (p, l, h) => {
           await press(p, h, `${WALL} .mw-search-clear`); await waitFor(p, `${WALL} .mw-link-all`);
-          await h.holdUntil(0.4); await press(p, h, `${WALL} .mw-link-all`); await waitFor(p, SECTION("/settings/users"));
+          await h.holdUntil(0.4); await press(p, h, `${WALL} .mw-link-all`); await waitFor(p, SECTION("/settings/users")); await h.sleep(900);
           await h.holdUntil(0.6); await show(p, h, SECTION("/settings/users")); await h.holdUntil(0.8); await show(p, h, SECTION("/settings/security"));
         },
       },
