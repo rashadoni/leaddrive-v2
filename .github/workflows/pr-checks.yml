@@ -2130,6 +2130,22 @@ jobs:
             exit 1
           }
 
+      # TEMPORARY, for one measurement; taken out before this is merged.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: static-candidate
+          path: .next/static
+          include-hidden-files: true
+          retention-days: 2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server-candidate
+          path: |
+            .next/standalone/.next
+            .next/standalone/server.js
+          include-hidden-files: true
+          retention-days: 2
+
       - name: Cleanup bounded build swap
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
