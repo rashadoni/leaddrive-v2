@@ -154,6 +154,14 @@ successful merge into `main`, deploy to production automatically without
 asking again. Do not wait for another confirmation. For changes that have not
 been merged into `main`, do not deploy them as an incidental step.
 
+A merge does not ship at once (owner, 2027-01-01). Its «Deploy to Production» run
+is filed with every job skipped, and the release train starts the newest one ten
+times a day (Baku 07:30, 09:30, 11:00, 12:30, 14:00, 15:30, 17:00, 18:30, 20:30,
+23:00). Merged is not deployed: report «merged, ships with the 14:00 release»,
+and do not wait for it. Something urgent — production is broken, or the owner asks
+for it now — put `[urgent]` in the pull request's title, or start the waiting run:
+`gh workflow run release-train.yml -R rashadoni/leaddrive-v2`.
+
 ## UI and browser evidence
 
 - Do not remove, move, or replace UI sections without explicit user approval.

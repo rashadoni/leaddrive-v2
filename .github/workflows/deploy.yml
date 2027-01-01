@@ -65,6 +65,14 @@ name: Deploy to Production
 # whatever the merge rate. src/__tests__/deploy-queue-progress.test.ts replays
 # the bursts.
 
+# WHEN a merge ships (owner, 2027-01-01): not at once. A push only files a run
+# whose jobs are all skipped; about ten times a day scripts/ci/release-train.mjs
+# (the dev box timer ld-release-train, release-train.yml behind it) re-runs the
+# newest one, and it carries every merge before it. On its second attempt the
+# run does what it always did, gates included. 35–48 deploys a day cost about
+# 95 machine minutes each. «[urgent]» in the pull request's title ships it at
+# once; so does re-running the run by hand.
+
 on:
   push:
     branches: [main]
@@ -182,7 +190,7 @@ jobs:
     # regular gates in that path only wastes runners and, more importantly,
     # must never create a concurrent build while production is being restored.
     # The same guard stands on checks-unit and on the `checks` summary.
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
     # The cap's history, from when one `checks` job ran every gate and the
@@ -667,7 +675,7 @@ jobs:
   checks-db-2:
     # Part 2 of the database gates; see checks-db for the rules and the cap.
     name: Quality & security gates — database 2
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -1206,7 +1214,7 @@ jobs:
   checks-db-3:
     # Part 3 of the database gates; see checks-db for the rules and the cap.
     name: Quality & security gates — database 3
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -1830,7 +1838,7 @@ jobs:
     # exactly as static-checks-unit in pr-checks.yml runs the same suite
     # against the same test-baseline.json without Postgres. Same admission
     # and recovery guard as checks-db: it checks out and runs the target's code.
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
     # Measured 2026-12-07 inside the single job: the suite 625–944 s, Prisma
@@ -2066,7 +2074,7 @@ jobs:
     # in a silent skip. Its condition is the halves' own, so a recovery run
     # or a refused admission skips all three, as it skipped the single job
     # before.
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission, checks-db, checks-db-2, checks-db-3, checks-unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -2141,7 +2149,7 @@ jobs:
     # artifact below. Keep this guard in sync with `checks-db`, `checks-unit`
     # and the `checks` summary so recovery cannot accidentally spawn a second
     # build alongside the atomic restore.
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') && (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}
     needs: [dispatch_input_preflight, resume_build_admission]
     # Deliberately NOT `needs: [checks]`. The compile itself depends on nothing
     # the gates produce, and the gates (~2 min) used to sit on the critical path

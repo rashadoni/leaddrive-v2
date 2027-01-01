@@ -8,29 +8,8 @@ name: Boards authenticated E2E
 # production is never touched. Scenarios: scripts/boards-browser-evidence.mjs.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/boards-e2e.yml'
-      - 'scripts/boards-browser-evidence.mjs'
-      - 'src/app/(dashboard)/boards/**'
-      - 'src/app/api/v1/tasks/**'
-      - 'src/app/api/v1/divisions/**'
-      - 'src/app/api/v1/board-permissions/**'
-      - 'src/components/boards/**'
-      - 'src/components/tasks/**'
-      - 'src/components/sidebar-board-tree.tsx'
-      - 'src/lib/tasks/**'
-      - 'src/lib/crm-commands/task/**'
-      - 'src/lib/user-module-access.ts'
-      # The first-visit video window stands over every board page the script
-      # has not marked as offered, and the script reads the boards' slugs from
-      # the registry: #1888 split one film into four without this run seeing it.
-      - 'src/content/help/video-assets.ts'
-      - 'src/content/help/video-availability.generated.ts'
-      - 'src/components/help/help-video-first-visit.tsx'
-      - 'prisma/migrations/*boards*/migration.sql'
-      - 'src/auth.ts'
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run boards-e2e.yml --ref <branch>.
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,9 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+[Unit]
+Description=Send the merges of leaddrive-v2 that are waiting to production
+
+[Service]
+Type=oneshot
+Environment=PATH=@PATH@
+ExecStart=@NODE@ %h/.local/share/ld-nightly-checks/release-train.mjs
+TimeoutStartSec=2min
