@@ -109,6 +109,11 @@ export function describeFailedCase(c) {
   return lines
 }
 
+/** The test files a pull request's run leaves out, or none. */
+export function leftOutOfThisRun(file = process.env.VITEST_SKIP_FILE) {
+  return new Set(file ? JSON.parse(readFileSync(file, "utf8")) : [])
+}
+
 function runVitest() {
   // JSON reporter to a file: vitest writes progress to stdout as well, so
   // parsing stdout directly is unreliable.
@@ -146,6 +151,10 @@ function main() {
       .filter(Boolean),
   )
 
+  if (update && leftOutOfThisRun().size) {
+    console.error("check-test-baseline: --update needs the full run; unset VITEST_SKIP_FILE.")
+    process.exit(1)
+  }
   if (update) {
     const next = { knownFailingFiles: [...failing].sort() }
     writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`)
@@ -158,7 +167,10 @@ function main() {
     process.exit(1)
   }
 
-  const known = new Set(JSON.parse(readFileSync(BASELINE, "utf8")).knownFailingFiles || [])
+  // A file left out of this run (scripts/ci/related-tests.mjs) neither failed nor passed.
+  const leftOut = leftOutOfThisRun()
+  const known = new Set((JSON.parse(readFileSync(BASELINE, "utf8")).knownFailingFiles || []).filter((f) => !leftOut.has(f)))
+  if (leftOut.size) console.log(`check-test-baseline: ${leftOut.size} file(s) this change does not reach were left out; the full set runs before the deploy.`)
   const regressions = [...failing].filter((f) => !known.has(f)).sort()
   const fixed = [...known].filter((f) => !failing.has(f)).sort()
 

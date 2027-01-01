@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config"
+import { readFileSync } from "node:fs"
 import path from "path"
 
 const requestedWorkers = process.env.VITEST_MAX_WORKERS
@@ -6,6 +7,9 @@ const maxWorkers = requestedWorkers === undefined ? undefined : Number(requested
 if (maxWorkers !== undefined && (!Number.isInteger(maxWorkers) || maxWorkers < 1)) {
   throw new Error("VITEST_MAX_WORKERS must be a positive integer")
 }
+
+// On a pull request only: the test files this change does not reach (scripts/ci/related-tests.mjs).
+const unrelated: string[] = process.env.VITEST_SKIP_FILE ? JSON.parse(readFileSync(process.env.VITEST_SKIP_FILE, "utf8")) : []
 
 export default defineConfig({
   test: {
@@ -15,7 +19,9 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
-    exclude: ["node_modules", ".next"],
+    exclude: ["node_modules", ".next", ...unrelated],
+    // A gate step whose every file was left out has nothing to run, and that is not a failure.
+    passWithNoTests: unrelated.length > 0,
     setupFiles: ["./src/__tests__/setup-env.ts"],
     // Sized for where the suite actually runs, not for an idle laptop.
     //

@@ -118,6 +118,8 @@ describe("pr-checks static-checks is redundant on a main push", () => {
       "Generate Prisma client",
       "Generate frozen pre-pilot Prisma client",
       "Resolve the per-job Postgres port",
+      // Chooses tests for a pull request; the deploy runs them all (ci-related-tests.test.ts).
+      "Leave out the tests this change does not reach",
     ])
 
     const deployStepNames = new Set(
@@ -131,16 +133,14 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // The PII lint is a named step here and one line of a shell block there,
     // so it is covered by command rather than by step name.
     //
-    // The three ERP steps are the one deliberate exception, and they are named
-    // here so that the exception is a decision somebody can read rather than a
-    // step that slipped through. They do not prove anything about the code a
-    // deploy ships: they prove that every "done" mark in scripts/erp is backed
-    // by a test that passed in the run of the pull request that set it. A mark
-    // can only reach main through a pull request, so on a main push there is
-    // no new mark to judge — and a bookkeeping error in that register must not
-    // be able to hold up a production deploy of somebody else's fix. The rule
-    // tests themselves are ordinary `src/__tests__/erp-*.test.ts` files, so
-    // the deploy still runs them inside "Unit tests vs baseline (BLOCKING)".
+    // The mark check and its report are the one deliberate exception, and they
+    // are named here so that the exception is a decision somebody can read.
+    // They prove that every "done" mark in scripts/erp is backed by a test that
+    // passed in the run of the pull request that set it; on a main push there is
+    // no new mark to judge, and a bookkeeping error in that register must not
+    // hold up a deploy of somebody else's fix. The rule tests themselves do run
+    // in the deploy, all of them: inside "Unit tests vs baseline" they have no
+    // database and are skipped, so they stand in checks-db by their own name.
     //
     // The contract search gate is the other one, for a reason of the database:
     // it proves vectors and the `<=>` search on pgvector, and the deploy's
@@ -153,7 +153,6 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // does not judge it: two pull requests that were each fine must not hold up
     // a release together (ci-measure-prisma-dmmf.test.ts holds both places).
     expect(uncovered).toEqual([
-      "ERP rule tests",
       "ERP marks vs test report",
       "Upload ERP test report",
       "Contract search database gate",
