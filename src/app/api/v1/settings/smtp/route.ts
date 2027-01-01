@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { withRls, withRlsAuth } from "@/lib/with-rls"
+import { withRlsAuth } from "@/lib/with-rls"
 import { z } from "zod"
 
 const smtpSchema = z.object({
@@ -13,7 +13,7 @@ const smtpSchema = z.object({
   fromName: z.string().optional(),
 })
 
-export const GET = withRls(async (_req, { orgId }) => {
+export const GET = withRlsAuth("settings", "admin", async (_req, { orgId }) => {
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
     select: { settings: true },

@@ -697,6 +697,26 @@ export const REVIEWER_CLOSED_SCOPES: ReadonlySet<string> = new Set<Module>([
 ])
 
 /**
+ * Scope the read-only `viewer` role must never reach, even though it holds a
+ * wildcard read grant: the tenant `audit` log. The settings nav already hides
+ * the audit journal from viewer; the runtime gate simply did not enforce it
+ * because of the wildcard read. Checked before the wildcard so no route can
+ * widen it by naming the module — the same guard the `reviewer` role uses above.
+ *
+ * NOT closed here:
+ *  - `users`: the team roster is deliberately `users:read` (names to assign work
+ *    to, not the full administration record — see src/app/api/v1/users/route.ts).
+ *  - `settings` as a whole: viewer legitimately reads its own configuration
+ *    pages (/settings/organization, the user roster). The *sensitive* settings
+ *    reads (SMTP relay, the field-permission matrix, sharing rules) are instead
+ *    raised to `settings:admin` on their own routes — least privilege on the
+ *    secret surface without taking away the benign configuration view.
+ */
+export const VIEWER_CLOSED_SCOPES: ReadonlySet<string> = new Set<Module>([
+  "audit",
+])
+
+/**
  * Map API route paths to module names for automatic permission resolution.
  */
 export const ROUTE_MODULE_MAP: Record<string, Module> = {
@@ -1168,6 +1188,11 @@ function builtInPermission(role: Role, module: Module | string, action: Action):
   // A reviewer only reads, and never a closed scope — checked before the
   // wildcard so no route can widen it by naming a module.
   if (role === "reviewer" && (action !== "read" || REVIEWER_CLOSED_SCOPES.has(module))) return false
+  // The read-only viewer holds a wildcard read, but must never reach a closed
+  // scope (the audit log). Checked before the wildcard so naming the module
+  // cannot widen the grant. Sensitive settings reads are gated on their own
+  // routes at settings:admin (see VIEWER_CLOSED_SCOPES).
+  if (role === "viewer" && VIEWER_CLOSED_SCOPES.has(module)) return false
   if (module === "bookings") {
     return ["admin", "superadmin", "manager", "sales", "support", "ticketing"].includes(role) && ["read", "write"].includes(action)
   }

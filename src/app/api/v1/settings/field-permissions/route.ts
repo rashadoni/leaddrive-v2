@@ -5,7 +5,7 @@ import { ENTITY_FIELDS, ENTITY_TYPES } from "@/lib/entity-fields"
 import { withRlsAuth } from "@/lib/with-rls"
 
 // GET — returns permission matrix: { [entityType]: { [fieldName]: { [roleId]: access } } }
-export const GET = withRlsAuth("settings", "read", async (req, auth) => {
+export const GET = withRlsAuth("settings", "admin", async (req, auth) => {
   const { searchParams } = new URL(req.url)
   const entityType = searchParams.get("entityType")
 
