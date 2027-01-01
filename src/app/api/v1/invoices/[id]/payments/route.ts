@@ -8,6 +8,7 @@ import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { afterInvoicePaymentRecorded, recordInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
+import { exceedsOutstanding } from "@/lib/invoice-calculations"
 
 const paymentSchema = z.object({
   amount: nonNegativeFinancialAmountSchema.positive(),
@@ -56,17 +57,36 @@ export const POST = withRlsAuth("invoices", "write", async (req, { orgId }, { pa
     if (books) return NextResponse.json({ error: "This invoice is paid in the accounting", code: "INVOICE_IN_BOOKS", saleId: books.saleId }, { status: 409 })
     const d = parsed.data
     const paymentDate = d.paymentDate ? new Date(d.paymentDate) : new Date()
-    const outcome = await prisma.$transaction((tx: Prisma.TransactionClient) => recordInvoicePaymentInTx(tx, {
-      orgId,
-      invoiceId: id,
-      amount: d.amount,
-      currency: d.currency,
-      paymentMethod: d.paymentMethod,
-      paymentDate,
-      reference: d.reference,
-      notes: d.notes,
-    }))
+    const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // A manually entered payment may not exceed the outstanding balance
+      // (pentest M-3). Lock the invoice row first so concurrent payments are
+      // serialized against the same remaining balance; recordInvoicePaymentInTx
+      // re-locks the same row inside the same transaction.
+      const rows = await tx.$queryRaw<{ total: number; paid: number }[]>`
+        SELECT "totalAmount"::float8 AS total, "paidAmount"::float8 AS paid
+        FROM "invoices" WHERE "id" = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
+      const row = rows[0]
+      if (row && exceedsOutstanding(d.amount, row.total, row.paid)) {
+        return { kind: "overpayment" as const, remaining: Math.max(0, Math.round((row.total - row.paid) * 100) / 100) }
+      }
+      return recordInvoicePaymentInTx(tx, {
+        orgId,
+        invoiceId: id,
+        amount: d.amount,
+        currency: d.currency,
+        paymentMethod: d.paymentMethod,
+        paymentDate,
+        reference: d.reference,
+        notes: d.notes,
+      })
+    })
 
+    if (outcome.kind === "overpayment") {
+      return NextResponse.json(
+        { error: "Payment exceeds the invoice balance", code: "OVERPAYMENT", remaining: outcome.remaining },
+        { status: 409 },
+      )
+    }
     if (outcome.kind === "not_found") {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 })
     }

@@ -52,6 +52,18 @@ export function calculateBalance(totalAmount: number, paidAmount: number): numbe
   return Math.round((totalAmount - paidAmount) * 100) / 100
 }
 
+/**
+ * Whether a manually entered payment exceeds what the invoice still owes, over a
+ * one-cent tolerance. The manual payment route rejects an overpayment instead of
+ * inflating paidAmount past totalAmount (pentest M-3); automated money paths
+ * (bank-statement reconciliation, ERP, card capture) have their own advance /
+ * split handling and do not use this guard.
+ */
+export function exceedsOutstanding(amount: number, totalAmount: number, paidAmount: number): boolean {
+  const remaining = calculateBalance(totalAmount, paidAmount)
+  return Math.round((amount - remaining) * 100) / 100 > 0
+}
+
 export function getPaymentTermsDays(paymentTerms: string, customDays?: number | null): number {
   switch (normalPaymentTerms(paymentTerms)) {
     case "due_on_receipt": return 0

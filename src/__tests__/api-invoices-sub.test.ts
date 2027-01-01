@@ -242,7 +242,24 @@ describe("POST /invoices/[id]/payments", () => {
     await expect(res.json()).resolves.toMatchObject({
       error: expect.stringContaining("currency"),
     })
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1)
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2)
+    expect(prisma.invoicePayment.create).not.toHaveBeenCalled()
+    expect(prisma.invoice.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("rejects a payment above the outstanding balance (pentest M-3)", async () => {
+    // First $queryRaw is the route's locked read of the invoice balance.
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ total: 100, paid: 100 }] as never)
+
+    const res = await POST_PAYMENTS(
+      makeReq("http://localhost:3000/api/v1/invoices/inv-1/payments", {
+        method: "POST",
+        body: JSON.stringify({ amount: 50 }),
+      }),
+      idParams("inv-1"),
+    )
+    expect(res.status).toBe(409)
+    await expect(res.json()).resolves.toMatchObject({ code: "OVERPAYMENT" })
     expect(prisma.invoicePayment.create).not.toHaveBeenCalled()
     expect(prisma.invoice.updateMany).not.toHaveBeenCalled()
   })
@@ -264,7 +281,7 @@ describe("POST /invoices/[id]/payments", () => {
     const json = await res.json()
     expect(json.success).toBe(true)
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1)
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2)
     expect(prisma.invoicePayment.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ currency: "AZN" }),
     })
