@@ -2692,6 +2692,8 @@ class ZeytunInboundBridge:
     def fall_back(self):
         """From here to the end of the call: the older model, voiced by the station."""
         self.fell_back = True
+        self.last_prompt_tokens = 0
+        self.swap_tokens = self.__dict__.get("swap_kept")
         relay = self.relay
         if relay is not None:
             relay.own_voice = False
@@ -2774,8 +2776,10 @@ class ZeytunInboundBridge:
             voice, pin = value.get("voice"), value.get("pinSpeechLanguage")
             self.window = self.context_window_of(value.get("contextWindow"))
             self.lean = not agent and value.get("lean") is True
-            # The new model re-reads the conversation from its cache: it runs without the planned swap.
-            self.swap_tokens = None if agent or self.new_live_model() else self.swap_tokens_of(value.get("swapTokens"))
+            # The new model re-reads the conversation from its cache: it runs without the planned swap, which is
+            # kept for the older model, should the call go back to it (fall_back) — without it a minute costs more.
+            self.swap_kept = None if agent else self.swap_tokens_of(value.get("swapTokens"))
+            self.swap_tokens = None if self.new_live_model() else self.swap_kept
             self.expires = self.clock() + seconds
             self.active = True
             self.utterances = self.utterance_switch and not agent and value.get("utterance") is True

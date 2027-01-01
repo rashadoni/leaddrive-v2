@@ -201,6 +201,7 @@ class TransportTests(unittest.TestCase):
         bridge.fall_back()
         self.assertFalse(bridge.new_live_model())
         self.assertFalse(bridge.relay.own_voice)
+        self.assertEqual(bridge.swap_tokens, 8000)  # the older model is as thrifty as in any other call
 
     def test_any_other_model_name_and_any_other_call_leave_the_session_as_it_was(self):
         for named in ({}, {"liveModel": "gemini-3.8-live"}, {"liveModel": ""}, {"liveModel": None}, {"liveModel": ["gemini-live-1"]}):
