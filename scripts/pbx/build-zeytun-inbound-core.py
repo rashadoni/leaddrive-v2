@@ -1150,6 +1150,109 @@ def build(source, bridge):
 
 
 class GeminiLiveSession(RealtimeSession):''')
+    # Owner, 2027-01-01: gemini-live-1 for the calls the CRM lists (ZEYTUN_NEW_LIVE_MODEL). Each step below is taken
+    # only while _pharmacy_new_model() is true; every other call goes through the lines it always did.
+    replace("    def _pharmacy_live_chain(self):\n", '''    def _pharmacy_new_model(self):
+        bridge = getattr(self, "pharmacy_bridge", None)
+        try:
+            return self.pharmacy_preview and bridge is not None and bridge.new_live_model() is True
+        except Exception:
+            return False
+
+    def _pharmacy_fall_back(self, reason):
+        """The new model failed this call: the older one holds it to the end."""
+        self.pharmacy_bridge.fall_back()
+        with self.state_lock:
+            # The new model's own handle: the older one would refuse it.
+            self.resumption_handle = None
+            self.resumption_currently_available = False
+        latency("zeytun_live_model", self.call_id, status="fallback", reason=str(reason))
+
+    def _pharmacy_expect_provider(self, opened):
+        """After a caller's phrase the model says something within a moment, if only an empty turnComplete."""
+        if not self._pharmacy_new_model():
+            return
+        with self.state_lock:
+            expected = self.pharmacy_expect = None if opened else (self.ws, time.monotonic())
+        if expected is None:
+            return
+        timer = threading.Timer(3.5, self._pharmacy_stalled, args=(expected,))
+        timer.daemon = True
+        timer.start()
+
+    def _pharmacy_heard_provider(self, event):
+        if event.get(ZeytunSpeechRelay.MARK):
+            return
+        self.pharmacy_provider_at = time.monotonic()
+        said = event.get("serverContent") or {}
+        if event.get("toolCall") or said.get("inputTranscription") or said.get("outputTranscription"):
+            self.pharmacy_unanswered = 0
+
+    def _pharmacy_stalled(self, expected):
+        with self.state_lock:
+            if (self.pharmacy_expect is not expected or self.closed or self.hangup_started or self.reconnecting
+                    or self.ws is not expected[0] or self.pharmacy_provider_at > expected[1]):
+                return
+            self.pharmacy_expect = None
+            self.pharmacy_unanswered += 1
+            unanswered, epoch = self.pharmacy_unanswered, self.gemini_ws_epoch
+        loud = getattr(self.pharmacy_bridge, "last_phrase_rms", 0)
+        if unanswered < 2:
+            # The model passes over a click or a noise and says nothing at all about it: only a loud phrase is asked again.
+            latency("zeytun_stall", self.call_id, status="asked" if loud >= 600 else "passed", rms=loud)
+            if loud >= 600:
+                self._send_pharmacy_result(expected[0], epoch, {"clientContent": {"turns": [{"role": "user", "parts": [{"text":
+                    "Station note, never read it aloud: the caller said something you did not catch. In a few "
+                    "Azerbaijani words ask them to say it again."}]}], "turnComplete": True}})
+            return
+        latency("zeytun_stall", self.call_id, status="rebuild")
+        try:
+            self._fresh_recover_gemini("ProviderStalled", expected[0])
+        except Exception as error:
+            latency("zeytun_stall", self.call_id, status="failed", error_type=type(error).__name__)
+
+    def _pharmacy_live_chain(self):
+''')
+    replace("        self.pharmacy_resumes = []\n", "        self.pharmacy_resumes = []\n        self.pharmacy_expect = None\n"
+            "        self.pharmacy_provider_at = 0.0\n        self.pharmacy_unanswered = 0\n")
+    replace('            "model": "models/" + GEMINI_LIVE_MODEL,\n            "generationConfig": {\n',
+            '            "model": "models/" + (ZEYTUN_NEW_LIVE_MODEL if self._pharmacy_new_model() else GEMINI_LIVE_MODEL),\n            "generationConfig": {\n')
+    # A dropped session of the new model goes to the older one at once: its handle is not resumed.
+    replace("        if self._pharmacy_live_chain_refused(error_type):\n", "        if self._pharmacy_new_model() or self._pharmacy_live_chain_refused(error_type):\n")
+    # Its language is named once, in the rules: a note before every phrase kept it silent.
+    replace('{"text": self.instruction + getattr(self, "pharmacy_swap_context", "")}',
+            '{"text": self.instruction + getattr(self, "pharmacy_swap_context", "") + (\n'
+            '                "\\nRESPOND IN AZERBAIJANI. YOU MUST RESPOND UNMISTAKABLY IN AZERBAIJANI unless the caller asks for another language."\n'
+            '                if self._pharmacy_new_model() else "")}')
+    replace("                ws.send_json(lean_note or self._language_turn_event())\n",
+            "                if not self._pharmacy_new_model():\n                    ws.send_json(lean_note or self._language_turn_event())\n")
+    replace("            self.pharmacy_bridge.utterance_edge(activity_open, payload)\n",
+            "            self.pharmacy_bridge.utterance_edge(activity_open, payload)\n            self._pharmacy_expect_provider(activity_open)\n")
+    replace("                return\n            post_hangup = self.hangup_started\n        if post_hangup:\n",
+            "                return\n            self._pharmacy_heard_provider(event)\n            post_hangup = self.hangup_started\n        if post_hangup:\n")
+    replace("        self._announce_recovery()\n        connect_setup_budget = max(\n",
+            "        self._announce_recovery()\n        if self._pharmacy_new_model():\n            self._pharmacy_fall_back(error_type)\n"
+            "        connect_setup_budget = max(\n")
+    # The outage may be on as the call starts: three seconds for the new model's session, then the older one's.
+    replace('''            ws = self._pharmacy_take_early(early) or self._open_gemini_websocket()
+            try:
+                self._await_setup(ws)
+            except Exception:
+''', '''            ws = self._pharmacy_take_early(early) or self._open_gemini_websocket()
+            try:
+                if self._pharmacy_new_model():
+                    self._await_setup(ws, timeout_seconds=3.0)
+                    latency("zeytun_live_model", self.call_id, status="open", model=ZEYTUN_NEW_LIVE_MODEL)
+                else:
+                    self._await_setup(ws)
+            except Exception as setup_error:
+                new_model = self._pharmacy_new_model()
+                if new_model:
+                    self._pharmacy_fall_back(type(setup_error).__name__)
+''')
+    replace('''                if not (self._pharmacy_live_chain_refused("setup") or self._pharmacy_live_token_refused()):
+''', '''                if not (new_model or self._pharmacy_live_chain_refused("setup") or self._pharmacy_live_token_refused()):
+''')
     ast.parse(text)
     return text.encode("utf-8")
 

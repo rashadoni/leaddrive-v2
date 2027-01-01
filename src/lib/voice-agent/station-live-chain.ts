@@ -61,17 +61,20 @@ export type LiveChainDependencies = {
   now: () => number
 }
 
+/** The number an inbound call of the station's came from; null when it is not known or is not one call. */
+export async function stationCaller(callId: string): Promise<string | null> {
+  const rows: Array<{ fromNumber: string | null }> = await runWithRlsBypass(async () => await prisma.callLog.findMany({
+    where: { provider: "asterisk", providerCallId: callId, direction: "inbound" }, select: { fromNumber: true }, take: 2,
+  }))
+  return rows.length === 1 ? rows[0].fromNumber : null
+}
+
 const defaults: LiveChainDependencies = {
   async config() {
     const grant = process.env.ZEYTUN_INBOUND_PILOT_FILE
     return grant ? readPrivate(join(dirname(grant), LIVE_CHAIN_FILE), 8192) : null
   },
-  async callerOf(callId) {
-    const rows: Array<{ fromNumber: string | null }> = await runWithRlsBypass(async () => await prisma.callLog.findMany({
-      where: { provider: "asterisk", providerCallId: callId, direction: "inbound" }, select: { fromNumber: true }, take: 2,
-    }))
-    return rows.length === 1 ? rows[0].fromNumber : null
-  },
+  callerOf: stationCaller,
   now: () => Date.now(),
 }
 
