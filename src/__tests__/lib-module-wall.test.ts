@@ -3,9 +3,10 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { isMenuEntry, navItems, type NavItem } from "@/lib/nav-items"
 import {
-  buildModuleWall, foldWallText, isSetupHref, moduleIconSrc,
+  buildModuleWall, foldWallText, groupSpans, isSetupHref, moduleIconSrc, tileSpans,
   WALL_BLOCK_ORDER, WALL_GROUPS, WALL_MODULES, WALL_SETTINGS_FIRST, WALL_SETTINGS_GROUP,
 } from "@/lib/module-wall"
+import { SECTION_ICONS, sectionIconSrc } from "@/lib/section-icons"
 
 /**
  * «Все модули» folds the menu twice: sections into modules, modules into blocks
@@ -15,6 +16,7 @@ import {
 const menu = navItems.filter(isMenuEntry)
 const wall = buildModuleWall(menu)
 const modules = wall.blocks.flatMap((block) => block.modules)
+const WALL_SETTINGS_ID = "settings"
 const messages = (lang: string) => JSON.parse(fs.readFileSync(path.join(process.cwd(), "messages", `${lang}.json`), "utf8"))
 
 describe("the wall of modules", () => {
@@ -58,6 +60,7 @@ describe("the wall of modules", () => {
 
   it("gives every section of a large module a place in one of its groups, in the order written there", () => {
     for (const [id, defs] of Object.entries(WALL_GROUPS)) {
+      if (id === WALL_SETTINGS_ID) continue
       const built = modules.find((m) => m.id === id)!
       const listed = defs.flatMap((g) => [...g.work, ...(g.setup ?? [])])
       expect(new Set(listed).size, `${id}: a section stands twice`).toBe(listed.length)
@@ -68,6 +71,42 @@ describe("the wall of modules", () => {
     }
     // A long list never goes ungrouped again.
     for (const m of modules) if (!WALL_GROUPS[m.id]) expect(m.sections.length, m.id).toBeLessThanOrEqual(5)
+  })
+
+  it("gathers every setting of the organization into a group", () => {
+    const listed = WALL_GROUPS[WALL_SETTINGS_ID].flatMap((g) => [...g.work, ...(g.setup ?? [])])
+    expect([...listed].sort()).toEqual(wall.settings.map((item) => item.tKey).sort())
+    expect(wall.settingsGroups.flatMap((g) => g.work.map((s) => s.item.tKey))).toEqual(listed)
+  })
+
+  it("gives every section a picture of its own: the file is there, and no two of one module share it", () => {
+    const lists = [...modules.map((m) => [m.id, m.sections.map((s) => s.item.tKey)] as const), [WALL_SETTINGS_ID, wall.settings.map((item) => item.tKey)] as const]
+    for (const [id, keys] of lists) {
+      // A new menu entry: name its picture in SECTION_ICONS (src/lib/section-icons.ts).
+      expect(keys.filter((key) => !sectionIconSrc(key)), id).toEqual([])
+      const files = keys.map((key) => sectionIconSrc(key)!)
+      expect(files.filter((file, index) => files.indexOf(file) !== index), `${id}: one picture for two sections`).toEqual([])
+      for (const file of files) expect(fs.existsSync(path.join(process.cwd(), "public", file)), file).toBe(true)
+    }
+    const used = new Set(lists.flatMap(([, keys]) => keys))
+    expect(Object.keys(SECTION_ICONS).filter((key) => !used.has(key))).toEqual([])
+  })
+
+  it("leaves no hole in a row of tiles, nor beside a small group", () => {
+    for (let count = 1; count <= 24; count++) {
+      const spans = tileSpans(count)
+      expect(spans).toHaveLength(count)
+      let row = 0
+      for (const span of spans) {
+        row += span
+        expect(row).toBeLessThanOrEqual(12)
+        if (row === 12) row = 0
+      }
+      expect(row, `${count} tiles`).toBe(0)
+    }
+    expect(tileSpans(5)).toEqual([4, 4, 4, 6, 6])
+    expect(groupSpans([4, 4, 4, 2, 2])).toEqual([12, 12, 12, 6, 6])
+    expect(groupSpans([1, 3, 2])).toEqual([3, 9, 12])
   })
 
   it("keeps a section nobody has placed yet, and draws no group the person may open nothing of", () => {
@@ -101,7 +140,8 @@ describe("the wall of modules", () => {
     for (const m of modules) {
       const flags = m.sections.map((s) => s.setup)
       expect(flags, m.id).toEqual([...flags].sort((a, b) => Number(a) - Number(b)))
-      expect(m.home).toBe(m.sections[0].item)
+      if (m.id === "accounting") expect(m.home.tKey).toBe("accountingPanel")
+      else expect(m.home).toBe(m.sections[0].item)
     }
     expect(isSetupHref("/settings/pipelines")).toBe(true)
     expect(isSetupHref("/mtm/settings")).toBe(true)
