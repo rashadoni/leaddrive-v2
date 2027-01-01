@@ -131,7 +131,7 @@ describe("POST /api/v1/auth/forgot-password", () => {
     // The link carries the token itself; the digest of that token is what was
     // stored. Anything else means the two halves disagree and no reset works.
     const html = vi.mocked(sendEmail).mock.calls[0][0].html as string
-    const tokenInLink = /token=([0-9a-f]{64})/.exec(html)?.[1]
+    const tokenInLink = /\/reset-password#token=([0-9a-f]{64})/.exec(html)?.[1]
     expect(tokenInLink).toBeTruthy()
     expect(tokenInLink).not.toBe(stored)
     expect(hashOneTimeToken(tokenInLink as string)).toBe(stored)

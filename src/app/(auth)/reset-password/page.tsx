@@ -1,30 +1,25 @@
 "use client"
 
-import { useState, Suspense } from "react"
-import { useSearchParams } from "next/navigation"
+import { useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
+import { useLinkToken } from "@/lib/client/link-token"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 
 export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={<Card><CardHeader className="text-center"><CardTitle>Loading...</CardTitle></CardHeader></Card>}>
-      <ResetPasswordForm />
-    </Suspense>
-  )
-}
-
-function ResetPasswordForm() {
   const t = useTranslations("auth")
-  const searchParams = useSearchParams()
-  const token = searchParams.get("token")
+  const token = useLinkToken()
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [done, setDone] = useState(false)
+
+  if (token === undefined) {
+    return <Card><CardHeader className="text-center"><CardTitle className="text-2xl">{t("resetPassword")}</CardTitle></CardHeader></Card>
+  }
 
   if (!token) {
     return (
