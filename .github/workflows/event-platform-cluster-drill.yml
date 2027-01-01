@@ -29,10 +29,10 @@ jobs:
     env:
       LD_KAFKA_DRILL_DISPOSABLE: '1'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Topology and renderer unit tests
@@ -60,7 +60,7 @@ jobs:
     env:
       LD_KAFKA_DRILL_DISPOSABLE: '1'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Source enrolment drill (PostgreSQL 16, snakeoil-pinned backups, CDC admission)

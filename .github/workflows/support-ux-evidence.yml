@@ -113,7 +113,7 @@ jobs:
       SUPPORT_AUDIT_ACCEPTANCE: ephemeral-audit-20261004-v1
       DATABASE_URL: postgresql://postgres:synthetic-only@127.0.0.1:5432/support_ux_evidence
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
@@ -133,11 +133,11 @@ jobs:
             || pr.head.repo.full_name !== process.env.GITHUB_REPOSITORY) throw new Error("AUDIT_PR_TREE_MISMATCH")
           appendFileSync(process.env.GITHUB_OUTPUT, "merge_sha=" + pr.merge_commit_sha + "\n")
           NODE
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.merge-tree.outputs.merge_sha }}
           fetch-depth: 2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - run: npm ci --include=dev
@@ -149,7 +149,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -174,7 +174,7 @@ jobs:
           test "$type_status" -eq 0
       - name: Upload sanitized unit diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: support-ux-unit-diagnostics-${{ github.sha }}
           path: |
@@ -254,12 +254,12 @@ jobs:
       AUTH_TRUST_HOST: "true"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -283,7 +283,7 @@ jobs:
 
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -319,7 +319,7 @@ jobs:
 
       - name: Download SHA-bound visual baseline
         if: ${{ inputs.visual_mode == 'compare' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.baseline_artifact_name }}
           path: artifacts/support-ux-baseline
@@ -1659,7 +1659,7 @@ jobs:
 
       - name: Upload non-secret evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: support-ux-evidence-${{ github.sha }}-${{ inputs.data_profile }}-${{ inputs.support_ux_canary }}-${{ inputs.visual_mode }}${{ inputs.vision_deficiencies != '' && inputs.vision_deficiencies != 'standard' && format('-vision-{0}', inputs.vision_deficiencies) || '' }}
           path: artifacts/support-ux/${{ github.sha }}

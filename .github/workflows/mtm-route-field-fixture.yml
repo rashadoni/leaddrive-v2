@@ -41,7 +41,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Require exact current main before an operational controller run
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -53,7 +53,7 @@ jobs:
           git fetch --no-tags --depth=1 origin refs/heads/main
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -62,7 +62,7 @@ jobs:
         # `npm ci --ignore-scripts` generates nothing; one generate is 12–15
         # min on GitHub's AWS-hosted runners. The key `static-checks` and
         # deploy.yml use: schema + pinned Prisma, so main's client is reused.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -78,7 +78,7 @@ jobs:
         run: npx vitest run src/__tests__/mtm-route-field-fixture.test.ts src/__tests__/mtm-route-field-fixture-postgres.test.ts
       - name: Bundle the reviewed controller with existing secure file helpers
         run: node scripts/build-mtm-route-field-controller.mjs route-field-fixture-controller.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: route-field-fixture-controller-${{ github.sha }}
           path: route-field-fixture-controller.cjs
@@ -95,7 +95,7 @@ jobs:
       group: production-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/assert-production-environment-protection
         with:
           github-token: ${{ github.token }}
@@ -109,10 +109,10 @@ jobs:
           git fetch --no-tags --depth=1 origin refs/heads/main
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: route-field-fixture-controller-${{ github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - uses: ./.github/actions/setup-production-ssh
@@ -149,7 +149,7 @@ jobs:
           node -e 'if (require("./evidence/route-field-fixture.json").status !== "PASS") process.exit(1)'
       - name: Retain only allowlisted fictional-tenant counts and source revision
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: route-field-fixture-evidence-${{ github.sha }}
           path: evidence/route-field-fixture.json

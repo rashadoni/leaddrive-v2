@@ -38,10 +38,10 @@ jobs:
       PGDATABASE: kafka_operator_test
       PGPASSWORD: operator-fixture-only
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: Validate scripts and offline alert receipts
@@ -95,7 +95,7 @@ jobs:
         run: node --test scripts/event-platform/operator-fund-restore.integration.mjs
 
       - name: Preserve only synthetic disposable notification and restore evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: kafka-operator-disposable-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

@@ -90,8 +90,8 @@ jobs:
       REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
       SITE_RUN: ${{ inputs.site_run }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Check the request
@@ -148,8 +148,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       LESSONS: ${{ matrix.lessons }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Tools
@@ -217,15 +217,15 @@ jobs:
         image: redis:7
         ports: ['6379:6379']
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
         env:
           PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         id: prisma
         with:
           path: node_modules/.prisma/client
@@ -261,12 +261,12 @@ jobs:
           npx playwright install --with-deps chromium
           # The letters of a phone: without them the application in the frame is drawn in the runner's own Arial.
           sudo apt-get install -yq fonts-roboto fonts-inter
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: ${{ env.REHEARSAL == '' }}
         with:
           name: narration-${{ matrix.name }}
           path: video/.tmp-guides/audio
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: ${{ env.SECTION == 'personnel' || env.SECTION == 'merch' }}
         with:
           name: time-phone
@@ -436,7 +436,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: part-*
           path: films

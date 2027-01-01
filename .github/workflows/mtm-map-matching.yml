@@ -78,7 +78,7 @@ jobs:
           cat osrm-az.tgz.sha256
 
       - name: Keep the graph for the deploy job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: osrm-az
           path: |
@@ -100,7 +100,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Require the protected production environment
         uses: ./.github/actions/assert-production-environment-protection
@@ -108,7 +108,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Fetch the proven graph
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: osrm-az
 

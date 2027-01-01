@@ -46,7 +46,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d mtm_attendance_e2e"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.MTM_E2E_HEAD_SHA }}
       - name: Bind exact checkout and create initial receipt
@@ -89,7 +89,7 @@ jobs:
             echo "LEADDRIVE_RUNTIME_DIR=${RUNNER_TEMP}/mtm-attendance-e2e-runtime"
             echo "LEADDRIVE_LOG_DIR=${RUNNER_TEMP}/mtm-attendance-e2e-logs"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -102,7 +102,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -172,7 +172,7 @@ jobs:
                 diagnostics.append(value)
           (pathlib.Path(os.environ['MTM_E2E_OUTPUT'])/'leave-read-diagnostics.json').write_text(json.dumps({'observations':diagnostics[-100:]},indent=2)+'\n')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mtm-attendance-e2e-${{ env.MTM_E2E_HEAD_SHA }}-${{ github.run_attempt }}

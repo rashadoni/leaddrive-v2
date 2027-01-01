@@ -61,7 +61,7 @@ jobs:
       # never db-push away its SQL guards or silently follow a moving base.
       IDENTITY_CRM_BASE_SHA: a98e87eeb2f7da5cda97f58a25bd1390d5eaae54
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.IDENTITY_CRM_HEAD_SHA }}
           fetch-depth: 0
@@ -102,7 +102,7 @@ jobs:
             echo "LEADDRIVE_RUNTIME_DIR=$RUNNER_TEMP/identity-crm-runtime"
             echo "LEADDRIVE_LOG_DIR=$RUNNER_TEMP/identity-crm-logs"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -117,7 +117,7 @@ jobs:
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
         # The client is the PR's prisma/schema.prisma, as it always was; the
         # base schema below only shapes the database.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -208,7 +208,7 @@ jobs:
           root.mkdir(parents=True, exist_ok=True)
           (root / 'workflow.json').write_text(json.dumps({'headSha': os.environ['IDENTITY_CRM_HEAD_SHA'], 'baseSha': os.environ['IDENTITY_CRM_BASE_SHA'], 'jobStatus': os.environ['JOB_STATUS'], 'productionMutation': False}) + '\n')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: identity-crm-cookie-${{ env.IDENTITY_CRM_HEAD_SHA }}-${{ github.run_attempt }}

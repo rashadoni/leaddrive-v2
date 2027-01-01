@@ -43,13 +43,13 @@ jobs:
           --health-cmd "pg_isready -U postgres -d event_platform_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -65,7 +65,7 @@ jobs:
         run: npm ci --include=dev
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -107,7 +107,7 @@ jobs:
         if: always()
         run: docker compose -p "$LD_EVENT_STACK_PROJECT" -f ops/event-platform/test/compose.yml down --volumes --remove-orphans --timeout 10
       - name: Preserve the verified client-only candidate (not a production install)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fund-shadow-worker-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/leaddrive-worker-artifact

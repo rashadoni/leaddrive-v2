@@ -263,7 +263,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           # Use strings: numeric 0 is falsy in Actions expressions and would
@@ -369,12 +369,12 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -404,7 +404,7 @@ jobs:
         # the schema leaves the client for the next push even when the other
         # half is red or still running (before 2026-12-07 only a fully green
         # 57-minute job saved it — see the timeout note on checks-db).
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -700,7 +700,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
@@ -798,12 +798,12 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -818,7 +818,7 @@ jobs:
         run: npm ci
 
       - name: Cache generated Prisma client
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -1239,7 +1239,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
@@ -1337,12 +1337,12 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -1357,7 +1357,7 @@ jobs:
         run: npm ci
 
       - name: Cache generated Prisma client
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -1856,7 +1856,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           # Use strings: numeric 0 is falsy in Actions expressions and would
@@ -1962,12 +1962,12 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -1994,7 +1994,7 @@ jobs:
         # the schema leaves the client for the next push even when the other
         # half is red or still running (before 2026-12-07 only a fully green
         # 57-minute job saved it — see the timeout note on checks-db).
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -2187,7 +2187,7 @@ jobs:
           esac
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           # Use strings: numeric 0 is falsy in Actions expressions and would
@@ -2269,7 +2269,7 @@ jobs:
         # built; every main commit since the 2026-09-09 baseline pins next
         # 16.2.11 or 16.4.x, and the script knows both, so it applies to any admitted resume target. Taken before
         # any repository code runs, and without a persisted credential.
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .workflow-build-patch
@@ -2278,7 +2278,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -2724,7 +2724,7 @@ jobs:
       - name: Checkout code
         # The app was built by the external build job; this checkout supplies
         # server-deploy.sh and the authenticated smoke script only.
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_TARGET_SHA }}
           # Use strings: numeric 0 is falsy in Actions expressions and would
@@ -3135,7 +3135,7 @@ jobs:
 
       - name: Download SHA-bound deploy artifact
         if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: leaddrive-prod-${{ env.DEPLOY_TARGET_SHA }}
           path: /tmp/leaddrive-deploy-artifact
@@ -3931,7 +3931,7 @@ jobs:
           }
 
       - name: Checkout current-main recovery admission
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -3949,7 +3949,7 @@ jobs:
           cp scripts/event-platform/inspect-production.sh "$admission/scripts/event-platform/"
 
       - name: Checkout deployment script from the recovered revision
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.recovery_sha }}
           fetch-depth: 0
@@ -4003,7 +4003,7 @@ jobs:
           esac
 
       - name: Download exact retained recovery artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: leaddrive-prod-${{ env.RECOVERY_SHA }}
           path: /tmp/leaddrive-recovery-artifact

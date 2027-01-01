@@ -70,7 +70,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout dispatched revision
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
       - name: Require independently protected production environment
@@ -275,7 +275,7 @@ jobs:
             < "$RUNNER_TEMP/support-ux-observation-validated.json"
       - name: Retain sanitized Support observation evidence
         if: ${{ success() && inputs.view == 'support-ux-observation' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: support-ux-observation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/support-ux-observation-evidence/result.json

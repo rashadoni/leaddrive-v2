@@ -48,7 +48,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d loyalty_e2e"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Ephemeral loopback environment
         env:
           PG_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -83,7 +83,7 @@ jobs:
             echo "LEADDRIVE_RUNTIME_DIR=${RUNNER_TEMP}/loyalty-e2e-runtime"
             echo "LEADDRIVE_LOG_DIR=${RUNNER_TEMP}/loyalty-e2e-logs"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -96,7 +96,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -141,7 +141,7 @@ jobs:
       - name: Application errors seen during the run
         if: failure()
         run: grep -E 'Error|error:|⨯' "$LOYALTY_E2E_LOG" | grep -viE 'secret|password|token|cookie|authorization' | tail -n 80 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: loyalty-e2e-${{ github.sha }}-${{ github.run_attempt }}
