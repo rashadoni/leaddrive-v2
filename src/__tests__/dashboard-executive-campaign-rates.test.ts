@@ -44,7 +44,7 @@ vi.mock("@/lib/prisma", () => {
 
 vi.mock("@/lib/api-auth", () => {
   const getOrgId = vi.fn().mockResolvedValue("org-1")
-  const getSession = vi.fn().mockResolvedValue(null)
+  const getSession = vi.fn().mockResolvedValue({ orgId: "org-1", userId: "user-1", role: "admin", email: "a@b.com", name: "Test" })
   return {
     getOrgId,
     getSession,

@@ -31,6 +31,8 @@ vi.mock("@/lib/auth", () => ({
 }))
 vi.mock("@/lib/constants", () => ({
   PAGE_SIZE: { DEFAULT: 50, CALENDAR_AGENT: 200 },
+  isManagerOrAbove: (role: string) => ["superadmin", "admin", "manager"].includes(role),
+  isAdmin: (role: string) => ["superadmin", "admin"].includes(role),
 }))
 vi.mock("@/lib/google-calendar", () => ({
   listCalendarEvents: vi.fn(),

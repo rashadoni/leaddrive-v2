@@ -1644,6 +1644,7 @@
     "backupCodeHint": "8 simvollu ehtiyat kodunu da daxil edə bilərsiniz.",
     "verifyCode": "Təsdiqlə",
     "invalidCode": "Yanlış və ya vaxtı keçmiş kod.",
+    "tooManyCodes": "Çox sayda yanlış kod. 15 dəqiqədən sonra yenidən cəhd edin.",
     "sms2faVerifyTitle": "SMS kodunu daxil et",
     "sms2faVerifySubtitle": "Hesabınıza bağlı telefona 6 rəqəmli kod göndərdik.",
     "sms2faEnterCode": "SMS kod",

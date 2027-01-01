@@ -1644,6 +1644,7 @@
     "backupCodeHint": "You can also enter an 8-character backup code.",
     "verifyCode": "Verify",
     "invalidCode": "Invalid or expired code.",
+    "tooManyCodes": "Too many wrong codes. Try again in 15 minutes.",
     "sms2faVerifyTitle": "Enter SMS code",
     "sms2faVerifySubtitle": "We sent a 6-digit code to the phone on your account.",
     "sms2faEnterCode": "SMS code",

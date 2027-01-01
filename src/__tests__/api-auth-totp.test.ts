@@ -556,6 +556,16 @@ describe("GET /api/v1/auth/totp/status", () => {
 // POST /api/v1/auth/verify-2fa
 // ===========================================================================
 describe("POST /api/v1/auth/verify-2fa", () => {
+  it("refuses the sixth wrong code of one account, even the right one after it", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { ...mockSession.user, id: "user-guessed" } } as any)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...mockUser, id: "user-guessed", backupCodes: [] } as any)
+    vi.mocked(verifySync).mockReturnValue({ valid: false } as any)
+    const attempt = () => verify2faPOST(makeRequest("/api/v1/auth/verify-2fa", "POST", { code: "000000" }))
+    for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(400)
+    vi.mocked(verifySync).mockReturnValue({ valid: true } as any)
+    expect((await attempt()).status).toBe(429)
+  })
+
   it("returns 401 when not authenticated", async () => {
     vi.mocked(auth).mockResolvedValue(null as any)
     const res = await verify2faPOST(makeRequest("/api/v1/auth/verify-2fa", "POST", { code: "123456" }))

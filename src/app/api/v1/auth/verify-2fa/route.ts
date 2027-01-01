@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth"
 import { verifySync } from "otplib"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createTwoFactorNonce } from "@/lib/two-factor-nonce"
+import { clearTwoFactorAttempts, takeTwoFactorAttempt } from "@/lib/two-factor-attempts"
 
 export async function POST(req: NextRequest) {
   return runWithRlsBypass(async () => {
@@ -25,6 +26,10 @@ export async function POST(req: NextRequest) {
 
   if (!user || !user.totpEnabled || !user.totpSecret) {
     return NextResponse.json({ error: "2FA not enabled" }, { status: 400 })
+  }
+
+  if (!takeTwoFactorAttempt(userId)) {
+    return NextResponse.json({ error: "Too many attempts", code: "TOO_MANY_ATTEMPTS" }, { status: 429 })
   }
 
   // Try TOTP code first (6 digits)
@@ -58,6 +63,8 @@ export async function POST(req: NextRequest) {
   if (!verified) {
     return NextResponse.json({ error: "Invalid code" }, { status: 400 })
   }
+
+  clearTwoFactorAttempts(userId)
 
   // SECURITY: Generate a server-side nonce to prove 2FA was verified.
   // The frontend must pass this nonce when calling session.update() —

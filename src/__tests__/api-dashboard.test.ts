@@ -15,9 +15,19 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 
-vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn().mockResolvedValue(null) }))
+vi.mock("@/lib/api-auth", () => {
+  // The dashboard shows only what its reader may open, so somebody has to be reading it: the administrator.
+  const getOrgId = vi.fn()
+  const getSession = vi.fn(async () => {
+    const orgId = await getOrgId()
+    return orgId ? { orgId: orgId, userId: "user-1", role: "admin", email: "a@b.com", name: "Test" } : null
+  })
+  return { getOrgId, getSession }
+})
 
 vi.mock("@/lib/constants", () => ({
+  isManagerOrAbove: (role: string) => ["superadmin", "admin", "manager"].includes(role),
+  isAdmin: (role: string) => ["superadmin", "admin"].includes(role),
   PAGE_SIZE: { DEFAULT: 50, DASHBOARD_RECENT: 10, DASHBOARD_TASKS: 10 },
 }))
 

@@ -9,8 +9,8 @@ const db = vi.hoisted(() => ({
 }))
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
 vi.mock("@/lib/with-rls", () => ({
-  withRls: (handler: (req: NextRequest, auth: { orgId: string }) => Promise<Response>) =>
-    (req: NextRequest) => handler(req, { orgId: "selected-organization" }),
+  withRls: (handler: (req: NextRequest, auth: { orgId: string; session: unknown }) => Promise<Response>) =>
+    (req: NextRequest) => handler(req, { orgId: "selected-organization", session: { orgId: "selected-organization", userId: "viewer", role: "admin" } }),
 }))
 
 import { GET } from "@/app/api/v1/calendar/agent/route"

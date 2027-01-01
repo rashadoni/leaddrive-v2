@@ -5,10 +5,11 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { createActivityCommand } from "@/lib/crm-commands/activity/create-activity"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { crmCommandErrorResponse } from "@/lib/crm-commands/rest-response"
+import { readableActivities } from "@/lib/reader-sections"
 import { PAGE_SIZE } from "@/lib/constants"
 import { activityWriteDenial } from "@/lib/crm-commands/activity/activity-permissions"
 
-export const GET = withRls(async (req: NextRequest, { orgId }) => {
+export const GET = withRls(async (req: NextRequest, { orgId, session }) => {
   const { searchParams } = new URL(req.url)
   const companyId = searchParams.get("companyId")
   const contactId = searchParams.get("contactId")
@@ -22,6 +23,7 @@ export const GET = withRls(async (req: NextRequest, { orgId }) => {
       ...(contactId ? { contactId } : {}),
       ...(relatedType ? { relatedType } : {}),
       ...(relatedId ? { relatedId } : {}),
+      ...readableActivities(session),
     }
 
     const activities = await prisma.activity.findMany({

@@ -50,6 +50,8 @@ type DashboardRisk = {
   metric?: string
 }
 type DashboardData = {
+  /** Sections this person cannot open: their cards are left out, not shown as zero. */
+  closed?: string[]
   financial: { monthlyRevenue: number; marginPct: number }
   pipeline: {
     deals: number
@@ -127,42 +129,43 @@ function fmt(n: number): string {
 function KpiStrip({ data, t }: { data: DashboardData; t: DashboardTranslator }) {
   const { financial, pipeline, leads, operations, campaigns } = data
   const campaignCount = campaigns?.length ?? 0
+  const open = (section: string) => !data.closed?.includes(section)
   // null: the channel does not record opens (only email does) or nothing was sent.
   const firstCampaignOpenRate = campaigns?.[0]?.openRate
 
   return (
     <div data-tour-id="dashboard-stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      <KpiCard
+      {(open("deals") || open("profitability")) && <KpiCard
         title={t("kpiRevenue")}
         value={`₼${fmt(financial.monthlyRevenue)}`}
         sub={financial.marginPct > 0 ? `↗ +${financial.marginPct.toFixed(0)}%` : undefined}
         icon={<DollarSign className="h-5 w-5" />}
-      />
-      <KpiCard
+      />}
+      {open("leads") && <KpiCard
         title={t("kpiLeads")}
         value={leads.activeCount || leads.total || 0}
         sub={leads.activeCount > 0 ? `↗ +${leads.activeCount}` : undefined}
         icon={<Users className="h-5 w-5" />}
-      />
-      <KpiCard
+      />}
+      {open("deals") && <KpiCard
         title={t("kpiDeals")}
         value={pipeline.deals || 0}
         sub={`↗ ₼${fmt(pipeline.wonValue || 0)}`}
         icon={<Handshake className="h-5 w-5" />}
-      />
-      <KpiCard
+      />}
+      {(open("deals") || open("leads")) && <KpiCard
         title={t("kpiConversion")}
         value={`${pipeline.conversionRate || leads.conversionRate || 0}%`}
         sub={pipeline.conversionRate > 0 ? `↗ +${(pipeline.conversionRate * 0.1).toFixed(1)}%` : undefined}
         icon={<TrendingUp className="h-5 w-5" />}
-      />
-      <KpiCard
+      />}
+      {open("tickets") && <KpiCard
         title={t("kpiTickets")}
         value={operations.openTickets || 0}
         sub={operations.slaBreached > 0 ? `↗ ${t("slaBreaches", { count: operations.slaBreached })}` : `↗ ${t("avgTime")}`}
         icon={<Ticket className="h-5 w-5" />}
-      />
-      <KpiCard
+      />}
+      {open("campaigns") && <KpiCard
         title={t("kpiCampaigns")}
         value={campaignCount}
         sub={campaignCount === 0
@@ -171,7 +174,7 @@ function KpiStrip({ data, t }: { data: DashboardData; t: DashboardTranslator }) 
             ? `↗ ${t("openRateSub", { rate: firstCampaignOpenRate })}`
             : `${campaignRateLabel(firstCampaignOpenRate)} ${t("openRate")}`}
         icon={<Megaphone className="h-5 w-5" />}
-      />
+      />}
     </div>
   )
 }
