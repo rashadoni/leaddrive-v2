@@ -1,0 +1,21 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+[Unit]
+Description=Ten times a day: release train of leaddrive-v2
+
+[Timer]
+# Baku: 07:30 09:30 11:00 12:30 14:00 15:30 17:00 18:30 20:30 23:00.
+OnCalendar=*-*-* 03:30:00 UTC
+OnCalendar=*-*-* 05:30:00 UTC
+OnCalendar=*-*-* 07:00:00 UTC
+OnCalendar=*-*-* 08:30:00 UTC
+OnCalendar=*-*-* 10:00:00 UTC
+OnCalendar=*-*-* 11:30:00 UTC
+OnCalendar=*-*-* 13:00:00 UTC
+OnCalendar=*-*-* 14:30:00 UTC
+OnCalendar=*-*-* 16:30:00 UTC
+OnCalendar=*-*-* 19:00:00 UTC
+AccuracySec=1min
+Unit=ld-release-train.service
+
+[Install]
+WantedBy=timers.target

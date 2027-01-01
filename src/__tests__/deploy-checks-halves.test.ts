@@ -92,6 +92,8 @@ describe("deploy.yml quality gates side by side", () => {
     // the build's own guard — recovery runs no gates, a refused admission runs
     // none of the target's code.
     const guard = jobIf(build)
+    // The last clause: a push waits for the release train (release-train.test.ts).
+    expect(guard.endsWith("&& (github.event_name != 'push' || github.run_attempt > 1 || contains(github.event.head_commit.message, '[urgent]')) }}")).toBe(true)
     expect(guard.startsWith("${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '')")).toBe(
       true,
     )

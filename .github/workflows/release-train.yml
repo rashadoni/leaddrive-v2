@@ -1,0 +1,35 @@
+name: Release train
+
+# Sends the merges waiting for production (scripts/ci/release-train.mjs; why, in
+# deploy.yml). The dev box timer ld-release-train does it about ten times a day.
+# GitHub's own schedule fires hours late here, so this one only stands in for a
+# box that is off: it starts a deploy when a merge has waited five hours. By
+# hand it starts the newest waiting merge at once.
+
+on:
+  schedule:
+    - cron: "40 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: Start the newest waiting deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HELD_HOURS: ${{ github.event_name == 'schedule' && '5' || '0' }}
+        run: node scripts/ci/release-train.mjs --held-hours "$HELD_HOURS"
