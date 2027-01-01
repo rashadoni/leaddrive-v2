@@ -84,7 +84,8 @@ export async function issuePortalPasswordLink(contact: PortalPasswordLinkContact
 
   try {
     await prisma.contact.update({
-      where: { id: contact.id },
+      // Only while the card still says this address: an e-mail changed meanwhile has closed the old one.
+      where: { id: contact.id, email: contact.email, portalAccessEnabled: true },
       data: {
         portalVerificationToken: tokenHash,
         portalVerificationExpires: expires,

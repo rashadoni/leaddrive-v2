@@ -12,6 +12,7 @@
  */
 import { namedDealData } from "@/lib/deals/deal-naming-store"
 import { NextRequest, NextResponse } from "next/server"
+import { portalAfterEmailChange } from "@/lib/portal-access"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { runCodeModule } from "@/lib/apex/engine"
@@ -166,6 +167,10 @@ function makeContactRepo(organizationId: string): ContactRepository {
       if (typeof data.fullName === "string") patch.fullName = data.fullName
       if (typeof data.email === "string") patch.email = data.email
       if (typeof data.phone === "string") patch.phone = data.phone
+      if (typeof patch.email === "string") {
+        const before = await prisma.contact.findFirst({ where: { id, organizationId }, select: { email: true } })
+        Object.assign(patch, portalAfterEmailChange(before?.email, patch.email, false))
+      }
       const result = await prisma.contact.updateMany({
         where: { id, organizationId },
         data: patch,

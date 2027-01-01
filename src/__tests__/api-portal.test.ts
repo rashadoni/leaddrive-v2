@@ -593,7 +593,7 @@ describe("POST /api/v1/public/portal-auth/forgot-password", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ success: true })
     expect(prisma.contact.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: "contact-1" },
+      where: { id: "contact-1", email: "jane@test.com", portalAccessEnabled: true },
       data: expect.objectContaining({
         portalVerificationToken: expect.any(String),
         portalVerificationExpires: expect.any(Date),

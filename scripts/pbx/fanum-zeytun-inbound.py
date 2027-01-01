@@ -2200,6 +2200,14 @@ class ZeytunInboundBridge:
                   "düzdür", "əlbəttə", "да", "ага", "конечно")
     CANCEL_NO = ("yox", "xeyr", "təsdiq", "saxla", "dayan", "gözlə", "lazımdır", "нет", "не", "подтвер", "оставь")
     CANCEL_ANSWER_WAIT_SECONDS = 1.5
+    # Line stand 2027-01-01, the phrases of call 38331a33: a near-silent click came back from recognition as one of
+    # our own hints, «sifarişi ləğv edin» (4 calls of 4); the agent asked, the caller's «Bəli» was about a product,
+    # and the whole order was gone. Without the cancel hints the click became another hint and product names around
+    # it were heard worse, so the hints stay and the order is not lost to one yes: a yes that does not itself say
+    # "cancel" is asked about once more.
+    CANCEL_SAID = ("ləğv", "отмен")
+    CANCEL_ASK_AGAIN = "Bütün sifarişi ləğv edək? Silmək üçün «ləğv edin» deyin."
+    CANCEL_AGAIN_SECONDS = 45
     # Owner, 2026-10-27: a long order must not be lost. The CRM allows a call
     # up to 15 minutes (the core's own ceiling is 900 s) and the agent saves
     # the list after every line, so the per-call tool budget and the prompt
@@ -2377,6 +2385,8 @@ class ZeytunInboundBridge:
         # What the caller said since the agent last asked CANCEL_QUESTION
         # (None: not asked, or the answer was already used).
         self.cancel_answer = None
+        # When the caller's first plain yes was heard (CANCEL_ASK_AGAIN), or None.
+        self.cancel_yes_at = None
         self.model_turn_text = ""
         # The agent's last finished turn, lower case: what the caller is answering (caller_ends_order).
         self.last_agent_turn = ""
@@ -2827,7 +2837,7 @@ class ZeytunInboundBridge:
              "description": "Only when the caller asks for a person. transferring: say exactly its say text, then nothing. unavailable: no manager now; keep taking the order.",
              "parameters": {"type": "OBJECT", "properties": {}}}] if self.transfer_phrase else []) + ([
             {"name": self.CANCEL_NAME,
-             "description": "Cancel the whole order, only after the caller asked to cancel (ləğv, отмена) and said yes to \"Sifarişi ləğv edək?\". təsdiq or подтверждаю confirms the order: finish it, never ask about cancelling. cancelled: say its say text, then the closing. not_confirmed: the order stays; say so. not_cancelled: it is with the manager already.",
+             "description": "Cancel the whole order, only after the caller asked to cancel (ləğv, отмена) and said yes to \"Sifarişi ləğv edək?\". təsdiq or подтверждаю confirms the order: finish it, never ask about cancelling. cancelled: say its say text, then the closing. ask_again: nothing is cancelled yet; say exactly its say text and wait. not_confirmed: the order stays; say so. not_cancelled: it is with the manager already.",
              "parameters": {"type": "OBJECT", "properties": {}}}] if self.cancel_phrase else [])}]
 
     @classmethod
@@ -3961,9 +3971,16 @@ class ZeytunInboundBridge:
         list of it. A CRM that does not answer leaves the order as it is: the
         agent says so, and the kept list still reaches the manager."""
         answer = self.caller_answer_to_cancel()
+        first_yes, self.cancel_yes_at = self.cancel_yes_at, None
         if not self.cancel_confirmed(answer):
             self.log("not_confirmed", asked=answer is not None)
             return {"status": "not_confirmed"}
+        now = time.monotonic()
+        if (not any(word in answer.lower() for word in self.CANCEL_SAID)
+                and (first_yes is None or now - first_yes > self.CANCEL_AGAIN_SECONDS)):
+            self.cancel_yes_at = now
+            self.log("ask_again")
+            return {"status": "ask_again", "say": self.CANCEL_ASK_AGAIN}
         with self.lock:
             self.order_seq += 1
             seq = self.order_seq

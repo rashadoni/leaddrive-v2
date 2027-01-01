@@ -64,6 +64,8 @@ import { WhatsAppOutboundCallControl } from "@/components/inbox/whatsapp-outboun
 import { InboxChannelAccounts } from "@/components/inbox/inbox-channel-accounts"
 import { AiDraftPanel } from "@/components/inbox/ai-draft-panel"
 import { ContactLinkBar } from "@/components/inbox/contact-link-bar"
+import { useListWindow } from "@/components/inbox/use-list-window"
+import { newestMessageMs, takeEarlyInboxList } from "@/lib/inbox/early-list"
 import { useCustomerThread } from "@/components/inbox/use-customer-thread"
 import { defaultReplyTarget, replyTargetsOf, threadConversationIds } from "@/lib/inbox/thread-conversations"
 import { AiDebugDrawer } from "@/components/inbox/ai-debug-drawer"
@@ -866,6 +868,17 @@ export default function InboxV2Page() {
     }
   }
 
+  // The early list and the stream's first look are taken at different moments: a message that came
+  // between them is in neither, and nothing later would say so. Compared once, when both are here.
+  const earlyNewestRef = useRef<number | null>(null)
+  const streamLatestRef = useRef<number | null>(null)
+  const rereadIfEarlyMissed = () => {
+    if (earlyNewestRef.current === null || streamLatestRef.current === null) return
+    const missed = streamLatestRef.current > earlyNewestRef.current
+    earlyNewestRef.current = null
+    if (missed) void fetchInboxRef.current()
+  }
+
   const fetchInbox = async () => {
     const asked = inboxAsk
     try {
@@ -877,9 +890,15 @@ export default function InboxV2Page() {
       // One person's conversations: the server adds her open ones that are older than the list's window.
       else if (assigneeId) query.set("assignee", assigneeId)
       const params = query.toString() ? `?${query}` : ""
-      const res = await fetch(`/api/v1/inbox${params}`, { headers })
-      const json = await readJsonSafely<ApiEnvelope<{ conversations?: InboxConversation[]; channels?: unknown; stats?: InboxStats; assignee?: { id: string; more: boolean } }>>(res)
+      type ListAnswer = ApiEnvelope<{ conversations?: InboxConversation[]; channels?: unknown; stats?: InboxStats; assignee?: { id: string; more: boolean } }>
+      // The plain list was asked for while the page was still loading (lib/inbox/early-list).
+      const early = params === "" ? await takeEarlyInboxList<ListAnswer>() : null
+      const json = early?.success ? early : await readJsonSafely<ListAnswer>(await fetch(`/api/v1/inbox${params}`, { headers }))
       if (asked !== inboxAskRef.current) return
+      if (early?.success) {
+        earlyNewestRef.current = newestMessageMs(early.data?.conversations ?? [])
+        rereadIfEarlyMissed()
+      }
       if (json?.success && json.data) {
         setConversations(normalizeInboxConversations(json.data.conversations))
         setChannelAccounts(normalizeInboxChannelAccounts(json.data.channels))
@@ -927,7 +946,12 @@ export default function InboxV2Page() {
     const open = () => {
       if (stopped) return
       es = new EventSource("/api/v1/inbox/stream")
-      es.addEventListener("connected", () => { fails = 0; setStreamLive(true) })
+      es.addEventListener("connected", (event) => {
+        fails = 0
+        setStreamLive(true)
+        try { streamLatestRef.current = Number(JSON.parse((event as MessageEvent).data)?.latestMs) || 0 } catch { streamLatestRef.current = 0 }
+        rereadIfEarlyMissed()
+      })
       es.addEventListener("refresh", () => fetchInboxRef.current())
       es.onerror = () => {
         setStreamLive(false)
@@ -1191,6 +1215,8 @@ export default function InboxV2Page() {
       return sortOrder === "newest" ? diff : -diff
     })
   }, [scopedConversations, search, statusTab, view, myUserId, folderFilter, accountFilter, matchesSearchAndN3Filters, sortOrder, pendingFolderActive])
+
+  const listWindow = useListWindow(filtered.length)
 
   // Track the open conversation by a STABLE key (social-conversation / contact / first-message id),
   // NOT the list index — a re-sort after sending or a new inbound message would otherwise point the
@@ -3061,7 +3087,7 @@ export default function InboxV2Page() {
               {n3Text.emptyConversations}
             </div>
           ) : (
-            filtered.map((c) => {
+            <>{filtered.slice(0, listWindow.shown).map((c) => {
               // The dense inbox's row (owner-approved mock-up, 2026-11-15): the channel's logo on the
               // avatar, several coloured labels on one line, and on the right either the unread count
               // or who answers — a colleague's initials or the AI (lib/inbox/dense-inbox).
@@ -3211,7 +3237,9 @@ export default function InboxV2Page() {
                 </div>
               </div>
               )
-            })
+            })}
+            {listWindow.more && <div key={listWindow.shown} ref={listWindow.endRef} aria-hidden="true" className="h-px" />}
+            </>
           )}
         </div>
       </section>
@@ -3911,14 +3939,14 @@ export default function InboxV2Page() {
                               ))}
                             </div>
                           ))}
-                          {(call.hasRecording || call.transcription || call.insightsAt) && (
+                          {(call.hasRecording || call.transcription || call.hasTranscription || call.insightsAt) && (
                             <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
                               {call.recordingPlaybackUrl && (
                                 <a href={call.recordingPlaybackUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground hover:text-foreground">
                                   {callText.recording}
                                 </a>
                               )}
-                              {call.transcription && (
+                              {(call.transcription || call.hasTranscription) && (
                                 <a href={`/inbox/voip?call=${call.id}`} className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground hover:text-foreground">
                                   {callText.transcript}
                                 </a>
@@ -5273,10 +5301,10 @@ export default function InboxV2Page() {
                             ))}
                           </div>
                         ))}
-                        {(call.hasRecording || call.transcription || call.insightsAt) && (
+                        {(call.hasRecording || call.transcription || call.hasTranscription || call.insightsAt) && (
                           <div className="mt-1 flex flex-wrap gap-1.5 text-[10px]">
                             {call.recordingPlaybackUrl ? <a href={call.recordingPlaybackUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{callText.recording}</a> : null}
-                            {call.transcription ? <a href={`/inbox/voip?call=${call.id}`} className="text-primary hover:underline">{callText.transcript}</a> : null}
+                            {call.transcription || call.hasTranscription ? <a href={`/inbox/voip?call=${call.id}`} className="text-primary hover:underline">{callText.transcript}</a> : null}
                             {call.insightsAt ? <a href="/voip/insights" className="text-primary hover:underline">{callText.insights}</a> : null}
                           </div>
                         )}

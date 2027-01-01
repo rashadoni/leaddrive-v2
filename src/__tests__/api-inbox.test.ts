@@ -355,7 +355,7 @@ describe("GET /api/v1/inbox", () => {
         provider: "twilio",
         hasRecording: true,
         recordingPlaybackUrl: "/api/v1/calls/call-1/recording",
-        transcription: "hello transcript",
+        hasTranscription: true,
         insightsAt: expect.any(String),
       }),
     ])
@@ -414,7 +414,7 @@ describe("GET /api/v1/inbox", () => {
           duration: null,
           provider: "whatsapp",
           recordingUrl: null,
-          transcription: null,
+          hasTranscription: false,
           insightsAt: null,
           notes: "[WhatsApp Calling] 2026-06-26T10:00:00.000Z webhook call (event=connect)",
           startedAt: new Date("2026-06-26T10:00:00Z"),

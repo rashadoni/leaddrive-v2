@@ -10307,6 +10307,9 @@
     }
   },
   "forms": {
+    "portalEmailNotice": "This customer uses the portal. With a new email their portal access closes, and only an administrator can open it again.",
+    "portalEmailNoticeAdmin": "This customer uses the portal. With a new email the old password and links stop working: send a new link from the “Portal Users” page.",
+    "portalAccessByAdmin": "an administrator changes this",
     "fieldTypeMultiselect": "List — several choices",
     "fieldTypeMultiselectHint": "Each record can hold several values from the list — for example, every product of a deal.",
     "toMultiHint": "Chosen values are kept: each record keeps its value ticked, and more can be added later.",
