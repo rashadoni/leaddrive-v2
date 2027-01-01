@@ -30,8 +30,8 @@ vi.mock("@/lib/field-filter", async (importOriginal) => {
   return {
     ...actual,
     getFieldPermissions: vi.fn(async () => {
-      const { prisma: db } = await import("@/lib/prisma")
-      const rows = (await (db as unknown as { fieldPermission: { findMany: () => Promise<Array<{ fieldName: string; access: string }>> } }).fieldPermission.findMany()) ?? []
+      // The same mock the tests set: several reads at once through a dynamic import got the real client.
+      const rows: Array<{ fieldName: string; access: string }> = (await db.fieldPermission.findMany()) ?? []
       return Object.fromEntries(rows.map((row) => [row.fieldName, row.access]))
     }),
   }

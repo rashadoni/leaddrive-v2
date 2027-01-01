@@ -13,15 +13,18 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
     where: { id, organizationId: orgId },
     include: {
       items: { orderBy: { sortOrder: "asc" } },
-      company: { select: { name: true, address: true, email: true, phone: true } },
-      contact: { select: { fullName: true, email: true, phone: true } },
       organization: { select: { name: true } },
     },
   })
 
   if (!stored) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  const sight = await fieldSight(orgId, session?.role ?? "viewer")
-  const offer = { ...stored, company: sight.shown("company", stored.company), contact: sight.shown("contact", stored.contact) }
+  // An offer holds the ids only: asked for as relations, they failed every one of these files.
+  const [sight, company, contact] = await Promise.all([
+    fieldSight(orgId, session?.role ?? "viewer"),
+    stored.companyId ? prisma.company.findFirst({ where: { id: stored.companyId, organizationId: orgId }, select: { name: true, address: true, email: true, phone: true } }) : null,
+    stored.contactId ? prisma.contact.findFirst({ where: { id: stored.contactId, organizationId: orgId }, select: { fullName: true, email: true, phone: true } }) : null,
+  ])
+  const offer = { ...stored, company: sight.shown("company", company), contact: sight.shown("contact", contact) }
 
   const doc = new jsPDF()
   const FONT = registerUnicodeFont(doc)

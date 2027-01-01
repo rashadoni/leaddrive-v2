@@ -58,9 +58,9 @@ describe("a phone kept in a second column", () => {
 })
 
 describe("files", () => {
-  const offer = { id: "offer-1", offerNumber: "1", status: "draft", createdAt: new Date(), items: [], organization: { name: "We" }, currency: "AZN", totalAmount: 1,
-    company: { name: "Client", address: "Street", email: "co@client.test", phone: PHONE }, contact: { fullName: "Person", email: "p@client.test", phone: PHONE } }
-  const print = async () => { db.rows.offer = offer; await offerPdf(new NextRequest("http://x/api/v1/offers/offer-1/pdf"), { params: Promise.resolve({ id: "offer-1" }) }); return printed.lines.join("\n") }
+  const offer = { id: "offer-1", offerNumber: "1", status: "draft", createdAt: new Date(), items: [], organization: { name: "We" }, currency: "AZN", totalAmount: 1, companyId: "co", contactId: "ct" }
+  const people = { company: { name: "Client", address: "Street", email: "co@client.test", phone: PHONE }, contact: { fullName: "Person", email: "p@client.test", phone: PHONE } }
+  const print = async () => { Object.assign(db.rows, people, { offer }); await offerPdf(new NextRequest("http://x/api/v1/offers/offer-1/pdf"), { params: Promise.resolve({ id: "offer-1" }) }); return printed.lines.join("\n") }
   it("an offer's PDF leaves out the hidden address and keeps the rest", async () => {
     hide(["company", "phone"], ["contact", "email"])
     const text = await print()

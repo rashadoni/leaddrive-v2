@@ -39,6 +39,7 @@ vi.mock("@/lib/api-auth", () => ({
 vi.mock("@/lib/constants", () => ({
   DEFAULT_CURRENCY: "AZN",
   getCurrencySymbol: vi.fn((code?: string) => code ?? "₼"),
+  isAdmin: (role: string) => ["superadmin", "admin"].includes(role),
 }))
 vi.mock("@/lib/invoice-calculations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
