@@ -70,12 +70,15 @@ async function onTheSite(i, person) {
     const swap = (path) => path.replaceAll(boardId(0), board)
     // The first screen of the day and one in five later ones load the whole page, the rest are opened from the menu.
     keep(name, await openScreen(person, screens[`${role}/${name}/${first || Math.random() < 0.2 ? "whole" : "inside"}`], swap))
+    // An open map asks where everybody is every thirty seconds.
+    const again = name === "map" ? setInterval(() => void ask(person, "GET /api/v1/mtm/locations", "/api/v1/mtm/locations"), 30_000) : undefined
     await sleep(between(8_000, 25_000))
     if (!over && (name === "mine" || name === "board") && (TRIAL || Math.random() < 0.4)) {
       const task = `load-task-${i + OFFICE * Math.floor(Math.random() * 50)}`
       await ask(person, "PATCH /api/v1/tasks/:id", `/api/v1/tasks/${task}`, { method: "PATCH", body: { priority: Math.random() < 0.5 ? "high" : "medium" } })
     }
     await sleep(between(12_000, 45_000))
+    clearInterval(again)
   }
   clearInterval(polls)
 }
