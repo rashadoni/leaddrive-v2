@@ -607,9 +607,8 @@ async function solvedCheck() {
     expect(await bypass(() => prisma.mtmSetting.findMany({ where: { organizationId: abroad.id, key: "timezone" }, select: { value: true } }))).toEqual([{ value: "Europe/London" }])
     await bypass(async () => {
       await prisma.trialSignup.deleteMany({ where: { phone: "+447700900022" } })
-      await prisma.tenantProvisioningStep.deleteMany({ where: { organizationId: abroad.id } })
-      await prisma.tenantProvisioningRun.deleteMany({ where: { organizationId: abroad.id } })
-      await prisma.organization.delete({ where: { id: abroad.id } })
+      // No longer a trial: the owner's list and the day's cap below count their own companies only.
+      await prisma.organization.update({ where: { id: abroad.id }, data: { settings: {} } })
     })
   })
 

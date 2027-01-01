@@ -59,7 +59,7 @@ describe("a new organization", () => {
     // The behaviour itself is held on a real Postgres by trial-signup-postgres.test.ts (the real provisionTenant).
     const source = readFileSync("src/lib/tenant-provisioning.ts", "utf8")
     const create = source.slice(source.indexOf("tx.organization.create({"), source.indexOf("// 2. Create admin User"))
-    expect(create).toMatch(/settings: \{ \[AI_MEMORY_SETTINGS_KEY\]: AI_MEMORY_FOR_NEW_ORGANIZATION, \.\.\.\(self\?\.settings \?\? \{\}\), timezone: DEFAULT_ORGANIZATION_TIMEZONE \},/)
+    expect(create).toMatch(/settings: \{ \[AI_MEMORY_SETTINGS_KEY\]: AI_MEMORY_FOR_NEW_ORGANIZATION, \.\.\.\(self\?\.settings \?\? \{\}\), timezone, \},/)
   })
 })
 
