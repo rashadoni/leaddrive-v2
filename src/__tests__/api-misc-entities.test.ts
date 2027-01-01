@@ -58,6 +58,7 @@ vi.mock("@/lib/contact-events", () => ({
 
 vi.mock("@/lib/constants", () => ({
   PAGE_SIZE: { DEFAULT: 50, SEARCH: 5 },
+  isManagerOrAbove: (role: string) => ["superadmin", "admin", "manager"].includes(role),
   isAdmin: vi.fn().mockImplementation((role: string) => role === "admin" || role === "owner"),
   COMPANY_EMAIL: "admin@test.com",
 }))

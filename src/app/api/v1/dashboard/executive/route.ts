@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { readableActivities, readerMay } from "@/lib/reader-sections"
+import { applyRecordFilter } from "@/lib/sharing-rules"
 import { loadAndCompute } from "@/lib/cost-model/db"
 import { generateRevenueForecast } from "@/lib/ai/predictive"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -13,8 +15,23 @@ import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import { zoneDay } from "@/lib/sequence-touch-digest"
 
-export const GET = withRls(async (_req, { orgId }) => {
+export const GET = withRls(async (_req, { orgId, session }) => {
   try {
+    /*
+     * The home page is open to everybody, its sections are not. Each block below is filled only for somebody who could
+     * open that section itself; `closed` names the rest, so the page leaves a card out instead of printing a zero.
+     * The deals and leads listed by name are the ones this person's own lists would show.
+     */
+    const role = session?.role ?? "viewer"
+    const sees = {
+      profitability: readerMay(session, "profitability"), deals: readerMay(session, "deals"), leads: readerMay(session, "leads"),
+      tickets: readerMay(session, "tickets"), tasks: readerMay(session, "tasks"), contracts: readerMay(session, "contracts"),
+      campaigns: readerMay(session, "campaigns"), events: readerMay(session, "events"), companies: readerMay(session, "companies"),
+      contacts: readerMay(session, "contacts"),
+    }
+    const closed = Object.entries(sees).filter(([, open]) => !open).map(([section]) => section)
+    const ownDeals = <W extends object>(where: W) => applyRecordFilter(orgId, session?.userId ?? "", role, "deal", where)
+    const ownLeads = <W extends object>(where: W) => applyRecordFilter(orgId, session?.userId ?? "", role, "lead", where)
     const now = new Date()
     // The month on the organization's own calendar, as Da Vinci reads it (lib/crm-metrics); the server's clock is UTC.
     const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
@@ -124,7 +141,7 @@ export const GET = withRls(async (_req, { orgId }) => {
        */
       buildSalesPeriodSummary(orgId, startOfMonth, startOfNextMonth, monthKey),
       // Activity
-      prisma.activity.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, take: 8, include: { contact: { select: { fullName: true } }, company: { select: { name: true } } } }),
+      !sees.contacts && !sees.companies ? [] : prisma.activity.findMany({ where: { organizationId: orgId, ...readableActivities(session) }, orderBy: { createdAt: "desc" }, take: 8, include: { contact: { select: { fullName: true } }, company: { select: { name: true } } } }),
       prisma.activity.count({ where: { organizationId: orgId, createdAt: { gte: thirtyDaysAgo } } }),
       // Leads by temperature
       prisma.company.groupBy({ by: ["leadTemperature"], where: { organizationId: orgId, category: "client", leadTemperature: { not: null } }, _count: true }),
@@ -154,15 +171,15 @@ export const GET = withRls(async (_req, { orgId }) => {
       // Leads by source
       prisma.lead.groupBy({ by: ["source"], where: { organizationId: orgId }, _count: true }),
       // Top scored leads
-      prisma.lead.findMany({
-        where: { organizationId: orgId },
+      !sees.leads ? [] : prisma.lead.findMany({
+        where: await ownLeads({ organizationId: orgId }),
         orderBy: { score: "desc" },
         take: 5,
         select: { id: true, contactName: true, companyName: true, score: true, source: true },
       }),
       // Recent deals
-      prisma.deal.findMany({
-        where: { organizationId: orgId },
+      !sees.deals ? [] : prisma.deal.findMany({
+        where: await ownDeals({ organizationId: orgId }),
         orderBy: { createdAt: "desc" },
         take: 5,
         select: { id: true, name: true, valueAmount: true, currency: true, stage: true, company: { select: { name: true } } },
@@ -207,8 +224,8 @@ export const GET = withRls(async (_req, { orgId }) => {
         orderBy: { createdAt: "desc" },
       }),
       // At-risk deals (low confidence, active)
-      prisma.deal.findMany({
-        where: { organizationId: orgId, stage: { notIn: closedStages } },
+      !sees.deals ? [] : prisma.deal.findMany({
+        where: await ownDeals({ organizationId: orgId, stage: { notIn: closedStages } }),
         select: {
           id: true, name: true, valueAmount: true, currency: true, stage: true,
           probability: true, confidenceLevel: true, stageChangedAt: true, createdAt: true, contactId: true,
@@ -222,7 +239,7 @@ export const GET = withRls(async (_req, { orgId }) => {
     let costSummary = { totalCost: 0, totalRevenue: 0, margin: 0, marginPct: 0, profitableClients: 0, lossClients: 0 }
     let topClients: any[] = []
     let bottomClients: any[] = []
-    try {
+    if (sees.profitability) try {
       const costResult = await loadAndCompute(orgId)
       costSummary = {
         totalCost: costResult.grandTotalG || 0,
@@ -248,9 +265,9 @@ export const GET = withRls(async (_req, { orgId }) => {
       risks.push({ severity: "critical", titleKey: "riskLowMargin", descKey: "riskLowMarginDesc", descParams: { pct: costSummary.marginPct.toFixed(1) }, metric: `${costSummary.marginPct.toFixed(1)}%` })
     if (costSummary.lossClients > costSummary.profitableClients * 0.5)
       risks.push({ severity: "warning", titleKey: "riskUnprofitableClients", descKey: "riskUnprofitableClientsDesc", descParams: { total: costSummary.profitableClients + costSummary.lossClients, count: costSummary.lossClients }, metric: `${costSummary.lossClients}` })
-    if (slaBreached > 0)
+    if (sees.tickets && slaBreached > 0)
       risks.push({ severity: "critical", titleKey: "riskSlaBreach", descKey: "riskSlaBreachDesc", descParams: { count: slaBreached }, metric: `${slaBreached}` })
-    if (overdueTasks > 3)
+    if (sees.tasks && overdueTasks > 3)
       risks.push({ severity: "warning", titleKey: "riskOverdueTasks", descKey: "riskOverdueTasksDesc", descParams: { count: overdueTasks }, metric: `${overdueTasks}` })
     // At-risk deals (predictive score < 40%)
     const STAGE_PROBABILITY: Record<string, number> = {
@@ -348,7 +365,7 @@ export const GET = withRls(async (_req, { orgId }) => {
     const leadConversionRate = totalLeadCount > 0 ? Math.round((convertedLeads / totalLeadCount) * 100) : 0
 
     // Sales forecast — committed / bestCase / pipeline using predictive engine
-    const forecast = await generateRevenueForecast(orgId, 6)
+    const forecast = !sees.deals ? [] : await generateRevenueForecast(orgId, 6)
 
     // Service labels
     const serviceLabels: Record<string, string> = {
@@ -365,7 +382,7 @@ export const GET = withRls(async (_req, { orgId }) => {
     // the box. If BudgetPro data exists, it wins.
     let displayedRevenue = costSummary.totalRevenue
     let displayedMarginPct = costSummary.marginPct
-    if (displayedRevenue === 0) {
+    if (displayedRevenue === 0 && sees.deals) {
       const wonDealsAgg = await prisma.deal.aggregate({
         where: { organizationId: orgId, stage: { in: wonStages } },
         _sum: { valueAmount: true },
@@ -378,83 +395,84 @@ export const GET = withRls(async (_req, { orgId }) => {
     return NextResponse.json({
       success: true,
       data: {
+        closed,
         financial: {
           monthlyRevenue: displayedRevenue,
           monthlyCost: costSummary.totalCost,
           monthlyMargin: costSummary.margin,
           marginPct: displayedMarginPct,
-          pipelineValue: decimalToNumber(pipelineAgg._sum.valueAmount),
-          revenueByService: serviceRevenue.map((s: any) => ({
+          pipelineValue: !sees.deals ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
+          revenueByService: (sees.profitability ? serviceRevenue : []).map((s: any) => ({
             name: serviceLabels[s.serviceType] || s.serviceType,
             value: s._sum.monthlyRevenue || 0,
           })).filter((s: any) => s.value > 0).sort((a: any, b: any) => b.value - a.value),
         },
         clients: {
-          total: companiesCount,
-          totalUsers,
+          total: sees.companies ? companiesCount : 0,
+          totalUsers: sees.companies ? totalUsers : 0,
           profitable: costSummary.profitableClients,
           loss: costSummary.lossClients,
-          noRevenue: companiesCount - costSummary.profitableClients - costSummary.lossClients,
+          noRevenue: sees.profitability ? companiesCount - costSummary.profitableClients - costSummary.lossClients : 0,
           topClients,
           bottomClients,
         },
         pipeline: {
-          deals: activeDeals,
-          stages: normalizedStages,
-          wonThisMonth: wonThisMonth.wonCount,
-          wonValue: wonThisMonth.money?.amount ?? 0,
-          wonCurrency: wonThisMonth.money?.currency ?? null,
-          lostThisMonth: wonThisMonth.lostCount,
-          conversionRate: pipelineConversionRate,
+          deals: !sees.deals ? 0 : activeDeals,
+          stages: !sees.deals ? [] : normalizedStages,
+          wonThisMonth: !sees.deals ? 0 : wonThisMonth.wonCount,
+          wonValue: !sees.deals ? 0 : wonThisMonth.money?.amount ?? 0,
+          wonCurrency: !sees.deals ? null : wonThisMonth.money?.currency ?? null,
+          lostThisMonth: !sees.deals ? 0 : wonThisMonth.lostCount,
+          conversionRate: !sees.deals ? 0 : pipelineConversionRate,
           recentDeals: (recentDealsList as any[]).map((d: any) => ({
             id: d.id, name: d.name, valueAmount: decimalToNumber(d.valueAmount), currency: d.currency, stage: d.stage,
             company: d.company,
           })),
         },
         leads: {
-          byTemperature: leadsByTemp.map((t: any) => ({
+          byTemperature: (sees.companies ? leadsByTemp : []).map((t: any) => ({
             temp: t.leadTemperature, count: t._count,
           })),
-          funnel: leadFunnelData,
-          total: totalLeadCount,
-          activeCount: activeLeadsCount,
-          conversionRate: leadConversionRate,
-          bySource: leadsBySource,
+          funnel: !sees.leads ? [] : leadFunnelData,
+          total: !sees.leads ? 0 : totalLeadCount,
+          activeCount: !sees.leads ? 0 : activeLeadsCount,
+          conversionRate: !sees.leads ? 0 : leadConversionRate,
+          bySource: !sees.leads ? [] : leadsBySource,
           topScored: topScoredLeads,
         },
         financialOverview: {
-          wonDealsRevenue,
-          wonDealsCount: wonDealsAll.length,
-          avgDealSize: wonDealsAll.length > 0 ? Math.round(wonDealsRevenue / wonDealsAll.length) : 0,
-          monthlyContractRevenue,
-          totalContracts: contractsData.length,
-          activeContracts: activeContracts.length,
-          pipelineValue: decimalToNumber(pipelineAgg._sum.valueAmount),
+          wonDealsRevenue: !sees.deals ? 0 : wonDealsRevenue,
+          wonDealsCount: !sees.deals ? 0 : wonDealsAll.length,
+          avgDealSize: sees.deals && wonDealsAll.length > 0 ? Math.round(wonDealsRevenue / wonDealsAll.length) : 0,
+          monthlyContractRevenue: sees.contracts ? monthlyContractRevenue : 0,
+          totalContracts: sees.contracts ? contractsData.length : 0,
+          activeContracts: sees.contracts ? activeContracts.length : 0,
+          pipelineValue: !sees.deals ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
         },
         forecast,
         operations: {
-          openTickets,
-          criticalTickets,
-          slaBreached,
-          csatScore: csatAgg._avg.satisfactionRating || 0,
-          csatCount: csatAgg._count || 0,
-          ticketsByStatus: ticketsByStatus.map((t: any) => ({
+          openTickets: !sees.tickets ? 0 : openTickets,
+          criticalTickets: !sees.tickets ? 0 : criticalTickets,
+          slaBreached: !sees.tickets ? 0 : slaBreached,
+          csatScore: !sees.tickets ? 0 : csatAgg._avg.satisfactionRating || 0,
+          csatCount: !sees.tickets ? 0 : csatAgg._count || 0,
+          ticketsByStatus: (!sees.tickets ? [] : ticketsByStatus).map((t: any) => ({
             status: t.status, count: t._count,
           })),
         },
         tasks: {
-          total: totalTasks,
-          overdue: overdueTasks,
-          dueThisWeek,
-          completed: completedTasks,
-          completionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,
+          total: !sees.tasks ? 0 : totalTasks,
+          overdue: !sees.tasks ? 0 : overdueTasks,
+          dueThisWeek: !sees.tasks ? 0 : dueThisWeek,
+          completed: !sees.tasks ? 0 : completedTasks,
+          completionRate: sees.tasks && totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,
         },
         activity: {
           recent: recentActivities,
-          count30d: activityCount30d,
+          count30d: sees.contacts || sees.companies ? activityCount30d : 0,
         },
         risks,
-        campaigns: (activeCampaigns as any[]).map((c: any) => {
+        campaigns: ((sees.campaigns ? activeCampaigns : []) as any[]).map((c: any) => {
           /*
            * Same rule as Campaigns → «Analitika» (src/lib/campaigns/analytics.ts):
            * a rate over what was sent, and null where the channel does not
@@ -483,15 +501,15 @@ export const GET = withRls(async (_req, { orgId }) => {
             clickRate: percent("totalClicked"),
           }
         }),
-        events: (upcomingEvents as any[]).map((e: any) => ({
+        events: ((sees.events ? upcomingEvents : []) as any[]).map((e: any) => ({
           id: e.id, name: e.name, date: e.startDate, type: e.type, registered: e.registeredCount || 0,
         })),
         weeklyMetrics: {
-          leadsPerDay,
-          ticketsPerDay,
-          slaCompliance,
-          csat: csatVal,
-          avgResponseHours,
+          leadsPerDay: !sees.leads ? Array(7).fill(0) : leadsPerDay,
+          ticketsPerDay: !sees.tickets ? Array(7).fill(0) : ticketsPerDay,
+          slaCompliance: !sees.tickets ? 0 : slaCompliance,
+          csat: !sees.tickets ? 0 : csatVal,
+          avgResponseHours: !sees.tickets ? 0 : avgResponseHours,
         },
         atRiskDeals: atRiskList.slice(0, 5).map((d: any) => ({
           id: d.id, name: d.name, value: decimalToNumber(d.valueAmount), currency: d.currency,

@@ -2,6 +2,9 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/lib/constants"
 import { withRls } from "@/lib/with-rls"
+import { readableActivities, readerMay } from "@/lib/reader-sections"
+import { applyRecordFilter } from "@/lib/sharing-rules"
+import { buildTaskListWhere, parseTaskListFilters } from "@/lib/tasks/list-query"
 import type { CalendarItem } from "@/lib/support-calendar/presentation"
 
 interface TicketCalendarRow {
@@ -52,7 +55,10 @@ function errorMessage(error: unknown) {
 }
 
 // GET /api/v1/calendar/agent?from=2026-03-23&to=2026-03-30
-export const GET = withRls(async (req, { orgId }) => {
+export const GET = withRls(async (req, { orgId, session }) => {
+  // One screen over four sections: each shows here what its own list shows this person.
+  const role = session?.role ?? "viewer"
+  const userId = session?.userId ?? ""
 
   const { searchParams } = new URL(req.url)
   const from = searchParams.get("from")
@@ -84,8 +90,8 @@ export const GET = withRls(async (req, { orgId }) => {
 
   // 1. TICKETS — open tickets show on today, closed/resolved show on their date
   try {
-    const allTickets = await prisma.ticket.findMany({
-      where: { organizationId: orgId },
+    const allTickets = !readerMay(session, "tickets") ? [] : await prisma.ticket.findMany({
+      where: await applyRecordFilter(orgId, userId, role, "ticket", { organizationId: orgId }),
       select: {
         id: true, subject: true, status: true, priority: true,
         slaDueAt: true, createdAt: true, assignedTo: true, closedAt: true, resolvedAt: true,
@@ -140,8 +146,9 @@ export const GET = withRls(async (req, { orgId }) => {
 
   // 2. TASKS — open tasks on today, completed on completedAt
   try {
-    const tasks = await prisma.task.findMany({
-      where: { organizationId: orgId },
+    const taskList = readerMay(session, "tasks") ? await buildTaskListWhere(orgId, userId, role, parseTaskListFilters(new URLSearchParams())) : null
+    const tasks = !taskList || taskList.blocked ? [] : await prisma.task.findMany({
+      where: taskList.where,
       select: {
         id: true, title: true, status: true, priority: true,
         dueDate: true, createdAt: true, assignedTo: true, completedAt: true,
@@ -206,7 +213,7 @@ export const GET = withRls(async (req, { orgId }) => {
 
   // 3. EVENTS — startDate in range
   try {
-    const events = await prisma.event.findMany({
+    const events = !readerMay(session, "events") ? [] : await prisma.event.findMany({
       where: {
         organizationId: orgId,
         startDate: { gte: dateFrom, lte: dateTo },
@@ -244,8 +251,8 @@ export const GET = withRls(async (req, { orgId }) => {
 
   // 4. ACTIVITIES — scheduledAt or createdAt in range
   try {
-    const activities = await prisma.activity.findMany({
-      where: { organizationId: orgId },
+    const activities = !readerMay(session, "contacts") && !readerMay(session, "companies") ? [] : await prisma.activity.findMany({
+      where: { organizationId: orgId, ...readableActivities(session) },
       select: {
         id: true, subject: true, type: true,
         scheduledAt: true, createdAt: true, completedAt: true,

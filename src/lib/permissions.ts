@@ -871,11 +871,14 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   // the scope themselves (withRlsAuth), so these entries are not what gates a
   // role — they are what lets the proxy's tenant module gate see the path, and
   // what `getOrgId` reads to refuse an API key without the matching scope.
-  // (`/api/cost-model` was listed as `/api/v1/cost-model`, a path that has
-  // never existed, so the cost model resolved to no module at all.)
+  // `/api/v1/cost-model` exists as well, and has to be named too: while this
+  // comment said it did not, no gate asked anybody's role there (2027-01-01).
   "/api/finance": "finance",
   "/api/budgeting": "budgeting",
   "/api/cost-model": "profitability",
+  "/api/v1/cost-model": "profitability",
+  "/api/v1/conversation-flows": "inbox",
+  "/api/v1/health-scores": "contacts",
   "/api/v1/pricing": "pricing",
   "/api/v1/ai": "ai",
   "/api/v1/ai-configs": "ai",

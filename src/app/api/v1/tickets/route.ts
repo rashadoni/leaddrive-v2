@@ -111,6 +111,8 @@ export const GET = withRls(async (req, { orgId, session }) => {
     ]) as [CompanyNameRow[], UserNameRow[]]
 
     const fieldPerms = await getFieldPermissions(orgId, role, "ticket")
+    // A requester without a name is called by the number — unless contacts' numbers are hidden from this role.
+    const phoneVisible = isFieldVisible(await getFieldPermissions(orgId, role, "contact"), role, "phone")
     // The last word everybody sees, one per request: what the customer waits for, and whose turn it is.
     const lastWords = withTurn && ticketRows.length > 0
       ? await prisma.ticketComment.findMany({
@@ -138,7 +140,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
       assigneeName: t.assignedTo ? userMap[t.assignedTo] || null : null,
       categoryName: t.categoryRef?.name || t.category || "general",
       categorySlug: t.categoryRef?.slug || t.category || "general",
-      requesterName: t.requesterName || t.contact?.fullName || t.contact?.email || t.contact?.phone || null,
+      requesterName: t.requesterName || t.contact?.fullName || t.contact?.email || (phoneVisible ? t.contact?.phone : null) || null,
       requesterEmail: t.requesterEmail || t.contact?.email || null,
       requesterPhone: t.requesterPhone || t.contact?.phone || null,
       ...turnOf(t),
