@@ -10,6 +10,10 @@
  *
  *   {"evt":"web_vital","route":"/deals/:id","LCP":1830,"INP":96,"CLS":0.02,"TTFB":210,"conn":"4g","mem":4,"cpu":8}
  *
+ * `sent` is when the browser sent the request for the page, `worker` when it began to start the service worker, and `nav`
+ * how the page was opened. A large TTFB with `sent` close behind it was spent on the person's own computer: on 2026-12-23–31
+ * one four-core machine waited 3–5 s for an inbox the server gave in 0.3 s, and the line could not say where.
+ *
  * No third-party service and no customer data: the route is the path with
  * record ids replaced by `:id` and secret link segments by `[redacted]`, never
  * the query string. `conn`/`mem`/`cpu` say how fast the network and the phone
@@ -39,6 +43,7 @@ export function isReportedVital(name: string): name is WebVitalName {
 }
 
 const MAX_BEACON_BYTES = 4_096
+const NAVIGATION_TYPES = new Set(["navigate", "reload", "back_forward", "prerender"])
 const CONNECTION_TYPES = new Set(["slow-2g", "2g", "3g", "4g"])
 // cuid / cuid2 / uuid / numeric ids — a record, not a page.
 const ID_SEGMENT = /\/(?:c[a-z0-9]{20,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)(?=\/|$)/g
@@ -52,6 +57,9 @@ export function normalizeVitalsRoute(path: unknown): string {
 export type WebVitalsBeacon = {
   route: string
   metrics: Partial<Record<WebVitalName, number>>
+  sent?: number
+  worker?: number
+  nav?: string
   conn?: string
   mem?: number
   cpu?: number
@@ -79,6 +87,11 @@ export function parseWebVitalsBeacon(text: string): WebVitalsBeacon | null {
   }
   if (Object.keys(metrics).length === 0) return null
   const beacon: WebVitalsBeacon = { route: normalizeVitalsRoute(body.route), metrics }
+  for (const name of ["sent", "worker"] as const) {
+    const value = body[name]
+    if (typeof value === "number" && Number.isFinite(value) && value > 0 && value <= WEB_VITAL_LIMITS.TTFB) beacon[name] = Math.round(value)
+  }
+  if (typeof body.nav === "string" && NAVIGATION_TYPES.has(body.nav)) beacon.nav = body.nav
   if (typeof body.conn === "string" && CONNECTION_TYPES.has(body.conn)) beacon.conn = body.conn
   if (typeof body.mem === "number" && Number.isFinite(body.mem) && body.mem > 0 && body.mem <= 64) beacon.mem = body.mem
   if (typeof body.cpu === "number" && Number.isInteger(body.cpu) && body.cpu > 0 && body.cpu <= 256) beacon.cpu = body.cpu
@@ -86,5 +99,5 @@ export function parseWebVitalsBeacon(text: string): WebVitalsBeacon | null {
 }
 
 export function webVitalsLogLine(beacon: WebVitalsBeacon): string {
-  return JSON.stringify({ evt: "web_vital", route: beacon.route, ...beacon.metrics, conn: beacon.conn, mem: beacon.mem, cpu: beacon.cpu })
+  return JSON.stringify({ evt: "web_vital", route: beacon.route, ...beacon.metrics, sent: beacon.sent, worker: beacon.worker, nav: beacon.nav, conn: beacon.conn, mem: beacon.mem, cpu: beacon.cpu })
 }
