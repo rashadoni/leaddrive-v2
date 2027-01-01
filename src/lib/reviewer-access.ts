@@ -33,6 +33,13 @@ const CLOSED_API_PREFIXES = [
   "/api/v1/reviewer-access",
   "/api/v1/integrations",
   "/api/v1/billing",
+  // Aggregate dashboards and cross-module reference pickers resolve to a module
+  // the reviewer may hold (or to none), so the per-module gate does not scope
+  // them — a reviewer flagged only for "contracts" otherwise read org-wide
+  // revenue/pipeline aggregates and the full company/contact/deal directory.
+  // Close them explicitly (pentest M-2).
+  "/api/v1/dashboard/executive",
+  "/api/v1/contracts/parties",
 ]
 
 /** A reviewer may still read their own profile and the people pickers. */
