@@ -122,6 +122,8 @@ const nextConfig: NextConfig = {
   // Webpack cannot statically analyze that dependency and emits a critical
   // dependency warning even though the standalone tracing includes the full
   // runtime chain above. Keep this narrowly scoped to the known vendor file.
+  // The same for `next dev` (see the alias in webpack below).
+  turbopack: { resolveAlias: { "@aws-sdk/client-s3": "./src/lib/empty-module.ts" } },
   webpack(config) {
     // CI production builds start from an empty checkout and never reuse .next.
     // A filesystem cache only consumes the hosted runner's bounded disk there;
@@ -133,6 +135,9 @@ const nextConfig: NextConfig = {
     // pdf-lib as its own one-file build instead of its 139 modules: the server graph is already
     // near the build heap (2026-12-13: «JavaScript heap out of memory» on the PR that added it).
     config.resolve.alias = { ...config.resolve.alias, "pdf-lib$": "pdf-lib/dist/pdf-lib.esm.min.js" }
+    // unzipper (under exceljs) asks for this optional package only to open a zip inside an S3 bucket.
+    // It is not installed, and a bundler takes the name for a missing module.
+    config.resolve.alias["@aws-sdk/client-s3"] = false
     config.ignoreWarnings = [
       ...(config.ignoreWarnings ?? []),
       {
