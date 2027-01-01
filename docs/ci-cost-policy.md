@@ -42,7 +42,11 @@ type check 1.7 and 13.7 GB, production build 1.5 and 13.1 GB, unit tests 3.5 and
 and under 5 GB each. The agreed list: module browser checks at night only; gates of a section when that section changed,
 all of them when shared code or the schema did and before every deploy; nothing heavy for texts, pictures and films; at
 most about ten deploys a day, an urgent one at once. Contabo on that day: every dedicated server out of stock, Cloud VPS
-18 (18 vCPU, 96 GB) about $59 a month.
+18 (18 vCPU, 96 GB) $73.63 for one month with VAT, Cloud VPS 16 (16 vCPU, 64 GB) $56.64, Cloud VPS 12 (12 vCPU, 48 GB)
+$38.23. All of the list went live that day, and one thing more: 47 % of the checks' time on 23, 28 and 29 December was
+repeats on one change, so a commit on a ready pull request now makes it a draft again (`back-to-draft` in
+pr-checks.yml). Replayed with all of it, an ordinary December day needs 3.3 cores on average and 9 in its busiest hour,
+the heaviest 5.7 and 15: VPS 12 is the machine to try, for one month.
 
 ### The limit is places, not minutes (owner, 2026-12-13)
 
