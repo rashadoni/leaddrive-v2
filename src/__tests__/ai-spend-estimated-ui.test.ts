@@ -105,7 +105,8 @@ describe("the keys block's help", () => {
     const keys = container.querySelector('[data-testid="ai-keys"]')!
     const help = [...keys.querySelectorAll("button")].find((button) => button.textContent?.trim() === ru.nav.help)
     expect(help).toBeDefined()
-    await act(async () => { help!.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(document.body.textContent).toContain("Свой ключ Gemini")
+    // The drawer is a file of its own, fetched by the press.
+    await act(async () => { help!.click() })
+    await act(async () => { await vi.waitFor(() => expect(document.body.textContent).toContain("Свой ключ Gemini"), { timeout: 5_000 }) })
   })
 })

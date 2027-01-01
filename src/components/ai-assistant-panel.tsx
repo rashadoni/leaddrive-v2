@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useCallback, useState, useRef, useEffect } from "react"
 import { isAiRefusalText } from "@/lib/ai/gateway/refusal-text"
 import { useRouter } from "next/navigation"
@@ -10,10 +11,12 @@ import { QueryResultCard, type QueryResult, type SearchUiText } from "@/componen
 import { ConversationList, conversationGroup, type ConversationHead } from "@/components/ai/conversation-list"
 import { formatDateTime } from "@/lib/format-date"
 import { withoutOpenLink } from "@/lib/ai/record-links"
-import { markdownToHtml } from "@/lib/simple-markdown"
-import { sanitizeRichHtml } from "@/lib/sanitize"
 import { HelpButton } from "@/components/help/help-button"
 import { parseSseChunk } from "@/lib/ai/chat-live-reply"
+
+// The panel stands on every page, its answers only where somebody asked: they bring the HTML cleaner with them.
+const loadAnswerText = () => import("@/components/ai/answer-text").then((file) => file.AnswerText)
+const AnswerText = dynamic(loadAnswerText, { ssr: false })
 
 interface AiAction {
   tool: string
@@ -394,6 +397,9 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
     window.requestAnimationFrame(() => launcherRef.current?.focus())
   }, [])
 
+  // Fetched with the window, so that the first answer does not wait for it.
+  useEffect(() => { if (open) void loadAnswerText() }, [open])
+
   useEffect(() => {
     if (!open || helpOpen) return
     const handleEscape = (event: KeyboardEvent) => {
@@ -704,7 +710,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
               </div>
             ) : (
               <div key={msg.id} data-testid="ai-answer" className="mb-6 min-w-0 space-y-3">
-                <div
+                <AnswerText
                   className={ANSWER_TEXT}
                   onClick={event => {
                     const link = (event.target as Element).closest("a")
@@ -714,7 +720,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
                     event.preventDefault()
                     openPage(href)
                   }}
-                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(markdownToHtml(msg.id === liveId ? withoutOpenLink(msg.content) : msg.content)) }}
+                  text={msg.id === liveId ? withoutOpenLink(msg.content) : msg.content}
                 />
                 {/* Smart AI Search — read-only result table (navigation only) */}
                 {msg.queryError && (

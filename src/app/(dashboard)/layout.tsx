@@ -2,6 +2,7 @@
 
 import { usePageBrand } from "@/components/brand-context"
 import { menuAtAddress } from "@/lib/brand-menu"
+import dynamic from "next/dynamic"
 import { useMemo, useState, useEffect, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { setClientRoleAccess } from "@/lib/role-access"
@@ -21,7 +22,7 @@ import { ModuleDisabled } from "@/components/module-disabled"
 import { AiAssistantPanel } from "@/components/ai-assistant-panel"
 import { VoiceOrb } from "@/components/ai/voice-orb"
 import { ContentSearchBar } from "@/components/ai/content-search-bar"
-import { MotionPage } from "@/components/ui/motion"
+import { MotionPage } from "@/components/ui/motion-page"
 import { WallpaperProvider } from "@/contexts/wallpaper-context"
 import { DashboardHeroProvider, useDashboardHero } from "@/contexts/dashboard-hero-context"
 import { TicketBadgeProvider } from "@/contexts/ticket-badge-context"
@@ -35,7 +36,6 @@ import { TourRenderer } from "@/components/tour/tour-renderer"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { HelpVideoLauncher } from "@/components/help/help-video-launcher"
 import { HelpVideoFirstVisitPrompt } from "@/components/help/help-video-first-visit"
-import { PharmacyPromotionOutboxSync } from "@/components/mtm/pharmacy-promotion-outbox-sync"
 import { dashboardAssistantVisibility } from "@/lib/dashboard-assistant-visibility"
 import { ReviewerWatermark } from "@/components/reviewer-watermark"
 import { PlatformVisitStrip } from "@/components/platform-admin/visit-strip"
@@ -43,6 +43,9 @@ import { TrialStrip } from "@/components/trial/trial-chip"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
 import { PageSkeleton } from "@/components/ui/page-skeleton"
 import { WebVitalsReporter } from "@/components/web-vitals-reporter"
+
+// Shows nothing and works only for a company with pharmacy promotions: it comes after the page.
+const PharmacyPromotionOutboxSync = dynamic(() => import("@/components/mtm/pharmacy-promotion-outbox-sync").then((file) => file.PharmacyPromotionOutboxSync), { ssr: false })
 
 const queryClient = new QueryClient({
   defaultOptions: {
