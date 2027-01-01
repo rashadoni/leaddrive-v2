@@ -14,7 +14,7 @@ const createRuleSchema = z.object({
   isActive: z.boolean().optional(),
 })
 
-export const GET = withRlsAuth("settings", "read", async (_req, auth) => {
+export const GET = withRlsAuth("settings", "admin", async (_req, auth) => {
   try {
     const rules = await prisma.sharingRule.findMany({
       where: { organizationId: auth.orgId },
