@@ -4,6 +4,7 @@ import { PAGE_SIZE } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { withRls } from "@/lib/with-rls"
 import { readableActivities, readerMay } from "@/lib/reader-sections"
+import { fieldSight } from "@/lib/field-sight"
 import { buildTaskListWhere, parseTaskListFilters } from "@/lib/tasks/list-query"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { openTaskWhere, openTicketWhere, overdueTaskWhere } from "@/lib/crm-metrics"
@@ -12,6 +13,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
   try {
     // Each figure only for somebody who could open its section (the same rule as dashboard/executive).
     const seesDeals = readerMay(session, "deals")
+    const seesMoney = seesDeals && (await fieldSight(orgId, session?.role ?? "viewer")).sees("deal", "valueAmount")
     const seesContacts = readerMay(session, "contacts")
     const seesCompanies = readerMay(session, "companies")
     const seesTasks = readerMay(session, "tasks")
@@ -38,7 +40,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
       !seesContacts ? 0 : prisma.contact.count({ where: { organizationId: orgId } }),
       !seesDeals ? 0 : prisma.deal.count({ where: { organizationId: orgId, stage: { notIn: closedStages } } }),
       // Open = neither won nor lost, as the deals screen and Da Vinci count it (lib/crm-metrics).
-      !seesDeals ? { _sum: { valueAmount: null } } : prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: closedStages } }, _sum: { valueAmount: true } }),
+      !seesMoney ? { _sum: { valueAmount: null } } : prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: closedStages } }, _sum: { valueAmount: true } }),
       !readerMay(session, "tickets") ? 0 : prisma.ticket.count({ where: { organizationId: orgId, ...openTicketWhere() } }),
       !seesTasks ? 0 : prisma.task.count({ where: { organizationId: orgId, ...overdueTaskWhere(new Date()) } }),
       !seesContacts && !seesCompanies ? [] : prisma.activity.findMany({ where: { organizationId: orgId, ...readableActivities(session) }, orderBy: { createdAt: "desc" }, take: PAGE_SIZE.DASHBOARD_RECENT, include: { contact: { select: { fullName: true } }, company: { select: { name: true } } } }),
@@ -55,7 +57,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
     // Revenue by month (last 6 months)
     const sixMonthsAgo = new Date()
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
-    const deals = !seesDeals ? [] : await prisma.deal.findMany({
+    const deals = !seesMoney ? [] : await prisma.deal.findMany({
       where: { organizationId: orgId, stage: { in: wonStages }, createdAt: { gte: sixMonthsAgo } },
       select: { valueAmount: true, createdAt: true },
     })

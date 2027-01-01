@@ -27,7 +27,7 @@ vi.mock("@/lib/api-auth", () => ({
   isAuthError: vi.fn().mockImplementation((r: any) => r instanceof Response || (r && r.status !== undefined && typeof r.json === "function" && !r.orgId)),
 }))
 
-vi.mock("@/lib/constants", () => ({ DEFAULT_CURRENCY: "AZN" }))
+vi.mock("@/lib/constants", () => ({ DEFAULT_CURRENCY: "AZN", isAdmin: (role: string) => ["superadmin", "admin"].includes(role) }))
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ auth: vi.fn().mockResolvedValue({ user: { id: "user-1" } }) }))
 vi.mock("jspdf", () => {

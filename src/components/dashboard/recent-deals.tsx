@@ -34,7 +34,7 @@ export function RecentDeals({ deals }: { deals: any[] }) {
                 </div>
                 <span className="text-[10px] text-muted-foreground">{d.company?.name || "—"}</span>
               </div>
-              <span className="text-xs font-semibold text-emerald-600 shrink-0">{fmtAmount(d.valueAmount || 0)}</span>
+              <span className="text-xs font-semibold text-emerald-600 shrink-0">{d.valueAmount == null ? "—" : fmtAmount(d.valueAmount)}</span>
             </div>
           ))}
         </div>

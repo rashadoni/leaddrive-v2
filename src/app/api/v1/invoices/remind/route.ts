@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight, withReachShown } from "@/lib/field-sight"
 import { loadWhomToRemind, reminderStatuses } from "@/lib/invoices/whatsapp/bulk"
 import { remindOfMany } from "@/lib/invoices/remind"
 
 /** «Kimə xatırladaq?»: the late invoices nobody was reminded of today, how each would go and who has already answered. With `ids` — how the reminders just sent stand. */
-export const GET = withRlsAuth("invoices", "write", async (req, { orgId }) => {
+export const GET = withRlsAuth("invoices", "write", async (req, { orgId, role }) => {
   const ids = req.nextUrl.searchParams.get("ids")?.split(",").filter(Boolean).slice(0, 100)
   if (ids?.length) return NextResponse.json({ success: true, data: { statuses: await reminderStatuses(orgId, ids) } })
-  return NextResponse.json({ success: true, data: await loadWhomToRemind(orgId) })
+  return NextResponse.json({ success: true, // The screen asks whether there is an address at all, so a hidden one leaves its place.
+    data: withReachShown(await fieldSight(orgId, role), await loadWhomToRemind(orgId), "•••") })
 })
 
 const schema = z.object({ invoiceIds: z.array(z.string().min(1).max(64)).min(1).max(100) }).strict()

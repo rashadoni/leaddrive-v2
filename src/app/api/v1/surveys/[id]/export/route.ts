@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 
 function csvEscape(v: unknown): string {
   if (v == null) return ""
@@ -21,6 +22,8 @@ export const GET = withRlsAuth("campaigns", "export", async (req, auth, { params
     orderBy: { completedAt: "desc" },
   })
 
+  // The address and the number a survey went to are the customer's own.
+  const sight = await fieldSight(orgId, auth.role)
   const header = [
     "completedAt",
     "score",
@@ -39,8 +42,8 @@ export const GET = withRlsAuth("campaigns", "export", async (req, auth, { params
       r.score ?? "",
       r.category ?? "",
       r.comment ?? "",
-      r.email ?? "",
-      r.phone ?? "",
+      sight.sees("contact", "email") ? r.email ?? "" : "",
+      sight.sees("contact", "phone") ? r.phone ?? "" : "",
       r.channel ?? "",
       r.ticketId ?? "",
       r.contactId ?? "",

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import type { AuthResult } from "./api-auth"
+import { columnsOfField } from "./field-filter"
 import { isAdmin } from "./permissions"
 import { prisma } from "./prisma"
 import { runWithTenant } from "./rls-context"
@@ -14,7 +15,7 @@ import { runWithTenant } from "./rls-context"
  */
 const ENTITY_OF_KEY: Record<string, string> = {
   contact: "contact", contacts: "contact",
-  company: "company", companies: "company",
+  company: "company", companies: "company", supplier: "company", suppliers: "company",
   deal: "deal", deals: "deal",
   lead: "lead", leads: "lead",
   ticket: "ticket", tickets: "ticket",
@@ -41,7 +42,7 @@ async function hiddenFields(orgId: string, role: string): Promise<Hidden> {
   const hidden = new Map<string, Set<string>>()
   for (const row of rows) {
     const fields = hidden.get(row.entityType) ?? new Set<string>()
-    fields.add(row.fieldName)
+    for (const column of columnsOfField(row.fieldName)) fields.add(column)
     hidden.set(row.entityType, fields)
   }
   cache.set(key, { hidden, expiresAt: Date.now() + CACHE_TTL_MS })

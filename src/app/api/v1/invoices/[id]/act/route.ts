@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 import {
   getTranslations,
   formatDate,
@@ -17,11 +18,11 @@ import { vatPercent } from "@/lib/invoices/vat-rate"
 import { actSigner, companySigner } from "@/lib/company-signer"
 import { invoiceSettingsWithPictures, markDataUrl, readCompanyMark } from "@/lib/company-marks"
 
-export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
   try {
-    const invoice = await prisma.invoice.findFirst({
+    const stored = await prisma.invoice.findFirst({
       where: { id, organizationId: orgId },
       include: {
         items: { orderBy: { sortOrder: "asc" } },
@@ -30,7 +31,9 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
         contract: true,
       },
     })
-    if (!invoice) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    if (!stored) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    const sight = await fieldSight(orgId, session?.role ?? "viewer")
+    const invoice = { ...stored, company: sight.shown("company", stored.company), contact: sight.shown("contact", stored.contact) }
 
     const org = await prisma.organization.findUnique({
       where: { id: orgId },

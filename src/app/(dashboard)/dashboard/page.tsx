@@ -135,7 +135,7 @@ function KpiStrip({ data, t }: { data: DashboardData; t: DashboardTranslator }) 
 
   return (
     <div data-tour-id="dashboard-stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      {(open("deals") || open("profitability")) && <KpiCard
+      {(open("dealMoney") || open("profitability")) && <KpiCard
         title={t("kpiRevenue")}
         value={`₼${fmt(financial.monthlyRevenue)}`}
         sub={financial.marginPct > 0 ? `↗ +${financial.marginPct.toFixed(0)}%` : undefined}
@@ -150,7 +150,7 @@ function KpiStrip({ data, t }: { data: DashboardData; t: DashboardTranslator }) 
       {open("deals") && <KpiCard
         title={t("kpiDeals")}
         value={pipeline.deals || 0}
-        sub={`↗ ₼${fmt(pipeline.wonValue || 0)}`}
+        sub={open("dealMoney") ? `↗ ₼${fmt(pipeline.wonValue || 0)}` : undefined}
         icon={<Handshake className="h-5 w-5" />}
       />}
       {(open("deals") || open("leads")) && <KpiCard

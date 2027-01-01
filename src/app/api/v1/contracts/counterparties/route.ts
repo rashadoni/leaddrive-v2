@@ -17,6 +17,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 import { checkPermission } from "@/lib/permissions"
 import { readerHasModule } from "@/lib/org-module-check"
 import { counterpartySummaries, type CounterpartyContract } from "@/lib/clm/counterparties"
@@ -36,6 +37,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   const mayPeople = checkPermission(role, "contacts", "read")
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim()
   try {
+    const voenShown = (await fieldSight(orgId, role)).sees("company", "voen")
     const debtShown = checkPermission(role, "invoices", "read") && (await readerHasModule(auth, "finance"))
 
     const rows = await prisma.contract.findMany({
@@ -120,7 +122,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
           return {
             ...line,
             name: company.name,
-            voen: company.voen,
+            voen: voenShown ? company.voen : null,
             finTail: null as string | null,
             taxCheck: check ? { checkedAt: check.checkedAt, questions: check.questions } : null,
           }
