@@ -8,7 +8,7 @@
  * the stand's own routes, as an administrator or as the employee in Time, so the screens show what the product made.
  *
  *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
- *     node scripts/help-video/personnel-film-seed.mjs [start | morning | year | books]
+ *     node scripts/help-video/personnel-film-seed.mjs [start | morning | year | books | modules | roles]
  *
  * start: the same company on its first day — nobody in it, nothing set. «Haradan başlamalı» goes through its first steps.
  * morning: everybody is there and nobody has come to work yet today — the films where somebody marks the day on the phone.
@@ -57,9 +57,11 @@ if (OFF.includes(weekday(TODAY))) throw new Error(`${TODAY} is a day off: every 
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
 const MODE = process.argv[2] ?? "day"
-if (!["day", "start", "morning", "year", "books", "modules"].includes(MODE)) throw new Error("start, morning, year, books, modules, or nothing")
+if (!["day", "start", "morning", "year", "books", "modules", "roles"].includes(MODE)) throw new Error("start, morning, year, books, modules, roles, or nothing")
 /** The film of the menu: every module a company may be given, without the industry clouds. */
-const MODULES = MODE === "modules" ? ["crm", "sales", "contracts", "booking", "omnichannel", "support", "voip", "social", "marketing", "loyalty", "finance", "procurement", "manufacturing", "warehouse", "accounting", "pos", "boards", "mtm", "approvals", "analytics", "ai", "settings"] : ["crm", "mtm", ...(MODE === "books" ? ["accounting"] : [])]
+const MODULES = MODE === "modules" ? ["crm", "sales", "contracts", "booking", "omnichannel", "support", "voip", "social", "marketing", "loyalty", "finance", "procurement", "manufacturing", "warehouse", "accounting", "pos", "boards", "mtm", "approvals", "analytics", "ai", "settings"]
+  /** The film of the roles: the sections its voice names and the ones beside them. */
+  : MODE === "roles" ? ["crm", "sales", "contracts", "omnichannel", "support", "finance", "procurement", "warehouse", "accounting", "pos", "boards", "mtm", "analytics", "settings"] : ["crm", "mtm", ...(MODE === "books" ? ["accounting"] : [])]
 if (["day", "year", "books"].includes(MODE) && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
@@ -106,8 +108,11 @@ const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, $5, true, now())`, admin, ORG, LOGIN, hash, LANG)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
+// The people of «Rollar»: who works under which role; Zaur is given the cashier's in the frame.
+if (MODE === "roles") for (const [name, login, role] of [["Rauf Əliyev", "rauf", "sales"], ["Günel Həsənova", "gunel", "sales"], ["Sevda Cəfərova", "sevda", "accountant"], ["Vüsal Kərimov", "vusal", "storekeeper"], ["Zaur Nəbiyev", "zaur", "viewer"]])
+  await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, name, `${login}@numune.example`, role, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
-const FIRST_DAY = MODE === "start" || MODE === "modules"
+const FIRST_DAY = MODE === "start" || MODE === "modules" || MODE === "roles"
 if (!FIRST_DAY) await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, $5::int[], $4)`, randomUUID(), ORG, TZ, admin, OFF)
 
 // The number the links to sign and their codes go from (whatsapp-login-code.ts): the stand keeps them, nothing is sent.
