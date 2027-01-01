@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { clientIp } from "@/lib/request-ip"
@@ -33,8 +34,6 @@ export const SECOND_FACTOR_WINDOW_MS = 15 * 60_000
 /** What the second-code screens recognise; the words are theirs. */
 export const TOO_MANY_CODES = { error: "Too many wrong codes. Try again in 15 minutes.", code: "TOO_MANY_CODES" } as const
 
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
-
 /**
  * Checks a second code, at most five wrong ones per account in 15 minutes. The limit by address alone let whoever knew
  * the password guess from many addresses. Wrong codes are counted from the journal rows themselves, so a release does
@@ -46,9 +45,9 @@ type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
 export async function trySecondFactor(
   user: { id: string; organizationId: string; email: string },
   req: Asked,
-  verify: (tx: Tx) => Promise<boolean> | boolean,
+  verify: (tx: Prisma.TransactionClient) => Promise<boolean> | boolean,
 ): Promise<"ok" | "wrong" | "locked"> {
-  return prisma.$transaction(async (tx: Tx) => {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`second-factor:${user.id}`}, 0))`
     const wrong = await tx.auditLog.count({
       where: {
