@@ -73,6 +73,26 @@ describe("LeadDrive's own agent profile", () => {
     }
   })
 
+  it("names the lowest price the site names, and lets no other sum past the guard", () => {
+    // Owner, 2027-01-01: «от $29», the same as lib/price.ts of the site (leaddrive-site).
+    const article = P.articles.find((entry) => entry.title === "İşə başlama, məlumatların köçürülməsi və şərtlər")!.body
+    const price = P.sampleReplies.find((reply) => /qiyməti nə qədərdir/.test(reply.customer))!.agent
+    for (const text of [P.systemPrompt, P.knowledgeBase, article, price]) expect(text, text.slice(0, 80)).toContain("ayda $29-dan")
+    for (const text of everything) {
+      expect(text, text.slice(0, 80)).not.toMatch(/sabit tarif/i)
+      for (const [sum] of text.matchAll(/\$\s*\d+/g)) expect(sum).toBe("$29")
+    }
+    const facts = demoAgentSystemPrompt("")
+    for (const [locale, line] of [
+      ["az", "LeadDrive-ın qiyməti ayda $29-dan başlayır."],
+      ["ru", "Цена LeadDrive начинается от $29 в месяц."],
+      ["en", "LeadDrive starts from $29 a month."],
+    ] as const) {
+      expect(guardOmnichannelCommitments(line, { locale, facts }).violations).toEqual([])
+      expect(guardOmnichannelCommitments(line.replace("$29", "$19"), { locale, facts }).violations).toEqual(["ungrounded_offer"])
+    }
+  })
+
   it("names the free trial as it is — and no other: its days, no card, its limits and where a company registers itself", () => {
     // Until 2026-12-22 the agent told prospects there was no free trial, while /start had just opened one
     // (owner: «Заменить»). The numbers are the trial's own, so changing it there turns this red.
