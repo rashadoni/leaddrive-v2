@@ -4,8 +4,10 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { EXPORT_HEADERS, complaintToExportRow } from "@/lib/complaints-mapper"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 
-export const GET = withRlsAuth("tickets", "read", async (req, { orgId }) => {
+export const GET = withRlsAuth("tickets", "read", async (req, { orgId, role }) => {
+  const sight = await fieldSight(orgId, role)
   const searchParams = new URL(req.url).searchParams
   const status = searchParams.get("status") || ""
   const brand = searchParams.get("brand") || ""
@@ -24,7 +26,7 @@ export const GET = withRlsAuth("tickets", "read", async (req, { orgId }) => {
     ...(status ? { status } : {}),
     ...(q ? { OR: [
       { subject: { contains: q, mode: "insensitive" } },
-      { description: { contains: q, mode: "insensitive" } },
+      ...(sight.sees("ticket", "description") ? [{ description: { contains: q, mode: "insensitive" as const } }] : []),
     ] } : {}),
   }
 
@@ -48,7 +50,7 @@ export const GET = withRlsAuth("tickets", "read", async (req, { orgId }) => {
     const response = t.comments.find((c: { isInternal: boolean }) => !c.isInternal)?.comment || null
     const row = complaintToExportRow({
       externalRegistryNumber: m.externalRegistryNumber,
-      customerName: t.contact?.fullName || null,
+      customerName: sight.sees("contact", "fullName") ? t.contact?.fullName || null : null,
       requestDate: t.createdAt,
       source: t.source,
       complaintType: (m.complaintType as "complaint" | "suggestion") || "complaint",
@@ -57,8 +59,8 @@ export const GET = withRlsAuth("tickets", "read", async (req, { orgId }) => {
       productCategory: m.productCategory,
       complaintObject: m.complaintObject,
       complaintObjectDetail: m.complaintObjectDetail,
-      phone: t.contact?.phone || null,
-      content: t.description || "",
+      phone: sight.sees("contact", "phone") ? t.contact?.phone || null : null,
+      content: sight.sees("ticket", "description") ? t.description || "" : "",
       responsibleDepartment: m.responsibleDepartment,
       response,
       status: ((t.status as "open" | "in_progress" | "resolved" | "escalated") || "open"),

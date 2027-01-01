@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { readableActivities, readerMay } from "@/lib/reader-sections"
+import { fieldSight } from "@/lib/field-sight"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { loadAndCompute } from "@/lib/cost-model/db"
 import { generateRevenueForecast } from "@/lib/ai/predictive"
@@ -29,7 +30,10 @@ export const GET = withRls(async (_req, { orgId, session }) => {
       campaigns: readerMay(session, "campaigns"), events: readerMay(session, "events"), companies: readerMay(session, "companies"),
       contacts: readerMay(session, "contacts"),
     }
-    const closed = Object.entries(sees).filter(([, open]) => !open).map(([section]) => section)
+    const sight = await fieldSight(orgId, role)
+    // What a deal is worth can be hidden from a role that opens the deals: then no sum of them is told either.
+    const money = sees.deals && sight.sees("deal", "valueAmount")
+    const closed = Object.entries({ ...sees, dealMoney: money }).filter(([, open]) => !open).map(([section]) => section)
     const ownDeals = <W extends object>(where: W) => applyRecordFilter(orgId, session?.userId ?? "", role, "deal", where)
     const ownLeads = <W extends object>(where: W) => applyRecordFilter(orgId, session?.userId ?? "", role, "lead", where)
     const now = new Date()
@@ -365,7 +369,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
     const leadConversionRate = totalLeadCount > 0 ? Math.round((convertedLeads / totalLeadCount) * 100) : 0
 
     // Sales forecast — committed / bestCase / pipeline using predictive engine
-    const forecast = !sees.deals ? [] : await generateRevenueForecast(orgId, 6)
+    const forecast = !money ? [] : await generateRevenueForecast(orgId, 6)
 
     // Service labels
     const serviceLabels: Record<string, string> = {
@@ -382,7 +386,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
     // the box. If BudgetPro data exists, it wins.
     let displayedRevenue = costSummary.totalRevenue
     let displayedMarginPct = costSummary.marginPct
-    if (displayedRevenue === 0 && sees.deals) {
+    if (displayedRevenue === 0 && money) {
       const wonDealsAgg = await prisma.deal.aggregate({
         where: { organizationId: orgId, stage: { in: wonStages } },
         _sum: { valueAmount: true },
@@ -401,7 +405,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
           monthlyCost: costSummary.totalCost,
           monthlyMargin: costSummary.margin,
           marginPct: displayedMarginPct,
-          pipelineValue: !sees.deals ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
+          pipelineValue: !money ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
           revenueByService: (sees.profitability ? serviceRevenue : []).map((s: any) => ({
             name: serviceLabels[s.serviceType] || s.serviceType,
             value: s._sum.monthlyRevenue || 0,
@@ -418,14 +422,14 @@ export const GET = withRls(async (_req, { orgId, session }) => {
         },
         pipeline: {
           deals: !sees.deals ? 0 : activeDeals,
-          stages: !sees.deals ? [] : normalizedStages,
+          stages: !sees.deals ? [] : money ? normalizedStages : normalizedStages.map((stage) => ({ ...stage, value: null })),
           wonThisMonth: !sees.deals ? 0 : wonThisMonth.wonCount,
-          wonValue: !sees.deals ? 0 : wonThisMonth.money?.amount ?? 0,
+          wonValue: !money ? 0 : wonThisMonth.money?.amount ?? 0,
           wonCurrency: !sees.deals ? null : wonThisMonth.money?.currency ?? null,
           lostThisMonth: !sees.deals ? 0 : wonThisMonth.lostCount,
           conversionRate: !sees.deals ? 0 : pipelineConversionRate,
           recentDeals: (recentDealsList as any[]).map((d: any) => ({
-            id: d.id, name: d.name, valueAmount: decimalToNumber(d.valueAmount), currency: d.currency, stage: d.stage,
+            id: d.id, name: d.name, valueAmount: money ? decimalToNumber(d.valueAmount) : null, currency: d.currency, stage: d.stage,
             company: d.company,
           })),
         },
@@ -438,16 +442,16 @@ export const GET = withRls(async (_req, { orgId, session }) => {
           activeCount: !sees.leads ? 0 : activeLeadsCount,
           conversionRate: !sees.leads ? 0 : leadConversionRate,
           bySource: !sees.leads ? [] : leadsBySource,
-          topScored: topScoredLeads,
+          topScored: (topScoredLeads as Record<string, unknown>[]).map((lead) => sight.shown("lead", lead)),
         },
         financialOverview: {
-          wonDealsRevenue: !sees.deals ? 0 : wonDealsRevenue,
+          wonDealsRevenue: !money ? 0 : wonDealsRevenue,
           wonDealsCount: !sees.deals ? 0 : wonDealsAll.length,
-          avgDealSize: sees.deals && wonDealsAll.length > 0 ? Math.round(wonDealsRevenue / wonDealsAll.length) : 0,
+          avgDealSize: money && wonDealsAll.length > 0 ? Math.round(wonDealsRevenue / wonDealsAll.length) : 0,
           monthlyContractRevenue: sees.contracts ? monthlyContractRevenue : 0,
           totalContracts: sees.contracts ? contractsData.length : 0,
           activeContracts: sees.contracts ? activeContracts.length : 0,
-          pipelineValue: !sees.deals ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
+          pipelineValue: !money ? 0 : decimalToNumber(pipelineAgg._sum.valueAmount),
         },
         forecast,
         operations: {
@@ -512,7 +516,7 @@ export const GET = withRls(async (_req, { orgId, session }) => {
           avgResponseHours: !sees.tickets ? 0 : avgResponseHours,
         },
         atRiskDeals: atRiskList.slice(0, 5).map((d: any) => ({
-          id: d.id, name: d.name, value: decimalToNumber(d.valueAmount), currency: d.currency,
+          id: d.id, name: d.name, value: money ? decimalToNumber(d.valueAmount) : null, currency: d.currency,
           stage: d.stage, predictive: d.predictive, probability: d.probability,
           confidence: d.confidenceLevel ?? 50, daysInFunnel: d.daysInFunnel,
           company: d.company?.name,

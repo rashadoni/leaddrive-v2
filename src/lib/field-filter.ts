@@ -142,6 +142,22 @@ export function stripNeverReturned<T extends Record<string, any>>(entity: T): Pa
   return safe
 }
 
+/**
+ * Columns that hold the same fact as one on the «Права на поля» screen. The screen offers «Phone»; a contact also keeps
+ * a list of further numbers and a lead a separate WhatsApp number, and both went out while the phone was hidden. The
+ * same answer on writing: a form that was not given the numbers sends an empty list, which must not erase them.
+ */
+const SAME_FACT_AS: Record<string, string> = { phones: "phone", phoneWhatsApp: "phone" }
+
+function accessTo(permissions: Record<string, string>, field: string): string | undefined {
+  return permissions[field] ?? permissions[SAME_FACT_AS[field]]
+}
+
+/** The column itself and every other one that holds the same fact. */
+export function columnsOfField(field: string): string[] {
+  return [field, ...Object.keys(SAME_FACT_AS).filter((column) => SAME_FACT_AS[column] === field)]
+}
+
 export function filterEntityFields<T extends Record<string, any>>(
   entity: T,
   permissions: Record<string, string>,
@@ -152,7 +168,7 @@ export function filterEntityFields<T extends Record<string, any>>(
 
   const filtered: any = {}
   for (const [key, value] of Object.entries(entityWithoutSecrets)) {
-    const access = permissions[key]
+    const access = accessTo(permissions, key)
     // No explicit permission → visible by default
     if (!access || access === "visible" || access === "editable") {
       filtered[key] = value
@@ -198,7 +214,7 @@ export function filterEmbeddedList<T extends Record<string, any>>(
 export function isFieldVisible(permissions: Record<string, string>, role: string, field: string): boolean {
   if (NEVER_RETURNED.has(field)) return false
   if (isAdmin(role)) return true
-  const access = permissions[field]
+  const access = accessTo(permissions, field)
   return !access || access === "visible" || access === "editable"
 }
 
@@ -216,7 +232,7 @@ export function filterWritableFields(
 
   const filtered: any = {}
   for (const [key, value] of Object.entries(data)) {
-    const access = permissions[key]
+    const access = accessTo(permissions, key)
     if (!access || access === "editable") {
       filtered[key] = value
     }

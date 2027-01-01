@@ -30,6 +30,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 import { readCardToken } from "@/lib/loyalty/card-link"
 import { getFieldPermissions, isFieldVisible } from "@/lib/field-filter"
 import { customerPhonesHiddenFrom } from "@/lib/customer-phone-privacy"
@@ -165,7 +166,7 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
       accountId: account?.id ?? null,
       contactId: contact.id,
       name: contact.fullName,
-      email: contact.email,
+      email: (await fieldSight(orgId, auth.role)).sees("contact", "email") ? contact.email : null,
       points: account?.points ?? 0,
       lifetimePoints: account?.lifetimePoints ?? 0,
       tier: account?.tier ?? null,

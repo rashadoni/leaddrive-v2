@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { ENTITY_FIELDS, ENTITY_TYPES } from "@/lib/entity-fields"
+import { HIDEABLE_RECORDS } from "@/lib/field-sight"
 import { withRlsAuth } from "@/lib/with-rls"
 
 // GET — returns permission matrix: { [entityType]: { [fieldName]: { [roleId]: access } } }
@@ -60,7 +61,8 @@ export const PUT = withRlsAuth("settings", "admin", async (req, auth) => {
     // Validate: admin always editable
     const filtered = parsed.data.filter(p => {
       if (p.roleId === "admin") return false // Skip admin — always editable
-      if (!ENTITY_TYPES.includes(p.entityType)) return false
+      // Only what something enforces: a rule about an invoice would be kept and change nothing. Tasks have no tab yet.
+      if (p.entityType !== "task" && !(HIDEABLE_RECORDS as readonly string[]).includes(p.entityType)) return false
       const fields = ENTITY_FIELDS[p.entityType]
       if (!fields?.some(f => f.name === p.fieldName)) return false
       return true

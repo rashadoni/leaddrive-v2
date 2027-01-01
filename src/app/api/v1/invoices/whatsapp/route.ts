@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight, withReachShown } from "@/lib/field-sight"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { loadWhatsappPage } from "@/lib/invoices/whatsapp/page-store"
 import { chatReader, type ChatAuth } from "@/lib/invoices/whatsapp/chat"
 import { switchWhatsapp } from "@/lib/invoices/whatsapp/switch"
 
-const page = async (auth: ChatAuth, refresh: boolean) => loadWhatsappPage(auth.orgId, { userId: auth.userId, seesChat: await chatReader(auth) }, new Date(), { refresh })
+const page = async (auth: ChatAuth, refresh: boolean) => {
+  const data = await loadWhatsappPage(auth.orgId, { userId: auth.userId, seesChat: await chatReader(auth) }, new Date(), { refresh })
+  const { answered, today, next, letters } = data
+  return { ...data, ...withReachShown(await fieldSight(auth.orgId, auth.role), { answered, today, next, letters }) }
+}
 
 /** «WhatsApp xatırlatmaları»: how the sending stands and what came of it. */
 export const GET = withRlsAuth("invoices", "read", async (_req, auth) => {

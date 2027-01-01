@@ -31,6 +31,7 @@ import ExcelJS from "exceljs"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { withRlsAuth } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 import { isContractStatus } from "@/lib/contract-lifecycle/state-machine"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import ruMessages from "../../../../../../messages/ru.json"
@@ -210,6 +211,7 @@ export const GET = withRlsAuth("contracts", "export", async (req, auth) => {
       },
     })
 
+    const sight = await fieldSight(orgId, auth.role)
     const wb = new ExcelJS.Workbook()
     wb.creator = "LeadDrive CLM"
     wb.created = new Date()
@@ -236,7 +238,7 @@ export const GET = withRlsAuth("contracts", "export", async (req, auth) => {
         contractNumber: c.contractNumber,
         title: c.title,
         // a contract with a private person names them in the same column
-        company: c.company?.name ?? c.contact?.fullName ?? "",
+        company: sight.shown("company", c.company)?.name ?? sight.shown("contact", c.contact)?.fullName ?? "",
         // the words the list shows; a type or status the catalog does not know stays as written
         type: c.type ? contractTypeLabel(word, c.type) : "",
         status: STATUS_KEYS[c.status] ? word(STATUS_KEYS[c.status]) : c.status,

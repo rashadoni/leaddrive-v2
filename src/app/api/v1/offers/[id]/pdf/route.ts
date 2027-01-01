@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { fieldSight } from "@/lib/field-sight"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 
-export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
-  const offer = await prisma.offer.findFirst({
+  const stored = await prisma.offer.findFirst({
     where: { id, organizationId: orgId },
     include: {
       items: { orderBy: { sortOrder: "asc" } },
@@ -18,7 +19,9 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
     },
   })
 
-  if (!offer) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  if (!stored) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  const sight = await fieldSight(orgId, session?.role ?? "viewer")
+  const offer = { ...stored, company: sight.shown("company", stored.company), contact: sight.shown("contact", stored.contact) }
 
   const doc = new jsPDF()
   const FONT = registerUnicodeFont(doc)
@@ -63,13 +66,13 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
   doc.setFont(FONT, "normal")
   doc.setFontSize(10)
   if (offer.company) {
-    doc.text(offer.company.name, 14, y); y += 5
+    if (offer.company.name) { doc.text(offer.company.name, 14, y); y += 5 }
     if (offer.company.address) { doc.text(offer.company.address, 14, y); y += 5 }
     if (offer.company.email) { doc.text(offer.company.email, 14, y); y += 5 }
     if (offer.company.phone) { doc.text(offer.company.phone, 14, y); y += 5 }
   }
   if (offer.contact) {
-    doc.text(`Attn: ${offer.contact.fullName}`, 14, y); y += 5
+    if (offer.contact.fullName) { doc.text(`Attn: ${offer.contact.fullName}`, 14, y); y += 5 }
     if (offer.contact.email) { doc.text(offer.contact.email, 14, y); y += 5 }
   }
   if (offer.clientName && !offer.company) {
