@@ -1444,7 +1444,7 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
 
     const send = (method: "POST" | "PUT", body: unknown) => roles[method](request(URL_ROLES, method, body), undefined as never) as Promise<Response>
     const give = async (person: string, role: string) => (await users.PUT(request(`/api/v1/users/${person}`, "PUT", { role }), idCtx(person))).status
-    const stored = async () => (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: FIRM }, select: { settings: true } }))).settings as Record<string, never>
+    const stored = async () => (await bypass<{ settings: unknown }>(() => prisma.organization.findUniqueOrThrow({ where: { id: FIRM }, select: { settings: true } }))).settings as Record<string, never>
     const dealsOf = async (person: string, role: string) => {
       as(FIRM, person, role)
       const response = await deals.GET(request("/api/v1/deals?limit=50"), undefined as never)

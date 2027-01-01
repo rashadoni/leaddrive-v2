@@ -73,7 +73,7 @@ export default function SettingsPage() {
                       <IconComponent className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <h3 className="font-semibold flex items-center gap-1.5">{section.title} <InfoHint text={section.hint} size={12} /></h3>
+                      <h3 className="font-semibold flex items-center gap-1.5">{section.title} {section.hint && <InfoHint text={section.hint} size={12} />}</h3>
                       <p className="text-sm text-muted-foreground mt-1">{section.description}</p>
                     </div>
                   </div>
