@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
+import { runWithTenant } from "@/lib/rls-context"
+import { portalCompaniesOfEmail } from "@/lib/portal-companies"
 import { issuePortalPasswordLink } from "@/lib/portal-password-link"
 import { z } from "zod"
 import { clientIp } from "@/lib/request-ip"
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
     .map((value) => value.toLowerCase())
 
   let orgId: string | null = null
+  let companies: string[] = []
   if (hasTrustedTenantSlug) {
     if (
       !trustedTenantSlug ||
@@ -107,26 +109,25 @@ export async function POST(req: NextRequest) {
     })
     orgId = organization?.id ?? null
   } else {
-    // This fallback is for app/localhost. It is resolution-only and uses the
-    // RLS bypass because an email address is otherwise cross-tenant input.
-    const contact = await runWithRlsBypass(() =>
-      prisma.contact.findFirst({
-        where: {
-          email,
-          isActive: true,
-          portalAccessEnabled: true,
-          portalPasswordHash: { not: null },
-          organization: { isActive: true },
-        },
-        select: { organizationId: true },
-      })
-    )
-    orgId = contact?.organizationId ?? null
+    // The common address names no company: each one that has this customer sends its own letter, under its own name.
+    companies = await portalCompaniesOfEmail(email, "set")
   }
+  if (orgId) companies = [orgId]
 
-  if (!orgId) return NextResponse.json(genericResponse)
+  // This throttle is recipient-based as well as IP-based, so proxy rotation
+  // cannot turn account recovery into an outbound-mail abuse primitive. One
+  // request reserves once, however many companies answer it.
+  let reserved: boolean | null = null
+  const mayWrite = async () => {
+    reserved ??= (await reservePublicAction("portal-forgot-password:recipient", email, FORGOT_PASSWORD_RECIPIENT_POLICY)).allowed
+    return reserved
+  }
+  for (const company of companies) await sendResetLink(company, email, ip, mayWrite)
+  return NextResponse.json(genericResponse)
+}
 
-  return runWithTenant(orgId, async () => {
+async function sendResetLink(orgId: string, email: string, ip: string, mayWrite: () => Promise<boolean>): Promise<void> {
+  await runWithTenant(orgId, async () => {
     const contact = await prisma.contact.findFirst({
       where: {
         email,
@@ -138,21 +139,14 @@ export async function POST(req: NextRequest) {
       },
       include: { organization: { select: { name: true } } },
     })
-    if (!contact?.email) return NextResponse.json(genericResponse)
+    if (!contact?.email) return
 
-    // This throttle is recipient-based as well as IP-based, so proxy rotation
-    // cannot turn account recovery into an outbound-mail abuse primitive.
-    const recipientReservation = await reservePublicAction(
-      "portal-forgot-password:recipient",
-      email,
-      FORGOT_PASSWORD_RECIPIENT_POLICY,
-    )
-    if (!recipientReservation.allowed) return NextResponse.json(genericResponse)
+    if (!(await mayWrite())) return
 
     const issued = await issuePortalPasswordLink(contact)
     if (!issued.ok) {
       console.error("[portal-forgot-password] password reset email delivery failed")
-      return NextResponse.json(genericResponse)
+      return
     }
 
     try {
@@ -167,7 +161,5 @@ export async function POST(req: NextRequest) {
         },
       })
     } catch { /* audit log is non-critical */ }
-
-    return NextResponse.json(genericResponse)
   })
 }

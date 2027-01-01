@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,8 @@ import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { useCategoryLabel } from "@/lib/status-labels"
 import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
 import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
+import { PortalEmailNotice } from "@/components/contacts/portal-email-notice"
+import { managesPortalAccess } from "@/lib/portal-access"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 /** The company the contact opens with: its card, or its id with the name the list row carried. */
@@ -35,6 +38,8 @@ interface ContactFormProps {
 
 export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, lockedCompany }: ContactFormProps) {
   const t = useTranslations("forms")
+  const { data: session } = useSession()
+  const mayOpenPortal = managesPortalAccess(session?.user?.role)
   const tc = useTranslations("common")
   const tcp = useTranslations("companyPicker")
   const categoryLabel = useCategoryLabel("common", ["vip", "partner", "prospect", "regular", "inactive"])
@@ -135,7 +140,7 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
               <Input id="fullName" autoComplete={NO_AUTOFILL} value={form.fullName} onChange={e => update("fullName", e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" autoComplete={NO_AUTOFILL} type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
+              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" autoComplete={NO_AUTOFILL} type="email" value={form.email} onChange={e => update("email", e.target.value)} /><PortalEmailNotice portalAccessEnabled={Boolean(initialData?.portalAccessEnabled)} before={initialData?.email} after={form.email} /></div>
               <div><Label htmlFor="phone">{tc("phone")}</Label><Input id="phone" autoComplete={NO_AUTOFILL} value={form.phone} onChange={e => update("phone", e.target.value)} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -207,11 +212,13 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
                 type="checkbox"
                 id="portalAccess"
                 checked={form.portalAccessEnabled}
+                disabled={!mayOpenPortal}
                 onChange={e => setForm(f => ({ ...f, portalAccessEnabled: e.target.checked }))}
                 className="h-4 w-4 rounded border-input"
               />
               <Label htmlFor="portalAccess" className="text-sm font-normal cursor-pointer">
                 {tc("portalAccess")}
+                {!mayOpenPortal && <span className="ml-1 text-muted-foreground">— {t("portalAccessByAdmin")}</span>}
               </Label>
             </div>
           </div>

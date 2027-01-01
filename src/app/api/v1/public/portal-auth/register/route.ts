@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
+import { runWithTenant } from "@/lib/rls-context"
+import { portalCompaniesOfEmail } from "@/lib/portal-companies"
 import { generateOneTimeToken } from "@/lib/one-time-token"
 import { sendEmail } from "@/lib/email"
 import { buildReplyTo } from "@/lib/email-reply-address"
@@ -75,6 +76,7 @@ export async function POST(req: NextRequest) {
     .map((value) => value.toLowerCase())
 
   let orgId: string | null = null
+  let companies: string[] = []
   if (hasTrustedTenantSlug) {
     // Preserve the route's generic 200 response and stop before contact lookup,
     // token generation, or email delivery whenever tenant inputs disagree.
@@ -112,29 +114,30 @@ export async function POST(req: NextRequest) {
     })
     orgId = org?.id ?? null
   } else {
-    // RLS phase 1 — app/localhost's unscoped contact-by-email fallback runs
-    // bypass-scoped (resolution only). Tenant-host requests never reach this.
-    const contact = await runWithRlsBypass(() =>
-      prisma.contact.findFirst({
-        where: {
-          email: email.toLowerCase().trim(),
-          isActive: true,
-          portalAccessEnabled: true,
-          organization: { isActive: true },
-        },
-        select: { organizationId: true },
-      })
-    )
-    orgId = contact?.organizationId ?? null
+    // The common address names no company: each one where this customer has no password yet sends its own link.
+    companies = await portalCompaniesOfEmail(email, "unset")
   }
+  if (orgId) companies = [orgId]
 
-  // If no org resolved, return generic response (prevents org enumeration)
-  if (!orgId) {
-    return NextResponse.json(genericResponse)
+  // This gate is keyed only by the normalized recipient, not by source IP.
+  // Rotating proxies therefore cannot turn this endpoint into an email cannon.
+  // Denials intentionally keep the same 200 response as unknown/ineligible
+  // contacts so the throttle cannot become an account-enumeration oracle.
+  // One request reserves once, however many companies answer it.
+  let reserved: boolean | null = null
+  const mayWrite = async () => {
+    reserved ??= (await reservePublicAction("portal-register:recipient", email, REGISTER_RECIPIENT_POLICY)).allowed
+    return reserved
   }
+  for (const company of companies) await sendFirstPasswordLink(company, email, ip, mayWrite)
 
-  // RLS phase 2 — all remaining registration work runs tenant-scoped.
-  return await runWithTenant(orgId, async () => {
+  // The same answer whether anybody was written to or not (prevents org and email enumeration).
+  return NextResponse.json(genericResponse)
+}
+
+/** RLS phase 2 — one company, tenant-scoped. */
+async function sendFirstPasswordLink(orgId: string, email: string, ip: string, mayWrite: () => Promise<boolean>): Promise<void> {
+  await runWithTenant(orgId, async () => {
   // SECURITY: Scope email lookup to the resolved organization
   const contact = await prisma.contact.findFirst({
     where: {
@@ -149,19 +152,10 @@ export async function POST(req: NextRequest) {
 
   // Return same generic message for all failure cases (prevents email enumeration)
   if (!contact || contact.portalPasswordHash) {
-    return NextResponse.json(genericResponse)
+    return
   }
 
-  // This gate is keyed only by the normalized recipient, not by source IP.
-  // Rotating proxies therefore cannot turn this endpoint into an email cannon.
-  // Denials intentionally keep the same 200 response as unknown/ineligible
-  // contacts so the throttle cannot become an account-enumeration oracle.
-  const recipientReservation = await reservePublicAction(
-    "portal-register:recipient",
-    email,
-    REGISTER_RECIPIENT_POLICY,
-  )
-  if (!recipientReservation.allowed) return NextResponse.json(genericResponse)
+  if (!(await mayWrite())) return
 
   // F-30: the token travels in the email; only its digest is stored. The column
   // used to hold the live value for a full 24 hours, so anyone able to read
@@ -175,7 +169,8 @@ export async function POST(req: NextRequest) {
 
   try {
     await prisma.contact.update({
-      where: { id: contact.id },
+      // Only while the card still says this address: an e-mail changed meanwhile has closed the old one.
+      where: { id: contact.id, email: contact.email, portalAccessEnabled: true },
       data: {
         portalVerificationToken: tokenHash,
         portalVerificationExpires: expires,
@@ -269,7 +264,7 @@ export async function POST(req: NextRequest) {
       } catch { /* best-effort rollback */ }
     }
     console.error("[portal-register] verification email delivery failed")
-    return NextResponse.json(genericResponse)
+    return
   }
 
   // Audit log
@@ -285,7 +280,5 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch { /* non-critical */ }
-
-  return NextResponse.json(genericResponse)
   }) // end runWithTenant (tenant-scoped handler body)
 }

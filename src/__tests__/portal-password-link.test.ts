@@ -47,7 +47,7 @@ describe("issuePortalPasswordLink", () => {
     const result = await issuePortalPasswordLink(contact)
     expect(result).toEqual({ ok: true, mode: "reset", expiresAt: "2026-09-06T12:00:00.000Z" })
     expect(prisma.contact.update).toHaveBeenCalledWith({
-      where: { id: "contact-1" },
+      where: { id: "contact-1", email: "jane@example.com", portalAccessEnabled: true },
       data: {
         portalVerificationToken: "hashed-token",
         portalVerificationExpires: new Date("2026-09-06T12:00:00.000Z"),
