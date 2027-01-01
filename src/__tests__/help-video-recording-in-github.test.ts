@@ -422,7 +422,7 @@ describe("who films what", () => {
     }
     // Only a morning sets the machine's clock back to a day of its own: the other companies are made at the hour it is.
     const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"), turned = /if \[\[ (.+?) \]\]; then sudo date/.exec(workflow)![1]
-    for (const [slug, seed] of Object.entries(SEEDS)) { expect([...lessons, "mtm-setup", "all-modules"]).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
+    for (const [slug, seed] of Object.entries(SEEDS)) { expect([...lessons, "mtm-setup", "all-modules", "settings-roles"]).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
   })
 })
 

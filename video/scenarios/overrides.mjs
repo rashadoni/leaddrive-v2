@@ -74,6 +74,7 @@ import mcpConnect from "./mcp-connect.mjs";
 import merchandising from "./merchandising.mjs";
 import fieldSetup from "./field-setup.mjs";
 import allModules from "./all-modules.mjs";
+import settingsRoles from "./settings-roles.mjs";
 import trailers from "./trailers.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1045,6 +1046,7 @@ export default {
   ...merchandising,
   ...fieldSetup,
   ...allModules,
+  ...settingsRoles,
   ...inboxSections,
   ...finance,
   ...ownerMoney,
