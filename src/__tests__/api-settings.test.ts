@@ -247,14 +247,16 @@ describe("DELETE /api/v1/settings/roles", () => {
 // SMTP Settings
 // ---------------------------------------------------------------------------
 describe("GET /api/v1/settings/smtp", () => {
-  it("returns 401 when not authenticated", async () => {
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
+  it("returns an auth error when not an admin (settings:admin, pentest M-1)", async () => {
+    const authErr = NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    vi.mocked(requireAuth).mockResolvedValue(authErr as any)
+    vi.mocked(isAuthError).mockReturnValue(true)
     const res = await smtpGET(makeRequest("/api/v1/settings/smtp"))
-    expect(res.status).toBe(401)
+    expect(res.status).toBe(403)
   })
 
   it("returns masked password and isConfigured flag", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1", role: "admin" } as any)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
       settings: {
         smtp: {
@@ -276,7 +278,7 @@ describe("GET /api/v1/settings/smtp", () => {
   })
 
   it("returns defaults when no smtp configured", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1", role: "admin" } as any)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
 
     const res = await smtpGET(makeRequest("/api/v1/settings/smtp"))
