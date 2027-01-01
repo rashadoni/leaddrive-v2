@@ -39,7 +39,7 @@ export function BoardProjectTabs({ currentId, divisions, loading = false }: {
   useEffect(() => {
     if (divisions) return
     let alive = true
-    fetch("/api/v1/divisions")
+    fetch("/api/v1/divisions?count=0")
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => { if (alive) setFetched(Array.isArray(json?.data?.divisions) ? json.data.divisions : []) })
       .catch(() => { if (alive) setFetched([]) })

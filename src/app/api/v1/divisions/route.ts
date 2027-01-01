@@ -29,9 +29,12 @@ const createDivisionSchema = z.object({
  * `?archived=only` — the boards in «Архив» (/boards/archive); `?archived=include`
  * — live and archived together, for a board page that may be showing an archived
  * one (board-archive.ts). Without it: the live boards, as every picker wants.
+ * `?count=0` — without the number beside «Mənim işlərim»: only the menu shows it, and it was counted for every screen
+ * that reads the boards, the database's most frequent heavy query on 2027-01-01. `?archived` is never the menu either.
  */
 export const GET = withRlsAuth("tasks", "read", async (req, auth) => {
-  const archivedParam = new URL(req.url).searchParams.get("archived")
+  const params = new URL(req.url).searchParams
+  const archivedParam = params.get("archived")
   const activeWhere = archivedParam === "only" ? { isActive: false } : archivedParam === "include" ? {} : { isActive: true }
   try {
     // Departmental isolation: a user only sees boards they can access
@@ -40,7 +43,7 @@ export const GET = withRlsAuth("tasks", "read", async (req, auth) => {
     // The sidebar's «Mənim işlərim» count, read alongside the list it already
     // asks for. Only a count: a failure leaves the number off, never the boards.
     const countMine = async (): Promise<number | null> => {
-      if (!auth.userId) return null
+      if (!auth.userId || archivedParam !== null || params.get("count") === "0") return null
       try {
         return await prisma.task.count({ where: { organizationId: auth.orgId, deletedAt: null, ...myBoardTasksWhere(auth.userId, true) } })
       } catch (e) {
