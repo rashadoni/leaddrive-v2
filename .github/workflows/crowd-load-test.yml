@@ -1,0 +1,161 @@
+name: Crowd load test
+
+# How many people at once the CRM holds, and what slows first (owner, 2027-01-01). The site exactly as deployed and a
+# made-up company on the runner; production, clients' data, mail, WhatsApp and paid AI are not reachable from here.
+# tests/load/crowd/README.md says what is measured. A pull request that touches the test runs it with five people;
+# the whole climb to 200 is started by hand, or by the label «crowd-test» on such a pull request.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - '.github/workflows/crowd-load-test.yml'
+      - 'tests/load/crowd/**'
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "People at once, step by step, 200 at most"
+        required: true
+        default: 10,25,50,100,200
+        type: string
+      seconds:
+        description: "Seconds of one step"
+        required: true
+        default: '300'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: crowd-load-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crowd:
+    name: Crowd, run ${{ matrix.run }}
+    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'crowd-test' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # Twice, on two machines: one run can deceive.
+        run: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && fromJSON('[1, 2]') || fromJSON('[1]') }}
+    env:
+      LOAD_SITE: http://localhost:4560
+      LOAD_TRIAL: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && '0' || '1' }}
+      STEPS: ${{ inputs.steps || '10,25,50,100,200' }}
+      SECONDS_OF_STEP: ${{ inputs.seconds || '300' }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: crowd
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --shm-size 1g
+          --health-cmd "pg_isready -U postgres -d crowd"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
+      - uses: actions/cache@v5
+        id: prisma
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.prisma.outputs.cache-hit != 'true'
+        run: |
+          node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
+      - name: The site as deployed, and a browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium > /dev/null &
+          read -r run sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.head_sha)"')
+          echo "The site is the deploy $run of $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$run" --name "leaddrive-prod-$sha" --dir "$RUNNER_TEMP/build"
+          mkdir "$RUNNER_TEMP/site"
+          tar -xzf "$RUNNER_TEMP/build/leaddrive-prod-$sha.tar.gz" -C "$RUNNER_TEMP/site"
+          server="$(find "$RUNNER_TEMP/site" -maxdepth 4 -name server.js -not -path '*/node_modules/*' | head -1)"
+          test -n "$server"
+          echo "SITE_DIR=$(dirname "$server")" >> "$GITHUB_ENV"
+          wait
+      - name: The database, with the site's settings
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/crowd
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          # jit is off on the site since 2026-12-31; the locks are for making the tables at once.
+          for setting in "jit = off" "max_locks_per_transaction = 1024" "shared_preload_libraries = 'pg_stat_statements'" "shared_buffers = '1GB'"; do psql "$ADMIN_DATABASE_URL" -Xqc "ALTER SYSTEM SET $setting"; done
+          docker restart "$PG" > /dev/null
+          for _ in $(seq 60); do psql "$ADMIN_DATABASE_URL" -Xqc 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done
+          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
+          DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
+          base="$(openssl rand -hex 24)"; password="$(openssl rand -hex 16)"; secret="$(openssl rand -hex 32)"
+          for hidden in "$base" "$password" "$secret"; do echo "::add-mask::$hidden"; done
+          LOAD_DATABASE_PASSWORD="$base" node tests/load/crowd/base.mjs "$SITE_DIR"
+          DATABASE_URL="$ADMIN_DATABASE_URL" LOAD_PASSWORD="$password" node tests/load/crowd/company.mjs
+          echo "LOAD_PASSWORD=$password" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/logs"
+          {
+            echo "DATABASE_URL=postgresql://load_site:$base@127.0.0.1:5432/crowd?connection_limit=13"
+            echo "REDIS_URL=redis://127.0.0.1:6379"
+            for name in NEXTAUTH_URL AUTH_URL APP_URL NEXT_PUBLIC_APP_URL; do echo "$name=$LOAD_SITE"; done
+            echo "AUTH_SECRET=$secret"
+            echo "NEXTAUTH_SECRET=$secret"
+            echo "AUTH_TRUST_HOST=true"
+            echo "TENANT_PII_MASTER_KEY=$(openssl rand -hex 32)"
+            echo "LEADDRIVE_RUNTIME_DIR=$RUNNER_TEMP/runtime"
+            echo "LEADDRIVE_LOG_DIR=$RUNNER_TEMP/logs"
+          } > "$RUNNER_TEMP/site.env"
+      - name: Start the site
+        run: |
+          set -euo pipefail
+          set -a; source "$RUNNER_TEMP/site.env"; set +a
+          cd "$SITE_DIR"
+          NODE_ENV=production PORT=4560 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
+          echo "LOAD_SITE_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 120); do curl -fsS --max-time 5 "$LOAD_SITE/api/v1/ping" > /dev/null 2>&1 && exit 0; sleep 0.5; done
+          echo '::error::the site did not start'; exit 1
+      - name: What every screen asks
+        run: node tests/load/crowd/record.mjs "$RUNNER_TEMP/screens.json"
+      - name: The crowd
+        run: |
+          set -euo pipefail
+          psql postgresql://postgres:postgres@127.0.0.1:5432/crowd -Xqc 'SELECT pg_stat_statements_reset()' > /dev/null
+          if [ "$LOAD_TRIAL" = 1 ]; then export LOAD_STEPS=5 LOAD_STEP_SECONDS=240; else export LOAD_STEPS="$STEPS" LOAD_STEP_SECONDS="$SECONDS_OF_STEP"; fi
+          node tests/load/crowd/crowd.mjs "$RUNNER_TEMP/screens.json" crowd-results
+      - name: What the database was busy with
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p crowd-results
+          psql postgresql://postgres:postgres@127.0.0.1:5432/crowd -X -c "SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 1) AS mean_ms, round(max_exec_time) AS max_ms, rows / greatest(calls, 1) AS rows_each, left(regexp_replace(query, '\s+', ' ', 'g'), 170) AS query FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20" | tee crowd-results/database.txt
+      - name: The site's own words
+        if: ${{ failure() }}
+        run: grep -viE 'secret|password|token|cookie' "$RUNNER_TEMP/site.log" | tail -60 || true
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: crowd-results-${{ matrix.run }}-${{ github.run_attempt }}
+          path: crowd-results
+          if-no-files-found: ignore
+          retention-days: 30
