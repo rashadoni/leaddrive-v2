@@ -34719,6 +34719,7 @@
       "sharingLive": "Sharing live",
       "pausedByAgent": "Paused by agent",
       "sharingExplain": "The agent can see the screen, tab, or window you selected.",
+      "pausedExplain": "While paused, your screen is not sent to the agent.",
       "stopSharing": "Stop sharing",
       "ended": "Session ended. You can safely close this tab.",
       "cancelled": "You haven't chosen what to share yet. Click Retry to pick a screen, tab, or window.",
