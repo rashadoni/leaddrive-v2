@@ -191,17 +191,12 @@ function migrationRules(): string {
   if (from < 0) throw new Error("the migration's CHECKs and policy were not found")
   const rules = text.slice(from)
   if ((rules.match(/_check" CHECK \(/g) ?? []).length !== 2 || !rules.includes("FORCE ROW LEVEL SECURITY")) throw new Error("the migration's rules have changed shape")
-  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}\n${abroadRules()}\n${siteStepRules()}`
+  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}\n${gateRules("20270517090000_demo_asks_from_abroad", 1)}\n${gateRules("20270517091000_trial_asks_from_abroad", 1)}\n${siteStepRules()}`
 }
 /** The CHECKs and the policy of the site's counter (src/lib/site-steps). */
 function siteStepRules(): string {
   const text = readFileSync(path.join(ROOT, "prisma/migrations/20270516090000_site_step_counts/migration.sql"), "utf8")
   return text.slice(text.indexOf("ALTER TABLE"))
-}
-/** The CHECKs of a request from abroad (src/lib/access-gate/abroad.ts). */
-function abroadRules(): string {
-  const text = readFileSync(path.join(ROOT, "prisma/migrations/20270517090000_asks_from_abroad/migration.sql"), "utf8")
-  return text.slice(text.indexOf('ALTER TABLE "demo_requests"\n'))
 }
 /** The CHECKs of the gate's own migrations: the last statement of each. */
 function gateRules(migration: string, count: number): string {
